@@ -211,19 +211,7 @@ export default function ResultsDashboard({ initialAnswers, aiAnalysis, onReset, 
               <div>
                 <span className="text-[9px] text-zinc-500 uppercase block">Estimated Timeline</span>
                 <span className="text-zinc-300 text-[11px] block mt-0.5">
-                  {(() => {
-                    const diff = targetWeight - initialAnswers.weight;
-                    if (Math.abs(diff) < 1) return "Maintenance Phase";
-                    if (diff < 0) {
-                      const weeklyLoss = initialAnswers.weight * 0.0075;
-                      const weeks = Math.abs(diff) / weeklyLoss;
-                      return `${Math.round(weeks)} Weeks`;
-                    } else {
-                      const weeklyGain = initialAnswers.weight * 0.0025;
-                      const weeks = diff / weeklyGain;
-                      return `${Math.round(weeks)} Weeks`;
-                    }
-                  })()}
+                  {initialAnswers.targetTimeline || "12 Weeks"}
                 </span>
               </div>
             </div>
