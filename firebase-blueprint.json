@@ -1,0 +1,98 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile data for Vaelor",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The firebase auth uid" },
+        "name": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "User email address" },
+        "createdAt": { "type": "string", "description": "Date ISO string of profile registration" },
+        "profileCompleted": { "type": "boolean", "description": "Check if user has finished onboarding" },
+        "onboardingAnswers": { "type": "object", "description": "Physiological questions payload" }
+      },
+      "required": ["uid", "email"]
+    },
+    "FoodLog": {
+      "title": "FoodLog",
+      "description": "Individual nutritional registration",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "timestamp": { "type": "number" },
+        "calories": { "type": "number" },
+        "protein": { "type": "number" },
+        "carbs": { "type": "number" },
+        "fat": { "type": "number" },
+        "mealName": { "type": "string" }
+      },
+      "required": ["id", "userId", "calories"]
+    },
+    "SleepLog": {
+      "title": "SleepLog",
+      "description": "Sleep analytics registration",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "timestamp": { "type": "number" },
+        "totalMinutes": { "type": "number" },
+        "deepMinutes": { "type": "number" },
+        "remMinutes": { "type": "number" },
+        "lightMinutes": { "type": "number" },
+        "sleepScore": { "type": "number" }
+      },
+      "required": ["id", "userId", "totalMinutes"]
+    },
+    "WeightLog": {
+      "title": "WeightLog",
+      "description": "Bodyweight status checked relative to goals",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "timestamp": { "type": "number" },
+        "weight": { "type": "number" },
+        "bodyFat": { "type": "number" }
+      },
+      "required": ["id", "userId", "weight"]
+    },
+    "RecoveryMetric": {
+      "title": "RecoveryMetric",
+      "description": "Recovery indicator tracker registration",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "timestamp": { "type": "number" },
+        "recoveryScore": { "type": "number" },
+        "notes": { "type": "string" }
+      },
+      "required": ["id", "userId", "recoveryScore"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Vaelor user accounts"
+    },
+    "/foodLogs/{logId}": {
+      "schema": "FoodLog",
+      "description": "Nutrition entries"
+    },
+    "/sleepLogs/{logId}": {
+      "schema": "SleepLog",
+      "description": "Sleep entries"
+    },
+    "/weightLogs/{logId}": {
+      "schema": "WeightLog",
+      "description": "Weight check-ins"
+    },
+    "/recoveryMetrics/{metricId}": {
+      "schema": "RecoveryMetric",
+      "description": "Recovery entries"
+    }
+  }
+}
