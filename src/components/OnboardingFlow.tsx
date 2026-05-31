@@ -1,0 +1,725 @@
+import React, { useState } from "react";
+import { motion, AnimatePresence } from "motion/react";
+import { ChevronRight, ChevronLeft, Scale, Ruler, Sparkles, Check, HelpCircle } from "lucide-react";
+import { OnboardingAnswers, PhysiqueGoal, ActivityLevel, TrainingExperience } from "../types";
+
+interface OnboardingFlowProps {
+  onComplete: (answers: OnboardingAnswers) => void;
+  onBackToWelcome: () => void;
+}
+
+export default function OnboardingFlow({ onComplete, onBackToWelcome }: OnboardingFlowProps) {
+  const [step, setStep] = useState(1);
+  const [direction, setDirection] = useState<number | string>(1); // numeric for steps, string for quote transitions
+  const [showQuotePage, setShowQuotePage] = useState(false);
+
+  // Onboarding answers state
+  const [goal, setGoal] = useState<PhysiqueGoal>("Aesthetic Physique");
+  const [gender, setGender] = useState<"male" | "female" | "other">("male");
+  const [age, setAge] = useState<number>(28);
+  const [height, setHeight] = useState<number>(178); // in cm
+  const [weight, setWeight] = useState<number>(76); // in kg
+  const [activityLevel, setActivityLevel] = useState<ActivityLevel>("Moderately Active");
+  const [bodyFatPercentage, setBodyFatPercentage] = useState<number>(18);
+  const [trainingExperience, setTrainingExperience] = useState<TrainingExperience>("Intermediate");
+  const [biggestFrustrations, setBiggestFrustrations] = useState<string[]>(["Plateau"]);
+  const [desiredPhysiqueStyle, setDesiredPhysiqueStyle] = useState<string>("Lean aesthetic");
+  const [firstName, setFirstName] = useState<string>("");
+
+  // Unit system helpers
+  const [heightUnit, setHeightUnit] = useState<"cm" | "ft">("cm");
+  const [weightUnit, setWeightUnit] = useState<"kg" | "lbs">("kg");
+
+  // Handle steps navigation
+  const nextStep = () => {
+    if (showQuotePage) return;
+    
+    // Prevent skipping step 11 if firstName is empty
+    if (step === 11 && !firstName.trim()) {
+      return;
+    }
+    
+    if (step < 11) {
+      setDirection('quote-enter');
+      setShowQuotePage(true);
+      setTimeout(() => {
+        setDirection('quote-exit');
+        setShowQuotePage(false);
+        setStep(prev => prev + 1);
+      }, 2000);
+    } else {
+      // Complete!
+      const answers: OnboardingAnswers = {
+        firstName: firstName.trim(),
+        goal,
+        gender,
+        age,
+        height: Math.round(heightUnit === "ft" ? height : height),
+        weight: Math.round(weightUnit === "lbs" ? weight / 2.20462 : weight),
+        activityLevel,
+        bodyFatPercentage,
+        trainingExperience,
+        biggestFrustrations,
+        desiredPhysiqueStyle,
+      };
+      onComplete(answers);
+    }
+  };
+
+  const prevStep = () => {
+    if (showQuotePage) return;
+    if (step > 1) {
+      setDirection(-1);
+      setStep(prev => prev - 1);
+    } else {
+      onBackToWelcome();
+    }
+  };
+
+  // Convert Height cm to feet/inches representation for display if needed
+  const cmToFtIn = (cm: number) => {
+    const totalInches = cm / 2.54;
+    const feet = Math.floor(totalInches / 12);
+    const inches = Math.round(totalInches % 12);
+    return `${feet}'${inches}"`;
+  };
+
+  // Classify body fat based on gender (standard clinical brackets)
+  const getBodyFatStatus = (bf: number, gen: string) => {
+    if (gen === "male") {
+      if (bf < 6) return { label: "Extremely Low", color: "text-zinc-500", desc: "Potentially unhealthy" };
+      if (bf <= 12) return { label: "Shredded (Elite)", color: "text-zinc-200", desc: "Highly defined, visible abs" };
+      if (bf <= 16) return { label: "Lean (Athletic)", color: "text-zinc-300", desc: "Athletic with clean lines" };
+      if (bf <= 21) return { label: "Average (Healthy)", color: "text-zinc-400", desc: "Smooth definition, healthy" };
+      if (bf <= 28) return { label: "Above Average", color: "text-zinc-500", desc: "Soft structure" };
+      return { label: "High", color: "text-zinc-600", desc: "Focus on fat reduction" };
+    } else {
+      // female / other
+      if (bf < 14) return { label: "Extremely Low", color: "text-zinc-500", desc: "Potentially unhealthy" };
+      if (bf <= 20) return { label: "Shredded (Elite)", color: "text-zinc-200", desc: "Highly defined, athletic" };
+      if (bf <= 24) return { label: "Lean (Athletic)", color: "text-zinc-300", desc: "Toned with visible definition" };
+      if (bf <= 30) return { label: "Average (Healthy)", color: "text-zinc-400", desc: "Healthy and fit appearance" };
+      if (bf <= 35) return { label: "Above Average", color: "text-zinc-500", desc: "Softer appearance" };
+      return { label: "High", color: "text-zinc-600", desc: "Focus on fat reduction" };
+    }
+  };
+
+  const bfStatus = getBodyFatStatus(bodyFatPercentage, gender);
+
+  const slideVariants = {
+    enter: (dir: number | string) => {
+      if (dir === 'quote-exit') return { opacity: 0, scale: 0.95, y: -20 };
+      return { x: (dir as number) > 0 ? 100 : -100, opacity: 0, y: 0, scale: 1 };
+    },
+    center: {
+      x: 0,
+      y: 0,
+      opacity: 1,
+      scale: 1,
+    },
+    exit: (dir: number | string) => {
+      if (dir === 'quote-exit') return { opacity: 0, scale: 1, x: 0, y: 0 };
+      return { x: (dir as number) > 0 ? -100 : 100, opacity: 0, y: 0, scale: 1 };
+    },
+  };
+
+  const getMotivatingQuote = () => {
+    switch (step) {
+      case 1:
+        return goal === 'Fat Loss' ? 'Reveal the architecture underneath.' :
+               goal === 'Muscle Gain' ? 'Construct your biological armor.' :
+               goal === 'Recomp' ? 'Transform through precision balance.' :
+               goal === 'Athletic Performance' ? 'Function dictates form. Optimize the engine.' :
+               'Symmetry and proportion are earned, not given.';
+      case 2:
+        return 'Biology is the starting point, not the destination.';
+      case 3:
+        return age < 30 ? 'Youth provides the fire. Discipline forged the weapon.' :
+               age < 50 ? 'Experience is the ultimate multiplier for mechanical effort.' :
+               'True physiological resilience scales with time and wisdom.';
+      case 4:
+        return 'Every frame has an optimal proportion waiting to be unlocked.';
+      case 5:
+        return 'Mass is just raw material waiting for instructions.';
+      case 6:
+        return activityLevel === 'Sedentary' ? 'Every great transformation begins with a single movement.' :
+               activityLevel === 'Moderately Active' ? 'Consistency is the invisible bridge to mastery.' :
+               'Elite output requires elite recovery.';
+      case 7:
+        return bodyFatPercentage > 20 ? 'Adipose tissue is just stored energy waiting to be burned.' :
+               'Refining the details separates good from elite.';
+      case 8:
+        return trainingExperience === 'Beginner' ? 'Embrace the process. The steepest growth lies ahead.' :
+               trainingExperience === 'Intermediate' ? 'The foundation is built. Now we forge the details.' :
+               'Mastery is the endless refinement of the basics.';
+      case 9:
+        return biggestFrustrations.length > 0 ? 'Bottlenecks are just data points. We will engineer the solution.' : 'Identify the obstacle, so we can destroy it.';
+      case 10:
+        return 'A clear vision accelerates biological adaptation.';
+      case 11:
+        return 'Identity dictates action. Let us finalize your intelligence profile.';
+      default:
+        return 'Trust the process. Execute the plan.';
+    }
+  };
+
+  return (
+    <div id="onboarding-flow-container" className="flex flex-col h-full bg-[#050505] px-6 py-8 relative overflow-hidden font-sans select-none">
+      
+      {/* Dynamic Subtle Progress Header */}
+      <div className="flex items-center justify-between mb-8 z-10">
+        <button
+          onClick={prevStep}
+          className="p-2 rounded-xl bg-zinc-900/30 border border-white/10 text-zinc-400 active:scale-95 transition-transform hover:border-white/25"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        <span className="text-[10px] font-sans tracking-[0.2em] text-zinc-500">
+          STEP {step} OF 11
+        </span>
+        <div className="w-16 h-[2px] bg-white/5 rounded-full relative overflow-hidden">
+          <div 
+            className="h-full bg-white transition-all duration-300 ease-out" 
+            style={{ width: `${(step / 11) * 100}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Main Form Sliding Container */}
+      <div className="flex-1 flex flex-col relative z-10 overflow-y-auto no-scrollbar pb-16 pt-2">
+        <AnimatePresence initial={false} custom={direction} mode="wait">
+          <motion.div
+            key={step}
+            custom={direction}
+            variants={slideVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            className="flex flex-col min-h-full justify-start pb-8"
+          >
+            
+            {/* STEP 1: TARGET GOAL */}
+            {step === 1 && (
+              <div id="step-goal" className="flex flex-col space-y-6">
+                <div className="space-y-2 mb-6">
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">01</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your primary physique goal?</h2>
+                  <p className="text-xs text-zinc-500 leading-relaxed">Helps us define the core focus of your nutrition and training strategy.</p>
+                </div>
+                <div className="grid grid-cols-1 gap-3">
+                  {([
+                    { name: "Fat Loss", sub: "Burn fat while keeping muscle", context: "Calorie Deficit focus" },
+                    { name: "Muscle Gain", sub: "Build clean, lean muscle size", context: "Calorie Surplus focus" },
+                    { name: "Recomp", sub: "Burn fat and build muscle simultaneously", context: "Maintenance focus" },
+                    { name: "Athletic Performance", sub: "Build strength, speed, and endurance", context: "Performance focus" },
+                    { name: "Aesthetic Physique", sub: "Perfect proportions and visible definition", context: "Symmetry focus" }
+                  ] as const).map((g) => (
+                    <button
+                      key={g.name}
+                      onClick={() => setGoal(g.name)}
+                      className={`flex justify-between items-center p-4 rounded-xl border text-left transition-all duration-200 active:scale-[0.99] ${
+                        goal === g.name
+                          ? "bg-zinc-100 border-white text-black"
+                          : "bg-zinc-900/30 border-white/10 text-zinc-300 hover:border-white/20"
+                      }`}
+                    >
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-semibold tracking-wider">{g.name}</span>
+                        <p className={`text-[10px] ${goal === g.name ? "text-zinc-600" : "text-zinc-500"}`}>{g.sub}</p>
+                      </div>
+                      <span className={`text-[8px] font-sans tracking-widest uppercase px-2 py-0.5 rounded-full ${
+                        goal === g.name ? "bg-black/10 text-black" : "bg-white/10 text-zinc-400"
+                      }`}>
+                        {g.context}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* STEP 2: GENDER */}
+            {step === 2 && (
+              <div id="step-gender" className="flex flex-col space-y-6">
+                <div className="space-y-2 mb-6">
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">02</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your biological gender?</h2>
+                  <p className="text-xs text-zinc-500 leading-relaxed">Required to solve BMR variations and hormonal starting models.</p>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  {([
+                    { id: "male", label: "Male" },
+                    { id: "female", label: "Female" },
+                    { id: "other", label: "Other" }
+                  ] as const).map((g) => (
+                     <button
+                      key={g.id}
+                      onClick={() => setGender(g.id)}
+                      className={`flex flex-col items-center justify-center py-6 rounded-xl border transition-all duration-200 active:scale-[0.98] ${
+                        gender === g.id
+                          ? "bg-zinc-100 border-white text-black"
+                          : "bg-zinc-900/30 border-white/10 text-zinc-400 hover:border-white/20"
+                      }`}
+                    >
+                      <span className="text-xs font-semibold uppercase tracking-widest">{g.label}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="p-4 rounded-xl bg-zinc-900/20 border border-white/5 flex gap-3 text-[11px] text-zinc-400 leading-relaxed">
+                  <HelpCircle className="w-4 h-4 text-zinc-500 shrink-0 mt-0.5" />
+                  <span>Vaelor respects identity. Biological gender is used purely to compute standard clinical metabolic rate constants (Mifflin-St Jeor).</span>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 3: AGE */}
+            {step === 3 && (
+              <div id="step-age" className="flex flex-col space-y-6">
+                <div className="space-y-2 mb-6">
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">03</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your current age?</h2>
+                  <p className="text-xs text-zinc-500 leading-relaxed">Adjusts cellular energy kinetics and potential natural recovery ceilings.</p>
+                </div>
+                
+                <div className="flex flex-col items-center justify-center py-10">
+                  <div className="text-5xl font-heading font-extrabold tracking-tight text-white mb-6">
+                    {age} <span className="text-sm font-light text-zinc-500 uppercase tracking-widest">years</span>
+                  </div>
+                  <div className="w-full px-4">
+                    <input
+                      type="range"
+                      min="16"
+                      max="85"
+                      value={age}
+                      onChange={(e) => setAge(parseInt(e.target.value))}
+                      className="w-full accent-white bg-zinc-900 rounded-lg appearance-none h-1.5 focus:outline-none"
+                    />
+                    <div className="flex justify-between text-[10px] font-sans text-zinc-600 mt-2">
+                      <span>16</span>
+                      <span>35</span>
+                      <span>55</span>
+                      <span>85</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 4: HEIGHT */}
+            {step === 4 && (
+              <div id="step-height" className="flex flex-col space-y-6">
+                <div className="space-y-2 mb-6">
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">04</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your current height?</h2>
+                  <p className="text-xs text-zinc-500 leading-relaxed">Vital metric to calculate skeletal leverage scaling and FFMI potential.</p>
+                </div>
+
+                <div className="flex items-center justify-between bg-zinc-900/30 p-1.5 rounded-xl w-fit mx-auto border border-white/10">
+                  <button 
+                    onClick={() => {
+                      setHeightUnit("cm");
+                      // Standard equivalent if was ft
+                    }}
+                    className={`text-[10px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
+                      heightUnit === "cm" ? "bg-zinc-900 border border-white/5 text-white" : "text-zinc-500 hover:text-zinc-300"
+                    }`}
+                  >
+                    Metric (cm)
+                  </button>
+                  <button 
+                    onClick={() => {
+                      setHeightUnit("ft");
+                    }}
+                    className={`text-[10px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
+                      heightUnit === "ft" ? "bg-zinc-900 border border-white/5 text-white" : "text-zinc-500 hover:text-zinc-300"
+                    }`}
+                  >
+                    Imperial (ft/in)
+                  </button>
+                </div>
+
+                <div className="flex flex-col items-center justify-center py-6">
+                  <div className="text-5xl font-heading font-extrabold tracking-tight text-white mb-6 flex items-baseline gap-1">
+                    {heightUnit === "cm" ? (
+                      <>
+                        {height} <span className="text-xs uppercase tracking-widest font-sans text-zinc-500">cm</span>
+                      </>
+                    ) : (
+                      <>
+                        {cmToFtIn(height)} <span className="text-xs uppercase tracking-widest font-sans text-zinc-500">ft</span>
+                      </>
+                    )}
+                  </div>
+                  
+                  <div className="w-full px-4">
+                    <input
+                      type="range"
+                      min="135"
+                      max="215"
+                      value={height}
+                      onChange={(e) => setHeight(parseInt(e.target.value))}
+                      className="w-full accent-white bg-zinc-900 rounded-lg appearance-none h-1.5 focus:outline-none"
+                    />
+                    <div className="flex justify-between text-[10px] font-sans text-zinc-600 mt-2">
+                      <span>135 cm</span>
+                      <span>175 cm</span>
+                      <span>215 cm</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 5: WEIGHT */}
+            {step === 5 && (
+              <div id="step-weight" className="flex flex-col space-y-6">
+                <div className="space-y-2 mb-6">
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">05</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your current body weight?</h2>
+                  <p className="text-xs text-zinc-500 leading-relaxed">Core variable adjusting daily cell energy load requirements.</p>
+                </div>
+
+                <div className="flex items-center justify-between bg-zinc-900/30 p-1.5 rounded-xl w-fit mx-auto border border-white/10">
+                  <button 
+                    onClick={() => {
+                      if (weightUnit === "lbs") {
+                        setWeightUnit("kg");
+                        setWeight(Math.round(weight / 2.20462));
+                      }
+                    }}
+                    className={`text-[10px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
+                      weightUnit === "kg" ? "bg-zinc-900 border border-white/5 text-white" : "text-zinc-500 hover:text-zinc-300"
+                    }`}
+                  >
+                    Kg
+                  </button>
+                  <button 
+                    onClick={() => {
+                      if (weightUnit === "kg") {
+                        setWeightUnit("lbs");
+                        setWeight(Math.round(weight * 2.20462));
+                      }
+                    }}
+                    className={`text-[10px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
+                      weightUnit === "lbs" ? "bg-zinc-900 border border-white/5 text-white" : "text-zinc-500 hover:text-zinc-300"
+                    }`}
+                  >
+                    Lbs
+                  </button>
+                </div>
+
+                <div className="flex flex-col items-center justify-center py-6">
+                  <div className="text-5xl font-heading font-extrabold tracking-tight text-white mb-6 flex items-baseline gap-1">
+                    {weight} <span className="text-xs uppercase tracking-widest font-sans text-zinc-500">{weightUnit}</span>
+                  </div>
+                  
+                  <div className="w-full px-4">
+                    <input
+                      type="range"
+                      min={weightUnit === "kg" ? "40" : "90"}
+                      max={weightUnit === "kg" ? "150" : "330"}
+                      value={weight}
+                      onChange={(e) => setWeight(parseInt(e.target.value))}
+                      className="w-full accent-white bg-zinc-900 rounded-lg appearance-none h-1.5 focus:outline-none"
+                    />
+                    <div className="flex justify-between text-[10px] font-sans text-zinc-600 mt-2">
+                      <span>{weightUnit === "kg" ? "40 kg" : "90 lbs"}</span>
+                      <span>{weightUnit === "kg" ? "95 kg" : "210 lbs"}</span>
+                      <span>{weightUnit === "kg" ? "150 kg" : "330 lbs"}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 6: ACTIVITY LEVEL */}
+            {step === 6 && (
+              <div id="step-activity" className="flex flex-col space-y-6">
+                <div className="space-y-2 mb-6">
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">06</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">How active is your current lifestyle?</h2>
+                  <p className="text-xs text-zinc-500 leading-relaxed">Helps us calculate your daily energy expenditure.</p>
+                </div>
+                <div className="grid grid-cols-1 gap-2.5">
+                  {([
+                    { name: "Sedentary", label: "Mostly sitting", sub: "Desk job, very little daily movement (< 3k steps/day)" },
+                    { name: "Lightly Active", label: "Light daily movement", sub: "Some daily walking, light exercise 1-2 days/week" },
+                    { name: "Moderately Active", label: "Regular exercise", sub: "Consistent workouts 3-5 days/week" },
+                    { name: "Very Active", label: "Hard daily training", sub: "Intense workouts 6-7 days/week" },
+                    { name: "Extra Active", label: "Extreme daily demands", sub: "Training twice daily or very heavy physical labor" }
+                  ] as const).map((act) => (
+                    <button
+                      key={act.name}
+                      onClick={() => setActivityLevel(act.name)}
+                      className={`flex flex-col text-left p-4 rounded-xl border transition-all duration-200 active:scale-[0.99] ${
+                        activityLevel === act.name
+                          ? "bg-zinc-100 border-white text-black"
+                          : "bg-zinc-900/30 border-white/10 text-zinc-300 hover:border-white/20"
+                      }`}
+                    >
+                      <div className="flex justify-between items-center w-full">
+                        <span className="text-xs font-semibold tracking-wider">{act.name}</span>
+                        <span className={`text-[8px] font-sans uppercase ${activityLevel === act.name ? "text-zinc-650" : "text-zinc-500"}`}>
+                          {act.label}
+                        </span>
+                      </div>
+                      <p className={`text-[10px] leading-snug mt-1 ${activityLevel === act.name ? "text-zinc-700" : "text-zinc-500"}`}>
+                        {act.sub}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* STEP 7: ESTIMATED BODY FAT % */}
+            {step === 7 && (
+              <div id="step-body-fat" className="flex flex-col space-y-6">
+                <div className="space-y-2 mb-6">
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">07</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your estimated body fat percentage?</h2>
+                  <p className="text-xs text-zinc-500 leading-relaxed">This helps us accurately calculate your lean muscle mass and calorie targets.</p>
+                </div>
+
+                <div className="flex flex-col items-center justify-center py-4">
+                  <div className="text-5xl font-heading font-extrabold tracking-tight text-white mb-1">
+                    {bodyFatPercentage}%
+                  </div>
+                  <div className={`text-xs font-sans uppercase tracking-widest ${bfStatus.color} font-medium mb-1`}>
+                    {bfStatus.label}
+                  </div>
+                  <div className="text-[10px] text-zinc-500 font-sans tracking-wide mb-6">
+                    {bfStatus.desc}
+                  </div>
+                  
+                  <div className="w-full px-4">
+                    <input
+                      type="range"
+                      min="5"
+                      max="45"
+                      value={bodyFatPercentage}
+                      onChange={(e) => setBodyFatPercentage(parseInt(e.target.value))}
+                      className="w-full accent-white bg-zinc-900 rounded-lg appearance-none h-1.5 focus:outline-none"
+                    />
+                    <div className="flex justify-between text-[10px] font-sans text-zinc-600 mt-2">
+                      <span>5% (Extremely Shredded)</span>
+                      <span>25%</span>
+                      <span>45% (High)</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Sub-visual silhouettes representation based on % */}
+                <div className="grid grid-cols-4 gap-2.5 mt-2">
+                  {[8, 15, 22, 32].map((val) => (
+                    <button
+                      key={val}
+                      onClick={() => setBodyFatPercentage(val)}
+                      className={`py-3 rounded-lg border text-center font-sans text-[10px] transition-all ${
+                        bodyFatPercentage === val 
+                          ? "bg-zinc-900 border-white/40 text-white font-semibold"
+                          : "bg-zinc-900/20 border-white/10 text-zinc-500 hover:border-white/20"
+                      }`}
+                    >
+                      {val}% Silhouette
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* STEP 8: TRAINING CALIBER */}
+            {step === 8 && (
+              <div id="step-experience" className="flex flex-col space-y-6">
+                <div className="space-y-2 mb-6">
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">08</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">How would you describe your current training experience?</h2>
+                  <p className="text-xs text-zinc-500 leading-relaxed">Helps us scale your program perfectly to your current experience level.</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {([
+                    { id: "0–1 Years", label: "0–1 Years", sub: "Novice", cap: "Ready for rapid initial progress" },
+                    { id: "1–2 Years", label: "1–2 Years", sub: "Intermediate", cap: "Focused on consistent development" },
+                    { id: "2–4 Years", label: "2–4 Years", sub: "Advanced", cap: "Requires advanced training methods" },
+                    { id: "4+ Years", label: "4+ Years", sub: "Elite", cap: "Pushing biological limits" },
+                  ] as { id: TrainingExperience; label: string; sub: string; cap: string }[]).map((exp) => (
+                    <button
+                      key={exp.id}
+                      onClick={() => setTrainingExperience(exp.id)}
+                      className={`flex flex-col items-center justify-between p-4 py-6 rounded-xl border text-center transition-all duration-200 aspect-[5/6] active:scale-[0.98] ${
+                        trainingExperience === exp.id
+                          ? "bg-zinc-100 border-white text-black"
+                          : "bg-zinc-900/30 border-white/10 text-zinc-400 hover:border-white/20"
+                      }`}
+                    >
+                      <div className="flex flex-col items-center w-full">
+                        <span className="text-xs font-semibold tracking-wider uppercase">{exp.label}</span>
+                        <span className={`text-[9px] font-sans block mt-1 ${trainingExperience === exp.id ? "text-zinc-600" : "text-zinc-500"}`}>
+                          {exp.sub}
+                        </span>
+                      </div>
+                      <p className={`text-[8px] leading-relaxed block ${trainingExperience === exp.id ? "text-zinc-700" : "text-zinc-500"}`}>
+                        {exp.cap}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* STEP 9: BIGGEST FRUSTRATION */}
+            {step === 9 && (
+              <div id="step-frustration" className="flex flex-col space-y-6">
+                <div className="space-y-2 mb-6">
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">09</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">Which challenge slows your progress the most?</h2>
+                  <p className="text-xs text-zinc-500 leading-relaxed">Select all that apply to help us precisely calibrate your plan.</p>
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  {[
+                    "Skinny fat (Lack muscle tone despite low weight)",
+                    "Strength plateau (Unable to lift heavier weights)",
+                    "Poor recovery (Feeling constantly exhausted)",
+                    "Inconsistent progress (Results keep fluctuating)",
+                    "Confused about nutrition (Uncertain what to eat)",
+                    "Cannot gain muscle (Hard to build size)",
+                    "Cannot lose fat (Stubborn fat won't drop)"
+                  ].map((frust) => {
+                    const value = frust.split(" (")[0];
+                    const isSelected = biggestFrustrations.includes(value);
+                    return (
+                      <button
+                        key={frust}
+                        onClick={() => {
+                          if (isSelected) {
+                            setBiggestFrustrations(biggestFrustrations.filter(f => f !== value));
+                          } else {
+                            setBiggestFrustrations([...biggestFrustrations, value]);
+                          }
+                        }}
+                        className={`flex justify-between items-center p-3.5 rounded-xl border text-left transition-all duration-150 active:scale-[0.99] ${
+                          isSelected
+                            ? "bg-zinc-100 border-white text-black font-medium"
+                            : "bg-zinc-900/30 border-white/10 text-zinc-400 hover:border-white/20"
+                        }`}
+                      >
+                        <span className="text-xs">{frust}</span>
+                        {isSelected && <Check className="w-4 h-4 text-black shrink-0 ml-2" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* STEP 10: PHYSIQUE STYLE */}
+            {step === 10 && (
+              <div id="step-style" className="flex flex-col space-y-6">
+                <div className="space-y-2 mb-6">
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">10</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">Which physique style best matches your ideal body?</h2>
+                  <p className="text-xs text-zinc-500 leading-relaxed">Helps us understand your specific aesthetic preferences and target proportions.</p>
+                </div>
+                <div className="grid grid-cols-1 gap-2.5">
+                  {[
+                    { style: "Lean aesthetic", desc: "Clean and visible lines, model-like definition (e.g., 8-11% body fat)" },
+                    { style: "Athletic", desc: "Strong, functional, and fit appearance (e.g., 11-14% body fat)" },
+                    { style: "Muscular", desc: "Significant muscle size and strength focus (e.g., 13-16% body fat)" },
+                    { style: "Shredded", desc: "Extremely low body fat, highly defined appearance" },
+                    { style: "Balanced", desc: "Healthy mixture of strength, tone, and long-term wellness" }
+                  ].map((item) => (
+                    <button
+                      key={item.style}
+                      onClick={() => setDesiredPhysiqueStyle(item.style)}
+                      className={`flex flex-col text-left p-4 rounded-xl border transition-all duration-150 active:scale-[0.99] ${
+                        desiredPhysiqueStyle === item.style
+                          ? "bg-zinc-100 border-white text-black font-semibold"
+                          : "bg-zinc-900/30 border-white/10 text-zinc-300 hover:border-white/20"
+                      }`}
+                    >
+                      <span className="text-xs tracking-wide">{item.style}</span>
+                      <span className={`text-[10px] mt-0.5 ${desiredPhysiqueStyle === item.style ? "text-zinc-600" : "text-zinc-500"}`}>
+                        {item.desc}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* STEP 11: PERSONALIZATION (NAME) */}
+            {step === 11 && (
+              <div id="step-name" className="flex flex-col space-y-6">
+                <div className="space-y-2 mb-6">
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">11</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What should we call you?</h2>
+                  <p className="text-xs text-zinc-500 leading-relaxed">Your personalized intelligence profile will be calibrated to you.</p>
+                </div>
+                <div className="flex flex-col mb-4">
+                  <input
+                    type="text"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="Enter your first name"
+                    className="w-full bg-zinc-900/40 border border-white/10 rounded-xl px-5 py-4 text-white text-sm focus:outline-none focus:border-white/30 focus:bg-zinc-900 transition-all font-sans"
+                    autoComplete="given-name"
+                    required
+                  />
+                </div>
+              </div>
+            )}
+
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {/* Persistent Bottom Action Trigger Bar */}
+      <div className="mt-8 z-10 flex flex-col space-y-4">
+        <button
+          id="btn-next-step"
+          onClick={nextStep}
+          disabled={step === 11 && !firstName.trim()}
+          className={`w-full active:scale-[0.98] transition-transform duration-100 border py-4 px-6 rounded-2xl font-sans font-light text-xs tracking-widest uppercase flex items-center justify-center gap-2 ${step === 11 && !firstName.trim() ? "bg-zinc-900/50 border-white/5 text-zinc-600 cursor-not-allowed" : "bg-zinc-900 border-white/10 hover:bg-zinc-800 text-white"}`}
+        >
+          <span>{step === 11 ? "Generate Intelligence Profile" : "Continue"}</span>
+          <ChevronRight className="w-4 h-4" />
+        </button>
+
+        <div className="flex justify-center gap-1.5 items-center text-[10px] font-sans text-zinc-600">
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Biological constants mapped mathematically</span>
+        </div>
+      </div>
+
+      {/* Full Screen Quote Overlay */}
+      <AnimatePresence>
+        {showQuotePage && (
+          <motion.div
+            key="quote-overlay"
+            initial={{ x: "15%", opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ y: "-30%", opacity: 0 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="absolute inset-0 bg-[#050505] z-50 flex items-center justify-center p-8 will-change-transform"
+          >
+            <motion.div className="text-center w-full max-w-sm">
+              <h2 className="text-3xl font-bold font-sans text-white tracking-wide leading-relaxed flex flex-wrap justify-center gap-x-2 gap-y-1">
+                {getMotivatingQuote().split(" ").map((word, index) => (
+                  <motion.span
+                    key={index}
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.05 + index * 0.05, duration: 0.2, ease: "easeOut" }}
+                  >
+                    {word}
+                  </motion.span>
+                ))}
+              </h2>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
