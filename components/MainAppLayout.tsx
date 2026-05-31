@@ -1,0 +1,85 @@
+import { AnimatePresence, motion } from "motion/react";
+import { Copy as DashboardIcon, BarChart2, PieChart, Moon } from "lucide-react";
+import React from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+
+interface MainAppLayoutProps {
+  children?: React.ReactNode;
+  showDock: boolean;
+}
+
+export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  
+  // Extract active tab from location name, fallback to dashboard
+  const tabPath = location.pathname.replace('/preview-', '/').replace('/', '') || 'dashboard';
+  // Standardize active tab
+  const activeTab = ['dashboard', 'progress', 'recovery'].includes(tabPath) ? tabPath : 'dashboard';
+  
+  const basePath = location.pathname.startsWith('/preview-') ? '/preview-' : '/';
+
+  const tabs = [
+    { id: 'dashboard', label: 'Dashboard', icon: <DashboardIcon className="w-[18px] h-[18px]" /> },
+    { id: 'progress', label: 'Progress', icon: <BarChart2 className="w-[18px] h-[18px]" /> },
+    { id: 'recovery', label: 'Recovery', icon: <Moon className="w-[18px] h-[18px]" /> },
+  ] as const;
+
+  const handleTabChange = (tabId: string) => {
+    navigate(`${basePath}${tabId}`);
+  };
+
+  return (
+    <div className="w-full h-full relative overflow-hidden bg-[#050505]">
+      {children}
+
+      {/* Floating Navigation Dock */}
+      <AnimatePresence>
+        {showDock && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-auto"
+            style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+          >
+            <div className="flex items-center gap-1 px-1.5 py-1.5 rounded-full bg-[#111111]/80 backdrop-blur-2xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.6),0_0_0_1px_rgba(255,255,255,0.02)_inset] relative group">
+              <div className="absolute inset-0 rounded-full border border-white/5 pointer-events-none" />
+              <div className="absolute inset-0 rounded-full bg-gradient-to-b from-white/10 to-transparent opacity-0 group-hover:opacity-[0.03] transition-opacity duration-500 pointer-events-none" />
+              
+              {tabs.map(tab => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => handleTabChange(tab.id)}
+                    className={`relative w-[4.5rem] h-11 rounded-full flex flex-col items-center justify-center gap-[3px] transition-all duration-400 ${
+                      isActive 
+                        ? 'text-zinc-100' 
+                        : 'text-zinc-500 hover:text-zinc-300'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.div
+                        layoutId="activeDockTab"
+                        className="absolute inset-0 bg-[#222222]/90 rounded-full shadow-[0_0_15px_rgba(255,255,255,0.03)_inset]"
+                        transition={{ type: "spring", bounce: 0, duration: 0.5 }}
+                      />
+                    )}
+                    <div className="relative z-10 flex flex-col items-center gap-[3px]">
+                      {tab.icon}
+                      <span className="text-[8px] font-sans tracking-wide font-medium">
+                        {tab.label}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
