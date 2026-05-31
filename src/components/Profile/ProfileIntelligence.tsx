@@ -105,7 +105,10 @@ export function ProfileIntelligence({ answers, foodLogs, sleepLogs, weightLogs, 
       answers.activityLevel,
       answers.bodyFatPercentage || 15,
       answers.goal,
-      answers.trainingExperience
+      answers.trainingExperience,
+      answers.desiredPhysiqueStyle,
+      answers.targetWeight,
+      answers.targetTimeline
     );
   }, [answers]);
 

@@ -49,7 +49,10 @@ export default function ResultsDashboard({ initialAnswers, aiAnalysis, onReset, 
       initialAnswers.activityLevel,
       initialAnswers.bodyFatPercentage,
       initialAnswers.goal,
-      initialAnswers.trainingExperience
+      initialAnswers.trainingExperience,
+      initialAnswers.desiredPhysiqueStyle,
+      initialAnswers.targetWeight,
+      initialAnswers.targetTimeline
     );
   }, [initialAnswers, targetWeight]);
 

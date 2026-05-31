@@ -126,7 +126,10 @@ export function ProgressScreen({ answers, foodLogs, sleepLogs, weightLogs, onAdd
       answers.activityLevel,
       answers.bodyFatPercentage,
       answers.goal,
-      answers.trainingExperience
+      answers.trainingExperience,
+      answers.desiredPhysiqueStyle,
+      answers.targetWeight,
+      answers.targetTimeline
     );
   }, [answers]);
 

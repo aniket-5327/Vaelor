@@ -11,7 +11,10 @@ export function calculatePhysiqueCore(
   activityLevel: string,
   bodyFat: number,
   goal: string,
-  trainingExperience: string = "1–2 Years"
+  trainingExperience: string = "1–2 Years",
+  desiredPhysiqueStyle: string = "Lean aesthetic",
+  targetWeight?: number,
+  targetTimeline: string = "12 Weeks"
 ) {
   // 1. BMI Calculation
   const heightM = height / 100;
@@ -37,19 +40,30 @@ export function calculatePhysiqueCore(
   const adjustedFfmi = ffmi + 6.1 * (1.8 - heightM);
 
   let ffmiCategory = "Beginner";
-  if (adjustedFfmi < 18) ffmiCategory = "Beginner";
-  else if (adjustedFfmi < 20) ffmiCategory = "Average";
-  else if (adjustedFfmi < 22) ffmiCategory = "Athletic";
-  else if (adjustedFfmi < 25) ffmiCategory = "Advanced";
-  else ffmiCategory = "Elite";
-
-  // 3. Basal Metabolic Rate (Mifflin-St Jeor Formula)
-  let bmr = 0;
-  if (gender === 'male' || gender === 'other') {
-    bmr = (10 * weight) + (6.25 * height) - (5 * age) + 5;
+  if (gender === "female") {
+    if (adjustedFfmi < 14) ffmiCategory = "Beginner";
+    else if (adjustedFfmi < 16) ffmiCategory = "Average";
+    else if (adjustedFfmi < 18) ffmiCategory = "Athletic";
+    else if (adjustedFfmi < 21) ffmiCategory = "Advanced";
+    else ffmiCategory = "Elite";
   } else {
-    bmr = (10 * weight) + (6.25 * height) - (5 * age) - 161;
+    if (adjustedFfmi < 18) ffmiCategory = "Beginner";
+    else if (adjustedFfmi < 20) ffmiCategory = "Average";
+    else if (adjustedFfmi < 22) ffmiCategory = "Athletic";
+    else if (adjustedFfmi < 25) ffmiCategory = "Advanced";
+    else ffmiCategory = "Elite";
   }
+
+  // 3. Basal Metabolic Rate (Mifflin-St Jeor Formula + Body Fat adjustment)
+  let baseBmr = 0;
+  if (gender === 'male' || gender === 'other') {
+    baseBmr = (10 * weight) + (6.25 * height) - (5 * age) + 5;
+  } else {
+    baseBmr = (10 * weight) + (6.25 * height) - (5 * age) - 161;
+  }
+  const avgBf = gender === 'female' ? 22 : 15;
+  const bfModifier = 1 + (avgBf - bodyFat) * 0.006; // 0.6% change per 1% body fat deviation
+  const bmr = baseBmr * bfModifier;
 
   // 4. Total Daily Energy Expenditure (TDEE) multiplier
   let activityMultiplier = 1.2;
@@ -57,8 +71,10 @@ export function calculatePhysiqueCore(
     case "Sedentary":
       activityMultiplier = 1.2;
       break;
+    case "Lightly Active":
+      activityMultiplier = 1.35;
+      break;
     case "Moderately Active":
-      // Fallback for "Lightly Active" implicitly uses something between 1.2 and 1.45 if it existed
       activityMultiplier = 1.45;
       break;
     case "Very Active":
@@ -68,7 +84,6 @@ export function calculatePhysiqueCore(
       activityMultiplier = 1.8;
       break;
     default:
-      // Includes "Lightly Active"
       activityMultiplier = 1.35;
       break;
   }
@@ -97,47 +112,91 @@ export function calculatePhysiqueCore(
     maxSurplusCals = 100;
   }
 
+  // Deficit aggressive level scales with training experience and body fat
+  let deficitFactor = 0.85; // baseline 15% deficit
+  if (trainingExperience === "0–1 Years") deficitFactor = 0.80;
+  else if (trainingExperience === "1–2 Years") deficitFactor = 0.85;
+  else if (trainingExperience === "2–4 Years") deficitFactor = 0.88;
+  else if (trainingExperience === "4+ Years") deficitFactor = 0.90;
+
+  // Scale deficit based on body fat (higher BF -> larger deficit capacity)
+  const bodyFatDeficitBonus = Math.max(0, (bodyFat - avgBf) * 0.002);
+  deficitFactor = Math.max(0.75, deficitFactor - bodyFatDeficitBonus);
+
+  // Target Timeline modifier (faster timeline -> more aggressive rate)
+  let timelineMultiplier = 1.0;
+  if (targetTimeline === "8 Weeks") timelineMultiplier = 1.25;
+  else if (targetTimeline === "12 Weeks") timelineMultiplier = 1.0;
+  else if (targetTimeline === "16 Weeks") timelineMultiplier = 0.85;
+  else if (targetTimeline === "24 Weeks") timelineMultiplier = 0.70;
+  else if (targetTimeline === "1 Year") timelineMultiplier = 0.50;
+
   if (goal === "Fat Loss") {
     recommendedStrategy = "Cut";
-    targetCalories = tdee * 0.85; // TDEE - 15%
+    const baseDeficit = 1 - deficitFactor;
+    targetCalories = tdee * (1 - baseDeficit * timelineMultiplier);
   } else if (goal === "Muscle Gain") {
     recommendedStrategy = "Lean Bulk";
-    const surplus = Math.min(tdee * maxSurplusFactor, maxSurplusCals);
+    const surplus = Math.min(tdee * maxSurplusFactor, maxSurplusCals) * timelineMultiplier;
     targetCalories = tdee + surplus;
   } else if (goal === "Recomp") {
     recommendedStrategy = "Recomp";
-    targetCalories = tdee; // TDEE ± 0%
+    targetCalories = tdee;
   } else if (goal === "Athletic Performance") {
     recommendedStrategy = "Maintain";
     targetCalories = tdee;
   } else {
     // Aesthetic Physique
-    const currentBfLimit = gender === "female" ? 23 : 15;
+    let currentBfLimit = gender === "female" ? 22 : 15;
+    if (desiredPhysiqueStyle === "Shredded") {
+      currentBfLimit = gender === "female" ? 18 : 10;
+    } else if (desiredPhysiqueStyle === "Lean aesthetic") {
+      currentBfLimit = gender === "female" ? 21 : 13;
+    } else if (desiredPhysiqueStyle === "Athletic") {
+      currentBfLimit = gender === "female" ? 23 : 15;
+    } else if (desiredPhysiqueStyle === "Muscular") {
+      currentBfLimit = gender === "female" ? 24 : 16;
+    } else if (desiredPhysiqueStyle === "Balanced") {
+      currentBfLimit = gender === "female" ? 26 : 18;
+    }
+
     if (bodyFat > currentBfLimit) {
       recommendedStrategy = "Cut";
-      targetCalories = tdee * 0.85;
+      const baseDeficit = 1 - deficitFactor;
+      targetCalories = tdee * (1 - baseDeficit * timelineMultiplier);
     } else {
       recommendedStrategy = "Lean Bulk";
-      const surplus = Math.min(tdee * maxSurplusFactor, maxSurplusCals);
+      const surplus = Math.min(tdee * maxSurplusFactor, maxSurplusCals) * timelineMultiplier;
       targetCalories = tdee + surplus;
     }
   }
 
   // Realistic Safety Caps
-  if (targetCalories < 1400) targetCalories = 1400;
-  if (targetCalories > 3400) targetCalories = 3400;
+  if (targetCalories < 1200) targetCalories = 1200;
+  if (targetCalories > 4500) targetCalories = 4500;
   
   targetCalories = Math.round(targetCalories);
 
   // 6. Macro breakdowns
-  // Protein Logic: 1.8g to 2.2g per kg LBM
+  // Protein Logic: 1.8g to 2.2g per kg LBM, sensitive to training experience, strategy, and gender
   let proteinPerKgLbm = 2.0; 
-  if (recommendedStrategy === "Cut") proteinPerKgLbm = 2.2;
-  else if (recommendedStrategy === "Lean Bulk") proteinPerKgLbm = 1.8;
+  if (trainingExperience === "0–1 Years") proteinPerKgLbm = 1.8;
+  else if (trainingExperience === "1–2 Years") proteinPerKgLbm = 2.0;
+  else if (trainingExperience === "2–4 Years") proteinPerKgLbm = 2.2;
+  else if (trainingExperience === "4+ Years") proteinPerKgLbm = 2.4;
+
+  if (recommendedStrategy === "Cut") proteinPerKgLbm += 0.2;
+  else if (recommendedStrategy === "Lean Bulk") proteinPerKgLbm -= 0.2;
+
+  if (gender === "female") {
+    proteinPerKgLbm -= 0.1;
+  }
 
   let proteinGrams = Math.round(lbm * proteinPerKgLbm);
-  if (proteinGrams < 120) proteinGrams = 120; // Minimum 120g
-  if (proteinGrams > 210) proteinGrams = 210; // Cap MAX 210g protein
+  const minProtein = gender === "female" ? 90 : 110;
+  const maxProtein = Math.round(weight * 3.0);
+  if (proteinGrams < minProtein) proteinGrams = minProtein;
+  if (proteinGrams > maxProtein) proteinGrams = maxProtein;
   
   let pCalories = proteinGrams * 4;
 
@@ -147,9 +206,10 @@ export function calculatePhysiqueCore(
   else if (recommendedStrategy === "Lean Bulk" || recommendedStrategy === "Recomp") fatPerKg = 0.9;
 
   let lipidGrams = Math.round(weight * fatPerKg);
-  // Target range 55g-85g, hard cap 95g
-  if (lipidGrams < 55) lipidGrams = 55;
-  if (lipidGrams > 95) lipidGrams = 95;
+  const minFat = Math.max(35, Math.round(weight * 0.5));
+  const maxFat = Math.round(weight * 1.2);
+  if (lipidGrams < minFat) lipidGrams = minFat;
+  if (lipidGrams > maxFat) lipidGrams = maxFat;
   
   let lipidCalories = lipidGrams * 9;
 
@@ -159,49 +219,83 @@ export function calculatePhysiqueCore(
   
   let carbohydrateGrams = Math.round(carbohydrateCalories / 4);
 
-  // Carb rules based on activity
-  let minCarbs = 120;
-  let maxCarbs = 320;
+  // Carb rules based on bodyweight and activity (Dynamic Scaling)
+  let carbMinRate = 2.0; // g/kg
+  let carbMaxRate = 4.0; // g/kg
 
   switch (activityLevel) {
     case "Sedentary":
-      minCarbs = 120; maxCarbs = 180; break;
+      carbMinRate = 2.0; carbMaxRate = 3.0; break;
+    case "Lightly Active":
+      carbMinRate = 2.5; carbMaxRate = 4.0; break;
     case "Moderately Active":
-      minCarbs = 180; maxCarbs = 280; break;
+      carbMinRate = 3.0; carbMaxRate = 5.0; break;
     case "Very Active":
-      minCarbs = 220; maxCarbs = 340; break;
+      carbMinRate = 4.5; carbMaxRate = 6.5; break;
     case "Extra Active":
-      minCarbs = 260; maxCarbs = 400; break;
+      carbMinRate = 6.0; carbMaxRate = 8.5; break;
     default:
-      minCarbs = 180; maxCarbs = 280; break;
+      carbMinRate = 3.0; carbMaxRate = 5.0; break;
   }
 
-  // Do NOT exceed 380g unless bodyweight is high AND extra active
-  if (activityLevel !== "Extra Active" || weight < 90) {
-    if (maxCarbs > 380) maxCarbs = 380;
-  }
+  let minCarbs = Math.round(weight * carbMinRate);
+  let maxCarbs = Math.round(weight * carbMaxRate);
 
-  // Balance remaining calories
+  // Balance remaining calories (Calorie-Preserving Iterative Reallocation)
   if (carbohydrateGrams > maxCarbs) {
-    let excessCarbGrams = carbohydrateGrams - maxCarbs;
     carbohydrateGrams = maxCarbs;
+    let excessCalories = targetCalories - (proteinGrams * 4) - (lipidGrams * 9) - (carbohydrateGrams * 4);
     
-    // Distribute excess to fats and protein slightly to avoid extreme carb dominance
-    if (lipidGrams < 95 && excessCarbGrams > 0) {
-      const fatToAdd = Math.min(10, 95 - lipidGrams);
+    if (excessCalories > 0) {
+      // Distribute 70% to fat, 30% to protein
+      const maxFatGrams = Math.round(weight * 1.2);
+      const maxProteinGrams = Math.round(lbm * 2.6);
+      
+      const fatCapacity = Math.max(0, maxFatGrams - lipidGrams);
+      const proteinCapacity = Math.max(0, maxProteinGrams - proteinGrams);
+      
+      let fatToAdd = Math.min(fatCapacity, Math.round((excessCalories * 0.70) / 9));
       lipidGrams += fatToAdd;
       lipidCalories = lipidGrams * 9;
-      excessCarbGrams -= Math.round((fatToAdd * 9) / 4);
-    }
-    
-    if (proteinGrams < 210 && excessCarbGrams > 0) {
-      const proteinToAdd = Math.min(20, 210 - proteinGrams);
+      excessCalories -= (fatToAdd * 9);
+      
+      let proteinToAdd = Math.min(proteinCapacity, Math.round(excessCalories / 4));
       proteinGrams += proteinToAdd;
       pCalories = proteinGrams * 4;
-      excessCarbGrams -= proteinToAdd;
+      excessCalories -= (proteinToAdd * 4);
+      
+      // Escape hatch: return any unabsorbed calories to carbs to prevent calorie loss
+      if (excessCalories > 0) {
+        carbohydrateGrams += Math.round(excessCalories / 4);
+      }
     }
   } else if (carbohydrateGrams < minCarbs) {
-    carbohydrateGrams = Math.max(carbohydrateGrams, minCarbs);
+    carbohydrateGrams = minCarbs;
+    let deficitCalories = (carbohydrateGrams * 4) + (proteinGrams * 4) + (lipidGrams * 9) - targetCalories;
+    
+    if (deficitCalories > 0) {
+      // Pull 50% from fat, 50% from protein
+      const minFatGrams = Math.max(35, Math.round(weight * 0.4));
+      const minProteinGrams = Math.max(100, Math.round(lbm * 1.4));
+      
+      const fatDeficitCap = Math.max(0, lipidGrams - minFatGrams);
+      const proteinDeficitCap = Math.max(0, proteinGrams - minProteinGrams);
+      
+      let fatToSubtract = Math.min(fatDeficitCap, Math.round((deficitCalories * 0.50) / 9));
+      lipidGrams -= fatToSubtract;
+      lipidCalories = lipidGrams * 9;
+      deficitCalories -= (fatToSubtract * 9);
+      
+      let proteinToSubtract = Math.min(proteinDeficitCap, Math.round(deficitCalories / 4));
+      proteinGrams -= proteinToSubtract;
+      pCalories = proteinGrams * 4;
+      deficitCalories -= (proteinToSubtract * 4);
+      
+      // Escape hatch: if we hit minimums and still have a deficit, reduce carbs back down
+      if (deficitCalories > 0) {
+        carbohydrateGrams = Math.max(0, carbohydrateGrams - Math.round(deficitCalories / 4));
+      }
+    }
   }
 
   // Recalculate true target calories based on rounded/capped macros
@@ -211,6 +305,23 @@ export function calculatePhysiqueCore(
   const realProteinPct = Math.round((pCalories / finalTargetCalories) * 100);
   const realCarbPct = Math.round(((carbohydrateGrams * 4) / finalTargetCalories) * 100);
   const realLipidPct = Math.round((lipidCalories / finalTargetCalories) * 100);
+
+  // Determine ideal BF range dynamically based on style and gender
+  let idealBodyFatRange = { min: 10, max: 15 };
+  if (gender === "female") {
+    if (desiredPhysiqueStyle === "Shredded") idealBodyFatRange = { min: 14, max: 17 };
+    else if (desiredPhysiqueStyle === "Lean aesthetic") idealBodyFatRange = { min: 17, max: 20 };
+    else if (desiredPhysiqueStyle === "Athletic") idealBodyFatRange = { min: 19, max: 22 };
+    else if (desiredPhysiqueStyle === "Muscular") idealBodyFatRange = { min: 21, max: 24 };
+    else idealBodyFatRange = { min: 22, max: 26 }; // Balanced / default
+  } else {
+    // male / other
+    if (desiredPhysiqueStyle === "Shredded") idealBodyFatRange = { min: 6, max: 9 };
+    else if (desiredPhysiqueStyle === "Lean aesthetic") idealBodyFatRange = { min: 9, max: 12 };
+    else if (desiredPhysiqueStyle === "Athletic") idealBodyFatRange = { min: 11, max: 14 };
+    else if (desiredPhysiqueStyle === "Muscular") idealBodyFatRange = { min: 13, max: 16 };
+    else idealBodyFatRange = { min: 14, max: 18 }; // Balanced / default
+  }
 
   return {
     bmi,
@@ -222,7 +333,7 @@ export function calculatePhysiqueCore(
     targetCalories: finalTargetCalories,
     proteinRecommendation: proteinGrams,
     recommendedStrategy,
-    idealBodyFatRange: gender === "male" ? { min: 9, max: 14 } : { min: 18, max: 23 },
+    idealBodyFatRange,
     macros: {
       protein: { grams: proteinGrams, calories: pCalories, percentage: realProteinPct },
       carbs: { grams: carbohydrateGrams, calories: carbohydrateGrams * 4, percentage: realCarbPct },
@@ -238,15 +349,17 @@ export function generatePhysiqueReportFallback(answers: any, biomechanics: any) 
   const weight = answers.weight;
   const height = answers.height;
   const bf = answers.bodyFatPercentage;
+  const style = answers.desiredPhysiqueStyle || "Lean aesthetic";
+  const timeline = answers.targetTimeline || "12 Weeks";
 
   let exec = `Your current starting point is a great foundation for your ${goalText.toLowerCase()} goal. With a realistic baseline, we can adjust your training and nutrition to help you overcome your current ${frustration.toLowerCase()} and deliver continuous progress.`;
   
   if (goalText === 'Fat Loss') {
-    exec = `We are establishing a sustainable fat loss strategy while protecting your muscle. At ${weight} kg and ~${bf}% body fat, Vaelor recommends a conservative caloric deficit focused on maintaining energy.`;
+    exec = `We are establishing a sustainable fat loss strategy targeting a ${style.toLowerCase()} physique over a ${timeline} timeline. At ${weight} kg and ~${bf}% body fat, Vaelor recommends a conservative caloric deficit focused on maintaining energy.`;
   } else if (goalText === 'Muscle Gain') {
-    exec = `We are deploying a controlled approach designed specifically for lean muscle growth. Given your ${experience.toLowerCase()} experience level, our plan uses a slight caloric surplus to prioritize steady growth without excessive fat gain.`;
+    exec = `We are deploying a controlled approach designed specifically for building a ${style.toLowerCase()} physique over a ${timeline} timeline. Given your ${experience.toLowerCase()} experience level, our plan uses a slight caloric surplus to prioritize steady growth without excessive fat gain.`;
   } else if (goalText === 'Recomp') {
-    exec = `We are setting up a recomposition protocol to help you lose fat and build muscle simultaneously. This strategy uses a precise calorie target and high protein to fuel your body effectively.`;
+    exec = `We are setting up a recomposition protocol to help you lose fat and build muscle simultaneously, aiming for a ${style.toLowerCase()} physique over a ${timeline} timeline. This strategy uses a precise calorie target and high protein to fuel your body effectively.`;
   }
 
   let biology = `To address your primary obstacle of a '${frustration.toLowerCase()}', we've adjusted your targets. For someone with an ${experience.toLowerCase()} background, plateaus often mean we need to fine-tune intake. Optimizing your protein intake around ${biomechanics?.proteinRecommendation || Math.round(weight * 2.0)}g and progressing your workouts will help break through.`;

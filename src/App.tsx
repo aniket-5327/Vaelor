@@ -348,7 +348,10 @@ function AppInner() {
         answers.activityLevel,
         answers.bodyFatPercentage,
         answers.goal,
-        answers.trainingExperience
+        answers.trainingExperience,
+        answers.desiredPhysiqueStyle,
+        answers.targetWeight,
+        answers.targetTimeline
       );
       const fallbackAnalysis = generatePhysiqueReportFallback(answers, biomechanicsResult);
       setAiAnalysis(fallbackAnalysis);
@@ -810,7 +813,10 @@ function AppInner() {
       answersData.activityLevel,
       answersData.bodyFatPercentage,
       answersData.goal,
-      answersData.trainingExperience
+      answersData.trainingExperience,
+      answersData.desiredPhysiqueStyle,
+      answersData.targetWeight,
+      answersData.targetTimeline
     );
 
     let finalAnalysis;
@@ -988,7 +994,10 @@ function AppInner() {
         updated.activityLevel,
         updated.bodyFatPercentage,
         updated.goal,
-        updated.trainingExperience
+        updated.trainingExperience,
+        updated.desiredPhysiqueStyle,
+        updated.targetWeight,
+        updated.targetTimeline
       );
 
       try {
@@ -1353,7 +1362,19 @@ function AppInner() {
           renderCount={appRenderCount.current} 
           globalCalorieTarget={
             answers 
-              ? calculatePhysiqueCore(answers.weight, answers.height, answers.age, answers.gender, answers.activityLevel, answers.bodyFatPercentage, answers.goal, answers.trainingExperience).targetCalories
+              ? calculatePhysiqueCore(
+                  answers.weight,
+                  answers.height,
+                  answers.age,
+                  answers.gender,
+                  answers.activityLevel,
+                  answers.bodyFatPercentage,
+                  answers.goal,
+                  answers.trainingExperience,
+                  answers.desiredPhysiqueStyle,
+                  answers.targetWeight,
+                  answers.targetTimeline
+                ).targetCalories
               : 0
           }
           authState={user ? `AUTHENTICATED (${user.email || user.uid})` : (CLOUD_SYNC_ENABLED ? "NOT_AUTHENTICATED (Cloud Sync Active)" : "AUTHENTICATED (Offline Mode)")}
