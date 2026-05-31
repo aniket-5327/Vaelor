@@ -977,7 +977,9 @@ function AppInner() {
       (updates.activityLevel !== undefined && updates.activityLevel !== answers.activityLevel) ||
       (updates.bodyFatPercentage !== undefined && updates.bodyFatPercentage !== answers.bodyFatPercentage) ||
       (updates.trainingExperience !== undefined && updates.trainingExperience !== answers.trainingExperience) ||
-      (updates.desiredPhysiqueStyle !== undefined && updates.desiredPhysiqueStyle !== answers.desiredPhysiqueStyle);
+      (updates.desiredPhysiqueStyle !== undefined && updates.desiredPhysiqueStyle !== answers.desiredPhysiqueStyle) ||
+      (updates.targetTimeline !== undefined && updates.targetTimeline !== answers.targetTimeline) ||
+      (updates.targetWeight !== undefined && updates.targetWeight !== answers.targetWeight);
 
     let finalAnalysis = aiAnalysis;
     let finalFallback = isFallback;
