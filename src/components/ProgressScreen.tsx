@@ -523,6 +523,12 @@ export function ProgressScreen({
       if (sleepLogRef.current && !sleepLogRef.current.contains(target)) setShowSleepLogSection(false);
       if (weightLogRef.current && !weightLogRef.current.contains(target)) setShowWeightSection(false);
       if (weeklySummaryRef.current && !weeklySummaryRef.current.contains(target)) setShowWeeklySummary(false);
+      
+      // Close NI search dropdown and focus state when clicking outside the search container
+      if (niSearchRef.current && !niSearchRef.current.contains(target)) {
+        setNiDropdownOpen(false);
+        setNiSearchFocused(false);
+      }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
@@ -1563,7 +1569,9 @@ export function ProgressScreen({
               </div>
 
               {/* Scrollable Body */}
-              <div className="overflow-y-auto flex flex-col gap-0 flex-1">
+              <div className={`flex flex-col gap-0 flex-1 pb-6 ${
+                niDropdownOpen && niResults.length > 0 && !niSelected ? 'overflow-visible' : 'overflow-y-auto'
+              }`}>
 
                 {/* ── NUTRITIONAL INTELLIGENCE SECTION ── */}
                 <div className="px-6 pt-5 pb-4 flex flex-col gap-4">
@@ -1587,7 +1595,12 @@ export function ProgressScreen({
                           setNiDropdownOpen(true);
                         }}
                         onFocus={() => { setNiDropdownOpen(true); setNiSearchFocused(true); }}
-                        onBlur={() => setNiSearchFocused(false)}
+                        onBlur={(e) => {
+                          setNiSearchFocused(false);
+                          if (e.relatedTarget && niSearchRef.current && !niSearchRef.current.contains(e.relatedTarget as Node)) {
+                            setNiDropdownOpen(false);
+                          }
+                        }}
                         className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-3 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans placeholder:text-zinc-600"
                       />
                       {niQuery && (
@@ -1608,7 +1621,7 @@ export function ProgressScreen({
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -4 }}
                           transition={{ duration: 0.15 }}
-                          className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-zinc-200 rounded-xl overflow-hidden shadow-2xl"
+                          className="absolute left-0 right-0 top-full mt-1.5 z-[100] bg-white border border-zinc-200 rounded-xl overflow-y-auto max-h-[300px] shadow-2xl"
                         >
                           {niResults.map((food, i) => (
                             <button
@@ -1732,7 +1745,7 @@ export function ProgressScreen({
                       </div>
 
                       {/* ── MANUAL ENTRY SECTION (preserved) ── */}
-                      <div className="px-6 pb-6 flex flex-col gap-4">
+                      <div className="px-6 pb-2 flex flex-col gap-4">
                   <label className="text-xs text-zinc-400 font-sans uppercase tracking-widest">Food Name</label>
                   <input 
                     type="text" 
