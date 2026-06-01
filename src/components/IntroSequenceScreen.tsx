@@ -11,7 +11,7 @@ interface IntroSequenceScreenProps {
 // Component Visuals
 // -------------------------------------------------------------
 
-// Slide 1: CNS Signal Visual (Larger, minimal transparent circle, 3s duration)
+// Slide 1: CNS Signal Visual (Larger, minimal transparent circle, 3s duration, strict cleanup)
 const CNSVisual = ({ isActive }: { isActive: boolean }) => {
   const [percent, setPercent] = useState(0);
 
@@ -24,6 +24,7 @@ const CNSVisual = ({ isActive }: { isActive: boolean }) => {
     const end = 98;
     const duration = 3000; // 3 seconds calibration
     let startTime: number | null = null;
+    let animationFrameId: number;
 
     const animate = (time: number) => {
       if (!startTime) startTime = time;
@@ -31,10 +32,14 @@ const CNSVisual = ({ isActive }: { isActive: boolean }) => {
       const ease = 1 - Math.pow(1 - progress, 3);
       setPercent(Math.floor(ease * end));
       if (progress < 1) {
-        requestAnimationFrame(animate);
+        animationFrameId = requestAnimationFrame(animate);
       }
     };
-    requestAnimationFrame(animate);
+    animationFrameId = requestAnimationFrame(animate);
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+    };
   }, [isActive]);
 
   return (
@@ -72,7 +77,7 @@ const CNSVisual = ({ isActive }: { isActive: boolean }) => {
   );
 };
 
-// Slide 2 & 4: Calibration helper components
+// Slide 2 & 4: Calibration helper components (with strict cleanup)
 const Counter = ({ target, isActive, duration = 3000 }: { target: number; isActive: boolean; duration?: number }) => {
   const [count, setCount] = useState(0);
 
@@ -82,16 +87,22 @@ const Counter = ({ target, isActive, duration = 3000 }: { target: number; isActi
       return;
     }
     let startTime: number | null = null;
+    let animationFrameId: number;
+
     const step = (timestamp: number) => {
       if (!startTime) startTime = timestamp;
       const progress = Math.min((timestamp - startTime) / duration, 1);
       const ease = 1 - Math.pow(1 - progress, 3);
       setCount(Math.floor(ease * target));
       if (progress < 1) {
-        requestAnimationFrame(step);
+        animationFrameId = requestAnimationFrame(step);
       }
     };
-    requestAnimationFrame(step);
+    animationFrameId = requestAnimationFrame(step);
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+    };
   }, [isActive, target, duration]);
 
   return <span>{count}</span>;
@@ -146,7 +157,7 @@ const IntelligenceTitle = ({
         initial={{ opacity: 0, y: 15 }}
         animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
         transition={{ duration: 0.5, ease: "easeOut" }}
-        className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-none"
+        className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-none font-heading uppercase"
       >
         {firstWord}
       </motion.h2>
@@ -166,7 +177,7 @@ const IntelligenceTitle = ({
           y: { duration: 0.5, delay: 0.25, ease: "easeOut" },
           color: { duration: 1.0, delay: 0.75, ease: "easeInOut" }
         }}
-        className="text-4xl sm:text-5xl font-black tracking-tight leading-none mt-1"
+        className="text-4xl sm:text-5xl font-black tracking-tight leading-none mt-1 font-heading uppercase"
       >
         {secondWord}
       </motion.h2>
@@ -199,7 +210,7 @@ const NutritionDesc = ({ isActive }: { isActive: boolean }) => {
   );
 };
 
-// Slide 3: Recovery Engine Visual (Clean Minimal Gauges, 3s duration)
+// Slide 3: Recovery Engine Visual (Clean Minimal Gauges, 3s duration, strict cleanup)
 const RecoveryVisual = ({ isActive }: { isActive: boolean }) => {
   const [readiness, setReadiness] = useState(0);
   const [sleep, setSleep] = useState(0);
@@ -212,6 +223,7 @@ const RecoveryVisual = ({ isActive }: { isActive: boolean }) => {
     }
     const duration = 3000; // 3 seconds calibration
     let startTime: number | null = null;
+    let animationFrameId: number;
 
     const animate = (time: number) => {
       if (!startTime) startTime = time;
@@ -220,10 +232,14 @@ const RecoveryVisual = ({ isActive }: { isActive: boolean }) => {
       setReadiness(Math.floor(ease * 88));
       setSleep(Math.floor(ease * 92));
       if (progress < 1) {
-        requestAnimationFrame(animate);
+        animationFrameId = requestAnimationFrame(animate);
       }
     };
-    requestAnimationFrame(animate);
+    animationFrameId = requestAnimationFrame(animate);
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+    };
   }, [isActive]);
 
   return (
@@ -259,7 +275,7 @@ const RecoveryVisual = ({ isActive }: { isActive: boolean }) => {
   );
 };
 
-// Slide 4: Physique Intelligence Visual (Sleek Clean Table, 3s duration)
+// Slide 4: Physique Intelligence Visual (Sleek Clean Table, 3s duration, strict cleanup)
 const PhysiqueVisual = ({ isActive }: { isActive: boolean }) => {
   const [bf, setBf] = useState(0);
   const [ffmi, setFfmi] = useState(0);
@@ -276,6 +292,7 @@ const PhysiqueVisual = ({ isActive }: { isActive: boolean }) => {
     }
     const duration = 3000; // 3 seconds calibration
     let startTime: number | null = null;
+    let animationFrameId: number;
 
     const animate = (time: number) => {
       if (!startTime) startTime = time;
@@ -286,10 +303,14 @@ const PhysiqueVisual = ({ isActive }: { isActive: boolean }) => {
       setLeanMass(parseFloat((ease * 55.4).toFixed(1)));
       setBmi(parseFloat((ease * 23.5).toFixed(1)));
       if (progress < 1) {
-        requestAnimationFrame(animate);
+        animationFrameId = requestAnimationFrame(animate);
       }
     };
-    requestAnimationFrame(animate);
+    animationFrameId = requestAnimationFrame(animate);
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+    };
   }, [isActive]);
 
   return (
@@ -393,49 +414,46 @@ const AdaptiveVisual = ({ isActive }: { isActive: boolean }) => {
 // Layout Helpers
 // -------------------------------------------------------------
 
-const ArrowIcon = () => (
+// Single long, thin, glowing arrow SVG
+const SingleArrowIcon = () => (
   <svg 
-    width="16" 
-    height="48" 
-    viewBox="0 0 16 48" 
+    width="20" 
+    height="64" 
+    viewBox="0 0 20 64" 
     fill="none" 
     xmlns="http://www.w3.org/2000/svg"
-    className="text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.7)]"
+    className="text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.6)]"
   >
     <path 
-      d="M8 2V46M8 46L2 40M8 46L14 40" 
+      d="M10 2V62M10 62L4 56M10 62L16 56" 
       stroke="currentColor" 
-      strokeWidth="1.2" 
+      strokeWidth="1" 
       strokeLinecap="round" 
       strokeLinejoin="round" 
     />
   </svg>
 );
 
-const HorizontalArrows = ({ isVisible }: { isVisible: boolean }) => {
+const SingleArrowIndicator = ({ isVisible }: { isVisible: boolean }) => {
   return (
     <motion.div 
       initial={{ opacity: 0 }}
       animate={{ opacity: isVisible ? 1 : 0 }}
-      transition={{ duration: 0.5, ease: "easeInOut" }}
-      className="flex items-center gap-10 justify-center h-20 w-full select-none pointer-events-none"
+      transition={{ duration: isVisible ? 0.4 : 0, ease: "easeInOut" }}
+      className="flex items-center justify-center h-24 w-full select-none pointer-events-none"
     >
-      {[0, 1, 2].map((i) => (
-        <motion.div
-          key={i}
-          animate={isVisible ? { 
-            y: [-8, 8, -8] 
-          } : { y: 0 }}
-          transition={{ 
-            duration: 2.0, 
-            repeat: Infinity, 
-            delay: i * 0.25,
-            ease: "easeInOut" 
-          }}
-        >
-          <ArrowIcon />
-        </motion.div>
-      ))}
+      <motion.div
+        animate={isVisible ? { 
+          y: [-8, 8, -8] 
+        } : { y: 0 }}
+        transition={{ 
+          duration: 2.0, 
+          repeat: Infinity, 
+          ease: "easeInOut" 
+        }}
+      >
+        <SingleArrowIcon />
+      </motion.div>
     </motion.div>
   );
 };
@@ -462,7 +480,7 @@ const StandardSlide = ({
   const isActive = activeSlide === index;
 
   return (
-    <section className={`h-dvh w-full shrink-0 flex flex-col justify-between px-6 pt-24 pb-12 relative overflow-hidden bg-black ${alignLeft ? "items-start text-left" : "items-center text-center"}`}>
+    <section className={`h-full w-full shrink-0 flex flex-col justify-between px-6 pt-24 pb-12 relative overflow-hidden bg-black ${alignLeft ? "items-start text-left" : "items-center text-center"}`}>
       {/* Top spacing */}
       <div className="h-4" />
 
@@ -565,27 +583,15 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
 
   // Manage lock state and arrow visibility delays
   useEffect(() => {
-    const isFirstMount = activeSlide === 0 && isLocked && !showArrows;
-
-    let transitionTimer: any;
-    if (!isFirstMount) {
-      // Keep arrows visible during transition, then hide
-      transitionTimer = setTimeout(() => {
-        setShowArrows(false);
-        setIsLocked(true);
-      }, 800); // 800ms transition duration
-    } else {
-      setIsLocked(true);
-      setShowArrows(false);
-    }
+    setIsLocked(true);
+    setShowArrows(false);
 
     const lockTimer = setTimeout(() => {
       setIsLocked(false);
       setShowArrows(true);
-    }, isFirstMount ? 4000 : 4800); // 4s lock (+ 0.8s transition if not first mount)
+    }, 4000); // 3s animation + 1s buffer = 4s total lock
 
     return () => {
-      clearTimeout(transitionTimer);
       clearTimeout(lockTimer);
     };
   }, [activeSlide]);
@@ -607,6 +613,8 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
       if (diffY > 0) {
         // Swiped up -> next slide
         if (activeSlide < 4) {
+          setIsLocked(true);
+          setShowArrows(false);
           setActiveSlide(prev => prev + 1);
         } else {
           // Swipe up on Slide 5 initializes onboarding
@@ -615,6 +623,8 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
       } else {
         // Swiped down -> previous slide
         if (activeSlide > 0) {
+          setIsLocked(true);
+          setShowArrows(false);
           setActiveSlide(prev => prev - 1);
         }
       }
@@ -629,6 +639,8 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
     if (e.deltaY > 15) {
       if (activeSlide < 4) {
         lastScrollTime.current = now;
+        setIsLocked(true);
+        setShowArrows(false);
         setActiveSlide(prev => prev + 1);
       } else {
         onComplete();
@@ -636,6 +648,8 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
     } else if (e.deltaY < -15) {
       if (activeSlide > 0) {
         lastScrollTime.current = now;
+        setIsLocked(true);
+        setShowArrows(false);
         setActiveSlide(prev => prev - 1);
       }
     }
@@ -650,7 +664,7 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onWheel={handleWheel}
-      className="fixed inset-0 bg-[#000000] text-white font-sans overflow-hidden select-none z-50 h-dvh w-screen"
+      className="fixed inset-0 bg-[#000000] text-white font-sans overflow-hidden select-none z-50 w-full h-full"
     >
       
       {/* Clean Minimal Layout Backdrop Grid */}
@@ -668,9 +682,9 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
         </span>
       </div>
 
-      {/* Fixed Bottom Arrows Overlay */}
+      {/* Fixed Bottom Single Arrow Overlay */}
       <div className="fixed bottom-6 left-0 right-0 z-40 pointer-events-none w-full flex justify-center">
-        <HorizontalArrows isVisible={showArrows} />
+        <SingleArrowIndicator isVisible={showArrows} />
       </div>
 
       {/* Translating Wrapper */}
@@ -681,7 +695,7 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
           className="w-full h-full flex flex-col"
         >
           {/* Slide 1: YOUR BODY IS SPEAKING */}
-          <section className="h-dvh w-full shrink-0 flex flex-col justify-between items-center px-6 pt-24 pb-12 relative overflow-hidden bg-black">
+          <section className="h-full w-full shrink-0 flex flex-col justify-between items-center px-6 pt-24 pb-12 relative overflow-hidden bg-black">
             <div className="h-4" />
 
             <div className="flex-1 w-full flex items-center justify-center overflow-hidden">
@@ -701,7 +715,7 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
           </section>
 
           {/* Slide 2: NUTRITION INTELLIGENCE */}
-          <section className="h-dvh w-full shrink-0 flex flex-col justify-between items-start px-8 pt-24 pb-12 relative overflow-hidden bg-black">
+          <section className="h-full w-full shrink-0 flex flex-col justify-between items-start px-8 pt-24 pb-12 relative overflow-hidden bg-black">
             {/* Header */}
             <div className="w-full flex items-baseline gap-2.5 mt-4">
               <motion.span

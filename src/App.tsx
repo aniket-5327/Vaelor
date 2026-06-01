@@ -762,7 +762,7 @@ function AppInner() {
     
     // Onboarding status logic:
     // Onboarding is completed if answers state and aiAnalysis state are populated OR we have them stored.
-    const isOnboardingCompleted = (answers !== null && aiAnalysis !== null) || (hasStoredAnswers && hasStoredAnalysis);
+    const isOnboardingCompleted = hasStoredAnswers && hasStoredAnalysis;
 
     // Sync localStorage markers immediately based on calculated state to ensure true alignment
     if (isOnboardingCompleted && isAuthed) {
