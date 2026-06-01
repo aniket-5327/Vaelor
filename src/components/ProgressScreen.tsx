@@ -456,6 +456,8 @@ export function ProgressScreen({
   const [niUnit, setNiUnit] = useState<"g" | "kg" | "serving" | "piece">("g");
   const niSearchRef = useReactRef<HTMLDivElement>(null);
   const [niDropdownOpen, setNiDropdownOpen] = useState(false);
+  const [niSearchFocused, setNiSearchFocused] = useState(false);
+  const [niSuccessVisible, setNiSuccessVisible] = useState(false);
 
   const niResults = React.useMemo(() => {
     if (!niQuery.trim() || niQuery.length < 2) return [];
@@ -471,6 +473,7 @@ export function ProgressScreen({
   }, [niSelected, niQty, niUnit]);
 
   const handleNiAdd = () => {
+    if (niSuccessVisible) return;
     if (!niSelected || !niPreview) return;
     const qty = typeof niQty === "string" ? parseFloat(niQty) : niQty;
     if (!qty || isNaN(qty) || qty <= 0) return;
@@ -484,11 +487,12 @@ export function ProgressScreen({
       fats: niPreview.fat,
       timestamp: Date.now()
     });
-    setNiQuery("");
-    setNiSelected(null);
-    setNiQty(100);
-    setNiUnit("g");
-    setShowModal(false);
+    setNiSuccessVisible(true);
+    setTimeout(() => {
+      setNiSuccessVisible(false);
+      resetNiState();
+      setShowModal(false);
+    }, 2000);
   };
 
   const resetNiState = () => {
@@ -1564,9 +1568,9 @@ export function ProgressScreen({
                 {/* ── NUTRITIONAL INTELLIGENCE SECTION ── */}
                 <div className="px-6 pt-5 pb-4 flex flex-col gap-4">
                   {/* Section label */}
-                  <div className="flex items-center gap-2">
+                  <div className="inline-flex items-center gap-2 bg-gradient-to-r from-zinc-900 to-amber-900/20 border border-amber-500/20 rounded-full px-3 py-1.5 self-start shadow-[0_0_15px_rgba(245,158,11,0.1)]">
                     <Zap className="w-3.5 h-3.5 text-amber-400" />
-                    <span className="text-[10px] uppercase font-mono tracking-[0.2em] text-amber-400/80 font-semibold">Nutritional Intelligence</span>
+                    <span className="text-[10px] uppercase font-mono tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]">Nutritional Intelligence</span>
                   </div>
 
                   {/* Search */}
@@ -1582,7 +1586,8 @@ export function ProgressScreen({
                           setNiSelected(null);
                           setNiDropdownOpen(true);
                         }}
-                        onFocus={() => setNiDropdownOpen(true)}
+                        onFocus={() => { setNiDropdownOpen(true); setNiSearchFocused(true); }}
+                        onBlur={() => setNiSearchFocused(false)}
                         className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-3 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans placeholder:text-zinc-600"
                       />
                       {niQuery && (
@@ -1711,15 +1716,23 @@ export function ProgressScreen({
                   </AnimatePresence>
                 </div>
 
-                {/* Divider */}
-                <div className="flex items-center gap-3 px-6 py-2">
-                  <div className="flex-1 h-px bg-white/5" />
-                  <span className="text-[9px] uppercase font-mono tracking-[0.2em] text-zinc-600">or manual entry</span>
-                  <div className="flex-1 h-px bg-white/5" />
-                </div>
+                <AnimatePresence>
+                  {!(niSearchFocused || niSelected || niDropdownOpen) && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="overflow-hidden"
+                    >
+                      {/* Divider */}
+                      <div className="flex items-center gap-4 px-6 py-4">
+                        <div className="flex-1 h-[2px] bg-gradient-to-r from-transparent to-white/10" />
+                        <span className="text-xs font-bold uppercase font-mono tracking-[0.25em] text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.4)]">or manual entry</span>
+                        <div className="flex-1 h-[2px] bg-gradient-to-l from-transparent to-white/10" />
+                      </div>
 
-                {/* ── MANUAL ENTRY SECTION (preserved) ── */}
-                <div className="px-6 pb-6 flex flex-col gap-4">
+                      {/* ── MANUAL ENTRY SECTION (preserved) ── */}
+                      <div className="px-6 pb-6 flex flex-col gap-4">
                   <label className="text-xs text-zinc-400 font-sans uppercase tracking-widest">Food Name</label>
                   <input 
                     type="text" 
@@ -1779,8 +1792,30 @@ export function ProgressScreen({
                     Save Record
                   </button>
                 </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
               </div>{/* end scrollable body */}
+
+              <AnimatePresence>
+                {niSuccessVisible && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    transition={{ duration: 0.3 }}
+                    className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md"
+                  >
+                    <div className="flex flex-col items-center justify-center gap-4">
+                      <div className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center border border-emerald-500/50 shadow-[0_0_30px_rgba(16,185,129,0.3)]">
+                        <Check className="w-8 h-8 text-emerald-400" />
+                      </div>
+                      <span className="text-white font-sans text-sm tracking-wide font-medium">Food has been logged</span>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </motion.div>
           </div>
         )}
