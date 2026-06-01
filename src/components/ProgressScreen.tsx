@@ -1655,7 +1655,7 @@ export function ProgressScreen({
     showFoodLog,
     showSleepLogSection,
     showWeightSection,
-    hasLoggedWeightThisCycle,
+    hasLoggedWeightThisWeek,
     hasLoggedSleepToday,
     adherence,
     onDeleteWeightLog,
