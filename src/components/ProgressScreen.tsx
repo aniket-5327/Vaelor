@@ -1612,11 +1612,11 @@ export function ProgressScreen({
                                 setNiQuery(food.name);
                                 setNiDropdownOpen(false);
                               }}
-                              className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-amber-50 active:bg-amber-100 transition-colors text-left border-b border-zinc-100 last:border-b-0"
+                              className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-zinc-100 active:bg-zinc-200 transition-colors text-left border-b border-zinc-100 last:border-b-0"
                             >
                               <div className="flex flex-col">
-                                <span className="text-xs text-zinc-900 font-medium">{food.name}</span>
-                                <span className="text-[10px] text-zinc-500 font-mono">{food.cal} kcal · {food.pro}g P · {food.carb}g C · {food.fat}g F per 100g</span>
+                                <span className="text-xs text-black font-medium">{food.name}</span>
+                                <span className="text-[10px] text-zinc-600 font-mono">{food.cal} kcal · {food.pro}g P · {food.carb}g C · {food.fat}g F per 100g</span>
                               </div>
                               <span className="text-[9px] uppercase tracking-wider text-amber-700 bg-amber-100 rounded-full px-2 py-0.5 ml-2 shrink-0">{food.category}</span>
                             </button>
