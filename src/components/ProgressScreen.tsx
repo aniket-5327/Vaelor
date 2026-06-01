@@ -195,9 +195,9 @@ const NI_DATABASE: NIFood[] = [
   { name: "Shrikhand",                   cal: 170, pro: 5,    carb: 30,   fat: 4,   category: "Indian",  gramsPerServing: 100 },
   { name: "Kulfi (plain)",               cal: 175, pro: 5,    carb: 23,   fat: 7,   category: "Indian",  gramsPerPiece: 60,  gramsPerServing: 60 },
   // ─── Noodles & Instant (audited) ─────────────────────────────────────────────
-  // AUDIT NOTE — Maggi (70g dry pack): 370 kcal/100g → 259 kcal/pack ✓
-  { name: "Maggi Noodles (1 pack, dry)", cal: 370, pro: 9,    carb: 54,   fat: 13,  category: "Instant", gramsPerPiece: 70,  gramsPerServing: 70 },
-  { name: "Maggi Noodles (cooked)",      cal: 185, pro: 4.5,  carb: 27,   fat: 6.5, category: "Instant", gramsPerServing: 200 },
+  // AUDIT NOTE — Maggi (70g dry pack): ~299 kcal actual → 427 kcal/100g
+  { name: "Maggi Noodles (1 pack, dry)", cal: 427, pro: 8.2,  carb: 61.2, fat: 15.7, category: "Instant", gramsPerPiece: 70,  gramsPerServing: 70 },
+  { name: "Maggi Noodles (cooked)",      cal: 102, pro: 2.8,  carb: 20.7, fat: 5.3,  category: "Instant", gramsPerServing: 295 },
   { name: "Pasta (cooked)",              cal: 131, pro: 5,    carb: 25,   fat: 1.1, category: "Carbs",   gramsPerServing: 180 },
   { name: "Instant Ramen (cooked)",      cal: 188, pro: 5,    carb: 27,   fat: 7,   category: "Instant", gramsPerServing: 250 },
   { name: "Cup Noodles (1 cup)",         cal: 380, pro: 7,    carb: 52,   fat: 17,  category: "Instant", gramsPerPiece: 75,  gramsPerServing: 75 },
