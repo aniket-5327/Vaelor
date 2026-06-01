@@ -1,10 +1,107 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef as useReactRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Check, Target, Activity, Flame, ChevronRight, Apple, X, ChevronDown, Moon, Scale, Trash2 } from "lucide-react";
+import { Plus, Check, Target, Activity, Flame, ChevronRight, Apple, X, ChevronDown, Moon, Scale, Trash2, Search, Zap } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDate, getAdherenceDateStr, isSameAdherenceDay } from "../utils/timeTracker";
 import { NumericInput } from "./NumericInput";
+
+// ─── Nutritional Intelligence Database (per 100g unless noted) ───────────────
+// Values: { cal, pro, carb, fat } all per 100g of the raw/cooked food
+const NI_DATABASE: { name: string; cal: number; pro: number; carb: number; fat: number; category: string }[] = [
+  // Proteins
+  { name: "Chicken Breast (cooked)", cal: 165, pro: 31, carb: 0, fat: 3.6, category: "Protein" },
+  { name: "Chicken Thigh (cooked)", cal: 209, pro: 26, carb: 0, fat: 11, category: "Protein" },
+  { name: "Turkey Breast (cooked)", cal: 135, pro: 30, carb: 0, fat: 1, category: "Protein" },
+  { name: "Beef (lean mince, cooked)", cal: 218, pro: 26, carb: 0, fat: 13, category: "Protein" },
+  { name: "Beef Steak (sirloin)", cal: 207, pro: 26, carb: 0, fat: 11, category: "Protein" },
+  { name: "Salmon (cooked)", cal: 208, pro: 20, carb: 0, fat: 13, category: "Protein" },
+  { name: "Tuna (canned in water)", cal: 116, pro: 26, carb: 0, fat: 1, category: "Protein" },
+  { name: "Cod (cooked)", cal: 105, pro: 23, carb: 0, fat: 1, category: "Protein" },
+  { name: "Tilapia (cooked)", cal: 128, pro: 26, carb: 0, fat: 3, category: "Protein" },
+  { name: "Shrimp (cooked)", cal: 99, pro: 24, carb: 0, fat: 0.3, category: "Protein" },
+  { name: "Eggs (whole)", cal: 155, pro: 13, carb: 1.1, fat: 11, category: "Protein" },
+  { name: "Egg Whites", cal: 52, pro: 11, carb: 0.7, fat: 0.2, category: "Protein" },
+  { name: "Greek Yogurt (plain)", cal: 59, pro: 10, carb: 3.6, fat: 0.4, category: "Protein" },
+  { name: "Cottage Cheese", cal: 98, pro: 11, carb: 3.4, fat: 4.3, category: "Protein" },
+  { name: "Whey Protein Powder", cal: 370, pro: 80, carb: 6, fat: 3, category: "Protein" },
+  { name: "Pork Loin (cooked)", cal: 185, pro: 29, carb: 0, fat: 7, category: "Protein" },
+  { name: "Lamb (cooked)", cal: 258, pro: 25, carb: 0, fat: 17, category: "Protein" },
+  // Dairy
+  { name: "Milk (whole)", cal: 61, pro: 3.2, carb: 4.8, fat: 3.3, category: "Dairy" },
+  { name: "Milk (skim)", cal: 35, pro: 3.4, carb: 4.9, fat: 0.1, category: "Dairy" },
+  { name: "Cheddar Cheese", cal: 403, pro: 25, carb: 1.3, fat: 33, category: "Dairy" },
+  { name: "Mozzarella", cal: 280, pro: 28, carb: 2.2, fat: 17, category: "Dairy" },
+  { name: "Butter", cal: 717, pro: 0.9, carb: 0.1, fat: 81, category: "Dairy" },
+  // Carbohydrates
+  { name: "White Rice (cooked)", cal: 130, pro: 2.7, carb: 28, fat: 0.3, category: "Carbs" },
+  { name: "Brown Rice (cooked)", cal: 112, pro: 2.3, carb: 24, fat: 0.8, category: "Carbs" },
+  { name: "Oats (dry)", cal: 379, pro: 13, carb: 68, fat: 6.5, category: "Carbs" },
+  { name: "Pasta (cooked)", cal: 131, pro: 5, carb: 25, fat: 1.1, category: "Carbs" },
+  { name: "White Bread", cal: 265, pro: 9, carb: 49, fat: 3.2, category: "Carbs" },
+  { name: "Whole Wheat Bread", cal: 247, pro: 13, carb: 41, fat: 4.2, category: "Carbs" },
+  { name: "Potato (baked)", cal: 93, pro: 2.5, carb: 21, fat: 0.1, category: "Carbs" },
+  { name: "Sweet Potato (baked)", cal: 90, pro: 2, carb: 21, fat: 0.1, category: "Carbs" },
+  { name: "Quinoa (cooked)", cal: 120, pro: 4.4, carb: 22, fat: 1.9, category: "Carbs" },
+  { name: "Lentils (cooked)", cal: 116, pro: 9, carb: 20, fat: 0.4, category: "Carbs" },
+  { name: "Chickpeas (cooked)", cal: 164, pro: 9, carb: 27, fat: 2.6, category: "Carbs" },
+  { name: "Black Beans (cooked)", cal: 132, pro: 8.9, carb: 24, fat: 0.5, category: "Carbs" },
+  { name: "Banana", cal: 89, pro: 1.1, carb: 23, fat: 0.3, category: "Carbs" },
+  { name: "Apple", cal: 52, pro: 0.3, carb: 14, fat: 0.2, category: "Carbs" },
+  { name: "Orange", cal: 47, pro: 0.9, carb: 12, fat: 0.1, category: "Carbs" },
+  { name: "Mango", cal: 60, pro: 0.8, carb: 15, fat: 0.4, category: "Carbs" },
+  { name: "Blueberries", cal: 57, pro: 0.7, carb: 14, fat: 0.3, category: "Carbs" },
+  { name: "Strawberries", cal: 32, pro: 0.7, carb: 8, fat: 0.3, category: "Carbs" },
+  { name: "Grapes", cal: 69, pro: 0.7, carb: 18, fat: 0.2, category: "Carbs" },
+  // Fats
+  { name: "Avocado", cal: 160, pro: 2, carb: 9, fat: 15, category: "Fats" },
+  { name: "Almonds", cal: 579, pro: 21, carb: 22, fat: 50, category: "Fats" },
+  { name: "Peanuts", cal: 567, pro: 26, carb: 16, fat: 49, category: "Fats" },
+  { name: "Cashews", cal: 553, pro: 18, carb: 30, fat: 44, category: "Fats" },
+  { name: "Walnuts", cal: 654, pro: 15, carb: 14, fat: 65, category: "Fats" },
+  { name: "Peanut Butter", cal: 588, pro: 25, carb: 20, fat: 50, category: "Fats" },
+  { name: "Olive Oil", cal: 884, pro: 0, carb: 0, fat: 100, category: "Fats" },
+  { name: "Coconut Oil", cal: 862, pro: 0, carb: 0, fat: 100, category: "Fats" },
+  { name: "Chia Seeds", cal: 486, pro: 17, carb: 42, fat: 31, category: "Fats" },
+  { name: "Flaxseeds", cal: 534, pro: 18, carb: 29, fat: 42, category: "Fats" },
+  // Vegetables
+  { name: "Broccoli (cooked)", cal: 35, pro: 2.4, carb: 7, fat: 0.4, category: "Vegetables" },
+  { name: "Spinach (cooked)", cal: 23, pro: 3, carb: 3.8, fat: 0.4, category: "Vegetables" },
+  { name: "Kale (cooked)", cal: 28, pro: 1.9, carb: 5.6, fat: 0.4, category: "Vegetables" },
+  { name: "Green Beans (cooked)", cal: 31, pro: 1.8, carb: 7, fat: 0.2, category: "Vegetables" },
+  { name: "Asparagus (cooked)", cal: 22, pro: 2.4, carb: 4, fat: 0.2, category: "Vegetables" },
+  { name: "Bell Pepper", cal: 31, pro: 1, carb: 7, fat: 0.3, category: "Vegetables" },
+  { name: "Cucumber", cal: 16, pro: 0.7, carb: 3.6, fat: 0.1, category: "Vegetables" },
+  { name: "Tomato", cal: 18, pro: 0.9, carb: 3.9, fat: 0.2, category: "Vegetables" },
+  { name: "Carrots", cal: 41, pro: 0.9, carb: 10, fat: 0.2, category: "Vegetables" },
+  { name: "Cauliflower (cooked)", cal: 23, pro: 1.8, carb: 4.7, fat: 0.3, category: "Vegetables" },
+  { name: "Mushrooms (cooked)", cal: 28, pro: 2.2, carb: 5.3, fat: 0.5, category: "Vegetables" },
+  { name: "Zucchini (cooked)", cal: 17, pro: 1.1, carb: 3.5, fat: 0.3, category: "Vegetables" },
+  // Beverages / Other
+  { name: "Protein Bar (avg)", cal: 200, pro: 20, carb: 22, fat: 7, category: "Snacks" },
+  { name: "Dark Chocolate (70%)", cal: 598, pro: 8, carb: 46, fat: 43, category: "Snacks" },
+  { name: "Rice Cakes (plain)", cal: 387, pro: 8, carb: 81, fat: 2.8, category: "Snacks" },
+  { name: "Hummus", cal: 177, pro: 8, carb: 14, fat: 10, category: "Snacks" },
+];
+
+// Serving size defaults per unit (multiplier relative to 1g)
+const UNIT_SCALE: Record<string, number> = {
+  g: 1,
+  kg: 1000,
+  serving: 150, // default serving ~150g
+  piece: 100,   // default piece ~100g
+};
+
+function calcNI(food: typeof NI_DATABASE[0], qty: number, unit: string) {
+  const grams = qty * (UNIT_SCALE[unit] || 1);
+  const scale = grams / 100;
+  return {
+    calories: Math.round(food.cal * scale),
+    protein: Math.round(food.pro * scale * 10) / 10,
+    carbs: Math.round(food.carb * scale * 10) / 10,
+    fat: Math.round(food.fat * scale * 10) / 10,
+  };
+}
 
 interface ProgressScreenProps {
   answers: OnboardingAnswers;
@@ -51,6 +148,52 @@ export function ProgressScreen({
   const [protein, setProtein] = useState<number | "">("");
   const [carbs, setCarbs] = useState<number | "">("");
   const [fats, setFats] = useState<number | "">("");
+
+  // ── Nutritional Intelligence state ────────────────────────────────────────
+  const [niQuery, setNiQuery] = useState("");
+  const [niSelected, setNiSelected] = useState<typeof NI_DATABASE[0] | null>(null);
+  const [niQty, setNiQty] = useState<number>(100);
+  const [niUnit, setNiUnit] = useState<"g" | "kg" | "serving" | "piece">("g");
+  const niSearchRef = useReactRef<HTMLDivElement>(null);
+  const [niDropdownOpen, setNiDropdownOpen] = useState(false);
+
+  const niResults = React.useMemo(() => {
+    if (!niQuery.trim() || niQuery.length < 2) return [];
+    const q = niQuery.toLowerCase();
+    return NI_DATABASE.filter(f => f.name.toLowerCase().includes(q)).slice(0, 8);
+  }, [niQuery]);
+
+  const niPreview = React.useMemo(() => {
+    if (!niSelected) return null;
+    return calcNI(niSelected, niQty, niUnit);
+  }, [niSelected, niQty, niUnit]);
+
+  const handleNiAdd = () => {
+    if (!niSelected || !niPreview) return;
+    const label = `${niSelected.name} (${niQty}${niUnit})`;
+    onAddFoodLog({
+      id: Date.now().toString(),
+      name: label,
+      calories: niPreview.calories,
+      protein: niPreview.protein,
+      carbs: niPreview.carbs,
+      fats: niPreview.fat,
+      timestamp: Date.now()
+    });
+    setNiQuery("");
+    setNiSelected(null);
+    setNiQty(100);
+    setNiUnit("g");
+    setShowModal(false);
+  };
+
+  const resetNiState = () => {
+    setNiQuery("");
+    setNiSelected(null);
+    setNiQty(100);
+    setNiUnit("g");
+    setNiDropdownOpen(false);
+  };
   
   const [sleepHours, setSleepHours] = useState<number | "">(8);
   const [sleepMinutes, setSleepMinutes] = useState<number | "">(0);
@@ -1101,75 +1244,235 @@ export function ProgressScreen({
               initial={{ opacity: 0, scale: 0.95, y: 20 }} 
               animate={{ opacity: 1, scale: 1, y: 0 }} 
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-6"
+              className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh]"
             >
-              <div className="flex justify-between items-center">
+              {/* Modal Header */}
+              <div className="flex justify-between items-center px-6 pt-6 pb-4 border-b border-white/5 shrink-0">
                 <span className="text-sm font-light text-white tracking-wide">Log Food</span>
-                <button onClick={() => setShowModal(false)} className="text-zinc-500 hover:text-white transition-colors">
+                <button onClick={() => { setShowModal(false); resetNiState(); }} className="text-zinc-500 hover:text-white transition-colors">
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="flex flex-col gap-4">
-                <label className="text-xs text-zinc-400 font-sans uppercase tracking-widest">Food Name</label>
-                <input 
-                  type="text" 
-                  value={mealName}
-                  placeholder="Enter food name"
-                  onChange={(e) => setMealName(e.target.value)}
-                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans"
-                />
+              {/* Scrollable Body */}
+              <div className="overflow-y-auto flex flex-col gap-0 flex-1">
 
-                <div className="grid grid-cols-2 gap-4">
-                   <div>
-                     <label className="text-xs text-zinc-400 font-sans uppercase tracking-widest">Calories</label>
-                     <NumericInput 
-                       min="0"
-                       value={calories}
-                       placeholder="Calories"
-                       onChange={(val) => setCalories(val)}
-                       className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans mt-2"
-                     />
-                   </div>
-                   <div>
-                     <label className="text-xs text-emerald-400/80 font-sans uppercase tracking-widest">Protein (g)</label>
-                     <NumericInput 
-                       min="0"
-                       value={protein}
-                       placeholder="Protein (g)"
-                       onChange={(val) => setProtein(val)}
-                       className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans mt-2"
-                     />
-                   </div>
-                   <div>
-                     <label className="text-xs text-sky-400/80 font-sans uppercase tracking-widest">Carbs (g)</label>
-                     <NumericInput 
-                       min="0"
-                       value={carbs}
-                       placeholder="Carbs (g)"
-                       onChange={(val) => setCarbs(val)}
-                       className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans mt-2"
-                     />
-                   </div>
-                   <div>
-                     <label className="text-xs text-indigo-400/80 font-sans uppercase tracking-widest">Fats (g)</label>
-                     <NumericInput 
-                       min="0"
-                       value={fats}
-                       placeholder="Fat (g)"
-                       onChange={(val) => setFats(val)}
-                       className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans mt-2"
-                     />
-                   </div>
+                {/* ── NUTRITIONAL INTELLIGENCE SECTION ── */}
+                <div className="px-6 pt-5 pb-4 flex flex-col gap-4">
+                  {/* Section label */}
+                  <div className="flex items-center gap-2">
+                    <Zap className="w-3.5 h-3.5 text-amber-400" />
+                    <span className="text-[10px] uppercase font-mono tracking-[0.2em] text-amber-400/80 font-semibold">Nutritional Intelligence</span>
+                  </div>
+
+                  {/* Search */}
+                  <div className="relative" ref={niSearchRef}>
+                    <div className="relative flex items-center">
+                      <Search className="absolute left-3 w-3.5 h-3.5 text-zinc-500 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={niQuery}
+                        placeholder="Search food (e.g. Chicken Breast)"
+                        onChange={(e) => {
+                          setNiQuery(e.target.value);
+                          setNiSelected(null);
+                          setNiDropdownOpen(true);
+                        }}
+                        onFocus={() => setNiDropdownOpen(true)}
+                        className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-3 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans placeholder:text-zinc-600"
+                      />
+                      {niQuery && (
+                        <button
+                          onClick={() => { setNiQuery(""); setNiSelected(null); setNiDropdownOpen(false); }}
+                          className="absolute right-3 text-zinc-500 hover:text-white transition-colors"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Dropdown results */}
+                    <AnimatePresence>
+                      {niDropdownOpen && niResults.length > 0 && !niSelected && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.15 }}
+                          className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-[#141414] border border-white/10 rounded-xl overflow-hidden shadow-2xl"
+                        >
+                          {niResults.map((food, i) => (
+                            <button
+                              key={i}
+                              onClick={() => {
+                                setNiSelected(food);
+                                setNiQuery(food.name);
+                                setNiDropdownOpen(false);
+                              }}
+                              className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-white/5 transition-colors text-left border-b border-white/5 last:border-b-0"
+                            >
+                              <div className="flex flex-col">
+                                <span className="text-xs text-white font-light">{food.name}</span>
+                                <span className="text-[10px] text-zinc-500 font-mono">{food.cal} kcal · {food.pro}g P · {food.carb}g C · {food.fat}g F per 100g</span>
+                              </div>
+                              <span className="text-[9px] uppercase tracking-wider text-zinc-600 bg-white/5 rounded-full px-2 py-0.5 ml-2 shrink-0">{food.category}</span>
+                            </button>
+                          ))}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  {/* Quantity + Unit — only shown when a food is selected */}
+                  <AnimatePresence>
+                    {niSelected && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 8 }}
+                        transition={{ duration: 0.2 }}
+                        className="flex flex-col gap-3"
+                      >
+                        {/* Qty + Unit row */}
+                        <div className="flex gap-3 items-end">
+                          <div className="flex flex-col gap-1 flex-1">
+                            <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Quantity</label>
+                            <input
+                              type="number"
+                              min="1"
+                              max="9999"
+                              value={niQty}
+                              onChange={(e) => setNiQty(Math.max(1, parseFloat(e.target.value) || 1))}
+                              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans"
+                            />
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Unit</label>
+                            <div className="flex gap-1">
+                              {(["g", "kg", "serving", "piece"] as const).map((u) => (
+                                <button
+                                  key={u}
+                                  onClick={() => setNiUnit(u)}
+                                  className={`px-2.5 py-2 rounded-lg text-[10px] font-mono uppercase tracking-wide border transition-all ${
+                                    niUnit === u
+                                      ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
+                                      : "bg-white/5 border-white/10 text-zinc-500 hover:border-white/20 hover:text-zinc-300"
+                                  }`}
+                                >
+                                  {u}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Macro preview card */}
+                        {niPreview && (
+                          <div className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.04] p-4 flex flex-col gap-3">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-mono tracking-[0.15em] text-amber-400/70">Calculated Nutrition</span>
+                              <span className="text-[10px] text-zinc-500 font-mono">{niQty}{niUnit} · ~{Math.round(niQty * (UNIT_SCALE[niUnit] || 1))}g</span>
+                            </div>
+                            <div className="grid grid-cols-4 gap-2">
+                              {[
+                                { label: "Calories", value: `${niPreview.calories}`, unit: "kcal", color: "text-white" },
+                                { label: "Protein", value: `${niPreview.protein}`, unit: "g", color: "text-emerald-400" },
+                                { label: "Carbs", value: `${niPreview.carbs}`, unit: "g", color: "text-sky-400" },
+                                { label: "Fat", value: `${niPreview.fat}`, unit: "g", color: "text-indigo-400" },
+                              ].map((m) => (
+                                <div key={m.label} className="flex flex-col items-center gap-0.5 bg-black/30 rounded-xl py-2.5 px-1">
+                                  <span className={`text-base font-light leading-none ${m.color}`}>{m.value}</span>
+                                  <span className="text-[9px] text-zinc-600 font-mono uppercase">{m.unit}</span>
+                                  <span className="text-[8px] text-zinc-600 font-mono uppercase tracking-wider mt-0.5">{m.label}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Add Food button */}
+                        <button
+                          onClick={handleNiAdd}
+                          disabled={!niPreview}
+                          className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-600/90 to-orange-600/90 hover:from-amber-500/90 hover:to-orange-500/90 text-white text-xs font-sans uppercase tracking-widest font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed border border-amber-500/30 shadow-[0_0_20px_rgba(245,158,11,0.15)]"
+                        >
+                          Add Food
+                        </button>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
-              </div>
 
-              <button 
-                onClick={handleSave}
-                className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold mt-2"
-              >
-                Save Record
-              </button>
+                {/* Divider */}
+                <div className="flex items-center gap-3 px-6 py-2">
+                  <div className="flex-1 h-px bg-white/5" />
+                  <span className="text-[9px] uppercase font-mono tracking-[0.2em] text-zinc-600">or manual entry</span>
+                  <div className="flex-1 h-px bg-white/5" />
+                </div>
+
+                {/* ── MANUAL ENTRY SECTION (preserved) ── */}
+                <div className="px-6 pb-6 flex flex-col gap-4">
+                  <label className="text-xs text-zinc-400 font-sans uppercase tracking-widest">Food Name</label>
+                  <input 
+                    type="text" 
+                    value={mealName}
+                    placeholder="Enter food name"
+                    onChange={(e) => setMealName(e.target.value)}
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans"
+                  />
+
+                  <div className="grid grid-cols-2 gap-4">
+                     <div>
+                       <label className="text-xs text-zinc-400 font-sans uppercase tracking-widest">Calories</label>
+                       <NumericInput 
+                         min="0"
+                         value={calories}
+                         placeholder="Calories"
+                         onChange={(val) => setCalories(val)}
+                         className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans mt-2"
+                       />
+                     </div>
+                     <div>
+                       <label className="text-xs text-emerald-400/80 font-sans uppercase tracking-widest">Protein (g)</label>
+                       <NumericInput 
+                         min="0"
+                         value={protein}
+                         placeholder="Protein (g)"
+                         onChange={(val) => setProtein(val)}
+                         className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans mt-2"
+                       />
+                     </div>
+                     <div>
+                       <label className="text-xs text-sky-400/80 font-sans uppercase tracking-widest">Carbs (g)</label>
+                       <NumericInput 
+                         min="0"
+                         value={carbs}
+                         placeholder="Carbs (g)"
+                         onChange={(val) => setCarbs(val)}
+                         className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans mt-2"
+                       />
+                     </div>
+                     <div>
+                       <label className="text-xs text-indigo-400/80 font-sans uppercase tracking-widest">Fats (g)</label>
+                       <NumericInput 
+                         min="0"
+                         value={fats}
+                         placeholder="Fat (g)"
+                         onChange={(val) => setFats(val)}
+                         className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans mt-2"
+                       />
+                     </div>
+                  </div>
+
+                  <button 
+                    onClick={handleSave}
+                    className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold"
+                  >
+                    Save Record
+                  </button>
+                </div>
+
+              </div>{/* end scrollable body */}
             </motion.div>
           </div>
         )}
