@@ -1551,6 +1551,7 @@ export function ProgressScreen({
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 
               exit={{ opacity: 0 }} 
+              transition={{ duration: 0.2, ease: "easeOut" }}
               className="absolute inset-0 bg-black/80 backdrop-blur-sm"
               onClick={() => setShowModal(false)}
             />
@@ -1558,7 +1559,10 @@ export function ProgressScreen({
               initial={{ opacity: 0, scale: 0.95, y: 20 }} 
               animate={{ opacity: 1, scale: 1, y: 0 }} 
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh]"
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className={`relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl shadow-2xl flex flex-col max-h-[90vh] ${
+                niDropdownOpen && niResults.length > 0 && !niSelected ? 'overflow-visible' : 'overflow-hidden'
+              }`}
             >
               {/* Modal Header */}
               <div className="flex justify-between items-center px-6 pt-6 pb-4 border-b border-white/5 shrink-0">
@@ -1620,8 +1624,8 @@ export function ProgressScreen({
                           initial={{ opacity: 0, y: -4 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -4 }}
-                          transition={{ duration: 0.15 }}
-                          className="absolute left-0 right-0 top-full mt-1.5 z-[100] bg-white border border-zinc-200 rounded-xl overflow-y-auto max-h-[300px] shadow-2xl"
+                          transition={{ duration: 0.2, ease: "easeOut" }}
+                          className="absolute left-0 right-0 top-full mt-1.5 z-[100] bg-white border border-zinc-200 rounded-xl overflow-y-auto max-h-[320px] shadow-2xl"
                         >
                           {niResults.map((food, i) => (
                             <button
@@ -1652,7 +1656,7 @@ export function ProgressScreen({
                         initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 8 }}
-                        transition={{ duration: 0.2 }}
+                        transition={{ duration: 0.22, ease: "easeOut" }}
                         className="flex flex-col gap-3"
                       >
                         {/* Qty + Unit row */}
@@ -1732,9 +1736,10 @@ export function ProgressScreen({
                 <AnimatePresence>
                   {!(niSearchFocused || niSelected || niDropdownOpen) && (
                     <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.22, ease: "easeOut" }}
                       className="overflow-hidden"
                     >
                       {/* Divider */}
@@ -1817,8 +1822,8 @@ export function ProgressScreen({
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.3 }}
-                    className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md"
+                    transition={{ duration: 0.22, ease: "easeOut" }}
+                    className="absolute inset-0 z-50 flex items-center justify-center bg-[#0C0C0C]/95"
                   >
                     <div className="flex flex-col items-center justify-center gap-4">
                       <div className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center border border-emerald-500/50 shadow-[0_0_30px_rgba(16,185,129,0.3)]">
