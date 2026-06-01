@@ -403,6 +403,121 @@ function calcNI(food: NIFood, qty: number, unit: string) {
   };
 }
 
+const NISearchBox = React.memo(({
+  onSelect,
+  niSelected,
+  onSearchActiveChange,
+  niSearchRef
+}: {
+  onSelect: (food: NIFood | null) => void;
+  niSelected: NIFood | null;
+  onSearchActiveChange: (active: boolean) => void;
+  niSearchRef: React.RefObject<HTMLDivElement>;
+}) => {
+  const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+
+  // Sync query with external selection
+  useEffect(() => {
+    if (!niSelected) {
+      setQuery("");
+    } else {
+      setQuery(niSelected.name);
+    }
+  }, [niSelected]);
+
+  // Notify parent of active search state to hide/show manual entry
+  const active = focused || dropdownOpen || !!(query && !niSelected);
+  useEffect(() => {
+    onSearchActiveChange(active);
+  }, [active, onSearchActiveChange]);
+
+  const results = React.useMemo(() => {
+    if (!query.trim() || query.length < 2) return [];
+    const q = query.toLowerCase();
+    return NI_DATABASE.filter(f => f.name.toLowerCase().includes(q)).slice(0, 8);
+  }, [query]);
+
+  return (
+    <div className="relative" ref={niSearchRef}>
+      <div className="relative flex items-center">
+        <Search className="absolute left-3 w-3.5 h-3.5 text-zinc-500 pointer-events-none" />
+        <input
+          type="text"
+          value={query}
+          placeholder="Search food (e.g. Chicken Breast)"
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (niSelected) onSelect(null);
+            setDropdownOpen(true);
+          }}
+          onFocus={() => {
+            setDropdownOpen(true);
+            setFocused(true);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            if (e.relatedTarget && niSearchRef.current && !niSearchRef.current.contains(e.relatedTarget as Node)) {
+              setDropdownOpen(false);
+            }
+          }}
+          className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-3 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans placeholder:text-zinc-600"
+        />
+        {query && (
+          <button
+            onClick={() => {
+              setQuery("");
+              onSelect(null);
+              setDropdownOpen(false);
+            }}
+            className="absolute right-3 text-zinc-500 hover:text-white transition-colors"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+
+      <AnimatePresence>
+        {dropdownOpen && results.length > 0 && !niSelected && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="absolute left-0 right-0 top-full mt-1.5 z-[100] bg-white border border-zinc-200 rounded-xl overflow-y-auto max-h-[280px] shadow-2xl"
+          >
+            {results.map((food, i) => (
+              <button
+                key={i}
+                onClick={() => {
+                  onSelect(food);
+                  setQuery(food.name);
+                  setDropdownOpen(false);
+                }}
+                className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-zinc-100 active:bg-zinc-200 transition-colors text-left border-b border-zinc-100 last:border-b-0"
+              >
+                <div className="flex flex-col">
+                  <span className="text-xs text-black font-medium">{food.name}</span>
+                  <span className="text-[10px] text-zinc-600 font-mono">
+                    {food.cal} kcal · {food.pro}g P · {food.carb}g C · {food.fat}g F per 100g
+                  </span>
+                </div>
+                <span className="text-[9px] uppercase tracking-wider text-amber-700 bg-amber-100 rounded-full px-2 py-0.5 ml-2 shrink-0">
+                  {food.category}
+                </span>
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+});
+
+NISearchBox.displayName = "NISearchBox";
+
+
 interface ProgressScreenProps {
   answers: OnboardingAnswers;
   foodLogs: FoodLog[];
@@ -450,20 +565,12 @@ export function ProgressScreen({
   const [fats, setFats] = useState<number | "">("");
 
   // ── Nutritional Intelligence state ────────────────────────────────────────
-  const [niQuery, setNiQuery] = useState("");
-  const [niSelected, setNiSelected] = useState<typeof NI_DATABASE[0] | null>(null);
+  const [niSelected, setNiSelected] = useState<NIFood | null>(null);
   const [niQty, setNiQty] = useState<number | string>(100);
   const [niUnit, setNiUnit] = useState<"g" | "kg" | "serving" | "piece">("g");
   const niSearchRef = useReactRef<HTMLDivElement>(null);
-  const [niDropdownOpen, setNiDropdownOpen] = useState(false);
-  const [niSearchFocused, setNiSearchFocused] = useState(false);
+  const [niSearchActive, setNiSearchActive] = useState(false);
   const [niSuccessVisible, setNiSuccessVisible] = useState(false);
-
-  const niResults = React.useMemo(() => {
-    if (!niQuery.trim() || niQuery.length < 2) return [];
-    const q = niQuery.toLowerCase();
-    return NI_DATABASE.filter(f => f.name.toLowerCase().includes(q)).slice(0, 8);
-  }, [niQuery]);
 
   const niPreview = React.useMemo(() => {
     if (!niSelected) return null;
@@ -496,11 +603,10 @@ export function ProgressScreen({
   };
 
   const resetNiState = () => {
-    setNiQuery("");
     setNiSelected(null);
     setNiQty(100);
     setNiUnit("g");
-    setNiDropdownOpen(false);
+    setNiSearchActive(false);
   };
   
   const [sleepHours, setSleepHours] = useState<number | "">(8);
@@ -524,11 +630,7 @@ export function ProgressScreen({
       if (weightLogRef.current && !weightLogRef.current.contains(target)) setShowWeightSection(false);
       if (weeklySummaryRef.current && !weeklySummaryRef.current.contains(target)) setShowWeeklySummary(false);
       
-      // Close NI search dropdown and focus state when clicking outside the search container
-      if (niSearchRef.current && !niSearchRef.current.contains(target)) {
-        setNiDropdownOpen(false);
-        setNiSearchFocused(false);
-      }
+      // Close NI search dropdown is handled internally by NISearchBox
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
@@ -1560,8 +1662,8 @@ export function ProgressScreen({
               animate={{ opacity: 1, scale: 1, y: 0 }} 
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ duration: 0.22, ease: "easeOut" }}
-              className={`relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl shadow-2xl flex flex-col max-h-[90vh] ${
-                niDropdownOpen && niResults.length > 0 && !niSelected ? 'overflow-visible' : 'overflow-hidden'
+              className={`relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh] transition-all duration-200 ${
+                niSearchActive && !niSelected ? 'min-h-[450px]' : ''
               }`}
             >
               {/* Modal Header */}
@@ -1573,9 +1675,7 @@ export function ProgressScreen({
               </div>
 
               {/* Scrollable Body */}
-              <div className={`flex flex-col gap-0 flex-1 pb-6 ${
-                niDropdownOpen && niResults.length > 0 && !niSelected ? 'overflow-visible' : 'overflow-y-auto'
-              }`}>
+              <div className="overflow-y-auto flex flex-col gap-0 flex-1 pb-6">
 
                 {/* ── NUTRITIONAL INTELLIGENCE SECTION ── */}
                 <div className="px-6 pt-5 pb-4 flex flex-col gap-4">
@@ -1586,68 +1686,12 @@ export function ProgressScreen({
                   </div>
 
                   {/* Search */}
-                  <div className="relative" ref={niSearchRef}>
-                    <div className="relative flex items-center">
-                      <Search className="absolute left-3 w-3.5 h-3.5 text-zinc-500 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={niQuery}
-                        placeholder="Search food (e.g. Chicken Breast)"
-                        onChange={(e) => {
-                          setNiQuery(e.target.value);
-                          setNiSelected(null);
-                          setNiDropdownOpen(true);
-                        }}
-                        onFocus={() => { setNiDropdownOpen(true); setNiSearchFocused(true); }}
-                        onBlur={(e) => {
-                          setNiSearchFocused(false);
-                          if (e.relatedTarget && niSearchRef.current && !niSearchRef.current.contains(e.relatedTarget as Node)) {
-                            setNiDropdownOpen(false);
-                          }
-                        }}
-                        className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-3 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans placeholder:text-zinc-600"
-                      />
-                      {niQuery && (
-                        <button
-                          onClick={() => { setNiQuery(""); setNiSelected(null); setNiDropdownOpen(false); }}
-                          className="absolute right-3 text-zinc-500 hover:text-white transition-colors"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Dropdown results */}
-                    <AnimatePresence>
-                      {niDropdownOpen && niResults.length > 0 && !niSelected && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -4 }}
-                          transition={{ duration: 0.2, ease: "easeOut" }}
-                          className="absolute left-0 right-0 top-full mt-1.5 z-[100] bg-white border border-zinc-200 rounded-xl overflow-y-auto max-h-[320px] shadow-2xl"
-                        >
-                          {niResults.map((food, i) => (
-                            <button
-                              key={i}
-                              onClick={() => {
-                                setNiSelected(food);
-                                setNiQuery(food.name);
-                                setNiDropdownOpen(false);
-                              }}
-                              className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-zinc-100 active:bg-zinc-200 transition-colors text-left border-b border-zinc-100 last:border-b-0"
-                            >
-                              <div className="flex flex-col">
-                                <span className="text-xs text-black font-medium">{food.name}</span>
-                                <span className="text-[10px] text-zinc-600 font-mono">{food.cal} kcal · {food.pro}g P · {food.carb}g C · {food.fat}g F per 100g</span>
-                              </div>
-                              <span className="text-[9px] uppercase tracking-wider text-amber-700 bg-amber-100 rounded-full px-2 py-0.5 ml-2 shrink-0">{food.category}</span>
-                            </button>
-                          ))}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
+                  <NISearchBox
+                    onSelect={setNiSelected}
+                    niSelected={niSelected}
+                    onSearchActiveChange={setNiSearchActive}
+                    niSearchRef={niSearchRef}
+                  />
 
                   {/* Quantity + Unit — only shown when a food is selected */}
                   <AnimatePresence>
@@ -1734,7 +1778,7 @@ export function ProgressScreen({
                 </div>
 
                 <AnimatePresence>
-                  {!(niSearchFocused || niSelected || niDropdownOpen) && (
+                  {!niSearchActive && !niSelected && (
                     <motion.div
                       initial={{ opacity: 0, y: -8 }}
                       animate={{ opacity: 1, y: 0 }}
