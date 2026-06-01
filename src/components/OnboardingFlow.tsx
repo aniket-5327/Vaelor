@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ChevronRight, ChevronLeft, Scale, Ruler, Sparkles, Check, HelpCircle } from "lucide-react";
+import { ChevronRight, ChevronLeft, Scale, Ruler, Sparkles, Check, HelpCircle, X } from "lucide-react";
 import { OnboardingAnswers, PhysiqueGoal, ActivityLevel, TrainingExperience } from "../types";
 
 interface OnboardingFlowProps {
@@ -25,6 +25,166 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
   const [biggestFrustrations, setBiggestFrustrations] = useState<string[]>(["Plateau"]);
   const [desiredPhysiqueStyle, setDesiredPhysiqueStyle] = useState<string>("Lean aesthetic");
   const [firstName, setFirstName] = useState<string>("");
+
+  // Body Fat Estimator States
+  const [showEstimator, setShowEstimator] = useState<boolean>(false);
+  const [showConfirmation, setShowConfirmation] = useState<boolean>(false);
+  const [estWaist, setEstWaist] = useState<string>("");
+  const [estNeck, setEstNeck] = useState<string>("");
+  const [estHip, setEstHip] = useState<string>("");
+  const [estHeight, setEstHeight] = useState<string>("");
+  const [estWeight, setEstWeight] = useState<string>("");
+  const [estAge, setEstAge] = useState<string>("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+
+  const openEstimator = () => {
+    // Height in parent state is always in cm
+    const initialHeightStr = heightUnit === "ft" 
+      ? (height / 2.54).toFixed(1) 
+      : height.toString();
+
+    // Weight in parent state is in the active weightUnit (kg or lbs)
+    const initialWeightStr = weight.toString();
+
+    // Age in parent state is in years
+    const initialAgeStr = age.toString();
+
+    setEstHeight(initialHeightStr);
+    setEstWeight(initialWeightStr);
+    setEstAge(initialAgeStr);
+    
+    // Clear other estimator states
+    setEstWaist("");
+    setEstNeck("");
+    setEstHip("");
+    setErrors({});
+    setTouched({});
+    
+    setShowEstimator(true);
+  };
+
+  const handleBlur = (field: string, value: string) => {
+    setTouched(prev => ({ ...prev, [field]: true }));
+    
+    const parsed = parseFloat(value);
+    let errorMsg = "";
+    if (value === "") {
+      errorMsg = "Field cannot be empty.";
+    } else if (isNaN(parsed) || parsed <= 0) {
+      errorMsg = "Must be a positive number.";
+    }
+    
+    setErrors(prev => {
+      const updated = { ...prev };
+      if (errorMsg) {
+        updated[field] = errorMsg;
+      } else {
+        delete updated[field];
+      }
+      return updated;
+    });
+  };
+
+  const calculateBodyFat = () => {
+    const newErrors: Record<string, string> = {};
+    
+    const parsedWaist = parseFloat(estWaist);
+    const parsedNeck = parseFloat(estNeck);
+    const parsedHeight = parseFloat(estHeight);
+    const parsedWeight = parseFloat(estWeight);
+    const parsedAge = parseFloat(estAge);
+    const parsedHip = gender === "female" ? parseFloat(estHip) : 0;
+
+    if (!estWaist || isNaN(parsedWaist) || parsedWaist <= 0) {
+      newErrors.waist = "Please enter a valid waist circumference.";
+    }
+    if (!estNeck || isNaN(parsedNeck) || parsedNeck <= 0) {
+      newErrors.neck = "Please enter a valid neck circumference.";
+    }
+    if (gender === "female") {
+      if (!estHip || isNaN(parsedHip) || parsedHip <= 0) {
+        newErrors.hip = "Please enter a valid hip circumference.";
+      }
+    }
+    if (!estHeight || isNaN(parsedHeight) || parsedHeight <= 0) {
+      newErrors.height = "Please enter a valid height.";
+    }
+    if (!estWeight || isNaN(parsedWeight) || parsedWeight <= 0) {
+      newErrors.weight = "Please enter a valid weight.";
+    }
+    if (!estAge || isNaN(parsedAge) || parsedAge <= 0) {
+      newErrors.age = "Please enter a valid age.";
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      const allTouched: Record<string, boolean> = {
+        waist: true,
+        neck: true,
+        height: true,
+        weight: true,
+        age: true,
+      };
+      if (gender === "female") allTouched.hip = true;
+      setTouched(allTouched);
+      return;
+    }
+
+    // Convert values to Metric (cm) for calculation
+    let wCm = parsedWaist;
+    let nCm = parsedNeck;
+    let hCm = parsedHeight;
+    let hipCm = parsedHip;
+
+    if (heightUnit === "ft") {
+      wCm = parsedWaist * 2.54;
+      nCm = parsedNeck * 2.54;
+      hCm = parsedHeight * 2.54;
+      hipCm = parsedHip * 2.54;
+    }
+
+    // Validate relationships
+    if (wCm <= nCm) {
+      newErrors.waist = "Waist must be larger than neck.";
+      setErrors(newErrors);
+      return;
+    }
+    if (gender === "female" && (wCm + hipCm <= nCm)) {
+      newErrors.hip = "Waist + hip must be larger than neck.";
+      setErrors(newErrors);
+      return;
+    }
+
+    // Navy formula BFP estimation
+    let bfpVal = 0;
+    if (gender === "female") {
+      bfpVal = 495 / (1.29579 - 0.35004 * Math.log10(wCm + hipCm - nCm) + 0.22100 * Math.log10(hCm)) - 450;
+    } else {
+      bfpVal = 495 / (1.0324 - 0.19077 * Math.log10(wCm - nCm) + 0.15456 * Math.log10(hCm)) - 450;
+    }
+
+    const finalBFP = Math.max(5, Math.min(50, Math.round(bfpVal)));
+
+    // Success! Update parent states
+    setBodyFatPercentage(finalBFP);
+    setAge(Math.round(parsedAge));
+    
+    if (heightUnit === "ft") {
+      setHeight(Math.round(hCm));
+    } else {
+      setHeight(Math.round(parsedHeight));
+    }
+    
+    setWeight(Math.round(parsedWeight));
+
+    // Show confirmation overlay, close modal
+    setShowEstimator(false);
+    setShowConfirmation(true);
+    setTimeout(() => {
+      setShowConfirmation(false);
+    }, 2000);
+  };
 
   // Unit system helpers
   const [heightUnit, setHeightUnit] = useState<"cm" | "ft">("cm");
@@ -142,12 +302,12 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
       case 5:
         return 'Mass is just raw material waiting for instructions.';
       case 6:
+        return bodyFatPercentage > 20 ? 'Adipose tissue is just stored energy waiting to be burned.' :
+               'Refining the details separates good from elite.';
+      case 7:
         return activityLevel === 'Sedentary' ? 'Every great transformation begins with a single movement.' :
                activityLevel === 'Moderately Active' ? 'Consistency is the invisible bridge to mastery.' :
                'Elite output requires elite recovery.';
-      case 7:
-        return bodyFatPercentage > 20 ? 'Adipose tissue is just stored energy waiting to be burned.' :
-               'Refining the details separates good from elite.';
       case 8:
         return trainingExperience === 'Beginner' ? 'Embrace the process. The steepest growth lies ahead.' :
                trainingExperience === 'Intermediate' ? 'The foundation is built. Now we forge the details.' :
@@ -433,51 +593,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               </div>
             )}
 
-            {/* STEP 6: ACTIVITY LEVEL */}
+            {/* STEP 6: ESTIMATED BODY FAT % */}
             {step === 6 && (
-              <div id="step-activity" className="flex flex-col space-y-6">
-                <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">06</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">How active is your current lifestyle?</h2>
-                  <p className="text-xs text-zinc-500 leading-relaxed">Helps us calculate your daily energy expenditure.</p>
-                </div>
-                <div className="grid grid-cols-1 gap-2.5">
-                  {([
-                    { name: "Sedentary", label: "Mostly sitting", sub: "Desk job, very little daily movement (< 3k steps/day)" },
-                    { name: "Lightly Active", label: "Light daily movement", sub: "Some daily walking, light exercise 1-2 days/week" },
-                    { name: "Moderately Active", label: "Regular exercise", sub: "Consistent workouts 3-5 days/week" },
-                    { name: "Very Active", label: "Hard daily training", sub: "Intense workouts 6-7 days/week" },
-                    { name: "Extra Active", label: "Extreme daily demands", sub: "Training twice daily or very heavy physical labor" }
-                  ] as const).map((act) => (
-                    <button
-                      key={act.name}
-                      onClick={() => setActivityLevel(act.name)}
-                      className={`flex flex-col text-left p-4 rounded-xl border transition-all duration-200 active:scale-[0.99] ${
-                        activityLevel === act.name
-                          ? "bg-zinc-100 border-white text-black"
-                          : "bg-zinc-900/30 border-white/10 text-zinc-300 hover:border-white/20"
-                      }`}
-                    >
-                      <div className="flex justify-between items-center w-full">
-                        <span className="text-xs font-semibold tracking-wider">{act.name}</span>
-                        <span className={`text-[8px] font-sans uppercase ${activityLevel === act.name ? "text-zinc-650" : "text-zinc-500"}`}>
-                          {act.label}
-                        </span>
-                      </div>
-                      <p className={`text-[10px] leading-snug mt-1 ${activityLevel === act.name ? "text-zinc-700" : "text-zinc-500"}`}>
-                        {act.sub}
-                      </p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* STEP 7: ESTIMATED BODY FAT % */}
-            {step === 7 && (
               <div id="step-body-fat" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">07</span>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">06</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your estimated body fat percentage?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">This helps us accurately calculate your lean muscle mass and calorie targets.</p>
                 </div>
@@ -508,6 +628,17 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       <span>45% (High)</span>
                     </div>
                   </div>
+
+                  <div className="mt-6 flex flex-col items-center space-y-1.5 text-center">
+                    <span className="text-[11px] text-zinc-400 font-sans">Not sure about your body fat percentage?</span>
+                    <button
+                      type="button"
+                      onClick={openEstimator}
+                      className="text-[11px] text-white hover:text-zinc-300 font-semibold tracking-wider uppercase border border-white/20 bg-zinc-900/30 hover:bg-zinc-900/60 px-4 py-2 rounded-xl transition-all active:scale-95 animate-none"
+                    >
+                      Measure Instead
+                    </button>
+                  </div>
                 </div>
 
                 {/* Sub-visual silhouettes representation based on % */}
@@ -523,6 +654,46 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       }`}
                     >
                       {val}% Silhouette
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* STEP 7: ACTIVITY LEVEL */}
+            {step === 7 && (
+              <div id="step-activity" className="flex flex-col space-y-6">
+                <div className="space-y-2 mb-6">
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">07</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">How active is your current lifestyle?</h2>
+                  <p className="text-xs text-zinc-500 leading-relaxed">Helps us calculate your daily energy expenditure.</p>
+                </div>
+                <div className="grid grid-cols-1 gap-2.5">
+                  {([
+                    { name: "Sedentary", label: "Mostly sitting", sub: "Desk job, very little daily movement (< 3k steps/day)" },
+                    { name: "Lightly Active", label: "Light daily movement", sub: "Some daily walking, light exercise 1-2 days/week" },
+                    { name: "Moderately Active", label: "Regular exercise", sub: "Consistent workouts 3-5 days/week" },
+                    { name: "Very Active", label: "Hard daily training", sub: "Intense workouts 6-7 days/week" },
+                    { name: "Extra Active", label: "Extreme daily demands", sub: "Training twice daily or very heavy physical labor" }
+                  ] as const).map((act) => (
+                    <button
+                      key={act.name}
+                      onClick={() => setActivityLevel(act.name)}
+                      className={`flex flex-col text-left p-4 rounded-xl border transition-all duration-200 active:scale-[0.99] ${
+                        activityLevel === act.name
+                          ? "bg-zinc-100 border-white text-black"
+                          : "bg-zinc-900/30 border-white/10 text-zinc-300 hover:border-white/20"
+                      }`}
+                    >
+                      <div className="flex justify-between items-center w-full">
+                        <span className="text-xs font-semibold tracking-wider">{act.name}</span>
+                        <span className={`text-[8px] font-sans uppercase ${activityLevel === act.name ? "text-zinc-650" : "text-zinc-500"}`}>
+                          {act.label}
+                        </span>
+                      </div>
+                      <p className={`text-[10px] leading-snug mt-1 ${activityLevel === act.name ? "text-zinc-700" : "text-zinc-500"}`}>
+                        {act.sub}
+                      </p>
                     </button>
                   ))}
                 </div>
@@ -717,6 +888,208 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 ))}
               </h2>
             </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Body Fat Estimator Modal */}
+      <AnimatePresence>
+        {showEstimator && (
+          <motion.div
+            key="estimator-modal"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 15, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.95, y: 15, opacity: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              className="bg-black border border-white/20 rounded-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] shadow-2xl"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between p-5 border-b border-white/10 bg-black">
+                <h3 className="text-sm font-bold tracking-[0.2em] uppercase text-white font-heading">
+                  Body Fat Estimator
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowEstimator(false)}
+                  className="p-1 rounded-lg border border-white/10 hover:border-white/30 text-zinc-400 hover:text-white transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Scrollable Form Body */}
+              <div className="flex-1 overflow-y-auto p-6 space-y-5 no-scrollbar bg-black text-white">
+                {/* Age */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-sans tracking-widest uppercase text-white font-medium block">
+                    Age
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    value={estAge}
+                    onChange={(e) => setEstAge(e.target.value.replace(/[^0-9]/g, ''))}
+                    onBlur={(e) => handleBlur("age", e.target.value)}
+                    className="w-full bg-black border border-white/20 rounded-xl px-4 py-3 text-white text-xs focus:outline-none focus:border-white/50 transition-all font-sans"
+                    placeholder="Enter age (e.g. 28)"
+                  />
+                  {touched.age && errors.age && (
+                    <span className="text-[9px] text-red-500 font-sans tracking-wide block">
+                      {errors.age}
+                    </span>
+                  )}
+                </div>
+
+                {/* Height */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-sans tracking-widest uppercase text-white font-medium block">
+                    Height ({heightUnit === "ft" ? "in" : "cm"})
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={estHeight}
+                    onChange={(e) => setEstHeight(e.target.value.replace(/[^0-9.]/g, ''))}
+                    onBlur={(e) => handleBlur("height", e.target.value)}
+                    className="w-full bg-black border border-white/20 rounded-xl px-4 py-3 text-white text-xs focus:outline-none focus:border-white/50 transition-all font-sans"
+                    placeholder={heightUnit === "ft" ? "Enter height in inches (e.g. 70)" : "Enter height in cm (e.g. 178)"}
+                  />
+                  {touched.height && errors.height && (
+                    <span className="text-[9px] text-red-500 font-sans tracking-wide block">
+                      {errors.height}
+                    </span>
+                  )}
+                </div>
+
+                {/* Weight */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-sans tracking-widest uppercase text-white font-medium block">
+                    Weight ({weightUnit})
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={estWeight}
+                    onChange={(e) => setEstWeight(e.target.value.replace(/[^0-9.]/g, ''))}
+                    onBlur={(e) => handleBlur("weight", e.target.value)}
+                    className="w-full bg-black border border-white/20 rounded-xl px-4 py-3 text-white text-xs focus:outline-none focus:border-white/50 transition-all font-sans"
+                    placeholder={`Enter weight in ${weightUnit}`}
+                  />
+                  {touched.weight && errors.weight && (
+                    <span className="text-[9px] text-red-500 font-sans tracking-wide block">
+                      {errors.weight}
+                    </span>
+                  )}
+                </div>
+
+                {/* Waist Circumference */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-sans tracking-widest uppercase text-white font-medium block">
+                    Waist Circumference ({heightUnit === "ft" ? "in" : "cm"})
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={estWaist}
+                    onChange={(e) => setEstWaist(e.target.value.replace(/[^0-9.]/g, ''))}
+                    onBlur={(e) => handleBlur("waist", e.target.value)}
+                    className="w-full bg-black border border-white/20 rounded-xl px-4 py-3 text-white text-xs focus:outline-none focus:border-white/50 transition-all font-sans"
+                    placeholder={heightUnit === "ft" ? "Enter waist in inches" : "Enter waist in cm"}
+                  />
+                  {touched.waist && errors.waist && (
+                    <span className="text-[9px] text-red-500 font-sans tracking-wide block">
+                      {errors.waist}
+                    </span>
+                  )}
+                </div>
+
+                {/* Neck Circumference */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-sans tracking-widest uppercase text-white font-medium block">
+                    Neck Circumference ({heightUnit === "ft" ? "in" : "cm"})
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={estNeck}
+                    onChange={(e) => setEstNeck(e.target.value.replace(/[^0-9.]/g, ''))}
+                    onBlur={(e) => handleBlur("neck", e.target.value)}
+                    className="w-full bg-black border border-white/20 rounded-xl px-4 py-3 text-white text-xs focus:outline-none focus:border-white/50 transition-all font-sans"
+                    placeholder={heightUnit === "ft" ? "Enter neck in inches" : "Enter neck in cm"}
+                  />
+                  {touched.neck && errors.neck && (
+                    <span className="text-[9px] text-red-500 font-sans tracking-wide block">
+                      {errors.neck}
+                    </span>
+                  )}
+                </div>
+
+                {/* Hip Circumference - FEMALE ONLY */}
+                {gender === "female" && (
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-sans tracking-widest uppercase text-white font-medium block">
+                      Hip Circumference ({heightUnit === "ft" ? "in" : "cm"})
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={estHip}
+                      onChange={(e) => setEstHip(e.target.value.replace(/[^0-9.]/g, ''))}
+                      onBlur={(e) => handleBlur("hip", e.target.value)}
+                      className="w-full bg-black border border-white/20 rounded-xl px-4 py-3 text-white text-xs focus:outline-none focus:border-white/50 transition-all font-sans"
+                      placeholder={heightUnit === "ft" ? "Enter hip in inches" : "Enter hip in cm"}
+                    />
+                    {touched.hip && errors.hip && (
+                      <span className="text-[9px] text-red-500 font-sans tracking-wide block">
+                        {errors.hip}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Action Button Footer */}
+              <div className="p-5 border-t border-white/10 bg-black flex flex-col space-y-2">
+                <button
+                  type="button"
+                  onClick={calculateBodyFat}
+                  className="w-full bg-white hover:bg-zinc-200 text-black border border-white py-3.5 px-6 rounded-xl font-sans font-semibold text-xs tracking-widest uppercase flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+                >
+                  Calculate
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Confirmation Popup */}
+      <AnimatePresence>
+        {showConfirmation && (
+          <motion.div
+            key="confirmation-popup"
+            initial={{ opacity: 0, scale: 0.9, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: -10 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="fixed inset-0 flex items-center justify-center z-50 pointer-events-none"
+          >
+            <div className="bg-black border border-white/20 px-8 py-6 rounded-2xl flex flex-col items-center space-y-3 shadow-2xl pointer-events-auto">
+              <div className="w-10 h-10 rounded-full border border-white flex items-center justify-center">
+                <Check className="w-5 h-5 text-white" />
+              </div>
+              <span className="text-xs font-bold tracking-[0.2em] uppercase text-white font-heading text-center">
+                Body Fat Percentage Estimated
+              </span>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
