@@ -485,6 +485,7 @@ const NISearchBox = React.memo(({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
+            style={{ willChange: "transform, opacity" }}
             className="absolute left-0 right-0 top-full mt-1.5 z-[100] bg-white border border-zinc-200 rounded-xl overflow-y-auto max-h-[280px] shadow-2xl"
           >
             {results.map((food, i) => (
@@ -998,9 +999,8 @@ export function ProgressScreen({
     return sleepLogs.some(s => isSameAdherenceDay(s.timestamp, currentTime));
   }, [sleepLogs, currentTime]);
 
-  return (
-    <div onScroll={onScroll} className="flex flex-col h-full bg-[#050505] text-zinc-100 no-scrollbar relative overflow-y-auto w-full p-6" style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
-      <div className="relative z-10 flex flex-col space-y-8 max-w-lg mx-auto w-full pt-4">
+  const dashboardBody = React.useMemo(() => (
+    <div className="relative z-10 flex flex-col space-y-8 max-w-lg mx-auto w-full pt-4">
 
         {/* Header */}
         <div className="flex flex-col items-start gap-1">
@@ -1644,6 +1644,27 @@ export function ProgressScreen({
         </motion.div>
 
       </div>
+  ), [
+    answers,
+    foodLogs,
+    sleepLogs,
+    weightLogs,
+    onScroll,
+    currentTime,
+    showWeeklySummary,
+    showFoodLog,
+    showSleepLogSection,
+    showWeightSection,
+    hasLoggedWeightThisCycle,
+    hasLoggedSleepToday,
+    adherence,
+    onDeleteWeightLog,
+    onDeleteSleepLog
+  ]);
+
+  return (
+    <div onScroll={onScroll} className="flex flex-col h-full bg-[#050505] text-zinc-100 no-scrollbar relative overflow-y-auto w-full p-6" style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
+      {dashboardBody}
 
       {/* Modal */}
       <AnimatePresence>
@@ -1653,15 +1674,17 @@ export function ProgressScreen({
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 
               exit={{ opacity: 0 }} 
-              transition={{ duration: 0.2, ease: "easeOut" }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              style={{ willChange: "opacity, backdrop-filter" }}
               className="absolute inset-0 bg-black/80 backdrop-blur-sm"
               onClick={() => setShowModal(false)}
             />
             <motion.div 
-              initial={{ opacity: 0, scale: 0.95, y: 20 }} 
-              animate={{ opacity: 1, scale: 1, y: 0 }} 
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              initial={{ opacity: 0, y: 15 }} 
+              animate={{ opacity: 1, y: 0 }} 
+              exit={{ opacity: 0, y: 15 }}
               transition={{ duration: 0.22, ease: "easeOut" }}
+              style={{ willChange: "transform, opacity" }}
               className={`relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh] transition-all duration-200 ${
                 niSearchActive && !niSelected ? 'min-h-[450px]' : ''
               }`}
@@ -1701,6 +1724,7 @@ export function ProgressScreen({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 8 }}
                         transition={{ duration: 0.22, ease: "easeOut" }}
+                        style={{ willChange: "transform, opacity" }}
                         className="flex flex-col gap-3"
                       >
                         {/* Qty + Unit row */}
@@ -1784,6 +1808,7 @@ export function ProgressScreen({
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -8 }}
                       transition={{ duration: 0.22, ease: "easeOut" }}
+                      style={{ willChange: "transform, opacity" }}
                       className="overflow-hidden"
                     >
                       {/* Divider */}
@@ -1863,10 +1888,11 @@ export function ProgressScreen({
               <AnimatePresence>
                 {niSuccessVisible && (
                   <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 10 }}
                     transition={{ duration: 0.22, ease: "easeOut" }}
+                    style={{ willChange: "transform, opacity" }}
                     className="absolute inset-0 z-50 flex items-center justify-center bg-[#0C0C0C]/95"
                   >
                     <div className="flex flex-col items-center justify-center gap-4">
@@ -1890,13 +1916,17 @@ export function ProgressScreen({
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 
               exit={{ opacity: 0 }} 
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              style={{ willChange: "opacity, backdrop-filter" }}
               className="absolute inset-0 bg-black/80 backdrop-blur-sm"
               onClick={() => setShowSleepModal(false)}
             />
             <motion.div 
-              initial={{ opacity: 0, scale: 0.95, y: 20 }} 
-              animate={{ opacity: 1, scale: 1, y: 0 }} 
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              initial={{ opacity: 0, y: 15 }} 
+              animate={{ opacity: 1, y: 0 }} 
+              exit={{ opacity: 0, y: 15 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              style={{ willChange: "transform, opacity" }}
               className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-6 group"
             >
               <div className="absolute inset-0 bg-gradient-to-br from-purple-500/[0.02] to-violet-500/[0.02] pointer-events-none rounded-3xl" />
@@ -1962,13 +1992,17 @@ export function ProgressScreen({
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 
               exit={{ opacity: 0 }} 
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              style={{ willChange: "opacity, backdrop-filter" }}
               className="absolute inset-0 bg-black/80 backdrop-blur-sm"
               onClick={() => setShowWeightModal(false)}
             />
             <motion.div 
-              initial={{ opacity: 0, scale: 0.95, y: 20 }} 
-              animate={{ opacity: 1, scale: 1, y: 0 }} 
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              initial={{ opacity: 0, y: 15 }} 
+              animate={{ opacity: 1, y: 0 }} 
+              exit={{ opacity: 0, y: 15 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              style={{ willChange: "transform, opacity" }}
               className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-6 group"
             >
               <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/[0.02] to-teal-500/[0.02] pointer-events-none rounded-3xl" />
