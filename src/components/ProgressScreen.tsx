@@ -9,7 +9,7 @@ import { NumericInput } from "./NumericInput";
 // ─── Nutritional Intelligence Database (per 100g unless noted) ───────────────
 // Values: { cal, pro, carb, fat } all per 100g of the raw/cooked food
 const NI_DATABASE: { name: string; cal: number; pro: number; carb: number; fat: number; category: string }[] = [
-  // Proteins
+  // ─── Proteins ──────────────────────────────────────────────────────────────
   { name: "Chicken Breast (cooked)", cal: 165, pro: 31, carb: 0, fat: 3.6, category: "Protein" },
   { name: "Chicken Thigh (cooked)", cal: 209, pro: 26, carb: 0, fat: 11, category: "Protein" },
   { name: "Turkey Breast (cooked)", cal: 135, pro: 30, carb: 0, fat: 1, category: "Protein" },
@@ -25,19 +25,96 @@ const NI_DATABASE: { name: string; cal: number; pro: number; carb: number; fat: 
   { name: "Greek Yogurt (plain)", cal: 59, pro: 10, carb: 3.6, fat: 0.4, category: "Protein" },
   { name: "Cottage Cheese", cal: 98, pro: 11, carb: 3.4, fat: 4.3, category: "Protein" },
   { name: "Whey Protein Powder", cal: 370, pro: 80, carb: 6, fat: 3, category: "Protein" },
+  { name: "Casein Protein Powder", cal: 360, pro: 78, carb: 5, fat: 2, category: "Protein" },
   { name: "Pork Loin (cooked)", cal: 185, pro: 29, carb: 0, fat: 7, category: "Protein" },
   { name: "Lamb (cooked)", cal: 258, pro: 25, carb: 0, fat: 17, category: "Protein" },
-  // Dairy
+  // ─── Dairy ─────────────────────────────────────────────────────────────────
   { name: "Milk (whole)", cal: 61, pro: 3.2, carb: 4.8, fat: 3.3, category: "Dairy" },
   { name: "Milk (skim)", cal: 35, pro: 3.4, carb: 4.9, fat: 0.1, category: "Dairy" },
   { name: "Cheddar Cheese", cal: 403, pro: 25, carb: 1.3, fat: 33, category: "Dairy" },
   { name: "Mozzarella", cal: 280, pro: 28, carb: 2.2, fat: 17, category: "Dairy" },
   { name: "Butter", cal: 717, pro: 0.9, carb: 0.1, fat: 81, category: "Dairy" },
-  // Carbohydrates
+  { name: "Ghee", cal: 900, pro: 0, carb: 0, fat: 100, category: "Dairy" },
+  { name: "Paneer (raw)", cal: 265, pro: 18, carb: 3.4, fat: 20, category: "Dairy" },
+  { name: "Curd / Dahi (plain)", cal: 61, pro: 3.5, carb: 4.7, fat: 3.3, category: "Dairy" },
+  { name: "Lassi (plain, unsweetened)", cal: 50, pro: 3.4, carb: 4, fat: 2, category: "Dairy" },
+  { name: "Buttermilk (Chaas)", cal: 40, pro: 3.3, carb: 4.8, fat: 0.9, category: "Dairy" },
+  // ─── Indian Staples ─────────────────────────────────────────────────────────
+  { name: "Roti (whole wheat, 1 piece ~40g)", cal: 120, pro: 3.5, carb: 21, fat: 3, category: "Indian" },
+  { name: "Chapati (plain)", cal: 104, pro: 3.1, carb: 18, fat: 2.5, category: "Indian" },
+  { name: "Paratha (plain)", cal: 260, pro: 5, carb: 32, fat: 12, category: "Indian" },
+  { name: "Paratha (aloo stuffed)", cal: 301, pro: 6, carb: 36, fat: 14, category: "Indian" },
+  { name: "Naan", cal: 310, pro: 9, carb: 55, fat: 6, category: "Indian" },
+  { name: "Puri", cal: 335, pro: 7, carb: 44, fat: 15, category: "Indian" },
+  { name: "Bhatura", cal: 315, pro: 8, carb: 48, fat: 11, category: "Indian" },
   { name: "White Rice (cooked)", cal: 130, pro: 2.7, carb: 28, fat: 0.3, category: "Carbs" },
   { name: "Brown Rice (cooked)", cal: 112, pro: 2.3, carb: 24, fat: 0.8, category: "Carbs" },
-  { name: "Oats (dry)", cal: 379, pro: 13, carb: 68, fat: 6.5, category: "Carbs" },
+  { name: "Basmati Rice (cooked)", cal: 121, pro: 3.5, carb: 25, fat: 0.4, category: "Indian" },
+  { name: "Biryani (chicken)", cal: 200, pro: 14, carb: 24, fat: 5, category: "Indian" },
+  { name: "Biryani (mutton)", cal: 215, pro: 13, carb: 24, fat: 7, category: "Indian" },
+  { name: "Biryani (veg)", cal: 170, pro: 5, carb: 28, fat: 5, category: "Indian" },
+  { name: "Khichdi", cal: 130, pro: 5, carb: 23, fat: 2.5, category: "Indian" },
+  { name: "Pav (bread roll)", cal: 250, pro: 8, carb: 47, fat: 3, category: "Indian" },
+  // ─── Indian Dal & Lentils ───────────────────────────────────────────────────
+  { name: "Dal Tadka (cooked)", cal: 102, pro: 6, carb: 14, fat: 3, category: "Indian" },
+  { name: "Dal Makhani", cal: 145, pro: 7.5, carb: 16, fat: 6, category: "Indian" },
+  { name: "Moong Dal (cooked)", cal: 105, pro: 7, carb: 18, fat: 0.5, category: "Indian" },
+  { name: "Toor Dal (cooked)", cal: 112, pro: 7, carb: 19, fat: 0.4, category: "Indian" },
+  { name: "Masoor Dal (cooked)", cal: 116, pro: 9, carb: 20, fat: 0.4, category: "Indian" },
+  { name: "Chana Dal (cooked)", cal: 128, pro: 8.5, carb: 22, fat: 1.5, category: "Indian" },
+  { name: "Rajma (cooked)", cal: 127, pro: 8.7, carb: 22, fat: 0.5, category: "Indian" },
+  { name: "Rajma Chawal (serving)", cal: 190, pro: 9, carb: 30, fat: 4, category: "Indian" },
+  { name: "Chole / Chana Masala", cal: 164, pro: 9, carb: 27, fat: 2.6, category: "Indian" },
+  { name: "Chole Bhature (plate)", cal: 490, pro: 17, carb: 71, fat: 16, category: "Indian" },
+  // ─── Indian Curries & Dishes ────────────────────────────────────────────────
+  { name: "Chicken Curry (with bone)", cal: 150, pro: 16, carb: 4, fat: 8, category: "Indian" },
+  { name: "Chicken Tikka Masala", cal: 180, pro: 18, carb: 7, fat: 9, category: "Indian" },
+  { name: "Butter Chicken (Murgh Makhani)", cal: 200, pro: 17, carb: 8, fat: 11, category: "Indian" },
+  { name: "Chicken Tandoori", cal: 140, pro: 25, carb: 3, fat: 3.5, category: "Indian" },
+  { name: "Mutton Curry", cal: 195, pro: 17, carb: 5, fat: 12, category: "Indian" },
+  { name: "Egg Curry", cal: 175, pro: 11, carb: 5, fat: 12, category: "Indian" },
+  { name: "Paneer Butter Masala", cal: 230, pro: 12, carb: 10, fat: 16, category: "Indian" },
+  { name: "Paneer Tikka", cal: 200, pro: 14, carb: 6, fat: 14, category: "Indian" },
+  { name: "Shahi Paneer", cal: 245, pro: 12, carb: 9, fat: 18, category: "Indian" },
+  { name: "Palak Paneer", cal: 175, pro: 10, carb: 9, fat: 11, category: "Indian" },
+  { name: "Matar Paneer", cal: 155, pro: 9, carb: 12, fat: 8, category: "Indian" },
+  { name: "Kadai Paneer", cal: 220, pro: 12, carb: 8, fat: 16, category: "Indian" },
+  { name: "Aloo Gobi", cal: 85, pro: 2.5, carb: 13, fat: 3, category: "Indian" },
+  { name: "Baingan Bharta", cal: 80, pro: 2.5, carb: 9, fat: 4, category: "Indian" },
+  { name: "Bhindi Masala (Okra)", cal: 75, pro: 2, carb: 8, fat: 4, category: "Indian" },
+  { name: "Sarson da Saag", cal: 90, pro: 4, carb: 8, fat: 4.5, category: "Indian" },
+  { name: "Makki di Roti", cal: 200, pro: 4, carb: 35, fat: 6, category: "Indian" },
+  // ─── Indian Breakfast & Street Food ────────────────────────────────────────
+  { name: "Idli (1 piece ~40g)", cal: 39, pro: 2, carb: 8, fat: 0.4, category: "Indian" },
+  { name: "Dosa (plain)", cal: 165, pro: 4, carb: 31, fat: 3.5, category: "Indian" },
+  { name: "Masala Dosa", cal: 220, pro: 5, carb: 36, fat: 8, category: "Indian" },
+  { name: "Uttapam", cal: 175, pro: 5.5, carb: 30, fat: 4.5, category: "Indian" },
+  { name: "Upma", cal: 120, pro: 3.5, carb: 18, fat: 4, category: "Indian" },
+  { name: "Poha", cal: 130, pro: 2.5, carb: 27, fat: 2, category: "Indian" },
+  { name: "Aloo Paratha (with butter)", cal: 320, pro: 6, carb: 38, fat: 15, category: "Indian" },
+  { name: "Pongal", cal: 140, pro: 4, carb: 24, fat: 4, category: "Indian" },
+  { name: "Vada (Medu Vada)", cal: 210, pro: 6, carb: 22, fat: 11, category: "Indian" },
+  { name: "Sambar (per bowl)", cal: 80, pro: 4.5, carb: 12, fat: 2, category: "Indian" },
+  { name: "Coconut Chutney", cal: 170, pro: 2, carb: 8, fat: 15, category: "Indian" },
+  { name: "Sambhar Vada", cal: 290, pro: 10, carb: 34, fat: 13, category: "Indian" },
+  { name: "Pav Bhaji", cal: 280, pro: 8, carb: 45, fat: 9, category: "Indian" },
+  { name: "Vada Pav", cal: 300, pro: 7, carb: 45, fat: 11, category: "Indian" },
+  { name: "Samosa (1 piece)", cal: 130, pro: 3, carb: 17, fat: 6, category: "Indian" },
+  { name: "Dhokla", cal: 160, pro: 5, carb: 27, fat: 4, category: "Indian" },
+  { name: "Khandvi", cal: 150, pro: 7, carb: 20, fat: 4, category: "Indian" },
+  // ─── Indian Sweets & Desserts ───────────────────────────────────────────────
+  { name: "Gulab Jamun (1 piece)", cal: 150, pro: 2.5, carb: 26, fat: 5, category: "Indian" },
+  { name: "Rasgulla (1 piece)", cal: 106, pro: 3, carb: 21, fat: 1.5, category: "Indian" },
+  { name: "Kheer (rice pudding)", cal: 150, pro: 4.5, carb: 26, fat: 4, category: "Indian" },
+  { name: "Gajar Halwa", cal: 200, pro: 4, carb: 30, fat: 8, category: "Indian" },
+  { name: "Ladoo (besan, 1 piece)", cal: 175, pro: 3.5, carb: 24, fat: 8, category: "Indian" },
+  // ─── Noodles & Instant ─────────────────────────────────────────────────────
+  { name: "Maggi Noodles (1 pack, dry)", cal: 370, pro: 9, carb: 54, fat: 13, category: "Instant" },
+  { name: "Maggi Noodles (cooked)", cal: 185, pro: 4.5, carb: 27, fat: 6.5, category: "Instant" },
   { name: "Pasta (cooked)", cal: 131, pro: 5, carb: 25, fat: 1.1, category: "Carbs" },
+  { name: "Instant Ramen (cooked)", cal: 188, pro: 5, carb: 27, fat: 7, category: "Instant" },
+  // ─── Carbohydrates ──────────────────────────────────────────────────────────
+  { name: "Oats (dry)", cal: 379, pro: 13, carb: 68, fat: 6.5, category: "Carbs" },
   { name: "White Bread", cal: 265, pro: 9, carb: 49, fat: 3.2, category: "Carbs" },
   { name: "Whole Wheat Bread", cal: 247, pro: 13, carb: 41, fat: 4.2, category: "Carbs" },
   { name: "Potato (baked)", cal: 93, pro: 2.5, carb: 21, fat: 0.1, category: "Carbs" },
@@ -46,25 +123,41 @@ const NI_DATABASE: { name: string; cal: number; pro: number; carb: number; fat: 
   { name: "Lentils (cooked)", cal: 116, pro: 9, carb: 20, fat: 0.4, category: "Carbs" },
   { name: "Chickpeas (cooked)", cal: 164, pro: 9, carb: 27, fat: 2.6, category: "Carbs" },
   { name: "Black Beans (cooked)", cal: 132, pro: 8.9, carb: 24, fat: 0.5, category: "Carbs" },
-  { name: "Banana", cal: 89, pro: 1.1, carb: 23, fat: 0.3, category: "Carbs" },
-  { name: "Apple", cal: 52, pro: 0.3, carb: 14, fat: 0.2, category: "Carbs" },
-  { name: "Orange", cal: 47, pro: 0.9, carb: 12, fat: 0.1, category: "Carbs" },
-  { name: "Mango", cal: 60, pro: 0.8, carb: 15, fat: 0.4, category: "Carbs" },
-  { name: "Blueberries", cal: 57, pro: 0.7, carb: 14, fat: 0.3, category: "Carbs" },
-  { name: "Strawberries", cal: 32, pro: 0.7, carb: 8, fat: 0.3, category: "Carbs" },
-  { name: "Grapes", cal: 69, pro: 0.7, carb: 18, fat: 0.2, category: "Carbs" },
-  // Fats
+  { name: "Corn (cooked)", cal: 86, pro: 3.3, carb: 19, fat: 1.4, category: "Carbs" },
+  { name: "Bread (multigrain)", cal: 255, pro: 11, carb: 43, fat: 4.5, category: "Carbs" },
+  // ─── Fruits ────────────────────────────────────────────────────────────────
+  { name: "Banana", cal: 89, pro: 1.1, carb: 23, fat: 0.3, category: "Fruits" },
+  { name: "Apple", cal: 52, pro: 0.3, carb: 14, fat: 0.2, category: "Fruits" },
+  { name: "Orange", cal: 47, pro: 0.9, carb: 12, fat: 0.1, category: "Fruits" },
+  { name: "Mango", cal: 60, pro: 0.8, carb: 15, fat: 0.4, category: "Fruits" },
+  { name: "Papaya", cal: 43, pro: 0.5, carb: 11, fat: 0.3, category: "Fruits" },
+  { name: "Guava", cal: 68, pro: 2.6, carb: 14, fat: 1, category: "Fruits" },
+  { name: "Watermelon", cal: 30, pro: 0.6, carb: 7.6, fat: 0.2, category: "Fruits" },
+  { name: "Pomegranate", cal: 83, pro: 1.7, carb: 19, fat: 1.2, category: "Fruits" },
+  { name: "Blueberries", cal: 57, pro: 0.7, carb: 14, fat: 0.3, category: "Fruits" },
+  { name: "Strawberries", cal: 32, pro: 0.7, carb: 8, fat: 0.3, category: "Fruits" },
+  { name: "Grapes", cal: 69, pro: 0.7, carb: 18, fat: 0.2, category: "Fruits" },
+  { name: "Pineapple", cal: 50, pro: 0.5, carb: 13, fat: 0.1, category: "Fruits" },
+  { name: "Kiwi", cal: 61, pro: 1.1, carb: 15, fat: 0.5, category: "Fruits" },
+  { name: "Pear", cal: 57, pro: 0.4, carb: 15, fat: 0.1, category: "Fruits" },
+  { name: "Litchi / Lychee", cal: 66, pro: 0.8, carb: 17, fat: 0.4, category: "Fruits" },
+  { name: "Coconut (fresh flesh)", cal: 354, pro: 3.3, carb: 15, fat: 33, category: "Fruits" },
+  // ─── Fats & Oils ───────────────────────────────────────────────────────────
   { name: "Avocado", cal: 160, pro: 2, carb: 9, fat: 15, category: "Fats" },
   { name: "Almonds", cal: 579, pro: 21, carb: 22, fat: 50, category: "Fats" },
   { name: "Peanuts", cal: 567, pro: 26, carb: 16, fat: 49, category: "Fats" },
   { name: "Cashews", cal: 553, pro: 18, carb: 30, fat: 44, category: "Fats" },
   { name: "Walnuts", cal: 654, pro: 15, carb: 14, fat: 65, category: "Fats" },
+  { name: "Pistachios", cal: 562, pro: 20, carb: 28, fat: 45, category: "Fats" },
   { name: "Peanut Butter", cal: 588, pro: 25, carb: 20, fat: 50, category: "Fats" },
+  { name: "Almond Butter", cal: 614, pro: 21, carb: 19, fat: 56, category: "Fats" },
   { name: "Olive Oil", cal: 884, pro: 0, carb: 0, fat: 100, category: "Fats" },
   { name: "Coconut Oil", cal: 862, pro: 0, carb: 0, fat: 100, category: "Fats" },
+  { name: "Mustard Oil", cal: 884, pro: 0, carb: 0, fat: 100, category: "Fats" },
   { name: "Chia Seeds", cal: 486, pro: 17, carb: 42, fat: 31, category: "Fats" },
   { name: "Flaxseeds", cal: 534, pro: 18, carb: 29, fat: 42, category: "Fats" },
-  // Vegetables
+  { name: "Sunflower Seeds", cal: 584, pro: 21, carb: 20, fat: 51, category: "Fats" },
+  // ─── Vegetables ────────────────────────────────────────────────────────────
   { name: "Broccoli (cooked)", cal: 35, pro: 2.4, carb: 7, fat: 0.4, category: "Vegetables" },
   { name: "Spinach (cooked)", cal: 23, pro: 3, carb: 3.8, fat: 0.4, category: "Vegetables" },
   { name: "Kale (cooked)", cal: 28, pro: 1.9, carb: 5.6, fat: 0.4, category: "Vegetables" },
@@ -77,11 +170,27 @@ const NI_DATABASE: { name: string; cal: number; pro: number; carb: number; fat: 
   { name: "Cauliflower (cooked)", cal: 23, pro: 1.8, carb: 4.7, fat: 0.3, category: "Vegetables" },
   { name: "Mushrooms (cooked)", cal: 28, pro: 2.2, carb: 5.3, fat: 0.5, category: "Vegetables" },
   { name: "Zucchini (cooked)", cal: 17, pro: 1.1, carb: 3.5, fat: 0.3, category: "Vegetables" },
-  // Beverages / Other
+  { name: "Onion (raw)", cal: 40, pro: 1.1, carb: 9.3, fat: 0.1, category: "Vegetables" },
+  { name: "Garlic (raw)", cal: 149, pro: 6.4, carb: 33, fat: 0.5, category: "Vegetables" },
+  { name: "Beetroot (cooked)", cal: 44, pro: 1.7, carb: 10, fat: 0.2, category: "Vegetables" },
+  { name: "Peas (cooked)", cal: 84, pro: 5.4, carb: 15, fat: 0.4, category: "Vegetables" },
+  { name: "Corn (raw)", cal: 86, pro: 3.3, carb: 19, fat: 1.4, category: "Vegetables" },
+  // ─── Snacks & Packaged ─────────────────────────────────────────────────────
   { name: "Protein Bar (avg)", cal: 200, pro: 20, carb: 22, fat: 7, category: "Snacks" },
   { name: "Dark Chocolate (70%)", cal: 598, pro: 8, carb: 46, fat: 43, category: "Snacks" },
   { name: "Rice Cakes (plain)", cal: 387, pro: 8, carb: 81, fat: 2.8, category: "Snacks" },
   { name: "Hummus", cal: 177, pro: 8, carb: 14, fat: 10, category: "Snacks" },
+  { name: "Popcorn (air-popped)", cal: 387, pro: 13, carb: 78, fat: 4.5, category: "Snacks" },
+  { name: "Roasted Chana (Bengal gram)", cal: 364, pro: 22, carb: 57, fat: 5, category: "Snacks" },
+  { name: "Chivda / Murmura", cal: 402, pro: 7, carb: 82, fat: 5, category: "Snacks" },
+  { name: "Biscuits (plain)", cal: 475, pro: 7, carb: 70, fat: 17, category: "Snacks" },
+  { name: "Digestive Biscuits", cal: 471, pro: 7, carb: 67, fat: 20, category: "Snacks" },
+  // ─── Beverages ─────────────────────────────────────────────────────────────
+  { name: "Coconut Water", cal: 19, pro: 0.7, carb: 3.7, fat: 0.2, category: "Drinks" },
+  { name: "Whole Milk (200ml)", cal: 122, pro: 6.4, carb: 9.6, fat: 6.6, category: "Drinks" },
+  { name: "Orange Juice (fresh)", cal: 45, pro: 0.7, carb: 10, fat: 0.2, category: "Drinks" },
+  { name: "Tea with Milk (no sugar)", cal: 22, pro: 0.9, carb: 2.9, fat: 0.8, category: "Drinks" },
+  { name: "Masala Chai (with milk & sugar)", cal: 65, pro: 1.5, carb: 10, fat: 2.5, category: "Drinks" },
 ];
 
 // Serving size defaults per unit (multiplier relative to 1g)
@@ -152,7 +261,7 @@ export function ProgressScreen({
   // ── Nutritional Intelligence state ────────────────────────────────────────
   const [niQuery, setNiQuery] = useState("");
   const [niSelected, setNiSelected] = useState<typeof NI_DATABASE[0] | null>(null);
-  const [niQty, setNiQty] = useState<number>(100);
+  const [niQty, setNiQty] = useState<number | string>(100);
   const [niUnit, setNiUnit] = useState<"g" | "kg" | "serving" | "piece">("g");
   const niSearchRef = useReactRef<HTMLDivElement>(null);
   const [niDropdownOpen, setNiDropdownOpen] = useState(false);
@@ -165,12 +274,16 @@ export function ProgressScreen({
 
   const niPreview = React.useMemo(() => {
     if (!niSelected) return null;
-    return calcNI(niSelected, niQty, niUnit);
+    const qty = typeof niQty === "string" ? parseFloat(niQty) : niQty;
+    if (!qty || isNaN(qty) || qty <= 0) return null;
+    return calcNI(niSelected, qty, niUnit);
   }, [niSelected, niQty, niUnit]);
 
   const handleNiAdd = () => {
     if (!niSelected || !niPreview) return;
-    const label = `${niSelected.name} (${niQty}${niUnit})`;
+    const qty = typeof niQty === "string" ? parseFloat(niQty) : niQty;
+    if (!qty || isNaN(qty) || qty <= 0) return;
+    const label = `${niSelected.name} (${qty}${niUnit})`;
     onAddFoodLog({
       id: Date.now().toString(),
       name: label,
@@ -1342,7 +1455,11 @@ export function ProgressScreen({
                               min="1"
                               max="9999"
                               value={niQty}
-                              onChange={(e) => setNiQty(Math.max(1, parseFloat(e.target.value) || 1))}
+                              onChange={(e) => setNiQty(e.target.value)}
+                              onBlur={(e) => {
+                                const val = parseFloat(e.target.value);
+                                setNiQty(!val || isNaN(val) || val <= 0 ? 1 : val);
+                              }}
                               className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans"
                             />
                           </div>
