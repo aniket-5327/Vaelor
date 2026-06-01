@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "motion/react";
-import { Network, Zap, Moon, Activity, Cpu, Check, ChevronRight } from "lucide-react";
+import React, { useEffect, useState, useRef } from "react";
+import { motion } from "motion/react";
+import { Network, Moon, Activity, Cpu, Check, ChevronRight } from "lucide-react";
 
 interface IntroSequenceScreenProps {
   onComplete: () => void;
@@ -11,7 +11,7 @@ interface IntroSequenceScreenProps {
 // Component Visuals
 // -------------------------------------------------------------
 
-// Slide 1: CNS Signal Visual (Minimal White & Gray with Amber Accent)
+// Slide 1: CNS Signal Visual (Larger, minimal transparent circle)
 const CNSVisual = ({ isActive }: { isActive: boolean }) => {
   const [percent, setPercent] = useState(0);
 
@@ -38,90 +38,150 @@ const CNSVisual = ({ isActive }: { isActive: boolean }) => {
   }, [isActive]);
 
   return (
-    <div className="relative w-48 h-48 flex items-center justify-center bg-black border border-white/10 rounded-2xl p-6">
+    <div className="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center bg-transparent">
       {/* Outer Rotating Sweep Circle */}
-      <div className="absolute inset-6 rounded-full border border-white/5" />
+      <div className="absolute inset-0 rounded-full border border-white/5" />
       <motion.div
         animate={{ rotate: 360 }}
-        transition={{ duration: 6, repeat: Infinity, ease: "linear" }}
-        className="absolute inset-4 rounded-full border-t border-white/20 border-r border-transparent"
+        transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
+        className="absolute inset-0 rounded-full border border-transparent border-t-white/20 border-r-white/5"
+      />
+      
+      {/* Inner Rotating Sweep (Opposite Direction) */}
+      <motion.div
+        animate={{ rotate: -360 }}
+        transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
+        className="absolute inset-4 rounded-full border border-transparent border-b-white/15 border-l-white/5"
       />
       
       {/* Target Dot Indicator */}
       <motion.div
-        animate={{ scale: [1, 1.1, 1], opacity: [0.3, 0.7, 0.3] }}
+        animate={{ scale: [1, 1.2, 1], opacity: [0.4, 0.8, 0.4] }}
         transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute top-8 left-8 w-1.5 h-1.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]"
+        className="absolute top-10 left-10 w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.6)]"
       />
 
-      <div className="flex flex-col items-center justify-center space-y-1.5 z-10">
-        <Network className="w-6 h-6 text-zinc-400" />
-        <span className="text-[9px] font-mono tracking-[0.25em] text-zinc-500 uppercase">CNS Link</span>
-        <span className="text-3xl font-mono text-white font-extrabold tracking-tight">
-          {percent}<span className="text-amber-500 text-lg">%</span>
+      <div className="flex flex-col items-center justify-center space-y-2.5 z-10">
+        <Network className="w-8 h-8 text-zinc-400" />
+        <span className="text-[10px] font-mono tracking-[0.25em] text-zinc-500 uppercase">CNS Link</span>
+        <span className="text-4xl sm:text-5xl font-mono text-white font-extrabold tracking-tight">
+          {percent}<span className="text-amber-500 text-xl sm:text-2xl ml-0.5">%</span>
         </span>
       </div>
     </div>
   );
 };
 
-// Slide 2: Nutrition Intelligence Visual (Minimal Table-Style Hero Card)
-const NutritionVisual = ({ isActive }: { isActive: boolean }) => {
-  const [calories, setCalories] = useState(0);
+// Slide 2: Calorie & Macro helper components
+const Counter = ({ target, isActive, duration = 1000 }: { target: number; isActive: boolean; duration?: number }) => {
+  const [count, setCount] = useState(0);
 
   useEffect(() => {
     if (!isActive) {
-      setCalories(0);
+      setCount(0);
       return;
     }
-    let start = 0;
-    const end = 2450;
-    const duration = 1500;
     let startTime: number | null = null;
-
-    const animate = (time: number) => {
-      if (!startTime) startTime = time;
-      const progress = Math.min((time - startTime) / duration, 1);
-      const ease = 1 - Math.pow(1 - progress, 3);
-      setCalories(Math.floor(ease * end));
+    const step = (timestamp: number) => {
+      if (!startTime) startTime = timestamp;
+      const progress = Math.min((timestamp - startTime) / duration, 1);
+      setCount(Math.floor(progress * target));
       if (progress < 1) {
-        requestAnimationFrame(animate);
+        requestAnimationFrame(step);
       }
     };
-    requestAnimationFrame(animate);
-  }, [isActive]);
+    requestAnimationFrame(step);
+  }, [isActive, target, duration]);
 
+  return <span>{count}</span>;
+};
+
+const MacroBar = ({ label, targetVal, unit, targetPercent, colorClass, shadowClass, isActive }: {
+  label: string;
+  targetVal: number;
+  unit: string;
+  targetPercent: string;
+  colorClass: string;
+  shadowClass: string;
+  isActive: boolean;
+}) => {
   return (
-    <div className="w-full max-w-[290px] flex flex-col space-y-4 border border-white/10 bg-black p-5 rounded-2xl">
-      <div className="flex justify-between items-baseline border-b border-white/5 pb-2.5">
-        <span className="text-[9px] font-mono tracking-widest text-zinc-500 uppercase">Target Daily</span>
-        <span className="text-2xl font-light text-white tracking-tight font-sans">
-          {calories} <span className="text-xs uppercase text-amber-500 font-mono">kcal</span>
+    <div className="space-y-1.5 w-full">
+      <div className="flex justify-between text-xs font-sans font-medium text-white">
+        <span>{label}</span>
+        <span>
+          <Counter target={targetVal} isActive={isActive} />
+          <span className="text-[10px] text-zinc-400 ml-0.5">{unit}</span>
         </span>
       </div>
-      
-      <div className="space-y-3 pt-0.5">
-        {[
-          { label: "Protein", current: 185, target: 185, unit: "g", width: "w-full" },
-          { label: "Carbs", current: 240, target: 240, unit: "g", width: "w-[85%]" },
-          { label: "Fats", current: 75, target: 75, unit: "g", width: "w-[65%]" }
-        ].map((macro) => (
-          <div key={macro.label} className="space-y-1">
-            <div className="flex justify-between text-[9px] uppercase tracking-wider text-zinc-500 font-sans">
-              <span>{macro.label}</span>
-              <span className="font-mono text-zinc-300">{isActive ? macro.current : 0}{macro.unit}</span>
-            </div>
-            <div className="h-1 bg-white/5 rounded-full overflow-hidden">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: isActive ? "100%" : 0 }}
-                transition={{ duration: 1.5, ease: "easeOut" }}
-                className={`h-full bg-zinc-400 ${macro.width}`}
-              />
-            </div>
-          </div>
-        ))}
+      <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
+        <motion.div
+          initial={{ width: 0 }}
+          animate={isActive ? { width: targetPercent } : { width: 0 }}
+          transition={{ duration: 1.0, ease: "easeOut" }}
+          className={`h-full ${colorClass} ${shadowClass}`}
+        />
       </div>
+    </div>
+  );
+};
+
+const NutritionTitle = ({ isActive }: { isActive: boolean }) => {
+  return (
+    <div className="flex flex-col items-start text-left select-none">
+      <motion.h2
+        initial={{ opacity: 0, y: 15 }}
+        animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
+        transition={{ duration: 0.5, ease: "easeOut" }}
+        className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-none"
+      >
+        Nutritional
+      </motion.h2>
+      <motion.h2
+        initial={{ opacity: 0, y: 15, color: "#ffffff" }}
+        animate={isActive ? { 
+          opacity: 1, 
+          y: 0,
+          color: ["#ffffff", "#ffffff", "#f59e0b"]
+        } : { 
+          opacity: 0, 
+          y: 15,
+          color: "#ffffff"
+        }}
+        transition={{ 
+          opacity: { duration: 0.5, delay: 0.25, ease: "easeOut" },
+          y: { duration: 0.5, delay: 0.25, ease: "easeOut" },
+          color: { duration: 1.0, delay: 0.75, ease: "easeInOut" }
+        }}
+        className="text-4xl sm:text-5xl font-black tracking-tight leading-none mt-1"
+      >
+        Intelligence
+      </motion.h2>
+    </div>
+  );
+};
+
+const NutritionDesc = ({ isActive }: { isActive: boolean }) => {
+  const lines = [
+    "Dynamic energy matching",
+    "Live macronutrient targets",
+    "Intelligent database calibration mapped in real time"
+  ];
+
+  return (
+    <div className="space-y-2 text-left w-full">
+      {lines.map((line, i) => (
+        <motion.div
+          key={i}
+          initial={{ opacity: 0, y: 10 }}
+          animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+          transition={{ duration: 0.6, delay: 1.2 + i * 0.2, ease: "easeOut" }}
+          className="text-xs sm:text-sm font-light text-zinc-400 tracking-wide flex items-center space-x-2"
+        >
+          <span className="w-1 h-1 bg-zinc-600 rounded-full shrink-0" />
+          <span>{line}</span>
+        </motion.div>
+      ))}
     </div>
   );
 };
@@ -275,7 +335,7 @@ const AdaptiveVisual = ({ isActive }: { isActive: boolean }) => {
   }, [isActive]);
 
   return (
-    <div className="w-full max-w-[290px] flex flex-col space-y-4 border border-white/10 bg-black p-5 rounded-2xl text-left">
+    <div className="w-full max-w-[290px] flex flex-col space-y-4 border border-white/10 bg-black p-5 rounded-2xl text-left font-sans">
       <div className="pb-2.5 border-b border-white/5 text-center">
         <span className="text-[9px] font-mono tracking-widest text-zinc-500 uppercase font-semibold">Engine Activation Matrix</span>
       </div>
@@ -316,50 +376,140 @@ const AdaptiveVisual = ({ isActive }: { isActive: boolean }) => {
 };
 
 // -------------------------------------------------------------
+// Layout Helpers
+// -------------------------------------------------------------
+
+const ScrollDownIndicator = () => {
+  return (
+    <div className="flex flex-col items-center space-y-[-4px] opacity-70">
+      {[0, 1, 2].map((i) => (
+        <motion.span
+          key={i}
+          initial={{ opacity: 0.1, y: -4 }}
+          animate={{ 
+            opacity: [0.1, 1, 0.1], 
+            y: [-4, 4, -4] 
+          }}
+          transition={{ 
+            duration: 1.8, 
+            repeat: Infinity, 
+            delay: i * 0.2,
+            ease: "easeInOut" 
+          }}
+          className="text-white text-base font-bold select-none leading-none"
+        >
+          ↓
+        </motion.span>
+      ))}
+    </div>
+  );
+};
+
+const StandardSlide = ({ 
+  index, 
+  title, 
+  desc, 
+  visual, 
+  activeSlide, 
+  onNext, 
+  isLast 
+}: {
+  index: number;
+  title: string;
+  desc: string;
+  visual: (isActive: boolean) => React.ReactNode;
+  activeSlide: number;
+  onNext: () => void;
+  isLast: boolean;
+}) => {
+  const isActive = activeSlide === index;
+
+  return (
+    <section className="h-dvh w-full shrink-0 snap-start flex flex-col justify-between items-center px-6 pt-24 pb-12 relative overflow-hidden bg-black">
+      {/* Top spacing */}
+      <div className="h-4" />
+
+      {/* Visual Component */}
+      <div className="flex-1 w-full flex items-center justify-center overflow-hidden">
+        {visual(isActive)}
+      </div>
+
+      {/* Headline & Description */}
+      <div className="space-y-4 max-w-sm px-2 text-center mt-6">
+        <h2 className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-none">
+          {title}
+        </h2>
+        <p className="text-xs sm:text-sm font-light text-zinc-400 leading-relaxed tracking-wide">
+          {desc}
+        </p>
+      </div>
+
+      {/* Action button */}
+      <div className="w-full shrink-0 flex flex-col items-center mt-8">
+        <button
+          onClick={onNext}
+          className="w-[50%] sm:w-[40%] bg-black hover:bg-zinc-900 border border-white/20 hover:border-white/50 text-white font-bold py-3.5 px-6 rounded-full font-sans text-xs tracking-widest uppercase flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all focus:outline-none"
+        >
+          <span>{isLast ? "Initialize" : "Next"}</span>
+          <ChevronRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </section>
+  );
+};
+
+// -------------------------------------------------------------
 // Main Component
 // -------------------------------------------------------------
 
 export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const [activeSlide, setActiveSlide] = useState(0);
 
-  const slidesData = [
-    {
-      title: "Your body is speaking.",
-      desc: "Vaelor translates the biological signal. Initialize your adaptive physiological calibration now.",
-      visual: (isActive: boolean) => <CNSVisual isActive={isActive} />
-    },
-    {
-      title: "Nutrition Intelligence",
-      desc: "Dynamic energy matching, live macronutrient targets, and intelligent database calibration mapped in real time.",
-      visual: (isActive: boolean) => <NutritionVisual isActive={isActive} />
-    },
-    {
-      title: "Recovery Engine",
-      desc: "Auto-regulating daily load and exercise density based on sleep tracking, stress, and nervous system readiness.",
-      visual: (isActive: boolean) => <RecoveryVisual isActive={isActive} />
-    },
-    {
-      title: "Physique Intelligence",
-      desc: "Precision skeletal proportion tracking, lean mass scaling, and fat-free indexes resolved to your skeletal frame.",
-      visual: (isActive: boolean) => <PhysiqueVisual isActive={isActive} />
-    },
-    {
-      title: "Calibrated. Ready.",
-      desc: "All core engines online. Proceed to initialize your diagnostic assessment protocol.",
-      visual: (isActive: boolean) => <AdaptiveVisual isActive={isActive} />
+  const handleScroll = () => {
+    if (containerRef.current) {
+      const { scrollTop, clientHeight } = containerRef.current;
+      if (clientHeight > 0) {
+        const index = Math.round(scrollTop / clientHeight);
+        if (index !== activeSlide && index >= 0 && index < 5) {
+          setActiveSlide(index);
+        }
+      }
     }
-  ];
+  };
 
-  const handleNext = () => {
-    if (activeSlide < slidesData.length - 1) {
-      setActiveSlide(prev => prev + 1);
+  const scrollToSlide = (index: number) => {
+    if (containerRef.current) {
+      const clientHeight = containerRef.current.clientHeight;
+      containerRef.current.scrollTo({
+        top: index * clientHeight,
+        behavior: "smooth"
+      });
+    }
+  };
+
+  const handleNext = (index: number) => {
+    if (index < 4) {
+      scrollToSlide(index + 1);
     } else {
       onComplete();
     }
   };
 
+  // Keep scroll aligned on resize
+  useEffect(() => {
+    const handleResize = () => {
+      if (containerRef.current) {
+        const clientHeight = containerRef.current.clientHeight;
+        containerRef.current.scrollTop = activeSlide * clientHeight;
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [activeSlide]);
+
   return (
-    <div className="fixed inset-0 bg-[#000000] text-white flex flex-col justify-between px-6 py-10 font-sans overflow-hidden select-none">
+    <div className="fixed inset-0 bg-[#000000] text-white flex flex-col justify-between font-sans overflow-hidden select-none z-50">
       
       {/* Clean Minimal Layout Backdrop Grid */}
       <div className="absolute inset-0 pointer-events-none z-0 opacity-10">
@@ -367,7 +517,7 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
       </div>
 
       {/* Top Header Section */}
-      <div className="w-full flex justify-between items-center z-10 shrink-0 px-2">
+      <div className="fixed top-0 left-0 right-0 h-16 w-full flex justify-between items-center z-40 px-8 shrink-0 bg-gradient-to-b from-black to-transparent">
         <span className="text-[10px] font-sans tracking-[0.25em] uppercase text-zinc-500 font-medium">
           Vaelor Platform
         </span>
@@ -376,47 +526,133 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
         </span>
       </div>
 
-      {/* Slide Content with AnimatePresence */}
-      <div className="flex-1 w-full flex items-center justify-center z-10 max-h-[70vh] py-4">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeSlide}
-            initial={{ opacity: 0, scale: 0.98, y: 5 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.98, y: -5 }}
-            transition={{ duration: 0.28, ease: "easeOut" }}
-            className="w-full flex flex-col items-center space-y-8 text-center"
-          >
-            {/* Larger Visual Hero Box to confidently fill the layout */}
-            <div className="h-[230px] sm:h-[250px] w-full flex items-center justify-center overflow-hidden">
-              {slidesData[activeSlide].visual(true)}
-            </div>
+      {/* Scrollable Snap Container */}
+      <div
+        ref={containerRef}
+        onScroll={handleScroll}
+        className="flex-1 w-full overflow-y-scroll snap-y snap-mandatory scroll-smooth no-scrollbar z-10 h-dvh"
+        style={{ scrollbarWidth: "none" }}
+      >
+        {/* Slide 1: YOUR BODY IS SPEAKING */}
+        <section className="h-dvh w-full shrink-0 snap-start flex flex-col justify-between items-center px-6 pt-24 pb-12 relative overflow-hidden bg-black">
+          <div className="h-4" />
 
-            {/* Large Bold Fitness-tech headlines & spacing */}
-            <div className="space-y-4 max-w-sm px-2">
-              <h2 className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-none">
-                {slidesData[activeSlide].title}
-              </h2>
-              <p className="text-xs sm:text-sm font-light text-zinc-400 leading-relaxed tracking-wide">
-                {slidesData[activeSlide].desc}
-              </p>
-            </div>
-          </motion.div>
-        </AnimatePresence>
-      </div>
+          <div className="flex-1 w-full flex items-center justify-center overflow-hidden">
+            <CNSVisual isActive={activeSlide === 0} />
+          </div>
 
-      {/* Bottom Action Footer */}
-      <div className="w-full z-10 shrink-0 flex flex-col items-center space-y-4">
-        {/* Next Button - Compact Black/White pill button */}
-        <button
-          onClick={handleNext}
-          className="w-[50%] sm:w-[40%] bg-black hover:bg-zinc-900 border border-white/20 hover:border-white/50 text-white font-bold py-3.5 px-6 rounded-full font-sans text-xs tracking-widest uppercase flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all focus:outline-none"
-        >
-          <span>{activeSlide === slidesData.length - 1 ? "Initialize" : "Next"}</span>
-          <ChevronRight className="w-3.5 h-3.5" />
-        </button>
+          <div className="space-y-4 max-w-sm px-2 text-center mt-6">
+            <h2 className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-none">
+              Your body is speaking.
+            </h2>
+            <p className="text-xs sm:text-sm font-light text-zinc-400 leading-relaxed tracking-wide">
+              Vaelor translates biological signals. Initialize adaptive physiological calibration now.
+            </p>
+          </div>
+
+          <div className="w-full shrink-0 flex flex-col items-center mt-8 h-16 justify-center">
+            <ScrollDownIndicator />
+          </div>
+        </section>
+
+        {/* Slide 2: NUTRITION INTELLIGENCE */}
+        <section className="h-dvh w-full shrink-0 snap-start flex flex-col justify-between items-start px-8 pt-24 pb-12 relative overflow-hidden bg-black">
+          {/* Header */}
+          <div className="w-full flex flex-col items-start mt-4">
+            <motion.h3
+              initial={{ opacity: 0, x: -30 }}
+              animate={activeSlide === 1 ? { opacity: 1, x: 0 } : { opacity: 0, x: -30 }}
+              transition={{ duration: 0.5, ease: "easeOut" }}
+              className="text-base sm:text-lg font-mono tracking-[0.2em] uppercase text-zinc-500 font-bold"
+            >
+              Target Daily
+            </motion.h3>
+            <motion.h4
+              initial={{ opacity: 0, x: -30 }}
+              animate={activeSlide === 1 ? { opacity: 1, x: 0 } : { opacity: 0, x: -30 }}
+              transition={{ duration: 0.5, delay: 0.15, ease: "easeOut" }}
+              className="text-4xl sm:text-5xl font-black tracking-tight text-white mt-1.5"
+            >
+              2450 Calories
+            </motion.h4>
+          </div>
+
+          {/* Macro Bars */}
+          <div className="w-full max-w-sm space-y-4 my-auto">
+            <MacroBar
+              label="Protein"
+              targetVal={185}
+              unit="g"
+              targetPercent="100%"
+              colorClass="bg-white"
+              shadowClass="shadow-[0_0_8px_rgba(255,255,255,0.4)]"
+              isActive={activeSlide === 1}
+            />
+            <MacroBar
+              label="Carbs"
+              targetVal={240}
+              unit="g"
+              targetPercent="85%"
+              colorClass="bg-purple-500"
+              shadowClass="shadow-[0_0_8px_rgba(168,85,247,0.5)]"
+              isActive={activeSlide === 1}
+            />
+            <MacroBar
+              label="Fat"
+              targetVal={75}
+              unit="g"
+              targetPercent="65%"
+              colorClass="bg-pink-500"
+              shadowClass="shadow-[0_0_8px_rgba(236,72,153,0.5)]"
+              isActive={activeSlide === 1}
+            />
+          </div>
+
+          {/* Title & Description */}
+          <div className="w-full space-y-4 mb-4">
+            <NutritionTitle isActive={activeSlide === 1} />
+            <NutritionDesc isActive={activeSlide === 1} />
+          </div>
+
+          {/* Navigation Page Flow */}
+          <div className="w-full flex items-center justify-center shrink-0 h-16">
+            <ScrollDownIndicator />
+          </div>
+        </section>
+
+        {/* Slide 3: RECOVERY ENGINE */}
+        <StandardSlide
+          index={2}
+          title="Recovery Engine"
+          desc="Auto-regulating daily load and exercise density based on sleep tracking, stress, and nervous system readiness."
+          visual={(isActive) => <RecoveryVisual isActive={isActive} />}
+          activeSlide={activeSlide}
+          onNext={() => handleNext(2)}
+          isLast={false}
+        />
+
+        {/* Slide 4: PHYSIQUE INTELLIGENCE */}
+        <StandardSlide
+          index={3}
+          title="Physique Intelligence"
+          desc="Precision skeletal proportion tracking, lean mass scaling, and fat-free indexes resolved to your skeletal frame."
+          visual={(isActive) => <PhysiqueVisual isActive={isActive} />}
+          activeSlide={activeSlide}
+          onNext={() => handleNext(3)}
+          isLast={false}
+        />
+
+        {/* Slide 5: CALIBRATED. READY. */}
+        <StandardSlide
+          index={4}
+          title="Calibrated. Ready."
+          desc="All core engines online. Proceed to initialize your diagnostic assessment protocol."
+          visual={(isActive) => <AdaptiveVisual isActive={isActive} />}
+          activeSlide={activeSlide}
+          onNext={() => handleNext(4)}
+          isLast={true}
+        />
       </div>
-      
     </div>
   );
 }
