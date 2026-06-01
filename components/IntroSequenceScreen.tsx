@@ -128,23 +128,34 @@ const MacroBar = ({ label, targetVal, unit, targetPercent, colorClass, shadowCla
   );
 };
 
-const NutritionTitle = ({ isActive }: { isActive: boolean }) => {
+// Reusable Left-Aligned Staggered Title System with White -> Accent transitions
+const IntelligenceTitle = ({ 
+  firstWord, 
+  secondWord, 
+  accentColor, 
+  isActive 
+}: {
+  firstWord: string;
+  secondWord: string;
+  accentColor: string;
+  isActive: boolean;
+}) => {
   return (
-    <div className="flex flex-col items-start text-left select-none">
+    <div className="flex flex-col items-start text-left select-none w-full">
       <motion.h2
         initial={{ opacity: 0, y: 15 }}
         animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
         transition={{ duration: 0.5, ease: "easeOut" }}
         className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-none"
       >
-        Nutritional
+        {firstWord}
       </motion.h2>
       <motion.h2
         initial={{ opacity: 0, y: 15, color: "#ffffff" }}
         animate={isActive ? { 
           opacity: 1, 
           y: 0,
-          color: ["#ffffff", "#ffffff", "#f59e0b"]
+          color: ["#ffffff", "#ffffff", accentColor]
         } : { 
           opacity: 0, 
           y: 15,
@@ -157,7 +168,7 @@ const NutritionTitle = ({ isActive }: { isActive: boolean }) => {
         }}
         className="text-4xl sm:text-5xl font-black tracking-tight leading-none mt-1"
       >
-        Intelligence
+        {secondWord}
       </motion.h2>
     </div>
   );
@@ -384,36 +395,39 @@ const AdaptiveVisual = ({ isActive }: { isActive: boolean }) => {
 
 const ArrowIcon = () => (
   <svg 
-    width="12" 
-    height="32" 
-    viewBox="0 0 12 32" 
+    width="16" 
+    height="48" 
+    viewBox="0 0 16 48" 
     fill="none" 
     xmlns="http://www.w3.org/2000/svg"
-    className="text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.4)]"
+    className="text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.7)]"
   >
     <path 
-      d="M6 2V30M6 30L2 26M6 30L10 26" 
+      d="M8 2V46M8 46L2 40M8 46L14 40" 
       stroke="currentColor" 
-      strokeWidth="1" 
+      strokeWidth="1.2" 
       strokeLinecap="round" 
       strokeLinejoin="round" 
     />
   </svg>
 );
 
-const HorizontalArrows = ({ isLocked }: { isLocked: boolean }) => {
+const HorizontalArrows = ({ isVisible }: { isVisible: boolean }) => {
   return (
-    <div className="flex items-center gap-8 justify-center h-16 w-full">
+    <motion.div 
+      initial={{ opacity: 0 }}
+      animate={{ opacity: isVisible ? 1 : 0 }}
+      transition={{ duration: 0.5, ease: "easeInOut" }}
+      className="flex items-center gap-10 justify-center h-20 w-full select-none pointer-events-none"
+    >
       {[0, 1, 2].map((i) => (
         <motion.div
           key={i}
-          initial={{ opacity: 0.1, y: -6 }}
-          animate={{ 
-            opacity: isLocked ? [0.1, 0.4, 0.1] : [0.2, 1.0, 0.2], 
-            y: isLocked ? [-2, 2, -2] : [-6, 6, -6] 
-          }}
+          animate={isVisible ? { 
+            y: [-8, 8, -8] 
+          } : { y: 0 }}
           transition={{ 
-            duration: isLocked ? 2.5 : 1.8, 
+            duration: 2.0, 
             repeat: Infinity, 
             delay: i * 0.25,
             ease: "easeInOut" 
@@ -422,7 +436,7 @@ const HorizontalArrows = ({ isLocked }: { isLocked: boolean }) => {
           <ArrowIcon />
         </motion.div>
       ))}
-    </div>
+    </motion.div>
   );
 };
 
@@ -465,7 +479,7 @@ const StandardSlide = ({
 
       {/* Action button (Only on the last slide) */}
       <div className="w-full shrink-0 flex flex-col items-center mt-8 h-16 justify-center">
-        {isLast ? (
+        {isLast && (
           <button
             onClick={onNext}
             className="w-[50%] sm:w-[40%] bg-black hover:bg-zinc-900 border border-white/20 hover:border-white/50 text-white font-bold py-3.5 px-6 rounded-full font-sans text-xs tracking-widest uppercase flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all focus:outline-none"
@@ -473,8 +487,6 @@ const StandardSlide = ({
             <span>Initialize</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
-        ) : (
-          <HorizontalArrows isLocked={activeSlide === index} />
         )}
       </div>
     </section>
@@ -485,74 +497,16 @@ const StandardSlide = ({
 // Slide 3-5 Custom Text Components
 // -------------------------------------------------------------
 
-const RecoveryTitle = ({ isActive }: { isActive: boolean }) => {
-  return (
-    <div className="flex justify-center items-center gap-2 select-none w-full">
-      <motion.h2
-        initial={{ opacity: 0, y: 15 }}
-        animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
-        className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-none"
-      >
-        Recovery
-      </motion.h2>
-      <motion.h2
-        initial={{ opacity: 0, y: 15 }}
-        animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
-        className="text-4xl sm:text-5xl font-black tracking-tight text-[#2563eb] leading-none"
-      >
-        Engine
-      </motion.h2>
-    </div>
-  );
-};
-
 const RecoveryDesc = ({ isActive }: { isActive: boolean }) => {
   return (
     <motion.p
       initial={{ opacity: 0, y: 10 }}
       animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
       transition={{ duration: 1.0, delay: 0.5, ease: "easeOut" }}
-      className="text-xs sm:text-sm font-light text-zinc-400 leading-relaxed tracking-wide text-center"
+      className="text-xs sm:text-sm font-light text-zinc-400 leading-relaxed tracking-wide text-left"
     >
       Auto-regulating daily load and exercise density based on sleep tracking, stress, and nervous system readiness.
     </motion.p>
-  );
-};
-
-const PhysiqueTitle = ({ isActive }: { isActive: boolean }) => {
-  return (
-    <div className="flex flex-col items-start text-left select-none w-full">
-      <motion.h2
-        initial={{ opacity: 0, y: 15 }}
-        animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
-        className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-none"
-      >
-        Physique
-      </motion.h2>
-      <motion.h2
-        initial={{ opacity: 0, y: 15, color: "#ffffff" }}
-        animate={isActive ? { 
-          opacity: 1, 
-          y: 0,
-          color: ["#ffffff", "#ffffff", "#8b5cf6"]
-        } : { 
-          opacity: 0, 
-          y: 15,
-          color: "#ffffff"
-        }}
-        transition={{ 
-          opacity: { duration: 0.5, delay: 0.25, ease: "easeOut" },
-          y: { duration: 0.5, delay: 0.25, ease: "easeOut" },
-          color: { duration: 1.0, delay: 0.75, ease: "easeInOut" }
-        }}
-        className="text-4xl sm:text-5xl font-black tracking-tight leading-none mt-1"
-      >
-        Intelligence
-      </motion.h2>
-    </div>
   );
 };
 
@@ -581,26 +535,13 @@ const PhysiqueDesc = ({ isActive }: { isActive: boolean }) => {
   );
 };
 
-const ActivationTitle = ({ isActive }: { isActive: boolean }) => {
-  return (
-    <motion.h2
-      initial={{ opacity: 0, y: 15 }}
-      animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
-      transition={{ duration: 0.5, ease: "easeOut" }}
-      className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-none text-center w-full"
-    >
-      Calibrated. Ready.
-    </motion.h2>
-  );
-};
-
 const ActivationDesc = ({ isActive }: { isActive: boolean }) => {
   return (
     <motion.p
       initial={{ opacity: 0, y: 10 }}
       animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
       transition={{ duration: 0.8, delay: 0.3, ease: "easeOut" }}
-      className="text-xs sm:text-sm font-light text-zinc-400 leading-relaxed tracking-wide text-center w-full"
+      className="text-xs sm:text-sm font-light text-zinc-400 leading-relaxed tracking-wide text-left w-full"
     >
       All core engines online. Proceed to initialize your diagnostic assessment protocol.
     </motion.p>
@@ -614,6 +555,7 @@ const ActivationDesc = ({ isActive }: { isActive: boolean }) => {
 export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenProps) {
   const [activeSlide, setActiveSlide] = useState(0);
   const [isLocked, setIsLocked] = useState(true);
+  const [showArrows, setShowArrows] = useState(false);
 
   const touchStartY = useRef(0);
   const touchStartX = useRef(0);
@@ -621,17 +563,31 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
 
   const touchMinDistance = 50;
 
-  // Locks progression on Slide 1-4 for 4 seconds upon landing
+  // Manage lock state and arrow visibility delays
   useEffect(() => {
-    if (activeSlide >= 4) {
-      setIsLocked(false);
-      return;
+    const isFirstMount = activeSlide === 0 && isLocked && !showArrows;
+
+    let transitionTimer: any;
+    if (!isFirstMount) {
+      // Keep arrows visible during transition, then hide
+      transitionTimer = setTimeout(() => {
+        setShowArrows(false);
+        setIsLocked(true);
+      }, 800); // 800ms transition duration
+    } else {
+      setIsLocked(true);
+      setShowArrows(false);
     }
-    setIsLocked(true);
-    const timer = setTimeout(() => {
+
+    const lockTimer = setTimeout(() => {
       setIsLocked(false);
-    }, 4000); // 3s animation + 1s buffer
-    return () => clearTimeout(timer);
+      setShowArrows(true);
+    }, isFirstMount ? 4000 : 4800); // 4s lock (+ 0.8s transition if not first mount)
+
+    return () => {
+      clearTimeout(transitionTimer);
+      clearTimeout(lockTimer);
+    };
   }, [activeSlide]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -652,6 +608,9 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
         // Swiped up -> next slide
         if (activeSlide < 4) {
           setActiveSlide(prev => prev + 1);
+        } else {
+          // Swipe up on Slide 5 initializes onboarding
+          onComplete();
         }
       } else {
         // Swiped down -> previous slide
@@ -671,6 +630,8 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
       if (activeSlide < 4) {
         lastScrollTime.current = now;
         setActiveSlide(prev => prev + 1);
+      } else {
+        onComplete();
       }
     } else if (e.deltaY < -15) {
       if (activeSlide > 0) {
@@ -689,7 +650,7 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onWheel={handleWheel}
-      className="fixed inset-0 bg-[#000000] text-white flex flex-col justify-between font-sans overflow-hidden select-none z-50 h-dvh w-screen"
+      className="fixed inset-0 bg-[#000000] text-white font-sans overflow-hidden select-none z-50 h-dvh w-screen"
     >
       
       {/* Clean Minimal Layout Backdrop Grid */}
@@ -707,8 +668,13 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
         </span>
       </div>
 
+      {/* Fixed Bottom Arrows Overlay */}
+      <div className="fixed bottom-6 left-0 right-0 z-40 pointer-events-none w-full flex justify-center">
+        <HorizontalArrows isVisible={showArrows} />
+      </div>
+
       {/* Translating Wrapper */}
-      <div className="flex-1 w-full overflow-hidden h-full relative">
+      <div className="relative w-full h-full overflow-hidden">
         <motion.div
           animate={{ y: `-${activeSlide * 100}%` }}
           transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
@@ -731,9 +697,7 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
               </p>
             </div>
 
-            <div className="w-full shrink-0 flex flex-col items-center mt-8 h-16 justify-center">
-              <HorizontalArrows isLocked={activeSlide === 0} />
-            </div>
+            <div className="w-full shrink-0 h-16" />
           </section>
 
           {/* Slide 2: NUTRITION INTELLIGENCE */}
@@ -794,31 +758,34 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
 
             {/* Title & Description */}
             <div className="w-full space-y-4 mb-4">
-              <NutritionTitle isActive={activeSlide === 1} />
+              <IntelligenceTitle 
+                firstWord="Nutritional" 
+                secondWord="Intelligence" 
+                accentColor="#f59e0b" 
+                isActive={activeSlide === 1} 
+              />
               <NutritionDesc isActive={activeSlide === 1} />
             </div>
 
-            {/* Navigation Page Flow */}
-            <div className="w-full flex items-center justify-center shrink-0 h-16">
-              <HorizontalArrows isLocked={activeSlide === 1} />
-            </div>
+            <div className="w-full shrink-0 h-16" />
           </section>
 
           {/* Slide 3: RECOVERY ENGINE */}
           <StandardSlide
             index={2}
-            title={<RecoveryTitle isActive={activeSlide === 2} />}
+            title={<IntelligenceTitle firstWord="Recovery" secondWord="Engine" accentColor="#2563eb" isActive={activeSlide === 2} />}
             desc={<RecoveryDesc isActive={activeSlide === 2} />}
             visual={(isActive) => <RecoveryVisual isActive={isActive} />}
             activeSlide={activeSlide}
             onNext={handleNext}
             isLast={false}
+            alignLeft={true}
           />
 
           {/* Slide 4: PHYSIQUE INTELLIGENCE */}
           <StandardSlide
             index={3}
-            title={<PhysiqueTitle isActive={activeSlide === 3} />}
+            title={<IntelligenceTitle firstWord="Physique" secondWord="Intelligence" accentColor="#8b5cf6" isActive={activeSlide === 3} />}
             desc={<PhysiqueDesc isActive={activeSlide === 3} />}
             visual={(isActive) => <PhysiqueVisual isActive={isActive} />}
             activeSlide={activeSlide}
@@ -830,12 +797,13 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
           {/* Slide 5: CALIBRATED. READY. */}
           <StandardSlide
             index={4}
-            title={<ActivationTitle isActive={activeSlide === 4} />}
+            title={<IntelligenceTitle firstWord="Calibrated." secondWord="Ready." accentColor="#ef4444" isActive={activeSlide === 4} />}
             desc={<ActivationDesc isActive={activeSlide === 4} />}
             visual={(isActive) => <AdaptiveVisual isActive={isActive} />}
             activeSlide={activeSlide}
             onNext={handleNext}
             isLast={true}
+            alignLeft={true}
           />
         </motion.div>
       </div>
