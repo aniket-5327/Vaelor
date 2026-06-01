@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Activity, Brain, Shield, Terminal, CheckCircle2, AlertTriangle, Cpu } from "lucide-react";
+import { Heart, Brain, Shield, Terminal, CheckCircle2, AlertTriangle, Cpu } from "lucide-react";
 import { firebaseConfig, CLOUD_SYNC_ENABLED, db } from "../utils/firebase";
 
 interface WelcomeScreenProps {
@@ -46,13 +46,18 @@ export default function WelcomeScreen({
         transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
         className="flex justify-between items-center z-10 w-full pb-4"
       >
-        <span className="text-[10px] font-sans tracking-[0.2em] text-zinc-500 uppercase flex items-center">
-          <span className="mr-1 text-zinc-600">v</span>1.2
-        </span>
+        {/* Biometric Sync badge in top-left */}
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.02] border border-white/5 text-[9px] font-sans text-zinc-400 backdrop-blur-md shadow-sm relative overflow-hidden group hover:bg-white/[0.04] transition-colors cursor-default">
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent skew-x-[-20deg] animate-shine pointer-events-none" />
           <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 relative z-10 shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
           <span className="relative z-10 text-white/90 font-medium font-mono">Biometric Sync</span>
+        </div>
+
+        {/* v1.2 version badge in top-right with shimmer/glow */}
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.02] border border-white/5 text-[9px] font-sans text-zinc-400 backdrop-blur-md shadow-sm relative overflow-hidden group hover:bg-white/[0.04] transition-colors cursor-default">
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent skew-x-[-20deg] animate-shine pointer-events-none" />
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 relative z-10 shadow-[0_0_8px_rgba(245,158,11,0.8)] animate-pulse" />
+          <span className="relative z-10 text-white/90 font-medium font-mono">v1.2</span>
         </div>
       </motion.div>
 
@@ -85,7 +90,7 @@ export default function WelcomeScreen({
       )}
 
       {/* Center Cinematic Branding */}
-      <div className="flex-1 flex flex-col justify-center items-center text-center px-4 z-10 w-full mt-2">
+      <div className="flex-1 flex flex-col justify-center items-center text-center px-4 z-10 w-full mt-2 pb-10">
         <motion.div
            initial={{ opacity: 0, scale: 0.95 }}
            animate={{ opacity: 1, scale: 1 }}
@@ -119,19 +124,39 @@ export default function WelcomeScreen({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1.2, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="text-[32px] font-light tracking-[0.35em] uppercase text-white/90 mb-4"
+          className="text-[32px] font-light tracking-[0.35em] uppercase text-white/90 mb-1.5"
         >
           VAELOR
         </motion.h1>
 
-        <motion.p 
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 1.4, delay: 0.4 }}
-          className="text-[10px] font-light tracking-[0.2em] text-zinc-500/90 max-w-[280px] uppercase"
+        <motion.div
+          initial={{ opacity: 0, y: 5 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 1.2, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
+          className="text-[9px] font-sans text-zinc-500 uppercase tracking-[0.2em] mb-4"
         >
-          {isAuthed && autherName ? `ATHLETE ACCOUNT : ${autherName}` : "Precision Physique Intelligence"}
-        </motion.p>
+          Built for disciplined self-improvement.
+        </motion.div>
+
+        {isAuthed && autherName ? (
+          <motion.div 
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1.4, delay: 0.4 }}
+            className="flex items-center justify-center px-4 py-2.5 rounded-xl bg-white/[0.02] border border-white/5 text-[9px] font-sans tracking-[0.2em] text-zinc-500 uppercase backdrop-blur-md shadow-sm"
+          >
+            ATHLETE ACCOUNT : <span className="text-white font-semibold ml-1.5">{autherName}</span>
+          </motion.div>
+        ) : (
+          <motion.p 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 1.4, delay: 0.4 }}
+            className="text-[10px] font-light tracking-[0.2em] text-zinc-500/90 max-w-[280px] uppercase"
+          >
+            Precision Physique Intelligence
+          </motion.p>
+        )}
         
         {/* Subtle Luxury Features Row */}
         <motion.div
@@ -140,17 +165,88 @@ export default function WelcomeScreen({
           transition={{ duration: 1.2, delay: 0.5 }}
           className="grid grid-cols-3 gap-3 w-full max-w-sm mt-8 border-t border-b border-white/[0.05] py-5 bg-gradient-to-r from-transparent via-white/[0.01] to-transparent"
         >
+          {/* Performance: Heart + Amber Glow */}
           <div className="flex flex-col items-center">
-            <Activity className="w-3.5 h-3.5 text-zinc-400 mb-2 opacity-80" />
-            <span className="text-[8px] uppercase font-sans tracking-widest text-zinc-500">Performance</span>
+            <motion.div
+              animate={{
+                filter: [
+                  "drop-shadow(0 0 1px rgba(245,158,11,0.2))",
+                  "drop-shadow(0 0 6px rgba(245,158,11,0.7))",
+                  "drop-shadow(0 0 1px rgba(245,158,11,0.2))"
+                ]
+              }}
+              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+            >
+              <Heart className="w-3.5 h-3.5 text-amber-500 mb-2" />
+            </motion.div>
+            <span className="text-[8px] uppercase font-sans tracking-widest text-white font-medium">Performance</span>
+            <motion.span 
+              animate={{
+                boxShadow: [
+                  "0 0 2px rgba(245,158,11,0.2)",
+                  "0 0 8px rgba(245,158,11,0.8)",
+                  "0 0 2px rgba(245,158,11,0.2)"
+                ]
+              }}
+              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+              className="w-1 h-1 rounded-full bg-amber-400 mt-2" 
+            />
           </div>
+
+          {/* Insights: Brain + Cyan Glow */}
           <div className="flex flex-col items-center border-l border-r border-white/5 px-2">
-            <Brain className="w-3.5 h-3.5 text-zinc-400 mb-2 opacity-80" />
-            <span className="text-[8px] uppercase font-sans tracking-widest text-zinc-500">Insights</span>
+            <motion.div
+              animate={{
+                filter: [
+                  "drop-shadow(0 0 1px rgba(6,182,212,0.2))",
+                  "drop-shadow(0 0 6px rgba(6,182,212,0.7))",
+                  "drop-shadow(0 0 1px rgba(6,182,212,0.2))"
+                ]
+              }}
+              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
+            >
+              <Brain className="w-3.5 h-3.5 text-cyan-400 mb-2" />
+            </motion.div>
+            <span className="text-[8px] uppercase font-sans tracking-widest text-white font-medium">Insights</span>
+            <motion.span 
+              animate={{
+                boxShadow: [
+                  "0 0 2px rgba(6,182,212,0.2)",
+                  "0 0 8px rgba(6,182,212,0.8)",
+                  "0 0 2px rgba(6,182,212,0.2)"
+                ]
+              }}
+              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
+              className="w-1 h-1 rounded-full bg-cyan-400 mt-2" 
+            />
           </div>
+
+          {/* Recovery: Shield + Emerald Glow */}
           <div className="flex flex-col items-center">
-            <Shield className="w-3.5 h-3.5 text-zinc-400 mb-2 opacity-80" />
-            <span className="text-[8px] uppercase font-sans tracking-widest text-zinc-500">Recovery</span>
+            <motion.div
+              animate={{
+                filter: [
+                  "drop-shadow(0 0 1px rgba(16,185,129,0.2))",
+                  "drop-shadow(0 0 6px rgba(16,185,129,0.7))",
+                  "drop-shadow(0 0 1px rgba(16,185,129,0.2))"
+                ]
+              }}
+              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+            >
+              <Shield className="w-3.5 h-3.5 text-emerald-400 mb-2" />
+            </motion.div>
+            <span className="text-[8px] uppercase font-sans tracking-widest text-white font-medium">Recovery</span>
+            <motion.span 
+              animate={{
+                boxShadow: [
+                  "0 0 2px rgba(16,185,129,0.2)",
+                  "0 0 8px rgba(16,185,129,0.8)",
+                  "0 0 2px rgba(16,185,129,0.2)"
+                ]
+              }}
+              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+              className="w-1 h-1 rounded-full bg-emerald-400 mt-2" 
+            />
           </div>
         </motion.div>
       </div>
@@ -232,9 +328,6 @@ export default function WelcomeScreen({
         )}
 
         <div className="flex flex-col items-center gap-1.5 text-center mt-4">
-          <div className="text-[9px] font-sans text-zinc-500 uppercase tracking-[0.2em] mb-3">
-            Built for disciplined self-improvement.
-          </div>
           <div className="flex flex-col items-center">
             <div className="text-[9px] text-white font-sans font-medium tracking-[0.4em] uppercase text-center ml-[0.4em]">
               Designed and built in India
