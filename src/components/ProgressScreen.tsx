@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Plus, Check, Target, Activity, Flame, ChevronRight, Apple, X, ChevronDown, Moon, Scale, Trash2 } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
-import { calculatePhysiqueCore } from "../utils/bioCalculators";
+
 import { getAdherenceDate, getAdherenceDateStr, isSameAdherenceDay } from "../utils/timeTracker";
 import { NumericInput } from "./NumericInput";
 
@@ -17,9 +17,22 @@ interface ProgressScreenProps {
   onDeleteWeightLog: (id: string) => void;
   onDeleteSleepLog: (id: string) => void;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
+  biomechanics: any;
 }
 
-export function ProgressScreen({ answers, foodLogs, sleepLogs, weightLogs, onAddFoodLog, onAddSleepLog, onAddWeightLog, onDeleteWeightLog, onDeleteSleepLog, onScroll }: ProgressScreenProps) {
+export function ProgressScreen({ 
+  answers, 
+  foodLogs, 
+  sleepLogs, 
+  weightLogs, 
+  onAddFoodLog, 
+  onAddSleepLog, 
+  onAddWeightLog, 
+  onDeleteWeightLog, 
+  onDeleteSleepLog, 
+  onScroll,
+  biomechanics
+}: ProgressScreenProps) {
   const [showModal, setShowModal] = useState(false);
   const [showSleepModal, setShowSleepModal] = useState(false);
   const [showWeightModal, setShowWeightModal] = useState(false);
@@ -117,21 +130,7 @@ export function ProgressScreen({ answers, foodLogs, sleepLogs, weightLogs, onAdd
     setShowWeightModal(false);
   };
 
-  const metrics = React.useMemo(() => {
-    return calculatePhysiqueCore(
-      answers.weight,
-      answers.height,
-      answers.age,
-      answers.gender,
-      answers.activityLevel,
-      answers.bodyFatPercentage,
-      answers.goal,
-      answers.trainingExperience,
-      answers.desiredPhysiqueStyle,
-      answers.targetWeight,
-      answers.targetTimeline
-    );
-  }, [answers]);
+  const metrics = biomechanics;
 
   if (!metrics) return <div className="flex flex-col h-full bg-[#050505]" />;
 

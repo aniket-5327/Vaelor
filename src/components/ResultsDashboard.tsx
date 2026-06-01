@@ -6,7 +6,7 @@ import {
   Sliders, Info, ThumbsUp, ChevronDown, CheckCircle, Clock, X, ArrowRight 
 } from "lucide-react";
 import { OnboardingAnswers, FormulaResults, GeminiAnalysisPayload, FoodLog, SleepLog } from "../types";
-import { calculatePhysiqueCore, generatePhysiqueReportFallback } from "../utils/bioCalculators";
+import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
 
 const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecimal?: boolean }) => {
   const motionValue = useMotionValue(0);
@@ -34,27 +34,24 @@ interface ResultsDashboardProps {
   onUpdateAnswers: (updates: Partial<OnboardingAnswers>) => void;
   foodLogs: FoodLog[];
   sleepLogs: SleepLog[];
+  biomechanics: any;
 }
 
-export default function ResultsDashboard({ initialAnswers, aiAnalysis, onReset, isFallback, onScroll, onUpdateAnswers, foodLogs, sleepLogs }: ResultsDashboardProps) {
+export default function ResultsDashboard({ 
+  initialAnswers, 
+  aiAnalysis, 
+  onReset, 
+  isFallback, 
+  onScroll, 
+  onUpdateAnswers, 
+  foodLogs, 
+  sleepLogs,
+  biomechanics
+}: ResultsDashboardProps) {
   const targetWeight = initialAnswers.targetWeight || initialAnswers.weight;
 
   // Single Source of Truth from global app state
-  const metrics = React.useMemo(() => {
-    return calculatePhysiqueCore(
-      targetWeight,
-      initialAnswers.height,
-      initialAnswers.age,
-      initialAnswers.gender,
-      initialAnswers.activityLevel,
-      initialAnswers.bodyFatPercentage,
-      initialAnswers.goal,
-      initialAnswers.trainingExperience,
-      initialAnswers.desiredPhysiqueStyle,
-      initialAnswers.targetWeight,
-      initialAnswers.targetTimeline
-    );
-  }, [initialAnswers, targetWeight]);
+  const metrics = biomechanics;
 
   const [showSandbox, setShowSandbox] = useState(false);
   const sandboxRef = useRef<HTMLDivElement>(null);

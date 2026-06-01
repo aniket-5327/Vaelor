@@ -9,6 +9,7 @@ import { TopNavigation } from "./TopNavigation";
 import { ProfileDrawer } from "./Profile/ProfileDrawer";
 import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog } from "../types";
 import { User as FirebaseUser } from "firebase/auth";
+import { calculatePhysiqueCore } from "../utils/bioCalculators";
 
 export const LOCAL_STORAGE_RESET_KEY = "vaelor_last_reset_date";
 
@@ -158,6 +159,22 @@ export function MainAppScreen({
     }
   };
 
+  const biomechanics = React.useMemo(() => {
+    return calculatePhysiqueCore(
+      answers.weight,
+      answers.height,
+      answers.age,
+      answers.gender,
+      answers.activityLevel,
+      answers.bodyFatPercentage,
+      answers.goal,
+      answers.trainingExperience,
+      answers.desiredPhysiqueStyle,
+      answers.targetWeight,
+      answers.targetTimeline
+    );
+  }, [answers]);
+
   return (
     <MainAppLayout showDock={showDock}>
       <TopNavigation onOpenProfile={handleOpenProfile} />
@@ -182,6 +199,7 @@ export function MainAppScreen({
                 onUpdateAnswers={onUpdateAnswers}
                 foodLogs={foodLogs}
                 sleepLogs={sleepLogs}
+                biomechanics={biomechanics}
               />
             </motion.div>
           )}
@@ -195,7 +213,7 @@ export function MainAppScreen({
               transition={{ duration: 0.3 }}
               className="w-full h-full absolute inset-0"
             >
-              <ProgressScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={onAddFoodLog} onAddSleepLog={onAddSleepLog} onAddWeightLog={onAddWeightLog} onDeleteWeightLog={onDeleteWeightLog} onDeleteSleepLog={onDeleteSleepLog} onScroll={handleScroll} />
+              <ProgressScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={onAddFoodLog} onAddSleepLog={onAddSleepLog} onAddWeightLog={onAddWeightLog} onDeleteWeightLog={onDeleteWeightLog} onDeleteSleepLog={onDeleteSleepLog} onScroll={handleScroll} biomechanics={biomechanics} />
             </motion.div>
           )}
           
@@ -208,7 +226,7 @@ export function MainAppScreen({
               transition={{ duration: 0.3 }}
               className="w-full h-full absolute inset-0"
             >
-              <RecoveryScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onScroll={handleScroll} />
+              <RecoveryScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onScroll={handleScroll} biomechanics={biomechanics} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -228,6 +246,7 @@ export function MainAppScreen({
         activeSection={activeSection}
         onSectionChange={handleSectionChange}
         onGoogleSignIn={onGoogleSignIn}
+        biomechanics={biomechanics}
       />
     </MainAppLayout>
   );

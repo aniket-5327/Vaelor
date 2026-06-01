@@ -22,6 +22,7 @@ interface ProfileDrawerProps {
   activeSection: string | null;
   onSectionChange: (section: string | null) => void;
   onGoogleSignIn?: () => Promise<void>;
+  biomechanics: any;
 }
 
 export function ProfileDrawer({ 
@@ -37,7 +38,8 @@ export function ProfileDrawer({
   onDeleteLocalData,
   activeSection,
   onSectionChange,
-  onGoogleSignIn
+  onGoogleSignIn,
+  biomechanics
 }: ProfileDrawerProps) {
   
   // Local state for inline data and privacy deletes confirmation
@@ -159,6 +161,7 @@ export function ProfileDrawer({
                   sleepLogs={sleepLogs} 
                   weightLogs={weightLogs} 
                   onBack={handleBack} 
+                  biomechanics={biomechanics}
                 />
              )}
 

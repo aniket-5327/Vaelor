@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { ArrowLeft, Target, Flame, Activity, Clock, PieChart, Star, ShieldCheck } from "lucide-react";
 import { motion } from "motion/react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../../types";
-import { calculatePhysiqueCore } from "../../utils/bioCalculators";
+
 import { getAdherenceDate, getAdherenceDateStr } from "../../utils/timeTracker";
 
 interface ProfileIntelligenceProps {
@@ -11,6 +11,7 @@ interface ProfileIntelligenceProps {
   sleepLogs: SleepLog[];
   weightLogs: WeightLog[];
   onBack: () => void;
+  biomechanics: any;
 }
 
 interface IntelCardProps {
@@ -58,7 +59,7 @@ const IntelCard = React.memo(({ title, value, explanation, icon }: IntelCardProp
 
 IntelCard.displayName = "IntelCard";
 
-export function ProfileIntelligence({ answers, foodLogs, sleepLogs, weightLogs, onBack }: ProfileIntelligenceProps) {
+export function ProfileIntelligence({ answers, foodLogs, sleepLogs, weightLogs, onBack, biomechanics }: ProfileIntelligenceProps) {
   const [currentTime, setCurrentTime] = useState(Date.now());
 
   useEffect(() => {
@@ -95,22 +96,7 @@ export function ProfileIntelligence({ answers, foodLogs, sleepLogs, weightLogs, 
     return true;
   }, [sleepLogs, foodLogs, weightLogs, currentTime]);
 
-  // Centralized Biomechanics calculations (cached/memoized at render layer)
-  const biomechanics = React.useMemo(() => {
-    return calculatePhysiqueCore(
-      answers.targetWeight || answers.weight,
-      answers.height,
-      answers.age,
-      answers.gender as any,
-      answers.activityLevel,
-      answers.bodyFatPercentage || 15,
-      answers.goal,
-      answers.trainingExperience,
-      answers.desiredPhysiqueStyle,
-      answers.targetWeight,
-      answers.targetTimeline
-    );
-  }, [answers]);
+
 
   // Recovery Profile Calculation
   const { recoveryStatus, recoveryExpl, avgSleep } = React.useMemo(() => {

@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Moon, Activity, Zap, ShieldCheck, ChevronDown, X } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
-import { calculatePhysiqueCore } from "../utils/bioCalculators";
+
 import { getAdherenceDate, getAdherenceDateStr } from "../utils/timeTracker";
 
 interface RecoveryScreenProps {
@@ -11,9 +11,10 @@ interface RecoveryScreenProps {
   sleepLogs: SleepLog[];
   weightLogs: WeightLog[];
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
+  biomechanics: any;
 }
 
-export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScroll }: RecoveryScreenProps) {
+export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScroll, biomechanics }: RecoveryScreenProps) {
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [isCnsExpanded, setIsCnsExpanded] = useState(false);
   const [showRecommendations, setShowRecommendations] = useState(false);
@@ -23,21 +24,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     return () => clearInterval(interval);
   }, []);
 
-  const metrics = useMemo(() => {
-    return calculatePhysiqueCore(
-      answers.weight,
-      answers.height,
-      answers.age,
-      answers.gender,
-      answers.activityLevel,
-      answers.bodyFatPercentage,
-      answers.goal,
-      answers.trainingExperience,
-      answers.desiredPhysiqueStyle,
-      answers.targetWeight,
-      answers.targetTimeline
-    );
-  }, [answers]);
+  const metrics = biomechanics;
 
   const targetCals = metrics.tdee;
   const targetPro = metrics.macros.protein.grams;
