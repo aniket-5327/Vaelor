@@ -77,15 +77,16 @@ const NI_DATABASE: NIFood[] = [
   { name: "Amul Gold Milk",              cal: 67,  pro: 3.5,  carb: 4.9,  fat: 4,   category: "Dairy",   gramsPerServing: 250 },
   { name: "Skimmed Milk Powder",         cal: 362, pro: 36,   carb: 52,   fat: 1,   category: "Dairy",   gramsPerServing: 25 },
   // ─── Indian Staples (audited) ─────────────────────────────────────────────────
-  // AUDIT NOTE — Roti (40g piece): 48 kcal actual → 120 kcal/100g ✓
-  { name: "Roti (whole wheat)",          cal: 120, pro: 3.5,  carb: 21,   fat: 3,   category: "Indian",  gramsPerPiece: 40,  gramsPerServing: 40 },
-  { name: "Chapati (plain)",             cal: 104, pro: 3.1,  carb: 18,   fat: 2.5, category: "Indian",  gramsPerPiece: 40,  gramsPerServing: 40 },
+  // AUDIT NOTE — Roti (40g piece): ~104 kcal actual → 260 kcal/100g
+  { name: "Roti (whole wheat)",          cal: 260, pro: 8,    carb: 52,   fat: 1.5, category: "Indian",  gramsPerPiece: 40,  gramsPerServing: 40 },
+  { name: "Chapati (plain)",             cal: 275, pro: 7.5,  carb: 48,   fat: 5,   category: "Indian",  gramsPerPiece: 40,  gramsPerServing: 40 },
+  { name: "Phulka",                      cal: 260, pro: 8,    carb: 52,   fat: 1.5, category: "Indian",  gramsPerPiece: 30,  gramsPerServing: 30 },
   { name: "Methi Paratha",               cal: 270, pro: 6,    carb: 33,   fat: 13,  category: "Indian",  gramsPerPiece: 80,  gramsPerServing: 80 },
   { name: "Thepla",                      cal: 230, pro: 5.5,  carb: 31,   fat: 9,   category: "Indian",  gramsPerPiece: 50,  gramsPerServing: 50 },
-  // AUDIT NOTE — Paratha (plain): 260 kcal, 5g pro, 12g fat per 100g ✓
-  { name: "Paratha (plain)",             cal: 260, pro: 5,    carb: 32,   fat: 12,  category: "Indian",  gramsPerPiece: 80,  gramsPerServing: 80 },
+  // AUDIT NOTE — Paratha (plain): ~248 kcal actual → 310 kcal/100g
+  { name: "Paratha (plain)",             cal: 310, pro: 6.5,  carb: 45,   fat: 11.5, category: "Indian",  gramsPerPiece: 80,  gramsPerServing: 80 },
   { name: "Paratha (aloo stuffed)",      cal: 301, pro: 6,    carb: 36,   fat: 14,  category: "Indian",  gramsPerPiece: 100, gramsPerServing: 100 },
-  { name: "Naan",                        cal: 310, pro: 9,    carb: 55,   fat: 6,   category: "Indian",  gramsPerPiece: 90,  gramsPerServing: 90 },
+  { name: "Naan",                        cal: 290, pro: 8.5,  carb: 50,   fat: 6,   category: "Indian",  gramsPerPiece: 90,  gramsPerServing: 90 },
   { name: "Garlic Naan",                 cal: 330, pro: 8,    carb: 56,   fat: 9,   category: "Indian",  gramsPerPiece: 90,  gramsPerServing: 90 },
   { name: "Puri",                        cal: 335, pro: 7,    carb: 44,   fat: 15,  category: "Indian",  gramsPerPiece: 30,  gramsPerServing: 30 },
   { name: "Bhatura",                     cal: 315, pro: 8,    carb: 48,   fat: 11,  category: "Indian",  gramsPerPiece: 80,  gramsPerServing: 80 },
@@ -150,16 +151,16 @@ const NI_DATABASE: NIFood[] = [
   { name: "Sambhar",                     cal: 40,  pro: 2.5,  carb: 6,    fat: 1,   category: "Indian",  gramsPerServing: 200 },
   { name: "Kootu",                       cal: 110, pro: 4,    carb: 12,   fat: 5,   category: "Indian",  gramsPerServing: 150 },
   // ─── Indian Breakfast & Street Food (audited) ───────────────────────────
-  // AUDIT NOTE — Idli: 39 kcal/100g, 2g pro ✓ (1 idli=38g → ~15 kcal)
-  { name: "Idli",                        cal: 39,  pro: 2,    carb: 8,    fat: 0.4, category: "Indian",  gramsPerPiece: 38,  gramsPerServing: 38 },
-  // AUDIT NOTE — Dosa: 165 kcal/100g ✓ (crisp version)
-  { name: "Dosa (plain)",                cal: 165, pro: 4,    carb: 31,   fat: 3.5, category: "Indian",  gramsPerPiece: 85,  gramsPerServing: 85 },
-  { name: "Masala Dosa",                 cal: 220, pro: 5,    carb: 36,   fat: 8,   category: "Indian",  gramsPerPiece: 150, gramsPerServing: 150 },
-  { name: "Uttapam",                     cal: 175, pro: 5.5,  carb: 30,   fat: 4.5, category: "Indian",  gramsPerPiece: 120, gramsPerServing: 120 },
-  // AUDIT NOTE — Upma: 120 kcal/100g, 3.5g pro ✓
-  { name: "Upma",                        cal: 120, pro: 3.5,  carb: 18,   fat: 4,   category: "Indian",  gramsPerServing: 200 },
-  // AUDIT NOTE — Poha: 130 kcal, 2.5g pro ✓ (rice flakes dish)
-  { name: "Poha",                        cal: 130, pro: 2.5,  carb: 27,   fat: 2,   category: "Indian",  gramsPerServing: 200 },
+  // AUDIT NOTE — Idli (40g piece): ~54 kcal actual → 135 kcal/100g
+  { name: "Idli",                        cal: 135, pro: 3.5,  carb: 28,   fat: 0.5, category: "Indian",  gramsPerPiece: 40,  gramsPerServing: 40 },
+  // AUDIT NOTE — Dosa (80g piece): ~168 kcal actual → 210 kcal/100g
+  { name: "Dosa (plain)",                cal: 210, pro: 5,    carb: 40,   fat: 3.5, category: "Indian",  gramsPerPiece: 80,  gramsPerServing: 80 },
+  { name: "Masala Dosa",                 cal: 180, pro: 4,    carb: 33,   fat: 4,   category: "Indian",  gramsPerPiece: 180, gramsPerServing: 180 },
+  { name: "Uttapam",                     cal: 170, pro: 4.5,  carb: 32,   fat: 3,   category: "Indian",  gramsPerPiece: 130, gramsPerServing: 130 },
+  // AUDIT NOTE — Upma: ~210 kcal per 150g serving → 140 kcal/100g
+  { name: "Upma",                        cal: 140, pro: 3.5,  carb: 22,   fat: 4.5, category: "Indian",  gramsPerServing: 150 },
+  // AUDIT NOTE — Poha: ~255 kcal per 150g serving → 170 kcal/100g
+  { name: "Poha",                        cal: 170, pro: 3.5,  carb: 30,   fat: 4.5, category: "Indian",  gramsPerServing: 150 },
   { name: "Aloo Paratha (with butter)",  cal: 320, pro: 6,    carb: 38,   fat: 15,  category: "Indian",  gramsPerPiece: 120, gramsPerServing: 120 },
   { name: "Pongal",                      cal: 140, pro: 4,    carb: 24,   fat: 4,   category: "Indian",  gramsPerServing: 200 },
   { name: "Vada (Medu Vada)",            cal: 210, pro: 6,    carb: 22,   fat: 11,  category: "Indian",  gramsPerPiece: 45,  gramsPerServing: 45 },
