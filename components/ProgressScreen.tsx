@@ -1169,7 +1169,7 @@ export function ProgressScreen({ answers, foodLogs, sleepLogs, weightLogs, onAdd
                 onClick={handleSave}
                 className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold mt-2"
               >
-                Save Record
+                Save Changes
               </button>
             </motion.div>
           </div>

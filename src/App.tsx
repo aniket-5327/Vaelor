@@ -1250,6 +1250,7 @@ function AppInner() {
                   isAuthLoading={isAuthLoading}
                   authError={authError}
                   onClearError={() => setAuthError(null)}
+                  onLogout={handleLogout}
                 />
               </motion.div>
             } />

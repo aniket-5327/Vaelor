@@ -13,6 +13,7 @@ interface WelcomeScreenProps {
   isAuthLoading: boolean;
   authError?: string | null;
   onClearError?: () => void;
+  onLogout: () => void;
 }
 
 export default function WelcomeScreen({ 
@@ -24,7 +25,8 @@ export default function WelcomeScreen({
   autherName,
   isAuthLoading,
   authError,
-  onClearError
+  onClearError,
+  onLogout
 }: WelcomeScreenProps) {
   const [showDiagnostics, setShowDiagnostics] = useState(false);
 
@@ -201,17 +203,30 @@ export default function WelcomeScreen({
                 </button>
               </>
             ) : (
-              <button
-                id="btn-start-analysis"
-                onClick={onStart}
-                className="w-full active:scale-[0.98] transition-all duration-300 relative group bg-white/5 border border-white/10 text-white/90 hover:bg-white/10 hover:border-white/20 py-4 px-6 rounded-2xl font-sans font-light text-[11px] tracking-[0.2em] uppercase shadow-[0_0_20px_rgba(255,255,255,0.03),inset_0_0_15px_rgba(255,255,255,0.02)] overflow-hidden"
-              >
-                <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/[0.05] to-white/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 ease-in-out" />
-                
-                <span className="relative z-10 flex items-center justify-center gap-2">
-                  Begin Onboarding UI
-                </span>
-              </button>
+              <>
+                <button
+                  id="btn-start-analysis"
+                  onClick={onStart}
+                  className="w-full active:scale-[0.98] transition-all duration-300 relative group bg-white/5 border border-white/10 text-white/90 hover:bg-white/10 hover:border-white/20 py-4 px-6 rounded-2xl font-sans font-light text-[11px] tracking-[0.2em] uppercase shadow-[0_0_20px_rgba(255,255,255,0.03),inset_0_0_15px_rgba(255,255,255,0.02)] overflow-hidden"
+                >
+                  <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/[0.05] to-white/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 ease-in-out" />
+                  
+                  <span className="relative z-10 flex items-center justify-center gap-2">
+                    Begin Onboarding UI
+                  </span>
+                </button>
+
+                <button
+                  onClick={onLogout}
+                  className="w-full active:scale-[0.98] transition-all duration-300 relative group bg-white/5 border border-white/10 text-red-500 hover:text-red-400 hover:bg-white/10 hover:border-white/20 py-4 px-6 rounded-2xl font-sans font-light text-[11px] tracking-[0.2em] uppercase shadow-[0_0_20px_rgba(239,68,68,0.1),inset_0_0_15px_rgba(239,68,68,0.02)] overflow-hidden"
+                >
+                  <div className="absolute inset-0 bg-gradient-to-r from-red-500/0 via-red-500/[0.05] to-red-500/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 ease-in-out" />
+                  
+                  <span className="relative z-10 flex items-center justify-center gap-2 [text-shadow:0_0_8px_rgba(239,68,68,0.5)] font-semibold">
+                    Logout
+                  </span>
+                </button>
+              </>
             )}
           </>
         )}

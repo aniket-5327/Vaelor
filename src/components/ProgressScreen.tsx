@@ -1809,7 +1809,7 @@ export function ProgressScreen({
                       exit={{ opacity: 0, y: -8 }}
                       transition={{ duration: 0.22, ease: "easeOut" }}
                       style={{ willChange: "transform, opacity" }}
-                      className="overflow-hidden"
+                      className="overflow-visible"
                     >
                       {/* Divider */}
                       <div className="flex items-center gap-4 px-6 py-4">
@@ -1819,7 +1819,7 @@ export function ProgressScreen({
                       </div>
 
                       {/* ── MANUAL ENTRY SECTION (preserved) ── */}
-                      <div className="px-6 pb-2 flex flex-col gap-4">
+                      <div className="px-6 pb-6 flex flex-col gap-4">
                   <label className="text-xs text-zinc-400 font-sans uppercase tracking-widest">Food Name</label>
                   <input 
                     type="text" 
@@ -1876,7 +1876,7 @@ export function ProgressScreen({
                     onClick={handleSave}
                     className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold"
                   >
-                    Save Record
+                    Save Changes
                   </button>
                 </div>
                     </motion.div>
