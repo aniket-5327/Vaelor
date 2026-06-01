@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Activity, Moon, Zap, Cpu, Network, ShieldCheck, Lock, ActivitySquare, Check, ChevronRight } from "lucide-react";
+import { Network, Zap, Moon, Activity, Cpu, Check, ChevronRight } from "lucide-react";
 
 interface IntroSequenceScreenProps {
   onComplete: () => void;
@@ -11,7 +11,7 @@ interface IntroSequenceScreenProps {
 // Component Visuals
 // -------------------------------------------------------------
 
-// Slide 1: CNS Signal Visual (Cyan & Purple Accents)
+// Slide 1: CNS Signal Visual (Minimal White & Gray with Amber Accent)
 const CNSVisual = ({ isActive }: { isActive: boolean }) => {
   const [percent, setPercent] = useState(0);
 
@@ -28,7 +28,7 @@ const CNSVisual = ({ isActive }: { isActive: boolean }) => {
     const animate = (time: number) => {
       if (!startTime) startTime = time;
       const progress = Math.min((time - startTime) / duration, 1);
-      const ease = 1 - Math.pow(1 - progress, 3); // easeOutCubic
+      const ease = 1 - Math.pow(1 - progress, 3);
       setPercent(Math.floor(ease * end));
       if (progress < 1) {
         requestAnimationFrame(animate);
@@ -38,42 +38,34 @@ const CNSVisual = ({ isActive }: { isActive: boolean }) => {
   }, [isActive]);
 
   return (
-    <div className="relative w-44 h-44 flex items-center justify-center bg-zinc-950/40 border border-white/5 backdrop-blur-md rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] p-6 overflow-hidden">
-      {/* Decorative Gradient Glows for Layering/Depth */}
-      <div className="absolute -top-12 -left-12 w-28 h-28 rounded-full bg-cyan-500/10 blur-xl pointer-events-none" />
-      <div className="absolute -bottom-12 -right-12 w-28 h-28 rounded-full bg-purple-500/10 blur-xl pointer-events-none" />
-
-      {/* Outer Pulse Rings */}
-      <div className="absolute inset-4 rounded-full border border-white/5 bg-white/[0.01]" />
-      <motion.div
-        animate={{ scale: [1, 1.08, 1], opacity: [0.1, 0.25, 0.1] }}
-        transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute inset-6 rounded-full border border-cyan-500/20"
-      />
+    <div className="relative w-48 h-48 flex items-center justify-center bg-black border border-white/10 rounded-2xl p-6">
+      {/* Outer Rotating Sweep Circle */}
+      <div className="absolute inset-6 rounded-full border border-white/5" />
       <motion.div
         animate={{ rotate: 360 }}
-        transition={{ duration: 5, repeat: Infinity, ease: "linear" }}
-        className="absolute inset-2 rounded-full border-t border-purple-500/40 border-r border-transparent"
+        transition={{ duration: 6, repeat: Infinity, ease: "linear" }}
+        className="absolute inset-4 rounded-full border-t border-white/20 border-r border-transparent"
       />
       
-      {/* Target Crosshairs */}
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20">
-        <div className="w-full h-[1px] bg-white/30 absolute" />
-        <div className="h-full w-[1px] bg-white/30 absolute" />
-      </div>
+      {/* Target Dot Indicator */}
+      <motion.div
+        animate={{ scale: [1, 1.1, 1], opacity: [0.3, 0.7, 0.3] }}
+        transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute top-8 left-8 w-1.5 h-1.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]"
+      />
 
       <div className="flex flex-col items-center justify-center space-y-1.5 z-10">
-        <div className="p-2.5 rounded-full bg-cyan-950/50 border border-cyan-500/30 shadow-[0_0_15px_rgba(6,182,212,0.3)]">
-          <Network className="w-6 h-6 text-cyan-400 animate-pulse" />
-        </div>
-        <span className="text-[10px] font-mono tracking-[0.2em] text-cyan-400 uppercase font-semibold">CNS Target Lock</span>
-        <span className="text-xl font-mono text-white tracking-tight font-extrabold shadow-sm">{percent}%</span>
+        <Network className="w-6 h-6 text-zinc-400" />
+        <span className="text-[9px] font-mono tracking-[0.25em] text-zinc-500 uppercase">CNS Link</span>
+        <span className="text-3xl font-mono text-white font-extrabold tracking-tight">
+          {percent}<span className="text-amber-500 text-lg">%</span>
+        </span>
       </div>
     </div>
   );
 };
 
-// Slide 2: Nutrition Intelligence Visual (Amber & Orange Accents)
+// Slide 2: Nutrition Intelligence Visual (Minimal Table-Style Hero Card)
 const NutritionVisual = ({ isActive }: { isActive: boolean }) => {
   const [calories, setCalories] = useState(0);
 
@@ -100,49 +92,31 @@ const NutritionVisual = ({ isActive }: { isActive: boolean }) => {
   }, [isActive]);
 
   return (
-    <div className="w-full max-w-[310px] flex flex-col space-y-4 border border-white/15 bg-zinc-950/65 backdrop-blur-md p-5 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative overflow-hidden">
-      {/* Amber Radial Glow */}
-      <div className="absolute -top-16 -right-16 w-32 h-32 rounded-full bg-amber-500/10 blur-xl pointer-events-none" />
-      <div className="absolute -bottom-16 -left-16 w-32 h-32 rounded-full bg-orange-500/5 blur-xl pointer-events-none" />
-      
-      {/* Header Info */}
-      <div className="flex justify-between items-center pr-2 border-b border-white/5 pb-2">
-        <div className="flex items-center space-x-2">
-          <Zap className="w-3.5 h-3.5 text-amber-500" />
-          <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase font-semibold">Energy Sync</span>
-        </div>
-        <span className="text-[10px] font-mono text-orange-500 font-bold uppercase tracking-wider">Metabolic Active</span>
-      </div>
-
-      {/* Target Readout & Mini Food Log */}
-      <div className="flex justify-between items-center bg-black/40 border border-white/5 p-2.5 rounded-xl">
-        <div className="flex flex-col text-left">
-          <span className="text-[8px] uppercase tracking-wider text-zinc-500 font-sans">Food item logged</span>
-          <span className="text-[10px] font-bold text-white tracking-wide">Grilled Beef & Jasmine Rice</span>
-        </div>
-        <div className="text-right">
-          <span className="text-sm font-bold text-amber-400 font-mono tracking-tight">+{calories} kcal</span>
-        </div>
+    <div className="w-full max-w-[290px] flex flex-col space-y-4 border border-white/10 bg-black p-5 rounded-2xl">
+      <div className="flex justify-between items-baseline border-b border-white/5 pb-2.5">
+        <span className="text-[9px] font-mono tracking-widest text-zinc-500 uppercase">Target Daily</span>
+        <span className="text-2xl font-light text-white tracking-tight font-sans">
+          {calories} <span className="text-xs uppercase text-amber-500 font-mono">kcal</span>
+        </span>
       </div>
       
-      {/* Macros progress charts */}
-      <div className="space-y-2.5">
+      <div className="space-y-3 pt-0.5">
         {[
-          { label: "Protein Target", current: 185, target: 185, unit: "g", width: "w-full", color: "from-amber-400 to-amber-600", shadow: "shadow-[0_0_8px_rgba(245,158,11,0.4)]" },
-          { label: "Carbs Target", current: 240, target: 240, unit: "g", width: "w-[85%]", color: "from-orange-400 to-orange-600", shadow: "shadow-[0_0_8px_rgba(234,88,12,0.3)]" },
-          { label: "Fats Target", current: 75, target: 75, unit: "g", width: "w-[65%]", color: "from-yellow-500 to-amber-600", shadow: "shadow-[0_0_8px_rgba(234,179,8,0.2)]" }
+          { label: "Protein", current: 185, target: 185, unit: "g", width: "w-full" },
+          { label: "Carbs", current: 240, target: 240, unit: "g", width: "w-[85%]" },
+          { label: "Fats", current: 75, target: 75, unit: "g", width: "w-[65%]" }
         ].map((macro) => (
           <div key={macro.label} className="space-y-1">
-            <div className="flex justify-between text-[9px] uppercase tracking-wider text-zinc-400 font-sans">
+            <div className="flex justify-between text-[9px] uppercase tracking-wider text-zinc-500 font-sans">
               <span>{macro.label}</span>
-              <span className="font-mono text-white font-medium">{isActive ? macro.current : 0}{macro.unit}</span>
+              <span className="font-mono text-zinc-300">{isActive ? macro.current : 0}{macro.unit}</span>
             </div>
-            <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
+            <div className="h-1 bg-white/5 rounded-full overflow-hidden">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: isActive ? "100%" : 0 }}
                 transition={{ duration: 1.5, ease: "easeOut" }}
-                className={`h-full bg-gradient-to-r ${macro.color} ${macro.width} ${macro.shadow}`}
+                className={`h-full bg-zinc-400 ${macro.width}`}
               />
             </div>
           </div>
@@ -152,17 +126,15 @@ const NutritionVisual = ({ isActive }: { isActive: boolean }) => {
   );
 };
 
-// Slide 3: Recovery Engine Visual (Emerald & Cyan Accents)
+// Slide 3: Recovery Engine Visual (Clean Minimal Gauges)
 const RecoveryVisual = ({ isActive }: { isActive: boolean }) => {
   const [readiness, setReadiness] = useState(0);
   const [sleep, setSleep] = useState(0);
-  const [recovery, setRecovery] = useState(0);
 
   useEffect(() => {
     if (!isActive) {
       setReadiness(0);
       setSleep(0);
-      setRecovery(0);
       return;
     }
     const duration = 1500;
@@ -174,7 +146,6 @@ const RecoveryVisual = ({ isActive }: { isActive: boolean }) => {
       const ease = 1 - Math.pow(1 - progress, 3);
       setReadiness(Math.floor(ease * 88));
       setSleep(Math.floor(ease * 92));
-      setRecovery(Math.floor(ease * 85));
       if (progress < 1) {
         requestAnimationFrame(animate);
       }
@@ -183,38 +154,29 @@ const RecoveryVisual = ({ isActive }: { isActive: boolean }) => {
   }, [isActive]);
 
   return (
-    <div className="w-full max-w-[310px] flex flex-col space-y-4 border border-white/15 bg-zinc-950/65 backdrop-blur-md p-5 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative overflow-hidden">
-      {/* Emerald Glow */}
-      <div className="absolute -top-16 -right-16 w-32 h-32 rounded-full bg-emerald-500/10 blur-xl pointer-events-none" />
-      <div className="absolute -bottom-16 -left-16 w-32 h-32 rounded-full bg-cyan-500/5 blur-xl pointer-events-none" />
-      
-      {/* Header Info */}
+    <div className="w-full max-w-[290px] flex flex-col space-y-4 border border-white/10 bg-black p-5 rounded-2xl">
       <div className="flex items-center justify-between pb-2 border-b border-white/5">
         <div className="flex items-center space-x-2">
-          <Moon className="w-3.5 h-3.5 text-emerald-400" />
-          <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase font-semibold">Physiological Stress</span>
+          <Moon className="w-3.5 h-3.5 text-zinc-400" />
+          <span className="text-[9px] font-mono tracking-widest text-zinc-500 uppercase">Sleep & Recovery</span>
         </div>
-        <span className="text-[10px] font-mono text-emerald-400 font-bold uppercase tracking-wider">Ready for Load</span>
+        <span className="text-[9px] font-mono text-amber-500 font-bold uppercase tracking-wider">Sync Completed</span>
       </div>
       
-      {/* Gauges Metric Grid */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-4 pt-1">
         {[
-          { label: "Readiness Index", val: readiness, suffix: "%", color: "from-emerald-400 to-emerald-600", shadow: "shadow-[0_0_8px_rgba(16,185,129,0.3)]" },
-          { label: "Sleep Quality", val: sleep, suffix: "%", color: "from-cyan-400 to-cyan-600", shadow: "shadow-[0_0_8px_rgba(6,182,212,0.3)]" },
-          { label: "Recovery Score", val: recovery, suffix: "%", color: "from-emerald-500 to-cyan-500", shadow: "shadow-[0_0_8px_rgba(16,185,129,0.2)]" },
-          { label: "Neural Stress Load", val: 34, suffix: "%", color: "from-teal-400 to-teal-600", shadow: "shadow-[0_0_8px_rgba(20,184,166,0.1)]" }
+          { label: "Readiness Index", val: readiness, suffix: "%" },
+          { label: "Sleep Score", val: sleep, suffix: "%" }
         ].map((metric) => (
-          <div key={metric.label} className="bg-black/45 border border-white/5 p-3 rounded-xl flex flex-col space-y-1.5 relative overflow-hidden">
+          <div key={metric.label} className="bg-white/[0.02] border border-white/5 p-3.5 rounded-xl flex flex-col space-y-1">
             <span className="text-[8px] uppercase tracking-wider text-zinc-500 font-sans">{metric.label}</span>
-            <span className="text-xl font-mono text-white tracking-tight font-extrabold">{metric.val}{metric.suffix}</span>
-            
-            <div className="h-1 bg-white/5 w-full rounded-full overflow-hidden mt-0.5">
+            <span className="text-2xl font-mono text-white tracking-tight font-extrabold">{metric.val}{metric.suffix}</span>
+            <div className="h-0.5 bg-white/5 w-full rounded-full overflow-hidden mt-1">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: isActive ? `${metric.val}%` : 0 }}
                 transition={{ duration: 1.3, ease: "easeOut" }}
-                className={`h-full bg-gradient-to-r ${metric.color} ${metric.shadow}`}
+                className="h-full bg-zinc-300"
               />
             </div>
           </div>
@@ -224,17 +186,15 @@ const RecoveryVisual = ({ isActive }: { isActive: boolean }) => {
   );
 };
 
-// Slide 4: Physique Intelligence Visual (Amber & Purple Accents)
+// Slide 4: Physique Intelligence Visual (Sleek Clean Table)
 const PhysiqueVisual = ({ isActive }: { isActive: boolean }) => {
   const [bf, setBf] = useState(0);
   const [ffmi, setFfmi] = useState(0);
-  const [leanMass, setLeanMass] = useState(0);
 
   useEffect(() => {
     if (!isActive) {
       setBf(0);
       setFfmi(0);
-      setLeanMass(0);
       return;
     }
     const duration = 1500;
@@ -246,7 +206,6 @@ const PhysiqueVisual = ({ isActive }: { isActive: boolean }) => {
       const ease = 1 - Math.pow(1 - progress, 3);
       setBf(Math.floor(ease * 14));
       setFfmi(parseFloat((ease * 22.4).toFixed(1)));
-      setLeanMass(parseFloat((ease * 65.4).toFixed(1)));
       if (progress < 1) {
         requestAnimationFrame(animate);
       }
@@ -255,42 +214,34 @@ const PhysiqueVisual = ({ isActive }: { isActive: boolean }) => {
   }, [isActive]);
 
   return (
-    <div className="w-full max-w-[310px] flex flex-col space-y-4 border border-white/15 bg-zinc-950/65 backdrop-blur-md p-5 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative overflow-hidden">
-      {/* Purple Glow */}
-      <div className="absolute -top-16 -right-16 w-32 h-32 rounded-full bg-purple-500/10 blur-xl pointer-events-none" />
-      <div className="absolute -bottom-16 -left-16 w-32 h-32 rounded-full bg-amber-500/5 blur-xl pointer-events-none" />
-      
-      {/* Header Info */}
+    <div className="w-full max-w-[290px] flex flex-col space-y-4 border border-white/10 bg-black p-5 rounded-2xl">
       <div className="flex items-center justify-between pb-2 border-b border-white/5">
         <div className="flex items-center space-x-2">
-          <Activity className="w-3.5 h-3.5 text-purple-400" />
-          <span className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase font-semibold">Anatomical Baseline</span>
+          <Activity className="w-3.5 h-3.5 text-zinc-400" />
+          <span className="text-[9px] font-mono tracking-widest text-zinc-500 uppercase">Anatomical Constants</span>
         </div>
-        <span className="text-[10px] font-mono text-purple-400 font-bold uppercase tracking-wider">Calibration Sync</span>
+        <span className="text-[9px] font-mono text-zinc-400 font-bold uppercase tracking-wider">Sync Active</span>
       </div>
       
-      {/* Metrics Row Layout */}
-      <div className="space-y-3">
+      <div className="space-y-3.5 pt-1">
         {[
-          { label: "Body Fat Percentage", val: bf, max: 40, suffix: "%", color: "from-amber-400 to-amber-600", shadow: "shadow-[0_0_8px_rgba(245,158,11,0.3)]" },
-          { label: "Lean Muscle Mass", val: leanMass, max: 100, suffix: " kg", color: "from-purple-400 to-purple-600", shadow: "shadow-[0_0_8px_rgba(168,85,247,0.3)]" },
-          { label: "Fat-Free Mass Index (FFMI)", val: ffmi, max: 30, suffix: "", color: "from-purple-500 to-amber-500", shadow: "shadow-[0_0_8px_rgba(168,85,247,0.2)]" },
-          { label: "Body Mass Index (BMI)", val: 23.5, max: 35, suffix: "", color: "from-zinc-400 to-zinc-600", shadow: "shadow-[0_0_8px_rgba(160,160,160,0.1)]" }
+          { label: "Body Fat Percentage", val: bf, suffix: "%" },
+          { label: "Fat-Free Mass Index (FFMI)", val: ffmi, suffix: "" },
+          { label: "Lean Muscle Mass", val: 65.4, suffix: " kg" },
+          { label: "Body Mass Index (BMI)", val: 23.5, suffix: "" }
         ].map((metric) => (
-          <div key={metric.label} className="space-y-1.5">
-            <div className="flex justify-between items-baseline text-[9px] uppercase tracking-wider text-zinc-400 font-sans">
-              <span>{metric.label}</span>
-              <span className="font-mono text-white font-extrabold">{metric.val}{metric.suffix}</span>
-            </div>
-            
-            <div className="h-1.5 bg-white/5 w-full rounded-full overflow-hidden">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: isActive ? `${(metric.val / metric.max) * 100}%` : 0 }}
-                transition={{ duration: 1.4, ease: "easeOut" }}
-                className={`h-full bg-gradient-to-r ${metric.color} ${metric.shadow}`}
-              />
-            </div>
+          <div key={metric.label} className="flex justify-between items-center pr-1">
+            <span className="text-[9px] uppercase tracking-wider text-zinc-400 font-sans">{metric.label}</span>
+            <span className="text-xs text-white font-mono font-bold">
+              {metric.label.includes("Body Fat") || metric.label.includes("FFMI") ? (
+                <>
+                  {metric.val}
+                  <span className="text-[9.5px] text-amber-500 ml-0.5">{metric.suffix}</span>
+                </>
+              ) : (
+                `${metric.val}${metric.suffix}`
+              )}
+            </span>
           </div>
         ))}
       </div>
@@ -298,13 +249,13 @@ const PhysiqueVisual = ({ isActive }: { isActive: boolean }) => {
   );
 };
 
-// Slide 5: Adaptive Intelligence Checklist Visual (Telemetry Activation Sequence)
+// Slide 5: System Activation Checklist Visual (Sequential Checklist)
 const AdaptiveVisual = ({ isActive }: { isActive: boolean }) => {
   const items = [
-    { name: "Recovery Engine", desc: "Sleep, stress and HRV tracking", status: "ONLINE", color: "text-emerald-400 border-emerald-500/30" },
-    { name: "Nutrition Intelligence", desc: "Dynamic energy matching & calorie sync", status: "ONLINE", color: "text-amber-400 border-amber-500/30" },
-    { name: "Physique Intelligence", desc: "Anatomical mapping & skeletals complete", status: "ONLINE", color: "text-purple-400 border-purple-500/30" },
-    { name: "Adaptive Planning", desc: "Dynamic training load adaptation active", status: "ACTIVE", color: "text-cyan-400 border-cyan-500/30" }
+    { name: "Recovery Engine", desc: "Sleep variability online" },
+    { name: "Nutrition Intelligence", desc: "Metabolic mapping online" },
+    { name: "Physique Intelligence", desc: "Skeletal baseline online" },
+    { name: "Adaptive Planning", desc: "Training load matching active" }
   ];
   
   const [activeItems, setActiveItems] = useState<number[]>([]);
@@ -324,44 +275,37 @@ const AdaptiveVisual = ({ isActive }: { isActive: boolean }) => {
   }, [isActive]);
 
   return (
-    <div className="w-full max-w-[310px] flex flex-col space-y-3.5 border border-white/15 bg-zinc-950/65 backdrop-blur-md p-5 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] text-left relative overflow-hidden">
-      <div className="absolute -top-16 -right-16 w-32 h-32 rounded-full bg-cyan-500/10 blur-xl pointer-events-none" />
-      
-      <div className="pb-2 border-b border-white/5 text-center">
-        <span className="text-[10px] font-mono tracking-widest text-zinc-500 uppercase font-semibold">Engine Activation Telemetry</span>
+    <div className="w-full max-w-[290px] flex flex-col space-y-4 border border-white/10 bg-black p-5 rounded-2xl text-left">
+      <div className="pb-2.5 border-b border-white/5 text-center">
+        <span className="text-[9px] font-mono tracking-widest text-zinc-500 uppercase font-semibold">Engine Activation Matrix</span>
       </div>
       
-      <div className="space-y-2.5">
+      <div className="space-y-2.5 pt-1">
         {items.map((item, i) => {
           const isItemActive = activeItems.includes(i);
           return (
             <div 
               key={item.name} 
-              className={`flex items-center justify-between p-2.5 rounded-xl border transition-all duration-350 ${
+              className={`flex items-center justify-between p-2 rounded-xl border transition-all duration-300 ${
                 isItemActive 
-                  ? "bg-black/40 border-white/10 text-white" 
-                  : "bg-black/10 border-white/5 text-zinc-650 opacity-40"
+                  ? "border-white/10 bg-white/[0.02] text-white" 
+                  : "border-white/5 bg-transparent text-zinc-700"
               }`}
             >
               <div className="flex items-center space-x-3">
-                <div className={`w-4 h-4 rounded-full border flex items-center justify-center transition-all duration-300 ${
-                  isItemActive ? "border-white bg-white/15 text-white" : "border-white/10 text-transparent"
+                <div className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center transition-all duration-300 ${
+                  isItemActive ? "border-amber-500/80 bg-amber-500/10 text-amber-500" : "border-white/5 text-transparent"
                 }`}>
                   <Check className="w-2.5 h-2.5 shrink-0" />
                 </div>
                 <div className="flex flex-col">
-                  <span className={`text-[10px] font-bold tracking-wide transition-colors ${isItemActive ? "text-white" : "text-zinc-500"}`}>
+                  <span className={`text-[9.5px] font-bold tracking-wide transition-colors ${isItemActive ? "text-white" : "text-zinc-500"}`}>
                     {item.name}
                   </span>
                   <span className="text-[8px] text-zinc-500 font-sans tracking-tight">
                     {item.desc}
                   </span>
                 </div>
-              </div>
-              <div className="shrink-0 text-right">
-                <span className={`text-[9px] font-mono font-extrabold uppercase tracking-widest ${isItemActive ? item.color : "text-zinc-700"}`}>
-                  {item.status}
-                </span>
               </div>
             </div>
           );
@@ -415,108 +359,42 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
   };
 
   return (
-    <div className="fixed inset-0 bg-[#030305] text-white flex flex-col justify-between px-6 py-8 font-sans overflow-hidden select-none">
+    <div className="fixed inset-0 bg-[#000000] text-white flex flex-col justify-between px-6 py-10 font-sans overflow-hidden select-none">
       
-      {/* Background Glows for Apple Fitness / Whoop Aesthetics */}
-      <div className="absolute inset-0 pointer-events-none z-0">
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.01)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.01)_1px,transparent_1px)] bg-[size:32px_32px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_80%)] opacity-20" />
-        
-        {/* Soft Colored ambient glow bubbles mapping active slide themes */}
-        <AnimatePresence mode="wait">
-          {activeSlide === 0 && (
-            <motion.div
-              key="glow-0"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 0.12 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.6 }}
-              className="absolute top-1/4 left-1/4 w-[75vw] h-[75vw] bg-cyan-500 rounded-full blur-[140px]"
-            />
-          )}
-          {activeSlide === 1 && (
-            <motion.div
-              key="glow-1"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 0.12 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.6 }}
-              className="absolute top-1/4 left-1/4 w-[75vw] h-[75vw] bg-amber-500 rounded-full blur-[140px]"
-            />
-          )}
-          {activeSlide === 2 && (
-            <motion.div
-              key="glow-2"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 0.12 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.6 }}
-              className="absolute top-1/4 left-1/4 w-[75vw] h-[75vw] bg-emerald-500 rounded-full blur-[140px]"
-            />
-          )}
-          {activeSlide === 3 && (
-            <motion.div
-              key="glow-3"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 0.12 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.6 }}
-              className="absolute top-1/4 left-1/4 w-[75vw] h-[75vw] bg-purple-500 rounded-full blur-[140px]"
-            />
-          )}
-          {activeSlide === 4 && (
-            <motion.div
-              key="glow-4"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 0.12 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.6 }}
-              className="absolute top-1/4 left-1/4 w-[75vw] h-[75vw] bg-cyan-500 rounded-full blur-[140px]"
-            />
-          )}
-        </AnimatePresence>
+      {/* Clean Minimal Layout Backdrop Grid */}
+      <div className="absolute inset-0 pointer-events-none z-0 opacity-10">
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.01)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.01)_1px,transparent_1px)] bg-[size:40px_40px]" />
       </div>
 
       {/* Top Header Section */}
-      <div className="w-full flex flex-col items-center space-y-4 z-10 shrink-0">
-        <div className="w-full flex justify-between items-center px-1">
-          <span className="text-[10px] font-sans tracking-[0.3em] uppercase text-zinc-400 font-bold">
-            Vaelor Engine
-          </span>
-          <span className="text-[9px] font-mono tracking-[0.2em] uppercase text-zinc-400">
-            System Calibrating // Slide {activeSlide + 1} of 5
-          </span>
-        </div>
-        
-        {/* Top Progress bar with soft glow */}
-        <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden">
-          <motion.div
-            initial={{ width: "20%" }}
-            animate={{ width: `${((activeSlide + 1) / 5) * 100}%` }}
-            transition={{ duration: 0.35, ease: "easeOut" }}
-            className="h-full bg-gradient-to-r from-amber-500 to-orange-500 shadow-[0_0_12px_rgba(245,158,11,0.6)]"
-          />
-        </div>
+      <div className="w-full flex justify-between items-center z-10 shrink-0 px-2">
+        <span className="text-[10px] font-sans tracking-[0.25em] uppercase text-zinc-500 font-medium">
+          Vaelor Platform
+        </span>
+        <span className="text-[9px] font-mono tracking-[0.15em] uppercase text-zinc-500">
+          Calibration Index // {activeSlide + 1} of 5
+        </span>
       </div>
 
       {/* Slide Content with AnimatePresence */}
-      <div className="flex-1 w-full flex items-center justify-center z-10 max-h-[64vh] sm:max-h-[58vh] py-3">
+      <div className="flex-1 w-full flex items-center justify-center z-10 max-h-[70vh] py-4">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeSlide}
-            initial={{ opacity: 0, scale: 0.97, x: 15 }}
-            animate={{ opacity: 1, scale: 1, x: 0 }}
-            exit={{ opacity: 0, scale: 0.97, x: -15 }}
+            initial={{ opacity: 0, scale: 0.98, y: 5 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.98, y: -5 }}
             transition={{ duration: 0.28, ease: "easeOut" }}
-            className="w-full flex flex-col items-center space-y-5 sm:space-y-7 text-center"
+            className="w-full flex flex-col items-center space-y-8 text-center"
           >
-            {/* Visual Hero Box - Proper height constraint to prevent mobile overflows */}
-            <div className="h-[210px] sm:h-[235px] w-full flex items-center justify-center overflow-hidden">
+            {/* Larger Visual Hero Box to confidently fill the layout */}
+            <div className="h-[230px] sm:h-[250px] w-full flex items-center justify-center overflow-hidden">
               {slidesData[activeSlide].visual(true)}
             </div>
 
-            {/* Typography Redesign (Bold Fitness-tech headings, clearer margins) */}
-            <div className="space-y-2.5 max-w-sm px-4">
-              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tighter text-white leading-none">
+            {/* Large Bold Fitness-tech headlines & spacing */}
+            <div className="space-y-4 max-w-sm px-2">
+              <h2 className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-none">
                 {slidesData[activeSlide].title}
               </h2>
               <p className="text-xs sm:text-sm font-light text-zinc-400 leading-relaxed tracking-wide">
@@ -529,33 +407,14 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
 
       {/* Bottom Action Footer */}
       <div className="w-full z-10 shrink-0 flex flex-col items-center space-y-4">
-        {/* Navigation Dot Indicators */}
-        <div className="flex justify-center gap-2.5 pb-0.5">
-          {slidesData.map((_, idx) => (
-            <button
-              key={idx}
-              onClick={() => setActiveSlide(idx)}
-              className={`w-2 h-2 rounded-full transition-all duration-350 ${
-                activeSlide === idx ? "bg-amber-500 scale-125 shadow-[0_0_8px_rgba(245,158,11,0.6)]" : "bg-white/20"
-              }`}
-            />
-          ))}
-        </div>
-
-        {/* Compact Next Button - Amber Gradient Pill Button */}
+        {/* Next Button - Compact Black/White pill button */}
         <button
           onClick={handleNext}
-          className="w-[50%] sm:w-[45%] bg-gradient-to-r from-amber-500 via-amber-600 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-black font-extrabold py-3.5 px-6 rounded-full font-sans text-[11px] tracking-widest uppercase flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all shadow-[0_0_20px_rgba(245,158,11,0.4)] focus:outline-none focus:ring-4 focus:ring-amber-500/20"
+          className="w-[50%] sm:w-[40%] bg-black hover:bg-zinc-900 border border-white/20 hover:border-white/50 text-white font-bold py-3.5 px-6 rounded-full font-sans text-xs tracking-widest uppercase flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all focus:outline-none"
         >
           <span>{activeSlide === slidesData.length - 1 ? "Initialize" : "Next"}</span>
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="w-3.5 h-3.5" />
         </button>
-
-        {/* Small Safety disclaimer */}
-        <div className="flex justify-center gap-1.5 items-center text-[9px] font-mono text-zinc-550 tracking-wider">
-          <ShieldCheck className="w-3.5 h-3.5 text-zinc-500" />
-          <span>Biomechanical Interface Active</span>
-        </div>
       </div>
       
     </div>
