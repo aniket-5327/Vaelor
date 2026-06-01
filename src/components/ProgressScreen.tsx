@@ -1284,7 +1284,7 @@ export function ProgressScreen({
                 <div className="p-4 border-t border-white/5 space-y-4 bg-black/40 relative z-10">
                   <div className="flex justify-between items-end">
                     <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500">Recorded Meals</span>
-                    {todayLogs.length >= 10 ? (
+                    {todayLogs.length >= 20 ? (
                        <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500 bg-white/5 px-3 py-1.5 rounded-full border border-white/5">
                          Daily food entry limit reached
                        </span>

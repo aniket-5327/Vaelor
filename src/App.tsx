@@ -230,7 +230,47 @@ function PreviewAppScreen({
 function AppInner() {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [firebaseChecked, setFirebaseChecked] = useState(false);
+  const [loadingProgress, setLoadingProgress] = useState(0);
+  const [isVisualLoadingComplete, setIsVisualLoadingComplete] = useState(false);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
+
+  useEffect(() => {
+    const duration = 2000; // 2 seconds target
+    const intervalTime = 20;
+    const step = 100 / (duration / intervalTime);
+    
+    const timer = setInterval(() => {
+      setLoadingProgress(prev => {
+        if (prev >= 99) {
+          if (firebaseChecked) {
+            clearInterval(timer);
+            return 100;
+          }
+          return 99;
+        }
+        return Math.min(99, prev + step);
+      });
+    }, intervalTime);
+    
+    return () => clearInterval(timer);
+  }, [firebaseChecked]);
+
+  useEffect(() => {
+    if (loadingProgress === 100) {
+      const t = setTimeout(() => {
+        setIsVisualLoadingComplete(true);
+      }, 300);
+      return () => clearTimeout(t);
+    }
+  }, [loadingProgress]);
+
+  const getLoadingStatusText = (progress: number) => {
+    if (progress < 20) return "Initializing telemetry...";
+    if (progress < 40) return "Syncing recovery data...";
+    if (progress < 60) return "Loading nutrition records...";
+    if (progress < 80) return "Preparing dashboard...";
+    return "System ready...";
+  };
   const [authError, setAuthError] = useState<string | null>(null);
 
   // Non-null when a Firestore write has failed. Rendered as a dismissible banner
@@ -1137,102 +1177,43 @@ function AppInner() {
     return firstSeg || "/";
   }, [location.pathname]);
 
-  if (!firebaseChecked) {
+  if (!isVisualLoadingComplete) {
     return (
-      <div className="w-full h-full flex flex-col justify-center items-center bg-[#050505] text-center p-8 relative overflow-hidden font-sans">
-        {/* Upper scanning telemetry accent */}
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-emerald-500/10 to-transparent animate-pulse" />
-        <div className="absolute -top-[10%] left-1/2 -translate-x-1/2 w-64 h-64 bg-emerald-500/[0.01] rounded-full blur-3xl opacity-50" />
+      <div className="w-full h-full flex flex-col justify-center items-center bg-black text-center p-8 relative overflow-hidden font-sans select-none animate-none">
+        {/* Amber accent line at the top */}
+        <div className="absolute top-0 left-0 right-0 h-[2px] bg-amber-500/20" />
         
-        <div className="h-16 w-16 mb-4 flex flex-col items-center justify-center relative select-none">
-          <img src="/v-logo-1.png" alt="Vaelor" className="w-12 h-12 object-contain animate-pulse opacity-50" />
-        </div>
-        
-        <div className="text-[10px] font-sans tracking-[0.4em] text-zinc-500 uppercase mb-1">
-          Establishing Secure Channel
-        </div>
-        <div className="text-[8px] font-mono text-zinc-650 tracking-[0.2em] uppercase mb-8">
-          SYNCHRONIZING SOMA-PROFILER DATA...
-        </div>
+        {/* Subtle grid background */}
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.005)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.005)_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none" />
 
-        {/* Dynamic Diagnostics checklist Panel as explicitly requested */}
-        <div className="w-full max-w-xs text-left bg-black border border-white/5 rounded-2xl p-5 backdrop-blur-md mb-8 font-mono text-[9px] tracking-wider text-zinc-400 space-y-2.5">
-          <div className="flex justify-between border-b border-white/10 pb-2 text-zinc-500 text-[8px] uppercase tracking-widest font-sans">
-            <span>Diagnostics System Panel</span>
-            <span>Status</span>
-          </div>
-          
-          <div className="flex justify-between items-center bg-white/[0.01] px-2.5 py-1.5 rounded-lg border border-white/[0.02]">
-            <span className="text-zinc-500">Auth Resolution:</span>
-            <span className={
-              syncStatus.auth === 'OK' ? 'text-emerald-400 font-bold' : 
-              syncStatus.auth === 'PENDING' ? 'text-amber-500 animate-pulse font-medium' : 
-              'text-zinc-600 font-light'
-            }>
-              {syncStatus.auth === 'OK' ? 'OK' : syncStatus.auth === 'PENDING' ? 'PENDING' : 'FAIL'}
-            </span>
-          </div>
-
-          <div className="flex justify-between items-center bg-white/[0.01] px-2.5 py-1.5 rounded-lg border border-white/[0.02]">
-            <span className="text-zinc-500">Firestore Ingress:</span>
-            <span className={
-              syncStatus.firestore === 'OK' ? 'text-emerald-400 font-bold' : 
-              syncStatus.firestore === 'CONNECTING' ? 'text-amber-500 animate-pulse font-medium' : 
-              syncStatus.firestore === 'TIMEOUT' ? 'text-rose-500 font-semibold' : 
-              'text-zinc-600 font-light'
-            }>
-              {syncStatus.firestore === 'OK' ? 'OK' : syncStatus.firestore === 'CONNECTING' ? 'CONNECTING' : syncStatus.firestore === 'TIMEOUT' ? 'TIMEOUT' : 'PENDING'}
-            </span>
-          </div>
-
-          <div className="flex justify-between items-center bg-white/[0.01] px-2.5 py-1.5 rounded-lg border border-white/[0.02]">
-            <span className="text-zinc-500">Somatic Profile Load:</span>
-            <span className={
-              syncStatus.profile === 'OK' ? 'text-emerald-400 font-bold' : 
-              syncStatus.profile === 'FETCHING' ? 'text-amber-500 animate-pulse' : 
-              syncStatus.profile === 'DOMESTIC_BACKUP' ? 'text-amber-400 font-medium' :
-              'text-zinc-600 font-light'
-            }>
-              {syncStatus.profile === 'OK' ? 'OK' : syncStatus.profile === 'FETCHING' ? 'FETCHING' : syncStatus.profile === 'DOMESTIC_BACKUP' ? 'DOMESTIC_HEALED' : 'PENDING'}
-            </span>
-          </div>
-
-          <div className="flex justify-between items-center bg-white/[0.01] px-2.5 py-1.5 rounded-lg border border-white/[0.02]">
-            <span className="text-zinc-500">Onboarding Assessment:</span>
-            <span className={
-              syncStatus.onboarding === 'COMPLETE' ? 'text-emerald-400 font-bold' : 
-              syncStatus.onboarding === 'LOADING' ? 'text-amber-500 animate-pulse' : 
-              syncStatus.onboarding === 'INCOMPLETE' ? 'text-amber-500 font-medium' :
-              'text-zinc-600 font-light'
-            }>
-              {syncStatus.onboarding === 'COMPLETE' ? 'OK' : syncStatus.onboarding === 'INCOMPLETE' ? 'INCOMPLETE' : syncStatus.onboarding === 'LOADING' ? 'VERIFYING' : 'PENDING'}
-            </span>
-          </div>
-
-          <div className="flex justify-between items-center bg-white/[0.01] px-2.5 py-1.5 rounded-lg border border-white/[0.02]">
-            <span className="text-zinc-500">Dashboard DB Init:</span>
-            <span className={
-              syncStatus.dbInit === 'OK' ? 'text-emerald-400 font-bold' : 
-              syncStatus.dbInit === 'LOADING' ? 'text-amber-500 animate-pulse font-medium' : 
-              syncStatus.dbInit === 'PARTIAL_TIMEOUT' ? 'text-amber-400 font-medium' :
-              'text-zinc-600'
-            }>
-              {syncStatus.dbInit === 'OK' ? 'OK' : syncStatus.dbInit === 'LOADING' ? 'LOADING' : syncStatus.dbInit === 'PARTIAL_TIMEOUT' ? 'OK_PARTIAL_HEALED' : 'PENDING'}
-            </span>
-          </div>
-        </div>
-
-        {/* Cinematic emergency synchronization bypass action */}
-        <button
-          onClick={() => {
-            console.warn("[Vaelor Watchdog Bypass] User manually bypassed cloud sync ingress blocks. Deploying local memory cache.");
-            setFirebaseChecked(true);
-          }}
-          className="px-5 py-3 rounded-2xl border border-white/5 hover:border-white/10 hover:bg-white/5 active:scale-[0.98] transition-all text-[8px] font-mono tracking-[0.2em] font-light text-zinc-500 hover:text-zinc-300 uppercase select-none cursor-pointer"
-          id="btn-bypass-loading-sync"
+        {/* Vaelor Logo with smooth pulse */}
+        <motion.div
+          animate={{ scale: [0.98, 1.02, 0.98], opacity: [0.8, 1, 0.8] }}
+          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          className="h-16 w-16 mb-8 flex items-center justify-center"
         >
-          Bypass Telemetry Sync
-        </button>
+          <img src="/v-logo-1.png" alt="Vaelor" className="w-12 h-12 object-contain" />
+        </motion.div>
+        
+        {/* Loading percentage counter */}
+        <div className="text-3xl font-mono font-extrabold text-white tracking-tight mb-4">
+          {Math.round(loadingProgress)}<span className="text-amber-500 text-lg">%</span>
+        </div>
+
+        {/* Smooth progress bar */}
+        <div className="w-48 h-1 bg-white/10 rounded-full overflow-hidden mb-3">
+          <div 
+            className="h-full bg-amber-500 transition-all duration-150 ease-out" 
+            style={{ width: `${loadingProgress}%` }}
+          />
+        </div>
+
+        {/* Small status text underneath */}
+        <div className="h-4">
+          <span className="text-[9px] font-mono tracking-[0.25em] text-zinc-500 uppercase">
+            {getLoadingStatusText(loadingProgress)}
+          </span>
+        </div>
       </div>
     );
   }
