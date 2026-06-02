@@ -33,9 +33,10 @@ export function calculatePhysiqueCore(
   }
 
   // 2. FFMI (Fat Free Mass Index) & Normalized FFMI
-  // Lean Body Mass = weight × (1 − bodyfat%)
+  // Current Lean Body Mass (based on current actual weight) and Target Lean Body Mass (based on effective weight)
+  const currentLbm = weight * (1 - bodyFat / 100);
   const lbm = effectiveWeight * (1 - bodyFat / 100);
-  const ffmi = lbm / (heightM * heightM);
+  const ffmi = currentLbm / (heightM * heightM);
   
   // Normalized FFMI adjusts for heights differing from 1.8m
   const adjustedFfmi = ffmi + 6.1 * (1.8 - heightM);
@@ -55,16 +56,19 @@ export function calculatePhysiqueCore(
     else ffmiCategory = "Elite";
   }
 
-  // 3. Basal Metabolic Rate (Mifflin-St Jeor Formula + Body Fat adjustment)
-  let baseBmr = 0;
-  if (gender === 'male' || gender === 'other') {
-    baseBmr = (10 * effectiveWeight) + (6.25 * height) - (5 * age) + 5;
+  // 3. Basal Metabolic Rate (Katch-McArdle when body fat is known, fallback to Mifflin-St Jeor)
+  let bmr = 0;
+  if (bodyFat && bodyFat > 0) {
+    bmr = 370 + (21.6 * lbm);
   } else {
-    baseBmr = (10 * effectiveWeight) + (6.25 * height) - (5 * age) - 161;
+    let baseBmr = 0;
+    if (gender === 'male' || gender === 'other') {
+      baseBmr = (10 * effectiveWeight) + (6.25 * height) - (5 * age) + 5;
+    } else {
+      baseBmr = (10 * effectiveWeight) + (6.25 * height) - (5 * age) - 161;
+    }
+    bmr = baseBmr;
   }
-  const avgBf = gender === 'female' ? 22 : 15;
-  const bfModifier = 1 + (avgBf - bodyFat) * 0.006; // 0.6% change per 1% body fat deviation
-  const bmr = baseBmr * bfModifier;
 
   // 4. Total Daily Energy Expenditure (TDEE) multiplier
   let activityMultiplier = 1.2;
@@ -121,31 +125,64 @@ export function calculatePhysiqueCore(
   else if (trainingExperience === "4+ Years") deficitFactor = 0.90;
 
   // Scale deficit based on body fat (higher BF -> larger deficit capacity)
+  const avgBf = gender === 'female' ? 22 : 15;
   const bodyFatDeficitBonus = Math.max(0, (bodyFat - avgBf) * 0.002);
   deficitFactor = Math.max(0.75, deficitFactor - bodyFatDeficitBonus);
 
-  // Target Timeline modifier (faster timeline -> more aggressive rate)
+  // Target Timeline modifier (robust normalization)
   let timelineMultiplier = 1.0;
-  if (targetTimeline === "8 Weeks") timelineMultiplier = 1.25;
-  else if (targetTimeline === "12 Weeks") timelineMultiplier = 1.0;
-  else if (targetTimeline === "16 Weeks") timelineMultiplier = 0.85;
-  else if (targetTimeline === "24 Weeks") timelineMultiplier = 0.70;
-  else if (targetTimeline === "1 Year") timelineMultiplier = 0.50;
+  const timelineNormalized = targetTimeline ? targetTimeline.toLowerCase().trim() : "";
+  
+  if (/\b(8\s*weeks?|2\s*months?)\b/.test(timelineNormalized)) {
+    timelineMultiplier = 1.25;
+  } else if (/\b(12\s*weeks?|3\s*months?)\b/.test(timelineNormalized)) {
+    timelineMultiplier = 1.0;
+  } else if (/\b(16\s*weeks?|4\s*months?)\b/.test(timelineNormalized)) {
+    timelineMultiplier = 0.85;
+  } else if (/\b(24\s*weeks?|6\s*months?)\b/.test(timelineNormalized)) {
+    timelineMultiplier = 0.70;
+  } else if (/\b(1\s*year|12\s*months?)\b/.test(timelineNormalized)) {
+    timelineMultiplier = 0.50;
+  } else {
+    // Fallback parser for arbitrary numerical input
+    const weeksMatch = timelineNormalized.match(/(\d+)\s*week/);
+    const monthsMatch = timelineNormalized.match(/(\d+)\s*month/);
+    if (weeksMatch) {
+      const weeks = parseInt(weeksMatch[1], 10);
+      if (weeks <= 8) timelineMultiplier = 1.25;
+      else if (weeks <= 12) timelineMultiplier = 1.0;
+      else if (weeks <= 16) timelineMultiplier = 0.85;
+      else if (weeks <= 24) timelineMultiplier = 0.70;
+      else timelineMultiplier = 0.50;
+    } else if (monthsMatch) {
+      const months = parseInt(monthsMatch[1], 10);
+      if (months <= 2) timelineMultiplier = 1.25;
+      else if (months <= 3) timelineMultiplier = 1.0;
+      else if (months <= 4) timelineMultiplier = 0.85;
+      else if (months <= 6) timelineMultiplier = 0.70;
+      else timelineMultiplier = 0.50;
+    }
+  }
 
   if (goal === "Fat Loss") {
     recommendedStrategy = "Cut";
     const baseDeficit = 1 - deficitFactor;
-    targetCalories = tdee * (1 - baseDeficit * timelineMultiplier);
+    const finalDeficit = Math.max(0.10, baseDeficit * timelineMultiplier);
+    targetCalories = tdee * (1 - finalDeficit);
   } else if (goal === "Muscle Gain") {
     recommendedStrategy = "Lean Bulk";
-    const surplus = Math.min(tdee * maxSurplusFactor, maxSurplusCals) * timelineMultiplier;
+    const isAdvanced = trainingExperience === "2–4 Years" || trainingExperience === "4+ Years";
+    const minSurplus = isAdvanced ? 100 : 150;
+    const surplus = Math.max(minSurplus, Math.min(tdee * maxSurplusFactor, maxSurplusCals) * timelineMultiplier);
     targetCalories = tdee + surplus;
   } else if (goal === "Recomp") {
     recommendedStrategy = "Recomp";
-    targetCalories = tdee;
+    // Shorter timeline requires a slight energy deficit to prioritize fat loss rate
+    targetCalories = tdee - Math.round(150 * (timelineMultiplier - 1.0));
   } else if (goal === "Athletic Performance") {
     recommendedStrategy = "Maintain";
-    targetCalories = tdee;
+    // Shorter timeline adds slightly more energy buffer to support adaptation speed
+    targetCalories = tdee + Math.round(100 * (timelineMultiplier - 1.0));
   } else {
     // Aesthetic Physique
     let currentBfLimit = gender === "female" ? 22 : 15;
@@ -164,10 +201,13 @@ export function calculatePhysiqueCore(
     if (bodyFat > currentBfLimit) {
       recommendedStrategy = "Cut";
       const baseDeficit = 1 - deficitFactor;
-      targetCalories = tdee * (1 - baseDeficit * timelineMultiplier);
+      const finalDeficit = Math.max(0.10, baseDeficit * timelineMultiplier);
+      targetCalories = tdee * (1 - finalDeficit);
     } else {
       recommendedStrategy = "Lean Bulk";
-      const surplus = Math.min(tdee * maxSurplusFactor, maxSurplusCals) * timelineMultiplier;
+      const isAdvanced = trainingExperience === "2–4 Years" || trainingExperience === "4+ Years";
+      const minSurplus = isAdvanced ? 100 : 150;
+      const surplus = Math.max(minSurplus, Math.min(tdee * maxSurplusFactor, maxSurplusCals) * timelineMultiplier);
       targetCalories = tdee + surplus;
     }
   }
@@ -179,12 +219,12 @@ export function calculatePhysiqueCore(
   targetCalories = Math.round(targetCalories);
 
   // 6. Macro breakdowns
-  // Protein Logic: 1.8g to 2.2g per kg LBM, sensitive to training experience, strategy, and gender
-  let proteinPerKgLbm = 2.0; 
-  if (trainingExperience === "0–1 Years") proteinPerKgLbm = 1.8;
-  else if (trainingExperience === "1–2 Years") proteinPerKgLbm = 2.0;
-  else if (trainingExperience === "2–4 Years") proteinPerKgLbm = 2.2;
-  else if (trainingExperience === "4+ Years") proteinPerKgLbm = 2.4;
+  // Protein Logic: 2.2g to 2.6g per kg LBM, sensitive to training experience, strategy, gender, and timeline
+  let proteinPerKgLbm = 2.4; 
+  if (trainingExperience === "0–1 Years") proteinPerKgLbm = 2.2;
+  else if (trainingExperience === "1–2 Years") proteinPerKgLbm = 2.4;
+  else if (trainingExperience === "2–4 Years") proteinPerKgLbm = 2.5;
+  else if (trainingExperience === "4+ Years") proteinPerKgLbm = 2.6;
 
   if (recommendedStrategy === "Cut") proteinPerKgLbm += 0.2;
   else if (recommendedStrategy === "Lean Bulk") proteinPerKgLbm -= 0.2;
@@ -192,6 +232,10 @@ export function calculatePhysiqueCore(
   if (gender === "female") {
     proteinPerKgLbm -= 0.1;
   }
+
+  // Timeline protein scaling: shorter timeline demands a protein bonus to preserve lean mass during faster transitions
+  const proteinTimelineBonus = 0.4 * (timelineMultiplier - 1.0);
+  proteinPerKgLbm += proteinTimelineBonus;
 
   let proteinGrams = Math.round(lbm * proteinPerKgLbm);
   const minProtein = gender === "female" ? 90 : 110;
@@ -205,6 +249,14 @@ export function calculatePhysiqueCore(
   let fatPerKg = 0.8;
   if (recommendedStrategy === "Cut") fatPerKg = 0.7;
   else if (recommendedStrategy === "Lean Bulk" || recommendedStrategy === "Recomp") fatPerKg = 0.9;
+
+  // Timeline fat scaling: shorter timeline reduces fat during cuts (to maintain carb availability) or increases fat in surplus
+  const fatTimelineBonus = 0.15 * (timelineMultiplier - 1.0);
+  if (recommendedStrategy === "Cut") {
+    fatPerKg -= fatTimelineBonus;
+  } else {
+    fatPerKg += fatTimelineBonus;
+  }
 
   let lipidGrams = Math.round(effectiveWeight * fatPerKg);
   const minFat = Math.max(35, Math.round(effectiveWeight * 0.5));
@@ -381,14 +433,30 @@ export function generatePhysiqueReportFallback(answers: any, biomechanics: any) 
     ];
   }
 
-  let timeframe = "12 - 16 weeks of highly consistent execution";
+  // Dynamic timeline-dependent strategic recommendations
+  const timelineLower = timeline.toLowerCase();
+  if (/\b(8\s*weeks?|2\s*months?)\b/.test(timelineLower)) {
+    recs.push("Deploy a highly focused recovery protocol: with a short 8-week timeline, strict adherence to sleep and recovery is critical to prevent fatigue.");
+  } else if (/\b(12\s*weeks?|3\s*months?)\b/.test(timelineLower)) {
+    recs.push("Establish a steady progression cadence: a standard 12-week timeline rewards consistent training progression and structured recovery.");
+  } else if (/\b(16\s*weeks?|4\s*months?)\b/.test(timelineLower)) {
+    recs.push("Maintain long-term consistency: a 16-week timeline allows for periodized adjustments to prevent metabolic adaptation.");
+  } else if (/\b(24\s*weeks?|6\s*months?)\b/.test(timelineLower)) {
+    recs.push("Structure periodic recovery blocks: your 6-month extended timeline benefits from scheduled recovery weeks to sustain momentum.");
+  } else if (/\b(1\s*year|12\s*months?)\b/.test(timelineLower)) {
+    recs.push("Pace your physiological adaptations: your 1-year timeline allows for distinct phases of muscle building, recomposition, and diet breaks.");
+  } else {
+    recs.push(`Optimize your timeline strategy: executing this plan over a dedicated ${timeline} window requires consistent adherence and periodic progress checks.`);
+  }
+
+  let timeframe = `${timeline} of highly consistent execution`;
   let weeklyRate = "0.5% - 0.75% of total body weight change per week";
 
   if (goalText === 'Muscle Gain') {
-    timeframe = "16 - 24 weeks of continuous, progressive training";
+    timeframe = `${timeline} of continuous, progressive training`;
     weeklyRate = "0.2% - 0.3% of total body weight increase per month";
   } else if (goalText === 'Recomp') {
-    timeframe = "16 weeks of dedicated body recomposition";
+    timeframe = `${timeline} of dedicated body recomposition`;
     weeklyRate = "Net weight maintenance (+/- 0.1 kg per week)";
   }
 

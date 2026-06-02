@@ -33,9 +33,10 @@ export function calculatePhysiqueCore(
   }
 
   // 2. FFMI (Fat Free Mass Index) & Normalized FFMI
-  // Lean Body Mass = weight × (1 − bodyfat%)
+  // Current Lean Body Mass (based on current actual weight) and Target Lean Body Mass (based on effective weight)
+  const currentLbm = weight * (1 - bodyFat / 100);
   const lbm = effectiveWeight * (1 - bodyFat / 100);
-  const ffmi = lbm / (heightM * heightM);
+  const ffmi = currentLbm / (heightM * heightM);
   
   // Normalized FFMI adjusts for heights differing from 1.8m
   const adjustedFfmi = ffmi + 6.1 * (1.8 - heightM);
@@ -55,16 +56,19 @@ export function calculatePhysiqueCore(
     else ffmiCategory = "Elite";
   }
 
-  // 3. Basal Metabolic Rate (Mifflin-St Jeor Formula + Body Fat adjustment)
-  let baseBmr = 0;
-  if (gender === 'male' || gender === 'other') {
-    baseBmr = (10 * effectiveWeight) + (6.25 * height) - (5 * age) + 5;
+  // 3. Basal Metabolic Rate (Katch-McArdle when body fat is known, fallback to Mifflin-St Jeor)
+  let bmr = 0;
+  if (bodyFat && bodyFat > 0) {
+    bmr = 370 + (21.6 * lbm);
   } else {
-    baseBmr = (10 * effectiveWeight) + (6.25 * height) - (5 * age) - 161;
+    let baseBmr = 0;
+    if (gender === 'male' || gender === 'other') {
+      baseBmr = (10 * effectiveWeight) + (6.25 * height) - (5 * age) + 5;
+    } else {
+      baseBmr = (10 * effectiveWeight) + (6.25 * height) - (5 * age) - 161;
+    }
+    bmr = baseBmr;
   }
-  const avgBf = gender === 'female' ? 22 : 15;
-  const bfModifier = 1 + (avgBf - bodyFat) * 0.006; // 0.6% change per 1% body fat deviation
-  const bmr = baseBmr * bfModifier;
 
   // 4. Total Daily Energy Expenditure (TDEE) multiplier
   let activityMultiplier = 1.2;
@@ -162,10 +166,13 @@ export function calculatePhysiqueCore(
   if (goal === "Fat Loss") {
     recommendedStrategy = "Cut";
     const baseDeficit = 1 - deficitFactor;
-    targetCalories = tdee * (1 - baseDeficit * timelineMultiplier);
+    const finalDeficit = Math.max(0.10, baseDeficit * timelineMultiplier);
+    targetCalories = tdee * (1 - finalDeficit);
   } else if (goal === "Muscle Gain") {
     recommendedStrategy = "Lean Bulk";
-    const surplus = Math.min(tdee * maxSurplusFactor, maxSurplusCals) * timelineMultiplier;
+    const isAdvanced = trainingExperience === "2–4 Years" || trainingExperience === "4+ Years";
+    const minSurplus = isAdvanced ? 100 : 150;
+    const surplus = Math.max(minSurplus, Math.min(tdee * maxSurplusFactor, maxSurplusCals) * timelineMultiplier);
     targetCalories = tdee + surplus;
   } else if (goal === "Recomp") {
     recommendedStrategy = "Recomp";
@@ -193,10 +200,13 @@ export function calculatePhysiqueCore(
     if (bodyFat > currentBfLimit) {
       recommendedStrategy = "Cut";
       const baseDeficit = 1 - deficitFactor;
-      targetCalories = tdee * (1 - baseDeficit * timelineMultiplier);
+      const finalDeficit = Math.max(0.10, baseDeficit * timelineMultiplier);
+      targetCalories = tdee * (1 - finalDeficit);
     } else {
       recommendedStrategy = "Lean Bulk";
-      const surplus = Math.min(tdee * maxSurplusFactor, maxSurplusCals) * timelineMultiplier;
+      const isAdvanced = trainingExperience === "2–4 Years" || trainingExperience === "4+ Years";
+      const minSurplus = isAdvanced ? 100 : 150;
+      const surplus = Math.max(minSurplus, Math.min(tdee * maxSurplusFactor, maxSurplusCals) * timelineMultiplier);
       targetCalories = tdee + surplus;
     }
   }
@@ -208,12 +218,12 @@ export function calculatePhysiqueCore(
   targetCalories = Math.round(targetCalories);
 
   // 6. Macro breakdowns
-  // Protein Logic: 1.8g to 2.2g per kg LBM, sensitive to training experience, strategy, gender, and timeline
-  let proteinPerKgLbm = 2.0; 
-  if (trainingExperience === "0–1 Years") proteinPerKgLbm = 1.8;
-  else if (trainingExperience === "1–2 Years") proteinPerKgLbm = 2.0;
-  else if (trainingExperience === "2–4 Years") proteinPerKgLbm = 2.2;
-  else if (trainingExperience === "4+ Years") proteinPerKgLbm = 2.4;
+  // Protein Logic: 2.2g to 2.6g per kg LBM, sensitive to training experience, strategy, gender, and timeline
+  let proteinPerKgLbm = 2.4; 
+  if (trainingExperience === "0–1 Years") proteinPerKgLbm = 2.2;
+  else if (trainingExperience === "1–2 Years") proteinPerKgLbm = 2.4;
+  else if (trainingExperience === "2–4 Years") proteinPerKgLbm = 2.5;
+  else if (trainingExperience === "4+ Years") proteinPerKgLbm = 2.6;
 
   if (recommendedStrategy === "Cut") proteinPerKgLbm += 0.2;
   else if (recommendedStrategy === "Lean Bulk") proteinPerKgLbm -= 0.2;
