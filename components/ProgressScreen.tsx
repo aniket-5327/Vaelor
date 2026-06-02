@@ -620,7 +620,7 @@ export function ProgressScreen({ answers, foodLogs, sleepLogs, weightLogs, onAdd
               <div className="flex justify-between items-center font-sans">
                 <span className="text-xs text-zinc-300 font-medium">Protein</span>
                 <span className="text-xs text-zinc-400">
-                  <span className="text-white font-medium">{consumedPro}g</span> / {targetPro}g
+                  <span className="text-white font-medium">{formatScore(consumedPro)}g</span> / {formatScore(targetPro)}g
                 </span>
               </div>
               <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden relative">
@@ -638,7 +638,7 @@ export function ProgressScreen({ answers, foodLogs, sleepLogs, weightLogs, onAdd
               <div className="flex justify-between items-center font-sans">
                 <span className="text-xs text-zinc-300 font-medium">Carbs</span>
                 <span className="text-xs text-zinc-400">
-                  <span className="text-white font-medium">{consumedCarbs}g</span> / {targetCarbs}g
+                  <span className="text-white font-medium">{formatScore(consumedCarbs)}g</span> / {formatScore(targetCarbs)}g
                 </span>
               </div>
               <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden relative">
@@ -656,7 +656,7 @@ export function ProgressScreen({ answers, foodLogs, sleepLogs, weightLogs, onAdd
               <div className="flex justify-between items-center font-sans">
                 <span className="text-xs text-zinc-300 font-medium">Fats</span>
                 <span className="text-xs text-zinc-400">
-                  <span className="text-white font-medium">{consumedFats}g</span> / {targetFats}g
+                  <span className="text-white font-medium">{formatScore(consumedFats)}g</span> / {formatScore(targetFats)}g
                 </span>
               </div>
               <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden relative">
@@ -765,7 +765,7 @@ export function ProgressScreen({ answers, foodLogs, sleepLogs, weightLogs, onAdd
                         </div>
                         <div className="flex items-center gap-4">
                            <div className="flex flex-col items-end gap-1">
-                             <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">P:{log.protein} / C:{log.carbs} / F:{log.fats}</span>
+                             <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">P:{formatScore(log.protein)} / C:{formatScore(log.carbs)} / F:{formatScore(log.fats)}</span>
                            </div>
                            <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-white transition-colors" />
                         </div>

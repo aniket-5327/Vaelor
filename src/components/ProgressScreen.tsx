@@ -1327,7 +1327,7 @@ export function ProgressScreen({
               <div className="flex justify-between items-center font-sans">
                 <span className="text-xs text-zinc-300 font-medium">Protein</span>
                 <span className="text-xs text-zinc-400">
-                  <span className="text-white font-medium">{consumedPro}g</span> / {targetPro}g
+                  <span className="text-white font-medium">{formatScore(consumedPro)}g</span> / {formatScore(targetPro)}g
                 </span>
               </div>
               <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden relative">
@@ -1345,7 +1345,7 @@ export function ProgressScreen({
               <div className="flex justify-between items-center font-sans">
                 <span className="text-xs text-zinc-300 font-medium">Carbs</span>
                 <span className="text-xs text-zinc-400">
-                  <span className="text-white font-medium">{consumedCarbs}g</span> / {targetCarbs}g
+                  <span className="text-white font-medium">{formatScore(consumedCarbs)}g</span> / {formatScore(targetCarbs)}g
                 </span>
               </div>
               <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden relative">
@@ -1363,7 +1363,7 @@ export function ProgressScreen({
               <div className="flex justify-between items-center font-sans">
                 <span className="text-xs text-zinc-300 font-medium">Fats</span>
                 <span className="text-xs text-zinc-400">
-                  <span className="text-white font-medium">{consumedFats}g</span> / {targetFats}g
+                  <span className="text-white font-medium">{formatScore(consumedFats)}g</span> / {formatScore(targetFats)}g
                 </span>
               </div>
               <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden relative">
@@ -1472,7 +1472,7 @@ export function ProgressScreen({
                         </div>
                         <div className="flex items-center gap-4">
                            <div className="flex flex-col items-end gap-1">
-                             <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">P:{log.protein} / C:{log.carbs} / F:{log.fats}</span>
+                             <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">P:{formatScore(log.protein)} / C:{formatScore(log.carbs)} / F:{formatScore(log.fats)}</span>
                            </div>
                            <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-white transition-colors" />
                         </div>
@@ -1934,10 +1934,10 @@ export function ProgressScreen({
                             </div>
                             <div className="grid grid-cols-4 gap-2">
                               {[
-                                { label: "Calories", value: `${niPreview.calories}`, unit: "kcal", color: "text-white" },
-                                { label: "Protein", value: `${niPreview.protein}`, unit: "g", color: "text-emerald-400" },
-                                { label: "Carbs", value: `${niPreview.carbs}`, unit: "g", color: "text-sky-400" },
-                                { label: "Fat", value: `${niPreview.fat}`, unit: "g", color: "text-indigo-400" },
+                                { label: "Calories", value: `${Math.round(niPreview.calories)}`, unit: "kcal", color: "text-white" },
+                                { label: "Protein", value: `${formatScore(niPreview.protein)}`, unit: "g", color: "text-emerald-400" },
+                                { label: "Carbs", value: `${formatScore(niPreview.carbs)}`, unit: "g", color: "text-sky-400" },
+                                { label: "Fat", value: `${formatScore(niPreview.fat)}`, unit: "g", color: "text-indigo-400" },
                               ].map((m) => (
                                 <div key={m.label} className="flex flex-col items-center gap-0.5 bg-black/30 rounded-xl py-2.5 px-1">
                                   <span className={`text-base font-light leading-none ${m.color}`}>{m.value}</span>

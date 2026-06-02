@@ -174,18 +174,6 @@ export function ProfileDrawer({
                   </div>
                   
                   <div className="p-6 flex flex-col gap-4 flex-grow overflow-y-auto">
-                    {/* Subscription Tier Card (VAELOR PLUS) */}
-                    <div className="p-5 rounded-xl border border-white/20 bg-gradient-to-br from-zinc-900 to-black shadow-[0_0_15px_rgba(255,255,255,0.06)] relative overflow-hidden group">
-                      <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/[0.03] rounded-full blur-2xl group-hover:bg-amber-500/[0.05] transition-colors duration-500" />
-                      <span className="block text-[10px] text-white uppercase tracking-widest mb-1.5 font-mono font-bold">Subscription</span>
-                      <span className="text-base font-extrabold tracking-widest font-mono text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 drop-shadow-[0_0_10px_rgba(245,158,11,0.6)] uppercase animate-pulse">
-                        VAELOR PLUS
-                      </span>
-                      <p className="text-[9px] text-zinc-500 mt-1.5 font-light leading-relaxed">
-                        Premium biometric analytics & clinical-grade intelligence active.
-                      </p>
-                    </div>
-
                     {user ? (
                       // Dynamic Logged-in Cloud Account state
                       <div className="space-y-4">
@@ -274,13 +262,29 @@ export function ProfileDrawer({
                     )}
 
                     {/* Critical Action: Erase All Data */}
-                    <div className="pt-4 border-t border-white/5 mt-auto">
+                    <div className="pt-4 border-t border-white/5">
                       <button 
                         onClick={() => setShowEraseConfirm(true)}
                         className="w-full flex items-center justify-center gap-2 p-3.5 rounded-xl border border-red-500/20 hover:border-red-500/30 bg-red-500/[0.02] hover:bg-red-500/[0.05] text-red-400 transition-colors text-[10px] uppercase tracking-wider font-mono font-bold"
                       >
                         Erase All Data
                       </button>
+                    </div>
+
+                    {/* Subscription Tier Card (VAELOR PLUS) */}
+                    <div className="p-4 rounded-xl border border-amber-500/10 hover:border-amber-500/20 bg-[#0a0a0c] shadow-[0_0_10px_rgba(245,158,11,0.02)] transition-all duration-300 relative overflow-hidden group mt-auto">
+                      <div className="absolute top-0 right-0 w-16 h-16 bg-amber-500/[0.01] rounded-full blur-xl pointer-events-none" />
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium tracking-wide text-white uppercase font-mono">
+                          VAELOR <span className="text-amber-500/95 font-semibold">PLUS</span>
+                        </span>
+                        <span className="text-[8px] font-mono tracking-widest text-amber-500/90 uppercase border border-amber-500/30 px-1.5 py-0.5 rounded bg-amber-500/[0.02]">
+                          Active
+                        </span>
+                      </div>
+                      <p className="text-[9px] text-zinc-500 mt-2 font-light leading-relaxed">
+                        Premium biometric analytics & clinical-grade intelligence active.
+                      </p>
                     </div>
                   </div>
                 </div>

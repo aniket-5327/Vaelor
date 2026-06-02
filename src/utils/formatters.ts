@@ -6,7 +6,8 @@
 export function formatPercentage(val: number | string): string {
   const num = typeof val === 'string' ? parseFloat(val) : val;
   if (isNaN(num)) return '0%';
-  return `${Math.round(num)}%`;
+  const rounded = Math.round(num * 10) / 10;
+  return `${rounded}%`;
 }
 
 export function formatCalories(val: number | string): string {
