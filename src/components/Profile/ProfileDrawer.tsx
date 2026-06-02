@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { User, Activity, Edit3, Settings, Shield, LogOut, ArrowLeft, Brain } from "lucide-react";
+import { User, Edit3, Settings, Shield, LogOut, ArrowLeft, Brain } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../../types";
 import { EditProfileMenu } from "./EditProfileMenu";
@@ -19,6 +19,7 @@ interface ProfileDrawerProps {
   onUpdateAnswers: (updates: Partial<OnboardingAnswers>) => void;
   onLogout: () => void;
   onDeleteLocalData: () => void;
+  onEraseAllData?: () => Promise<void>;
   activeSection: string | null;
   onSectionChange: (section: string | null) => void;
   onGoogleSignIn?: () => Promise<void>;
@@ -36,21 +37,18 @@ export function ProfileDrawer({
   onUpdateAnswers, 
   onLogout, 
   onDeleteLocalData,
+  onEraseAllData,
   activeSection,
   onSectionChange,
   onGoogleSignIn,
   biomechanics
 }: ProfileDrawerProps) {
   
-  // Local state for inline data and privacy deletes confirmation
-  const [confirmingAction, setConfirmingAction] = useState<'clear_data' | 'delete_profile' | null>(null);
+  // Local state for erase confirmation modal
+  const [showEraseConfirm, setShowEraseConfirm] = useState(false);
 
   const handleBack = () => {
-    if (confirmingAction) {
-      setConfirmingAction(null);
-    } else {
-      onSectionChange(null); // return to main Profile
-    }
+    onSectionChange(null); // return to main Profile
   };
 
   const handleClose = () => {
@@ -98,11 +96,11 @@ export function ProfileDrawer({
                    </div>
                 </div>
                 <button onClick={handleClose} className="p-2 -mr-2 text-zinc-500 hover:text-white transition-colors">
-                  <span className="sr-only">Close Profile</span>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
+                   <span className="sr-only">Close Profile</span>
+                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                     <line x1="18" y1="6" x2="6" y2="18" />
+                     <line x1="6" y1="6" x2="18" y2="18" />
+                   </svg>
                 </button>
              </div>
              
@@ -126,10 +124,6 @@ export function ProfileDrawer({
                   <button onClick={() => onSectionChange("account")} className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-white/[0.03] transition-colors group">
                     <User className="w-4 h-4 text-zinc-400 group-hover:text-zinc-100" />
                     <span className="text-xs text-zinc-300 group-hover:text-white flex-1 text-left select-none">Account Management</span>
-                  </button>
-                  <button onClick={() => onSectionChange("data")} className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-white/[0.03] transition-colors group">
-                    <Activity className="w-4 h-4 text-zinc-400 group-hover:text-zinc-100" />
-                    <span className="text-xs text-zinc-300 group-hover:text-white flex-1 text-left select-none">Data & Privacy</span>
                   </button>
                   <button onClick={() => onSectionChange("settings")} className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-white/[0.03] transition-colors group">
                     <Settings className="w-4 h-4 text-zinc-400 group-hover:text-zinc-100" />
@@ -180,6 +174,18 @@ export function ProfileDrawer({
                   </div>
                   
                   <div className="p-6 flex flex-col gap-4 flex-grow overflow-y-auto">
+                    {/* Subscription Tier Card (VAELOR PLUS) */}
+                    <div className="p-5 rounded-xl border border-white/20 bg-gradient-to-br from-zinc-900 to-black shadow-[0_0_15px_rgba(255,255,255,0.06)] relative overflow-hidden group">
+                      <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/[0.03] rounded-full blur-2xl group-hover:bg-amber-500/[0.05] transition-colors duration-500" />
+                      <span className="block text-[10px] text-white uppercase tracking-widest mb-1.5 font-mono font-bold">Subscription</span>
+                      <span className="text-base font-extrabold tracking-widest font-mono text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 drop-shadow-[0_0_10px_rgba(245,158,11,0.6)] uppercase animate-pulse">
+                        VAELOR PLUS
+                      </span>
+                      <p className="text-[9px] text-zinc-500 mt-1.5 font-light leading-relaxed">
+                        Premium biometric analytics & clinical-grade intelligence active.
+                      </p>
+                    </div>
+
                     {user ? (
                       // Dynamic Logged-in Cloud Account state
                       <div className="space-y-4">
@@ -209,13 +215,6 @@ export function ProfileDrawer({
                               className="w-10 h-10 rounded-full border border-white/10 mt-1"
                             />
                           )}
-                        </div>
-
-                        <div className="p-4 rounded-xl border border-white/5 bg-white/[0.01]">
-                          <span className="block text-[8px] text-zinc-500 uppercase tracking-widest mb-1 font-mono font-semibold">Subscription Tier</span>
-                          <span className="text-xs text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-indigo-400 font-semibold tracking-wider font-mono">
-                            PRO CLINICAL ACCESS
-                          </span>
                         </div>
                       </div>
                     ) : (
@@ -273,111 +272,15 @@ export function ProfileDrawer({
                         )}
                       </div>
                     )}
-                  </div>
-                </div>
-             )}
 
-             {activeSection === "data" && (
-                <div className="flex flex-col h-full bg-[#070708] font-sans">
-                  <div className="p-4 border-b border-white/5 flex items-center justify-between">
-                    <button onClick={handleBack} className="text-zinc-500 hover:text-white text-[10px] uppercase tracking-widest flex items-center gap-1">
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                      Back
-                    </button>
-                    <span className="text-[9px] uppercase tracking-widest text-[#FFF]/80 font-mono">Data & Privacy</span>
-                  </div>
-                  
-                  <div className="p-6 flex flex-col gap-4 flex-grow justify-between">
-                    <div className="space-y-4">
-                      {/* Export My Data */}
+                    {/* Critical Action: Erase All Data */}
+                    <div className="pt-4 border-t border-white/5 mt-auto">
                       <button 
-                        onClick={() => {
-                          const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({
-                            profile: answers,
-                            clinicalTimestamp: new Date().toISOString()
-                          }, null, 2));
-                          const downloadAnchor = document.createElement('a');
-                          downloadAnchor.setAttribute("href", dataStr);
-                          downloadAnchor.setAttribute("download", `vaelor_physique_backup_${answers.firstName || 'profile'}.json`);
-                          document.body.appendChild(downloadAnchor);
-                          downloadAnchor.click();
-                          downloadAnchor.remove();
-                        }}
-                        className="w-full text-left p-4 rounded-xl border border-white/5 hover:bg-white/[0.02] transition-colors group select-none cursor-pointer"
+                        onClick={() => setShowEraseConfirm(true)}
+                        className="w-full flex items-center justify-center gap-2 p-3.5 rounded-xl border border-red-500/20 hover:border-red-500/30 bg-red-500/[0.02] hover:bg-red-500/[0.05] text-red-400 transition-colors text-[10px] uppercase tracking-wider font-mono font-bold"
                       >
-                         <span className="block text-xs text-white group-hover:text-emerald-400 transition-colors">Export My Data</span>
-                         <span className="block text-[10px] text-zinc-500 mt-1">Export your baseline physiological answers as a local JSON profile.</span>
+                        Erase All Data
                       </button>
-
-                      {/* Clear Local Data is now interactive with confirmation */}
-                      {confirmingAction === 'clear_data' ? (
-                        <div className="p-4 rounded-xl border border-red-500/30 bg-red-500/[0.02] space-y-3">
-                          <span className="block text-[9px] uppercase font-mono tracking-wider text-red-500">Confirm local data reset?</span>
-                          <p className="text-[10px] text-zinc-400 leading-relaxed">
-                            This will clear calorie logs, weight logs, and active session, resetting the physique intelligence workspace.
-                          </p>
-                          <div className="flex gap-2 pt-1">
-                            <button 
-                              onClick={() => setConfirmingAction(null)} 
-                              className="flex-1 p-2 rounded-lg border border-white/10 text-white hover:bg-white/5 text-[9px] uppercase tracking-wider font-mono font-bold"
-                            >
-                              Cancel
-                            </button>
-                            <button 
-                              onClick={() => {
-                                onDeleteLocalData();
-                                window.location.reload();
-                              }}
-                              className="flex-1 p-2 rounded-lg bg-red-500 text-black hover:bg-red-400 text-[9px] uppercase tracking-wider font-mono font-bold"
-                            >
-                              Reset
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <button 
-                          onClick={() => setConfirmingAction('clear_data')}
-                          className="w-full text-left p-4 rounded-xl border border-red-500/20 hover:bg-red-500/[0.03] transition-colors"
-                        >
-                           <span className="block text-xs text-red-400">Clear Local Data</span>
-                           <span className="block text-[10px] text-zinc-600 mt-1">Reset tracking parameters while preserving registration status.</span>
-                        </button>
-                      )}
-
-                      {/* Delete Profile and logs */}
-                      {confirmingAction === 'delete_profile' ? (
-                        <div className="p-4 rounded-xl border border-red-500/40 bg-red-500/5 space-y-3">
-                          <span className="block text-[9px] uppercase font-mono tracking-wider text-red-500">Permanently Delete Baseline?</span>
-                          <p className="text-[10px] text-zinc-400 leading-relaxed">
-                            This clears everything from secure client storage. There is no backup.
-                          </p>
-                          <div className="flex gap-2 pt-1">
-                            <button 
-                              onClick={() => setConfirmingAction(null)} 
-                              className="flex-1 p-2 rounded-lg border border-white/10 text-white hover:bg-white/5 text-[9px] uppercase tracking-wider font-mono font-bold"
-                            >
-                              Cancel
-                            </button>
-                            <button 
-                              onClick={() => {
-                                onDeleteLocalData();
-                                window.location.reload();
-                              }}
-                              className="flex-1 p-2 rounded-lg bg-red-500 text-black hover:bg-red-400 text-[9px] uppercase tracking-wider font-mono font-bold"
-                            >
-                              Delete All
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <button 
-                          onClick={() => setConfirmingAction('delete_profile')}
-                          className="w-full text-left p-4 rounded-xl border border-red-500/20 hover:bg-red-500/[0.04] transition-colors active:scale-[0.99]"
-                        >
-                           <span className="block text-xs text-red-500 font-medium">Delete Profile Data</span>
-                           <span className="block text-[10px] text-red-500/50 mt-1">Permanently erase all VAELOR history and analytics.</span>
-                        </button>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -517,6 +420,58 @@ export function ProfileDrawer({
              )}
 
           </motion.div>
+
+          {/* Erase All Data Confirmation Modal */}
+          <AnimatePresence>
+            {showEraseConfirm && (
+              <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-[1100] flex items-center justify-center p-4">
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  transition={{ duration: 0.2 }}
+                  className="w-full max-w-xs bg-zinc-950 border border-red-500/30 rounded-2xl p-6 shadow-2xl shadow-black/80 space-y-4"
+                >
+                  <div className="space-y-3">
+                    <h3 className="text-white text-sm font-semibold tracking-tight text-center">
+                      Erase All Data?
+                    </h3>
+                    <div className="text-[10px] text-zinc-400 leading-relaxed space-y-2">
+                      <p>
+                        This will permanently remove all tracking history, profile calibration, food logs, recovery metrics, and onboarding data.
+                      </p>
+                      <p>
+                        Your account will remain active.
+                      </p>
+                      <p className="font-semibold text-zinc-300">
+                        This action cannot be undone.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-3 pt-2">
+                    <button
+                      onClick={() => setShowEraseConfirm(false)}
+                      className="flex-1 py-2.5 rounded-xl border border-white/10 text-white hover:bg-white/5 transition-colors text-[10px] uppercase tracking-wider font-mono font-semibold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={async () => {
+                        setShowEraseConfirm(false);
+                        onClose(); // close drawer
+                        if (onEraseAllData) {
+                          await onEraseAllData();
+                        }
+                      }}
+                      className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white transition-colors text-[10px] uppercase tracking-wider font-mono font-bold shadow-[0_0_12px_rgba(220,38,38,0.3)]"
+                    >
+                      Erase Everything
+                    </button>
+                  </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>
         </>
       )}
     </AnimatePresence>

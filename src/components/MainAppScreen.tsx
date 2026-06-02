@@ -29,6 +29,7 @@ interface MainAppScreenProps {
   onDeleteWeightLog: (id: string) => void;
   onDeleteSleepLog: (id: string) => void;
   onDeleteLocalData: () => void;
+  onEraseAllData?: () => Promise<void>;
   onGoogleSignIn?: () => Promise<void>;
 }
 
@@ -48,6 +49,7 @@ export function MainAppScreen({
   onDeleteWeightLog,
   onDeleteSleepLog,
   onDeleteLocalData,
+  onEraseAllData,
   onGoogleSignIn
 }: MainAppScreenProps) {
   const location = useLocation();
@@ -90,11 +92,9 @@ export function MainAppScreen({
     'profile/settings', 
     'profile/account', 
     'profile/about', 
-    'profile/data',
     'settings', 
     'account', 
-    'about', 
-    'data'
+    'about'
   ];
   const isProfileOpen = profilePaths.includes(cleanPath);
   
@@ -243,6 +243,7 @@ export function MainAppScreen({
         onUpdateAnswers={onUpdateAnswers} 
         onLogout={onReset} 
         onDeleteLocalData={onDeleteLocalData}
+        onEraseAllData={onEraseAllData}
         activeSection={activeSection}
         onSectionChange={handleSectionChange}
         onGoogleSignIn={onGoogleSignIn}

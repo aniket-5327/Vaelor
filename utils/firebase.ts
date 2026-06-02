@@ -445,6 +445,35 @@ export async function deleteUserRecoveryMetric(userId: string, logId: string): P
   }
 }
 
+export async function eraseUserCloudData(userId: string): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+
+  const path = `users/${userId}/erase`;
+  try {
+    const userRef = doc(db, "users", userId);
+    await setDoc(userRef, {
+      uid: userId,
+      email: auth.currentUser?.email || "",
+      profileCompleted: false,
+      onboardingAnswers: null,
+      onboardingAnalysis: null
+    }, { merge: true });
+
+    const collectionsToPurge = ["foodLogs", "sleepLogs", "weightLogs", "recoveryMetrics"];
+    for (const colName of collectionsToPurge) {
+      const q = query(collection(db, colName), where("userId", "==", userId));
+      const snap = await getDocs(q);
+      for (const d of snap.docs) {
+        await deleteDoc(doc(db, colName, d.id));
+      }
+    }
+    console.log(`[Vaelor Cloud Purge] Successfully erased all Firestore data for user ${userId}`);
+  } catch (err) {
+    console.error("Failed to erase user cloud data:", err);
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
 // Google Authentication Actions
 export async function loginWithGoogle(): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
