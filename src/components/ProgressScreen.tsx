@@ -307,7 +307,7 @@ const NI_DATABASE: NIFood[] = [
   { name: "Pizza (veg, 1 slice)",        cal: 230, pro: 9,    carb: 30,   fat: 8,   category: "FastFood", gramsPerPiece: 100, gramsPerServing: 100 },
   { name: "Hot Dog",                     cal: 290, pro: 11,   carb: 23,   fat: 16,  category: "FastFood", gramsPerPiece: 100, gramsPerServing: 100 },
   { name: "Fried Chicken (KFC style)",   cal: 320, pro: 26,   carb: 11,   fat: 19,  category: "FastFood", gramsPerPiece: 100, gramsPerServing: 100 },
-  { name: "Chicken Shawarma",           cal: 140, pro: 10.0, carb: 11.0, fat: 6.0, category: "FastFood", gramsPerPiece: 200, gramsPerServing: 200 },
+  { name: "Chicken Shawarma",           cal: 230, pro: 14.0, carb: 18.0, fat: 11.0, category: "FastFood", gramsPerPiece: 200, gramsPerServing: 200 },
   { name: "Paneer Roll / Frankie",      cal: 194, pro: 6.7, carb: 25.0, fat: 7.2, category: "FastFood", gramsPerPiece: 180, gramsPerServing: 180 },
   { name: "Chicken Roll / Frankie",     cal: 200, pro: 9.5, carb: 22.1, fat: 7.9, category: "FastFood", gramsPerPiece: 190, gramsPerServing: 190 },
   { name: "Doner Kebab",                 cal: 200, pro: 16,   carb: 16,   fat: 8,   category: "FastFood", gramsPerServing: 200 },
@@ -427,6 +427,21 @@ const NISearchBox = React.memo(({
     }
   }, [niSelected]);
 
+  // Click outside handling for dropdown
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent | TouchEvent) {
+      if (niSearchRef.current && !niSearchRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("touchstart", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
+  }, [niSearchRef]);
+
   // Notify parent of active search state to hide/show manual entry
   const active = focused || dropdownOpen || !!(query && !niSelected);
   useEffect(() => {
@@ -435,8 +450,60 @@ const NISearchBox = React.memo(({
 
   const results = React.useMemo(() => {
     if (!query.trim() || query.length < 2) return [];
-    const q = query.toLowerCase();
-    return NI_DATABASE.filter(f => f.name.toLowerCase().includes(q)).slice(0, 8);
+    const q = query.toLowerCase().trim();
+    const qSingular = q.endsWith("s") && q.length > 3 ? q.slice(0, -1) : q;
+
+    const matched = NI_DATABASE.filter(f => {
+      const nameLower = f.name.toLowerCase();
+      return nameLower.includes(q) || nameLower.includes(qSingular);
+    });
+
+    const scored = matched.map(f => {
+      const nameLower = f.name.toLowerCase();
+      const cleanName = nameLower.replace(/\s*\(.*?\)/g, "").trim();
+      const cleanNameSingular = cleanName.endsWith("s") && cleanName.length > 3 ? cleanName.slice(0, -1) : cleanName;
+
+      let score = 0;
+
+      if (cleanName === q || cleanName === qSingular || cleanNameSingular === q || cleanNameSingular === qSingular) {
+        score += 100;
+      } else if (cleanName.startsWith(q) || cleanName.startsWith(qSingular)) {
+        score += 50;
+      } else if (
+        new RegExp(`\\b${q}\\b`).test(nameLower) ||
+        new RegExp(`\\b${qSingular}\\b`).test(nameLower)
+      ) {
+        score += 30;
+      } else if (
+        new RegExp(`\\b${q}`).test(nameLower) ||
+        new RegExp(`\\b${qSingular}`).test(nameLower)
+      ) {
+        score += 20;
+      } else {
+        score += 10;
+      }
+
+      if ((q === "egg" || q === "eggs" || qSingular === "egg") && nameLower.includes("eggplant")) {
+        score -= 40;
+      }
+
+      if (["Protein", "Carbs", "Dairy"].includes(f.category)) {
+        score += 5;
+      }
+
+      score -= nameLower.length * 0.01;
+
+      return { food: f, score };
+    });
+
+    scored.sort((a, b) => {
+      if (b.score !== a.score) {
+        return b.score - a.score;
+      }
+      return a.food.name.localeCompare(b.food.name);
+    });
+
+    return scored.map(s => s.food).slice(0, 8);
   }, [query]);
 
   return (
@@ -456,11 +523,13 @@ const NISearchBox = React.memo(({
             setDropdownOpen(true);
             setFocused(true);
           }}
-          onBlur={(e) => {
+          onBlur={() => {
             setFocused(false);
-            if (e.relatedTarget && niSearchRef.current && !niSearchRef.current.contains(e.relatedTarget as Node)) {
-              setDropdownOpen(false);
-            }
+            setTimeout(() => {
+              if (niSearchRef.current && !niSearchRef.current.contains(document.activeElement)) {
+                setDropdownOpen(false);
+              }
+            }, 150);
           }}
           className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-3 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans placeholder:text-zinc-600"
         />
@@ -572,6 +641,23 @@ export function ProgressScreen({
   const niSearchRef = useReactRef<HTMLDivElement>(null);
   const [niSearchActive, setNiSearchActive] = useState(false);
   const [niSuccessVisible, setNiSuccessVisible] = useState(false);
+
+  // Automatically reset quantity when unit changes
+  useEffect(() => {
+    if (niUnit === "g") {
+      setNiQty(100);
+    } else if (niUnit === "piece" || niUnit === "serving") {
+      setNiQty(1);
+    }
+  }, [niUnit]);
+
+  // Reset unit and quantity when selected food changes
+  useEffect(() => {
+    if (niSelected) {
+      setNiUnit("g");
+      setNiQty(100);
+    }
+  }, [niSelected]);
 
   const niPreview = React.useMemo(() => {
     if (!niSelected) return null;
@@ -1733,13 +1819,24 @@ export function ProgressScreen({
                             <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Quantity</label>
                             <input
                               type="number"
-                              min="1"
-                              max="9999"
+                              step="any"
                               value={niQty}
+                              placeholder={
+                                niUnit === "g"
+                                  ? "Enter grams"
+                                  : niUnit === "piece"
+                                  ? "Enter pieces"
+                                  : "Enter servings"
+                              }
                               onChange={(e) => setNiQty(e.target.value)}
+                              onFocus={(e) => e.target.select()}
                               onBlur={(e) => {
                                 const val = parseFloat(e.target.value);
-                                setNiQty(!val || isNaN(val) || val <= 0 ? 1 : val);
+                                if (isNaN(val) || val < 0) {
+                                  setNiQty(niUnit === "g" ? 100 : 1);
+                                } else {
+                                  setNiQty(val);
+                                }
                               }}
                               className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans"
                             />
@@ -1747,7 +1844,7 @@ export function ProgressScreen({
                           <div className="flex flex-col gap-1">
                             <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Unit</label>
                             <div className="flex gap-1">
-                              {(["g", "kg", "serving", "piece"] as const).map((u) => (
+                              {(["g", "serving", "piece"] as const).map((u) => (
                                 <button
                                   key={u}
                                   onClick={() => setNiUnit(u)}

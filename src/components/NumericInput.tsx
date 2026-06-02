@@ -33,11 +33,19 @@ export function NumericInput({ value, onChange, allowDecimals = false, className
     }
   };
 
+  const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    e.target.select();
+    if (props.onFocus) {
+      props.onFocus(e);
+    }
+  };
+
   return (
     <input
       type="number"
       value={internalValue}
       onChange={handleChange}
+      onFocus={handleFocus}
       className={className}
       {...props}
     />
