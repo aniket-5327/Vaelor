@@ -169,13 +169,10 @@ export default function WelcomeScreen({
           <div className="flex flex-col items-center">
             <motion.div
               animate={{
-                filter: [
-                  "drop-shadow(0 0 1px rgba(245,158,11,0.2))",
-                  "drop-shadow(0 0 6px rgba(245,158,11,0.7))",
-                  "drop-shadow(0 0 1px rgba(245,158,11,0.2))"
-                ]
+                opacity: [0.6, 1, 0.6]
               }}
               transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+              style={{ filter: "drop-shadow(0 0 4px rgba(245,158,11,0.5))" }}
             >
               <Heart className="w-3.5 h-3.5 text-amber-500 mb-2" />
             </motion.div>
@@ -197,13 +194,10 @@ export default function WelcomeScreen({
           <div className="flex flex-col items-center border-l border-r border-white/5 px-2">
             <motion.div
               animate={{
-                filter: [
-                  "drop-shadow(0 0 1px rgba(6,182,212,0.2))",
-                  "drop-shadow(0 0 6px rgba(6,182,212,0.7))",
-                  "drop-shadow(0 0 1px rgba(6,182,212,0.2))"
-                ]
+                opacity: [0.6, 1, 0.6]
               }}
               transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
+              style={{ filter: "drop-shadow(0 0 4px rgba(6,182,212,0.5))" }}
             >
               <Brain className="w-3.5 h-3.5 text-cyan-400 mb-2" />
             </motion.div>
@@ -225,13 +219,10 @@ export default function WelcomeScreen({
           <div className="flex flex-col items-center">
             <motion.div
               animate={{
-                filter: [
-                  "drop-shadow(0 0 1px rgba(16,185,129,0.2))",
-                  "drop-shadow(0 0 6px rgba(16,185,129,0.7))",
-                  "drop-shadow(0 0 1px rgba(16,185,129,0.2))"
-                ]
+                opacity: [0.6, 1, 0.6]
               }}
               transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+              style={{ filter: "drop-shadow(0 0 4px rgba(16,185,129,0.5))" }}
             >
               <Shield className="w-3.5 h-3.5 text-emerald-400 mb-2" />
             </motion.div>
@@ -335,17 +326,14 @@ export default function WelcomeScreen({
             {/* Minimalist Flag Stripe with luxury dynamic breathing glow */}
             <motion.div 
               animate={{ 
-                filter: [
-                  "drop-shadow(0 0 2px rgba(255,255,255,0.2))",
-                  "drop-shadow(0 0 8px rgba(255,255,255,0.75))",
-                  "drop-shadow(0 0 2px rgba(255,255,255,0.2))"
-                ]
+                opacity: [0.6, 1, 0.6]
               }}
               transition={{
                 duration: 2.5,
                 repeat: Infinity,
                 ease: "easeInOut"
               }}
+              style={{ filter: "drop-shadow(0 0 6px rgba(255,255,255,0.5))" }}
               className="mt-3 flex w-14 h-[2px] rounded-full overflow-hidden"
             >
               <div className="flex-1 bg-[#FF9933] shadow-[0_0_6px_#FF9933]"></div>

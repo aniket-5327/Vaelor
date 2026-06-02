@@ -218,15 +218,15 @@ export function calculatePhysiqueCore(
   targetCalories = Math.round(targetCalories);
 
   // 6. Macro breakdowns
-  // Protein Logic: 2.2g to 2.6g per kg LBM, sensitive to training experience, strategy, gender, and timeline
-  let proteinPerKgLbm = 2.4; 
-  if (trainingExperience === "0–1 Years") proteinPerKgLbm = 2.2;
-  else if (trainingExperience === "1–2 Years") proteinPerKgLbm = 2.4;
-  else if (trainingExperience === "2–4 Years") proteinPerKgLbm = 2.5;
-  else if (trainingExperience === "4+ Years") proteinPerKgLbm = 2.6;
+  // Protein Logic: 1.8g to 2.2g per kg LBM, sensitive to training experience, strategy, gender, and timeline
+  let proteinPerKgLbm = 2.0; 
+  if (trainingExperience === "0–1 Years") proteinPerKgLbm = 1.8;
+  else if (trainingExperience === "1–2 Years") proteinPerKgLbm = 2.0;
+  else if (trainingExperience === "2–4 Years") proteinPerKgLbm = 2.1;
+  else if (trainingExperience === "4+ Years") proteinPerKgLbm = 2.2;
 
   if (recommendedStrategy === "Cut") proteinPerKgLbm += 0.2;
-  else if (recommendedStrategy === "Lean Bulk") proteinPerKgLbm -= 0.2;
+  else if (recommendedStrategy === "Lean Bulk") proteinPerKgLbm -= 0.1;
 
   if (gender === "female") {
     proteinPerKgLbm -= 0.1;
