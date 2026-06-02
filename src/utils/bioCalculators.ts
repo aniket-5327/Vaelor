@@ -125,6 +125,7 @@ export function calculatePhysiqueCore(
   else if (trainingExperience === "4+ Years") deficitFactor = 0.90;
 
   // Scale deficit based on body fat (higher BF -> larger deficit capacity)
+  const avgBf = gender === 'female' ? 22 : 15;
   const bodyFatDeficitBonus = Math.max(0, (bodyFat - avgBf) * 0.002);
   deficitFactor = Math.max(0.75, deficitFactor - bodyFatDeficitBonus);
 
