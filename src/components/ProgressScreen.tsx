@@ -61,7 +61,6 @@ const NI_DATABASE: NIFood[] = [
   { name: "Milk (2%)",                   cal: 50,  pro: 3.3,  carb: 4.8,  fat: 2,   category: "Dairy",   gramsPerServing: 240 },
   { name: "Cheddar Cheese",              cal: 403, pro: 25,   carb: 1.3,  fat: 33,  category: "Dairy",   gramsPerPiece: 28,  gramsPerServing: 28 },
   { name: "Mozzarella",                  cal: 280, pro: 28,   carb: 2.2,  fat: 17,  category: "Dairy",   gramsPerServing: 85 },
-  { name: "Amul Butter",                 cal: 720, pro: 0.5,  carb: 0.4,  fat: 80,  category: "Dairy",   gramsPerPiece: 14,  gramsPerServing: 14 },
   { name: "Butter",                      cal: 717, pro: 0.9,  carb: 0.1,  fat: 81,  category: "Dairy",   gramsPerPiece: 14,  gramsPerServing: 14 },
   // AUDIT NOTE — Ghee: 900 kcal/100g (pure fat) ✓
   { name: "Ghee",                        cal: 900, pro: 0,    carb: 0,    fat: 100, category: "Dairy",   gramsPerPiece: 14,  gramsPerServing: 14 },
@@ -196,11 +195,11 @@ const NI_DATABASE: NIFood[] = [
   { name: "Kulfi (plain)",               cal: 175, pro: 5,    carb: 23,   fat: 7,   category: "Indian",  gramsPerPiece: 60,  gramsPerServing: 60 },
   // ─── Noodles & Instant (audited) ─────────────────────────────────────────────
   // AUDIT NOTE — Maggi (70g dry pack): ~299 kcal actual → 427 kcal/100g
-  { name: "Maggi Noodles (1 pack, dry)", cal: 427, pro: 8.2,  carb: 61.2, fat: 15.7, category: "Instant", gramsPerPiece: 70,  gramsPerServing: 70 },
+  { name: "Maggi Noodles (dry package)", cal: 427, pro: 8.2,  carb: 61.2, fat: 15.7, category: "Instant", gramsPerPiece: 70,  gramsPerServing: 70 },
   { name: "Maggi Noodles (cooked)",      cal: 102, pro: 1.95, carb: 14.5, fat: 3.73, category: "Instant", gramsPerServing: 295 },
   { name: "Pasta (cooked)",              cal: 131, pro: 5,    carb: 25,   fat: 1.1, category: "Carbs",   gramsPerServing: 180 },
   { name: "Instant Ramen (cooked)",      cal: 188, pro: 5,    carb: 27,   fat: 7,   category: "Instant", gramsPerServing: 250 },
-  { name: "Cup Noodles (1 cup)",         cal: 380, pro: 7,    carb: 52,   fat: 17,  category: "Instant", gramsPerPiece: 75,  gramsPerServing: 75 },
+  { name: "Cup Noodles (dry package)",   cal: 380, pro: 7,    carb: 52,   fat: 17,  category: "Instant", gramsPerPiece: 75,  gramsPerServing: 75 },
   // ─── Carbohydrates (audited) ─────────────────────────────────────────────────────
   // AUDIT NOTE — Oats: 379 kcal, 13g pro dry ✓
   { name: "Oats (dry)",                  cal: 379, pro: 13,   carb: 68,   fat: 6.5, category: "Carbs",   gramsPerServing: 40 },
@@ -332,7 +331,6 @@ const NI_DATABASE: NIFood[] = [
   { name: "Granola Bar",                 cal: 390, pro: 7,    carb: 65,   fat: 12,  category: "Snacks",  gramsPerPiece: 47,  gramsPerServing: 47 },
   // ─── Beverages ─────────────────────────────────────────────────────────────
   { name: "Coconut Water",               cal: 19,  pro: 0.7,  carb: 3.7,  fat: 0.2, category: "Drinks",  gramsPerServing: 240 },
-  { name: "Whole Milk (200ml)",          cal: 61, pro: 3.2, carb: 4.8, fat: 3.3, category: "Drinks",  gramsPerServing: 200 },
   { name: "Orange Juice (fresh)",        cal: 45,  pro: 0.7,  carb: 10,   fat: 0.2, category: "Drinks",  gramsPerServing: 240 },
   { name: "Apple Juice",                 cal: 46,  pro: 0.1,  carb: 11,   fat: 0.1, category: "Drinks",  gramsPerServing: 240 },
   { name: "Tea with Milk (no sugar)",    cal: 22,  pro: 0.9,  carb: 2.9,  fat: 0.8, category: "Drinks",  gramsPerServing: 240 },
@@ -413,7 +411,6 @@ const NI_DATABASE: NIFood[] = [
   { name: "Peanut Butter Sandwich",          cal: 333, pro: 13.5, carb: 36.0, fat: 15.0, category: "Snacks",     gramsPerPiece: 66,  gramsPerServing: 66 },
   { name: "Avocado Toast",                   cal: 188, pro: 4.0,  carb: 16.0, fat: 12.0, category: "Snacks",     gramsPerPiece: 75,  gramsPerServing: 75 },
   { name: "Makhana (plain)",                 cal: 348, pro: 9.7,  carb: 77.0, fat: 0.1,  category: "Snacks",     gramsPerServing: 25 },
-  { name: "Makhana (roasted)",               cal: 348, pro: 9.7,  carb: 77.0, fat: 0.1,  category: "Snacks",     gramsPerServing: 25 },
   { name: "Fox Nuts Masala",                 cal: 419, pro: 8.5,  carb: 68.0, fat: 12.5, category: "Snacks",     gramsPerServing: 25 },
   { name: "Dry Roasted Peanuts",             cal: 585, pro: 24.0, carb: 12.0, fat: 49.0, category: "Snacks",     gramsPerServing: 30 },
   { name: "Dry Roasted Almonds",             cal: 601, pro: 21.0, carb: 10.0, fat: 53.0, category: "Snacks",     gramsPerServing: 30 },
@@ -518,6 +515,9 @@ const NISearchBox = React.memo(({
 
     const matched = NI_DATABASE.filter(f => {
       const nameLower = f.name.toLowerCase();
+      if ((q === "egg" || q === "eggs" || qSingular === "egg") && nameLower.includes("veggie")) {
+        return false;
+      }
       return nameLower.includes(q) || nameLower.includes(qSingular);
     });
 
@@ -546,7 +546,7 @@ const NISearchBox = React.memo(({
         score += 10;
       }
 
-      if ((q === "egg" || q === "eggs" || qSingular === "egg") && nameLower.includes("eggplant")) {
+      if ((q === "egg" || q === "eggs" || qSingular === "egg") && (nameLower.includes("eggplant") || nameLower.includes("veggie"))) {
         score -= 40;
       }
 
