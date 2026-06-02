@@ -4,6 +4,7 @@ import { Moon, Activity, Zap, ShieldCheck, ChevronDown, X } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { calculatePhysiqueCore } from "../utils/bioCalculators";
 import { getAdherenceDate, getAdherenceDateStr } from "../utils/timeTracker";
+import { formatPercentage, formatCalories, formatMacro, formatScore } from "../utils/formatters";
 
 interface RecoveryScreenProps {
   answers: OnboardingAnswers;
@@ -343,13 +344,13 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       };
     }
 
-    if (weakest.name === 'nutrition') {
+     if (weakest.name === 'nutrition') {
       if (avgCals < targetCals - 400) {
          return {
             windowId: latestConsecutiveWindow.join('|'),
             title: "Severe Calorie Deficit",
-            current: `${Math.round(avgCals)} kcal avg`,
-            target: `${Math.round(targetCals)} kcal`,
+            current: `${formatCalories(avgCals)} avg`,
+            target: formatCalories(targetCals),
             actions: [
                "Increase caloric intake immediately.",
                "Avoid prolonged under-fueling.",
@@ -360,8 +361,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
          return {
             windowId: latestConsecutiveWindow.join('|'),
             title: "Consistent Calorie Deficit",
-            current: `${Math.round(avgCals)} kcal avg`,
-            target: `${Math.round(targetCals)} kcal`,
+            current: `${formatCalories(avgCals)} avg`,
+            target: formatCalories(targetCals),
             actions: [
                "Increase intake by 150–250 kcal.",
                "Improve recovery nutrition.",
@@ -372,8 +373,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
          return {
             windowId: latestConsecutiveWindow.join('|'),
             title: "Consistent Calorie Surplus",
-            current: `${Math.round(avgCals)} kcal avg`,
-            target: `${Math.round(targetCals)} kcal`,
+            current: `${formatCalories(avgCals)} avg`,
+            target: formatCalories(targetCals),
             actions: [
                "Reduce daily intake by 100–150 kcal.",
                "Prioritize lean protein.",
@@ -384,8 +385,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
          return {
             windowId: latestConsecutiveWindow.join('|'),
             title: "Increase Protein",
-            current: `${Math.round(avgProtein)}g avg`,
-            target: `${Math.round(targetPro)}g daily`,
+            current: `${formatMacro(avgProtein)} avg`,
+            target: `${formatMacro(targetPro)} daily`,
             actions: [
                "Protein is required for muscle repair and central nervous system recovery.",
                "Aim to eat protein with every meal.",
@@ -397,7 +398,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             windowId: latestConsecutiveWindow.join('|'),
             title: "Improve Consistency",
             current: "Variable intake",
-            target: `Hit ${Math.round(targetCals)} kcal`,
+            target: `Hit ${formatCalories(targetCals)}`,
             actions: [
                "Your daily energy intake is fluctuating.",
                "Stabilize your calories to provide a predictable environment.",
@@ -410,7 +411,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     return {
        windowId: latestConsecutiveWindow.join('|'),
        title: "Log Data Consistently",
-       current: `${Math.round(cScore)}% logged`,
+       current: `${formatPercentage(cScore)} logged`,
        target: "100%",
        actions: [
           "Missing logs create blind spots in your recovery data.",
@@ -497,7 +498,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               </defs>
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-4xl font-light tracking-tighter text-white">{!recoveryData.isLocked ? recoveryData.finalScore : '--'}</span>
+              <span className="text-4xl font-light tracking-tighter text-white">{!recoveryData.isLocked ? formatScore(recoveryData.finalScore) : '--'}</span>
             </div>
           </div>
           <div className="mt-4 text-center max-w-xs mx-auto">
@@ -538,7 +539,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             >
               <div className="flex items-center gap-3 mb-2 w-full">
                 <Activity className={`w-4 h-4 ${recoveryData.iconColor}`} />
-                <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-zinc-500">CNS Readiness</span>
+                <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-zinc-500">Recovery Readiness</span>
                 <div className="flex-1" />
                 <span className={`text-[10px] font-mono tracking-wider ${recoveryData.cnsColor}`}>{recoveryData.cnsStatus}</span>
                 <ChevronDown className={`w-4 h-4 text-zinc-500 transition-transform duration-200 ml-1 ${isCnsExpanded ? 'rotate-180' : ''}`} />
@@ -588,7 +589,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               <div className="space-y-1 mt-auto pt-4 flex flex-col z-10 relative">
                 <span className="text-[10px] uppercase font-sans text-zinc-500 block">Status Level</span>
                 <span className="text-3xl md:text-4xl font-medium tracking-tight font-sans text-white">
-                  {!recoveryData.isLocked ? `${factor.score}%` : '--'}
+                  {!recoveryData.isLocked ? formatPercentage(factor.score) : '--'}
                 </span>
               </div>
             </div>

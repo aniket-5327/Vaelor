@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { OnboardingAnswers, FormulaResults, GeminiAnalysisPayload, FoodLog, SleepLog } from "../types";
 import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
+import { formatMacro, formatWeight, formatPercentage } from "../utils/formatters";
 
 const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecimal?: boolean }) => {
   const motionValue = useMotionValue(0);
@@ -402,30 +403,30 @@ export default function ResultsDashboard({
             <motion.div 
               initial={{ opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
-              className="p-5 rounded-xl bg-zinc-900/10 border border-white/5 space-y-4 text-xs leading-relaxed edge-illumination relative group"
+              className="p-5 rounded-xl bg-zinc-900/10 border border-white/10 space-y-4 text-sm leading-relaxed edge-illumination relative group"
             >
-              <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-sky-500/[0.02] to-white/[0.02] opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none" />
-              <div className="flex items-center gap-1.5 justify-between relative z-10">
-                <span className="font-semibold text-zinc-300">Biological Workload Allocation</span>
-                <span className="text-[10px] font-sans uppercase bg-white/5 text-zinc-400 px-2 py-0.5 rounded border border-white/5">
+              <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-indigo-500/[0.03] to-white/[0.02] opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none" />
+              <div className="flex items-center gap-1.5 justify-between relative z-10 border-b border-white/5 pb-2">
+                <span className="font-semibold text-white text-base">Recovery Focus</span>
+                <span className="text-[10px] font-sans uppercase bg-white/10 text-zinc-300 px-2 py-0.5 rounded border border-white/10 font-medium">
                   {initialAnswers.trainingExperience} CALIBER
                 </span>
               </div>
-              <p className="text-zinc-400">
-                Calibrating your adaptive biological margin using active CNS variables and training status inputs:
+              <p className="text-zinc-300 text-xs font-medium relative z-10">
+                Analyzing your body's recovery signals and exercise load to optimize your progression:
               </p>
-              <ul className="space-y-2 border-t border-white/5 pt-3 text-[11px] font-sans text-zinc-400">
-                <li className="flex justify-between">
-                  <span className="text-zinc-500">Neuro-Surcharge Capacity:</span>
-                  <span>{readinessScore > 85 ? "High Margin (Rapid)" : "Sustained Reload Requirements"}</span>
+              <ul className="space-y-3 pt-1 text-xs font-sans text-zinc-300 relative z-10">
+                <li className="flex justify-between items-center bg-white/[0.02] p-2.5 rounded-lg border border-white/5">
+                  <span className="text-zinc-400 font-medium">Recovery Capacity:</span>
+                  <span className="font-semibold text-white">{readinessScore > 85 ? "High (Fast Recovery)" : "Needs Rest (Reload)"}</span>
                 </li>
-                <li className="flex justify-between">
-                  <span className="text-zinc-500">Calculated Protein Turn rate:</span>
-                  <span>{(initialAnswers.weight * 2.2).toFixed(0)}g/day (Optimal Nitrogen)</span>
+                <li className="flex justify-between items-center bg-white/[0.02] p-2.5 rounded-lg border border-white/5">
+                  <span className="text-zinc-400 font-medium">Recommended Protein Intake:</span>
+                  <span className="font-semibold text-white">{formatMacro(initialAnswers.weight * 2.2)} / day</span>
                 </li>
-                <li className="flex justify-between">
-                  <span className="text-zinc-500">Recommended Load Frequency:</span>
-                  <span>{(initialAnswers.trainingExperience === "2–4 Years" || initialAnswers.trainingExperience === "4+ Years") ? "4-5 compound sets/wk per muscle" : "3 compound mechanical loads/wk"}</span>
+                <li className="flex justify-between items-center bg-white/[0.02] p-2.5 rounded-lg border border-white/5">
+                  <span className="text-zinc-400 font-medium">Recommended Training Days:</span>
+                  <span className="font-semibold text-white">{(initialAnswers.trainingExperience === "2–4 Years" || initialAnswers.trainingExperience === "4+ Years") ? "4-5 Days" : "3 Days"}</span>
                 </li>
               </ul>
             </motion.div>
@@ -464,7 +465,7 @@ export default function ResultsDashboard({
               <div className="space-y-2">
                 <div className="flex justify-between text-xs font-sans">
                   <span className="text-zinc-300 font-medium">Estimated Body Fat</span>
-                  <span className="text-white font-semibold">{initialAnswers.bodyFatPercentage}%</span>
+                  <span className="text-white font-semibold">{formatPercentage(initialAnswers.bodyFatPercentage)}</span>
                 </div>
                 <input 
                   type="range"
@@ -483,7 +484,7 @@ export default function ResultsDashboard({
               <div className="space-y-2">
                 <div className="flex justify-between text-xs font-sans">
                   <span className="text-zinc-300 font-medium">SYSTEMATIC MASS TARGET</span>
-                  <span className="text-white font-semibold">{targetWeight} kg</span>
+                  <span className="text-white font-semibold">{formatWeight(targetWeight)}</span>
                 </div>
                 <input 
                   type="range"

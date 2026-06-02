@@ -16,6 +16,7 @@ export function calculatePhysiqueCore(
   targetWeight?: number,
   targetTimeline: string = "12 Weeks"
 ) {
+  const effectiveWeight = targetWeight || weight;
   // 1. BMI Calculation
   const heightM = height / 100;
   const bmi = weight / (heightM * heightM);
@@ -33,7 +34,7 @@ export function calculatePhysiqueCore(
 
   // 2. FFMI (Fat Free Mass Index) & Normalized FFMI
   // Lean Body Mass = weight × (1 − bodyfat%)
-  const lbm = weight * (1 - bodyFat / 100);
+  const lbm = effectiveWeight * (1 - bodyFat / 100);
   const ffmi = lbm / (heightM * heightM);
   
   // Normalized FFMI adjusts for heights differing from 1.8m
@@ -57,9 +58,9 @@ export function calculatePhysiqueCore(
   // 3. Basal Metabolic Rate (Mifflin-St Jeor Formula + Body Fat adjustment)
   let baseBmr = 0;
   if (gender === 'male' || gender === 'other') {
-    baseBmr = (10 * weight) + (6.25 * height) - (5 * age) + 5;
+    baseBmr = (10 * effectiveWeight) + (6.25 * height) - (5 * age) + 5;
   } else {
-    baseBmr = (10 * weight) + (6.25 * height) - (5 * age) - 161;
+    baseBmr = (10 * effectiveWeight) + (6.25 * height) - (5 * age) - 161;
   }
   const avgBf = gender === 'female' ? 22 : 15;
   const bfModifier = 1 + (avgBf - bodyFat) * 0.006; // 0.6% change per 1% body fat deviation
@@ -227,7 +228,7 @@ export function calculatePhysiqueCore(
 
   let proteinGrams = Math.round(lbm * proteinPerKgLbm);
   const minProtein = gender === "female" ? 90 : 110;
-  const maxProtein = Math.round(weight * 3.0);
+  const maxProtein = Math.round(effectiveWeight * 3.0);
   if (proteinGrams < minProtein) proteinGrams = minProtein;
   if (proteinGrams > maxProtein) proteinGrams = maxProtein;
   
@@ -246,9 +247,9 @@ export function calculatePhysiqueCore(
     fatPerKg += fatTimelineBonus;
   }
 
-  let lipidGrams = Math.round(weight * fatPerKg);
-  const minFat = Math.max(35, Math.round(weight * 0.5));
-  const maxFat = Math.round(weight * 1.2);
+  let lipidGrams = Math.round(effectiveWeight * fatPerKg);
+  const minFat = Math.max(35, Math.round(effectiveWeight * 0.5));
+  const maxFat = Math.round(effectiveWeight * 1.2);
   if (lipidGrams < minFat) lipidGrams = minFat;
   if (lipidGrams > maxFat) lipidGrams = maxFat;
   
@@ -279,8 +280,8 @@ export function calculatePhysiqueCore(
       carbMinRate = 3.0; carbMaxRate = 5.0; break;
   }
 
-  let minCarbs = Math.round(weight * carbMinRate);
-  let maxCarbs = Math.round(weight * carbMaxRate);
+  let minCarbs = Math.round(effectiveWeight * carbMinRate);
+  let maxCarbs = Math.round(effectiveWeight * carbMaxRate);
 
   // Balance remaining calories (Calorie-Preserving Iterative Reallocation)
   if (carbohydrateGrams > maxCarbs) {
@@ -289,7 +290,7 @@ export function calculatePhysiqueCore(
     
     if (excessCalories > 0) {
       // Distribute 70% to fat, 30% to protein
-      const maxFatGrams = Math.round(weight * 1.2);
+      const maxFatGrams = Math.round(effectiveWeight * 1.2);
       const maxProteinGrams = Math.round(lbm * 2.6);
       
       const fatCapacity = Math.max(0, maxFatGrams - lipidGrams);
@@ -316,7 +317,7 @@ export function calculatePhysiqueCore(
     
     if (deficitCalories > 0) {
       // Pull 50% from fat, 50% from protein
-      const minFatGrams = Math.max(35, Math.round(weight * 0.4));
+      const minFatGrams = Math.max(35, Math.round(effectiveWeight * 0.4));
       const minProteinGrams = Math.max(100, Math.round(lbm * 1.4));
       
       const fatDeficitCap = Math.max(0, lipidGrams - minFatGrams);
@@ -387,7 +388,7 @@ export function generatePhysiqueReportFallback(answers: any, biomechanics: any) 
   const goalText = answers.goal;
   const experience = answers.trainingExperience;
   const frustration = answers.biggestFrustrations && answers.biggestFrustrations.length > 0 ? answers.biggestFrustrations.join(" and ") : "Plateau";
-  const weight = answers.weight;
+  const weight = answers.targetWeight || answers.weight;
   const height = answers.height;
   const bf = answers.bodyFatPercentage;
   const style = answers.desiredPhysiqueStyle || "Lean aesthetic";

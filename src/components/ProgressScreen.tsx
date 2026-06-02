@@ -4,6 +4,7 @@ import { Plus, Check, Target, Activity, Flame, ChevronRight, Apple, X, ChevronDo
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDate, getAdherenceDateStr, isSameAdherenceDay } from "../utils/timeTracker";
+import { formatScore, formatWeight, formatCalories, formatMacro, formatPercentage } from "../utils/formatters";
 import { NumericInput } from "./NumericInput";
 
 // ─── Nutritional Intelligence Database (per 100g unless noted) ───────────────
@@ -1096,7 +1097,7 @@ export function ProgressScreen({
     if (calorieGraphData.activeDays < 3) return "Insufficient data";
     
     const kgPerWeek = (calorieGraphData.avgSurplusDeficit * 7) / 7700;
-    const absChange = Math.abs(kgPerWeek).toFixed(1);
+    const absChange = formatScore(Math.abs(kgPerWeek));
     
     let text = "";
     if (Math.abs(kgPerWeek) < 0.05) {
@@ -1682,7 +1683,7 @@ export function ProgressScreen({
                                     style={{ height: `${heightPct}%` }}
                                   >
                                     <span className="absolute bottom-full mb-1.5 text-[9px] text-white font-sans whitespace-nowrap tracking-tighter">
-                                      {day.weight} kg
+                                      {formatWeight(day.weight)}
                                     </span>
                                   </div>
                                ) : (
@@ -1713,7 +1714,7 @@ export function ProgressScreen({
                             <span className="text-sm text-zinc-200 font-light">{new Date(log.timestamp).toLocaleDateString()}</span>
                           </div>
                           <div className="flex items-center gap-3">
-                            <span className="text-xs text-zinc-400 font-sans">{log.weight} kg</span>
+                            <span className="text-xs text-zinc-400 font-sans">{formatWeight(log.weight)}</span>
                             <button onClick={() => onDeleteWeightLog(log.id)} className="text-zinc-600 hover:text-red-400 transition-colors">
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>

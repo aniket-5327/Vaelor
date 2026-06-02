@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../../types";
 
 import { getAdherenceDate, getAdherenceDateStr } from "../../utils/timeTracker";
+import { formatScore, formatCalories, formatPercentage } from "../../utils/formatters";
 
 interface ProfileIntelligenceProps {
   answers: OnboardingAnswers;
@@ -332,7 +333,7 @@ export function ProfileIntelligence({ answers, foodLogs, sleepLogs, weightLogs, 
               {/* FFMI Potential Card */}
               <IntelCard 
                 title="FFMI Potential" 
-                value={`${biomechanics.ffmi.toFixed(1)} FFMI`} 
+                value={`${formatScore(biomechanics.ffmi)} FFMI`} 
                 explanation={`${biomechanics.ffmiCategory} Composition`} 
                 icon={<Activity className="w-4 h-4" />}
               />
@@ -340,7 +341,7 @@ export function ProfileIntelligence({ answers, foodLogs, sleepLogs, weightLogs, 
               {/* Metabolic Estimation and Maintenance Calories */}
               <IntelCard 
                 title="Maintenance Calories" 
-                value={`${Math.round(biomechanics.tdee)} kcal`} 
+                value={formatCalories(biomechanics.tdee)} 
                 explanation="Daily Target Baseline" 
                 icon={<Flame className="w-4 h-4" />}
               />
@@ -348,7 +349,7 @@ export function ProfileIntelligence({ answers, foodLogs, sleepLogs, weightLogs, 
               {/* Daily / Weekly Adherence Score */}
               <IntelCard 
                 title="Weekly Adherence" 
-                value={adherenceScore === 0 ? "Awaiting Logs" : `${adherenceScore}%`} 
+                value={adherenceScore === 0 ? "Awaiting Logs" : formatPercentage(adherenceScore)} 
                 explanation={adherenceScore === 0 ? "No behavior logs recorded" : "Performance index tracking"} 
                 icon={<Target className="w-4 h-4" />}
               />
