@@ -615,51 +615,6 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           </button>
         </motion.div>
 
-        {/* SECTION 4: SLEEP ANALYSIS GRAPH */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.4 }}
-          className="flex flex-col border border-white/5 bg-[#0a0a0c]/80 p-5 rounded-2xl relative overflow-hidden"
-        >
-          <div className="flex items-center justify-between mb-6">
-            <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-zinc-500">Sleep Duration (7D)</span>
-          </div>
-          
-          <div className="flex items-end justify-between h-32 gap-2 relative z-10">
-            {graphData.arr.map((day, i) => {
-              const heightPct = (day.hours / graphData.maxHrs) * 100;
-              let barColor = 'bg-zinc-400';
-              if (day.hours >= 7) barColor = 'bg-white shadow-[0_0_10px_rgba(255,255,255,0.15)]';
-              else if (day.hours > 0 && day.hours < 6) barColor = 'bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.4)]';
-              else if (day.hours === 0) barColor = 'bg-white/10';
-
-              return (
-                <div key={i} className="flex flex-col items-center justify-end h-full flex-1 gap-2 group">
-                  <div className="w-full flex justify-center h-full items-end relative">
-                    <motion.div 
-                      initial={{ height: 0 }}
-                      animate={{ height: `${day.hours > 0 ? Math.max(5, heightPct) : 0}%` }}
-                      transition={{ duration: 0.8, delay: 0.2 + (i * 0.05), ease: "easeOut" }}
-                      className={`w-full max-w-[20px] rounded-sm transition-all duration-300 ${barColor}`}
-                    />
-                    {day.hours > 0 && (
-                      <div className="absolute -top-7 text-[9px] text-white font-sans tracking-tight bg-black/80 px-1.5 py-0.5 rounded backdrop-blur-sm pointer-events-none whitespace-nowrap z-20 border border-white/10">
-                        {Math.floor(day.hours)}h {Math.round((day.hours - Math.floor(day.hours)) * 60)}m
-                      </div>
-                    )}
-                  </div>
-                  <span className={`text-[9px] font-sans uppercase ${i === 0 ? 'text-white' : 'text-zinc-600'}`}>{day.dayLabel}</span>
-                </div>
-              );
-            })}
-            {!recoveryData.hasData && (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <span className="text-xs text-zinc-600 font-sans tracking-wide">Awaiting sleep logs.</span>
-              </div>
-            )}
-          </div>
-        </motion.div>
 
         {/* SECTION 5: RECOVERY INSIGHT CARD & STREAK */}
         <motion.div 

@@ -859,7 +859,7 @@ export function ProgressScreen({ answers, foodLogs, sleepLogs, weightLogs, onAdd
                                   <div className="w-[12px] h-[2px] bg-white/5 rounded-full" />
                                )}
                              </div>
-                             <span className={`text-[9px] font-sans uppercase ${i === 0 ? 'text-white font-medium' : 'text-zinc-500'}`}>{day.dayOfWeek}</span>
+                             <span className={`text-[9px] font-sans uppercase ${day.minutes > 0 ? 'text-white font-medium' : 'text-zinc-500'}`}>{day.dayOfWeek}</span>
                            </div>
                          )
                       })}
