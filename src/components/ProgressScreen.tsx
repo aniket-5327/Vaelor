@@ -345,7 +345,7 @@ const NI_DATABASE: NIFood[] = [
   { name: "Nimbu Paani (lemonade)",      cal: 30,  pro: 0.3,  carb: 7,    fat: 0,   category: "Drinks",  gramsPerServing: 240 },
   { name: "Kombucha",                    cal: 25,  pro: 0.2,  carb: 6,    fat: 0,   category: "Drinks",  gramsPerServing: 240 },
   { name: "Whey Protein Shake (mixed)",  cal: 41.4, pro: 7.1, carb: 2.0, fat: 0.6, category: "Drinks",  gramsPerServing: 350 },
-  { name: "Mass Gainer Shake",           cal: 400, pro: 30,   carb: 62,   fat: 5,   category: "Drinks",  gramsPerServing: 200 },
+  { name: "Mass Gainer Shake",           cal: 100, pro: 7.5,  carb: 15.5, fat: 1.2, category: "Drinks",  gramsPerServing: 400 },
   // ─── Restaurant / Gym Extras ──────────────────────────────────────────────────
   { name: "Tuna Salad (no mayo)",        cal: 130, pro: 24,   carb: 5,    fat: 2,   category: "Protein", gramsPerServing: 200 },
   { name: "Chicken Caesar Salad",        cal: 150, pro: 14,   carb: 8,    fat: 8,   category: "Protein", gramsPerServing: 200 },
@@ -388,7 +388,6 @@ const NI_DATABASE: NIFood[] = [
   { name: "Chicken Breast Ham",              cal: 97,  pro: 17.0, carb: 1.5,  fat: 2.5,  category: "Protein",    gramsPerPiece: 15,  gramsPerServing: 60 },
   { name: "Egg Omelette",                    cal: 165, pro: 11.0, carb: 1.0,  fat: 13.0, category: "Protein",    gramsPerPiece: 100, gramsPerServing: 100 },
   { name: "Scrambled Eggs",                  cal: 158, pro: 11.0, carb: 1.5,  fat: 12.0, category: "Protein",    gramsPerServing: 100 },
-  { name: "Boiled Egg (single piece)",       cal: 155, pro: 13.0, carb: 1.1,  fat: 11.0, category: "Protein",    gramsPerPiece: 50,  gramsPerServing: 50 },
   { name: "Vegetable Omelette",              cal: 147, pro: 9.5,  carb: 3.5,  fat: 10.5, category: "Protein",    gramsPerPiece: 130, gramsPerServing: 130 },
   { name: "Cheese Omelette",                 cal: 218, pro: 13.5, carb: 1.5,  fat: 17.5, category: "Protein",    gramsPerPiece: 120, gramsPerServing: 120 },
 
