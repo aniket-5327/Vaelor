@@ -511,6 +511,7 @@ const NI_DATABASE: NIFood[] = [
   { name: "Sandesh", cal: 276, pro: 9, carb: 42, fat: 8, category: "Indian", gramsPerPiece: 40, gramsPerServing: 40 },
   { name: "Muri Ghonto", cal: 137, pro: 11, carb: 12, fat: 5, category: "Indian", gramsPerServing: 150 },
   { name: "Doi Maach", cal: 118, pro: 13, carb: 3, fat: 6, category: "Indian", gramsPerServing: 200 },
+  { name: "KFC Chicken Strips (India)", cal: 275, pro: 20, carb: 15, fat: 15, category: "FastFood", gramsPerPiece: 47, gramsPerServing: 141 },
 ];
 
 // g and kg are universal — piece and serving use food-specific values
