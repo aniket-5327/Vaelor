@@ -30,8 +30,6 @@ export default function WelcomeScreen({
 }: WelcomeScreenProps) {
   const [showDiagnostics, setShowDiagnostics] = useState(false);
 
-  throw new Error("Vaelor Test Crash");
-
   const isInitialized = db !== null;
   const currentHostname = window.location.hostname;
   return (
