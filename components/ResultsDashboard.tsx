@@ -442,7 +442,7 @@ export default function ResultsDashboard({ initialAnswers, aiAnalysis, onReset, 
                 </li>
                 <li className="flex justify-between items-center bg-white/[0.02] p-2.5 rounded-lg border border-white/5">
                   <span className="text-zinc-400 font-medium">Recommended Protein Intake:</span>
-                  <span className="font-semibold text-white">{formatMacro(initialAnswers.weight * 2.2)} / day</span>
+                  <span className="font-semibold text-white">{formatMacro(metrics.macros.protein.grams)} / day</span>
                 </li>
                 <li className="flex justify-between items-center bg-white/[0.02] p-2.5 rounded-lg border border-white/5">
                   <span className="text-zinc-400 font-medium">Recommended Training Days:</span>
