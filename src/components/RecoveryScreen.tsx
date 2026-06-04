@@ -40,8 +40,13 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
   // 7-day calibration, 4-factor scoring, warning engine
   // ============================================================
   const recoveryData = useMemo(() => {
-    const activeSleepDates = new Set(sleepLogs.map(s => getAdherenceDateStr(s.timestamp)));
-    const activeFoodDates = new Set(foodLogs.map(f => getAdherenceDateStr(f.timestamp)));
+    // Filter out future-dated logs to prevent epoch hijacking and scoring distortions
+    const validSleepLogs = sleepLogs.filter(s => s.timestamp <= currentTime);
+    const validFoodLogs = foodLogs.filter(f => f.timestamp <= currentTime);
+    const validWeightLogs = weightLogs.filter(w => w.timestamp <= currentTime);
+
+    const activeSleepDates = new Set(validSleepLogs.map(s => getAdherenceDateStr(s.timestamp)));
+    const activeFoodDates = new Set(validFoodLogs.map(f => getAdherenceDateStr(f.timestamp)));
 
     const todayD = getAdherenceDate(currentTime);
     todayD.setHours(0, 0, 0, 0);
@@ -49,8 +54,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
     // --- 28-Day Inactivity Check (Excludes Weight Logs) ---
     const limit28Days = currentTime - 28 * 24 * 60 * 60 * 1000;
-    const hasSleepIn28 = sleepLogs.some(s => s.timestamp > limit28Days);
-    const hasFoodIn28 = foodLogs.some(f => f.timestamp > limit28Days);
+    const hasSleepIn28 = validSleepLogs.some(s => s.timestamp > limit28Days);
+    const hasFoodIn28 = validFoodLogs.some(f => f.timestamp > limit28Days);
     const isInactive = !hasSleepIn28 && !hasFoodIn28;
 
     // --- Epoch-Based Unlock & Permanent Calibration Tracking ---
@@ -59,8 +64,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
     // Parse and sort unique active dates (days with sleep OR food logs) ascending
     const activeDatesSorted = Array.from(new Set([
-      ...sleepLogs.map(s => getAdherenceDateStr(s.timestamp)),
-      ...foodLogs.map(f => getAdherenceDateStr(f.timestamp))
+      ...validSleepLogs.map(s => getAdherenceDateStr(s.timestamp)),
+      ...validFoodLogs.map(f => getAdherenceDateStr(f.timestamp))
     ]))
       .map(dStr => new Date(dStr))
       .sort((a, b) => a.getTime() - b.getTime());
@@ -121,13 +126,13 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
     // 7-day rolling window
     const oneWeekAgoTs = currentTime - 7 * msPerDay;
-    const recentSleep = sleepLogs.filter(s => s.timestamp > oneWeekAgoTs);
-    const recentFood = foodLogs.filter(f => f.timestamp > oneWeekAgoTs);
-    const recentWeight = weightLogs.filter(w => w.timestamp > oneWeekAgoTs);
+    const recentSleep = validSleepLogs.filter(s => s.timestamp > oneWeekAgoTs);
+    const recentFood = validFoodLogs.filter(f => f.timestamp > oneWeekAgoTs);
+    const recentWeight = validWeightLogs.filter(w => w.timestamp > oneWeekAgoTs);
 
-    const hasSleepData = sleepLogs.some(s => s.timestamp > oneWeekAgoTs);
-    const hasFoodData = foodLogs.some(f => f.timestamp > oneWeekAgoTs);
-    const hasWeightData = weightLogs.some(w => w.timestamp > oneWeekAgoTs);
+    const hasSleepData = validSleepLogs.some(s => s.timestamp > oneWeekAgoTs);
+    const hasFoodData = validFoodLogs.some(f => f.timestamp > oneWeekAgoTs);
+    const hasWeightData = validWeightLogs.some(w => w.timestamp > oneWeekAgoTs);
 
     // Group by adherence day
     const sleepByDay = new Map<string, number>();
@@ -246,8 +251,27 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     let weightTrendDirection: 'up' | 'down' | 'stable' | 'none' = 'none';
     let weeklyWeightDelta = 0;
 
-    if (recentWeight.length >= 2) {
-      const sorted = [...recentWeight].sort((a, b) => a.timestamp - b.timestamp);
+    // Group weight logs by calendar adherence day to prevent intraday fluctuation distortion
+    const weightByDay = new Map<string, { total: number; count: number; timestamp: number }>();
+    recentWeight.forEach(w => {
+      const d = getAdherenceDateStr(w.timestamp);
+      const existing = weightByDay.get(d);
+      if (existing) {
+        existing.total += w.weight;
+        existing.count += 1;
+        existing.timestamp = Math.max(existing.timestamp, w.timestamp);
+      } else {
+        weightByDay.set(d, { total: w.weight, count: 1, timestamp: w.timestamp });
+      }
+    });
+
+    const uniqueDayWeights = Array.from(weightByDay.values()).map(data => ({
+      weight: data.total / data.count,
+      timestamp: data.timestamp
+    }));
+
+    if (uniqueDayWeights.length >= 2) {
+      const sorted = [...uniqueDayWeights].sort((a, b) => a.timestamp - b.timestamp);
       const earliest = sorted[0];
       const latest = sorted[sorted.length - 1];
       const daysBetween = Math.max(1, (latest.timestamp - earliest.timestamp) / msPerDay);
@@ -268,8 +292,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
         weightTrendScore = dist <= 0.3 ? 70 : 40;
         weightTrendDirection = weeklyWeightDelta > 0 ? 'up' : 'down';
       }
-    } else if (recentWeight.length === 1 && answers.weight) {
-      weeklyWeightDelta = recentWeight[0].weight - answers.weight;
+    } else if (uniqueDayWeights.length === 1 && answers.weight) {
+      weeklyWeightDelta = uniqueDayWeights[0].weight - answers.weight;
       let expMin = -0.2, expMax = 0.2;
       if (strategy === 'Cut') { expMin = -0.7; expMax = -0.2; }
       else if (strategy === 'Lean Bulk') { expMin = 0.1; expMax = 0.4; }
@@ -332,7 +356,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       warnings.push(`Sustained calorie drift: intake off target by > 150 kcal on ${calorieDeviateDays} days.`);
     }
 
-    if (recentWeight.length >= 2 || (recentWeight.length === 1 && answers.weight)) {
+    if (uniqueDayWeights.length >= 2 || (uniqueDayWeights.length === 1 && answers.weight)) {
       if (strategy === 'Cut' && weeklyWeightDelta > 0.1) {
         warnings.push(`Excessive weight gain (+${weeklyWeightDelta.toFixed(1)} kg/wk) on a Cut strategy.`);
       } else if (strategy === 'Cut' && weeklyWeightDelta < -0.8) {
