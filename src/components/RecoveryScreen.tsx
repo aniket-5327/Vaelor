@@ -128,22 +128,36 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     if (loggedDays.size > 0) {
       if (finalScore >= 80) {
         cnsStatus = "High Readiness";
-        cnsSub = "Recovery systems operating efficiently.";
+        cnsSub = "Recovery optimal. Body and nervous system primed for training.";
         cnsExpanded = "Your recovery systems are functioning efficiently. Sleep consistency and nutritional adherence are supporting strong recovery output.";
-        cnsColor = "text-emerald-400";
+        cnsColor = "text-emerald-400 font-bold";
         iconColor = "text-emerald-500";
       } else if (finalScore >= 60) {
         cnsStatus = "Moderate Fatigue";
-        cnsSub = "Sufficient but sub-optimal recovery.";
-        cnsExpanded = "Recovery quality is slightly reduced. Improving sleep consistency and nutritional execution may improve readiness.";
-        cnsColor = "text-indigo-400";
+        cnsColor = "text-white font-bold";
         iconColor = "text-indigo-500";
+        cnsExpanded = "Recovery quality is slightly reduced. Improving sleep consistency and nutritional execution may improve readiness.";
+        if (sleepScore < 75) {
+          cnsSub = "Recovery improving but still limited by recent fatigue.";
+        } else if (nutritionScore < 75) {
+          cnsSub = "Recovery improving but still limited by calorie/protein drift.";
+        } else {
+          cnsSub = "Recovery improving but still limited by tracking consistency.";
+        }
       } else {
         cnsStatus = "Under Recovered";
-        cnsSub = "Inconsistent tracking or elevated fatigue.";
+        cnsColor = "text-white font-bold";
+        iconColor = "text-red-500";
         cnsExpanded = "Your body is currently showing signs of incomplete recovery. Prioritize sleep, calorie adherence, and reduced systemic stress.";
-        cnsColor = "text-amber-400";
-        iconColor = "text-amber-500";
+        if (sleepScore < 60 && nutritionScore < 60) {
+          cnsSub = "Recovery below target due to sleep and nutrition trends.";
+        } else if (sleepScore < 60) {
+          cnsSub = "Recovery below target due to suboptimal sleep trends.";
+        } else if (nutritionScore < 60) {
+          cnsSub = "Recovery below target due to suboptimal nutrition trends.";
+        } else {
+          cnsSub = "Recovery below target due to tracking consistency.";
+        }
       }
     }
 
@@ -407,6 +421,36 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     };
   }, [recoveryData, targetPro, targetCals, sleepLogs, foodLogs]);
 
+  const actionableMessage = useMemo(() => {
+    if (recoveryData.isLocked) return "Log data to unlock recommendations";
+    
+    const factors = [
+      { name: "sleep", score: recoveryData.sleepScore },
+      { name: "nutrition", score: recoveryData.nutritionScore },
+      { name: "consistency", score: recoveryData.consistencyScore }
+    ];
+    
+    factors.sort((a, b) => a.score - b.score);
+    const weakest = factors[0];
+    
+    if (weakest.score >= 85) {
+      return "Maintain optimal habits";
+    }
+    
+    if (weakest.name === "sleep") {
+      return "Increase sleep consistency";
+    }
+    
+    if (weakest.name === "nutrition") {
+      if (recommendationData && recommendationData.title === "Increase Protein") {
+        return "Meet protein target daily";
+      }
+      return "Reduce calorie drift";
+    }
+    
+    return "Improve tracking consistency";
+  }, [recoveryData.isLocked, recoveryData.sleepScore, recoveryData.nutritionScore, recoveryData.consistencyScore, recommendationData]);
+
   const windowId = recommendationData ? recommendationData.windowId : null;
 
   useEffect(() => {
@@ -448,9 +492,9 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-            className="text-sm font-light text-zinc-400"
+            className="text-sm font-light text-white"
           >
-            Systemic recovery and biological homeostasis.
+            Track recovery, sleep, and training readiness.
           </motion.p>
         </div>
 
@@ -461,35 +505,38 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           transition={{ duration: 0.6, delay: 0.1 }}
           className="flex flex-col items-center justify-center py-6"
         >
-          <div className="relative w-40 h-40 flex items-center justify-center">
-            {/* The Ring */}
-            <svg width="160" height="160" viewBox="0 0 160 160" className="transform -rotate-90">
-              <circle cx="80" cy="80" r="74" fill="none" stroke="#111" strokeWidth="4" />
+          <div className="relative w-44 h-44 flex items-center justify-center">
+            <div className="absolute inset-4 rounded-full bg-gradient-to-b from-white/[0.01] to-transparent blur-md pointer-events-none" />
+            <svg width="176" height="176" viewBox="0 0 176 176" className="transform -rotate-90">
+              <circle cx="88" cy="88" r="84" fill="none" stroke="rgba(255,255,255,0.02)" strokeWidth="1" />
+              <circle cx="88" cy="88" r="76" fill="none" stroke="#0d0d11" strokeWidth="8" />
               <motion.circle 
-                cx="80" cy="80" r="74" 
+                cx="88" cy="88" r="76" 
                 fill="none" 
-                stroke="url(#purpleGradient)" 
-                strokeWidth="4" 
+                stroke="url(#premiumRecoveryGradient)" 
+                strokeWidth="8" 
                 strokeLinecap="round"
-                strokeDasharray={465}
-                initial={{ strokeDashoffset: 465 }}
-                animate={{ strokeDashoffset: !recoveryData.isLocked ? 465 - ((recoveryData.finalScore / 100) * 465) : 465 }}
-                transition={{ duration: 1.5, ease: "easeOut", delay: 0.3 }}
-                style={{ filter: "drop-shadow(0px 0px 8px rgba(139,92,246,0.2))" }}
+                strokeDasharray={477}
+                initial={{ strokeDashoffset: 477 }}
+                animate={{ strokeDashoffset: !recoveryData.isLocked ? 477 - ((recoveryData.finalScore / 100) * 477) : 477 }}
+                transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
+                style={{ filter: "drop-shadow(0px 0px 10px rgba(139,92,246,0.35))" }}
               />
+              <circle cx="88" cy="88" r="68" fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth="1" />
               <defs>
-                <linearGradient id="purpleGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#8b5cf6" />
+                <linearGradient id="premiumRecoveryGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#a78bfa" />
+                  <stop offset="50%" stopColor="#8b5cf6" />
                   <stop offset="100%" stopColor="#3b82f6" />
                 </linearGradient>
               </defs>
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-4xl font-light tracking-tighter text-white">{!recoveryData.isLocked ? formatScore(recoveryData.finalScore) : '--'}</span>
+              <span className="text-5xl font-light tracking-tighter text-white font-sans">{!recoveryData.isLocked ? formatScore(recoveryData.finalScore) : '--'}</span>
             </div>
           </div>
           <div className="mt-4 text-center max-w-xs mx-auto">
-            <span className="text-xs text-white/70 tracking-widest font-sans uppercase block mb-1">System Readiness Score</span>
+            <span className="text-sm font-semibold text-white tracking-widest font-sans uppercase block mb-1">System Readiness Score</span>
             <span className="text-[10px] text-zinc-500 font-light leading-relaxed">Measures recovery quality, nutritional adherence, consistency, and physiological preparedness.</span>
           </div>
         </motion.div>
@@ -560,45 +607,54 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.3 }}
-          className="grid grid-cols-2 gap-3.5"
+          className="flex flex-col gap-3.5"
         >
-          {[
-            { label: "Sleep Engine", score: recoveryData.sleepScore, icon: <Moon className="w-4 h-4 text-white" /> },
-            { label: "Nutrition Base", score: recoveryData.nutritionScore, icon: <Zap className="w-4 h-4 text-white" /> },
-            { label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className="w-4 h-4 text-white" /> }
-          ].map((factor, i) => (
-            <div key={i} className="p-4 rounded-xl bg-[#0a0a0c] border border-white/5 flex flex-col justify-between aspect-square hover:bg-[#111114] hover:border-white/10 transition-all duration-500 relative group">
-              <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
-              <div className="flex justify-between items-center text-zinc-400 relative z-10 w-full">
-                {factor.icon}
-                <span className="text-[10px] sm:text-[11px] font-sans tracking-wider uppercase text-white font-semibold text-right max-w-[80%] leading-tight">{factor.label}</span>
+          {/* Top Row: Sleep Engine and Consistency in a 2-column grid */}
+          <div className="grid grid-cols-2 gap-3.5">
+            {[
+              { label: "Sleep Engine", score: recoveryData.sleepScore, icon: <Moon className="w-4 h-4 text-purple-400" /> },
+              { label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> }
+            ].map((factor, i) => (
+              <div key={i} className="p-4 rounded-xl bg-[#0a0a0c] border border-white/5 flex flex-col justify-between aspect-square hover:bg-[#111114] hover:border-white/10 transition-all duration-500 relative group">
+                <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
+                <div className="flex justify-between items-center text-zinc-400 relative z-10 w-full">
+                  {factor.icon}
+                  <span className="text-[10px] sm:text-[11px] font-sans tracking-wider uppercase text-white font-semibold text-right max-w-[80%] leading-tight">{factor.label}</span>
+                </div>
+                <div className="space-y-1 mt-auto pt-4 flex flex-col z-10 relative">
+                  <span className="text-[10px] uppercase font-sans text-zinc-500 block">Status Level</span>
+                  <span className="text-3xl md:text-4xl font-medium tracking-tight font-sans text-white">
+                    {!recoveryData.isLocked ? formatPercentage(factor.score) : '--'}
+                  </span>
+                </div>
               </div>
-              <div className="space-y-1 mt-auto pt-4 flex flex-col z-10 relative">
-                <span className="text-[10px] uppercase font-sans text-zinc-500 block">Status Level</span>
-                <span className="text-3xl md:text-4xl font-medium tracking-tight font-sans text-white">
-                  {!recoveryData.isLocked ? formatPercentage(factor.score) : '--'}
-                </span>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
 
+          {/* Second Row: Improve Recovery Action Card (Full Width Rectangle) */}
           <button 
             disabled={recoveryData.isLocked}
             onClick={() => setShowRecommendations(true)} 
-            className={`p-4 rounded-xl relative group text-left transition-all duration-500 flex flex-col justify-between aspect-square ${
+            className={`w-full p-4 rounded-2xl border transition-all duration-300 relative overflow-hidden group flex items-center justify-between text-left ${
               recoveryData.isLocked 
                 ? 'bg-[#0a0a0c] border-white/5 opacity-50 cursor-not-allowed' 
-                : 'bg-gradient-to-br from-zinc-800 to-black border-white/10 hover:border-white/20'
+                : 'bg-[#0a0a0c] border-white/5 hover:border-white/10 hover:bg-[#111114]'
             }`}
           >
-            <div className="flex justify-between items-start text-zinc-400 relative z-10 w-full">
-               <Activity className={`w-4 h-4 ${recoveryData.isLocked ? 'text-zinc-600' : 'text-white'}`} />
-               <span className={`text-[10px] sm:text-[11px] font-sans tracking-wider uppercase font-semibold text-right max-w-[80%] leading-tight ${recoveryData.isLocked ? 'text-zinc-500' : 'text-white'}`}>Improve Recovery</span>
+            <div className="flex items-center gap-4 relative z-10">
+               <div className="w-10 h-10 rounded-full bg-white/[0.03] border border-white/5 flex items-center justify-center">
+                  <Activity className={`w-5 h-5 ${recoveryData.isLocked ? 'text-zinc-600' : 'text-purple-400'}`} />
+               </div>
+               <div className="flex flex-col gap-0.5">
+                  <span className="text-[10px] uppercase font-sans tracking-[0.15em] text-zinc-500">Action Plan</span>
+                  <span className="text-sm font-medium text-white tracking-wide">
+                     {recoveryData.isLocked ? "Log data to unlock recommendations" : actionableMessage}
+                  </span>
+               </div>
             </div>
-            <div className="space-y-1 mt-auto flex flex-col z-10 relative">
-               <span className={`text-[10px] uppercase font-sans block ${recoveryData.isLocked ? 'text-zinc-600' : 'text-zinc-400'}`}>Action Plan</span>
-               <span className={`text-sm font-light ${recoveryData.isLocked ? 'text-zinc-500' : 'text-zinc-200'}`}>View Data-Driven Steps</span>
-            </div>
+            {!recoveryData.isLocked && (
+               <ChevronDown className="w-5 h-5 text-zinc-500 group-hover:text-white transition-colors duration-200" />
+            )}
           </button>
         </motion.div>
 
