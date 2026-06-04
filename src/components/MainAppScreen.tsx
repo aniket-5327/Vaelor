@@ -29,7 +29,6 @@ interface MainAppScreenProps {
   onDeleteWeightLog: (id: string) => void;
   onDeleteSleepLog: (id: string) => void;
   onDeleteFoodLog: (id: string) => void;
-  onDeleteLocalData: () => void;
   onEraseAllData?: () => Promise<void>;
   onGoogleSignIn?: () => Promise<void>;
 }
@@ -50,7 +49,6 @@ export function MainAppScreen({
   onDeleteWeightLog,
   onDeleteSleepLog,
   onDeleteFoodLog,
-  onDeleteLocalData,
   onEraseAllData,
   onGoogleSignIn
 }: MainAppScreenProps) {

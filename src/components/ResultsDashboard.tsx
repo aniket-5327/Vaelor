@@ -5,7 +5,7 @@ import {
   Dumbbell, Activity, Award, Flame, Scale, Sparkles, AlertCircle, 
   Sliders, Info, ThumbsUp, ChevronDown, CheckCircle, Clock, X, ArrowRight 
 } from "lucide-react";
-import { OnboardingAnswers, FormulaResults, GeminiAnalysisPayload, FoodLog, SleepLog } from "../types";
+import { OnboardingAnswers, FormulaResults, GeminiAnalysisPayload } from "../types";
 import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
 import { formatMacro, formatWeight, formatPercentage } from "../utils/formatters";
 
@@ -43,8 +43,6 @@ export default function ResultsDashboard({
   isFallback, 
   onScroll, 
   onUpdateAnswers, 
-  foodLogs, 
-  sleepLogs,
   biomechanics
 }: ResultsDashboardProps) {
   const targetWeight = initialAnswers.targetWeight || initialAnswers.weight;
