@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Moon, Activity, Zap, ShieldCheck, ChevronDown, X } from "lucide-react";
+import { Moon, Activity, Zap, ShieldCheck, ChevronDown, X, Check } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDate, getAdherenceDateStr } from "../utils/timeTracker";
@@ -27,460 +27,587 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
   const metrics = biomechanics;
 
-  const targetCals = metrics.tdee;
+  // FIX: Use goal-adjusted targetCalories (Dashboard source of truth), not raw TDEE.
+  // TDEE is raw metabolic rate; targetCalories accounts for cut/bulk/recomp strategy.
+  const targetCals = metrics.targetCalories;
   const targetPro = metrics.macros.protein.grams;
+  const targetCarbs = metrics.macros.carbs.grams;
+  const targetFats = metrics.macros.fats.grams;
+  const strategy: string = metrics.recommendedStrategy;
 
+  // ============================================================
+  // RECOVERY DATA — Core Readiness Engine (v2)
+  // 7-day calibration, 4-factor scoring, warning engine
+  // ============================================================
   const recoveryData = useMemo(() => {
     const activeSleepDates = new Set(sleepLogs.map(s => getAdherenceDateStr(s.timestamp)));
     const activeFoodDates = new Set(foodLogs.map(f => getAdherenceDateStr(f.timestamp)));
-    
+
     const todayD = getAdherenceDate(currentTime);
     todayD.setHours(0, 0, 0, 0);
     const msPerDay = 24 * 60 * 60 * 1000;
 
+    // --- 7-Day Unlock Check ---
+    // Require 7 consecutive days of BOTH sleep AND food logs,
+    // ending either today (offset 0) or yesterday (offset 1).
     let isLocked = true;
 
-    // Check if the user has 3 consecutive days of both sleep AND food logs
-    // ending either today (offset 0) or yesterday (offset 1).
-    // This ensures we only look at the most recent tracking period and not old historical streaks.
     for (let offset = 0; offset <= 1; offset++) {
-      const d0 = new Date(todayD.getTime() - offset * msPerDay);
-      const d1 = new Date(d0.getTime() - msPerDay);
-      const d2 = new Date(d1.getTime() - msPerDay);
-
-      const d0Str = d0.toDateString();
-      const d1Str = d1.toDateString();
-      const d2Str = d2.toDateString();
-
-      const hasSleepStreak = activeSleepDates.has(d0Str) && activeSleepDates.has(d1Str) && activeSleepDates.has(d2Str);
-      const hasFoodStreak = activeFoodDates.has(d0Str) && activeFoodDates.has(d1Str) && activeFoodDates.has(d2Str);
-
-      if (hasSleepStreak && hasFoodStreak) {
-        isLocked = false;
-        break;
+      let consecutive = 0;
+      for (let d = 0; d < 14; d++) {
+        const day = new Date(todayD.getTime() - (offset + d) * msPerDay);
+        const dayStr = day.toDateString();
+        if (activeSleepDates.has(dayStr) && activeFoodDates.has(dayStr)) {
+          consecutive++;
+          if (consecutive >= 7) { 
+            isLocked = false; 
+            break; 
+          }
+        } else {
+          consecutive = 0;
+        }
       }
+      if (!isLocked) break;
     }
 
-    // 7 days ago adherence time limit
-    const oneWeekAgoTs = currentTime - (7 * 24 * 60 * 60 * 1000);
+    // --- Calibration Progress ---
+    // Count the longest recent consecutive streak (from today or yesterday).
+    let calibrationDays = 0;
+    for (let offset = 0; offset <= 1; offset++) {
+      let count = 0;
+      for (let d = 0; d < 7; d++) {
+        const day = new Date(todayD.getTime() - (offset + d) * msPerDay);
+        const dayStr = day.toDateString();
+        if (activeSleepDates.has(dayStr) && activeFoodDates.has(dayStr)) {
+          count++;
+        } else {
+          break;
+        }
+      }
+      calibrationDays = Math.max(calibrationDays, count);
+    }
 
-    // Filter recent logs
+    // 7-day rolling window
+    const oneWeekAgoTs = currentTime - 7 * msPerDay;
     const recentSleep = sleepLogs.filter(s => s.timestamp > oneWeekAgoTs);
     const recentFood = foodLogs.filter(f => f.timestamp > oneWeekAgoTs);
+    const recentWeight = weightLogs.filter(w => w.timestamp > oneWeekAgoTs);
 
-    // Group sleep by adherence day
+    const hasSleepData = sleepLogs.some(s => s.timestamp > oneWeekAgoTs);
+    const hasFoodData = foodLogs.some(f => f.timestamp > oneWeekAgoTs);
+    const hasWeightData = weightLogs.some(w => w.timestamp > oneWeekAgoTs);
+
+    // Group by adherence day
     const sleepByDay = new Map<string, number>();
     recentSleep.forEach(s => {
       const d = getAdherenceDateStr(s.timestamp);
       sleepByDay.set(d, (sleepByDay.get(d) || 0) + s.totalMinutes);
     });
 
-    // Group food by adherence day
     const calsByDay = new Map<string, number>();
     const proByDay = new Map<string, number>();
+    const carbsByDay = new Map<string, number>();
+    const fatsByDay = new Map<string, number>();
     recentFood.forEach(f => {
       const d = getAdherenceDateStr(f.timestamp);
       calsByDay.set(d, (calsByDay.get(d) || 0) + f.calories);
       proByDay.set(d, (proByDay.get(d) || 0) + f.protein);
+      carbsByDay.set(d, (carbsByDay.get(d) || 0) + f.carbs);
+      fatsByDay.set(d, (fatsByDay.get(d) || 0) + f.fats);
     });
 
-    // Score Calculations
+    // ===== SLEEP SCORE (5-tier, 35% weight) =====
     let sleepScore = 0;
+    let avgSleepHours = 0;
+    const sleepDayValues = Array.from(sleepByDay.values());
+    if (sleepDayValues.length > 0) {
+      let total = 0;
+      let totalMins = 0;
+      sleepDayValues.forEach(mins => {
+        totalMins += mins;
+        const hrs = mins / 60;
+        if (hrs >= 8) total += 100;
+        else if (hrs >= 7) total += 85;
+        else if (hrs >= 6) total += 60;
+        else if (hrs >= 5) total += 30;
+        else total += 10;
+      });
+      sleepScore = total / sleepDayValues.length;
+      avgSleepHours = (totalMins / sleepDayValues.length) / 60;
+    }
+
+    // ===== NUTRITION SCORE (composite, 30% weight) =====
+    // Calories 40%, Protein 30%, Carbs 15%, Fats 15%
     let nutritionScore = 0;
-    let consistencyScore = 0;
+    let avgDailyCals = 0;
+    let avgDailyPro = 0;
+    let avgDailyCarbs = 0;
+    let avgDailyFats = 0;
+    const foodDayKeys = Array.from(calsByDay.keys());
 
-    // Sleep Score (based on 7-9 hours)
-    let totalSleepMins = 0;
-    const activeSleepDays = Array.from(sleepByDay.values());
-    activeSleepDays.forEach(mins => {
-      totalSleepMins += mins;
-      if (mins >= 420) sleepScore += 100 / 7; // 7 hours +
-      else if (mins >= 360) sleepScore += 70 / 7;
-      else if (mins > 0) sleepScore += 40 / 7;
-    });
-    if (activeSleepDays.length === 0) sleepScore = 0;
+    if (foodDayKeys.length > 0) {
+      let totalNS = 0;
+      let totalCals = 0;
+      let totalPro = 0;
+      let totalCarbs = 0;
+      let totalFats = 0;
 
-    // Nutrition Score (hitting targets)
-    const activeFoodDays = Array.from(calsByDay.keys());
-    activeFoodDays.forEach(day => {
-      let dailyCals = calsByDay.get(day) || 0;
-      let dailyPro = proByDay.get(day) || 0;
-      let dayScore = 0;
-      if (dailyCals > 0 && Math.abs(dailyCals - targetCals) < (targetCals * 0.15)) dayScore += 50;
-      if (dailyPro > 0 && dailyPro >= (targetPro * 0.85)) dayScore += 50;
-      nutritionScore += dayScore / 7;
-    });
+      foodDayKeys.forEach(day => {
+        const dCals = calsByDay.get(day) || 0;
+        const dPro = proByDay.get(day) || 0;
+        const dCarbs = carbsByDay.get(day) || 0;
+        const dFats = fatsByDay.get(day) || 0;
 
-    // Consistency (how many days out of 7 did they log)
-    const loggedDays = new Set([...Array.from(sleepByDay.keys()), ...activeFoodDays]);
-    consistencyScore = (loggedDays.size / 7) * 100;
+        totalCals += dCals;
+        totalPro += dPro;
+        totalCarbs += dCarbs;
+        totalFats += dFats;
 
-    const baseScore = Math.round((sleepScore * 0.5) + (nutritionScore * 0.3) + (consistencyScore * 0.2));
+        // Calories Score (40% weight): target ±100 is 100, ±200 is 75, ±400 is 40, else 10
+        const calsDiff = Math.abs(dCals - targetCals);
+        const calsScore = calsDiff <= 100 ? 100 : calsDiff <= 200 ? 75 : calsDiff <= 400 ? 40 : 10;
+
+        // Protein Score (30% weight): >= target is 100, >= target - 15 is 85, >= target - 30 is 50, else 20
+        const proScore = dPro >= targetPro ? 100 : dPro >= targetPro - 15 ? 85 : dPro >= targetPro - 30 ? 50 : 20;
+
+        // Carbs Score (15% weight): ±10 is 100, ±20 is 70, ±30 is 40, else 15
+        const carbsDiff = Math.abs(dCarbs - targetCarbs);
+        const carbsScore = carbsDiff <= 10 ? 100 : carbsDiff <= 20 ? 70 : carbsDiff <= 30 ? 40 : 15;
+
+        // Fats Score (15% weight): ±10 is 100, ±15 is 70, ±20 is 40, else 15
+        const fatsDiff = Math.abs(dFats - targetFats);
+        const fatsScore = fatsDiff <= 10 ? 100 : fatsDiff <= 15 ? 70 : fatsDiff <= 20 ? 40 : 15;
+
+        totalNS += calsScore * 0.40 + proScore * 0.30 + carbsScore * 0.15 + fatsScore * 0.15;
+      });
+
+      nutritionScore = totalNS / foodDayKeys.length;
+      avgDailyCals = totalCals / foodDayKeys.length;
+      avgDailyPro = totalPro / foodDayKeys.length;
+      avgDailyCarbs = totalCarbs / foodDayKeys.length;
+      avgDailyFats = totalFats / foodDayKeys.length;
+    }
+
+    // ===== CONSISTENCY SCORE (both logs / 7, 20% weight) =====
+    let daysWithBothLogs = 0;
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(todayD.getTime() - d * msPerDay);
+      const dayStr = day.toDateString();
+      if (activeSleepDates.has(dayStr) && activeFoodDates.has(dayStr)) {
+        daysWithBothLogs++;
+      }
+    }
+    const consistencyScore = (daysWithBothLogs / 7) * 100;
+
+    // ===== WEIGHT TREND SCORE (15% weight) =====
+    let weightTrendScore = 50; // neutral default when no data
+    let weightTrendDirection: 'up' | 'down' | 'stable' | 'none' = 'none';
+    let weeklyWeightDelta = 0;
+
+    if (recentWeight.length >= 2) {
+      const sorted = [...recentWeight].sort((a, b) => a.timestamp - b.timestamp);
+      const earliest = sorted[0];
+      const latest = sorted[sorted.length - 1];
+      const daysBetween = Math.max(1, (latest.timestamp - earliest.timestamp) / msPerDay);
+      weeklyWeightDelta = ((latest.weight - earliest.weight) / daysBetween) * 7;
+
+      // Expected weekly change ranges by strategy
+      let expMin = -0.2, expMax = 0.2;
+      if (strategy === 'Cut') { expMin = -0.7; expMax = -0.2; }
+      else if (strategy === 'Lean Bulk') { expMin = 0.1; expMax = 0.4; }
+
+      if (weeklyWeightDelta >= expMin && weeklyWeightDelta <= expMax) {
+        weightTrendScore = 100;
+        weightTrendDirection = 'stable';
+      } else {
+        const dist = weeklyWeightDelta < expMin
+          ? Math.abs(weeklyWeightDelta - expMin)
+          : Math.abs(weeklyWeightDelta - expMax);
+        weightTrendScore = dist <= 0.3 ? 70 : 40;
+        weightTrendDirection = weeklyWeightDelta > 0 ? 'up' : 'down';
+      }
+    } else if (recentWeight.length === 1 && answers.weight) {
+      weeklyWeightDelta = recentWeight[0].weight - answers.weight;
+      let expMin = -0.2, expMax = 0.2;
+      if (strategy === 'Cut') { expMin = -0.7; expMax = -0.2; }
+      else if (strategy === 'Lean Bulk') { expMin = 0.1; expMax = 0.4; }
+
+      if (weeklyWeightDelta >= expMin && weeklyWeightDelta <= expMax) {
+        weightTrendScore = 100;
+        weightTrendDirection = 'stable';
+      } else {
+        const dist = weeklyWeightDelta < expMin
+          ? Math.abs(weeklyWeightDelta - expMin)
+          : Math.abs(weeklyWeightDelta - expMax);
+        weightTrendScore = dist <= 0.3 ? 70 : 40;
+        weightTrendDirection = weeklyWeightDelta > 0 ? 'up' : 'down';
+      }
+    }
+
+    // ===== FINAL SCORE =====
+    const baseScore = Math.round(
+      sleepScore * 0.35 +
+      nutritionScore * 0.30 +
+      consistencyScore * 0.20 +
+      weightTrendScore * 0.15
+    );
     const finalScore = Math.min(100, Math.max(0, baseScore));
 
-    // CNS Readiness logic
+    // ===== WARNING ENGINE =====
+    const warnings: string[] = [];
+    
+    let lowProteinDays = 0;
+    let carbsDeviateDays = 0;
+    let fatsDeviateDays = 0;
+    let calorieDeviateDays = 0;
+
+    foodDayKeys.forEach(day => {
+      const pro = proByDay.get(day) || 0;
+      const carb = carbsByDay.get(day) || 0;
+      const fat = fatsByDay.get(day) || 0;
+      const cals = calsByDay.get(day) || 0;
+
+      if (pro < targetPro - 15) lowProteinDays++;
+      if (carb < targetCarbs - 10 || carb > targetCarbs + 10) carbsDeviateDays++;
+      if (fat < targetFats - 10 || fat > targetFats + 10) fatsDeviateDays++;
+      if (Math.abs(cals - targetCals) > 150) calorieDeviateDays++;
+    });
+
+    if (lowProteinDays >= 3) {
+      warnings.push(`Protein below target by 15g+ on ${lowProteinDays} days this week.`);
+    }
+    if (carbsDeviateDays >= 3) {
+      warnings.push(`Carbs deviated from target by 10g+ on ${carbsDeviateDays} days this week.`);
+    }
+    if (fatsDeviateDays >= 3) {
+      warnings.push(`Fats deviated from target by 10g+ on ${fatsDeviateDays} days this week.`);
+    }
+    if (calorieDeviateDays >= 3) {
+      warnings.push(`Sustained calorie drift: intake off target by > 150 kcal on ${calorieDeviateDays} days.`);
+    }
+
+    if (recentWeight.length >= 2 || (recentWeight.length === 1 && answers.weight)) {
+      if (strategy === 'Cut' && weeklyWeightDelta > 0.1) {
+        warnings.push(`Excessive weight gain (+${weeklyWeightDelta.toFixed(1)} kg/wk) on a Cut strategy.`);
+      } else if (strategy === 'Cut' && weeklyWeightDelta < -0.8) {
+        warnings.push(`Excessive weight loss (${weeklyWeightDelta.toFixed(1)} kg/wk) on a Cut strategy.`);
+      } else if (strategy === 'Lean Bulk' && weeklyWeightDelta < -0.1) {
+        warnings.push(`Excessive weight loss (${weeklyWeightDelta.toFixed(1)} kg/wk) on a Lean Bulk strategy.`);
+      } else if (strategy === 'Lean Bulk' && weeklyWeightDelta > 0.5) {
+        warnings.push(`Excessive weight gain (+${weeklyWeightDelta.toFixed(1)} kg/wk) on a Lean Bulk strategy.`);
+      }
+    }
+
+    // ===== DYNAMIC STATUS CARD DESCRIPTION =====
     let cnsStatus = "Calculating...";
-    let cnsSub = "Need more sleep data.";
-    let cnsExpanded = "Please track your sleep and nutrition accurately to receive detailed readiness insights.";
+    let cnsSub = "Need more tracking data.";
+    let cnsExpanded = "Please track your sleep and nutrition to receive detailed readiness insights.";
     let cnsColor = "text-zinc-400";
     let iconColor = "text-zinc-600";
-    
+
+    const loggedDays = new Set([...Array.from(sleepByDay.keys()), ...foodDayKeys]);
+
     if (loggedDays.size > 0) {
       if (finalScore >= 80) {
         cnsStatus = "High Readiness";
         cnsSub = "Recovery optimal. Body and nervous system primed for training.";
-        cnsExpanded = "Your recovery systems are functioning efficiently. Sleep consistency and nutritional adherence are supporting strong recovery output.";
+        cnsExpanded = "All recovery factors are performing well. Sleep duration, nutrition adherence, and tracking consistency are supporting peak performance.";
         cnsColor = "text-emerald-400 font-bold";
         iconColor = "text-emerald-500";
-      } else if (finalScore >= 60) {
-        cnsStatus = "Moderate Fatigue";
-        cnsColor = "text-white font-bold";
-        iconColor = "text-indigo-500";
-        cnsExpanded = "Recovery quality is slightly reduced. Improving sleep consistency and nutritional execution may improve readiness.";
-        if (sleepScore < 75) {
-          cnsSub = "Recovery improving but still limited by recent fatigue.";
-        } else if (nutritionScore < 75) {
-          cnsSub = "Recovery improving but still limited by calorie/protein drift.";
-        } else {
-          cnsSub = "Recovery improving but still limited by tracking consistency.";
-        }
       } else {
-        cnsStatus = "Under Recovered";
-        cnsColor = "text-white font-bold";
-        iconColor = "text-red-500";
-        cnsExpanded = "Your body is currently showing signs of incomplete recovery. Prioritize sleep, calorie adherence, and reduced systemic stress.";
-        if (sleepScore < 60 && nutritionScore < 60) {
-          cnsSub = "Recovery below target due to sleep and nutrition trends.";
-        } else if (sleepScore < 60) {
-          cnsSub = "Recovery below target due to suboptimal sleep trends.";
-        } else if (nutritionScore < 60) {
-          cnsSub = "Recovery below target due to suboptimal nutrition trends.";
+        const causes: string[] = [];
+        if (sleepScore < 75) {
+          causes.push(`sleep averaging ${avgSleepHours.toFixed(1)}h (target 7h+)`);
+        }
+        if (nutritionScore < 75) {
+          const nutCauses: string[] = [];
+          if (avgDailyCals > 0 && Math.abs(avgDailyCals - targetCals) > 150) {
+            nutCauses.push(`calories off target by ${Math.round(Math.abs(avgDailyCals - targetCals))} kcal`);
+          }
+          if (avgDailyPro > 0 && avgDailyPro < targetPro - 15) {
+            nutCauses.push(`protein below target by ${Math.round(targetPro - avgDailyPro)}g`);
+          }
+          if (nutCauses.length > 0) {
+            causes.push(nutCauses.join(" and "));
+          } else {
+            causes.push("macro target deviations");
+          }
+        }
+        if (consistencyScore < 75) {
+          causes.push(`tracking consistency at ${Math.round(consistencyScore)}%`);
+        }
+        if (weightTrendScore < 75 && weeklyWeightDelta !== 0) {
+          if (strategy === 'Cut' && weeklyWeightDelta > 0) {
+            causes.push(`weight trending up (+${weeklyWeightDelta.toFixed(1)} kg/wk) on a Cut`);
+          } else if (strategy === 'Lean Bulk' && weeklyWeightDelta < 0) {
+            causes.push(`weight trending down (${weeklyWeightDelta.toFixed(1)} kg/wk) on a Bulk`);
+          } else if (Math.abs(weeklyWeightDelta) > 0.8) {
+            causes.push(`excessive weight change rate (${weeklyWeightDelta.toFixed(1)} kg/wk)`);
+          }
+        }
+
+        const causeText = causes.length > 0 ? causes.join(", ") : "minor recovery deviations";
+
+        if (finalScore >= 60) {
+          cnsStatus = "Moderate Readiness";
+          cnsSub = `Recovery limited by ${causeText}.`;
+          cnsExpanded = `Your readiness is moderate. Focus on resolving the following key issues: ${causeText}.`;
+          cnsColor = "text-white font-bold";
+          iconColor = "text-indigo-500";
+        } else if (finalScore >= 40) {
+          cnsStatus = "Low Readiness";
+          cnsSub = `Recovery compromised due to ${causeText}.`;
+          cnsExpanded = `Readiness is low. Prioritize addressing: ${causeText} to restore training capacity.`;
+          cnsColor = "text-amber-400 font-bold";
+          iconColor = "text-amber-500";
         } else {
-          cnsSub = "Recovery below target due to tracking consistency.";
+          cnsStatus = "Critical fatigue";
+          cnsSub = `System recovery severely impaired by ${causeText}.`;
+          cnsExpanded = `Readiness is critical. Severe recovery deficits detected in: ${causeText}. Reduce training volume and prioritize recovery immediately.`;
+          cnsColor = "text-red-400 font-bold";
+          iconColor = "text-red-500";
         }
       }
     }
 
-
-    // Insight logic
     let insight = "Track your sleep and nutrition to unlock recovery insights.";
     if (!isLocked) {
-      if (activeSleepDays.length > 0 && sleepScore < 50) {
-        insight = "Sleep inconsistency is currently lowering overall readiness.";
-      } else if (activeSleepDays.length > 2 && sleepScore > 80) {
-        insight = "Consistent rest is supporting deep biological recovery.";
-      } else if (activeFoodDays.length > 0 && nutritionScore > 80) {
-        insight = "High nutrition adherence is improving systemic tissue recovery.";
-      } else if (activeFoodDays.length > 0 && nutritionScore < 50) {
-        insight = "Caloric misalignment may be delaying optimal recovery.";
+      if (finalScore >= 80) {
+        insight = "All recovery systems are performing well. Maintain current habits.";
+      } else if (sleepScore < nutritionScore && sleepScore < consistencyScore) {
+        insight = "Sleep inconsistency is the primary factor limiting your recovery.";
+      } else if (nutritionScore < sleepScore && nutritionScore < consistencyScore) {
+        insight = "Nutritional adherence is holding back your recovery potential.";
+      } else if (consistencyScore < sleepScore && consistencyScore < nutritionScore) {
+        insight = "Inconsistent tracking creates blind spots in your recovery data.";
+      } else {
+        insight = "Recovery is moderate. Focus on your weakest factor for the best improvement.";
       }
     }
 
-    // Streak Logic
     let nightsAbove7 = 0;
-    recentSleep.forEach(s => {
-      if (s.totalMinutes >= 420) nightsAbove7++;
-    });
+    recentSleep.forEach(s => { if (s.totalMinutes >= 420) nightsAbove7++; });
+
+    const factors = [
+      { name: 'sleep', score: sleepScore, label: 'sleep duration' },
+      { name: 'nutrition', score: nutritionScore, label: 'nutritional adherence' },
+      { name: 'consistency', score: consistencyScore, label: 'tracking consistency' },
+      { name: 'weightTrend', score: weightTrendScore, label: 'weight trend alignment' }
+    ];
 
     return {
       sleepScore: Math.round(sleepScore),
       nutritionScore: Math.round(nutritionScore),
       consistencyScore: Math.round(consistencyScore),
+      weightTrendScore: Math.round(weightTrendScore),
       finalScore,
-      cnsStatus,
-      cnsSub,
-      cnsExpanded,
-      cnsColor,
-      iconColor,
+      cnsStatus, cnsSub, cnsExpanded, cnsColor, iconColor,
       insight,
       nightsAbove7,
       hasData: loggedDays.size > 0,
       isLocked,
-      recentSleep,
-      recentFood,
-      loggedDays
+      recentSleep, recentFood, recentWeight, loggedDays,
+      warnings,
+      calibrationDays,
+      hasSleepData, hasFoodData, hasWeightData,
+      weeklyWeightDelta,
+      weightTrendDirection,
+      factors,
+      avgSleepHours,
+      avgDailyCals,
+      avgDailyPro,
+      avgDailyCarbs,
+      avgDailyFats
     };
-  }, [sleepLogs, foodLogs, targetCals, targetPro, currentTime]);
+  }, [sleepLogs, foodLogs, weightLogs, targetCals, targetPro, targetCarbs, targetFats, strategy, currentTime, answers.weight]);
 
-  // Graph Data
-  const graphData = useMemo(() => {
-    const arr = [];
-    let maxHrs = 0;
-    
-    // Sort logs chronologically to map by entry index
-    const sortedLogs = [...sleepLogs].sort((a, b) => a.timestamp - b.timestamp);
-    
-    // Group logs by Adherence Day
-    const dailyTotals: { dateStr: string; minutes: number }[] = [];
-    sortedLogs.forEach(log => {
-       const dateStr = getAdherenceDateStr(log.timestamp);
-       const existing = dailyTotals.find(d => d.dateStr === dateStr);
-       if (existing) {
-           existing.minutes += log.totalMinutes;
-       } else {
-           dailyTotals.push({ dateStr, minutes: log.totalMinutes });
-       }
-    });
+  // ============================================================
+  // TOP ACTIONS — Impact-ranked recovery actions (top 3)
+  // ============================================================
+  const topActions = useMemo(() => {
+    if (recoveryData.isLocked || !recoveryData.hasData) return [];
 
-    for (let i = 0; i < 7; i++) {
-       const dayLabel = `Day ${i + 1}`;
-       if (i < dailyTotals.length) {
-          const hours = dailyTotals[i].minutes / 60;
-          if (hours > maxHrs) maxHrs = hours;
-          arr.push({ dateStr: dailyTotals[i].dateStr, dayLabel, hours });
-       } else {
-          arr.push({ dateStr: '', dayLabel, hours: 0 });
-       }
-    }
-    
-    return { arr, maxHrs: maxHrs < 8 ? 8 : maxHrs };
-  }, [sleepLogs, currentTime]);
+    const items: { title: string; current: string; target: string; action: string; impact: number }[] = [];
 
-  const recommendationData = useMemo(() => {
-    if (recoveryData.isLocked) return null;
-    
-    const activeSleepDates = new Set(sleepLogs.map(s => getAdherenceDateStr(s.timestamp)));
-    const activeFoodDates = new Set(foodLogs.map(f => getAdherenceDateStr(f.timestamp)));
-    
-    const todayD = getAdherenceDate(currentTime);
-    todayD.setHours(0, 0, 0, 0);
-    const msPerDay = 24 * 60 * 60 * 1000;
-
-    let latestConsecutiveWindow: string[] = [];
-    
-    for (let offset = 0; offset <= 30; offset++) {
-      const d0 = new Date(todayD.getTime() - offset * msPerDay);
-      const d1 = new Date(d0.getTime() - msPerDay);
-      const d2 = new Date(d1.getTime() - msPerDay);
-
-      const d0Str = d0.toDateString();
-      const d1Str = d1.toDateString();
-      const d2Str = d2.toDateString();
-
-      const hasSleepStreak = activeSleepDates.has(d0Str) && activeSleepDates.has(d1Str) && activeSleepDates.has(d2Str);
-      const hasFoodStreak = activeFoodDates.has(d0Str) && activeFoodDates.has(d1Str) && activeFoodDates.has(d2Str);
-
-      if (hasSleepStreak && hasFoodStreak) {
-         latestConsecutiveWindow = [d2Str, d1Str, d0Str];
-         break;
-      }
-    }
-    
-    const sleepFor3Days = sleepLogs.filter(s => latestConsecutiveWindow.includes(getAdherenceDateStr(s.timestamp)));
-    const foodFor3Days = foodLogs.filter(f => latestConsecutiveWindow.includes(getAdherenceDateStr(f.timestamp)));
-    
-    // calculate average sleep
-    const totalSleepMins = sleepFor3Days.reduce((acc, s) => acc + s.totalMinutes, 0);
-    const avgSleepMins = sleepFor3Days.length > 0 ? totalSleepMins / sleepFor3Days.length : 0;
-    const avgSleepHours = avgSleepMins / 60;
-    
-    // calculate food
-    const dailyCalsMap = new Map<string, number>();
-    foodFor3Days.forEach(f => {
-      const d = getAdherenceDateStr(f.timestamp);
-      dailyCalsMap.set(d, (dailyCalsMap.get(d) || 0) + f.calories);
-    });
-    
-    const dailyCalsValues = Array.from(dailyCalsMap.values());
-    const avgCals = dailyCalsValues.length > 0 ? dailyCalsValues.reduce((a, b) => a + b, 0) / dailyCalsValues.length : 0;
-    const avgProtein = (foodFor3Days.reduce((acc, f) => acc + f.protein, 0)) / (dailyCalsValues.length || 1);
-
-    const calsDiff = avgCals - targetCals;
-
-    // We need to score them to find the weakest point
-    const scores = [];
-    
-    // Sleep score (proxy for the 3 days)
-    let sScore = 100;
-    if (avgSleepHours < 6) sScore = 30;
-    else if (avgSleepHours < 7) sScore = 60;
-    
-    // Nutrition score (proxy for the 3 days)
-    let nScore = 100;
-    if (Math.abs(calsDiff) > targetCals * 0.15) nScore = 40; // Severe deficit/surplus
-    else if (Math.abs(calsDiff) > 100) nScore = 70;
-    if (avgProtein < targetPro * 0.8) nScore = Math.min(nScore, 35); // Protein deficiency
-    
-    // Consistency score (did they log both sleep and food for all 3 days?)
-    let daysWithBoth = 0;
-    latestConsecutiveWindow.forEach(d => {
-       if (activeSleepDates.has(d) && activeFoodDates.has(d)) daysWithBoth++;
-    });
-    const cScore = (daysWithBoth / 3) * 100;
-    
-    scores.push({ name: 'sleep', score: sScore });
-    scores.push({ name: 'nutrition', score: nScore });
-    scores.push({ name: 'consistency', score: cScore });
-    
-    scores.sort((a, b) => a.score - b.score);
-    const weakest = scores[0];
-
-    if (weakest.score >= 85) {
-       return {
-          windowId: latestConsecutiveWindow.join('|'),
-          title: "Optimize Recovery",
-          current: "All systems nominal",
-          target: "Maintain consistency",
-          actions: [
-             "Recovery baseline is strong.",
-             "Continue current nutrition and sleep habits.",
-             "Prioritize long-term routine adherence."
-          ]
-       };
-    }
-
-    if (weakest.name === 'sleep') {
-      const formattedAvg = Math.floor(avgSleepHours) + "h " + Math.round((avgSleepHours - Math.floor(avgSleepHours)) * 60) + "m";
-      return {
-         windowId: latestConsecutiveWindow.join('|'),
-         title: "Increase Sleep",
-         current: `${formattedAvg} avg`,
-         target: "7h 0m+ daily",
-         actions: [
-             "Increase sleep duration to hit a 7-9 hour target.",
-             "Sleep 45–60 minutes earlier.",
-             "Maintain consistent wake-up time.",
-             "Reduce late-night screen exposure."
-         ]
-      };
-    }
-
-     if (weakest.name === 'nutrition') {
-      if (avgCals < targetCals - 400) {
-         return {
-            windowId: latestConsecutiveWindow.join('|'),
-            title: "Severe Calorie Deficit",
-            current: `${formatCalories(avgCals)} avg`,
-            target: formatCalories(targetCals),
-            actions: [
-               "Increase caloric intake immediately.",
-               "Avoid prolonged under-fueling.",
-               "Prioritize recovery and performance."
-            ]
-         }
-      } else if (avgCals < targetCals - 100) {
-         return {
-            windowId: latestConsecutiveWindow.join('|'),
-            title: "Consistent Calorie Deficit",
-            current: `${formatCalories(avgCals)} avg`,
-            target: formatCalories(targetCals),
-            actions: [
-               "Increase intake by 150–250 kcal.",
-               "Improve recovery nutrition.",
-               "Add calories around training."
-            ]
-         }
-      } else if (avgCals > targetCals + 100) {
-         return {
-            windowId: latestConsecutiveWindow.join('|'),
-            title: "Consistent Calorie Surplus",
-            current: `${formatCalories(avgCals)} avg`,
-            target: formatCalories(targetCals),
-            actions: [
-               "Reduce daily intake by 100–150 kcal.",
-               "Prioritize lean protein.",
-               "Reduce unnecessary snack calories."
-            ]
-         }
-      } else if (avgProtein < targetPro * 0.8) {
-         return {
-            windowId: latestConsecutiveWindow.join('|'),
-            title: "Increase Protein",
-            current: `${formatMacro(avgProtein)} avg`,
-            target: `${formatMacro(targetPro)} daily`,
-            actions: [
-               "Protein is required for muscle repair and central nervous system recovery.",
-               "Aim to eat protein with every meal.",
-               "Consider a high-quality whey or plant protein supplement."
-            ]
-         };
-      } else {
-         return {
-            windowId: latestConsecutiveWindow.join('|'),
-            title: "Improve Consistency",
-            current: "Variable intake",
-            target: `Hit ${formatCalories(targetCals)}`,
-            actions: [
-               "Your daily energy intake is fluctuating.",
-               "Stabilize your calories to provide a predictable environment.",
-               "Hit your target ±100kcal daily."
-            ]
-         };
+    // 1. Protein Deficit
+    if (recoveryData.avgDailyPro > 0 && recoveryData.avgDailyPro < targetPro) {
+      const deficit = targetPro - recoveryData.avgDailyPro;
+      if (deficit > 5) {
+        items.push({
+          title: `Protein below target by ${Math.round(deficit)}g`,
+          current: `${Math.round(recoveryData.avgDailyPro)}g avg`,
+          target: `${Math.round(targetPro)}g daily`,
+          action: `Increase daily protein by adding protein-dense foods (chicken, fish, eggs, tofu) or whey protein to meet your target.`,
+          impact: deficit * 1.5
+        });
       }
     }
 
-    return {
-       windowId: latestConsecutiveWindow.join('|'),
-       title: "Log Data Consistently",
-       current: `${formatPercentage(cScore)} logged`,
-       target: "100%",
-       actions: [
-          "Missing logs create blind spots in your recovery data.",
-          "Log your nutrition and sleep daily to allow accurate trending."
-       ]
-    };
-  }, [recoveryData, targetPro, targetCals, sleepLogs, foodLogs]);
+    // 2. Calorie Deficit/Surplus
+    if (recoveryData.avgDailyCals > 0) {
+      const calDiff = targetCals - recoveryData.avgDailyCals;
+      if (calDiff > 50) {
+        items.push({
+          title: `Calories below target by ${Math.round(calDiff)} kcal`,
+          current: `${Math.round(recoveryData.avgDailyCals)} kcal avg`,
+          target: `${Math.round(targetCals)} kcal`,
+          action: `Add calorie-dense whole foods (nuts, avocado, extra grains) to meet target intake and support biological recovery.`,
+          impact: calDiff * 0.15
+        });
+      } else if (calDiff < -50) {
+        const surplus = Math.abs(calDiff);
+        items.push({
+          title: `Calories above target by ${Math.round(surplus)} kcal`,
+          current: `${Math.round(recoveryData.avgDailyCals)} kcal avg`,
+          target: `${Math.round(targetCals)} kcal`,
+          action: `Reduce daily portions or high-calorie fats/dressings to realign with your nutrition target.`,
+          impact: surplus * 0.15
+        });
+      }
+    }
+
+    // 3. Carbohydrate Deficit/Surplus
+    if (recoveryData.avgDailyCarbs > 0) {
+      const carbDiff = targetCarbs - recoveryData.avgDailyCarbs;
+      if (carbDiff > 10) {
+        items.push({
+          title: `Carbs below target by ${Math.round(carbDiff)}g`,
+          current: `${Math.round(recoveryData.avgDailyCarbs)}g avg`,
+          target: `${Math.round(targetCarbs)}g daily`,
+          action: `Add clean carbs (rice, potatoes, oats) to fuel your workout capacity and enhance muscular recovery.`,
+          impact: carbDiff * 1.0
+        });
+      } else if (carbDiff < -10) {
+        const surplus = Math.abs(carbDiff);
+        items.push({
+          title: `Carbs above target by ${Math.round(surplus)}g`,
+          current: `${Math.round(recoveryData.avgDailyCarbs)}g avg`,
+          target: `${Math.round(targetCarbs)}g daily`,
+          action: `Substitute starchy carb portions with non-starchy vegetables to manage daily carbohydrate targets.`,
+          impact: surplus * 1.0
+        });
+      }
+    }
+
+    // 4. Fat Deficit/Surplus
+    if (recoveryData.avgDailyFats > 0) {
+      const fatDiff = targetFats - recoveryData.avgDailyFats;
+      if (fatDiff > 5) {
+        items.push({
+          title: `Fats below target by ${Math.round(fatDiff)}g`,
+          current: `${Math.round(recoveryData.avgDailyFats)}g avg`,
+          target: `${Math.round(targetFats)}g daily`,
+          action: `Incorporate healthy fats (olive oil, nuts, peanut butter) to support hormonal optimization and joint health.`,
+          impact: fatDiff * 1.5
+        });
+      } else if (fatDiff < -5) {
+        const surplus = Math.abs(fatDiff);
+        items.push({
+          title: `Fats above target by ${Math.round(surplus)}g`,
+          current: `${Math.round(recoveryData.avgDailyFats)}g avg`,
+          target: `${Math.round(targetFats)}g daily`,
+          action: `Choose leaner cuts of meat and reduce cooking oils to realign with fat thresholds.`,
+          impact: surplus * 1.5
+        });
+      }
+    }
+
+    // 5. Sleep Deficit
+    if (recoveryData.avgSleepHours > 0 && recoveryData.avgSleepHours < 7) {
+      const sleepDeficit = 7 - recoveryData.avgSleepHours;
+      items.push({
+        title: `Sleep below target by ${Math.floor(sleepDeficit)}h ${Math.round((sleepDeficit % 1) * 60)}m`,
+        current: `${Math.floor(recoveryData.avgSleepHours)}h ${Math.round((recoveryData.avgSleepHours % 1) * 60)}m avg`,
+        target: "7h 0m+ daily",
+        action: `Prioritize sleep hygiene. Set a strict bedtime schedule and wind down without screens 30 minutes before bed.`,
+        impact: sleepDeficit * 45
+      });
+    }
+
+    // 6. Weight Trend Divergence
+    if (recoveryData.weeklyWeightDelta !== 0) {
+      if (strategy === 'Cut' && recoveryData.weeklyWeightDelta > 0.1) {
+        items.push({
+          title: `Weight trending up on a Cut`,
+          current: `+${recoveryData.weeklyWeightDelta.toFixed(1)} kg/wk`,
+          target: `-0.2 to -0.7 kg/wk`,
+          action: `Energy balance is positive. Audit your food logging accuracy and ensure no hidden calories are being missed.`,
+          impact: Math.abs(recoveryData.weeklyWeightDelta - (-0.4)) * 30
+        });
+      } else if (strategy === 'Cut' && recoveryData.weeklyWeightDelta < -0.8) {
+        items.push({
+          title: `Weight dropping faster than planned`,
+          current: `${recoveryData.weeklyWeightDelta.toFixed(1)} kg/wk`,
+          target: `-0.2 to -0.7 kg/wk`,
+          action: `Rate of fat loss is too aggressive. Increase calories slightly to protect lean muscle tissue from catabolism.`,
+          impact: Math.abs(recoveryData.weeklyWeightDelta - (-0.4)) * 30
+        });
+      } else if (strategy === 'Lean Bulk' && recoveryData.weeklyWeightDelta < -0.1) {
+        items.push({
+          title: `Weight dropping on a Bulk`,
+          current: `${recoveryData.weeklyWeightDelta.toFixed(1)} kg/wk`,
+          target: `+0.1 to +0.4 kg/wk`,
+          action: `Energy balance is negative. Increase daily intake by 200-300 kcal to provide the surplus needed for hypertrophy.`,
+          impact: Math.abs(recoveryData.weeklyWeightDelta - 0.25) * 30
+        });
+      } else if (strategy === 'Lean Bulk' && recoveryData.weeklyWeightDelta > 0.5) {
+        items.push({
+          title: `Weight gaining faster than planned`,
+          current: `+${recoveryData.weeklyWeightDelta.toFixed(1)} kg/wk`,
+          target: `+0.1 to +0.4 kg/wk`,
+          action: `Rate of weight gain is too high. Reduce daily intake slightly to avoid excessive body fat accumulation.`,
+          impact: Math.abs(recoveryData.weeklyWeightDelta - 0.25) * 30
+        });
+      }
+    }
+
+    // 7. Consistency Gaps
+    if (recoveryData.consistencyScore < 90) {
+      items.push({
+        title: "Tracking consistency gaps",
+        current: `${Math.round(recoveryData.consistencyScore)}% logged`,
+        target: "100%",
+        action: "Log both sleep metrics and macro intake daily to ensure accurate bio-readiness tracking.",
+        impact: (100 - recoveryData.consistencyScore) * 0.20
+      });
+    }
+
+    // Sort by impact score descending
+    items.sort((a, b) => b.impact - a.impact);
+    return items.slice(0, 3);
+  }, [recoveryData, targetCals, targetPro, targetCarbs, targetFats, strategy]);
 
   const actionableMessage = useMemo(() => {
     if (recoveryData.isLocked) return "Log data to unlock recommendations";
-    
-    const factors = [
-      { name: "sleep", score: recoveryData.sleepScore },
-      { name: "nutrition", score: recoveryData.nutritionScore },
-      { name: "consistency", score: recoveryData.consistencyScore }
-    ];
-    
-    factors.sort((a, b) => a.score - b.score);
-    const weakest = factors[0];
-    
-    if (weakest.score >= 85) {
-      return "Maintain optimal habits";
-    }
-    
-    if (weakest.name === "sleep") {
-      return "Increase sleep consistency";
-    }
-    
-    if (weakest.name === "nutrition") {
-      if (recommendationData && recommendationData.title === "Increase Protein") {
-        return "Meet protein target daily";
-      }
-      return "Reduce calorie drift";
-    }
-    
-    return "Improve tracking consistency";
-  }, [recoveryData.isLocked, recoveryData.sleepScore, recoveryData.nutritionScore, recoveryData.consistencyScore, recommendationData]);
-
-  const windowId = recommendationData ? recommendationData.windowId : null;
+    if (topActions.length === 0) return "Maintain optimal habits";
+    return topActions[0].title;
+  }, [recoveryData.isLocked, topActions]);
 
   useEffect(() => {
-     if (recommendationData && windowId && !recoveryData.isLocked) {
+    if (topActions.length > 0 && !recoveryData.isLocked) {
+      try {
         const storedStr = localStorage.getItem('vaelor_rec_history') || '[]';
-        try {
-           const history = JSON.parse(storedStr);
-           const strRec = JSON.stringify(recommendationData);
-           const exists = history.find((h: any) => h.windowId === windowId);
-           
-           if (!exists || exists.rec !== strRec) {
-              const filtered = history.filter((h: any) => h.windowId !== windowId);
-              filtered.unshift({
-                 windowId,
-                 timestamp: Date.now(),
-                 rec: strRec
-              });
-              localStorage.setItem('vaelor_rec_history', JSON.stringify(filtered.slice(0, 30)));
-           }
-        } catch(e) {}
-     }
-  }, [recommendationData, windowId, recoveryData.isLocked]);
+        const history = JSON.parse(storedStr);
+        const snapshot = JSON.stringify(topActions);
+        const dateKey = new Date().toDateString();
+        const exists = history.find((h: any) => h.dateKey === dateKey);
+
+        if (!exists || exists.rec !== snapshot) {
+          const filtered = history.filter((h: any) => h.dateKey !== dateKey);
+          filtered.unshift({ dateKey, timestamp: Date.now(), rec: snapshot });
+          localStorage.setItem('vaelor_rec_history', JSON.stringify(filtered.slice(0, 30)));
+        }
+      } catch(e) {}
+    }
+  }, [topActions, recoveryData.isLocked]);
 
   return (
     <div onScroll={onScroll} className="flex flex-col h-full bg-[#030305] text-zinc-100 no-scrollbar relative overflow-y-auto w-full p-6" style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
       <div className="relative z-10 flex flex-col space-y-8 max-w-lg mx-auto w-full pt-4">
-        
+
         {/* Header */}
         <div className="space-y-1">
-          <motion.h1 
+          <motion.h1
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
@@ -488,7 +615,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           >
             Readiness
           </motion.h1>
-          <motion.p 
+          <motion.p
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
@@ -499,7 +626,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
         </div>
 
         {/* SECTION 1: Recovery Score Hero */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.6, delay: 0.1 }}
@@ -510,11 +637,11 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             <svg width="176" height="176" viewBox="0 0 176 176" className="transform -rotate-90">
               <circle cx="88" cy="88" r="84" fill="none" stroke="rgba(255,255,255,0.02)" strokeWidth="1" />
               <circle cx="88" cy="88" r="76" fill="none" stroke="#0d0d11" strokeWidth="8" />
-              <motion.circle 
-                cx="88" cy="88" r="76" 
-                fill="none" 
-                stroke="url(#premiumRecoveryGradient)" 
-                strokeWidth="8" 
+              <motion.circle
+                cx="88" cy="88" r="76"
+                fill="none"
+                stroke="url(#premiumRecoveryGradient)"
+                strokeWidth="8"
                 strokeLinecap="round"
                 strokeDasharray={477}
                 initial={{ strokeDashoffset: 477 }}
@@ -541,33 +668,70 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           </div>
         </motion.div>
 
-        {/* SECTION 2: CNS READINESS CARD OR LOCKED MESSAGE */}
+        {/* SECTION 2: CNS READINESS CARD OR CALIBRATION STATE */}
         {recoveryData.isLocked ? (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2 }}
-            className="p-5 border border-red-500/20 bg-red-500/[0.02] rounded-2xl relative overflow-hidden"
+            className="flex flex-col border border-white/5 bg-[#0a0a0c]/80 rounded-2xl relative overflow-hidden"
           >
-            <div className="flex items-start gap-4">
-               <ShieldCheck className="w-5 h-5 text-red-400 mt-0.5 shrink-0" />
-               <div className="flex flex-col gap-1">
-                 <span className="text-sm font-medium text-red-200">Insufficient Data</span>
-                 <p className="text-xs font-light text-red-300 leading-relaxed">
-                   Recovery insights unlock after 3 consecutive days of tracking. Please log sleep and nutrition consistently to build your baseline.
-                 </p>
-               </div>
+            <div className="absolute inset-0 bg-gradient-to-br from-purple-500/[0.04] to-blue-500/[0.02] pointer-events-none" />
+            <div className="p-5 relative z-10">
+              <div className="flex items-center gap-3 mb-4">
+                <Activity className="w-4 h-4 text-purple-400 animate-pulse" />
+                <span className="text-sm font-semibold text-white tracking-wide">Recovery Engine Calibrating</span>
+              </div>
+
+              <div className="flex flex-col gap-2 mb-5">
+                {[
+                  { label: "Sleep", active: recoveryData.hasSleepData },
+                  { label: "Calories", active: recoveryData.hasFoodData },
+                  { label: "Protein", active: recoveryData.hasFoodData },
+                  { label: "Carbs", active: recoveryData.hasFoodData },
+                  { label: "Fats", active: recoveryData.hasFoodData },
+                  { label: "Weight Trend", active: recoveryData.hasWeightData },
+                  { label: "Consistency", active: recoveryData.calibrationDays > 0 },
+                ].map((item, i) => (
+                  <div key={i} className="flex items-center gap-2.5">
+                    {item.active ? (
+                      <div className="w-4 h-4 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">
+                        <Check className="w-2.5 h-2.5 text-emerald-400" />
+                      </div>
+                    ) : (
+                      <div className="w-4 h-4 rounded-full border border-zinc-700 shrink-0" />
+                    )}
+                    <span className={`text-xs font-light ${item.active ? 'text-zinc-300' : 'text-zinc-600'}`}>{item.label}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Calibration progress bar */}
+              <div className="mb-2">
+                <div className="h-1 w-full bg-white/5 rounded-full overflow-hidden">
+                  <motion.div
+                    className="h-full bg-gradient-to-r from-purple-500 to-blue-500 rounded-full"
+                    initial={{ width: 0 }}
+                    animate={{ width: `${(Math.min(recoveryData.calibrationDays, 7) / 7) * 100}%` }}
+                    transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-zinc-500 font-light">Recovery analysis unlocks after 7 days of tracking.</span>
+                <span className="text-[10px] text-purple-400 font-medium">Day {Math.min(recoveryData.calibrationDays, 7)} of 7</span>
+              </div>
             </div>
           </motion.div>
         ) : (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2 }}
             className="flex flex-col border border-white/5 bg-[#0a0a0c]/80 rounded-2xl relative overflow-hidden"
           >
             <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/[0.03] to-purple-500/[0.02] pointer-events-none" />
-            <button 
+            <button
               onClick={() => setIsCnsExpanded(!isCnsExpanded)}
               className="p-5 flex flex-col w-full text-left relative z-10 transition-colors hover:bg-white/[0.02]"
             >
@@ -602,18 +766,41 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           </motion.div>
         )}
 
-        {/* SECTION 3: RECOVERY FACTORS SECTION */}
-        <motion.div 
+        {/* SECTION: Warning Alerts */}
+        {!recoveryData.isLocked && recoveryData.warnings.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.25 }}
+            className="p-4 rounded-xl border border-red-500/10 bg-red-500/[0.02] flex flex-col gap-2"
+          >
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-red-400 font-semibold">Active Physiological Warnings</span>
+            </div>
+            <ul className="list-disc list-inside text-xs font-light text-zinc-400 space-y-1.5">
+              {recoveryData.warnings.map((w, idx) => (
+                <li key={idx} className="leading-relaxed">
+                  <span className="text-zinc-300">{w}</span>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+        )}
+
+        {/* SECTION 3: RECOVERY FACTORS (2x2 GRID + FULL WIDTH ACTION BUTTON) */}
+        <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.3 }}
           className="flex flex-col gap-3.5"
         >
-          {/* Top Row: Sleep Engine and Consistency in a 2-column grid */}
+          {/* 2x2 Grid of factors */}
           <div className="grid grid-cols-2 gap-3.5">
             {[
               { label: "Sleep Engine", score: recoveryData.sleepScore, icon: <Moon className="w-4 h-4 text-purple-400" /> },
-              { label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> }
+              { label: "Nutrition Base", score: recoveryData.nutritionScore, icon: <Zap className="w-4 h-4 text-indigo-400" /> },
+              { label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> },
+              { label: "Weight Trend", score: recoveryData.weightTrendScore, icon: <Activity className="w-4 h-4 text-blue-400" /> }
             ].map((factor, i) => (
               <div key={i} className="p-4 rounded-xl bg-[#0a0a0c] border border-white/5 flex flex-col justify-between aspect-square hover:bg-[#111114] hover:border-white/10 transition-all duration-500 relative group">
                 <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
@@ -631,13 +818,13 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             ))}
           </div>
 
-          {/* Second Row: Improve Recovery Action Card (Full Width Rectangle) */}
-          <button 
+          {/* Action Plan Button (Full Width) */}
+          <button
             disabled={recoveryData.isLocked}
-            onClick={() => setShowRecommendations(true)} 
+            onClick={() => setShowRecommendations(true)}
             className={`w-full p-4 rounded-2xl border transition-all duration-300 relative overflow-hidden group flex items-center justify-between text-left ${
-              recoveryData.isLocked 
-                ? 'bg-[#0a0a0c] border-white/5 opacity-50 cursor-not-allowed' 
+              recoveryData.isLocked
+                ? 'bg-[#0a0a0c] border-white/5 opacity-50 cursor-not-allowed'
                 : 'bg-[#0a0a0c] border-white/5 hover:border-white/10 hover:bg-[#111114]'
             }`}
           >
@@ -660,7 +847,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
 
         {/* SECTION 5: RECOVERY INSIGHT CARD & STREAK */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.5 }}
@@ -671,7 +858,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               {recoveryData.insight}
             </p>
           </div>
-          
+
           <div className="flex items-center gap-3 p-4 rounded-xl border border-white/5 bg-[#0a0a0c]">
             <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center">
               <Moon className="w-4 h-4 text-purple-400" />
@@ -685,9 +872,9 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
       </div>
 
-      {/* Recommendations Bottom Sheet */}
+      {/* Top Actions Bottom Sheet */}
       <AnimatePresence>
-        {showRecommendations && recommendationData && (
+        {showRecommendations && (
           <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 sm:p-6" style={{ zIndex: 9999 }}>
             <motion.div
               initial={{ opacity: 0 }}
@@ -709,37 +896,48 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 <div className="flex items-start justify-between">
                   <div className="flex flex-col gap-1">
                     <span className="text-[10px] sm:text-xs font-sans tracking-[0.2em] uppercase text-zinc-500">Action Plan</span>
-                    <h2 className="text-2xl font-light text-white tracking-tight leading-tight">{recommendationData.title}</h2>
+                    <h2 className="text-2xl font-light text-white tracking-tight leading-tight">
+                      {topActions.length > 0 ? "Top Recovery Issues" : "Recovery Optimal"}
+                    </h2>
                   </div>
                   <button onClick={() => setShowRecommendations(false)} className="p-2 -mr-2 -mt-2 text-zinc-500 hover:text-white transition-colors bg-[#111] rounded-full">
                     <X className="w-5 h-5" />
                   </button>
                 </div>
-                
-                <div className="flex gap-4">
-                   <div className="flex-1 flex flex-col gap-1 p-4 bg-white/5 rounded-2xl">
-                      <span className="text-[10px] uppercase font-sans tracking-wider text-zinc-500">Current</span>
-                      <span className="text-lg font-light text-white">{recommendationData.current}</span>
-                   </div>
-                   <div className="flex-1 flex flex-col gap-1 p-4 bg-white/5 rounded-2xl border border-white/10">
-                      <span className="text-[10px] uppercase font-sans tracking-wider text-zinc-500">Target</span>
-                      <span className="text-lg font-light text-white">{recommendationData.target}</span>
-                   </div>
-                </div>
 
-                <div className="p-4 bg-white/[0.03] border border-white/5 rounded-2xl flex flex-col gap-3">
-                  {recommendationData.actions?.map((step, idx) => (
-                    <div key={idx} className="flex items-start gap-3">
-                      <div className="mt-0.5 justify-center flex items-center bg-white/10 rounded-full p-0.5 shrink-0">
-                        {/* A tiny checkmark inside a circle, or just a checkmark */}
-                        <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                           <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                        </svg>
+                {topActions.length > 0 ? (
+                  <div className="flex flex-col gap-4">
+                    {topActions.map((action, idx) => (
+                      <div key={idx} className="p-4 bg-white/[0.03] border border-white/5 rounded-2xl flex flex-col gap-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center shrink-0">
+                            <span className="text-[10px] font-semibold text-white">{idx + 1}</span>
+                          </div>
+                          <span className="text-sm font-medium text-white leading-snug">{action.title}</span>
+                        </div>
+                        <div className="flex gap-3">
+                          <div className="flex-1 flex flex-col gap-0.5 px-3 py-2 bg-white/5 rounded-xl">
+                            <span className="text-[9px] uppercase font-sans tracking-wider text-zinc-500">Current</span>
+                            <span className="text-xs font-light text-white">{action.current}</span>
+                          </div>
+                          <div className="flex-1 flex flex-col gap-0.5 px-3 py-2 bg-white/5 rounded-xl border border-white/10">
+                            <span className="text-[9px] uppercase font-sans tracking-wider text-zinc-500">Target</span>
+                            <span className="text-xs font-light text-white">{action.target}</span>
+                          </div>
+                        </div>
+                        <p className="text-xs font-light text-zinc-400 leading-relaxed">{action.action}</p>
                       </div>
-                      <span className="text-sm leading-relaxed text-zinc-300 font-light">{step}</span>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-5 bg-emerald-500/[0.05] border border-emerald-500/10 rounded-2xl flex flex-col items-center gap-2 text-center">
+                    <div className="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center mb-1">
+                      <Check className="w-5 h-5 text-emerald-400" />
                     </div>
-                  ))}
-                </div>
+                    <span className="text-sm font-medium text-emerald-200">All recovery factors are performing optimally.</span>
+                    <span className="text-xs text-zinc-400 font-light">Continue maintaining your current habits for sustained results.</span>
+                  </div>
+                )}
               </div>
             </motion.div>
           </div>
@@ -748,4 +946,3 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     </div>
   );
 }
-
