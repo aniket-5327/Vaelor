@@ -221,6 +221,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
         trainingExperience,
         biggestFrustrations,
         desiredPhysiqueStyle,
+        weightUnit,
+        heightUnit,
       };
       onComplete(answers);
     }

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { OnboardingAnswers, TrainingExperience } from "../../types";
+import { OnboardingAnswers } from "../../types";
 import { NumericInput } from "../NumericInput";
 
 interface EditProfileMenuProps {
@@ -9,21 +9,94 @@ interface EditProfileMenuProps {
 }
 
 export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfileMenuProps) {
+  const isLbs = answers.weightUnit === "lbs";
+  const isFt = answers.heightUnit === "ft";
+
+  // Initial display height: if ft, convert cm to inches. Otherwise keep cm.
+  const displayHeight = isFt ? Math.round(answers.height / 2.54) : answers.height;
+  // Initial display weight: if lbs, convert kg to lbs. Otherwise keep kg.
+  const displayWeight = isLbs ? Math.round(answers.weight * 2.20462 * 10) / 10 : answers.weight;
+
   const [formData, setFormData] = useState<Partial<OnboardingAnswers>>({
     firstName: answers.firstName || "",
     age: answers.age || 25,
-    height: answers.height || 175,
+    height: displayHeight || 175,
     gender: answers.gender || "male",
-    weight: answers.weight || 75,
+    weight: displayWeight || 75,
     targetTimeline: answers.targetTimeline || "12 Weeks",
   });
+
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleChange = (field: keyof OnboardingAnswers, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
   const handleSave = () => {
-    onUpdateAnswers(formData);
+    if (!formData.firstName || formData.firstName.trim() === "") {
+      setErrorMsg("First name cannot be empty.");
+      return;
+    }
+    if (formData.age === undefined || formData.age === null || String(formData.age).trim() === "") {
+      setErrorMsg("Age cannot be empty.");
+      return;
+    }
+    if (formData.height === undefined || formData.height === null || String(formData.height).trim() === "") {
+      setErrorMsg("Height cannot be empty.");
+      return;
+    }
+    if (formData.weight === undefined || formData.weight === null || String(formData.weight).trim() === "") {
+      setErrorMsg("Weight cannot be empty.");
+      return;
+    }
+
+    const ageNum = Number(formData.age);
+    const heightDisplayNum = Number(formData.height);
+    const weightDisplayNum = Number(formData.weight);
+
+    if (isNaN(ageNum) || ageNum < 13 || ageNum > 100) {
+      setErrorMsg("Age must be between 13 and 100 years.");
+      return;
+    }
+
+    // Convert displays back to metric (cm / kg) for saving
+    let heightCm = heightDisplayNum;
+    if (isFt) {
+      heightCm = Math.round(heightDisplayNum * 2.54 * 10) / 10;
+    }
+
+    let weightKg = weightDisplayNum;
+    if (isLbs) {
+      weightKg = Math.round((weightDisplayNum / 2.20462) * 10) / 10;
+    }
+
+    if (isNaN(heightCm) || heightCm < 100 || heightCm > 250) {
+      if (isFt) {
+        setErrorMsg("Height must be between 39.4 and 98.4 inches.");
+      } else {
+        setErrorMsg("Height must be between 100 and 250 cm.");
+      }
+      return;
+    }
+
+    if (isNaN(weightKg) || weightKg < 30 || weightKg > 300) {
+      if (isLbs) {
+        setErrorMsg("Weight must be between 66 and 660 lbs.");
+      } else {
+        setErrorMsg("Weight must be between 30 and 300 kg.");
+      }
+      return;
+    }
+
+    onUpdateAnswers({
+      firstName: formData.firstName.trim(),
+      gender: formData.gender,
+      targetTimeline: formData.targetTimeline,
+      age: Math.round(ageNum),
+      height: Math.round(heightCm),
+      weight: Math.round(weightKg * 10) / 10,
+    });
+    setErrorMsg(null);
     onBack();
   };
 
@@ -39,6 +112,12 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
           Save
         </button>
       </div>
+
+      {errorMsg && (
+        <div className="mx-6 mt-4 p-3 bg-red-950/40 border border-red-500/30 rounded-xl text-xs text-red-400 font-sans">
+          {errorMsg}
+        </div>
+      )}
 
       <div className="p-6 flex flex-col gap-6 overflow-y-auto hidden-scrollbar flex-grow">
         <div className="space-y-5">
@@ -63,8 +142,11 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
               />
             </label>
             <label className="flex flex-col gap-2">
-              <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">Height (cm)</span>
+              <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">
+                Height ({isFt ? "inches" : "cm"})
+              </span>
               <NumericInput 
+                allowDecimals={isFt}
                 value={formData.height === undefined ? "" : formData.height} 
                 onChange={(val) => handleChange("height", val)}
                 className="bg-zinc-900 border border-white/5 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-white/20 transition-colors font-light"
@@ -86,7 +168,9 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
           </label>
 
           <label className="flex flex-col gap-2">
-            <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">Weight (kg)</span>
+            <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">
+              Weight ({isLbs ? "lbs" : "kg"})
+            </span>
             <NumericInput 
               allowDecimals={true}
               value={formData.weight === undefined ? "" : formData.weight} 

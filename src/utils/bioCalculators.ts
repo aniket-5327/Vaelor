@@ -16,10 +16,20 @@ export function calculatePhysiqueCore(
   targetWeight?: number,
   targetTimeline: string = "12 Weeks"
 ) {
-  const effectiveWeight = targetWeight || weight;
+  // Defensive clamping and fallbacks to prevent division-by-zero, NaN, or Infinity
+  const safeWeight = Math.max(30, Math.min(300, isNaN(weight) || weight <= 0 ? 70 : weight));
+  const safeHeight = Math.max(100, Math.min(250, isNaN(height) || height <= 0 ? 170 : height));
+  const safeAge = Math.max(13, Math.min(100, isNaN(age) || age <= 0 ? 25 : age));
+  const safeBodyFat = Math.max(2, Math.min(60, isNaN(bodyFat) || bodyFat < 0 ? 15 : bodyFat));
+
+  const safeTargetWeight = targetWeight !== undefined && targetWeight !== null
+    ? Math.max(30, Math.min(300, isNaN(targetWeight) || targetWeight <= 0 ? safeWeight : targetWeight))
+    : undefined;
+
+  const effectiveWeight = safeTargetWeight || safeWeight;
   // 1. BMI Calculation
-  const heightM = height / 100;
-  const bmi = weight / (heightM * heightM);
+  const heightM = safeHeight / 100;
+  const bmi = safeWeight / (heightM * heightM);
   let bmiCategory = "Unknown";
   
   if (bmi < 18.5) {
@@ -34,8 +44,8 @@ export function calculatePhysiqueCore(
 
   // 2. FFMI (Fat Free Mass Index) & Normalized FFMI
   // Current Lean Body Mass (based on current actual weight) and Target Lean Body Mass (based on effective weight)
-  const currentLbm = weight * (1 - bodyFat / 100);
-  const lbm = effectiveWeight * (1 - bodyFat / 100);
+  const currentLbm = safeWeight * (1 - safeBodyFat / 100);
+  const lbm = effectiveWeight * (1 - safeBodyFat / 100);
   const ffmi = currentLbm / (heightM * heightM);
   
   // Normalized FFMI adjusts for heights differing from 1.8m
@@ -58,14 +68,14 @@ export function calculatePhysiqueCore(
 
   // 3. Basal Metabolic Rate (Katch-McArdle when body fat is known, fallback to Mifflin-St Jeor)
   let bmr = 0;
-  if (bodyFat && bodyFat > 0) {
+  if (safeBodyFat && safeBodyFat > 0) {
     bmr = 370 + (21.6 * lbm);
   } else {
     let baseBmr = 0;
     if (gender === 'male' || gender === 'other') {
-      baseBmr = (10 * effectiveWeight) + (6.25 * height) - (5 * age) + 5;
+      baseBmr = (10 * effectiveWeight) + (6.25 * safeHeight) - (5 * safeAge) + 5;
     } else {
-      baseBmr = (10 * effectiveWeight) + (6.25 * height) - (5 * age) - 161;
+      baseBmr = (10 * effectiveWeight) + (6.25 * safeHeight) - (5 * safeAge) - 161;
     }
     bmr = baseBmr;
   }
@@ -126,7 +136,7 @@ export function calculatePhysiqueCore(
 
   // Scale deficit based on body fat (higher BF -> larger deficit capacity)
   const avgBf = gender === 'female' ? 22 : 15;
-  const bodyFatDeficitBonus = Math.max(0, (bodyFat - avgBf) * 0.002);
+  const bodyFatDeficitBonus = Math.max(0, (safeBodyFat - avgBf) * 0.002);
   deficitFactor = Math.max(0.75, deficitFactor - bodyFatDeficitBonus);
 
   // Target Timeline modifier (robust normalization)
@@ -198,7 +208,7 @@ export function calculatePhysiqueCore(
       currentBfLimit = gender === "female" ? 26 : 18;
     }
 
-    if (bodyFat > currentBfLimit) {
+    if (safeBodyFat > currentBfLimit) {
       recommendedStrategy = "Cut";
       const baseDeficit = 1 - deficitFactor;
       const finalDeficit = Math.max(0.10, baseDeficit * timelineMultiplier);

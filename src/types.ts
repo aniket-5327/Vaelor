@@ -17,6 +17,8 @@ export interface OnboardingAnswers {
   desiredPhysiqueStyle: string;
   targetTimeline?: string;
   targetWeight?: number;
+  weightUnit?: 'kg' | 'lbs';
+  heightUnit?: 'cm' | 'ft';
 }
 
 export type PhysiqueGoal = 'Fat Loss' | 'Muscle Gain' | 'Recomp' | 'Athletic Performance' | 'Aesthetic Physique';

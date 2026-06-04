@@ -317,14 +317,28 @@ function AppInner() {
     const isLoggedOut = localStorage.getItem("vaelor_session_active") === "false";
     if (isLoggedOut) return null;
     const local = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
-    return local ? JSON.parse(local) : null;
+    if (!local) return null;
+    try {
+      return JSON.parse(local);
+    } catch (e) {
+      console.error("Corrupted onboarding answers cache detected, clearing:", e);
+      localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
+      return null;
+    }
   });
 
   const [aiAnalysis, setAiAnalysis] = useState<GeminiAnalysisPayload | null>(() => {
     const isLoggedOut = localStorage.getItem("vaelor_session_active") === "false";
     if (isLoggedOut) return null;
     const local = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-    return local ? JSON.parse(local) : null;
+    if (!local) return null;
+    try {
+      return JSON.parse(local);
+    } catch (e) {
+      console.error("Corrupted onboarding analysis cache detected, clearing:", e);
+      localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
+      return null;
+    }
   });
 
   const [isFallback, setIsFallback] = useState(() => {
@@ -518,6 +532,9 @@ function AppInner() {
             // Do not hydrate stale data across accounts
             setAnswers(null);
             setAiAnalysis(null);
+            setFoodLogs([]);
+            setSleepLogs([]);
+            setWeightLogs([]);
             
             // Clear stale onboarding and log caches
             localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
@@ -703,9 +720,15 @@ function AppInner() {
               console.warn("[Vaelor Sync Fail Path Cache Check] Cache UID mismatch (account switch). Restricting local storage loading.");
               setAnswers(null);
               setAiAnalysis(null);
+              setFoodLogs([]);
+              setSleepLogs([]);
+              setWeightLogs([]);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.IS_FALLBACK);
+              localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
+              localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
+              localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
               localStorage.removeItem("vaelor_cache_owner_uid");
               localStorage.removeItem("vaelor_cache_owner_email");
               localStorage.removeItem("hasSeenIntro");
