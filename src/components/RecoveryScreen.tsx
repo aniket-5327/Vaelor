@@ -71,20 +71,15 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     }
 
     // --- Calibration Progress ---
-    // Count the longest recent consecutive streak (from today or yesterday).
+    // Count how many of the last 7 days (including today) have either sleep OR food logs.
+    // This correctly displays the user's active progress (e.g. Day 6 of 7 if today is partially tracked).
     let calibrationDays = 0;
-    for (let offset = 0; offset <= 1; offset++) {
-      let count = 0;
-      for (let d = 0; d < 7; d++) {
-        const day = new Date(todayD.getTime() - (offset + d) * msPerDay);
-        const dayStr = day.toDateString();
-        if (activeSleepDates.has(dayStr) && activeFoodDates.has(dayStr)) {
-          count++;
-        } else {
-          break;
-        }
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(todayD.getTime() - d * msPerDay);
+      const dayStr = day.toDateString();
+      if (activeSleepDates.has(dayStr) || activeFoodDates.has(dayStr)) {
+        calibrationDays++;
       }
-      calibrationDays = Math.max(calibrationDays, count);
     }
 
     // 7-day rolling window
@@ -417,7 +412,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       avgDailyCals,
       avgDailyPro,
       avgDailyCarbs,
-      avgDailyFats
+      avgDailyFats,
+      oneWeekAgoTs
     };
   }, [sleepLogs, foodLogs, weightLogs, targetCals, targetPro, targetCarbs, targetFats, strategy, currentTime, answers.weight]);
 
@@ -683,43 +679,54 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 <span className="text-sm font-semibold text-white tracking-wide">Recovery Engine Calibrating</span>
               </div>
 
-              <div className="flex flex-col gap-2 mb-5">
+              {/* Compact 2-column checklist (Sleep, Calories, Macros, Weight Trend, Consistency) */}
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2 mb-4">
                 {[
                   { label: "Sleep", active: recoveryData.hasSleepData },
                   { label: "Calories", active: recoveryData.hasFoodData },
-                  { label: "Protein", active: recoveryData.hasFoodData },
-                  { label: "Carbs", active: recoveryData.hasFoodData },
-                  { label: "Fats", active: recoveryData.hasFoodData },
+                  { label: "Macros", active: recoveryData.hasFoodData && foodLogs.some(f => f.timestamp > recoveryData.oneWeekAgoTs && (f.protein > 0 || f.carbs > 0 || f.fats > 0)) },
                   { label: "Weight Trend", active: recoveryData.hasWeightData },
                   { label: "Consistency", active: recoveryData.calibrationDays > 0 },
                 ].map((item, i) => (
-                  <div key={i} className="flex items-center gap-2.5">
+                  <div key={i} className="flex items-center gap-2">
                     {item.active ? (
-                      <div className="w-4 h-4 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">
+                      <div className="w-3.5 h-3.5 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">
                         <Check className="w-2.5 h-2.5 text-emerald-400" />
                       </div>
                     ) : (
-                      <div className="w-4 h-4 rounded-full border border-zinc-700 shrink-0" />
+                      <div className="w-3.5 h-3.5 rounded-full border border-zinc-750 shrink-0" />
                     )}
                     <span className={`text-xs font-light ${item.active ? 'text-zinc-300' : 'text-zinc-600'}`}>{item.label}</span>
                   </div>
                 ))}
               </div>
 
-              {/* Calibration progress bar */}
-              <div className="mb-2">
+              {/* Premium White progress bar with glow */}
+              <div className="mb-3">
                 <div className="h-1 w-full bg-white/5 rounded-full overflow-hidden">
                   <motion.div
-                    className="h-full bg-gradient-to-r from-purple-500 to-blue-500 rounded-full"
+                    className="h-full bg-white rounded-full"
+                    style={{ boxShadow: "0 0 8px rgba(255, 255, 255, 0.6)" }}
                     initial={{ width: 0 }}
                     animate={{ width: `${(Math.min(recoveryData.calibrationDays, 7) / 7) * 100}%` }}
                     transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
                   />
                 </div>
               </div>
+              
+              {/* High contrast OLED-friendly calibration footer with red warning indicator */}
               <div className="flex items-center justify-between">
-                <span className="text-[10px] text-zinc-500 font-light">Recovery analysis unlocks after 7 days of tracking.</span>
-                <span className="text-[10px] text-purple-400 font-medium">Day {Math.min(recoveryData.calibrationDays, 7)} of 7</span>
+                <div className="flex items-center gap-2">
+                  <div className="w-4 h-4 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center shrink-0 animate-pulse" style={{ boxShadow: "0 0 6px rgba(239, 68, 68, 0.3)" }}>
+                    <span className="text-[10px] font-bold text-red-500 leading-none">!</span>
+                  </div>
+                  <span className="text-[10px] text-white font-medium tracking-wide" style={{ textShadow: "0 0 4px rgba(255,255,255,0.1)" }}>
+                    Recovery analysis unlocks after 7 days of tracking.
+                  </span>
+                </div>
+                <span className="text-[10px] text-white font-medium tracking-wider font-mono">
+                  Day {Math.min(recoveryData.calibrationDays, 7)} of 7
+                </span>
               </div>
             </div>
           </motion.div>
