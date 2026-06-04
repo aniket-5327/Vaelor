@@ -701,12 +701,11 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 ))}
               </div>
 
-              {/* Premium White progress bar with glow */}
+              {/* Premium Amber progress bar */}
               <div className="mb-3">
-                <div className="h-1 w-full bg-white/5 rounded-full overflow-hidden">
+                <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden">
                   <motion.div
-                    className="h-full bg-white rounded-full"
-                    style={{ boxShadow: "0 0 8px rgba(255, 255, 255, 0.6)" }}
+                    className="h-full bg-amber-500 rounded-full"
                     initial={{ width: 0 }}
                     animate={{ width: `${(Math.min(recoveryData.calibrationDays, 7) / 7) * 100}%` }}
                     transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
