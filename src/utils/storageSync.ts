@@ -7,7 +7,8 @@ export const LOCAL_STORAGE_KEYS = {
   LAST_ACTIVE: "vaelor_last_active_date",
   ONBOARDING_ANSWERS: "vaelor_onboarding_answers",
   ONBOARDING_ANALYSIS: "vaelor_onboarding_analysis",
-  IS_FALLBACK: "vaelor_is_fallback"
+  IS_FALLBACK: "vaelor_is_fallback",
+  DELETED_LOG_IDS: "vaelor_deleted_log_ids"
 };
 
 export function cleanFoodLogs(logs: any[]): FoodLog[] {
@@ -49,7 +50,7 @@ export function cleanWeightLogs(logs: any[]): WeightLog[] {
   return logs.filter((log) => {
     if (!log || typeof log !== "object") return false;
     if (typeof log.id !== "string") return false;
-    if (typeof log.weight !== "number" || isNaN(log.weight) || log.weight < 20 || log.weight > 300) return false;
+    if (typeof log.weight !== "number" || isNaN(log.weight) || log.weight < 20 || log.weight > 500) return false;
     if (typeof log.timestamp !== "number" || isNaN(log.timestamp)) return false;
     return true;
   });
@@ -120,15 +121,19 @@ export function mergeLogs<T extends { id: string; timestamp: number }>(
   localLogs: T[],
   cloudLogs: T[]
 ): T[] {
+  // Load tombstoned IDs to prevent resurrection of offline-deleted entries.
+  const deletedIds = loadDeletedLogIds();
+
   const map = new Map<string, T>();
 
   // Seed with local entries first — they are the authoritative offline baseline.
   for (const log of localLogs) {
-    map.set(log.id, log);
+    if (!deletedIds.has(log.id)) map.set(log.id, log);
   }
 
-  // Merge cloud entries: insert new ids, resolve collisions by keeping higher timestamp.
+  // Merge cloud entries: skip tombstoned IDs, resolve collisions by keeping higher timestamp.
   for (const log of cloudLogs) {
+    if (deletedIds.has(log.id)) continue;
     const existing = map.get(log.id);
     if (!existing || log.timestamp > existing.timestamp) {
       map.set(log.id, log);
@@ -146,4 +151,27 @@ export function clearPersistentData() {
   localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
   localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
   localStorage.removeItem(LOCAL_STORAGE_KEYS.IS_FALLBACK);
+}
+
+// Tombstone helpers (Issue 3.1 - offline deletion resurrection fix)
+export function loadDeletedLogIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
+    if (!raw) return new Set();
+    const ids = JSON.parse(raw);
+    if (!Array.isArray(ids)) return new Set();
+    return new Set(ids as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
+export function addToDeletedLogs(id: string): void {
+  try {
+    const ids = loadDeletedLogIds();
+    ids.add(id);
+    localStorage.setItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, JSON.stringify(Array.from(ids)));
+  } catch {
+    // Non-fatal
+  }
 }

@@ -17,7 +17,6 @@ interface ProfileDrawerProps {
   weightLogs: WeightLog[];
   onUpdateAnswers: (updates: Partial<OnboardingAnswers>) => void;
   onLogout: () => void;
-  onDeleteLocalData: () => void;
   onEraseAllData?: () => Promise<void>;
   activeSection: string | null;
   onSectionChange: (section: string | null) => void;
@@ -35,7 +34,6 @@ export function ProfileDrawer({
   weightLogs,
   onUpdateAnswers, 
   onLogout, 
-  onDeleteLocalData,
   onEraseAllData,
   activeSection,
   onSectionChange,

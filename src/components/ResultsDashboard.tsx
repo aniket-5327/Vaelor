@@ -33,8 +33,6 @@ interface ResultsDashboardProps {
   isFallback: boolean;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   onUpdateAnswers: (updates: Partial<OnboardingAnswers>) => void;
-  foodLogs: FoodLog[];
-  sleepLogs: SleepLog[];
   biomechanics: any;
 }
 

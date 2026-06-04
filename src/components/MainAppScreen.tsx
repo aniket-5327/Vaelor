@@ -28,6 +28,7 @@ interface MainAppScreenProps {
   onAddWeightLog: (log: WeightLog) => void;
   onDeleteWeightLog: (id: string) => void;
   onDeleteSleepLog: (id: string) => void;
+  onDeleteFoodLog: (id: string) => void;
   onDeleteLocalData: () => void;
   onEraseAllData?: () => Promise<void>;
   onGoogleSignIn?: () => Promise<void>;
@@ -48,6 +49,7 @@ export function MainAppScreen({
   onAddWeightLog, 
   onDeleteWeightLog,
   onDeleteSleepLog,
+  onDeleteFoodLog,
   onDeleteLocalData,
   onEraseAllData,
   onGoogleSignIn
@@ -195,8 +197,6 @@ export function MainAppScreen({
                 isFallback={isFallback}
                 onScroll={handleScroll}
                 onUpdateAnswers={onUpdateAnswers}
-                foodLogs={foodLogs}
-                sleepLogs={sleepLogs}
                 biomechanics={biomechanics}
               />
             </motion.div>
@@ -211,7 +211,7 @@ export function MainAppScreen({
               transition={{ duration: 0.3 }}
               className="w-full h-full absolute inset-0"
             >
-              <ProgressScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={onAddFoodLog} onAddSleepLog={onAddSleepLog} onAddWeightLog={onAddWeightLog} onDeleteWeightLog={onDeleteWeightLog} onDeleteSleepLog={onDeleteSleepLog} onScroll={handleScroll} biomechanics={biomechanics} />
+              <ProgressScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={onAddFoodLog} onAddSleepLog={onAddSleepLog} onAddWeightLog={onAddWeightLog} onDeleteWeightLog={onDeleteWeightLog} onDeleteSleepLog={onDeleteSleepLog} onDeleteFoodLog={onDeleteFoodLog} onScroll={handleScroll} biomechanics={biomechanics} />
             </motion.div>
           )}
           
@@ -240,7 +240,6 @@ export function MainAppScreen({
         weightLogs={weightLogs}
         onUpdateAnswers={onUpdateAnswers} 
         onLogout={onReset} 
-        onDeleteLocalData={onDeleteLocalData}
         onEraseAllData={onEraseAllData}
         activeSection={activeSection}
         onSectionChange={handleSectionChange}

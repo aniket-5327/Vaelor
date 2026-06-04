@@ -426,7 +426,7 @@ export default function WelcomeScreen({
                     </div>
                     <div className="flex justify-between text-[10px] font-mono text-zinc-400">
                       <span>FIRESTORE CACHE:</span>
-                      <span className="text-emerald-400">PERSISTENT_INDEXEDDB_CACHE</span>
+                      <span className="text-emerald-400">IN_MEMORY_CACHE</span>
                     </div>
                   </div>
                 </div>

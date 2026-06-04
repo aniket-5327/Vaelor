@@ -740,6 +740,7 @@ interface ProgressScreenProps {
   onAddWeightLog: (log: WeightLog) => void;
   onDeleteWeightLog: (id: string) => void;
   onDeleteSleepLog: (id: string) => void;
+  onDeleteFoodLog: (id: string) => void;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   biomechanics: any;
 }
@@ -754,6 +755,7 @@ export function ProgressScreen({
   onAddWeightLog, 
   onDeleteWeightLog, 
   onDeleteSleepLog, 
+  onDeleteFoodLog,
   onScroll,
   biomechanics
 }: ProgressScreenProps) {
@@ -1064,19 +1066,14 @@ export function ProgressScreen({
     // Sort logs chronologically to map by entry index
     const sortedLogs = [...weightLogs].sort((a, b) => a.timestamp - b.timestamp);
     
-    // Process unique weight logs (assuming 1 primary entry per week/cycle block)
-    const uniqueWeights: number[] = [];
+    // Deduplicate by calendar date using a Map — later entries overwrite earlier ones.
+    const uniqueWeightsMap = new Map<string, number>();
     sortedLogs.forEach(log => {
-      // Overwrite if same date, or keep latest
-      // The user wants "Entry 1 -> Week 1" strictly. Let's just group by adherence date for cleanliness
-       const dateStr = getAdherenceDateStr(log.timestamp);
-       const existingIndex = uniqueWeights.findIndex((_, idx) => getAdherenceDateStr(sortedLogs[idx].timestamp) === dateStr);
-       if (existingIndex !== -1) {
-           uniqueWeights[existingIndex] = log.weight;
-       } else {
-           if (log.weight > 0) uniqueWeights.push(log.weight);
-       }
+      if (log.weight > 0) {
+        uniqueWeightsMap.set(getAdherenceDateStr(log.timestamp), log.weight);
+      }
     });
+    const uniqueWeights = Array.from(uniqueWeightsMap.values());
     
     for (let i = 0; i < 7; i++) {
        const dayLabel = `Week ${i + 1}`;
@@ -1548,11 +1545,18 @@ export function ProgressScreen({
                             <span className="text-[10px] font-sans text-zinc-500 uppercase tracking-wider">{log.calories} KCAL</span>
                           </div>
                         </div>
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-3">
                            <div className="flex flex-col items-end gap-1">
                              <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">P:{formatScore(log.protein)} / C:{formatScore(log.carbs)} / F:{formatScore(log.fats)}</span>
                            </div>
-                           <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-white transition-colors" />
+                           <button
+                             id={`delete-food-${log.id}`}
+                             onClick={(e) => { e.stopPropagation(); onDeleteFoodLog(log.id); }}
+                             className="w-7 h-7 rounded-full flex items-center justify-center text-zinc-600 hover:text-red-400 hover:bg-red-400/10 transition-all"
+                             aria-label={`Delete ${log.name}`}
+                           >
+                             <X className="w-3.5 h-3.5" />
+                           </button>
                         </div>
                       </div>
                     ))}
@@ -1887,7 +1891,8 @@ export function ProgressScreen({
     hasLoggedSleepToday,
     adherence,
     onDeleteWeightLog,
-    onDeleteSleepLog
+    onDeleteSleepLog,
+    onDeleteFoodLog
   ]);
 
   return (

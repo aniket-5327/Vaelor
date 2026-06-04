@@ -325,6 +325,17 @@ export async function saveUserFoodLog(userId: string, foodLog: FoodLog): Promise
   }
 }
 
+export async function deleteUserFoodLog(userId: string, logId: string): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+
+  const path = `foodLogs/${logId}`;
+  try {
+    await deleteDoc(doc(db, "foodLogs", logId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
 // SLEEP LOG OPERATIONS
 export async function fetchUserSleepLogs(userId: string): Promise<SleepLog[]> {
   if (!CLOUD_SYNC_ENABLED) return [];

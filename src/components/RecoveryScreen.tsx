@@ -114,9 +114,10 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
       isLocked = maxConsecutive < 7;
 
-      // Count active days in the rolling 7-day window
+      // Count active days in the rolling 7-day window (DST-safe calendar arithmetic)
       for (let d = 0; d < 7; d++) {
-        const day = new Date(todayD.getTime() - d * msPerDay);
+        const day = new Date(todayD);
+        day.setDate(day.getDate() - d);
         const dayStr = day.toDateString();
         if (activeSleepDates.has(dayStr) || activeFoodDates.has(dayStr)) {
           calibrationDays++;
@@ -179,7 +180,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
         else if (hrs >= 5) total += 30;
         else total += 10;
       });
-      sleepScore = total / sleepDayValues.length;
+      // Divide by 7 so unlogged days penalize the score (prevents 1-day gaming).
+      sleepScore = Math.min(100, total / 7);
       avgSleepHours = (totalMins / sleepDayValues.length) / 60;
     }
 
@@ -228,7 +230,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
         totalNS += calsScore * 0.40 + proScore * 0.30 + carbsScore * 0.15 + fatsScore * 0.15;
       });
 
-      nutritionScore = totalNS / foodDayKeys.length;
+      // Divide by 7 so unlogged days penalize the score (prevents 1-day gaming).
+      nutritionScore = Math.min(100, totalNS / 7);
       avgDailyCals = totalCals / foodDayKeys.length;
       avgDailyPro = totalPro / foodDayKeys.length;
       avgDailyCarbs = totalCarbs / foodDayKeys.length;
@@ -238,7 +241,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     // ===== CONSISTENCY SCORE (both logs / 7, 20% weight) =====
     let daysWithBothLogs = 0;
     for (let d = 0; d < 7; d++) {
-      const day = new Date(todayD.getTime() - d * msPerDay);
+      const day = new Date(todayD);
+      day.setDate(day.getDate() - d);
       const dayStr = day.toDateString();
       if (activeSleepDates.has(dayStr) && activeFoodDates.has(dayStr)) {
         daysWithBothLogs++;
