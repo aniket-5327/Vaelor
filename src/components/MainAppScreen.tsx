@@ -87,7 +87,6 @@ export function MainAppScreen({
   const profilePaths = [
     'profile', 
     'profile/edit', 
-    'profile/intelligence',
     'profile/logout_confirm',
     'profile/settings', 
     'profile/account', 
@@ -150,8 +149,7 @@ export function MainAppScreen({
       navigate(`${basePath}profile`);
     } else if (section === 'edit') {
       navigate(`${basePath}profile/edit`);
-    } else if (section === 'intelligence') {
-      navigate(`${basePath}profile/intelligence`);
+
     } else if (section === 'logout_confirm') {
       navigate(`${basePath}profile/logout_confirm`);
     } else {

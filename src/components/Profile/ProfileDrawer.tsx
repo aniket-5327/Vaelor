@@ -1,9 +1,8 @@
 import React, { useState } from "react";
-import { User, Edit3, Settings, Shield, LogOut, ArrowLeft, Brain } from "lucide-react";
+import { User, Edit3, Settings, Shield, LogOut, ArrowLeft } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../../types";
 import { EditProfileMenu } from "./EditProfileMenu";
-import { ProfileIntelligence } from "./ProfileIntelligence";
 import { User as FirebaseUser } from "firebase/auth";
 import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED } from "../../utils/firebase";
 import { mockAnswers, mockAiAnalysis } from "../../utils/mockData";
@@ -113,10 +112,7 @@ export function ProfileDrawer({
                 </div>
                 
                 <div className="space-y-1">
-                  <button onClick={() => onSectionChange("intelligence")} className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-white/[0.03] transition-colors group">
-                    <Brain className="w-4 h-4 text-zinc-400 group-hover:text-zinc-100" />
-                    <span className="text-xs text-zinc-300 group-hover:text-white flex-1 text-left select-none">Profile Intelligence</span>
-                  </button>
+
                   <button onClick={() => onSectionChange("edit")} className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-white/[0.03] transition-colors group">
                     <Edit3 className="w-4 h-4 text-zinc-400 group-hover:text-zinc-100" />
                     <span className="text-xs text-zinc-300 group-hover:text-white flex-1 text-left select-none">Edit Profile</span>
@@ -148,16 +144,7 @@ export function ProfileDrawer({
              )}
 
              {/* Dynamic Section Submenus */}
-             {activeSection === "intelligence" && (
-                <ProfileIntelligence 
-                  answers={answers} 
-                  foodLogs={foodLogs} 
-                  sleepLogs={sleepLogs} 
-                  weightLogs={weightLogs} 
-                  onBack={handleBack} 
-                  biomechanics={biomechanics}
-                />
-             )}
+
 
              {activeSection === "edit" && (
                 <EditProfileMenu onBack={handleBack} answers={answers} onUpdateAnswers={onUpdateAnswers} />
