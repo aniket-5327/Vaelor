@@ -47,43 +47,69 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     todayD.setHours(0, 0, 0, 0);
     const msPerDay = 24 * 60 * 60 * 1000;
 
-    // --- 28-Day Inactivity Check ---
+    // --- 28-Day Inactivity Check (Excludes Weight Logs) ---
     const limit28Days = currentTime - 28 * 24 * 60 * 60 * 1000;
     const hasSleepIn28 = sleepLogs.some(s => s.timestamp > limit28Days);
     const hasFoodIn28 = foodLogs.some(f => f.timestamp > limit28Days);
-    const hasWeightIn28 = weightLogs.some(w => w.timestamp > limit28Days);
-    const isInactive = !hasSleepIn28 && !hasFoodIn28 && !hasWeightIn28;
+    const isInactive = !hasSleepIn28 && !hasFoodIn28;
 
-    // --- 7-Day Unlock Check ---
-    // Require 7 consecutive days of BOTH sleep AND food logs,
-    // ending either today (offset 0) or yesterday (offset 1).
+    // --- Epoch-Based Unlock & Permanent Calibration Tracking ---
     let isLocked = true;
+    let calibrationDays = 0;
 
-    if (!isInactive) {
-      for (let offset = 0; offset <= 1; offset++) {
-        let consecutive = 0;
-        for (let d = 0; d < 14; d++) {
-          const day = new Date(todayD.getTime() - (offset + d) * msPerDay);
-          const dayStr = day.toDateString();
-          if (activeSleepDates.has(dayStr) && activeFoodDates.has(dayStr)) {
+    // Parse and sort unique active dates (days with sleep OR food logs) ascending
+    const activeDatesSorted = Array.from(new Set([
+      ...sleepLogs.map(s => getAdherenceDateStr(s.timestamp)),
+      ...foodLogs.map(f => getAdherenceDateStr(f.timestamp))
+    ]))
+      .map(dStr => new Date(dStr))
+      .sort((a, b) => a.getTime() - b.getTime());
+
+    if (!isInactive && activeDatesSorted.length > 0) {
+      // Find the start of the current active epoch (demarcated by any gap >= 28 days)
+      let epochStartIndex = 0;
+      for (let i = 1; i < activeDatesSorted.length; i++) {
+        const gapDays = (activeDatesSorted[i].getTime() - activeDatesSorted[i - 1].getTime()) / msPerDay;
+        if (gapDays >= 28) {
+          epochStartIndex = i;
+        }
+      }
+      const epochStart = activeDatesSorted[epochStartIndex];
+
+      // Find all fully logged days in the current epoch (both sleep AND food logged)
+      const fullyLoggedDates = activeDatesSorted
+        .slice(epochStartIndex)
+        .filter(d => {
+          const dStr = d.toDateString();
+          return activeSleepDates.has(dStr) && activeFoodDates.has(dStr);
+        });
+
+      // Find the longest consecutive streak of fully logged days in the current epoch
+      let maxConsecutive = 0;
+      let consecutive = 0;
+      let prevTime = 0;
+
+      for (let i = 0; i < fullyLoggedDates.length; i++) {
+        const currTime = fullyLoggedDates[i].getTime();
+        if (i === 0) {
+          consecutive = 1;
+        } else {
+          const diffDays = Math.round((currTime - prevTime) / msPerDay);
+          if (diffDays === 1) {
             consecutive++;
-            if (consecutive >= 7) { 
-              isLocked = false; 
-              break; 
-            }
-          } else {
-            consecutive = 0;
+          } else if (diffDays > 1) {
+            consecutive = 1;
           }
         }
-        if (!isLocked) break;
+        if (consecutive > maxConsecutive) {
+          maxConsecutive = consecutive;
+        }
+        prevTime = currTime;
       }
-    }
 
-    // --- Calibration Progress ---
-    // Count how many of the last 7 days (including today) have either sleep OR food logs.
-    // This correctly displays the user's active progress (e.g. Day 6 of 7 if today is partially tracked).
-    let calibrationDays = 0;
-    if (!isInactive) {
+      isLocked = maxConsecutive < 7;
+
+      // Count active days in the rolling 7-day window
       for (let d = 0; d < 7; d++) {
         const day = new Date(todayD.getTime() - d * msPerDay);
         const dayStr = day.toDateString();
@@ -121,6 +147,16 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       carbsByDay.set(d, (carbsByDay.get(d) || 0) + f.carbs);
       fatsByDay.set(d, (fatsByDay.get(d) || 0) + f.fats);
     });
+
+    // ===== CONFIDENCE MODEL =====
+    const sleepDaysCount = sleepByDay.size;
+    const foodDaysCount = calsByDay.size;
+    let confidence = 'High';
+    if (sleepDaysCount < 3 || foodDaysCount < 3) {
+      confidence = 'Low';
+    } else if (sleepDaysCount < 5 || foodDaysCount < 5) {
+      confidence = 'Medium';
+    }
 
     // ===== SLEEP SCORE (5-tier, 35% weight) =====
     let sleepScore = 0;
@@ -261,6 +297,10 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
     // ===== WARNING ENGINE =====
     const warnings: string[] = [];
+
+    if (confidence === 'Low') {
+      warnings.push("Low Data Confidence: Less than 3 days of sleep or food logs recorded in the last week. Recovery score may not fully reflect current physiological state.");
+    }
     
     let lowProteinDays = 0;
     let carbsDeviateDays = 0;
