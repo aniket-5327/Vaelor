@@ -609,7 +609,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
             className="text-3xl font-light tracking-tight text-white mb-2"
           >
-            Readiness
+            Recovery & Readiness
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 10 }}
@@ -658,9 +658,15 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               <span className="text-5xl font-light tracking-tighter text-white font-sans">{!recoveryData.isLocked ? formatScore(recoveryData.finalScore) : '--'}</span>
             </div>
           </div>
-          <div className="mt-4 text-center max-w-xs mx-auto">
-            <span className="text-sm font-semibold text-white tracking-widest font-sans uppercase block mb-1">System Readiness Score</span>
-            <span className="text-[10px] text-zinc-500 font-light leading-relaxed">Measures recovery quality, nutritional adherence, consistency, and physiological preparedness.</span>
+          <div className="mt-4 flex flex-col items-center gap-3 max-w-xs mx-auto text-center">
+            <div className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-white/[0.02] border border-white/10 shadow-[0_0_12px_rgba(255,255,255,0.02)] backdrop-blur-md">
+              <span className="text-[10px] font-semibold text-white tracking-widest font-sans uppercase">
+                System Readiness Score
+              </span>
+            </div>
+            <span className="text-[10px] text-white font-normal leading-relaxed">
+              Measures recovery quality, nutritional adherence, consistency, and physiological preparedness.
+            </span>
           </div>
         </motion.div>
 
@@ -679,7 +685,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 <span className="text-sm font-semibold text-white tracking-wide">Recovery Engine Calibrating</span>
               </div>
 
-              {/* Compact 2-column checklist (Sleep, Calories, Macros, Weight Trend, Consistency) */}
+              {/* Compact 2-column checklist (Sleep, Calories, Macros, Weight Trend, Consistency, HRV) */}
               <div className="grid grid-cols-2 gap-x-4 gap-y-2 mb-4">
                 {[
                   { label: "Sleep", active: recoveryData.hasSleepData },
@@ -687,6 +693,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                   { label: "Macros", active: recoveryData.hasFoodData && foodLogs.some(f => f.timestamp > recoveryData.oneWeekAgoTs && (f.protein > 0 || f.carbs > 0 || f.fats > 0)) },
                   { label: "Weight Trend", active: recoveryData.hasWeightData },
                   { label: "Consistency", active: recoveryData.calibrationDays > 0 },
+                  { label: "HRV", active: recoveryData.hasSleepData },
                 ].map((item, i) => (
                   <div key={i} className="flex items-center gap-2">
                     {item.active ? (
@@ -714,16 +721,16 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               </div>
               
               {/* High contrast OLED-friendly calibration footer with red warning indicator */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center shrink-0 animate-pulse" style={{ boxShadow: "0 0 6px rgba(239, 68, 68, 0.3)" }}>
-                    <span className="text-[10px] font-bold text-red-500 leading-none">!</span>
+              <div className="flex items-center justify-between gap-3 w-full border-t border-white/5 pt-3 mt-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="w-3.5 h-3.5 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center shrink-0 animate-pulse" style={{ boxShadow: "0 0 6px rgba(239, 68, 68, 0.3)" }}>
+                    <span className="text-[9px] font-bold text-red-500 leading-none">!</span>
                   </div>
-                  <span className="text-[10px] text-white font-medium tracking-wide" style={{ textShadow: "0 0 4px rgba(255,255,255,0.1)" }}>
-                    Recovery analysis unlocks after 7 days of tracking.
+                  <span className="text-[10px] text-zinc-400 font-medium tracking-wide truncate">
+                    Unlocks after 7 days of tracking
                   </span>
                 </div>
-                <span className="text-[10px] text-white font-medium tracking-wider font-mono">
+                <span className="text-[10px] text-white font-bold tracking-wider font-mono whitespace-nowrap shrink-0">
                   Day {Math.min(recoveryData.calibrationDays, 7)} of 7
                 </span>
               </div>
@@ -803,10 +810,10 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           {/* 2x2 Grid of factors */}
           <div className="grid grid-cols-2 gap-3.5">
             {[
-              { label: "Sleep Engine", score: recoveryData.sleepScore, icon: <Moon className="w-4 h-4 text-purple-400" /> },
-              { label: "Nutrition Base", score: recoveryData.nutritionScore, icon: <Zap className="w-4 h-4 text-indigo-400" /> },
-              { label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> },
-              { label: "Weight Trend", score: recoveryData.weightTrendScore, icon: <Activity className="w-4 h-4 text-blue-400" /> }
+              { label: "Sleep Engine", score: recoveryData.sleepScore, icon: <Moon className="w-4 h-4 text-white" /> },
+              { label: "Nutrition Base", score: recoveryData.nutritionScore, icon: <Zap className="w-4 h-4 text-white" /> },
+              { label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className="w-4 h-4 text-white" /> },
+              { label: "Weight Trend", score: recoveryData.weightTrendScore, icon: <Activity className="w-4 h-4 text-white" /> }
             ].map((factor, i) => (
               <div key={i} className="p-4 rounded-xl bg-[#0a0a0c] border border-white/5 flex flex-col justify-between aspect-square hover:bg-[#111114] hover:border-white/10 transition-all duration-500 relative group">
                 <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
@@ -836,7 +843,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           >
             <div className="flex items-center gap-4 relative z-10">
                <div className="w-10 h-10 rounded-full bg-white/[0.03] border border-white/5 flex items-center justify-center">
-                  <Activity className={`w-5 h-5 ${recoveryData.isLocked ? 'text-zinc-600' : 'text-purple-400'}`} />
+                  <Activity className={`w-5 h-5 ${recoveryData.isLocked ? 'text-zinc-600' : 'text-white'}`} />
                </div>
                <div className="flex flex-col gap-0.5">
                   <span className="text-[10px] uppercase font-sans tracking-[0.15em] text-zinc-500">Action Plan</span>
@@ -867,7 +874,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
           <div className="flex items-center gap-3 p-4 rounded-xl border border-white/5 bg-[#0a0a0c]">
             <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center">
-              <Moon className="w-4 h-4 text-purple-400" />
+              <Moon className="w-4 h-4 text-white" />
             </div>
             <div className="flex flex-col">
                <span className="text-sm font-light text-white">{recoveryData.hasData ? recoveryData.nightsAbove7 : 0} Nights</span>
