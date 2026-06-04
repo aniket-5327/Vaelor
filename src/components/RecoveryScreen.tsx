@@ -47,38 +47,49 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     todayD.setHours(0, 0, 0, 0);
     const msPerDay = 24 * 60 * 60 * 1000;
 
+    // --- 28-Day Inactivity Check ---
+    const limit28Days = currentTime - 28 * 24 * 60 * 60 * 1000;
+    const hasSleepIn28 = sleepLogs.some(s => s.timestamp > limit28Days);
+    const hasFoodIn28 = foodLogs.some(f => f.timestamp > limit28Days);
+    const hasWeightIn28 = weightLogs.some(w => w.timestamp > limit28Days);
+    const isInactive = !hasSleepIn28 && !hasFoodIn28 && !hasWeightIn28;
+
     // --- 7-Day Unlock Check ---
     // Require 7 consecutive days of BOTH sleep AND food logs,
     // ending either today (offset 0) or yesterday (offset 1).
     let isLocked = true;
 
-    for (let offset = 0; offset <= 1; offset++) {
-      let consecutive = 0;
-      for (let d = 0; d < 14; d++) {
-        const day = new Date(todayD.getTime() - (offset + d) * msPerDay);
-        const dayStr = day.toDateString();
-        if (activeSleepDates.has(dayStr) && activeFoodDates.has(dayStr)) {
-          consecutive++;
-          if (consecutive >= 7) { 
-            isLocked = false; 
-            break; 
+    if (!isInactive) {
+      for (let offset = 0; offset <= 1; offset++) {
+        let consecutive = 0;
+        for (let d = 0; d < 14; d++) {
+          const day = new Date(todayD.getTime() - (offset + d) * msPerDay);
+          const dayStr = day.toDateString();
+          if (activeSleepDates.has(dayStr) && activeFoodDates.has(dayStr)) {
+            consecutive++;
+            if (consecutive >= 7) { 
+              isLocked = false; 
+              break; 
+            }
+          } else {
+            consecutive = 0;
           }
-        } else {
-          consecutive = 0;
         }
+        if (!isLocked) break;
       }
-      if (!isLocked) break;
     }
 
     // --- Calibration Progress ---
     // Count how many of the last 7 days (including today) have either sleep OR food logs.
     // This correctly displays the user's active progress (e.g. Day 6 of 7 if today is partially tracked).
     let calibrationDays = 0;
-    for (let d = 0; d < 7; d++) {
-      const day = new Date(todayD.getTime() - d * msPerDay);
-      const dayStr = day.toDateString();
-      if (activeSleepDates.has(dayStr) || activeFoodDates.has(dayStr)) {
-        calibrationDays++;
+    if (!isInactive) {
+      for (let d = 0; d < 7; d++) {
+        const day = new Date(todayD.getTime() - d * msPerDay);
+        const dayStr = day.toDateString();
+        if (activeSleepDates.has(dayStr) || activeFoodDates.has(dayStr)) {
+          calibrationDays++;
+        }
       }
     }
 
@@ -670,73 +681,30 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           </div>
         </motion.div>
 
-        {/* SECTION 2: CNS READINESS CARD OR CALIBRATION STATE */}
-        {recoveryData.isLocked ? (
+        {/* SECTION 2: Warning Banner (Calibrating State) */}
+        {recoveryData.isLocked && (
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-            className="flex flex-col border border-white/5 bg-[#0a0a0c]/80 rounded-2xl relative overflow-hidden"
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.5 }}
+            className="p-4 rounded-xl border border-red-500/20 bg-red-500/[0.02] flex items-center gap-3 relative overflow-hidden"
           >
-            <div className="absolute inset-0 bg-gradient-to-br from-purple-500/[0.04] to-blue-500/[0.02] pointer-events-none" />
-            <div className="p-5 relative z-10">
-              <div className="flex items-center gap-3 mb-4">
-                <Activity className="w-4 h-4 text-purple-400 animate-pulse" />
-                <span className="text-sm font-semibold text-white tracking-wide">Recovery Engine Calibrating</span>
-              </div>
-
-              {/* Compact 2-column checklist (Sleep, Calories, Macros, Weight Trend, Consistency, HRV) */}
-              <div className="grid grid-cols-2 gap-x-4 gap-y-2 mb-4">
-                {[
-                  { label: "Sleep", active: recoveryData.hasSleepData },
-                  { label: "Calories", active: recoveryData.hasFoodData },
-                  { label: "Macros", active: recoveryData.hasFoodData && foodLogs.some(f => f.timestamp > recoveryData.oneWeekAgoTs && (f.protein > 0 || f.carbs > 0 || f.fats > 0)) },
-                  { label: "Weight Trend", active: recoveryData.hasWeightData },
-                  { label: "Consistency", active: recoveryData.calibrationDays > 0 },
-                  { label: "HRV", active: recoveryData.hasSleepData },
-                ].map((item, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    {item.active ? (
-                      <div className="w-3.5 h-3.5 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">
-                        <Check className="w-2.5 h-2.5 text-emerald-400" />
-                      </div>
-                    ) : (
-                      <div className="w-3.5 h-3.5 rounded-full border border-zinc-750 shrink-0" />
-                    )}
-                    <span className={`text-xs font-light ${item.active ? 'text-zinc-300' : 'text-zinc-600'}`}>{item.label}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Premium Amber progress bar */}
-              <div className="mb-3">
-                <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden">
-                  <motion.div
-                    className="h-full bg-amber-500 rounded-full"
-                    initial={{ width: 0 }}
-                    animate={{ width: `${(Math.min(recoveryData.calibrationDays, 7) / 7) * 100}%` }}
-                    transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-                  />
-                </div>
-              </div>
-              
-              {/* High contrast OLED-friendly calibration footer with red warning indicator */}
-              <div className="flex items-center justify-between gap-3 w-full border-t border-white/5 pt-3 mt-1">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <div className="w-3.5 h-3.5 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center shrink-0 animate-pulse" style={{ boxShadow: "0 0 6px rgba(239, 68, 68, 0.3)" }}>
-                    <span className="text-[9px] font-bold text-red-500 leading-none">!</span>
-                  </div>
-                  <span className="text-[10px] text-zinc-400 font-medium tracking-wide truncate">
-                    Unlocks after 7 days of tracking
-                  </span>
-                </div>
-                <span className="text-[10px] text-white font-bold tracking-wider font-mono whitespace-nowrap shrink-0">
-                  Day {Math.min(recoveryData.calibrationDays, 7)} of 7
-                </span>
-              </div>
+            <div className="absolute inset-0 bg-gradient-to-r from-red-500/[0.01] to-transparent pointer-events-none" />
+            <div className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0 animate-pulse" />
+            <div className="flex flex-col min-w-0">
+              <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-red-400 font-semibold">
+                Recovery Engine Calibrating
+              </span>
+              <span className="text-xs font-light text-zinc-300 mt-0.5">
+                Unlocks in {7 - recoveryData.calibrationDays} day{7 - recoveryData.calibrationDays !== 1 ? 's' : ''} of tracking.
+              </span>
             </div>
           </motion.div>
-        ) : (
+        )}
+
+        {/* SECTION 3: CNS READINESS CARD */}
+        {!recoveryData.isLocked && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
