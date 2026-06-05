@@ -1,11 +1,105 @@
 import React, { useState, useEffect, useRef as useReactRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Check, Target, Activity, Flame, ChevronRight, Apple, X, ChevronDown, Moon, Scale, Trash2, Search, Zap } from "lucide-react";
+import { Plus, Check, Target, Activity, Flame, ChevronRight, Apple, X, ChevronDown, Moon, Scale, Trash2, Search, Zap, Scan } from "lucide-react";
+import { Html5Qrcode } from "html5-qrcode";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDate, getAdherenceDateStr, isSameAdherenceDay } from "../utils/timeTracker";
 import { formatScore, formatWeight, formatCalories, formatMacro, formatPercentage } from "../utils/formatters";
 import { NumericInput } from "./NumericInput";
+
+interface OFFProduct {
+  name: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  servingSizeGrams: number;
+  servingSizeDisplay: string;
+}
+
+const getCachedProduct = (barcode: string): OFFProduct | null => {
+  try {
+    const cached = localStorage.getItem(`vaelor_barcode_${barcode}`);
+    if (cached) return JSON.parse(cached);
+  } catch (e) {
+    console.error("Error reading barcode cache", e);
+  }
+  return null;
+};
+
+const setCachedProduct = (barcode: string, product: OFFProduct) => {
+  try {
+    localStorage.setItem(`vaelor_barcode_${barcode}`, JSON.stringify(product));
+  } catch (e) {
+    console.error("Error writing barcode cache", e);
+  }
+};
+
+const parseOFFProduct = (data: any): OFFProduct | null => {
+  if (!data || data.status !== 1 || !data.product) return null;
+  const p = data.product;
+  
+  let name = p.product_name_en || p.product_name || p.generic_name || "Unknown Product";
+  const brand = p.brands;
+  if (brand && !name.toLowerCase().includes(brand.toLowerCase())) {
+    name = `${brand} - ${name}`;
+  }
+
+  const nut = p.nutriments || {};
+  
+  let calories = 0;
+  if (nut["energy-kcal_100g"] !== undefined && !isNaN(Number(nut["energy-kcal_100g"]))) {
+    calories = Number(nut["energy-kcal_100g"]);
+  } else if (nut["energy-kcal"] !== undefined && !isNaN(Number(nut["energy-kcal"]))) {
+    calories = Number(nut["energy-kcal"]);
+  } else if (nut["energy_100g"] !== undefined && !isNaN(Number(nut["energy_100g"]))) {
+    calories = Math.round(Number(nut["energy_100g"]) / 4.184); // Convert kJ to kcal
+  } else if (nut["energy"] !== undefined && !isNaN(Number(nut["energy"]))) {
+    calories = Math.round(Number(nut["energy"]) / 4.184); // Convert kJ to kcal
+  }
+
+  const protein = Number(nut["proteins_100g"] ?? nut["proteins"] ?? 0) || 0;
+  const carbs = Number(nut["carbohydrates_100g"] ?? nut["carbohydrates"] ?? 0) || 0;
+  const fat = Number(nut["fat_100g"] ?? nut["fat"] ?? 0) || 0;
+
+  let servingSizeGrams = 100;
+  let servingSizeDisplay = "100g";
+
+  if (p.serving_size) {
+    servingSizeDisplay = p.serving_size;
+    const unitMatch = String(p.serving_size).match(/(\d+(?:\.\d+)?)\s*(g|ml|oz|fl\.?\s?oz)/i);
+    if (unitMatch) {
+      const val = parseFloat(unitMatch[1]);
+      const unit = unitMatch[2].toLowerCase();
+      if (unit.includes("oz")) {
+        servingSizeGrams = Math.round(val * 28.3495);
+      } else {
+        servingSizeGrams = val;
+      }
+    } else if (p.serving_quantity && !isNaN(Number(p.serving_quantity))) {
+      servingSizeGrams = Number(p.serving_quantity);
+    } else {
+      const countMatch = String(p.serving_size).match(/^(\d+(?:\.\d+)?)$/);
+      if (countMatch) {
+        servingSizeGrams = parseFloat(countMatch[1]);
+      }
+    }
+  } else if (p.serving_quantity && !isNaN(Number(p.serving_quantity))) {
+    servingSizeGrams = Number(p.serving_quantity);
+    servingSizeDisplay = `${p.serving_quantity}g`;
+  }
+
+  return {
+    name,
+    calories,
+    protein,
+    carbs,
+    fat,
+    servingSizeGrams,
+    servingSizeDisplay
+  };
+};
 
 // ─── Nutritional Intelligence Database (per 100g unless noted) ───────────────
 // Values: { cal, pro, carb, fat } all per 100g of the raw/cooked food
@@ -969,6 +1063,144 @@ export function ProgressScreen({
 
   const [weightValue, setWeightValue] = useState<number | "">(Math.round(answers.weight) || 75);
 
+  // ── Barcode Scanner state ──────────────────────────────────────────────────
+  const [isScanning, setIsScanning] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [scannedProduct, setScannedProduct] = useState<OFFProduct | null>(null);
+  const [isLookingUp, setIsLookingUp] = useState(false);
+  const [productNotFound, setProductNotFound] = useState(false);
+  const [scannedQty, setScannedQty] = useState(1);
+  const html5QrcodeRef = useReactRef<Html5Qrcode | null>(null);
+  const activeBarcodeRef = useReactRef<string | null>(null);
+
+  // Manage scanner lifecycle with useEffect to avoid memory leaks, double instances, and race conditions
+  useEffect(() => {
+    let active = true;
+    let scanner: Html5Qrcode | null = null;
+    let cleanedUpInstance = false;
+
+    const doCleanup = async (s: Html5Qrcode) => {
+      if (cleanedUpInstance) return;
+      cleanedUpInstance = true;
+      try {
+        if ((s as any).isScanning) {
+          await s.stop();
+        }
+        s.clear();
+      } catch (e) {
+        console.error("Scanner cleanup error:", e);
+      }
+    };
+
+    const initScanner = async () => {
+      if (!isScanning) return;
+
+      // Give React a frame to mount the barcode reader element in the DOM
+      const element = document.getElementById("vaelor-barcode-reader");
+      if (!element) {
+        if (active) setCameraError("Scanner element not found");
+        return;
+      }
+
+      try {
+        scanner = new Html5Qrcode("vaelor-barcode-reader");
+        html5QrcodeRef.current = scanner;
+
+        await scanner.start(
+          { facingMode: "environment" },
+          {
+            fps: 10,
+            qrbox: (width, height) => {
+              const size = Math.min(width, height) * 0.75;
+              return { width: size, height: size };
+            }
+          },
+          async (decodedText) => {
+            if (!active) return;
+            // Stop and clear the scanner instance on successful read
+            active = false;
+            setIsScanning(false);
+            if (scanner) {
+              await doCleanup(scanner);
+            }
+            html5QrcodeRef.current = null;
+            handleBarcodeScanned(decodedText);
+          },
+          () => {}
+        );
+
+        // If the modal was canceled while start() was in progress/pending
+        if (!active) {
+          if (scanner) {
+            await doCleanup(scanner);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to start camera:", err);
+        if (active) {
+          setCameraError("Camera permission denied or camera not found");
+        }
+      }
+    };
+
+    initScanner();
+
+    // Cleanup on unmount or when scanning ends
+    return () => {
+      active = false;
+      if (scanner) {
+        const s = scanner;
+        html5QrcodeRef.current = null;
+        // Run cleanup asynchronously so we don't block the React render thread
+        setTimeout(() => {
+          doCleanup(s);
+        }, 0);
+      }
+    };
+  }, [isScanning]);
+
+  const handleBarcodeScanned = async (barcode: string) => {
+    activeBarcodeRef.current = barcode;
+    setIsLookingUp(true);
+    setProductNotFound(false);
+    setScannedProduct(null);
+    setScannedQty(1);
+
+    const cached = getCachedProduct(barcode);
+    if (cached) {
+      if (activeBarcodeRef.current === barcode) {
+        setScannedProduct(cached);
+        setIsLookingUp(false);
+      }
+      return;
+    }
+
+    try {
+      const response = await fetch(`https://world.openfoodfacts.org/api/v0/product/${barcode}.json`);
+      if (!response.ok) throw new Error("Network response was not ok");
+      const data = await response.json();
+      
+      if (activeBarcodeRef.current !== barcode) return; // Stale fetch request protection
+      
+      const parsed = parseOFFProduct(data);
+      if (parsed) {
+        setCachedProduct(barcode, parsed);
+        setScannedProduct(parsed);
+      } else {
+        setProductNotFound(true);
+      }
+    } catch (e) {
+      console.error("Error fetching product details:", e);
+      if (activeBarcodeRef.current === barcode) {
+        setProductNotFound(true);
+      }
+    } finally {
+      if (activeBarcodeRef.current === barcode) {
+        setIsLookingUp(false);
+      }
+    }
+  };
+
   const [currentTime, setCurrentTime] = useState(Date.now());
 
   useEffect(() => {
@@ -1632,20 +1864,30 @@ export function ProgressScreen({
                 <div className="p-4 border-t border-white/5 space-y-4 bg-black/40 relative z-10">
                   <div className="flex justify-between items-end">
                     <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500">Recorded Meals</span>
-                    {todayLogs.length >= 20 ? (
+                    {todayLogs.length >= 20 && (
                        <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500 bg-white/5 px-3 py-1.5 rounded-full border border-white/5">
                          Daily food entry limit reached
                        </span>
-                    ) : (
-                       <button 
-                         onClick={(e) => { e.stopPropagation(); setShowModal(true); }}
-                         className="text-[10px] uppercase font-sans tracking-[0.1em] text-white flex items-center gap-1 bg-white/5 hover:bg-white/10 px-3 py-1.5 rounded-full transition-all border border-white/5 disabled:opacity-50"
-                       >
-                         <Plus className="w-3 h-3" />
-                         Add Item
-                       </button>
                     )}
                   </div>
+                  {todayLogs.length < 20 && (
+                    <div className="grid grid-cols-2 gap-3 w-full">
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); setIsScanning(true); }}
+                        className="w-full bg-white text-black text-[11px] uppercase font-sans tracking-[0.1em] font-bold flex items-center justify-center gap-2 py-3 rounded-xl transition-all hover:bg-zinc-200 border border-zinc-200"
+                      >
+                        <Scan className="w-3.5 h-3.5 text-black" />
+                        Scan Barcode
+                      </button>
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); setShowModal(true); }}
+                        className="w-full bg-white text-black text-[11px] uppercase font-sans tracking-[0.1em] font-bold flex items-center justify-center gap-2 py-3 rounded-xl transition-all hover:bg-zinc-200 border border-zinc-200"
+                      >
+                        <Plus className="w-3.5 h-3.5 text-black" />
+                        Add Item
+                      </button>
+                    </div>
+                  )}
                   
                   <div className="flex flex-col gap-2">
                     {todayLogs.length === 0 ? (
@@ -2409,6 +2651,249 @@ export function ProgressScreen({
               >
                 Save Record
               </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Barcode Scanner Viewport Modal */}
+      <AnimatePresence>
+        {isScanning && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/90 backdrop-blur-sm" />
+            <div className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-4 items-center z-10">
+              <div className="flex justify-between items-center w-full pb-2 border-b border-white/5">
+                <span className="text-sm font-light text-white tracking-wide">Scan Barcode</span>
+                <button 
+                  onClick={() => setIsScanning(false)}
+                  className="text-zinc-500 hover:text-white transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Camera feed */}
+              <div className="w-full max-w-[280px] aspect-square rounded-2xl border border-white/10 overflow-hidden relative bg-black/60 flex flex-col items-center justify-center">
+                {cameraError ? (
+                  <div className="p-4 text-center text-xs text-zinc-500">
+                    {cameraError}
+                  </div>
+                ) : (
+                  <div id="vaelor-barcode-reader" className="w-full h-full" />
+                )}
+                <div className="absolute left-0 right-0 h-[2px] bg-red-500/85 shadow-[0_0_10px_rgba(239,68,68,0.85)] animate-pulse top-1/2 pointer-events-none" />
+              </div>
+
+              <div className="text-[10px] text-zinc-500 font-sans tracking-wide text-center">
+                Align barcode inside the frame to scan
+              </div>
+
+              <button 
+                onClick={() => setIsScanning(false)}
+                className="w-full py-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold border border-white/5"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Looking up modal */}
+      <AnimatePresence>
+        {isLookingUp && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
+            <div className="relative w-full max-w-xs bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col items-center justify-center gap-4 z-10">
+              <div className="w-10 h-10 border-2 border-zinc-700 border-t-blue-500 rounded-full animate-spin" />
+              <span className="text-white font-sans text-xs tracking-wider uppercase font-semibold">
+                Looking up product...
+              </span>
+            </div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Product Found modal */}
+      <AnimatePresence>
+        {scannedProduct && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div 
+              initial={{ opacity: 0 }} 
+              animate={{ opacity: 1 }} 
+              exit={{ opacity: 0 }} 
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setScannedProduct(null)}
+            />
+            <motion.div 
+              initial={{ opacity: 0, y: 15 }} 
+              animate={{ opacity: 1, y: 0 }} 
+              exit={{ opacity: 0, y: 15 }}
+              className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-6 z-10"
+            >
+              <div className="flex justify-between items-start gap-4">
+                <div className="flex flex-col gap-1">
+                  <span className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Product Scanned</span>
+                  <h3 className="text-white text-base font-medium tracking-wide leading-tight">
+                    {scannedProduct.name}
+                  </h3>
+                  <span className="text-[10px] text-zinc-400 font-light mt-0.5">
+                    Serving Size: {scannedProduct.servingSizeDisplay} ({scannedProduct.servingSizeGrams}g)
+                  </span>
+                </div>
+                <button 
+                  onClick={() => setScannedProduct(null)}
+                  className="text-zinc-500 hover:text-white transition-colors shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Nutrition grid */}
+              <div className="grid grid-cols-4 gap-2 bg-white/[0.02] border border-white/5 rounded-2xl p-4">
+                {[
+                  { 
+                    label: "Calories", 
+                    value: Math.round(scannedProduct.calories * (scannedProduct.servingSizeGrams / 100) * scannedQty), 
+                    unit: "kcal", 
+                    color: "text-white" 
+                  },
+                  { 
+                    label: "Protein", 
+                    value: formatScore(scannedProduct.protein * (scannedProduct.servingSizeGrams / 100) * scannedQty), 
+                    unit: "g", 
+                    color: "text-emerald-400" 
+                  },
+                  { 
+                    label: "Carbs", 
+                    value: formatScore(scannedProduct.carbs * (scannedProduct.servingSizeGrams / 100) * scannedQty), 
+                    unit: "g", 
+                    color: "text-sky-400" 
+                  },
+                  { 
+                    label: "Fat", 
+                    value: formatScore(scannedProduct.fat * (scannedProduct.servingSizeGrams / 100) * scannedQty), 
+                    unit: "g", 
+                    color: "text-indigo-400" 
+                  },
+                ].map((m) => (
+                  <div key={m.label} className="flex flex-col items-center gap-0.5 bg-black/30 rounded-xl py-2 px-1">
+                    <span className={`text-sm font-light leading-none ${m.color}`}>{m.value}</span>
+                    <span className="text-[8px] text-zinc-600 font-mono uppercase mt-1">{m.unit}</span>
+                    <span className="text-[8px] text-zinc-500 font-mono uppercase tracking-wider mt-0.5">{m.label}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Quantity control */}
+              <div className="flex flex-col gap-2">
+                <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Quantity</label>
+                <div className="flex items-center justify-between bg-white/5 border border-white/10 rounded-2xl p-3">
+                  <button
+                    onClick={() => setScannedQty(prev => Math.max(1, prev - 1))}
+                    className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 text-white font-bold flex items-center justify-center transition-all border border-white/5"
+                  >
+                    -
+                  </button>
+                  <div className="flex flex-col items-center">
+                    <span className="text-white text-base font-semibold">{scannedQty}</span>
+                    <span className="text-[9px] text-zinc-500 mt-0.5 font-mono">
+                      {scannedQty === 1 ? scannedProduct.servingSizeDisplay : `${scannedQty}x ${scannedProduct.servingSizeDisplay}`}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setScannedQty(prev => prev + 1)}
+                    className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 text-white font-bold flex items-center justify-center transition-all border border-white/5"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 mt-2">
+                <button
+                  onClick={() => {
+                    const name = `${scannedProduct.name} (${scannedQty}x ${scannedProduct.servingSizeDisplay})`;
+                    const cals = Math.round(scannedProduct.calories * (scannedProduct.servingSizeGrams / 100) * scannedQty);
+                    const pro = Number((scannedProduct.protein * (scannedProduct.servingSizeGrams / 100) * scannedQty).toFixed(1));
+                    const cb = Number((scannedProduct.carbs * (scannedProduct.servingSizeGrams / 100) * scannedQty).toFixed(1));
+                    const ft = Number((scannedProduct.fat * (scannedProduct.servingSizeGrams / 100) * scannedQty).toFixed(1));
+                    
+                    onAddFoodLog({
+                      id: Date.now().toString(),
+                      name,
+                      calories: cals,
+                      protein: pro,
+                      carbs: cb,
+                      fats: ft,
+                      timestamp: Date.now()
+                    });
+                    
+                    setScannedProduct(null);
+                  }}
+                  className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold"
+                >
+                  Log Item
+                </button>
+                <button
+                  onClick={() => setScannedProduct(null)}
+                  className="w-full py-3.5 bg-transparent hover:bg-white/5 text-zinc-400 hover:text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold border border-white/5"
+                >
+                  Cancel
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Product Not Found modal */}
+      <AnimatePresence>
+        {productNotFound && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div 
+              initial={{ opacity: 0 }} 
+              animate={{ opacity: 1 }} 
+              exit={{ opacity: 0 }} 
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setProductNotFound(false)}
+            />
+            <motion.div 
+              initial={{ opacity: 0, y: 15 }} 
+              animate={{ opacity: 1, y: 0 }} 
+              exit={{ opacity: 0, y: 15 }}
+              className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-6 items-center text-center z-10"
+            >
+              <div className="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center border border-red-500/20 shadow-[0_0_20px_rgba(239,68,68,0.2)]">
+                <X className="w-6 h-6 text-red-500" />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <h3 className="text-white text-base font-bold tracking-widest uppercase">
+                  Product not found
+                </h3>
+                <p className="text-zinc-500 text-xs font-light max-w-[200px] leading-relaxed">
+                  We couldn't retrieve this item from the barcode database.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-2 w-full mt-2">
+                <button
+                  onClick={() => {
+                    setProductNotFound(false);
+                    setShowModal(true);
+                  }}
+                  className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold"
+                >
+                  Manual Entry
+                </button>
+                <button
+                  onClick={() => setProductNotFound(false)}
+                  className="w-full py-3.5 bg-transparent hover:bg-white/5 text-zinc-400 hover:text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold border border-white/5"
+                >
+                  Cancel
+                </button>
+              </div>
             </motion.div>
           </div>
         )}
