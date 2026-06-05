@@ -16,6 +16,7 @@ interface OFFProduct {
   fat: number;
   servingSizeGrams: number;
   servingSizeDisplay: string;
+  nutritionUnavailable?: boolean;
 }
 
 const getCachedProduct = (barcode: string): OFFProduct | null => {
@@ -48,6 +49,9 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
 
   const nut = p.nutriments || {};
   
+  // Log and inspect raw nutriments payload
+  console.log("Raw nutriments payload for " + name + ":", JSON.stringify(nut));
+
   let calories = 0;
   if (nut["energy-kcal_100g"] !== undefined && !isNaN(Number(nut["energy-kcal_100g"]))) {
     calories = Number(nut["energy-kcal_100g"]);
@@ -57,11 +61,31 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
     calories = Math.round(Number(nut["energy_100g"]) / 4.184); // Convert kJ to kcal
   } else if (nut["energy"] !== undefined && !isNaN(Number(nut["energy"]))) {
     calories = Math.round(Number(nut["energy"]) / 4.184); // Convert kJ to kcal
+  } else if (nut["energy-kj_100g"] !== undefined && !isNaN(Number(nut["energy-kj_100g"]))) {
+    calories = Math.round(Number(nut["energy-kj_100g"]) / 4.184);
+  } else if (nut["energy-kj"] !== undefined && !isNaN(Number(nut["energy-kj"]))) {
+    calories = Math.round(Number(nut["energy-kj"]) / 4.184);
   }
 
   const protein = Number(nut["proteins_100g"] ?? nut["proteins"] ?? 0) || 0;
   const carbs = Number(nut["carbohydrates_100g"] ?? nut["carbohydrates"] ?? 0) || 0;
   const fat = Number(nut["fat_100g"] ?? nut["fat"] ?? 0) || 0;
+
+  // Detect products with missing nutrition data
+  const hasEnergy = nut["energy-kcal_100g"] !== undefined || 
+                    nut["energy-kcal"] !== undefined || 
+                    nut["energy_100g"] !== undefined || 
+                    nut["energy"] !== undefined ||
+                    nut["energy-kj_100g"] !== undefined ||
+                    nut["energy-kj"] !== undefined;
+  const hasMacros = nut["proteins_100g"] !== undefined || 
+                    nut["proteins"] !== undefined || 
+                    nut["carbohydrates_100g"] !== undefined || 
+                    nut["carbohydrates"] !== undefined || 
+                    nut["fat_100g"] !== undefined || 
+                    nut["fat"] !== undefined;
+                    
+  const nutritionUnavailable = !hasEnergy && !hasMacros;
 
   let servingSizeGrams = 100;
   let servingSizeDisplay = "100g";
@@ -97,7 +121,8 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
     carbs,
     fat,
     servingSizeGrams,
-    servingSizeDisplay
+    servingSizeDisplay,
+    nutritionUnavailable
   };
 };
 
@@ -1069,9 +1094,37 @@ export function ProgressScreen({
   const [scannedProduct, setScannedProduct] = useState<OFFProduct | null>(null);
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [productNotFound, setProductNotFound] = useState(false);
-  const [scannedQty, setScannedQty] = useState(1);
+  const [scannedQty, setScannedQty] = useState<number | string>(1);
+  const [scannedUnit, setScannedUnit] = useState<"g" | "ml" | "serving" | "piece">("serving");
   const html5QrcodeRef = useReactRef<Html5Qrcode | null>(null);
   const activeBarcodeRef = useReactRef<string | null>(null);
+
+  // Dynamically scale nutrition values based on entered amount
+  const scannedPreview = React.useMemo(() => {
+    if (!scannedProduct) return null;
+    const parsedQty = typeof scannedQty === "string" ? parseFloat(scannedQty) : scannedQty;
+    const qty = isNaN(parsedQty) || parsedQty <= 0 ? 0 : parsedQty;
+    const scale = scannedUnit === "g" || scannedUnit === "ml"
+      ? qty / 100
+      : (qty * scannedProduct.servingSizeGrams) / 100;
+      
+    return {
+      calories: Math.round(scannedProduct.calories * scale),
+      protein: Number((scannedProduct.protein * scale).toFixed(1)),
+      carbs: Number((scannedProduct.carbs * scale).toFixed(1)),
+      fat: Number((scannedProduct.fat * scale).toFixed(1)),
+      grams: Math.round(scale * 100)
+    };
+  }, [scannedProduct, scannedQty, scannedUnit]);
+
+  // Reset quantity automatically when unit changes
+  useEffect(() => {
+    if (scannedUnit === "g" || scannedUnit === "ml") {
+      setScannedQty(100);
+    } else if (scannedUnit === "piece" || scannedUnit === "serving") {
+      setScannedQty(1);
+    }
+  }, [scannedUnit]);
 
   // Manage scanner lifecycle with useEffect to avoid memory leaks, double instances, and race conditions
   useEffect(() => {
@@ -1165,6 +1218,7 @@ export function ProgressScreen({
     setProductNotFound(false);
     setScannedProduct(null);
     setScannedQty(1);
+    setScannedUnit("serving");
 
     const cached = getCachedProduct(barcode);
     if (cached) {
@@ -2749,89 +2803,125 @@ export function ProgressScreen({
                 </button>
               </div>
 
-              {/* Nutrition grid */}
-              <div className="grid grid-cols-4 gap-2 bg-white/[0.02] border border-white/5 rounded-2xl p-4">
-                {[
-                  { 
-                    label: "Calories", 
-                    value: Math.round(scannedProduct.calories * (scannedProduct.servingSizeGrams / 100) * scannedQty), 
-                    unit: "kcal", 
-                    color: "text-white" 
-                  },
-                  { 
-                    label: "Protein", 
-                    value: formatScore(scannedProduct.protein * (scannedProduct.servingSizeGrams / 100) * scannedQty), 
-                    unit: "g", 
-                    color: "text-emerald-400" 
-                  },
-                  { 
-                    label: "Carbs", 
-                    value: formatScore(scannedProduct.carbs * (scannedProduct.servingSizeGrams / 100) * scannedQty), 
-                    unit: "g", 
-                    color: "text-sky-400" 
-                  },
-                  { 
-                    label: "Fat", 
-                    value: formatScore(scannedProduct.fat * (scannedProduct.servingSizeGrams / 100) * scannedQty), 
-                    unit: "g", 
-                    color: "text-indigo-400" 
-                  },
-                ].map((m) => (
-                  <div key={m.label} className="flex flex-col items-center gap-0.5 bg-black/30 rounded-xl py-2 px-1">
-                    <span className={`text-sm font-light leading-none ${m.color}`}>{m.value}</span>
-                    <span className="text-[8px] text-zinc-600 font-mono uppercase mt-1">{m.unit}</span>
-                    <span className="text-[8px] text-zinc-500 font-mono uppercase tracking-wider mt-0.5">{m.label}</span>
-                  </div>
-                ))}
-              </div>
+              {/* Nutrition grid or missing message */}
+              {scannedProduct.nutritionUnavailable ? (
+                <div className="flex items-center justify-center p-6 bg-red-500/[0.03] border border-red-500/10 rounded-2xl">
+                  <span className="text-sm font-light text-red-400">Nutrition data unavailable.</span>
+                </div>
+              ) : (
+                <div className="grid grid-cols-4 gap-2 bg-white/[0.02] border border-white/5 rounded-2xl p-4">
+                  {[
+                    { 
+                      label: "Calories", 
+                      value: scannedPreview ? Math.round(scannedPreview.calories) : 0, 
+                      unit: "kcal", 
+                      color: "text-white" 
+                    },
+                    { 
+                      label: "Protein", 
+                      value: scannedPreview ? formatScore(scannedPreview.protein) : 0, 
+                      unit: "g", 
+                      color: "text-emerald-400" 
+                    },
+                    { 
+                      label: "Carbs", 
+                      value: scannedPreview ? formatScore(scannedPreview.carbs) : 0, 
+                      unit: "g", 
+                      color: "text-sky-400" 
+                    },
+                    { 
+                      label: "Fat", 
+                      value: scannedPreview ? formatScore(scannedPreview.fat) : 0, 
+                      unit: "g", 
+                      color: "text-indigo-400" 
+                    },
+                  ].map((m) => (
+                    <div key={m.label} className="flex flex-col items-center gap-0.5 bg-black/30 rounded-xl py-2 px-1">
+                      <span className={`text-sm font-light leading-none ${m.color}`}>{m.value}</span>
+                      <span className="text-[8px] text-zinc-600 font-mono uppercase mt-1">{m.unit}</span>
+                      <span className="text-[8px] text-zinc-500 font-mono uppercase tracking-wider mt-0.5">{m.label}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
 
-              {/* Quantity control */}
-              <div className="flex flex-col gap-2">
-                <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Quantity</label>
-                <div className="flex items-center justify-between bg-white/5 border border-white/10 rounded-2xl p-3">
-                  <button
-                    onClick={() => setScannedQty(prev => Math.max(1, prev - 1))}
-                    className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 text-white font-bold flex items-center justify-center transition-all border border-white/5"
-                  >
-                    -
-                  </button>
-                  <div className="flex flex-col items-center">
-                    <span className="text-white text-base font-semibold">{scannedQty}</span>
-                    <span className="text-[9px] text-zinc-500 mt-0.5 font-mono">
-                      {scannedQty === 1 ? scannedProduct.servingSizeDisplay : `${scannedQty}x ${scannedProduct.servingSizeDisplay}`}
-                    </span>
+              {/* Quantity and Unit controls */}
+              <div className="flex gap-3 items-end">
+                <div className="flex flex-col gap-1 flex-1">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Quantity</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={scannedQty}
+                    placeholder={
+                      scannedUnit === "g"
+                        ? "Enter grams"
+                        : scannedUnit === "ml"
+                        ? "Enter ml"
+                        : scannedUnit === "piece"
+                        ? "Enter pieces"
+                        : "Enter servings"
+                    }
+                    onChange={(e) => setScannedQty(e.target.value)}
+                    onFocus={(e) => e.target.select()}
+                    onBlur={(e) => {
+                      const val = parseFloat(e.target.value);
+                      if (isNaN(val) || val < 0) {
+                        setScannedQty(scannedUnit === "g" || scannedUnit === "ml" ? 100 : 1);
+                      } else {
+                        setScannedQty(val);
+                      }
+                    }}
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans"
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Unit</label>
+                  <div className="flex gap-1">
+                    {(["g", "ml", "serving", "piece"] as const).map((u) => (
+                      <button
+                        key={u}
+                        type="button"
+                        onClick={() => setScannedUnit(u)}
+                        className={`px-2.5 py-2 rounded-lg text-[10px] font-mono uppercase tracking-wide border transition-all ${
+                          scannedUnit === u
+                            ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
+                            : "bg-white/5 border-white/10 text-zinc-500 hover:border-white/20 hover:text-zinc-300"
+                        }`}
+                      >
+                        {u}
+                      </button>
+                    ))}
                   </div>
-                  <button
-                    onClick={() => setScannedQty(prev => prev + 1)}
-                    className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 text-white font-bold flex items-center justify-center transition-all border border-white/5"
-                  >
-                    +
-                  </button>
                 </div>
               </div>
 
               <div className="flex flex-col gap-2 mt-2">
                 <button
+                  disabled={!!scannedProduct.nutritionUnavailable}
                   onClick={() => {
-                    const name = `${scannedProduct.name} (${scannedQty}x ${scannedProduct.servingSizeDisplay})`;
-                    const cals = Math.round(scannedProduct.calories * (scannedProduct.servingSizeGrams / 100) * scannedQty);
-                    const pro = Number((scannedProduct.protein * (scannedProduct.servingSizeGrams / 100) * scannedQty).toFixed(1));
-                    const cb = Number((scannedProduct.carbs * (scannedProduct.servingSizeGrams / 100) * scannedQty).toFixed(1));
-                    const ft = Number((scannedProduct.fat * (scannedProduct.servingSizeGrams / 100) * scannedQty).toFixed(1));
+                    if (scannedProduct.nutritionUnavailable) return;
+                    const parsedQty = typeof scannedQty === "string" ? parseFloat(scannedQty) : scannedQty;
+                    const qty = isNaN(parsedQty) || parsedQty <= 0 ? 0 : parsedQty;
+                    const label = `${scannedProduct.name} (${qty}${scannedUnit})`;
                     
                     onAddFoodLog({
                       id: Date.now().toString(),
-                      name,
-                      calories: cals,
-                      protein: pro,
-                      carbs: cb,
-                      fats: ft,
+                      name: label,
+                      calories: scannedPreview ? scannedPreview.calories : 0,
+                      protein: scannedPreview ? scannedPreview.protein : 0,
+                      carbs: scannedPreview ? scannedPreview.carbs : 0,
+                      fats: scannedPreview ? scannedPreview.fat : 0,
                       timestamp: Date.now()
                     });
                     
                     setScannedProduct(null);
                   }}
-                  className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold"
+                  className={`w-full py-3.5 text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold ${
+                    scannedProduct.nutritionUnavailable
+                      ? "bg-zinc-800 text-zinc-500 cursor-not-allowed border border-white/5"
+                      : "bg-blue-600 hover:bg-blue-500 text-white"
+                  }`}
                 >
                   Log Item
                 </button>
