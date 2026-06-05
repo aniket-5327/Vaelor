@@ -676,12 +676,39 @@ const NISearchBox = React.memo(({
     const q = query.toLowerCase().trim();
     const qSingular = q.endsWith("s") && q.length > 3 ? q.slice(0, -1) : q;
 
+    // Standard regex escape helper
+    const escapeRegExp = (str: string): string => {
+      return str.replace(/[.*+?^${}()|[\\\]]/g, '\\$&');
+    };
+
+    // Safe regex test wrapper to prevent any unhandled SyntaxError crash
+    const safeTestRegex = (pattern: string, text: string): boolean => {
+      try {
+        return new RegExp(pattern).test(text);
+      } catch (e) {
+        return false;
+      }
+    };
+
+    const queryTokens = q.split(/\s+/).filter(Boolean);
+
     const matched = NI_DATABASE.filter(f => {
       const nameLower = f.name.toLowerCase();
       if ((q === "egg" || q === "eggs" || qSingular === "egg") && nameLower.includes("veggie")) {
         return false;
       }
-      return nameLower.includes(q) || nameLower.includes(qSingular);
+      // 1. Check direct phrase match
+      if (nameLower.includes(q) || nameLower.includes(qSingular)) {
+        return true;
+      }
+      // 2. Check tokenized match (all search tokens must be present in the food name)
+      if (queryTokens.length > 1) {
+        return queryTokens.every(token => {
+          const tokenSingular = token.endsWith("s") && token.length > 3 ? token.slice(0, -1) : token;
+          return nameLower.includes(token) || nameLower.includes(tokenSingular);
+        });
+      }
+      return false;
     });
 
     const scored = matched.map(f => {
@@ -690,23 +717,35 @@ const NISearchBox = React.memo(({
       const cleanNameSingular = cleanName.endsWith("s") && cleanName.length > 3 ? cleanName.slice(0, -1) : cleanName;
 
       let score = 0;
+      const escapedQ = escapeRegExp(q);
+      const escapedQSingular = escapeRegExp(qSingular);
 
       if (cleanName === q || cleanName === qSingular || cleanNameSingular === q || cleanNameSingular === qSingular) {
-        score += 100;
+        score += 100; // Exact Match
       } else if (cleanName.startsWith(q) || cleanName.startsWith(qSingular)) {
-        score += 50;
+        score += 50;  // Word Match (Starts With)
       } else if (
-        new RegExp(`\\b${q}\\b`).test(nameLower) ||
-        new RegExp(`\\b${qSingular}\\b`).test(nameLower)
+        safeTestRegex(`\\b${escapedQ}\\b`, nameLower) ||
+        safeTestRegex(`\\b${escapedQSingular}\\b`, nameLower)
       ) {
-        score += 30;
+        score += 30;  // Full Phrase Word Boundary Match
       } else if (
-        new RegExp(`\\b${q}`).test(nameLower) ||
-        new RegExp(`\\b${qSingular}`).test(nameLower)
+        safeTestRegex(`\\b${escapedQ}`, nameLower) ||
+        safeTestRegex(`\\b${escapedQSingular}`, nameLower)
       ) {
-        score += 20;
+        score += 20;  // Full Phrase Prefix Match
+      } else if (
+        queryTokens.length > 1 &&
+        queryTokens.every(token => {
+          const tokenEsc = escapeRegExp(token);
+          const tokenSing = token.endsWith("s") && token.length > 3 ? token.slice(0, -1) : token;
+          const tokenSingEsc = escapeRegExp(tokenSing);
+          return safeTestRegex(`\\b${tokenEsc}`, nameLower) || safeTestRegex(`\\b${tokenSingEsc}`, nameLower);
+        })
+      ) {
+        score += 15;  // Token Word/Prefix Match
       } else {
-        score += 10;
+        score += 10;  // Partial Match
       }
 
       if ((q === "egg" || q === "eggs" || qSingular === "egg") && (nameLower.includes("eggplant") || nameLower.includes("veggie"))) {
@@ -2075,19 +2114,26 @@ export function ProgressScreen({
                           <div className="flex flex-col gap-1">
                             <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Unit</label>
                             <div className="flex gap-1">
-                              {(["g", "serving", "piece"] as const).map((u) => (
-                                <button
-                                  key={u}
-                                  onClick={() => setNiUnit(u)}
-                                  className={`px-2.5 py-2 rounded-lg text-[10px] font-mono uppercase tracking-wide border transition-all ${
-                                    niUnit === u
-                                      ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
-                                      : "bg-white/5 border-white/10 text-zinc-500 hover:border-white/20 hover:text-zinc-300"
-                                  }`}
-                                >
-                                  {u}
-                                </button>
-                              ))}
+                              {(["g", "serving", "piece"] as const)
+                                .filter((u) => {
+                                  if (u === "g") return true;
+                                  if (u === "serving") return !!(niSelected?.gramsPerServing && niSelected.gramsPerServing > 0);
+                                  if (u === "piece") return !!(niSelected?.gramsPerPiece && niSelected.gramsPerPiece > 0);
+                                  return false;
+                                })
+                                .map((u) => (
+                                  <button
+                                    key={u}
+                                    onClick={() => setNiUnit(u)}
+                                    className={`px-2.5 py-2 rounded-lg text-[10px] font-mono uppercase tracking-wide border transition-all ${
+                                      niUnit === u
+                                        ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
+                                        : "bg-white/5 border-white/10 text-zinc-500 hover:border-white/20 hover:text-zinc-300"
+                                    }`}
+                                  >
+                                    {u}
+                                  </button>
+                                ))}
                             </div>
                           </div>
                         </div>
@@ -2172,6 +2218,7 @@ export function ProgressScreen({
                        <label className="text-xs text-emerald-400/80 font-sans uppercase tracking-widest">Protein (g)</label>
                        <NumericInput 
                          min="0"
+                          allowDecimals={true}
                          value={protein}
                          placeholder="Protein (g)"
                          onChange={(val) => setProtein(val)}
@@ -2182,6 +2229,7 @@ export function ProgressScreen({
                        <label className="text-xs text-sky-400/80 font-sans uppercase tracking-widest">Carbs (g)</label>
                        <NumericInput 
                          min="0"
+                          allowDecimals={true}
                          value={carbs}
                          placeholder="Carbs (g)"
                          onChange={(val) => setCarbs(val)}
@@ -2192,6 +2240,7 @@ export function ProgressScreen({
                        <label className="text-xs text-indigo-400/80 font-sans uppercase tracking-widest">Fats (g)</label>
                        <NumericInput 
                          min="0"
+                          allowDecimals={true}
                          value={fats}
                          placeholder="Fat (g)"
                          onChange={(val) => setFats(val)}

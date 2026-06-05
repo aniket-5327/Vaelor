@@ -406,14 +406,26 @@ export function calculatePhysiqueCore(
 }
 
 export function generatePhysiqueReportFallback(answers: any, biomechanics: any) {
-  const goalText = answers.goal;
-  const experience = answers.trainingExperience;
-  const frustration = answers.biggestFrustrations && answers.biggestFrustrations.length > 0 ? answers.biggestFrustrations.join(" and ") : "Plateau";
-  const weight = answers.targetWeight || answers.weight;
-  const height = answers.height;
-  const bf = answers.bodyFatPercentage;
-  const style = answers.desiredPhysiqueStyle || "Lean aesthetic";
-  const timeline = answers.targetTimeline || "12 Weeks";
+  const safeAnswers = answers || {};
+  const goalText = safeAnswers.goal || "Recomp";
+  const experience = safeAnswers.trainingExperience || "1–2 Years";
+  
+  let frustration = "Plateau";
+  if (safeAnswers.biggestFrustrations && Array.isArray(safeAnswers.biggestFrustrations) && safeAnswers.biggestFrustrations.length > 0) {
+    frustration = safeAnswers.biggestFrustrations.join(" and ");
+  } else if (safeAnswers.biggestFrustrations && typeof safeAnswers.biggestFrustrations === "string") {
+    frustration = safeAnswers.biggestFrustrations;
+  } else if (safeAnswers.biggestFrustration && typeof safeAnswers.biggestFrustration === "string") {
+    frustration = safeAnswers.biggestFrustration;
+  } else if (safeAnswers.biggestFrustration && Array.isArray(safeAnswers.biggestFrustration) && safeAnswers.biggestFrustration.length > 0) {
+    frustration = safeAnswers.biggestFrustration.join(" and ");
+  }
+
+  const weight = safeAnswers.targetWeight || safeAnswers.weight || 70;
+  const height = safeAnswers.height || 170;
+  const bf = safeAnswers.bodyFatPercentage || 15;
+  const style = safeAnswers.desiredPhysiqueStyle || "Lean aesthetic";
+  const timeline = safeAnswers.targetTimeline || "12 Weeks";
 
   let exec = `Your current starting point is a great foundation for your ${goalText.toLowerCase()} goal. With a realistic baseline, we can adjust your training and nutrition to help you overcome your current ${frustration.toLowerCase()} and deliver continuous progress.`;
   

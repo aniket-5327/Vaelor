@@ -3,6 +3,7 @@ import path from "path";
 import dotenv from "dotenv";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
+import { generatePhysiqueReportFallback } from "./src/utils/bioCalculators";
 
 dotenv.config();
 
@@ -66,7 +67,12 @@ app.post("/api/gemini/analyze", async (req, res) => {
       - Weight: ${answers.weight} kg
       - Activity Level: ${answers.activityLevel}
       - Body Fat: ${answers.bodyFatPercentage}%
-      - Biggest Frustration: ${answers.biggestFrustration}
+      - Biggest Frustration: ${(() => {
+        if (answers.biggestFrustrations && Array.isArray(answers.biggestFrustrations)) {
+          return answers.biggestFrustrations.join(", ");
+        }
+        return answers.biggestFrustration || "Plateau";
+      })()}
 
       REAL MATHEMATICAL METRICS (Calculated Under the Hood):
       - Body Mass Index (BMI): ${biomechanics?.bmi?.toFixed(1) || 'N/A'} (${biomechanics?.bmiCategory || 'N/A'})
@@ -146,63 +152,6 @@ app.post("/api/gemini/analyze", async (req, res) => {
   }
 });
 
-// A robust clinical report builder serving as a high-fidelity local fallback
-function generatePhysiqueReportFallback(answers: any, biomechanics: any) {
-  const goalText = answers.goal;
-  const experience = answers.trainingExperience;
-  const frustration = answers.biggestFrustration;
-  const weight = answers.weight;
-  const height = answers.height;
-  const bf = answers.bodyFatPercentage;
-
-  let exec = `Your current starting point is a great foundation for your ${goalText.toLowerCase()} goal. With a realistic baseline, we can adjust your training and nutrition to help you overcome your current ${frustration.toLowerCase()} and deliver continuous progress.`;
-  
-  if (goalText === 'Fat Loss') {
-    exec = `We are establishing a sustainable fat loss strategy while protecting your muscle. At ${weight} kg and ~${bf}% body fat, Vaelor recommends a conservative caloric deficit focused on maintaining energy.`;
-  } else if (goalText === 'Muscle Gain') {
-    exec = `We are deploying a controlled approach designed specifically for lean muscle growth. Given your ${experience.toLowerCase()} experience level, our plan uses a slight caloric surplus to prioritize steady growth without excessive fat gain.`;
-  } else if (goalText === 'Recomp') {
-    exec = `We are setting up a recomposition protocol to help you lose fat and build muscle simultaneously. This strategy uses a precise calorie target and high protein to fuel your body effectively.`;
-  }
-
-  let biology = `To address your primary obstacle of a '${frustration.toLowerCase()}', we've adjusted your targets. For someone with an ${experience.toLowerCase()} background, plateaus often mean we need to fine-tune intake. Optimizing your protein intake around ${biomechanics?.proteinRecommendation || Math.round(weight * 2.0)}g and progressing your workouts will help break through.`;
-
-  let ffmiEval = `Your Fat Free Mass Index (FFMI) of ${biomechanics?.ffmi?.toFixed(1) || '20.0'} places you in the '${biomechanics?.ffmiCategory || 'Advanced'}' category. For your height of ${height} cm and ${experience.toLowerCase()} experience, you still have great potential for natural muscle development. We'll aim for sustainable, lean mass building.`;
-
-  let recs = [
-    "Focus on Progressive Overload by gradually increasing weight or reps over time, aiming for an optimal stimulus within a 6-12 rep range on your major lifts.",
-    `Consume roughly ${Math.round((biomechanics?.proteinRecommendation || weight * 2) / 4)}g of high-quality protein evenly across 4-hour intervals to continuously signal your body to repair and build muscle.`,
-    "Protect your energy levels and recovery by ensuring at least a 48-hour recovery window between intense sessions for the same muscle groups."
-  ];
-
-  if (goalText === 'Fat Loss') {
-    recs = [
-      "Keep your metabolism active and hunger controlled by prioritizing whole foods and aiming for 25-35 grams of daily fiber.",
-      "Include light, steady cardiovascular activity (like brisk walking or light cycling) to burn fat effectively without interfering with muscle recovery.",
-      "Continue lifting sufficiently heavy weights—even in a calorie deficit—to signal your body to retain muscle mass."
-    ];
-  }
-
-  let timeframe = "12 - 16 weeks of highly consistent execution";
-  let weeklyRate = "0.5% - 0.75% of total body weight change per week";
-
-  if (goalText === 'Muscle Gain') {
-    timeframe = "16 - 24 weeks of continuous, progressive training";
-    weeklyRate = "0.2% - 0.3% of total body weight increase per month";
-  } else if (goalText === 'Recomp') {
-    timeframe = "16 weeks of dedicated body recomposition";
-    weeklyRate = "Net weight maintenance (+/- 0.1 kg per week)";
-  }
-
-  return {
-    executiveSummary: exec,
-    biologicalContext: biology,
-    scienceBasedRecommendations: recs,
-    ffmiEvaluation: ffmiEval,
-    estimatedTimeframe: timeframe,
-    weeklyFatLossOrTargetGain: weeklyRate
-  };
-}
 
 // Vite middleware flow for full stack Applet container mounting
 async function startServer() {
