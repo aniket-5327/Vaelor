@@ -1006,8 +1006,9 @@ export function ProgressScreen({
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [showFoodLog, setShowFoodLog] = useState(false);
   const [showSleepLogSection, setShowSleepLogSection] = useState(false);
-  const [showWeightSection, setShowWeightSection] = useState(true);
-  const [showWeeklySummary, setShowWeeklySummary] = useState(true);
+  const [showWeightSection, setShowWeightSection] = useState(false);
+  const [showWeeklySummary, setShowWeeklySummary] = useState(false);
+  const [showSleepList, setShowSleepList] = useState(false);
   
   const foodLogRef = React.useRef<HTMLDivElement>(null);
   const sleepLogRef = React.useRef<HTMLDivElement>(null);
@@ -1373,34 +1374,47 @@ export function ProgressScreen({
   };
 
   const sleepGraphData = React.useMemo(() => {
+    let firstLogTs = currentTime;
+    if (sleepLogs.length > 0) {
+      firstLogTs = Math.min(...sleepLogs.map(l => l.timestamp));
+    }
+
+    const startD = getAdherenceDate(firstLogTs);
+    startD.setHours(0, 0, 0, 0);
+
+    const currentD = getAdherenceDate(currentTime);
+    currentD.setHours(0, 0, 0, 0);
+
+    const msPerDay = 1000 * 60 * 60 * 24;
+    const totalDays = Math.round((currentD.getTime() - startD.getTime()) / msPerDay);
+    
+    // Cycle starts every 7 days. If totalDays is negative (shouldn't happen), default to 0
+    const cycleDayIndex = Math.max(0, totalDays) % 7;
+    
+    const cycleStartD = new Date(currentD.getTime());
+    cycleStartD.setDate(cycleStartD.getDate() - cycleDayIndex);
+
     const arr = [];
     let maxMins = 0;
     let minMins = 9999;
     let hasData = false;
     
-    // Sort logs chronologically to map by entry index
-    const sortedLogs = [...sleepLogs].sort((a, b) => a.timestamp - b.timestamp);
-    
-    // Group logs by Adherence Day so multiple logs on the same day are merged into one entry
-    const dailyTotals: { dateStr: string; minutes: number }[] = [];
-    sortedLogs.forEach(log => {
-       const dateStr = getAdherenceDateStr(log.timestamp);
-       const existing = dailyTotals.find(d => d.dateStr === dateStr);
-       if (existing) {
-           existing.minutes += log.totalMinutes;
-       } else {
-           dailyTotals.push({ dateStr, minutes: log.totalMinutes });
-       }
-    });
-    
     for (let i = 0; i < 7; i++) {
-       const dayLabel = `Day ${i + 1}`;
-       if (i < dailyTotals.length) {
-          arr.push({ minutes: dailyTotals[i].minutes, dayOfWeek: dayLabel });
-       } else {
-          arr.push({ minutes: 0, dayOfWeek: dayLabel });
-       }
+      const dayD = new Date(cycleStartD.getTime());
+      dayD.setDate(cycleStartD.getDate() + i);
+      const targetDateStr = dayD.toDateString();
+      const dayLabel = `Day ${i + 1}`;
+      
+      arr.push({ dateStr: targetDateStr, minutes: 0, dayOfWeek: dayLabel, isFuture: dayD.getTime() > currentD.getTime() });
     }
+    
+    sleepLogs.forEach(log => {
+      const logDateStr = getAdherenceDateStr(log.timestamp);
+      const match = arr.find(a => a.dateStr === logDateStr);
+      if (match) {
+        match.minutes += log.totalMinutes;
+      }
+    });
 
     arr.forEach(d => {
        if (d.minutes > 0) {
@@ -2073,35 +2087,61 @@ export function ProgressScreen({
                       })}
                     </div>
 
-                    {sleepLogs.length === 0 ? (
-                       <div className="p-8 rounded-[16px] bg-[#0A0A0A] border border-white/5 flex flex-col items-center justify-center text-center space-y-3">
-                         <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center">
-                           <Moon className="w-5 h-5 text-zinc-600" />
-                         </div>
-                         <p className="text-xs text-zinc-500 font-light max-w-[200px]">
-                           No sleep records logged.
-                         </p>
-                       </div>
-                    ) : sleepLogs.slice().reverse().map((log) => (
-                      <div key={log.id} className="p-4 rounded-[16px] bg-[#0A0A0A] border border-white/5 flex flex-col gap-2 relative overflow-hidden group">
-                        <div className="absolute inset-0 bg-gradient-to-r from-purple-500/[0.015] to-transparent pointer-events-none" />
-                        <div className="flex justify-between items-center relative z-10">
-                          <div className="flex items-center gap-2">
-                            <Moon className="w-4 h-4 text-purple-400" />
-                            <span className="text-sm text-zinc-200 font-light">{new Date(log.timestamp).toLocaleDateString()}</span>
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <span className="text-xs text-zinc-400 font-sans">{formatSleepTime(log.totalMinutes)}</span>
-                            <button onClick={() => onDeleteSleepLog(log.id)} className="text-zinc-600 hover:text-red-400 transition-colors">
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                        <div className="flex justify-between items-center relative z-10">
-                          <span className="text-[10px] uppercase font-sans tracking-widest text-zinc-500">Quality: {log.quality}</span>
-                        </div>
+                    {sleepLogs.length > 0 && (
+                      <div className="flex justify-center pb-2">
+                        <button 
+                          onClick={() => setShowSleepList(!showSleepList)}
+                          className="flex items-center gap-1 text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500 hover:text-zinc-300 transition-colors py-1 px-3 rounded-full bg-white/5 hover:bg-white/10 border border-white/5"
+                        >
+                          <span>{showSleepList ? "Hide Sleep History" : "Show Sleep History"}</span>
+                          <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showSleepList ? 'rotate-180' : ''}`} />
+                        </button>
                       </div>
-                    ))}
+                    )}
+
+                    <AnimatePresence>
+                      {showSleepList && sleepLogs.length > 0 && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.2, ease: "easeInOut" }}
+                          className="overflow-hidden flex flex-col gap-2"
+                        >
+                          {sleepLogs.slice().reverse().map((log) => (
+                            <div key={log.id} className="p-4 rounded-[16px] bg-[#0A0A0A] border border-white/5 flex flex-col gap-2 relative overflow-hidden group">
+                              <div className="absolute inset-0 bg-gradient-to-r from-purple-500/[0.015] to-transparent pointer-events-none" />
+                              <div className="flex justify-between items-center relative z-10">
+                                <div className="flex items-center gap-2">
+                                  <Moon className="w-4 h-4 text-purple-400" />
+                                  <span className="text-sm text-zinc-200 font-light">{new Date(log.timestamp).toLocaleDateString()}</span>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                  <span className="text-xs text-zinc-400 font-sans">{formatSleepTime(log.totalMinutes)}</span>
+                                  <button onClick={() => onDeleteSleepLog(log.id)} className="text-zinc-600 hover:text-red-400 transition-colors">
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                              <div className="flex justify-between items-center relative z-10">
+                                <span className="text-[10px] uppercase font-sans tracking-widest text-zinc-500">Quality: {log.quality}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
+                    {sleepLogs.length === 0 && (
+                      <div className="p-8 rounded-[16px] bg-[#0A0A0A] border border-white/5 flex flex-col items-center justify-center text-center space-y-3">
+                        <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center">
+                          <Moon className="w-5 h-5 text-zinc-600" />
+                        </div>
+                        <p className="text-xs text-zinc-500 font-light max-w-[200px]">
+                          No sleep records logged.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
               </motion.div>
@@ -2191,7 +2231,7 @@ export function ProgressScreen({
                                   <div className="w-[12px] h-[2px] bg-white/5 rounded-full" />
                                )}
                              </div>
-                             <span className={`text-[9px] font-sans uppercase ${i === 0 ? 'text-white font-medium' : 'text-zinc-500'}`}>{day.dayOfWeek}</span>
+                             <span className={`text-[9px] font-sans uppercase ${i === (weightGraphData.entriesThisCycle > 0 ? weightGraphData.entriesThisCycle - 1 : 0) ? 'text-white font-medium' : 'text-zinc-500'}`}>{day.dayOfWeek}</span>
                            </div>
                          )
                       })}
@@ -2267,7 +2307,7 @@ export function ProgressScreen({
                     <div className="grid grid-cols-2 gap-2">
                       <div className="p-4 bg-[#0a0a0a] rounded-xl border border-white/5 flex flex-col gap-1">
                         <span className="text-[10px] uppercase font-sans tracking-wider text-zinc-500">Weekly Sleep</span>
-                        <span className="text-lg font-light text-white">{sleepLogs.length > 0 ? formatSleepTime(Math.round(sleepLogs.reduce((acc, l) => acc + l.totalMinutes, 0) / sleepLogs.length)) : 'No Data'}</span>
+                        <span className="text-lg font-light text-white">{sleepLogs.length > 0 ? formatSleepTime(Math.round(sleepLogs.reduce((acc, l) => acc + l.totalMinutes, 0) / Math.max(1, new Set(sleepLogs.map(l => getAdherenceDateStr(l.timestamp))).size))) : 'No Data'}</span>
                       </div>
                       <div className="p-4 bg-[#0a0a0a] rounded-xl border border-white/5 flex flex-col gap-1">
                         <span className="text-[10px] uppercase font-sans tracking-wider text-zinc-500">Energy Int.</span>
@@ -2306,6 +2346,7 @@ export function ProgressScreen({
     showFoodLog,
     showSleepLogSection,
     showWeightSection,
+    showSleepList,
     hasLoggedWeightThisWeek,
     hasLoggedSleepToday,
     adherence,
