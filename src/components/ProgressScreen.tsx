@@ -148,6 +148,7 @@ const NI_DATABASE: NIFood[] = [
   { name: "Chicken Thigh (cooked)",      cal: 209, pro: 26,   carb: 0,    fat: 11,  category: "Protein", gramsPerPiece: 110, gramsPerServing: 140 },
   { name: "Chicken Drumstick (cooked)",  cal: 172, pro: 28,   carb: 0,    fat: 6,   category: "Protein", gramsPerPiece: 90,  gramsPerServing: 90 },
   { name: "Chicken Wings (cooked)",      cal: 290, pro: 27,   carb: 0,    fat: 19,  category: "Protein", gramsPerPiece: 30,  gramsPerServing: 90 },
+  { name: "Turkey Breast (cooked)",      cal: 135, pro: 30,   carb: 0,    fat: 1,   category: "Protein", gramsPerServing: 170 },
   { name: "Beef (lean mince, cooked)",   cal: 218, pro: 26,   carb: 0,    fat: 13,  category: "Protein", gramsPerServing: 150 },
   { name: "Beef Steak (sirloin)",        cal: 207, pro: 26,   carb: 0,    fat: 11,  category: "Protein", gramsPerPiece: 200, gramsPerServing: 200 },
   { name: "Salmon (cooked)",             cal: 208, pro: 20,   carb: 0,    fat: 13,  category: "Protein", gramsPerServing: 150 },
@@ -266,6 +267,7 @@ const NI_DATABASE: NIFood[] = [
   { name: "Sarson da Saag (cooked)",     cal: 90,  pro: 4,    carb: 8,    fat: 4.5, category: "Indian",  gramsPerServing: 200 },
   { name: "Makki di Roti",               cal: 200, pro: 4,    carb: 35,   fat: 6,   category: "Indian",  gramsPerPiece: 60,  gramsPerServing: 60 },
   { name: "Rasam (cooked)",              cal: 30,  pro: 1.5,  carb: 5,    fat: 0.8, category: "Indian",  gramsPerServing: 200 },
+  { name: "Sambhar (classic, cooked)",   cal: 40,  pro: 2.5,  carb: 6,    fat: 1,   category: "Indian",  gramsPerServing: 200 },
   { name: "Kootu (cooked)",              cal: 110, pro: 4,    carb: 12,   fat: 5,   category: "Indian",  gramsPerServing: 150 },
   // ─── Indian Breakfast & Street Food (audited) ───────────────────────────
   // AUDIT NOTE — Idli (40g piece): ~54 kcal actual → 135 kcal/100g
@@ -281,6 +283,7 @@ const NI_DATABASE: NIFood[] = [
   { name: "Aloo Paratha (with butter, cooked)", cal: 320, pro: 6,    carb: 38,   fat: 15,  category: "Indian",  gramsPerPiece: 120, gramsPerServing: 120 },
   { name: "Pongal (cooked)",             cal: 140, pro: 4,    carb: 24,   fat: 4,   category: "Indian",  gramsPerServing: 200 },
   { name: "Vada (Medu Vada)",            cal: 210, pro: 6,    carb: 22,   fat: 11,  category: "Indian",  gramsPerPiece: 45,  gramsPerServing: 45 },
+  { name: "Sambar (per bowl, cooked)",   cal: 80,  pro: 4.5,  carb: 12,   fat: 2,   category: "Indian",  gramsPerServing: 250 },
   { name: "Coconut Chutney",             cal: 170, pro: 2,    carb: 8,    fat: 15,  category: "Indian",  gramsPerServing: 30 },
   { name: "Sambhar Vada (cooked)",       cal: 290, pro: 10,   carb: 34,   fat: 13,  category: "Indian",  gramsPerServing: 200 },
   { name: "Pav Bhaji (cooked)",          cal: 280, pro: 8,    carb: 45,   fat: 9,   category: "Indian",  gramsPerServing: 300 },
@@ -423,8 +426,11 @@ const NI_DATABASE: NIFood[] = [
   { name: "Chicken Shawarma",           cal: 230, pro: 14.0, carb: 18.0, fat: 11.0, category: "FastFood", gramsPerPiece: 200, gramsPerServing: 200 },
   { name: "Paneer Roll / Frankie",      cal: 194, pro: 6.7, carb: 25.0, fat: 7.2, category: "FastFood", gramsPerPiece: 180, gramsPerServing: 180 },
   { name: "Chicken Roll / Frankie",     cal: 200, pro: 9.5, carb: 22.1, fat: 7.9, category: "FastFood", gramsPerPiece: 190, gramsPerServing: 190 },
+  { name: "Doner Kebab",                 cal: 200, pro: 16,   carb: 16,   fat: 8,   category: "FastFood", gramsPerServing: 200 },
   // ─── Snacks & Packaged ─────────────────────────────────────────────────────
   { name: "Protein Bar (avg)",           cal: 231, pro: 20,   carb: 22,   fat: 7,   category: "Snacks",  gramsPerPiece: 60,  gramsPerServing: 60 },
+  { name: "Clif Bar",                    cal: 367, pro: 13.2, carb: 64.7, fat: 7.4, category: "Snacks",  gramsPerPiece: 68,  gramsPerServing: 68 },
+  { name: "Kind Bar",                    cal: 500, pro: 12.5, carb: 50.0, fat: 30.0, category: "Snacks",  gramsPerPiece: 40,  gramsPerServing: 40 },
   { name: "Dark Chocolate (70%)",        cal: 598, pro: 8,    carb: 46,   fat: 43,  category: "Snacks",  gramsPerPiece: 10,  gramsPerServing: 40 },
   { name: "Milk Chocolate",              cal: 535, pro: 8,    carb: 60,   fat: 29,  category: "Snacks",  gramsPerPiece: 10,  gramsPerServing: 40 },
   { name: "Rice Cakes (plain)",          cal: 387, pro: 8,    carb: 81,   fat: 2.8, category: "Snacks",  gramsPerPiece: 9,   gramsPerServing: 9 },
@@ -473,12 +479,18 @@ const NI_DATABASE: NIFood[] = [
   { name: "Almond Milk (unsweetened)",   cal: 15,  pro: 0.5,  carb: 1,    fat: 1.2, category: "Dairy",   gramsPerServing: 240 },
   { name: "Soy Milk (unsweetened)",      cal: 33,  pro: 3.3,  carb: 1.6,  fat: 1.8, category: "Dairy",   gramsPerServing: 240 },
   { name: "Chicken Sausage (cooked)",     cal: 170, pro: 14,   carb: 2,    fat: 12,  category: "Protein", gramsPerPiece: 85,  gramsPerServing: 85 },
+  { name: "Turkey Bacon (cooked)",        cal: 368, pro: 30,   carb: 3,    fat: 26,  category: "Protein", gramsPerPiece: 14,  gramsPerServing: 28 },
+  { name: "Pork Bacon (cooked)",          cal: 541, pro: 37,   carb: 1.4,  fat: 42,  category: "Protein", gramsPerPiece: 8,   gramsPerServing: 16 },
+  { name: "Beef Burger Patty (cooked)",   cal: 274, pro: 25,   carb: 0,    fat: 19,  category: "Protein", gramsPerPiece: 113, gramsPerServing: 113 },
   { name: "Veggie Burger Patty (cooked)", cal: 124, pro: 16,   carb: 9,    fat: 4,   category: "Protein", gramsPerPiece: 71,  gramsPerServing: 71 },
+  { name: "Beyond Burger Patty (cooked)", cal: 250, pro: 20,   carb: 5,    fat: 18,  category: "Protein", gramsPerPiece: 113, gramsPerServing: 113 },
+  { name: "Impossible Burger Patty (cooked)", cal: 240, pro: 19,   carb: 9,    fat: 14,  category: "Protein", gramsPerPiece: 113, gramsPerServing: 113 },
   { name: "Seitan (cooked)",             cal: 120, pro: 23,   carb: 6,    fat: 1.5, category: "Protein", gramsPerServing: 100 },
   { name: "Lentil Soup",                 cal: 56,  pro: 3.8,  carb: 9.6,  fat: 0.6, category: "Carbs",   gramsPerServing: 245 },
   { name: "Tomato Soup",                 cal: 30,  pro: 0.8,  carb: 6.5,  fat: 0.2, category: "Vegetables", gramsPerServing: 245 },
   // ── Drinks ─────────────────────────────────────────────────────────────────
   { name: "Amul High Protein Milk",          cal: 63,  pro: 7.5,  carb: 4.9,  fat: 1.5,  category: "Drinks",     gramsPerServing: 200 },
+  { name: "Yakult",                          cal: 77,  pro: 1.2,  carb: 18.0, fat: 0.1,  category: "Drinks",     gramsPerPiece: 65,  gramsPerServing: 65 },
   { name: "Sattu Drink",                     cal: 36,  pro: 2.2,  carb: 5.8,  fat: 0.5,  category: "Drinks",     gramsPerServing: 250 },
   { name: "Ragi Malt",                       cal: 86,  pro: 3.0,  carb: 15.0, fat: 1.5,  category: "Drinks",     gramsPerServing: 250 },
   { name: "Oats Smoothie",                   cal: 98,  pro: 3.5,  carb: 17.0, fat: 1.8,  category: "Drinks",     gramsPerServing: 300 },
@@ -561,6 +573,7 @@ const NI_DATABASE: NIFood[] = [
   { name: "Chicken Pulao (cooked)", cal: 165, pro: 12.0, carb: 22.0, fat: 3.2, category: "Indian", gramsPerServing: 250 },
   { name: "Egg Pulao (cooked)", cal: 154, pro: 7.8, carb: 21.0, fat: 4.3, category: "Indian", gramsPerServing: 250 },
   { name: "Soya Pulao (cooked)", cal: 148, pro: 9.5, carb: 22.0, fat: 2.4, category: "Indian", gramsPerServing: 250 },
+  { name: "Sambhar (cooked)", cal: 55, pro: 2.2, carb: 9.0, fat: 1.1, category: "Indian", gramsPerServing: 200 },
   { name: "Kadhi Pakora (cooked)", cal: 118, pro: 4.0, carb: 12.5, fat: 5.8, category: "Indian", gramsPerServing: 200 },
   { name: "Palak Corn (cooked)", cal: 88, pro: 3.0, carb: 10.0, fat: 4.0, category: "Indian", gramsPerServing: 200 },
   { name: "Curd Rice (cooked)", cal: 121, pro: 3.8, carb: 21.0, fat: 2.4, category: "Indian", gramsPerServing: 200 },
@@ -702,47 +715,6 @@ const NI_DATABASE: NIFood[] = [
   { name: "Makhana (roasted with ghee)", cal: 429, pro: 8.5, carb: 65, fat: 15, category: "Snacks", gramsPerServing: 25 },
   { name: "Coconut Milk (fresh/pure)", cal: 197, pro: 2, carb: 2.8, fat: 19.8, category: "Dairy", gramsPerServing: 240 },
   { name: "Soya Chaap Curry (cooked)", cal: 131, pro: 10, carb: 8, fat: 6.5, category: "Indian", gramsPerServing: 200 },
-  // ─── Indian & Fitness Database Clean Expansion (39 Additions + 1 Sambar Merge) ────
-  { name: "Chicken Kasa (Bengali)", cal: 174, pro: 15, carb: 6, fat: 10, category: "Indian", gramsPerServing: 180 },
-  { name: "Kosha Mangsho", cal: 215, pro: 14, carb: 6, fat: 15, category: "Indian", gramsPerServing: 200 },
-  { name: "Chicken Rezala", cal: 184, pro: 14, carb: 5, fat: 12, category: "Indian", gramsPerServing: 200 },
-  { name: "Mutton Rezala", cal: 225, pro: 13, carb: 5, fat: 17, category: "Indian", gramsPerServing: 200 },
-  { name: "Egg Devil (Dim'er Devil)", cal: 216, pro: 9, carb: 18, fat: 12, category: "Indian", gramsPerPiece: 75, gramsPerServing: 150 },
-  { name: "Ghugni", cal: 122, pro: 6, carb: 20, fat: 2, category: "Indian", gramsPerServing: 150 },
-  { name: "Chanar Dalna", cal: 179, pro: 8, carb: 12, fat: 11, category: "Indian", gramsPerServing: 150 },
-  { name: "Chanar Kalia", cal: 212, pro: 7.5, carb: 14, fat: 14, category: "Indian", gramsPerServing: 150 },
-  { name: "Aloor Dom", cal: 112, pro: 2, carb: 18, fat: 3.5, category: "Indian", gramsPerServing: 150 },
-  { name: "Luchi", cal: 390, pro: 7, carb: 50, fat: 18, category: "Indian", gramsPerPiece: 25, gramsPerServing: 75 },
-  { name: "Fish Finger", cal: 232, pro: 15, carb: 16, fat: 12, category: "Indian", gramsPerPiece: 30, gramsPerServing: 90 },
-  { name: "Chicken Cutlet (Kolkata style)", cal: 259, pro: 16, carb: 15, fat: 15, category: "Indian", gramsPerPiece: 100, gramsPerServing: 100 },
-  { name: "Chicken Bharta", cal: 205, pro: 17, carb: 5, fat: 13, category: "Indian", gramsPerServing: 150 },
-  { name: "Egg Chicken Roll", cal: 238, pro: 11, carb: 26, fat: 10, category: "Indian", gramsPerPiece: 200, gramsPerServing: 200 },
-  { name: "Mughlai Paratha", cal: 276, pro: 12, carb: 30, fat: 12, category: "Indian", gramsPerPiece: 175, gramsPerServing: 175 },
-  { name: "Kolkata Chicken Biryani", cal: 169, pro: 9, carb: 22, fat: 5, category: "Indian", gramsPerServing: 350 },
-  { name: "Kolkata Mutton Biryani", cal: 188, pro: 8, carb: 22, fat: 7.5, category: "Indian", gramsPerServing: 350 },
-  { name: "Chicken Bhurji", cal: 160, pro: 20, carb: 3, fat: 7.5, category: "Indian", gramsPerServing: 150 },
-  { name: "Bread Omelette", cal: 209, pro: 10, carb: 22, fat: 9, category: "Indian", gramsPerServing: 150 },
-  { name: "Egg Toast", cal: 196, pro: 9, carb: 22, fat: 8, category: "Indian", gramsPerServing: 150 },
-  { name: "Chicken Pakora", cal: 265, pro: 18, carb: 10, fat: 17, category: "Indian", gramsPerPiece: 25, gramsPerServing: 125 },
-  { name: "Soya Chunk Salad", cal: 90, pro: 12, carb: 7, fat: 1.5, category: "Protein", gramsPerServing: 150 },
-  { name: "Grilled Chicken Salad", cal: 107, pro: 16, carb: 4, fat: 3, category: "Protein", gramsPerServing: 200 },
-  { name: "Tandoori Chicken Breast", cal: 148, pro: 26, carb: 2, fat: 4, category: "Protein", gramsPerPiece: 150, gramsPerServing: 150 },
-  { name: "Chicken Clear Soup", cal: 46, pro: 6, carb: 2, fat: 1.5, category: "Protein", gramsPerServing: 250 },
-  { name: "Boiled Kala Chana Chaat", cal: 132, pro: 7.5, carb: 22, fat: 1.5, category: "Snacks", gramsPerServing: 150 },
-  { name: "Sprouted Moong Chaat", cal: 94, pro: 6.5, carb: 16, fat: 0.5, category: "Snacks", gramsPerServing: 150 },
-  { name: "Low Fat Paneer Bhurji", cal: 130, pro: 14, carb: 5, fat: 6, category: "Protein", gramsPerServing: 150 },
-  { name: "Tofu Salad", cal: 80, pro: 6, carb: 5, fat: 4, category: "Protein", gramsPerServing: 150 },
-  { name: "Dal Khichdi", cal: 110, pro: 4, carb: 20, fat: 1.5, category: "Indian", gramsPerServing: 250 },
-  { name: "Moong Khichdi", cal: 105, pro: 3.8, carb: 19, fat: 1.5, category: "Indian", gramsPerServing: 250 },
-  { name: "Egg Fried Rice", cal: 158, pro: 5.5, carb: 24, fat: 4.5, category: "Indian", gramsPerServing: 250 },
-  { name: "Chicken Fried Rice (restaurant style)", cal: 177, pro: 9, carb: 24, fat: 5, category: "Indian", gramsPerServing: 250 },
-  { name: "Paneer Fried Rice", cal: 174, pro: 6, carb: 24, fat: 6, category: "Indian", gramsPerServing: 250 },
-  { name: "Veg Pulao (restaurant style)", cal: 140, pro: 3, carb: 24, fat: 3.5, category: "Indian", gramsPerServing: 250 },
-  { name: "Chicken Noodles", cal: 180, pro: 8.5, carb: 24, fat: 5.5, category: "Indian", gramsPerServing: 250 },
-  { name: "Paneer Noodles", cal: 183, pro: 6, carb: 24, fat: 7, category: "Indian", gramsPerServing: 250 },
-  { name: "Chicken Sandwich", cal: 190, pro: 12, carb: 22, fat: 6, category: "Protein", gramsPerServing: 150 },
-  { name: "Paneer Sandwich", cal: 209, pro: 9, carb: 23, fat: 9, category: "Protein", gramsPerServing: 150 },
-  { name: "Sambar (cooked)", cal: 55, pro: 2.2, carb: 9.0, fat: 1.1, category: "Indian", gramsPerServing: 200 },
 ];
 
 // g and kg are universal — piece and serving use food-specific values
@@ -1037,28 +1009,6 @@ export function ProgressScreen({
   const [showWeightSection, setShowWeightSection] = useState(false);
   const [showWeeklySummary, setShowWeeklySummary] = useState(false);
   const [showSleepList, setShowSleepList] = useState(false);
-
-  const trackingStartTs = React.useMemo(() => {
-    if (foodLogs.length === 0 && sleepLogs.length === 0 && weightLogs.length === 0) {
-      localStorage.removeItem("vaelor_first_log_timestamp");
-      return currentTime;
-    }
-
-    const cached = localStorage.getItem("vaelor_first_log_timestamp");
-    if (cached) {
-      const parsed = parseInt(cached, 10);
-      if (!isNaN(parsed) && parsed > 0) return parsed;
-    }
-
-    const allLogs = [...foodLogs, ...sleepLogs, ...weightLogs];
-    if (allLogs.length > 0) {
-      const minTs = Math.min(...allLogs.map(l => l.timestamp));
-      localStorage.setItem("vaelor_first_log_timestamp", minTs.toString());
-      return minTs;
-    }
-
-    return currentTime;
-  }, [foodLogs, sleepLogs, weightLogs, currentTime]);
   
   const foodLogRef = React.useRef<HTMLDivElement>(null);
   const sleepLogRef = React.useRef<HTMLDivElement>(null);
@@ -1424,7 +1374,12 @@ export function ProgressScreen({
   };
 
   const sleepGraphData = React.useMemo(() => {
-    const startD = getAdherenceDate(trackingStartTs);
+    let firstLogTs = currentTime;
+    if (sleepLogs.length > 0) {
+      firstLogTs = Math.min(...sleepLogs.map(l => l.timestamp));
+    }
+
+    const startD = getAdherenceDate(firstLogTs);
     startD.setHours(0, 0, 0, 0);
 
     const currentD = getAdherenceDate(currentTime);
@@ -1433,7 +1388,7 @@ export function ProgressScreen({
     const msPerDay = 1000 * 60 * 60 * 24;
     const totalDays = Math.round((currentD.getTime() - startD.getTime()) / msPerDay);
     
-    // Cycle starts every 7 days. If totalDays is negative, default to 0
+    // Cycle starts every 7 days. If totalDays is negative (shouldn't happen), default to 0
     const cycleDayIndex = Math.max(0, totalDays) % 7;
     
     const cycleStartD = new Date(currentD.getTime());
@@ -1486,7 +1441,7 @@ export function ProgressScreen({
     }
 
     return { arr, maxMins, minMins, hasData };
-  }, [sleepLogs, currentTime, trackingStartTs]);
+  }, [sleepLogs, currentTime]);
 
   const adherence = React.useMemo(() => {
     const todaySleep = sleepLogs.filter(s => isSameAdherenceDay(s.timestamp, currentTime));
@@ -1526,47 +1481,32 @@ export function ProgressScreen({
   }, [todayLogs, sleepLogs, consumedCals, consumedPro, targetCals, targetPro]);
 
   const weightGraphData = React.useMemo(() => {
-    const startD = getAdherenceDate(trackingStartTs);
-    startD.setHours(0, 0, 0, 0);
-
-    const currentD = getAdherenceDate(currentTime);
-    currentD.setHours(0, 0, 0, 0);
-
-    const msPerDay = 1000 * 60 * 60 * 24;
-    
-    // Calculate how many days since start
-    const totalDays = Math.round((currentD.getTime() - startD.getTime()) / msPerDay);
-    const activeWeekIndex = Math.max(0, Math.floor(totalDays / 7));
-    
-    // Cycle starts every 7 weeks (49 days)
-    const cycleStartWeekIndex = activeWeekIndex - (activeWeekIndex % 7);
-    
     const arr: { weight: number; dayOfWeek: string }[] = [];
-    for (let i = 0; i < 7; i++) {
-      const displayLabel = `Week ${cycleStartWeekIndex + i + 1}`;
-      arr.push({ weight: 0, dayOfWeek: displayLabel });
-    }
-    
     let minW = 999;
     let maxW = 0;
     let hasData = false;
-
-    // Sort chronologically
+    
+    // Sort logs chronologically to map by entry index
     const sortedLogs = [...weightLogs].sort((a, b) => a.timestamp - b.timestamp);
-
+    
+    // Deduplicate by calendar date using a Map — later entries overwrite earlier ones.
+    const uniqueWeightsMap = new Map<string, number>();
     sortedLogs.forEach(log => {
       if (log.weight > 0) {
-        const logDaysSinceStart = Math.round((getAdherenceDate(log.timestamp).getTime() - startD.getTime()) / msPerDay);
-        const logWeekIndex = Math.max(0, Math.floor(logDaysSinceStart / 7));
-        
-        // Map to current 7-week cycle
-        if (logWeekIndex >= cycleStartWeekIndex && logWeekIndex < cycleStartWeekIndex + 7) {
-          const indexInCycle = logWeekIndex - cycleStartWeekIndex;
-          arr[indexInCycle].weight = log.weight;
-          hasData = true;
-        }
+        uniqueWeightsMap.set(getAdherenceDateStr(log.timestamp), log.weight);
       }
     });
+    const uniqueWeights = Array.from(uniqueWeightsMap.values());
+    
+    for (let i = 0; i < 7; i++) {
+       const dayLabel = `Week ${i + 1}`;
+       if (i < uniqueWeights.length) {
+          arr.push({ weight: uniqueWeights[i], dayOfWeek: dayLabel });
+          hasData = true;
+       } else {
+          arr.push({ weight: 0, dayOfWeek: dayLabel });
+       }
+    }
 
     arr.forEach(d => {
        if (d.weight > 0) {
@@ -1591,13 +1531,17 @@ export function ProgressScreen({
     }
 
     const entriesThisCycle = arr.filter(a => a.weight > 0).length;
-    const activeHighlightIndex = activeWeekIndex % 7;
     
-    return { arr, minW, maxW, hasData, entriesThisCycle, activeHighlightIndex };
-  }, [weightLogs, currentTime, trackingStartTs]);
+    return { arr, minW, maxW, hasData, entriesThisCycle };
+  }, [weightLogs, currentTime]);
 
   const calorieGraphData = React.useMemo(() => {
-    const startD = getAdherenceDate(trackingStartTs);
+    let firstLogTs = currentTime;
+    if (foodLogs.length > 0) {
+      firstLogTs = Math.min(...foodLogs.map(l => l.timestamp));
+    }
+
+    const startD = getAdherenceDate(firstLogTs);
     startD.setHours(0, 0, 0, 0);
 
     const currentD = getAdherenceDate(currentTime);
@@ -1645,7 +1589,7 @@ export function ProgressScreen({
     maxCals = Math.round(maxCals * 1.15); // pad the top
 
     return { arr, maxCals, avgSurplusDeficit: activeDays > 0 ? totalSurplus / activeDays : 0, activeDays };
-  }, [foodLogs, currentTime, targetCals, trackingStartTs]);
+  }, [foodLogs, currentTime, targetCals]);
 
   const projectedWeightChange = React.useMemo(() => {
     if (calorieGraphData.activeDays < 3) return "Insufficient data";
@@ -1671,7 +1615,12 @@ export function ProgressScreen({
   const hasLoggedWeightThisWeek = React.useMemo(() => {
     if (weightLogs.length === 0) return false;
     
-    const startD = getAdherenceDate(trackingStartTs);
+    let firstLogTs = currentTime;
+    if (weightLogs.length > 0) {
+      firstLogTs = Math.min(...weightLogs.map(l => l.timestamp));
+    }
+
+    const startD = getAdherenceDate(firstLogTs);
     startD.setHours(0, 0, 0, 0);
 
     const currentD = getAdherenceDate(currentTime);
@@ -1690,11 +1639,9 @@ export function ProgressScreen({
     // Check if any weight log is within the current 7-day cycle
     return weightLogs.some(l => {
       const logD = getAdherenceDate(l.timestamp);
-      logD.setHours(0, 0, 0, 0);
-      const logTs = logD.getTime();
-      return logTs >= cycleStartTs && logTs < cycleStartTs + (7 * 24 * 60 * 60 * 1000);
+      return logD.getTime() >= cycleStartTs;
     });
-  }, [weightLogs, currentTime, trackingStartTs]);
+  }, [weightLogs, currentTime]);
 
   const hasLoggedSleepToday = React.useMemo(() => {
     return sleepLogs.some(s => isSameAdherenceDay(s.timestamp, currentTime));
@@ -1812,9 +1759,7 @@ export function ProgressScreen({
           className="flex flex-col gap-4"
         >
           <div className="flex justify-between items-end">
-            <div className="inline-flex items-center px-3 py-1 rounded-full bg-white/[0.03] border border-white/10 shadow-[0_1px_rgba(255,255,255,0.02)]">
-              <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-white font-semibold">7-DAY CALORIE ADHERENCE</span>
-            </div>
+            <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500">7-Day Calorie Adherence</span>
           </div>
           
           <div className="rounded-[24px] border border-white/5 bg-[#0A0A0A] p-6 overflow-hidden relative group">
@@ -1856,7 +1801,7 @@ export function ProgressScreen({
 
             <div className="mt-2 pt-4 border-t border-white/5 flex items-center justify-between">
               <span className="text-[10px] font-sans uppercase tracking-wider text-zinc-500">Projected Trend</span>
-              <span className={`text-[11px] font-sans tracking-wide ${projectedWeightChange.includes('Insufficient data') ? 'text-red-400 font-semibold' : 'text-white'}`}>
+              <span className={`text-[11px] font-sans tracking-wide ${projectedWeightChange === 'Insufficient data' ? 'text-zinc-500' : 'text-white'}`}>
                 {projectedWeightChange}
               </span>
             </div>
@@ -1871,9 +1816,7 @@ export function ProgressScreen({
           className="flex flex-col gap-4"
         >
           <div className="flex justify-between items-end">
-            <div className="inline-flex items-center px-3 py-1 rounded-full bg-white/[0.03] border border-white/10 shadow-[0_1px_rgba(255,255,255,0.02)]">
-              <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-white font-semibold">MACRO COMPLIANCE</span>
-            </div>
+            <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500">Macro Compliance</span>
           </div>
           
           <div className="flex flex-col gap-4">
@@ -1890,7 +1833,7 @@ export function ProgressScreen({
                   initial={{ width: 0 }} 
                   animate={{ width: `${proPercent}%` }} 
                   transition={{ duration: 1, delay: 0.5 }}
-                  className={`h-full rounded-full ${consumedPro > targetPro + 10 ? 'bg-red-500' : consumedPro > targetPro ? 'bg-orange-400' : 'bg-white'}`} 
+                  className={`h-full rounded-full ${consumedPro > targetPro ? 'bg-orange-400' : 'bg-white'}`} 
                 />
               </div>
             </div>
@@ -1908,7 +1851,7 @@ export function ProgressScreen({
                    initial={{ width: 0 }} 
                    animate={{ width: `${carbPercent}%` }} 
                    transition={{ duration: 1, delay: 0.6 }}
-                  className={`h-full rounded-full ${consumedCarbs > targetCarbs + 10 ? 'bg-red-500' : consumedCarbs > targetCarbs ? 'bg-orange-400' : 'bg-sky-400'}`} 
+                  className={`h-full rounded-full ${consumedCarbs > targetCarbs ? 'bg-orange-400' : 'bg-sky-400'}`} 
                 />
               </div>
             </div>
@@ -1926,11 +1869,32 @@ export function ProgressScreen({
                    initial={{ width: 0 }} 
                    animate={{ width: `${fatPercent}%` }} 
                    transition={{ duration: 1, delay: 0.7 }}
-                  className={`h-full rounded-full ${consumedFats > targetFats + 10 ? 'bg-red-500' : consumedFats > targetFats ? 'bg-orange-400' : 'bg-indigo-400'}`} 
+                  className={`h-full rounded-full ${consumedFats > targetFats ? 'bg-orange-400' : 'bg-indigo-400'}`} 
                 />
               </div>
             </div>
           </div>
+        </motion.div>
+
+        {/* SECTION 5: Daily Performance Summary */}
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.5 }}
+          className="flex flex-col gap-3 relative rounded-[20px] border border-white/5 bg-[#0C0C0C]/50 p-5 mt-2"
+        >
+          <div className="flex items-center gap-2 mb-1">
+             <Target className="w-4 h-4 text-zinc-400" />
+             <span className="text-[10px] uppercase font-sans tracking-widest text-zinc-400">Daily Insight</span>
+          </div>
+          <p className="text-xs text-zinc-300 leading-relaxed font-light">
+            {todayLogs.length === 0 ? "Awaiting nutritional entries to analyze your adherence." :
+              isOverCals ? (
+               "Caloric target exceeded slightly. Ensure protein targets are prioritized to optimize muscle preservation or growth. Monitor late-day carb intake."
+            ) : (
+               "Excellent calibration. You are maintaining a precise adherence range. Continue utilizing lean protein sources to sustain energy outputs."
+            )}
+          </p>
         </motion.div>
 
         {/* SECTION 3: Food Log Preview */}
@@ -1940,8 +1904,8 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.6 }}
           className="mt-2"
         >
-          <div ref={foodLogRef} className="border border-white/10 rounded-2xl overflow-hidden bg-[#0F0F12] shadow-[inset_0_1px_rgba(255,255,255,0.03),0_4px_20px_rgba(0,0,0,0.4)] relative group">
-            <div className="absolute inset-0 bg-gradient-to-r from-blue-500/[0.15] to-sky-400/[0.08] pointer-events-none" />
+          <div ref={foodLogRef} className="border border-white/5 rounded-2xl overflow-hidden bg-[#0A0A0A]/80 shadow-[inset_0_1px_rgba(255,255,255,0.02)] relative group">
+            <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/[0.08] to-sky-500/[0.08] pointer-events-none" />
             <button 
               onClick={() => setShowFoodLog(!showFoodLog)}
               className="w-full flex justify-between items-center p-4 text-left bg-white/[0.04] hover:bg-white/[0.08] transition-colors duration-200 relative z-10"
@@ -2003,38 +1967,32 @@ export function ProgressScreen({
                            No meals logged today.
                          </p>
                        </div>
-                    ) : todayLogs.map((log) => {
-                      const parseFoodLogName = (fullName: string) => {
-                        const match = fullName.match(/^(.*?)\s*\(([^)]+)\)$/);
-                        if (match) {
-                          return { name: match[1], serving: match[2] };
-                        }
-                        return { name: fullName, serving: "Custom Portion" };
-                      };
-                      const parsed = parseFoodLogName(log.name);
-                      
-                      return (
-                        <div 
-                          key={log.id} 
-                          className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-white/[0.02] border border-white/5 hover:bg-white/[0.04] transition-colors text-left group"
-                        >
-                          <div className="flex flex-col min-w-0">
-                            <span className="text-xs text-zinc-200 font-medium truncate">{parsed.name}</span>
-                            <span className="text-[10px] text-zinc-500 font-mono mt-0.5">
-                              {Math.round(log.calories)} kcal · {parsed.serving}
-                            </span>
+                    ) : todayLogs.map((log) => (
+                      <div key={log.id} className="p-4 rounded-[16px] bg-[#0A0A0A] border border-white/5 flex justify-between items-center hover:bg-[#0C0C0C] transition-colors cursor-pointer group">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-white/[0.03] border border-white/5 flex items-center justify-center">
+                            <Apple className="w-4 h-4 text-zinc-500" />
                           </div>
-                          <button
-                            id={`delete-food-${log.id}`}
-                            onClick={(e) => { e.stopPropagation(); onDeleteFoodLog(log.id); }}
-                            className="w-7 h-7 rounded-full flex items-center justify-center text-zinc-600 hover:text-red-400 hover:bg-red-400/10 transition-all ml-2 shrink-0"
-                            aria-label={`Delete ${log.name}`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex flex-col">
+                            <span className="text-sm text-zinc-200 font-light">{log.name}</span>
+                            <span className="text-[10px] font-sans text-zinc-500 uppercase tracking-wider">{log.calories} KCAL</span>
+                          </div>
                         </div>
-                      );
-                    })}
+                        <div className="flex items-center gap-3">
+                           <div className="flex flex-col items-end gap-1">
+                             <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">P:{formatScore(log.protein)} / C:{formatScore(log.carbs)} / F:{formatScore(log.fats)}</span>
+                           </div>
+                           <button
+                             id={`delete-food-${log.id}`}
+                             onClick={(e) => { e.stopPropagation(); onDeleteFoodLog(log.id); }}
+                             className="w-7 h-7 rounded-full flex items-center justify-center text-zinc-600 hover:text-red-400 hover:bg-red-400/10 transition-all"
+                             aria-label={`Delete ${log.name}`}
+                           >
+                             <X className="w-3.5 h-3.5" />
+                           </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </motion.div>
@@ -2050,8 +2008,8 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.7 }}
           className="mt-2"
         >
-          <div ref={sleepLogRef} className="border border-white/10 rounded-2xl overflow-hidden bg-[#0F0F12] shadow-[inset_0_1px_rgba(255,255,255,0.03),0_4px_20px_rgba(0,0,0,0.4)] relative group">
-            <div className="absolute inset-0 bg-gradient-to-r from-purple-500/[0.15] to-purple-400/[0.08] pointer-events-none" />
+          <div ref={sleepLogRef} className="border border-white/5 rounded-2xl overflow-hidden bg-[#0A0A0A]/80 shadow-[inset_0_1px_rgba(255,255,255,0.02)] relative group">
+            <div className="absolute inset-0 bg-gradient-to-r from-purple-500/[0.08] to-violet-500/[0.08] pointer-events-none" />
             <button 
               onClick={() => setShowSleepLogSection(!showSleepLogSection)}
               className="w-full flex justify-between items-center p-4 text-left bg-white/[0.04] hover:bg-white/[0.08] transition-colors duration-200 relative z-10"
@@ -2133,9 +2091,9 @@ export function ProgressScreen({
                       <div className="flex justify-center pb-2">
                         <button 
                           onClick={() => setShowSleepList(!showSleepList)}
-                          className="flex items-center gap-1 text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500 hover:text-zinc-300 transition-colors py-1 px-3 rounded-full bg-white/5 hover:bg-white/10 border border-white/5 relative z-10"
+                          className="flex items-center gap-1 text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500 hover:text-zinc-300 transition-colors py-1 px-3 rounded-full bg-white/5 hover:bg-white/10 border border-white/5"
                         >
-                          <span>{showSleepList ? `Hide Sleep History (${sleepLogs.length})` : `Show Sleep History (${sleepLogs.length})`}</span>
+                          <span>{showSleepList ? "Hide Sleep History" : "Show Sleep History"}</span>
                           <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showSleepList ? 'rotate-180' : ''}`} />
                         </button>
                       </div>
@@ -2199,8 +2157,8 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.6 }}
           className="mt-2"
         >
-          <div ref={weightLogRef} className="border border-white/10 rounded-2xl overflow-hidden bg-[#0F0F12] shadow-[inset_0_1px_rgba(255,255,255,0.03),0_4px_20px_rgba(0,0,0,0.4)] relative group">
-            <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/[0.15] to-teal-400/[0.08] pointer-events-none" />
+          <div ref={weightLogRef} className="border border-white/5 rounded-2xl overflow-hidden bg-[#0A0A0A]/80 shadow-[inset_0_1px_rgba(255,255,255,0.02)] relative group">
+            <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/[0.08] to-teal-500/[0.08] pointer-events-none" />
             <button 
               onClick={() => setShowWeightSection(!showWeightSection)}
               className="w-full flex justify-between items-center p-4 text-left bg-white/[0.04] hover:bg-white/[0.08] transition-colors duration-200 relative z-10"
@@ -2265,7 +2223,7 @@ export function ProgressScreen({
                                     className="w-full max-w-[12px] bg-gradient-to-t from-emerald-500 to-emerald-300 rounded-t-sm transition-all duration-500 group-hover:scale-105 opacity-100 shadow-[0_0_15px_rgba(16,185,129,0.7)] relative flex justify-center" 
                                     style={{ height: `${heightPct}%` }}
                                   >
-                                    <span className={`absolute bottom-full mb-1.5 text-[9px] text-white font-sans whitespace-nowrap tracking-tighter transition-opacity duration-200 ${i === weightGraphData.activeHighlightIndex ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+                                    <span className="absolute bottom-full mb-1.5 text-[9px] text-white font-sans whitespace-nowrap tracking-tighter">
                                       {formatWeight(day.weight)}
                                     </span>
                                   </div>
@@ -2273,7 +2231,7 @@ export function ProgressScreen({
                                   <div className="w-[12px] h-[2px] bg-white/5 rounded-full" />
                                )}
                              </div>
-                             <span className={`text-[9px] font-sans uppercase ${i === weightGraphData.activeHighlightIndex ? 'text-white font-medium' : 'text-zinc-500'}`}>{day.dayOfWeek}</span>
+                             <span className={`text-[9px] font-sans uppercase ${i === (weightGraphData.entriesThisCycle > 0 ? weightGraphData.entriesThisCycle - 1 : 0) ? 'text-white font-medium' : 'text-zinc-500'}`}>{day.dayOfWeek}</span>
                            </div>
                          )
                       })}
@@ -2320,8 +2278,8 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.7 }}
           className="mt-2"
         >
-          <div ref={weeklySummaryRef} className="border border-white/10 rounded-2xl overflow-hidden bg-[#0F0F12] shadow-[inset_0_1px_rgba(255,255,255,0.03),0_4px_20px_rgba(0,0,0,0.4)] relative group">
-            <div className="absolute inset-0 bg-gradient-to-r from-zinc-500/[0.18] to-zinc-400/[0.08] pointer-events-none" />
+          <div ref={weeklySummaryRef} className="border border-white/5 rounded-2xl overflow-hidden bg-[#0A0A0A]/80 shadow-[inset_0_1px_rgba(255,255,255,0.02)] relative group">
+            <div className="absolute inset-0 bg-gradient-to-r from-white/[0.08] to-zinc-500/[0.08] pointer-events-none" />
             <button 
               onClick={() => setShowWeeklySummary(!showWeeklySummary)}
               className="w-full flex justify-between items-center p-4 text-left bg-white/[0.04] hover:bg-white/[0.08] transition-colors duration-200 relative z-10"
@@ -2394,8 +2352,7 @@ export function ProgressScreen({
     adherence,
     onDeleteWeightLog,
     onDeleteSleepLog,
-    onDeleteFoodLog,
-    trackingStartTs
+    onDeleteFoodLog
   ]);
 
   return (
