@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef as useReactRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Check, Target, Activity, Flame, ChevronRight, Apple, X, ChevronDown, Moon, Scale, Trash2, Search, Zap, Scan } from "lucide-react";
+import { Plus, Check, Activity, Flame, Apple, X, ChevronDown, Moon, Scale, Trash2, Search, Zap, Scan } from "lucide-react";
 import { Html5Qrcode } from "html5-qrcode";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDate, getAdherenceDateStr, isSameAdherenceDay } from "../utils/timeTracker";
-import { formatScore, formatWeight, formatCalories, formatMacro, formatPercentage } from "../utils/formatters";
+import { formatScore, formatWeight } from "../utils/formatters";
 import { NumericInput } from "./NumericInput";
 
 interface OFFProduct {
@@ -1355,16 +1355,9 @@ export function ProgressScreen({
   const fatPercent = Math.min(100, Math.round((consumedFats / targetFats) * 100));
 
   const isOverCals = remainingCals < 0;
-
-  // Adherence tracking (Day 1 is today, Day 7 is 6 days ago)
-  const adherenceDays = ["Day 1", "Day 2", "Day 3", "Day 4", "Day 5", "Day 6", "Day 7"];
-  
-  // Calculate if log exists for each of the last 7 adherence days
-  const streak = adherenceDays.map((_, i) => {
-    const daysAgo = i; // i=0 is Day 1 (today), i=6 is Day 7 (6 days ago)
-    const targetDate = getAdherenceDateStr(currentTime - (daysAgo * 24 * 60 * 60 * 1000));
-    return foodLogs.some(log => getAdherenceDateStr(log.timestamp) === targetDate);
-  });
+  const proteinBarColor = consumedPro > targetPro + 10 ? 'bg-red-500' : consumedPro > targetPro ? 'bg-orange-400' : 'bg-white';
+  const carbBarColor = consumedCarbs > targetCarbs + 10 ? 'bg-red-500' : consumedCarbs > targetCarbs ? 'bg-orange-400' : 'bg-sky-400';
+  const fatBarColor = consumedFats > targetFats + 10 ? 'bg-red-500' : consumedFats > targetFats ? 'bg-orange-400' : 'bg-indigo-400';
 
   const formatSleepTime = (mins: number) => {
     if (typeof mins !== 'number' || isNaN(mins)) return "0h 00m";
@@ -1759,7 +1752,9 @@ export function ProgressScreen({
           className="flex flex-col gap-4"
         >
           <div className="flex justify-between items-end">
-            <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500">7-Day Calorie Adherence</span>
+            <span className="inline-flex items-center rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-[10px] font-sans font-semibold uppercase tracking-[0.16em] text-white shadow-[0_0_20px_rgba(255,255,255,0.06)]">
+              7-Day Calorie Adherence
+            </span>
           </div>
           
           <div className="rounded-[24px] border border-white/5 bg-[#0A0A0A] p-6 overflow-hidden relative group">
@@ -1801,7 +1796,7 @@ export function ProgressScreen({
 
             <div className="mt-2 pt-4 border-t border-white/5 flex items-center justify-between">
               <span className="text-[10px] font-sans uppercase tracking-wider text-zinc-500">Projected Trend</span>
-              <span className={`text-[11px] font-sans tracking-wide ${projectedWeightChange === 'Insufficient data' ? 'text-zinc-500' : 'text-white'}`}>
+              <span className={`font-sans tracking-wide ${projectedWeightChange === 'Insufficient data' ? 'text-sm font-semibold uppercase tracking-[0.12em] text-red-400' : 'text-[11px] text-white'}`}>
                 {projectedWeightChange}
               </span>
             </div>
@@ -1816,7 +1811,9 @@ export function ProgressScreen({
           className="flex flex-col gap-4"
         >
           <div className="flex justify-between items-end">
-            <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500">Macro Compliance</span>
+            <span className="inline-flex items-center rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-[10px] font-sans font-semibold uppercase tracking-[0.16em] text-white shadow-[0_0_20px_rgba(255,255,255,0.06)]">
+              Macro Compliance
+            </span>
           </div>
           
           <div className="flex flex-col gap-4">
@@ -1833,7 +1830,7 @@ export function ProgressScreen({
                   initial={{ width: 0 }} 
                   animate={{ width: `${proPercent}%` }} 
                   transition={{ duration: 1, delay: 0.5 }}
-                  className={`h-full rounded-full ${consumedPro > targetPro ? 'bg-orange-400' : 'bg-white'}`} 
+                  className={`h-full rounded-full ${proteinBarColor}`} 
                 />
               </div>
             </div>
@@ -1851,7 +1848,7 @@ export function ProgressScreen({
                    initial={{ width: 0 }} 
                    animate={{ width: `${carbPercent}%` }} 
                    transition={{ duration: 1, delay: 0.6 }}
-                  className={`h-full rounded-full ${consumedCarbs > targetCarbs ? 'bg-orange-400' : 'bg-sky-400'}`} 
+                  className={`h-full rounded-full ${carbBarColor}`} 
                 />
               </div>
             </div>
@@ -1869,55 +1866,36 @@ export function ProgressScreen({
                    initial={{ width: 0 }} 
                    animate={{ width: `${fatPercent}%` }} 
                    transition={{ duration: 1, delay: 0.7 }}
-                  className={`h-full rounded-full ${consumedFats > targetFats ? 'bg-orange-400' : 'bg-indigo-400'}`} 
+                  className={`h-full rounded-full ${fatBarColor}`} 
                 />
               </div>
             </div>
           </div>
         </motion.div>
 
-        {/* SECTION 5: Daily Performance Summary */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.5 }}
-          className="flex flex-col gap-3 relative rounded-[20px] border border-white/5 bg-[#0C0C0C]/50 p-5 mt-2"
-        >
-          <div className="flex items-center gap-2 mb-1">
-             <Target className="w-4 h-4 text-zinc-400" />
-             <span className="text-[10px] uppercase font-sans tracking-widest text-zinc-400">Daily Insight</span>
-          </div>
-          <p className="text-xs text-zinc-300 leading-relaxed font-light">
-            {todayLogs.length === 0 ? "Awaiting nutritional entries to analyze your adherence." :
-              isOverCals ? (
-               "Caloric target exceeded slightly. Ensure protein targets are prioritized to optimize muscle preservation or growth. Monitor late-day carb intake."
-            ) : (
-               "Excellent calibration. You are maintaining a precise adherence range. Continue utilizing lean protein sources to sustain energy outputs."
-            )}
-          </p>
-        </motion.div>
-
         {/* SECTION 3: Food Log Preview */}
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.6 }}
+          transition={{ duration: 0.6, delay: 0.5 }}
           className="mt-2"
         >
-          <div ref={foodLogRef} className="border border-white/5 rounded-2xl overflow-hidden bg-[#0A0A0A]/80 shadow-[inset_0_1px_rgba(255,255,255,0.02)] relative group">
-            <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/[0.08] to-sky-500/[0.08] pointer-events-none" />
+          <div ref={foodLogRef} className="border border-white/10 rounded-[24px] overflow-hidden bg-[#0B0B0B]/90 shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group">
+            <div className="absolute inset-0 bg-gradient-to-r from-indigo-400/[0.12] via-sky-400/[0.08] to-cyan-300/[0.10] pointer-events-none" />
             <button 
               onClick={() => setShowFoodLog(!showFoodLog)}
-              className="w-full flex justify-between items-center p-4 text-left bg-white/[0.04] hover:bg-white/[0.08] transition-colors duration-200 relative z-10"
+              className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
             >
-              <div className="flex items-center gap-2">
-                <Apple className="w-4 h-4 text-sky-400" />
-                <div className="space-y-0.5">
-                  <span className="text-xs uppercase font-semibold tracking-wider text-white">Daily Food Log</span>
-                  <p className="text-[10px] text-zinc-500 font-sans">{todayLogs.length} entries recorded today</p>
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08] shadow-[0_0_20px_rgba(56,189,248,0.08)]">
+                  <Apple className="w-4 h-4 text-sky-300" />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-xs uppercase font-semibold tracking-[0.14em] text-white">Daily Food Log</span>
+                  <p className="text-[10px] text-zinc-400 font-sans">{todayLogs.length} entries recorded today</p>
                 </div>
               </div>
-              <ChevronDown className={`w-4 h-4 text-zinc-400 transition-transform duration-200 ${showFoodLog ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-4 h-4 text-zinc-300 transition-transform duration-200 ${showFoodLog ? 'rotate-180' : ''}`} />
             </button>
             
             <AnimatePresence>
@@ -1929,7 +1907,7 @@ export function ProgressScreen({
                 transition={{ duration: 0.2, ease: "easeInOut" }}
                 className="overflow-hidden"
               >
-                <div className="p-4 border-t border-white/5 space-y-4 bg-black/40 relative z-10">
+                <div className="p-4 border-t border-white/10 space-y-4 bg-black/40 relative z-10">
                   <div className="flex justify-between items-end">
                     <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500">Recorded Meals</span>
                     {todayLogs.length >= 20 && (
@@ -1968,27 +1946,29 @@ export function ProgressScreen({
                          </p>
                        </div>
                     ) : todayLogs.map((log) => (
-                      <div key={log.id} className="p-4 rounded-[16px] bg-[#0A0A0A] border border-white/5 flex justify-between items-center hover:bg-[#0C0C0C] transition-colors cursor-pointer group">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-white/[0.03] border border-white/5 flex items-center justify-center">
-                            <Apple className="w-4 h-4 text-zinc-500" />
+                      <div key={log.id} className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 flex items-center justify-between gap-4 hover:bg-white/[0.04] transition-colors relative overflow-hidden group">
+                        <div className="absolute inset-0 bg-gradient-to-r from-sky-400/[0.04] via-transparent to-transparent pointer-events-none" />
+                        <div className="flex items-center gap-3 relative z-10 min-w-0">
+                          <div className="w-11 h-11 rounded-2xl bg-black/30 border border-white/10 flex items-center justify-center shrink-0">
+                            <Apple className="w-4 h-4 text-sky-300" />
                           </div>
-                          <div className="flex flex-col">
-                            <span className="text-sm text-zinc-200 font-light">{log.name}</span>
-                            <span className="text-[10px] font-sans text-zinc-500 uppercase tracking-wider">{log.calories} KCAL</span>
+                          <div className="flex min-w-0 flex-col gap-1">
+                            <span className="text-sm text-white font-medium leading-tight truncate">{log.name}</span>
+                            <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-500">Logged Entry</span>
                           </div>
                         </div>
-                        <div className="flex items-center gap-3">
-                           <div className="flex flex-col items-end gap-1">
-                             <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">P:{formatScore(log.protein)} / C:{formatScore(log.carbs)} / F:{formatScore(log.fats)}</span>
+                        <div className="flex items-center gap-3 relative z-10 shrink-0">
+                           <div className="flex flex-col items-end gap-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2">
+                             <span className="text-[9px] font-mono uppercase tracking-[0.16em] text-zinc-500">Calories</span>
+                             <span className="text-sm font-light text-white">{log.calories} <span className="text-[10px] text-zinc-500 uppercase">kcal</span></span>
                            </div>
                            <button
                              id={`delete-food-${log.id}`}
                              onClick={(e) => { e.stopPropagation(); onDeleteFoodLog(log.id); }}
-                             className="w-7 h-7 rounded-full flex items-center justify-center text-zinc-600 hover:text-red-400 hover:bg-red-400/10 transition-all"
+                             className="text-zinc-600 hover:text-red-400 transition-colors"
                              aria-label={`Delete ${log.name}`}
                            >
-                             <X className="w-3.5 h-3.5" />
+                             <Trash2 className="w-3.5 h-3.5" />
                            </button>
                         </div>
                       </div>
@@ -2008,20 +1988,22 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.7 }}
           className="mt-2"
         >
-          <div ref={sleepLogRef} className="border border-white/5 rounded-2xl overflow-hidden bg-[#0A0A0A]/80 shadow-[inset_0_1px_rgba(255,255,255,0.02)] relative group">
-            <div className="absolute inset-0 bg-gradient-to-r from-purple-500/[0.08] to-violet-500/[0.08] pointer-events-none" />
+          <div ref={sleepLogRef} className="border border-white/10 rounded-[24px] overflow-hidden bg-[#0B0B0B]/90 shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group">
+            <div className="absolute inset-0 bg-gradient-to-r from-purple-400/[0.12] via-violet-400/[0.08] to-fuchsia-300/[0.10] pointer-events-none" />
             <button 
               onClick={() => setShowSleepLogSection(!showSleepLogSection)}
-              className="w-full flex justify-between items-center p-4 text-left bg-white/[0.04] hover:bg-white/[0.08] transition-colors duration-200 relative z-10"
+              className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
             >
-              <div className="flex items-center gap-2">
-                <Moon className="w-4 h-4 text-purple-400" />
-                <div className="space-y-0.5">
-                  <span className="text-xs uppercase font-semibold tracking-wider text-white">Daily Sleep Log</span>
-                  <p className="text-[10px] text-zinc-500 font-sans">{sleepLogs.length} entries recorded total</p>
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08] shadow-[0_0_20px_rgba(192,132,252,0.08)]">
+                  <Moon className="w-4 h-4 text-purple-300" />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-xs uppercase font-semibold tracking-[0.14em] text-white">Daily Sleep Log</span>
+                  <p className="text-[10px] text-zinc-400 font-sans">{sleepLogs.length} entries recorded total</p>
                 </div>
               </div>
-              <ChevronDown className={`w-4 h-4 text-zinc-400 transition-transform duration-200 ${showSleepLogSection ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-4 h-4 text-zinc-300 transition-transform duration-200 ${showSleepLogSection ? 'rotate-180' : ''}`} />
             </button>
             
             <AnimatePresence>
@@ -2033,7 +2015,7 @@ export function ProgressScreen({
                 transition={{ duration: 0.2, ease: "easeInOut" }}
                 className="overflow-hidden"
               >
-                <div className="p-4 border-t border-white/5 space-y-4 bg-black/40 relative z-10">
+                <div className="p-4 border-t border-white/10 space-y-4 bg-black/40 relative z-10">
                   <div className="flex justify-between items-end">
                     <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500">Recorded Sessions</span>
                     {hasLoggedSleepToday ? (
@@ -2157,20 +2139,22 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.6 }}
           className="mt-2"
         >
-          <div ref={weightLogRef} className="border border-white/5 rounded-2xl overflow-hidden bg-[#0A0A0A]/80 shadow-[inset_0_1px_rgba(255,255,255,0.02)] relative group">
-            <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/[0.08] to-teal-500/[0.08] pointer-events-none" />
+          <div ref={weightLogRef} className="border border-white/10 rounded-[24px] overflow-hidden bg-[#0B0B0B]/90 shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group">
+            <div className="absolute inset-0 bg-gradient-to-r from-emerald-400/[0.12] via-teal-400/[0.08] to-cyan-300/[0.10] pointer-events-none" />
             <button 
               onClick={() => setShowWeightSection(!showWeightSection)}
-              className="w-full flex justify-between items-center p-4 text-left bg-white/[0.04] hover:bg-white/[0.08] transition-colors duration-200 relative z-10"
+              className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
             >
-              <div className="flex items-center gap-2">
-                <Scale className="w-4 h-4 text-emerald-400" />
-                <div className="space-y-0.5">
-                  <span className="text-xs uppercase font-semibold tracking-wider text-white">Weekly Weight Trend</span>
-                  <p className="text-[10px] text-zinc-500 font-sans">{weightGraphData.entriesThisCycle} entries recorded this cycle</p>
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08] shadow-[0_0_20px_rgba(52,211,153,0.08)]">
+                  <Scale className="w-4 h-4 text-emerald-300" />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-xs uppercase font-semibold tracking-[0.14em] text-white">Weekly Weight Trend</span>
+                  <p className="text-[10px] text-zinc-400 font-sans">{weightGraphData.entriesThisCycle} entries recorded this cycle</p>
                 </div>
               </div>
-              <ChevronDown className={`w-4 h-4 text-zinc-400 transition-transform duration-200 ${showWeightSection ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-4 h-4 text-zinc-300 transition-transform duration-200 ${showWeightSection ? 'rotate-180' : ''}`} />
             </button>
             <AnimatePresence>
             {showWeightSection && (
@@ -2181,7 +2165,7 @@ export function ProgressScreen({
                 transition={{ duration: 0.3 }}
                 className="overflow-hidden relative z-10"
               >
-                <div className="p-4 bg-black/40 backdrop-blur-sm border-t border-white/5">
+                <div className="p-4 bg-black/40 backdrop-blur-sm border-t border-white/10">
                   
                   <div className="flex justify-between items-end">
                     <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500">Recorded Sessions</span>
@@ -2278,20 +2262,22 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.7 }}
           className="mt-2"
         >
-          <div ref={weeklySummaryRef} className="border border-white/5 rounded-2xl overflow-hidden bg-[#0A0A0A]/80 shadow-[inset_0_1px_rgba(255,255,255,0.02)] relative group">
-            <div className="absolute inset-0 bg-gradient-to-r from-white/[0.08] to-zinc-500/[0.08] pointer-events-none" />
+          <div ref={weeklySummaryRef} className="border border-white/10 rounded-[24px] overflow-hidden bg-[#0B0B0B]/90 shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group">
+            <div className="absolute inset-0 bg-gradient-to-r from-white/[0.10] via-zinc-300/[0.05] to-zinc-500/[0.10] pointer-events-none" />
             <button 
               onClick={() => setShowWeeklySummary(!showWeeklySummary)}
-              className="w-full flex justify-between items-center p-4 text-left bg-white/[0.04] hover:bg-white/[0.08] transition-colors duration-200 relative z-10"
+              className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
             >
-              <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-zinc-400" />
-                <div className="space-y-0.5">
-                  <span className="text-xs uppercase font-semibold tracking-wider text-white">7-Day Aggregation</span>
-                  <p className="text-[10px] text-zinc-500 font-sans">Performance & Adherence Averages</p>
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08] shadow-[0_0_20px_rgba(255,255,255,0.06)]">
+                  <Activity className="w-4 h-4 text-zinc-200" />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-xs uppercase font-semibold tracking-[0.14em] text-white">7-Day Aggregation</span>
+                  <p className="text-[10px] text-zinc-400 font-sans">Performance & Adherence Averages</p>
                 </div>
               </div>
-              <ChevronDown className={`w-4 h-4 text-zinc-400 transition-transform duration-200 ${showWeeklySummary ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-4 h-4 text-zinc-300 transition-transform duration-200 ${showWeeklySummary ? 'rotate-180' : ''}`} />
             </button>
             <AnimatePresence>
             {showWeeklySummary && (
@@ -2302,7 +2288,7 @@ export function ProgressScreen({
                 transition={{ duration: 0.3 }}
                 className="overflow-hidden relative z-10"
               >
-                <div className="p-4 bg-black/40 backdrop-blur-sm border-t border-white/5">
+                <div className="p-4 bg-black/40 backdrop-blur-sm border-t border-white/10">
                   {sleepLogs.length > 0 || foodLogs.length > 0 || weightLogs.length > 0 ? (
                     <div className="grid grid-cols-2 gap-2">
                       <div className="p-4 bg-[#0a0a0a] rounded-xl border border-white/5 flex flex-col gap-1">
