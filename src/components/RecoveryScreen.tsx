@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Moon, Activity, Zap, ShieldCheck, ChevronDown, X, Check } from "lucide-react";
+import { Moon, Activity, ShieldCheck, ChevronDown, X, Check } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDate, getAdherenceDateStr } from "../utils/timeTracker";
@@ -324,12 +324,13 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     const finalScore = Math.min(100, Math.max(0, baseScore));
 
     // ===== WARNING ENGINE =====
-    const warnings: string[] = [];
+    // severity: 'critical' → red (meaningful recovery impact), 'moderate' → amber (adherence drift)
+    const warnings: { message: string; severity: 'critical' | 'moderate' }[] = [];
 
     if (confidence === 'Low') {
-      warnings.push("Low Data Confidence: Less than 3 days of sleep or food logs recorded in the last week. Recovery score may not fully reflect current physiological state.");
+      warnings.push({ message: "Low Data Confidence: Less than 3 days of sleep or food logs recorded in the last week. Recovery score may not fully reflect current physiological state.", severity: 'moderate' });
     }
-    
+
     let lowProteinDays = 0;
     let carbsDeviateDays = 0;
     let fatsDeviateDays = 0;
@@ -341,34 +342,34 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       const fat = fatsByDay.get(day) || 0;
       const cals = calsByDay.get(day) || 0;
 
-      if (pro < targetPro - 15) lowProteinDays++;
-      if (carb < targetCarbs - 10 || carb > targetCarbs + 10) carbsDeviateDays++;
-      if (fat < targetFats - 10 || fat > targetFats + 10) fatsDeviateDays++;
+      if (pro < targetPro - 30) lowProteinDays++;
+      if (carb < targetCarbs - 20 || carb > targetCarbs + 20) carbsDeviateDays++;
+      if (fat < targetFats - 20 || fat > targetFats + 20) fatsDeviateDays++;
       if (Math.abs(cals - targetCals) > 150) calorieDeviateDays++;
     });
 
     if (lowProteinDays >= 3) {
-      warnings.push(`Protein below target by 15g+ on ${lowProteinDays} days this week.`);
+      warnings.push({ message: `Protein critically low: deficit exceeds 30 g on ${lowProteinDays} days this week.`, severity: 'critical' });
     }
     if (carbsDeviateDays >= 3) {
-      warnings.push(`Carbs deviated from target by 10g+ on ${carbsDeviateDays} days this week.`);
+      warnings.push({ message: `Carb intake off target by 20 g+ on ${carbsDeviateDays} days this week.`, severity: 'moderate' });
     }
     if (fatsDeviateDays >= 3) {
-      warnings.push(`Fats deviated from target by 10g+ on ${fatsDeviateDays} days this week.`);
+      warnings.push({ message: `Fat intake off target by 20 g+ on ${fatsDeviateDays} days this week.`, severity: 'moderate' });
     }
     if (calorieDeviateDays >= 3) {
-      warnings.push(`Sustained calorie drift: intake off target by > 150 kcal on ${calorieDeviateDays} days.`);
+      warnings.push({ message: `Sustained calorie drift: intake off target by > 150 kcal on ${calorieDeviateDays} days.`, severity: 'critical' });
     }
 
     if (uniqueDayWeights.length >= 2 || (uniqueDayWeights.length === 1 && answers.weight)) {
       if (strategy === 'Cut' && weeklyWeightDelta > 0.1) {
-        warnings.push(`Excessive weight gain (+${weeklyWeightDelta.toFixed(1)} kg/wk) on a Cut strategy.`);
+        warnings.push({ message: `Excessive weight gain (+${weeklyWeightDelta.toFixed(1)} kg/wk) on a Cut strategy.`, severity: 'critical' });
       } else if (strategy === 'Cut' && weeklyWeightDelta < -0.8) {
-        warnings.push(`Excessive weight loss (${weeklyWeightDelta.toFixed(1)} kg/wk) on a Cut strategy.`);
+        warnings.push({ message: `Excessive weight loss (${weeklyWeightDelta.toFixed(1)} kg/wk) on a Cut strategy.`, severity: 'critical' });
       } else if (strategy === 'Lean Bulk' && weeklyWeightDelta < -0.1) {
-        warnings.push(`Excessive weight loss (${weeklyWeightDelta.toFixed(1)} kg/wk) on a Lean Bulk strategy.`);
+        warnings.push({ message: `Excessive weight loss (${weeklyWeightDelta.toFixed(1)} kg/wk) on a Lean Bulk strategy.`, severity: 'critical' });
       } else if (strategy === 'Lean Bulk' && weeklyWeightDelta > 0.5) {
-        warnings.push(`Excessive weight gain (+${weeklyWeightDelta.toFixed(1)} kg/wk) on a Lean Bulk strategy.`);
+        warnings.push({ message: `Excessive weight gain (+${weeklyWeightDelta.toFixed(1)} kg/wk) on a Lean Bulk strategy.`, severity: 'critical' });
       }
     }
 
@@ -391,15 +392,12 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       } else {
         const causes: string[] = [];
         if (sleepScore < 75) {
-          causes.push(`sleep averaging ${avgSleepHours.toFixed(1)}h (target 7h+)`);
+          causes.push(`sleep averaging ${avgSleepHours.toFixed(1)} hrs nightly (target: 7+ hrs)`);
         }
         if (nutritionScore < 75) {
           const nutCauses: string[] = [];
           if (avgDailyCals > 0 && Math.abs(avgDailyCals - targetCals) > 150) {
             nutCauses.push(`calories off target by ${Math.round(Math.abs(avgDailyCals - targetCals))} kcal`);
-          }
-          if (avgDailyPro > 0 && avgDailyPro < targetPro - 15) {
-            nutCauses.push(`protein below target by ${Math.round(targetPro - avgDailyPro)}g`);
           }
           if (nutCauses.length > 0) {
             causes.push(nutCauses.join(" and "));
@@ -421,23 +419,32 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
         }
 
         const causeText = causes.length > 0 ? causes.join(", ") : "minor recovery deviations";
+        const sleepAdvice = sleepScore < 75
+          ? ` To improve: set a fixed bedtime, avoid screens 30 min before sleep, limit caffeine after 2 PM, and aim for 7–9 hrs nightly.`
+          : '';
 
         if (finalScore >= 60) {
           cnsStatus = "Moderate Readiness";
-          cnsSub = `Recovery limited by ${causeText}.`;
-          cnsExpanded = `Your readiness is moderate. Focus on resolving the following key issues: ${causeText}.`;
+          cnsSub = sleepScore < 75
+            ? `Sleep is limiting recovery — averaging ${avgSleepHours.toFixed(1)} hrs nightly (target: 7+ hrs).`
+            : `Recovery limited by ${causeText}.`;
+          cnsExpanded = `Readiness is moderate. Primary limiting factors: ${causeText}.${sleepAdvice} Focus on consistency over the next 7 days to lift your score.`;
           cnsColor = "text-white font-bold";
           iconColor = "text-indigo-500";
         } else if (finalScore >= 40) {
           cnsStatus = "Low Readiness";
-          cnsSub = `Recovery compromised due to ${causeText}.`;
-          cnsExpanded = `Readiness is low. Prioritize addressing: ${causeText} to restore training capacity.`;
+          cnsSub = sleepScore < 75
+            ? `Sleep deficit detected — averaging ${avgSleepHours.toFixed(1)} hrs (target: 7+ hrs). Recovery capacity reduced.`
+            : `Recovery compromised due to ${causeText}.`;
+          cnsExpanded = `Readiness is low. Critical factors: ${causeText}.${sleepAdvice} Reduce training intensity and prioritise sleep and nutrition repair.`;
           cnsColor = "text-amber-400 font-bold";
           iconColor = "text-amber-500";
         } else {
           cnsStatus = "Critical fatigue";
-          cnsSub = `System recovery severely impaired by ${causeText}.`;
-          cnsExpanded = `Readiness is critical. Severe recovery deficits detected in: ${causeText}. Reduce training volume and prioritize recovery immediately.`;
+          cnsSub = sleepScore < 75
+            ? `Severe sleep deficit — averaging ${avgSleepHours.toFixed(1)} hrs (target: 7+ hrs). Training capacity critically impaired.`
+            : `System recovery severely impaired by ${causeText}.`;
+          cnsExpanded = `Readiness is critical. Severe deficits in: ${causeText}.${sleepAdvice} Suspend high-intensity training and focus entirely on sleep and recovery until score improves.`;
           cnsColor = "text-red-400 font-bold";
           iconColor = "text-red-500";
         }
@@ -451,7 +458,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       } else if (sleepScore < nutritionScore && sleepScore < consistencyScore) {
         insight = "Sleep inconsistency is the primary factor limiting your recovery.";
       } else if (nutritionScore < sleepScore && nutritionScore < consistencyScore) {
-        insight = "Nutritional adherence is holding back your recovery potential.";
+        insight = "Calorie and macro consistency is the key to improving your recovery score.";
       } else if (consistencyScore < sleepScore && consistencyScore < nutritionScore) {
         insight = "Inconsistent tracking creates blind spots in your recovery data.";
       } else {
@@ -786,7 +793,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             >
               <div className="flex items-center gap-3 mb-2 w-full">
                 <Activity className={`w-4 h-4 ${recoveryData.iconColor}`} />
-                <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-zinc-500">Recovery Readiness</span>
+                <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-white font-bold">Recovery Readiness</span>
                 <div className="flex-1" />
                 <span className={`text-[10px] font-mono tracking-wider ${recoveryData.cnsColor}`}>{recoveryData.cnsStatus}</span>
                 <ChevronDown className={`w-4 h-4 text-zinc-500 transition-transform duration-200 ml-1 ${isCnsExpanded ? 'rotate-180' : ''}`} />
@@ -824,12 +831,12 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             className="p-4 rounded-xl border border-red-500/10 bg-red-500/[0.02] flex flex-col gap-2"
           >
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-red-400 font-semibold">Active Physiological Warnings</span>
+              <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-white font-bold">Active Physiological Warnings</span>
             </div>
             <ul className="list-disc list-inside text-xs font-light text-zinc-400 space-y-1.5">
               {recoveryData.warnings.map((w, idx) => (
                 <li key={idx} className="leading-relaxed">
-                  <span className="text-zinc-300">{w}</span>
+                  <span className={w.severity === 'critical' ? 'text-red-300' : 'text-amber-300'}>{w.message}</span>
                 </li>
               ))}
             </ul>
@@ -847,9 +854,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           <div className="grid grid-cols-2 gap-3.5">
             {[
               { label: "Sleep Engine", score: recoveryData.sleepScore, icon: <Moon className="w-4 h-4 text-white" /> },
-              { label: "Nutrition Base", score: recoveryData.nutritionScore, icon: <Zap className="w-4 h-4 text-white" /> },
-              { label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className="w-4 h-4 text-white" /> },
-              { label: "Weight Trend", score: recoveryData.weightTrendScore, icon: <Activity className="w-4 h-4 text-white" /> }
+              { label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className="w-4 h-4 text-white" /> }
             ].map((factor, i) => (
               <div key={i} className="p-4 rounded-xl bg-[#0a0a0c] border border-white/5 flex flex-col justify-between aspect-square hover:bg-[#111114] hover:border-white/10 transition-all duration-500 relative group">
                 <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
@@ -882,7 +887,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                   <Activity className={`w-5 h-5 ${recoveryData.isLocked ? 'text-zinc-600' : 'text-white'}`} />
                </div>
                <div className="flex flex-col gap-0.5">
-                  <span className="text-[10px] uppercase font-sans tracking-[0.15em] text-zinc-500">Action Plan</span>
+                  <span className="text-[10px] uppercase font-sans tracking-[0.15em] text-white font-bold">Action Plan</span>
                   <span className="text-sm font-medium text-white tracking-wide">
                      {recoveryData.isLocked ? "Log data to unlock recommendations" : actionableMessage}
                   </span>
@@ -908,15 +913,6 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             </p>
           </div>
 
-          <div className="flex items-center gap-3 p-4 rounded-xl border border-white/5 bg-[#0a0a0c]">
-            <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center">
-              <Moon className="w-4 h-4 text-white" />
-            </div>
-            <div className="flex flex-col">
-               <span className="text-sm font-light text-white">{recoveryData.hasData ? recoveryData.nightsAbove7 : 0} Nights</span>
-               <span className="text-[10px] text-zinc-500 font-sans uppercase tracking-widest">Achieved &gt; 7 Hours Sleep</span>
-            </div>
-          </div>
         </motion.div>
 
       </div>
