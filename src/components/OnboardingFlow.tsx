@@ -22,7 +22,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>("Moderately Active");
   const [bodyFatPercentage, setBodyFatPercentage] = useState<number>(18);
   const [trainingExperience, setTrainingExperience] = useState<TrainingExperience>("0–1 Years");
-  const [biggestFrustrations, setBiggestFrustrations] = useState<string[]>(["Plateau"]);
+  const [biggestFrustrations, setBiggestFrustrations] = useState<string[]>([]);
   const [desiredPhysiqueStyle, setDesiredPhysiqueStyle] = useState<string>("Lean aesthetic");
   const [firstName, setFirstName] = useState<string>("");
 
@@ -194,8 +194,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
   const nextStep = () => {
     if (showQuotePage) return;
     
-    // Prevent skipping step 11 if firstName is empty
-    if (step === 11 && !firstName.trim()) {
+    // Prevent skipping step 1 if firstName is empty
+    if (step === 1 && !firstName.trim()) {
       return;
     }
     
@@ -288,38 +288,52 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
   const getMotivatingQuote = () => {
     switch (step) {
       case 1:
+        // Name step — quote fires after entering name, before goal
+        return firstName.trim()
+          ? `Every elite result starts with a decision, ${firstName.trim()}. This is yours.`
+          : 'Every elite result starts with a single decision. This is yours.';
+      case 2:
+        // Goal
         return goal === 'Fat Loss' ? 'Reveal the architecture underneath.' :
                goal === 'Muscle Gain' ? 'Construct your biological armor.' :
                goal === 'Recomp' ? 'Transform through precision balance.' :
                goal === 'Athletic Performance' ? 'Function dictates form. Optimize the engine.' :
                'Symmetry and proportion are earned, not given.';
-      case 2:
-        return 'Biology is the starting point, not the destination.';
       case 3:
+        // Gender
+        return 'Biology is the starting point, not the destination.';
+      case 4:
+        // Age
         return age < 30 ? 'Youth provides the fire. Discipline forged the weapon.' :
                age < 50 ? 'Experience is the ultimate multiplier for mechanical effort.' :
                'True physiological resilience scales with time and wisdom.';
-      case 4:
-        return 'Every frame has an optimal proportion waiting to be unlocked.';
       case 5:
-        return 'Mass is just raw material waiting for instructions.';
+        // Height
+        return 'Every frame has an optimal proportion waiting to be unlocked.';
       case 6:
+        // Weight
+        return 'Mass is just raw material waiting for instructions.';
+      case 7:
+        // Body Fat
         return bodyFatPercentage > 20 ? 'Adipose tissue is just stored energy waiting to be burned.' :
                'Refining the details separates good from elite.';
-      case 7:
+      case 8:
+        // Activity Level
         return activityLevel === 'Sedentary' ? 'Every great transformation begins with a single movement.' :
                activityLevel === 'Moderately Active' ? 'Consistency is the invisible bridge to mastery.' :
                'Elite output requires elite recovery.';
-      case 8:
-        return trainingExperience === 'Beginner' ? 'Embrace the process. The steepest growth lies ahead.' :
-               trainingExperience === 'Intermediate' ? 'The foundation is built. Now we forge the details.' :
-               'Mastery is the endless refinement of the basics.';
       case 9:
-        return biggestFrustrations.length > 0 ? 'Bottlenecks are just data points. We will engineer the solution.' : 'Identify the obstacle, so we can destroy it.';
+        // Training Experience
+        return trainingExperience === '0–1 Years' ? 'The steepest gains are always first. Every rep from here compounds.' :
+               trainingExperience === '1–2 Years' ? 'The foundation is built. Now we engineer the precision layer.' :
+               trainingExperience === '2–4 Years' ? 'Advanced progress demands advanced inputs. Precision separates plateaus from peaks.' :
+               'At this level, marginal refinements produce non-marginal results.';
       case 10:
-        return 'A clear vision accelerates biological adaptation.';
+        // Frustrations
+        return biggestFrustrations.length > 0 ? 'Bottlenecks are just data points. We will engineer the solution.' : 'Identify the obstacle, so we can destroy it.';
       case 11:
-        return 'Identity dictates action. Let us finalize your intelligence profile.';
+        // Physique Style — final step before completion
+        return 'A clear vision accelerates biological adaptation.';
       default:
         return 'Trust the process. Execute the plan.';
     }
@@ -361,12 +375,14 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             className="flex flex-col min-h-full justify-start pb-8"
           >
             
-            {/* STEP 1: TARGET GOAL */}
-            {step === 1 && (
+            {/* STEP 2: TARGET GOAL */}
+            {step === 2 && (
               <div id="step-goal" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">01</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your primary physique goal?</h2>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">02</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">
+                    {firstName.trim() ? `What's your primary goal, ${firstName.trim()}?` : 'What is your primary physique goal?'}
+                  </h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Helps us define the core focus of your nutrition and training strategy.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-3">
@@ -401,11 +417,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               </div>
             )}
 
-            {/* STEP 2: GENDER */}
-            {step === 2 && (
+            {/* STEP 3: GENDER */}
+            {step === 3 && (
               <div id="step-gender" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">02</span>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">03</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your biological gender?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Required to solve BMR variations and hormonal starting models.</p>
                 </div>
@@ -435,11 +451,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               </div>
             )}
 
-            {/* STEP 3: AGE */}
-            {step === 3 && (
+            {/* STEP 4: AGE */}
+            {step === 4 && (
               <div id="step-age" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">03</span>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">04</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your current age?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Adjusts cellular energy kinetics and potential natural recovery ceilings.</p>
                 </div>
@@ -468,11 +484,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               </div>
             )}
 
-            {/* STEP 4: HEIGHT */}
-            {step === 4 && (
+            {/* STEP 5: HEIGHT */}
+            {step === 5 && (
               <div id="step-height" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">04</span>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">05</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your current height?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Vital metric to calculate skeletal leverage scaling and FFMI potential.</p>
                 </div>
@@ -524,20 +540,20 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       className="w-full accent-white bg-zinc-900 rounded-lg appearance-none h-1.5 focus:outline-none"
                     />
                     <div className="flex justify-between text-[10px] font-sans text-zinc-600 mt-2">
-                      <span>135 cm</span>
-                      <span>175 cm</span>
-                      <span>215 cm</span>
+                      <span>{heightUnit === "ft" ? cmToFtIn(135) : "135 cm"}</span>
+                      <span>{heightUnit === "ft" ? cmToFtIn(175) : "175 cm"}</span>
+                      <span>{heightUnit === "ft" ? cmToFtIn(215) : "215 cm"}</span>
                     </div>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* STEP 5: WEIGHT */}
-            {step === 5 && (
+            {/* STEP 6: WEIGHT */}
+            {step === 6 && (
               <div id="step-weight" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">05</span>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">06</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your current body weight?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Core variable adjusting daily cell energy load requirements.</p>
                 </div>
@@ -595,11 +611,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               </div>
             )}
 
-            {/* STEP 6: ESTIMATED BODY FAT % */}
-            {step === 6 && (
+            {/* STEP 7: ESTIMATED BODY FAT % */}
+            {step === 7 && (
               <div id="step-body-fat" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">06</span>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">07</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your estimated body fat percentage?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">This helps us accurately calculate your lean muscle mass and calorie targets.</p>
                 </div>
@@ -662,11 +678,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               </div>
             )}
 
-            {/* STEP 7: ACTIVITY LEVEL */}
-            {step === 7 && (
+            {/* STEP 8: ACTIVITY LEVEL */}
+            {step === 8 && (
               <div id="step-activity" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">07</span>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">08</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">How active is your current lifestyle?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Helps us calculate your daily energy expenditure.</p>
                 </div>
@@ -702,11 +718,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               </div>
             )}
 
-            {/* STEP 8: TRAINING CALIBER */}
-            {step === 8 && (
+            {/* STEP 9: TRAINING CALIBER */}
+            {step === 9 && (
               <div id="step-experience" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">08</span>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">09</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">How would you describe your current training experience?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Helps us scale your program perfectly to your current experience level.</p>
                 </div>
@@ -741,11 +757,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               </div>
             )}
 
-            {/* STEP 9: BIGGEST FRUSTRATION */}
-            {step === 9 && (
+            {/* STEP 10: BIGGEST FRUSTRATION */}
+            {step === 10 && (
               <div id="step-frustration" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">09</span>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">10</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">Which challenge slows your progress the most?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Select all that apply to help us precisely calibrate your plan.</p>
                 </div>
@@ -786,11 +802,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               </div>
             )}
 
-            {/* STEP 10: PHYSIQUE STYLE */}
-            {step === 10 && (
+            {/* STEP 11: PHYSIQUE STYLE */}
+            {step === 11 && (
               <div id="step-style" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">10</span>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">11</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">Which physique style best matches your ideal body?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Helps us understand your specific aesthetic preferences and target proportions.</p>
                 </div>
@@ -821,13 +837,13 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               </div>
             )}
 
-            {/* STEP 11: PERSONALIZATION (NAME) */}
-            {step === 11 && (
+            {/* STEP 1: NAME */}
+            {step === 1 && (
               <div id="step-name" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">11</span>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">01</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What should we call you?</h2>
-                  <p className="text-xs text-zinc-500 leading-relaxed">Your personalized intelligence profile will be calibrated to you.</p>
+                  <p className="text-xs text-zinc-500 leading-relaxed">We'll build your intelligence profile around you from the start.</p>
                 </div>
                 <div className="flex flex-col mb-4">
                   <input
@@ -839,6 +855,9 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     autoComplete="given-name"
                     required
                   />
+                  {step === 1 && !firstName.trim() && (
+                    <p className="text-[10px] text-zinc-500 mt-2 pl-1">Enter your name to continue.</p>
+                  )}
                 </div>
               </div>
             )}
@@ -852,8 +871,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
         <button
           id="btn-next-step"
           onClick={nextStep}
-          disabled={step === 11 && !firstName.trim()}
-          className={`w-full active:scale-[0.98] transition-transform duration-100 border py-4 px-6 rounded-2xl font-sans font-light text-xs tracking-widest uppercase flex items-center justify-center gap-2 ${step === 11 && !firstName.trim() ? "bg-zinc-900/50 border-white/5 text-zinc-600 cursor-not-allowed" : "bg-zinc-900 border-white/10 hover:bg-zinc-800 text-white"}`}
+          disabled={step === 1 && !firstName.trim()}
+          className={`w-full active:scale-[0.98] transition-transform duration-100 border py-4 px-6 rounded-2xl font-sans font-light text-xs tracking-widest uppercase flex items-center justify-center gap-2 ${step === 1 && !firstName.trim() ? "bg-zinc-900/50 border-white/5 text-zinc-600 cursor-not-allowed" : "bg-zinc-900 border-white/10 hover:bg-zinc-800 text-white"}`}
         >
           <span>{step === 11 ? "Generate Intelligence Profile" : "Continue"}</span>
           <ChevronRight className="w-4 h-4" />
