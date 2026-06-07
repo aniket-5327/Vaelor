@@ -6,6 +6,7 @@ import { EditProfileMenu } from "./EditProfileMenu";
 import { User as FirebaseUser } from "firebase/auth";
 import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED } from "../../utils/firebase";
 import { mockAnswers, mockAiAnalysis } from "../../utils/mockData";
+import { TYPOGRAPHY, UI_ELEMENTS } from "../../styles/typography";
 
 interface ProfileDrawerProps {
   isOpen: boolean;
@@ -79,15 +80,15 @@ export function ProfileDrawer({
              <div className="p-5 border-b border-white/5 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                    <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-zinc-800 to-zinc-900 border border-white/10 flex items-center justify-center">
-                     <span className="text-white text-sm font-light tracking-wider font-mono">
+                     <span className="text-white text-sm font-semibold tracking-tight">
                        {(answers.firstName || "U").substring(0, 1).toUpperCase()}
                      </span>
                    </div>
                    <div className="flex flex-col">
-                     <span className="text-white text-sm font-medium tracking-tight h-5">
+                     <span className={`${TYPOGRAPHY.heading.userName} h-5`}>
                        {answers.firstName || "Physique User"}
                      </span>
-                     <span className="text-[9px] text-zinc-500 uppercase tracking-widest font-mono">
+                     <span className={TYPOGRAPHY.label.base}>
                        {answers.goal || "Intelligence Optimization"}
                      </span>
                    </div>
@@ -106,7 +107,7 @@ export function ProfileDrawer({
               <div className="p-6 flex flex-col gap-6 overflow-y-auto flex-1 font-sans">
                 <div className="flex items-center gap-2 mb-2">
                   <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
-                  <span className="text-[8px] uppercase tracking-[0.25em] text-emerald-400 font-mono font-medium">PROFILE CALIBRATED</span>
+                  <span className={TYPOGRAPHY.label.success}>Profile Calibrated</span>
                 </div>
                 
                 <div className="space-y-1">
@@ -155,7 +156,7 @@ export function ProfileDrawer({
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Back
                     </button>
-                    <span className="text-[9px] uppercase tracking-widest text-[#FFF]/80 font-mono font-medium">Account</span>
+                    <span className={TYPOGRAPHY.heading.base}>Account</span>
                   </div>
                   
                   <div className="p-6 flex flex-col gap-4 flex-grow overflow-y-auto">
@@ -163,7 +164,7 @@ export function ProfileDrawer({
                       // Dynamic Logged-in Cloud Account state
                       <div className="space-y-4">
                         <div className="p-4 rounded-xl border border-white/5 bg-white/[0.01]">
-                          <span className="block text-[8px] text-zinc-500 uppercase tracking-widest mb-1 font-mono font-semibold">Registration Status</span>
+                          <span className={`block mb-1 ${TYPOGRAPHY.label.base}`}>Registration Status</span>
                           <span className="inline-flex items-center gap-1.5 text-xs text-white">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
                             Cloud Synced Profile
@@ -171,7 +172,7 @@ export function ProfileDrawer({
                         </div>
 
                         <div className="p-4 rounded-xl border border-white/5 bg-white/[0.01] space-y-3">
-                          <span className="block text-[8px] text-zinc-500 uppercase tracking-widest font-mono font-semibold">User Details</span>
+                          <span className={`block ${TYPOGRAPHY.label.base}`}>User Details</span>
                           <div className="space-y-1">
                             <span className="block text-xs font-semibold text-white leading-none">
                               {user.displayName || "Elite User"}
@@ -194,7 +195,7 @@ export function ProfileDrawer({
                       // Guest/Offline state
                       <div className="space-y-4">
                         <div className="p-4 rounded-xl border border-white/5 bg-white/[0.01]">
-                          <span className="block text-[8px] text-zinc-500 uppercase tracking-widest mb-1 font-mono font-semibold">Registration Status</span>
+                          <span className={`block mb-1 ${TYPOGRAPHY.label.base}`}>Registration Status</span>
                           <span className="block text-xs text-zinc-300 font-medium">Local Guest Profile</span>
                           <p className="text-[10px] text-zinc-500 leading-relaxed mt-1">
                             All your assessments, food records, weight history, and fitness calibrations reside securely in the browser's persistent sandbox.
@@ -203,7 +204,7 @@ export function ProfileDrawer({
 
                         {!CLOUD_SYNC_ENABLED ? (
                           <div className="p-4 rounded-xl border border-white/5 bg-white/[0.01] space-y-2">
-                            <span className="block text-[8px] text-zinc-500 uppercase tracking-widest font-mono font-bold">Cloud Sync</span>
+                            <span className={`block ${TYPOGRAPHY.label.base}`}>Cloud Sync</span>
                             <p className="text-[10px] text-zinc-400 leading-relaxed font-light">
                               Physique backing with Google Synced profiles is disabled during local development mode. Your assessments and tracking logs are safe on this device.
                             </p>
@@ -217,7 +218,7 @@ export function ProfileDrawer({
                         ) : isFirebaseSetupPlaceholder ? (
                           // Firebase is incomplete warning state
                           <div className="p-4 rounded-xl border border-yellow-500/10 bg-yellow-500/[0.02] space-y-2">
-                            <span className="block text-[8px] text-yellow-500 uppercase tracking-widest font-mono font-bold">PROVISIONING PENDING</span>
+                            <span className={TYPOGRAPHY.label.warning}>Provisioning Pending</span>
                             <p className="text-[10px] text-zinc-400 leading-relaxed font-light">
                               Connect with Google is running offline because automatic database setup is waiting for terms approval in AI Studio. Define credentials inside `VITE_FIREBASE_*` to activate.
                             </p>
@@ -260,10 +261,10 @@ export function ProfileDrawer({
                     <div className="p-4 rounded-xl border border-amber-500/10 hover:border-amber-500/20 bg-[#0a0a0c] shadow-[0_0_10px_rgba(245,158,11,0.02)] transition-all duration-300 relative overflow-hidden group mt-auto">
                       <div className="absolute top-0 right-0 w-16 h-16 bg-amber-500/[0.01] rounded-full blur-xl pointer-events-none" />
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium tracking-wide text-white uppercase font-mono">
-                          VAELOR <span className="text-amber-500/95 font-semibold">PLUS</span>
+                        <span className={`${TYPOGRAPHY.heading.base} text-xs`}>
+                          Vaelor <span className="text-amber-500/95 font-semibold">Plus</span>
                         </span>
-                        <span className="text-[8px] font-mono tracking-widest text-amber-500/90 uppercase border border-amber-500/30 px-1.5 py-0.5 rounded bg-amber-500/[0.02]">
+                        <span className={`border border-amber-500/30 px-1.5 py-0.5 rounded bg-amber-500/[0.02] ${TYPOGRAPHY.label.base}`}>
                           Active
                         </span>
                       </div>
@@ -282,27 +283,27 @@ export function ProfileDrawer({
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Back
                     </button>
-                    <span className="text-[9px] uppercase tracking-widest text-[#FFF]/80 font-mono">App Settings</span>
+                    <span className={TYPOGRAPHY.heading.base}>App Settings</span>
                   </div>
                   <div className="p-6 flex flex-col gap-4 flex-grow">
                     <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.02]">
-                       <span className="block text-[8px] text-emerald-500 uppercase tracking-widest mb-1 font-mono">Theme Selection</span>
+                       <span className={`block mb-1 ${TYPOGRAPHY.label.success}`}>Theme Selection</span>
                        <span className="block text-xs text-white">Vaelor High-Contrast Cinematic Dark</span>
                     </div>
                     
                     <div className="p-4 rounded-xl border border-white/5 bg-white/[0.01]">
-                       <span className="block text-[8px] text-zinc-500 uppercase tracking-widest mb-1 font-mono">Telemetry & Pings</span>
+                       <span className={`block mb-1 ${TYPOGRAPHY.label.base}`}>Telemetry & Pings</span>
                        <span className="block text-xs text-zinc-400">Disabled For Privacy</span>
                     </div>
 
                     <div className="p-4 rounded-xl border border-white/5 bg-white/[0.01]">
-                       <span className="block text-[8px] text-zinc-500 uppercase tracking-widest mb-1 font-mono">Daily Reset Time</span>
+                       <span className={`block mb-1 ${TYPOGRAPHY.label.base}`}>Daily Reset Time</span>
                        <span className="block text-xs text-white font-mono">04:30 AM (Standard UTC)</span>
                     </div>
 
                      {!import.meta.env.PROD && (
                        <div className="p-4 rounded-xl border border-dashed border-zinc-800 bg-black/50 mt-4 flex flex-col gap-2">
-                         <span className="block text-[8px] text-[#ff8a00] uppercase tracking-widest mb-1 font-mono font-bold">Developer Bypass (Dev Only)</span>
+                         <span className={TYPOGRAPHY.label.warning}>Developer Bypass (Dev Only)</span>
                          <button 
                            onClick={() => {
                              localStorage.setItem("hasSeenIntro", "false");
@@ -361,18 +362,18 @@ export function ProfileDrawer({
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Back
                     </button>
-                    <span className="text-[9px] uppercase tracking-widest text-[#FFF]/80 font-mono">About Vaelor</span>
+                    <span className={TYPOGRAPHY.heading.base}>About Vaelor</span>
                   </div>
                   <div className="p-8 flex flex-col items-center justify-center text-center h-full gap-6">
                     <div className="flex items-center gap-2">
-                       <span className="text-xs font-light tracking-[0.3em] uppercase text-white font-mono">VAELOR</span>
+                       <span className={TYPOGRAPHY.heading.base}>Vaelor</span>
                     </div>
                     <p className="text-xs text-zinc-400 font-light leading-relaxed max-w-[240px]">
                       VAELOR is an adaptive physique intelligence system designed to simplify biological optimization through measurable recovery, nutrition, and structural adherence tracking.
                     </p>
                     <div className="space-y-1 bg-white/[0.01] border border-white/5 rounded-xl px-4 py-3">
-                      <span className="block text-[8px] uppercase tracking-widest text-zinc-500 font-mono">Model: Vaelor Engine 1.0</span>
-                      <span className="block text-[8px] uppercase tracking-widest text-zinc-600 font-mono">Build Stamp: 5042A</span>
+                      <span className={`block ${TYPOGRAPHY.label.base}`}>Model: Vaelor Engine 1.0</span>
+                      <span className={`block ${TYPOGRAPHY.label.base}`}>Build Stamp: 5042A</span>
                     </div>
                   </div>
                 </div>
@@ -385,13 +386,13 @@ export function ProfileDrawer({
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Back
                     </button>
-                    <span className="text-[9px] uppercase tracking-widest text-red-500 font-mono">Session Safety</span>
+                    <span className={TYPOGRAPHY.label.error}>Session Safety</span>
                   </div>
                   <div className="p-8 flex flex-col items-center justify-center text-center h-full gap-5">
                     <div className="w-12 h-12 rounded-full border border-red-500/20 flex items-center justify-center bg-red-500/[0.03] mb-2">
                       <LogOut className="w-5 h-5 text-red-500" />
                     </div>
-                    <h3 className="text-white text-base tracking-wider uppercase font-medium">Log out of active session?</h3>
+                    <h3 className={`${TYPOGRAPHY.heading.base} text-base`}>Log out of active session?</h3>
                     <p className="text-zinc-400 text-xs font-light max-w-[220px]">
                       Your clinical physique logs remain fully backed up on this device. Your telemetry statistics will clear.
                     </p>
@@ -422,7 +423,7 @@ export function ProfileDrawer({
                   className="w-full max-w-xs bg-zinc-950 border border-red-500/30 rounded-2xl p-6 shadow-2xl shadow-black/80 space-y-4"
                 >
                   <div className="space-y-3">
-                    <h3 className="text-white text-sm font-semibold tracking-tight text-center">
+                    <h3 className={`${TYPOGRAPHY.heading.base} text-center`}>
                       Erase All Data?
                     </h3>
                     <div className="text-[10px] text-zinc-400 leading-relaxed space-y-2">

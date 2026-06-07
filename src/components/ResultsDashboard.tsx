@@ -8,6 +8,7 @@ import {
 import { OnboardingAnswers } from "../types";
 import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
 import { formatMacro, formatWeight, formatPercentage } from "../utils/formatters";
+import { TYPOGRAPHY } from "../styles/typography";
 
 const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecimal?: boolean }) => {
   const motionValue = useMotionValue(0);
@@ -65,7 +66,7 @@ export default function ResultsDashboard({
   if (!metrics) {
     return (
       <div className="flex h-full items-center justify-center bg-[#050505] font-sans">
-        <span className="text-zinc-500 font-sans text-xs uppercase tracking-widest animate-pulse">Assembling core diagnostics...</span>
+        <span className={`${TYPOGRAPHY.label.base} animate-pulse`}>Assembling core diagnostics...</span>
       </div>
     );
   }
@@ -176,16 +177,16 @@ export default function ResultsDashboard({
           <div className="p-6 relative z-10 space-y-4">
             
             <div className="flex justify-between items-start">
-              <span className="text-xs font-sans tracking-widest text-white uppercase font-bold">VAELOR RECOMMENDED PROTOCOL</span>
+              <span className={`${TYPOGRAPHY.label.emphasized} text-xs`}>Vaelor Recommended Protocol</span>
               <span className={`text-[9px] font-sans px-2.5 py-0.5 rounded-full ${colors.bg} ${colors.glow} border ${colors.border}`}>
                 {colors.label}
               </span>
             </div>
 
             <div>
-              <span className="text-[11px] font-sans uppercase text-zinc-500 tracking-wider">Daily Calorie Target</span>
+              <span className={TYPOGRAPHY.label.base}>Daily Calorie Target</span>
               <h1 className="text-4xl font-light tracking-tight text-white mt-1">
-                <AnimatedCounter value={metrics.targetCalories} /> <span className="text-xs font-sans text-zinc-500 font-light uppercase tracking-widest">kcal/day</span>
+                <AnimatedCounter value={metrics.targetCalories} /> <span className={`${TYPOGRAPHY.label.base} text-xs`}>kcal/day</span>
               </h1>
             </div>
 
@@ -220,10 +221,10 @@ export default function ResultsDashboard({
             <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
             <div className="flex justify-between items-center text-zinc-400 relative z-10">
               <Flame className="w-4 h-4 text-white" />
-              <span className="text-[11px] font-sans tracking-wider uppercase text-white font-semibold">TDEE Score</span>
+              <span className={`${TYPOGRAPHY.label.emphasized} text-[11px]`}>TDEE Score</span>
             </div>
             <div className="space-y-1">
-              <span className="text-[10px] uppercase font-sans text-zinc-500 block">Maintain Base</span>
+              <span className={`block ${TYPOGRAPHY.label.base}`}>Maintain Base</span>
               <span className="text-3xl md:text-4xl font-medium font-sans tracking-tight text-white"><AnimatedCounter value={metrics.tdee} /></span>
               <span className="text-[9px] font-sans text-zinc-500 block">Kcal required daily</span>
             </div>
@@ -238,10 +239,10 @@ export default function ResultsDashboard({
             <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-indigo-500/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
             <div className="flex justify-between items-center text-zinc-400 relative z-10">
               <Dumbbell className="w-4 h-4 text-white" />
-              <span className="text-[11px] font-sans tracking-wider uppercase text-white font-semibold">Muscle Score</span>
+              <span className={`${TYPOGRAPHY.label.emphasized} text-[11px]`}>Muscle Score</span>
             </div>
             <div className="space-y-0.5 mt-2">
-              <span className="text-[10px] uppercase font-sans text-zinc-500 block">FFMI Level</span>
+              <span className={`block ${TYPOGRAPHY.label.base}`}>FFMI Level</span>
               <div className="flex items-baseline gap-1">
                 <span className="text-3xl md:text-4xl font-medium font-sans tracking-tight text-white"><AnimatedCounter value={metrics.ffmi} isDecimal /></span>
                 <span className="text-[10px] text-zinc-500 font-sans">Adj: <AnimatedCounter value={metrics.adjustedFfmi} isDecimal /></span>
@@ -261,10 +262,10 @@ export default function ResultsDashboard({
             <div className="absolute inset-0 rounded-xl bg-gradient-to-bl from-sky-500/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
             <div className="flex justify-between items-center text-zinc-400 relative z-10">
               <Scale className="w-4 h-4 text-white" />
-              <span className="text-[11px] font-sans tracking-wider uppercase text-white font-semibold">Mass Index</span>
+              <span className={`${TYPOGRAPHY.label.emphasized} text-[11px]`}>Mass Index</span>
             </div>
             <div className="space-y-1 mt-2">
-              <span className="text-[10px] uppercase font-sans text-zinc-500 block">BMI Reading</span>
+              <span className={`block ${TYPOGRAPHY.label.base}`}>BMI Reading</span>
               <span className="text-3xl md:text-4xl font-medium font-sans tracking-tight text-white"><AnimatedCounter value={metrics.bmi} isDecimal /></span>
               <span className="text-[9px] uppercase font-sans text-sky-400/80 block tracking-wide truncate">
                 {metrics.bmiCategory}
@@ -281,10 +282,10 @@ export default function ResultsDashboard({
             <div className="absolute inset-0 rounded-xl bg-gradient-to-tl from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
             <div className="flex justify-between items-center text-zinc-400 relative z-10">
               <Activity className="w-4 h-4 text-white" />
-              <span className="text-[11px] font-sans tracking-wider uppercase text-white font-semibold">Recovery Level</span>
+              <span className={`${TYPOGRAPHY.label.emphasized} text-[11px]`}>Recovery Level</span>
             </div>
             <div className="space-y-1 mt-2">
-              <span className="text-[10px] uppercase font-sans text-zinc-500 block">Readiness</span>
+              <span className={`block ${TYPOGRAPHY.label.base}`}>Readiness</span>
               <span className="text-3xl md:text-4xl font-medium font-sans tracking-tight text-white"><AnimatedCounter value={readinessScore} />%</span>
               <div className="w-full bg-white/5 h-1.5 rounded-full overflow-hidden mt-1.5">
                 <motion.div 
@@ -364,7 +365,7 @@ export default function ResultsDashboard({
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5">
                     <div className="w-2 h-2 rounded-full bg-zinc-200" />
-                    <span className="text-[11px] uppercase font-sans text-zinc-200 font-medium">Protein</span>
+                    <span className={TYPOGRAPHY.label.base}>Protein</span>
                   </div>
                   <div className="font-sans text-lg font-semibold text-white tracking-tight"><AnimatedCounter value={metrics.macros.protein.grams} />g</div>
                   <div className="text-[10px] text-zinc-400 font-sans"><AnimatedCounter value={metrics.macros.protein.percentage} />% • <AnimatedCounter value={metrics.macros.protein.calories} /> kcal</div>
@@ -374,7 +375,7 @@ export default function ResultsDashboard({
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5">
                     <div className="w-2 h-2 rounded-full bg-sky-500/40" />
-                    <span className="text-[11px] uppercase font-sans text-sky-300/80 font-medium">Carbs</span>
+                    <span className={`${TYPOGRAPHY.label.base} text-sky-300/80`}>Carbs</span>
                   </div>
                   <div className="font-sans text-lg font-semibold text-white tracking-tight"><AnimatedCounter value={metrics.macros.carbs.grams} />g</div>
                   <div className="text-[10px] text-zinc-400 font-sans"><AnimatedCounter value={metrics.macros.carbs.percentage} />% • <AnimatedCounter value={metrics.macros.carbs.calories} /> kcal</div>
@@ -384,7 +385,7 @@ export default function ResultsDashboard({
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5">
                     <div className="w-2 h-2 rounded-full bg-indigo-500/40" />
-                    <span className="text-[11px] uppercase font-sans text-indigo-300/80 font-medium">Fats</span>
+                    <span className={`${TYPOGRAPHY.label.base} text-indigo-300/80`}>Fats</span>
                   </div>
                   <div className="font-sans text-lg font-semibold text-white tracking-tight"><AnimatedCounter value={metrics.macros.fats.grams} />g</div>
                   <div className="text-[10px] text-zinc-400 font-sans"><AnimatedCounter value={metrics.macros.fats.percentage} />% • <AnimatedCounter value={metrics.macros.fats.calories} /> kcal</div>

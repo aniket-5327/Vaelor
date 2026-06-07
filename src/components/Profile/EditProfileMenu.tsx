@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { OnboardingAnswers } from "../../types";
 import { NumericInput } from "../NumericInput";
+import { TYPOGRAPHY } from "../../styles/typography";
 
 interface EditProfileMenuProps {
   onBack: () => void;
@@ -103,12 +104,12 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
   return (
     <div className="flex flex-col h-full bg-[#0A0A0C]">
       <div className="p-4 border-b border-white/5 flex items-center justify-between">
-        <button onClick={onBack} className="text-zinc-500 hover:text-white text-xs uppercase tracking-widest flex items-center gap-1">
+        <button onClick={onBack} className="text-zinc-500 hover:text-white text-xs flex items-center gap-1">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
           Cancel
         </button>
-        <span className="text-xs uppercase tracking-widest text-white/90 font-medium">Edit Profile</span>
-        <button onClick={handleSave} className="text-emerald-400 hover:text-emerald-300 text-xs uppercase tracking-widest font-bold">
+        <span className={TYPOGRAPHY.heading.base}>Edit Profile</span>
+        <button onClick={handleSave} className="text-emerald-400 hover:text-emerald-300 text-xs font-semibold">
           Save
         </button>
       </div>
@@ -122,7 +123,7 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
       <div className="p-6 flex flex-col gap-6 overflow-y-auto hidden-scrollbar flex-grow">
         <div className="space-y-5">
           <label className="flex flex-col gap-2">
-            <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">First Name</span>
+            <span className={TYPOGRAPHY.label.base}>First Name</span>
             <input 
               type="text" 
               value={formData.firstName} 
@@ -134,7 +135,7 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
 
           <div className="grid grid-cols-2 gap-4">
             <label className="flex flex-col gap-2">
-              <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">Age (years)</span>
+              <span className={TYPOGRAPHY.label.base}>Age (years)</span>
               <NumericInput 
                 value={formData.age === undefined ? "" : formData.age} 
                 onChange={(val) => handleChange("age", val)}
@@ -142,7 +143,7 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
               />
             </label>
             <label className="flex flex-col gap-2">
-              <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">
+              <span className={TYPOGRAPHY.label.base}>
                 Height ({isFt ? "inches" : "cm"})
               </span>
               <NumericInput 
@@ -155,7 +156,7 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
           </div>
 
           <label className="flex flex-col gap-2">
-            <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">Gender</span>
+            <span className={TYPOGRAPHY.label.base}>Gender</span>
             <select 
               value={formData.gender} 
               onChange={(e) => handleChange("gender", e.target.value)}
@@ -168,7 +169,7 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
           </label>
 
           <label className="flex flex-col gap-2">
-            <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">
+            <span className={TYPOGRAPHY.label.base}>
               Weight ({isLbs ? "lbs" : "kg"})
             </span>
             <NumericInput 
@@ -180,7 +181,7 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
           </label>
 
           <label className="flex flex-col gap-2">
-            <span className="text-[9px] uppercase font-sans tracking-widest text-zinc-500">Target Timeline</span>
+            <span className={TYPOGRAPHY.label.base}>Target Timeline</span>
             <select 
               value={formData.targetTimeline} 
               onChange={(e) => handleChange("targetTimeline", e.target.value)}

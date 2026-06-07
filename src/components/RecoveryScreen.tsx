@@ -5,6 +5,7 @@ import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDate, getAdherenceDateStr } from "../utils/timeTracker";
 import { formatPercentage, formatCalories, formatMacro, formatScore } from "../utils/formatters";
+import { TYPOGRAPHY } from "../styles/typography";
 
 interface RecoveryScreenProps {
   answers: OnboardingAnswers;
@@ -886,9 +887,9 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             >
               <div className="flex items-center gap-3 mb-2 w-full">
                 <Activity className={`w-4 h-4 ${recoveryData.iconColor}`} />
-                <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-white font-bold">Recovery Readiness</span>
+                <span className={TYPOGRAPHY.label.emphasized}>Recovery Readiness</span>
                 <div className="flex-1" />
-                <span className={`text-[10px] font-mono tracking-wider ${recoveryData.cnsColor}`}>{recoveryData.cnsStatus}</span>
+                <span className={`text-sm font-normal ${recoveryData.cnsColor}`}>{recoveryData.cnsStatus}</span>
                 <ChevronDown className={`w-4 h-4 text-zinc-500 transition-transform duration-200 ml-1 ${isCnsExpanded ? 'rotate-180' : ''}`} />
               </div>
               <p className="text-sm font-light text-zinc-300 leading-relaxed max-w-[90%] mt-1">
@@ -924,7 +925,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             className="p-4 rounded-xl border border-red-500/10 bg-red-500/[0.02] flex flex-col gap-2"
           >
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-white font-bold">Active Physiological Warnings</span>
+              <span className={TYPOGRAPHY.label.emphasized}>Active Physiological Warnings</span>
             </div>
             <ul className="list-disc list-inside text-xs font-light text-zinc-400 space-y-1.5">
               {recoveryData.warnings.map((w, idx) => (
@@ -953,10 +954,10 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
                 <div className="flex justify-between items-center text-zinc-400 relative z-10 w-full">
                   {factor.icon}
-                  <span className="text-[10px] sm:text-[11px] font-sans tracking-wider uppercase text-white font-semibold text-right max-w-[80%] leading-tight">{factor.label}</span>
+                  <span className={`${TYPOGRAPHY.label.base} text-right max-w-[80%] leading-tight`}>{factor.label}</span>
                 </div>
                 <div className="space-y-1 mt-auto pt-4 flex flex-col z-10 relative">
-                  <span className="text-[10px] uppercase font-sans text-zinc-500 block">Status Level</span>
+                  <span className={`block ${TYPOGRAPHY.label.base}`}>Status Level</span>
                   <span className="text-3xl md:text-4xl font-medium tracking-tight font-sans text-white">
                     {!recoveryData.isLocked ? formatPercentage(factor.score) : '--'}
                   </span>
@@ -980,8 +981,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                   <Activity className={`w-5 h-5 ${recoveryData.isLocked ? 'text-zinc-600' : 'text-white'}`} />
                </div>
                <div className="flex flex-col gap-0.5">
-                  <span className="text-[10px] uppercase font-sans tracking-[0.15em] text-white font-bold">Action Plan</span>
-                  <span className="text-sm font-medium text-white tracking-wide">
+                  <span className={TYPOGRAPHY.label.emphasized}>Action Plan</span>
+                  <span className="text-sm font-normal text-white">
                      {recoveryData.isLocked ? "Log data to unlock recommendations" : actionableMessage}
                   </span>
                </div>
@@ -1033,8 +1034,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               <div className="p-8 pb-10 flex flex-col gap-6">
                 <div className="flex items-start justify-between">
                   <div className="flex flex-col gap-1">
-                    <span className="text-[10px] sm:text-xs font-sans tracking-[0.2em] uppercase text-zinc-500">Action Plan</span>
-                    <h2 className="text-2xl font-light text-white tracking-tight leading-tight">
+                    <span className={TYPOGRAPHY.label.base}>Action Plan</span>
+                    <h2 className={`text-2xl font-light text-white tracking-tight leading-tight`}>
                       {topActions.length > 0 ? "Top Recovery Issues" : "Recovery Optimal"}
                     </h2>
                   </div>
