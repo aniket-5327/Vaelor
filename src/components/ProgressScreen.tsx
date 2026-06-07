@@ -717,6 +717,45 @@ const NI_DATABASE: NIFood[] = [
   { name: "Soya Chaap Curry (cooked)", cal: 131, pro: 10, carb: 8, fat: 6.5, category: "Indian", gramsPerServing: 200 },
 ];
 
+// ── Recent Foods localStorage helpers ────────────────────────────────────────
+const RECENT_FOODS_KEY = "vaelor_recent_foods";
+const RECENT_FOODS_MAX = 10;
+
+interface RecentFoodEntry {
+  food: NIFood;
+  lastQty: number;
+  lastUnit: "g" | "kg" | "serving" | "piece";
+}
+
+function loadRecentFoods(): RecentFoodEntry[] {
+  try {
+    const raw = localStorage.getItem(RECENT_FOODS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((e: any) =>
+      e && e.food &&
+      typeof e.food.name === "string" &&
+      typeof e.food.cal === "number" &&
+      typeof e.food.pro === "number" &&
+      typeof e.lastQty === "number" &&
+      typeof e.lastUnit === "string"
+    );
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentFood(food: NIFood, qty: number, unit: "g" | "kg" | "serving" | "piece") {
+  try {
+    const existing = loadRecentFoods().filter(e => e.food.name !== food.name);
+    const updated: RecentFoodEntry[] = [{ food, lastQty: qty, lastUnit: unit }, ...existing].slice(0, RECENT_FOODS_MAX);
+    localStorage.setItem(RECENT_FOODS_KEY, JSON.stringify(updated));
+  } catch {
+    // Non-fatal
+  }
+}
+
 // g and kg are universal — piece and serving use food-specific values
 const UNIT_SCALE_FALLBACK: Record<string, number> = {
   g: 1,
@@ -1029,8 +1068,16 @@ export function ProgressScreen({
   const [niSearchActive, setNiSearchActive] = useState(false);
   const [niSuccessVisible, setNiSuccessVisible] = useState(false);
 
+  // Tracks recent foods from localStorage; refreshed after each successful log
+  const [recentFoods, setRecentFoods] = useState<RecentFoodEntry[]>(() => loadRecentFoods());
+
+  // Ref flag: set to true before loading a recent food to suppress the
+  // auto-reset effects that would otherwise overwrite qty/unit.
+  const loadingFromRecentRef = useReactRef(false);
+
   // Automatically reset quantity when unit changes
   useEffect(() => {
+    if (loadingFromRecentRef.current) return; // skip — loading from recent food
     if (niUnit === "g") {
       setNiQty(100);
     } else if (niUnit === "piece" || niUnit === "serving") {
@@ -1041,6 +1088,10 @@ export function ProgressScreen({
   // Reset unit and quantity when selected food changes
   useEffect(() => {
     if (niSelected) {
+      if (loadingFromRecentRef.current) {
+        loadingFromRecentRef.current = false; // consume the flag
+        return;
+      }
       setNiUnit("g");
       setNiQty(100);
     }
@@ -1068,12 +1119,11 @@ export function ProgressScreen({
       fats: niPreview.fat,
       timestamp: Date.now()
     });
+    // Persist to recent foods before resetting state
+    saveRecentFood(niSelected, qty, niUnit);
+    setRecentFoods(loadRecentFoods());
     setNiSuccessVisible(true);
-    setTimeout(() => {
-      setNiSuccessVisible(false);
-      resetNiState();
-      setShowModal(false);
-    }, 2000);
+    // No auto-close: user chooses "Add Another" or "Done"
   };
 
   const resetNiState = () => {
@@ -1081,6 +1131,14 @@ export function ProgressScreen({
     setNiQty(100);
     setNiUnit("g");
     setNiSearchActive(false);
+  };
+
+  // Populate form from a recent food entry without triggering the auto-reset effects
+  const handleSelectRecentFood = (entry: RecentFoodEntry) => {
+    loadingFromRecentRef.current = true;
+    setNiSelected(entry.food);
+    setNiUnit(entry.lastUnit);
+    setNiQty(entry.lastQty);
   };
   
   const [sleepHours, setSleepHours] = useState<number | "">(8);
@@ -2387,6 +2445,30 @@ export function ProgressScreen({
                     <span className="text-[10px] uppercase font-mono tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]">Nutritional Intelligence</span>
                   </div>
 
+                  {/* Recently Logged — shown when recents exist and no food is selected/searching */}
+                  {recentFoods.length > 0 && !niSelected && !niSearchActive && (
+                    <div className="flex flex-col gap-2">
+                      <span className="text-[10px] uppercase font-sans tracking-[0.15em] text-zinc-500">Recently Logged</span>
+                      <div className="flex flex-col gap-1.5">
+                        {recentFoods.slice(0, 5).map((entry, i) => (
+                          <button
+                            key={i}
+                            onClick={() => handleSelectRecentFood(entry)}
+                            className="flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] hover:bg-white/[0.06] hover:border-white/[0.15] transition-all text-left"
+                          >
+                            <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                              <span className="text-xs text-white font-light truncate">{entry.food.name}</span>
+                              <span className="text-[10px] text-zinc-500 font-mono">{entry.food.cal} kcal · {entry.food.pro}g P per 100g</span>
+                            </div>
+                            <span className="text-[10px] text-zinc-500 font-sans ml-3 shrink-0 bg-white/5 px-2 py-1 rounded-lg border border-white/5">
+                              {entry.lastQty}{entry.lastUnit}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Search */}
                   <NISearchBox
                     onSelect={setNiSelected}
@@ -2595,11 +2677,25 @@ export function ProgressScreen({
                     style={{ willChange: "transform, opacity" }}
                     className="absolute inset-0 z-50 flex items-center justify-center bg-[#0C0C0C]/95"
                   >
-                    <div className="flex flex-col items-center justify-center gap-4">
+                    <div className="flex flex-col items-center justify-center gap-6 px-8 w-full">
                       <div className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center border border-emerald-500/50 shadow-[0_0_30px_rgba(16,185,129,0.3)]">
                         <Check className="w-8 h-8 text-emerald-400" />
                       </div>
-                      <span className="text-white font-sans text-sm tracking-wide font-medium">Food has been logged</span>
+                      <span className="text-white font-sans text-sm tracking-wide font-medium">Food logged</span>
+                      <div className="flex flex-col gap-2.5 w-full max-w-[220px]">
+                        <button
+                          onClick={() => { setNiSuccessVisible(false); resetNiState(); }}
+                          className="w-full py-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.13] text-white text-xs font-sans uppercase tracking-widest font-semibold transition-all border border-white/10"
+                        >
+                          Add Another
+                        </button>
+                        <button
+                          onClick={() => { setNiSuccessVisible(false); resetNiState(); setShowModal(false); }}
+                          className="w-full py-3 rounded-xl bg-emerald-600/80 hover:bg-emerald-500/80 text-white text-xs font-sans uppercase tracking-widest font-semibold transition-all border border-emerald-500/50"
+                        >
+                          Done
+                        </button>
+                      </div>
                     </div>
                   </motion.div>
                 )}
