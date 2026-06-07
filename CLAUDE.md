@@ -62,5 +62,48 @@ Use concise prompts:
 Role
 Objective
 Instructions
-
 Avoid long narrative prompts unless explicitly requested.
+## Commit Policy
+
+Before every commit:
+
+1. Run `npm run build`
+2. Run `npm run lint`
+3. Report validation results
+4. Summarize changed files
+5. Provide the proposed commit message
+6. Commit only after validation
+
+Never commit code that has not been validated.
+
+If lint errors exist:
+- Determine whether they are pre-existing or introduced by the current changes.
+- Do not claim success without explicitly reporting them.
+
+## Repository Priorities
+
+Priority order:
+
+1. Stability
+2. Data quality
+3. Verification
+4. Performance
+5. New features
+
+When making recommendations:
+
+- Prefer fixing production issues before adding features.
+- Prefer reducing complexity before introducing new systems.
+- Prefer deleting dead code before adding new code.
+- Verify existing implementations before creating replacements.
+- Avoid duplicate code paths.
+
+Current Vaelor priorities:
+
+1. Verify production stability and deployment health.
+2. Audit food database quality and remove duplicates/useless entries.
+3. Add high-value Indian gym-food entries after audit.
+4. Audit repository for duplicate files and duplicate code paths.
+5. Improve crash resilience and error handling.
+
+Do not prioritize feature expansion ahead of these items unless explicitly instructed.
