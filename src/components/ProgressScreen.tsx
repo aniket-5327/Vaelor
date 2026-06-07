@@ -1157,6 +1157,9 @@ export function ProgressScreen({
   const [scannedUnit, setScannedUnit] = useState<"g" | "ml" | "serving" | "piece">("serving");
   const html5QrcodeRef = useReactRef<Html5Qrcode | null>(null);
   const activeBarcodeRef = useReactRef<string | null>(null);
+  // Holds the AbortController for the current OFF fetch so Cancel can abort it immediately
+  const lookupAbortControllerRef = useReactRef<AbortController | null>(null);
+  const [lookupTimedOut, setLookupTimedOut] = useState(false);
 
   // Dynamically scale nutrition values based on entered amount
   const scannedPreview = React.useMemo(() => {
@@ -1229,14 +1232,16 @@ export function ProgressScreen({
           },
           async (decodedText) => {
             if (!active) return;
-            // Stop and clear the scanner instance on successful read
             active = false;
+            // Start lookup immediately so the spinner appears the same frame
+            // the scanner closes — eliminates the visible dead-time gap.
+            handleBarcodeScanned(decodedText);
             setIsScanning(false);
+            // Cleanup runs in parallel; do not await so it never delays the UI.
             if (scanner) {
-              await doCleanup(scanner);
+              doCleanup(scanner).catch(() => {});
             }
             html5QrcodeRef.current = null;
-            handleBarcodeScanned(decodedText);
           },
           () => {}
         );
@@ -1274,6 +1279,7 @@ export function ProgressScreen({
   const handleBarcodeScanned = async (barcode: string) => {
     activeBarcodeRef.current = barcode;
     setIsLookingUp(true);
+    setLookupTimedOut(false);
     setProductNotFound(false);
     setScannedProduct(null);
     setScannedQty(1);
@@ -1288,13 +1294,21 @@ export function ProgressScreen({
       return;
     }
 
+    const controller = new AbortController();
+    lookupAbortControllerRef.current = controller;
+    // Hard 8-second timeout — aborts fetch and shows actionable message
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+
     try {
-      const response = await fetch(`https://world.openfoodfacts.org/api/v0/product/${barcode}.json`);
+      const response = await fetch(
+        `https://world.openfoodfacts.org/api/v0/product/${barcode}.json`,
+        { signal: controller.signal }
+      );
       if (!response.ok) throw new Error("Network response was not ok");
       const data = await response.json();
-      
-      if (activeBarcodeRef.current !== barcode) return; // Stale fetch request protection
-      
+
+      if (activeBarcodeRef.current !== barcode) return; // Stale fetch guard
+
       const parsed = parseOFFProduct(data);
       if (parsed) {
         setCachedProduct(barcode, parsed);
@@ -1303,11 +1317,17 @@ export function ProgressScreen({
         setProductNotFound(true);
       }
     } catch (e) {
-      console.error("Error fetching product details:", e);
-      if (activeBarcodeRef.current === barcode) {
+      if (activeBarcodeRef.current !== barcode) return;
+      if (e instanceof Error && e.name === "AbortError") {
+        // Covers both manual Cancel and 8-second hard timeout
+        setLookupTimedOut(true);
+      } else {
+        console.error("Error fetching product details:", e);
         setProductNotFound(true);
       }
     } finally {
+      clearTimeout(timeoutId);
+      lookupAbortControllerRef.current = null;
       if (activeBarcodeRef.current === barcode) {
         setIsLookingUp(false);
       }
@@ -2881,12 +2901,71 @@ export function ProgressScreen({
         {isLookingUp && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-            <div className="relative w-full max-w-xs bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col items-center justify-center gap-4 z-10">
+            <div className="relative w-full max-w-xs bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col items-center justify-center gap-5 z-10">
               <div className="w-10 h-10 border-2 border-zinc-700 border-t-blue-500 rounded-full animate-spin" />
               <span className="text-white font-sans text-xs tracking-wider uppercase font-semibold">
                 Looking up product...
               </span>
+              <button
+                onClick={() => {
+                  if (lookupAbortControllerRef.current) {
+                    lookupAbortControllerRef.current.abort();
+                  }
+                }}
+                className="text-zinc-500 hover:text-zinc-300 text-xs font-sans tracking-widest uppercase transition-colors"
+              >
+                Cancel
+              </button>
             </div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Lookup timed out / cancelled modal */}
+      <AnimatePresence>
+        {lookupTimedOut && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setLookupTimedOut(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 15 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-5 items-center text-center z-10"
+            >
+              <div className="w-12 h-12 rounded-full bg-amber-500/10 flex items-center justify-center border border-amber-500/20">
+                <svg className="w-6 h-6 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                </svg>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <h3 className="text-white text-sm font-semibold tracking-wide">Lookup timed out</h3>
+                <p className="text-zinc-500 text-xs font-light leading-relaxed max-w-[200px]">
+                  The product database took too long to respond. Try scanning again or enter details manually.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2 w-full mt-1">
+                <button
+                  onClick={() => { setLookupTimedOut(false); setShowModal(true); }}
+                  className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold"
+                >
+                  Manual Entry
+                </button>
+                <button
+                  onClick={() => setLookupTimedOut(false)}
+                  className="w-full py-3.5 bg-transparent hover:bg-white/5 text-zinc-400 hover:text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold border border-white/5"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </motion.div>
           </div>
         )}
       </AnimatePresence>
@@ -3027,7 +3106,7 @@ export function ProgressScreen({
                     const parsedQty = typeof scannedQty === "string" ? parseFloat(scannedQty) : scannedQty;
                     const qty = isNaN(parsedQty) || parsedQty <= 0 ? 0 : parsedQty;
                     const label = `${scannedProduct.name} (${qty}${scannedUnit})`;
-                    
+
                     onAddFoodLog({
                       id: Date.now().toString(),
                       name: label,
@@ -3037,7 +3116,25 @@ export function ProgressScreen({
                       fats: scannedPreview ? scannedPreview.fat : 0,
                       timestamp: Date.now()
                     });
-                    
+
+                    // Save to recent foods — synthesise an NIFood-shaped entry from
+                    // the per-100g OFFProduct values so it can be recalled from the
+                    // NI search modal. "ml" maps to "g" since the scale is identical.
+                    const recentUnit = (scannedUnit === "ml" ? "g" : scannedUnit) as "g" | "kg" | "serving" | "piece";
+                    const syntheticNIFood: NIFood = {
+                      name: scannedProduct.name,
+                      cal: Math.round(scannedProduct.calories),
+                      pro: scannedProduct.protein,
+                      carb: scannedProduct.carbs,
+                      fat: scannedProduct.fat,
+                      category: "Barcode",
+                      gramsPerServing: scannedProduct.servingSizeGrams > 0
+                        ? scannedProduct.servingSizeGrams
+                        : undefined,
+                    };
+                    saveRecentFood(syntheticNIFood, qty, recentUnit);
+                    setRecentFoods(loadRecentFoods());
+
                     setScannedProduct(null);
                   }}
                   className={`w-full py-3.5 text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold ${
