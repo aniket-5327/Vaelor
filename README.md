@@ -2,19 +2,22 @@
 <img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
 </div>
 
-# Run and deploy your AI Studio app
+# Vaelor — Physique Intelligence Platform
 
-This contains everything you need to run your app locally.
-
-View your app in AI Studio: https://ai.studio/apps/eee2ccf0-55aa-4ac3-bf47-6bc7babc39bc
+A React SPA for physique analysis, nutrition tracking, and progress monitoring. All analysis is performed locally using a deterministic biomechanics engine — no external AI API required.
 
 ## Run Locally
 
-**Prerequisites:**  Node.js
-
+**Prerequisites:** Node.js
 
 1. Install dependencies:
    `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+2. (Optional) Configure Firebase for cloud sync by setting `VITE_FIREBASE_*` variables in `.env.local` — see `.env.example` for the full list.
 3. Run the app:
    `npm run dev`
+
+## Build
+
+`npm run build`
+
+Output is a static SPA in `dist/` — deploy to Vercel, Netlify, or any static host.
