@@ -16,7 +16,7 @@ import { DevToggle } from "./components/DevToggle";
 import { DebugConsole } from "./components/DebugConsole";
 import { calculatePhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
 import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog } from "./types";
-import { mockAnswers, mockAiAnalysis } from "./utils/mockData";
+import { mockAnswers } from "./utils/mockData";
 import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, mergeLogs, addToDeletedLogs } from "./utils/storageSync";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
@@ -49,7 +49,6 @@ interface StandardAppScreenProps {
   onLogout: () => void;
   onReset: () => void;
   onEraseAllData: () => Promise<void>;
-  isFallback: boolean;
   onUpdateAnswers: (updates: Partial<OnboardingAnswers>) => void;
   foodLogs: FoodLog[];
   sleepLogs: SleepLog[];
@@ -73,7 +72,6 @@ function StandardAppScreen({
   onLogout,
   onReset,
   onEraseAllData,
-  isFallback,
   onUpdateAnswers,
   foodLogs,
   sleepLogs,
@@ -163,13 +161,11 @@ function StandardAppScreen({
           </div>
         </motion.div>
       )}
-      <MainAppScreen 
+      <MainAppScreen
         user={user}
-        answers={answers} 
-        aiAnalysis={aiAnalysis} 
+        answers={answers}
         onReset={onLogout}
         onEraseAllData={onEraseAllData}
-        isFallback={isFallback} 
         onUpdateAnswers={onUpdateAnswers}
         foodLogs={foodLogs}
         sleepLogs={sleepLogs}
@@ -217,14 +213,12 @@ function PreviewAppScreen({
 }: PreviewAppScreenProps) {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full font-sans">
-      <MainAppScreen 
+      <MainAppScreen
         user={null}
-        answers={mockAnswers} 
-        aiAnalysis={mockAiAnalysis} 
+        answers={mockAnswers}
         onReset={onLogout}
         onEraseAllData={onEraseAllData}
-        isFallback={false} 
-        onUpdateAnswers={() => {}} 
+        onUpdateAnswers={() => {}}
         foodLogs={foodLogs} 
         sleepLogs={sleepLogs} 
         weightLogs={weightLogs} 
@@ -293,9 +287,6 @@ function AppInner() {
   // the banner manually before the timeout fires.
   const syncErrorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Ref to track the latest in-flight analysis request and prevent race conditions.
-  const latestRegenId = useRef(0);
-
   /**
    * Sets a user-visible cloud sync error message and auto-dismisses it after
    * 6 seconds. Safe to call from any async write handler.
@@ -344,10 +335,6 @@ function AppInner() {
       localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
       return null;
     }
-  });
-
-  const [isFallback, setIsFallback] = useState(() => {
-    return localStorage.getItem(LOCAL_STORAGE_KEYS.IS_FALLBACK) === "true";
   });
 
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>(() => loadFoodLogs());
@@ -422,8 +409,7 @@ function AppInner() {
       const fallbackAnalysis = generatePhysiqueReportFallback(answers, biomechanicsResult);
       setAiAnalysis(fallbackAnalysis);
       localStorage.setItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS, JSON.stringify(fallbackAnalysis));
-      localStorage.setItem(LOCAL_STORAGE_KEYS.IS_FALLBACK, "true");
-      
+
       if (auth.currentUser) {
         localStorage.setItem("vaelor_cache_owner_uid", auth.currentUser.uid);
         if (auth.currentUser.email) {
@@ -544,7 +530,6 @@ function AppInner() {
             // Clear stale onboarding and log caches
             localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.IS_FALLBACK);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
@@ -730,7 +715,6 @@ function AppInner() {
               setWeightLogs([]);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-              localStorage.removeItem(LOCAL_STORAGE_KEYS.IS_FALLBACK);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
@@ -894,40 +878,15 @@ function AppInner() {
       answersData.targetTimeline
     );
 
-    let finalAnalysis;
-    let finalFallback = false;
-
-    try {
-      const response = await fetch("/api/gemini/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers: answersData, biomechanics: biomechanicsResult })
-      });
-
-      if (!response.ok) throw new Error(`Server returned status: ${response.status}`);
-      const data = await response.json();
-      
-      if (data && data.analysis) {
-        finalAnalysis = data.analysis;
-        finalFallback = data.isFallback || false;
-      } else {
-        throw new Error("Invalid format received from server.");
-      }
-    } catch (error) {
-      console.warn("Vaelor Core Warning: Gemini endpoint offline or rate-limited. Activating local mathematical baseline models.", error);
-      finalAnalysis = generatePhysiqueReportFallback(answersData, biomechanicsResult);
-      finalFallback = true;
-    }
+    const finalAnalysis = generatePhysiqueReportFallback(answersData, biomechanicsResult);
 
     console.log("[Vaelor Diagnostic] profile generated");
     setAiAnalysis(finalAnalysis);
-    setIsFallback(finalFallback);
     setIsAnalyzing(false);
     
     // Persist session markers & files
     localStorage.setItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS, JSON.stringify(answersData));
     localStorage.setItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS, JSON.stringify(finalAnalysis));
-    localStorage.setItem(LOCAL_STORAGE_KEYS.IS_FALLBACK, finalFallback ? "true" : "false");
     localStorage.setItem("vaelor_session_active", "true");
 
     if (auth.currentUser) {
@@ -979,13 +938,11 @@ function AppInner() {
     await logoutUser();
     setAnswers(null);
     setAiAnalysis(null);
-    setIsFallback(false);
     setFoodLogs([]);
     setSleepLogs([]);
     setWeightLogs([]);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.IS_FALLBACK);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
@@ -1004,23 +961,21 @@ function AppInner() {
 
     setAnswers(null);
     setAiAnalysis(null);
-    setIsFallback(false);
     setFoodLogs([]);
     setSleepLogs([]);
     setWeightLogs([]);
 
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.IS_FALLBACK);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
-    
+
     localStorage.removeItem("hasSeenIntro");
     localStorage.removeItem("hasCompletedOnboarding");
     localStorage.removeItem("hasCreatedProfile");
     localStorage.removeItem("vaelor_session_active");
-    
+
     navigate('/');
   };
 
@@ -1036,7 +991,6 @@ function AppInner() {
     // Force clear user-specific cache on logout to avoid residual bleed across accounts
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.IS_FALLBACK);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
@@ -1088,12 +1042,10 @@ function AppInner() {
       (updates.targetWeight !== undefined && updates.targetWeight !== answers.targetWeight);
 
     let finalAnalysis = aiAnalysis;
-    let finalFallback = isFallback;
 
     if (hasMaterialChange) {
-      const myRegenId = ++latestRegenId.current;
-      console.log(`[Vaelor] Material profile change detected. Starting AI analysis regeneration (ID: ${myRegenId}).`);
-      
+      console.log("[Vaelor] Material profile change detected. Regenerating analysis.");
+
       const biomechanicsResult = calculatePhysiqueCore(
         updated.weight,
         updated.height,
@@ -1108,41 +1060,9 @@ function AppInner() {
         updated.targetTimeline
       );
 
-      try {
-        const response = await fetch("/api/gemini/analyze", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ answers: updated, biomechanics: biomechanicsResult })
-        });
-
-        if (!response.ok) throw new Error(`Server returned status: ${response.status}`);
-        const data = await response.json();
-        
-        if (myRegenId !== latestRegenId.current) {
-          console.log(`[Vaelor] Stale AI analysis regeneration discarded (ID: ${myRegenId}).`);
-          return;
-        }
-
-        if (data && data.analysis) {
-          finalAnalysis = data.analysis;
-          finalFallback = data.isFallback || false;
-        } else {
-          throw new Error("Invalid format received from server.");
-        }
-      } catch (error) {
-        console.warn("Vaelor Core Warning: Gemini endpoint offline or rate-limited. Activating local mathematical baseline models.", error);
-        if (myRegenId !== latestRegenId.current) {
-          console.log(`[Vaelor] Stale fallback AI analysis regeneration discarded (ID: ${myRegenId}).`);
-          return;
-        }
-        finalAnalysis = generatePhysiqueReportFallback(updated, biomechanicsResult);
-        finalFallback = true;
-      }
-
+      finalAnalysis = generatePhysiqueReportFallback(updated, biomechanicsResult);
       setAiAnalysis(finalAnalysis);
-      setIsFallback(finalFallback);
       localStorage.setItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS, JSON.stringify(finalAnalysis));
-      localStorage.setItem(LOCAL_STORAGE_KEYS.IS_FALLBACK, finalFallback ? "true" : "false");
     }
 
     if (auth.currentUser && finalAnalysis) {
@@ -1383,18 +1303,18 @@ function AppInner() {
             } />
 
             {/* Standard Dashboard, Submenu Settings, Data and Custom Sub-Tabs Routes */}
-            <Route path="/dashboard" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData} isFallback={isFallback} onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/progress" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData} isFallback={isFallback} onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/recovery" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData} isFallback={isFallback} onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/profile" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData} isFallback={isFallback} onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/settings" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData} isFallback={isFallback} onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/account" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData} isFallback={isFallback} onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/about" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData} isFallback={isFallback} onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/profile/edit" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData} isFallback={isFallback} onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/profile/logout_confirm" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData} isFallback={isFallback} onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/profile/settings" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData} isFallback={isFallback} onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/profile/account" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData} isFallback={isFallback} onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/profile/about" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData} isFallback={isFallback} onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/dashboard" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/progress" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/recovery" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/profile" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/settings" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/account" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/about" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/profile/edit" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/profile/logout_confirm" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/profile/settings" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/profile/account" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/profile/about" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
 
             {/* Preview-Based Simulated Ecosystem Routes */}
             <Route path="/preview-dashboard" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onEraseAllData={handleEraseAllData} />} />

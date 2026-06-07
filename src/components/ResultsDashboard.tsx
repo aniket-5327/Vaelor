@@ -5,7 +5,7 @@ import {
   Dumbbell, Activity, Award, Flame, Scale, Sparkles, AlertCircle, 
   Sliders, Info, ThumbsUp, ChevronDown, CheckCircle, Clock, X, ArrowRight 
 } from "lucide-react";
-import { OnboardingAnswers, FormulaResults, GeminiAnalysisPayload } from "../types";
+import { OnboardingAnswers, FormulaResults } from "../types";
 import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
 import { formatMacro, formatWeight, formatPercentage } from "../utils/formatters";
 
@@ -28,21 +28,17 @@ const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecima
 
 interface ResultsDashboardProps {
   initialAnswers: OnboardingAnswers;
-  aiAnalysis: GeminiAnalysisPayload | null;
   onReset: () => void;
-  isFallback: boolean;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   onUpdateAnswers: (updates: Partial<OnboardingAnswers>) => void;
   biomechanics: any;
 }
 
-export default function ResultsDashboard({ 
-  initialAnswers, 
-  aiAnalysis, 
-  onReset, 
-  isFallback, 
-  onScroll, 
-  onUpdateAnswers, 
+export default function ResultsDashboard({
+  initialAnswers,
+  onReset,
+  onScroll,
+  onUpdateAnswers,
   biomechanics
 }: ResultsDashboardProps) {
   const targetWeight = initialAnswers.targetWeight || initialAnswers.weight;
@@ -108,7 +104,7 @@ export default function ResultsDashboard({
     return generatePhysiqueReportFallback(simulatedAnswers, metrics);
   }, [initialAnswers, targetWeight, metrics]);
 
-  const briefing = (!isFallback && aiAnalysis) ? aiAnalysis : dynamicBriefing;
+  const briefing = dynamicBriefing;
 
   const intelligenceCards = [
     {
@@ -574,11 +570,7 @@ export default function ResultsDashboard({
               <Sparkles className="w-4 h-4 text-zinc-400" />
               <span>Physique Intelligence Briefing</span>
             </div>
-            {isFallback ? (
-              <span className="text-[9px] uppercase tracking-wider text-amber-500/80 font-medium bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">Fallback</span>
-            ) : (
-              <span className="text-[9px] uppercase tracking-wider text-emerald-500/80 font-medium bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">Verified</span>
-            )}
+            <span className="text-[9px] uppercase tracking-wider text-zinc-500 font-medium bg-white/5 px-2 py-0.5 rounded border border-white/10">Calibrated</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 relative z-20">

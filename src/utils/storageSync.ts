@@ -7,7 +7,6 @@ export const LOCAL_STORAGE_KEYS = {
   LAST_ACTIVE: "vaelor_last_active_date",
   ONBOARDING_ANSWERS: "vaelor_onboarding_answers",
   ONBOARDING_ANALYSIS: "vaelor_onboarding_analysis",
-  IS_FALLBACK: "vaelor_is_fallback",
   DELETED_LOG_IDS: "vaelor_deleted_log_ids"
 };
 
@@ -150,7 +149,6 @@ export function clearPersistentData() {
   localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
   localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
   localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-  localStorage.removeItem(LOCAL_STORAGE_KEYS.IS_FALLBACK);
 }
 
 // Tombstone helpers (Issue 3.1 - offline deletion resurrection fix)

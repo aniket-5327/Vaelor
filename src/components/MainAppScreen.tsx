@@ -7,7 +7,7 @@ import { ProgressScreen } from "./ProgressScreen";
 import { RecoveryScreen } from "./RecoveryScreen";
 import { TopNavigation } from "./TopNavigation";
 import { ProfileDrawer } from "./Profile/ProfileDrawer";
-import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog } from "../types";
+import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { User as FirebaseUser } from "firebase/auth";
 import { calculatePhysiqueCore } from "../utils/bioCalculators";
 
@@ -16,9 +16,7 @@ export const LOCAL_STORAGE_RESET_KEY = "vaelor_last_reset_date";
 interface MainAppScreenProps {
   user: FirebaseUser | null;
   answers: OnboardingAnswers;
-  aiAnalysis: GeminiAnalysisPayload | null;
   onReset: () => void;
-  isFallback: boolean;
   onUpdateAnswers: (updates: Partial<OnboardingAnswers>) => void;
   foodLogs: FoodLog[];
   sleepLogs: SleepLog[];
@@ -33,19 +31,17 @@ interface MainAppScreenProps {
   onGoogleSignIn?: () => Promise<void>;
 }
 
-export function MainAppScreen({ 
+export function MainAppScreen({
   user,
-  answers, 
-  aiAnalysis, 
-  onReset, 
-  isFallback, 
-  onUpdateAnswers, 
-  foodLogs, 
-  sleepLogs, 
-  weightLogs, 
-  onAddFoodLog, 
-  onAddSleepLog, 
-  onAddWeightLog, 
+  answers,
+  onReset,
+  onUpdateAnswers,
+  foodLogs,
+  sleepLogs,
+  weightLogs,
+  onAddFoodLog,
+  onAddSleepLog,
+  onAddWeightLog,
   onDeleteWeightLog,
   onDeleteSleepLog,
   onDeleteFoodLog,
@@ -188,11 +184,9 @@ export function MainAppScreen({
               transition={{ duration: 0.3 }}
               className="w-full h-full absolute inset-0"
             >
-              <ResultsDashboard 
+              <ResultsDashboard
                 initialAnswers={answers}
-                aiAnalysis={aiAnalysis}
                 onReset={onReset}
-                isFallback={isFallback}
                 onScroll={handleScroll}
                 onUpdateAnswers={onUpdateAnswers}
                 biomechanics={biomechanics}
