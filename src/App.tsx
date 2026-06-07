@@ -88,17 +88,6 @@ function StandardAppScreen({
 }: StandardAppScreenProps) {
   const isLoggedOut = localStorage.getItem("vaelor_session_active") === "false";
   
-  useEffect(() => {
-    if (answers && aiAnalysis && !isLoggedOut) {
-      console.log("Dashboard mounted");
-      return () => {
-        console.log("Dashboard unmounted");
-      };
-    }
-  }, [answers, aiAnalysis, isLoggedOut]);
-
-  console.log("Dashboard render");
-
   if (isLoggedOut) {
     return <Navigate to="/" replace />;
   }

@@ -21,7 +21,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
   const [weight, setWeight] = useState<number>(76); // in kg
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>("Moderately Active");
   const [bodyFatPercentage, setBodyFatPercentage] = useState<number>(18);
-  const [trainingExperience, setTrainingExperience] = useState<TrainingExperience>("Intermediate");
+  const [trainingExperience, setTrainingExperience] = useState<TrainingExperience>("0–1 Years");
   const [biggestFrustrations, setBiggestFrustrations] = useState<string[]>(["Plateau"]);
   const [desiredPhysiqueStyle, setDesiredPhysiqueStyle] = useState<string>("Lean aesthetic");
   const [firstName, setFirstName] = useState<string>("");

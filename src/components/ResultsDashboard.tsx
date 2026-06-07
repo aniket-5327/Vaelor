@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, animate, AnimatePresence, useMotionValue, useTransform } from "motion/react";
-import { 
-  Dumbbell, Activity, Award, Flame, Scale, Sparkles, AlertCircle, 
-  Sliders, Info, ThumbsUp, ChevronDown, CheckCircle, Clock, X, ArrowRight 
+import {
+  Dumbbell, Activity, Flame, Scale, Sparkles, AlertCircle,
+  Sliders, Info, ChevronDown, CheckCircle, Clock, X, ArrowRight
 } from "lucide-react";
-import { OnboardingAnswers, FormulaResults } from "../types";
+import { OnboardingAnswers } from "../types";
 import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
 import { formatMacro, formatWeight, formatPercentage } from "../utils/formatters";
 
