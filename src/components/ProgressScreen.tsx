@@ -390,7 +390,7 @@ export function ProgressScreen({
     setNiQty(entry.lastQty);
   };
   
-  // ── Navigation (for "Food Logging →" button) ──────────────────────────────
+  // ── Navigation (for "Open Nutrition Hub →" button) ───────────────────────
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const isPreview = pathname.startsWith('/preview-');
@@ -1253,7 +1253,7 @@ export function ProgressScreen({
                       onClick={(e) => { e.stopPropagation(); navigate(isPreview ? '/preview-nutrition' : '/nutrition'); }}
                       className="w-full bg-white text-black text-[11px] uppercase font-sans tracking-[0.1em] font-bold flex items-center justify-center gap-2 py-3 rounded-xl transition-all hover:bg-zinc-200 border border-zinc-200"
                     >
-                      Food Logging
+                      Open Nutrition Hub
                       <ChevronRight className="w-3.5 h-3.5 text-black" />
                     </button>
                   )}
