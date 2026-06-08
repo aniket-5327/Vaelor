@@ -147,7 +147,7 @@ interface ProgressScreenProps {
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   biomechanics: any;
   /** Flow requested from NutritionScreen — opens the matching modal on mount. */
-  initialFlow?: "modal" | "barcode" | "templates" | null;
+  initialFlow?: "modal" | "manual" | "barcode" | "templates" | null;
   /** Called immediately after consuming initialFlow so the parent can clear it. */
   onFlowConsumed?: () => void;
 }
@@ -220,16 +220,39 @@ export function ProgressScreen({
   useEffect(() => {
     if (!initialFlow) return;
     onFlowConsumed?.();
-    if (initialFlow === "modal") setShowModal(true);
-    else if (initialFlow === "barcode") setIsScanning(true);
-    else if (initialFlow === "templates") setShowTemplateBuilder(true);
+    if (initialFlow === "modal") {
+      setShowModal(true);
+    } else if (initialFlow === "manual") {
+      setShowModal(true);
+      scrollToManualRef.current = true;
+    } else if (initialFlow === "barcode") {
+      setIsScanning(true);
+    } else if (initialFlow === "templates") {
+      setShowTemplateBuilder(true);
+    }
   // initialFlow is intentionally the only dep — we act once on mount delivery
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFlow]);
 
+  // Scroll modal body to manual entry section when launched from Manual Logging card
+  useEffect(() => {
+    if (!showModal || !scrollToManualRef.current) return;
+    scrollToManualRef.current = false;
+    // Two rAFs: first lets React flush the modal DOM, second lets the browser paint
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        manualSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+  }, [showModal]);
+
   // Ref flag: set to true before loading a recent food to suppress the
   // auto-reset effects that would otherwise overwrite qty/unit.
   const loadingFromRecentRef = useReactRef(false);
+
+  // ── Manual-entry deep-link: scrolls the modal body to the manual section ──
+  const scrollToManualRef = useReactRef(false);
+  const manualSectionRef = useReactRef<HTMLDivElement>(null);
 
   // Automatically reset quantity when unit changes
   useEffect(() => {
@@ -1872,8 +1895,8 @@ export function ProgressScreen({
                       style={{ willChange: "transform, opacity" }}
                       className="overflow-visible"
                     >
-                      {/* Divider */}
-                      <div className="flex items-center gap-4 px-6 py-4">
+                      {/* Divider — scroll target for Manual Logging deep-link */}
+                      <div ref={manualSectionRef} className="flex items-center gap-4 px-6 py-4">
                         <div className="flex-1 h-[2px] bg-gradient-to-r from-transparent to-white/10" />
                         <span className="text-xs font-bold uppercase font-mono tracking-[0.25em] text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.4)]">or manual entry</span>
                         <div className="flex-1 h-[2px] bg-gradient-to-l from-transparent to-white/10" />

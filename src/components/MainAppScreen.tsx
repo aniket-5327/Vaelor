@@ -184,14 +184,14 @@ export function MainAppScreen({
       <TopNavigation onOpenProfile={handleOpenProfile} />
       
       <div className="absolute top-[68px] bottom-0 left-0 right-0">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="sync">
           {activeTab === 'dashboard' && (
             <motion.div
               key="dashboard"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.3 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
               className="w-full h-full absolute inset-0"
             >
               <ResultsDashboard
@@ -210,10 +210,10 @@ export function MainAppScreen({
           {activeTab === 'nutrition' && (
             <motion.div
               key="nutrition"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.3 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
               className="w-full h-full absolute inset-0"
             >
               <NutritionScreen onScroll={handleScroll} onOpenFlow={handleOpenFlow} />
@@ -223,10 +223,10 @@ export function MainAppScreen({
           {activeTab === 'progress' && (
             <motion.div
               key="progress"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.3 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
               className="w-full h-full absolute inset-0"
             >
               <ProgressScreen
@@ -251,10 +251,10 @@ export function MainAppScreen({
           {activeTab === 'recovery' && (
             <motion.div
               key="recovery"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.3 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
               className="w-full h-full absolute inset-0"
             >
               <RecoveryScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onScroll={handleScroll} biomechanics={biomechanics} />

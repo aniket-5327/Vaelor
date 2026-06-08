@@ -10,7 +10,7 @@
 import React from "react";
 import { Utensils, Zap, LayoutTemplate, ScanBarcode, PenLine, ChevronRight } from "lucide-react";
 
-export type FoodFlow = "modal" | "barcode" | "templates";
+export type FoodFlow = "modal" | "barcode" | "templates" | "manual";
 
 interface NutritionScreenProps {
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
@@ -42,7 +42,7 @@ const ACTIONS: {
     subtitle: "Scan packaged foods instantly",
   },
   {
-    flow: "modal",
+    flow: "manual",
     Icon: PenLine,
     title: "Manual Logging",
     subtitle: "Enter calories and macros manually",
