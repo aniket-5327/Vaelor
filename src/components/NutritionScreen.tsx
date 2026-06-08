@@ -9,7 +9,7 @@
 
 import React from "react";
 import { motion } from "motion/react";
-import { Utensils, Zap, LayoutTemplate, ScanBarcode, PenLine, ChevronRight } from "lucide-react";
+import { Utensils, Zap, LayoutTemplate, ScanBarcode, PenLine, ChevronRight, Activity, BarChart3, Target } from "lucide-react";
 
 export type FoodFlow = "modal" | "barcode" | "templates" | "manual";
 
@@ -49,6 +49,28 @@ const ACTIONS: {
     Icon: PenLine,
     title: "Manual Logging",
     subtitle: "Enter calories and macros manually",
+  },
+];
+
+const ROADMAP: {
+  Icon: React.ElementType;
+  title: string;
+  subtitle: string;
+}[] = [
+  {
+    Icon: Activity,
+    title: "Recovery Calibration",
+    subtitle: "Coming in Phase 2",
+  },
+  {
+    Icon: BarChart3,
+    title: "Weekly Intelligence Report",
+    subtitle: "Weekly nutrition insights and progress summaries",
+  },
+  {
+    Icon: Target,
+    title: "Adaptive Targets",
+    subtitle: "Smart calorie targets based on progress",
   },
 ];
 
@@ -148,6 +170,52 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
             </motion.button>
           ))}
         </div>
+
+        {/* ── Roadmap section ── */}
+        <div className="flex flex-col gap-2">
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.4, delay: 0.52 }}
+            className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-600 mb-1"
+          >
+            Nutrition Tools
+          </motion.p>
+
+          {ROADMAP.map((item, i) => (
+            <motion.div
+              key={item.title}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: EASE, delay: 0.56 + i * 0.07 }}
+              className="flex items-center gap-3 w-full bg-white/[0.02] border border-white/[0.06] rounded-xl px-4 py-3"
+            >
+              {/* Icon badge — smaller than action cards */}
+              <div className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.07] flex items-center justify-center shrink-0">
+                <item.Icon
+                  className="text-zinc-500"
+                  style={{ width: "15px", height: "15px" }}
+                />
+              </div>
+
+              {/* Text */}
+              <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+                <span className="text-[12px] font-medium text-zinc-400 leading-snug tracking-wide">
+                  {item.title}
+                </span>
+                <span className="text-[10px] text-zinc-600 leading-snug font-light">
+                  {item.subtitle}
+                </span>
+              </div>
+
+              {/* Coming Soon badge */}
+              <span className="shrink-0 text-[9px] font-mono uppercase tracking-widest text-zinc-600 bg-white/[0.04] border border-white/[0.06] rounded-full px-2 py-1 leading-none">
+                Soon
+              </span>
+            </motion.div>
+          ))}
+        </div>
+
       </div>
     </div>
   );
