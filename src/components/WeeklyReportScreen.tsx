@@ -1,17 +1,18 @@
 /**
  * WeeklyReportScreen — Weekly Intelligence Report
  *
- * Presents the user's 7-day performance summary across recovery,
- * nutrition, and weight trend. All scoring calculations are copied
- * verbatim from RecoveryScreen's recoveryData + topActions useMemo
- * blocks — no new data sources required.
+ * Coach-style retrospective: "How did my week go and what do I focus on next week?"
+ * Distinct from RecoveryScreen which answers: "How am I doing right now?"
+ *
+ * Scoring calculations (recoveryData + topActions useMemos) are verbatim-copied
+ * from RecoveryScreen — pending extraction to src/utils/recoveryEngine.ts.
+ * See duplication audit in commit message.
  */
 
 import React, { useState, useEffect, useMemo } from "react";
 import { motion } from "motion/react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { getAdherenceDate, getAdherenceDateStr } from "../utils/timeTracker";
-import { formatScore } from "../utils/formatters";
 
 interface WeeklyReportScreenProps {
   answers: OnboardingAnswers;
@@ -26,7 +27,7 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 
 function getWeekDateRange(): string {
   const today = new Date();
-  const day = today.getDay(); // 0 = Sun
+  const day = today.getDay();
   const diffToMon = day === 0 ? -6 : 1 - day;
   const mon = new Date(today);
   mon.setDate(today.getDate() + diffToMon);
@@ -57,8 +58,9 @@ export function WeeklyReportScreen({
   const strategy: string = biomechanics.recommendedStrategy;
 
   // ============================================================
-  // RECOVERY ENGINE — copied verbatim from RecoveryScreen
-  // Source: RecoveryScreen.tsx lines 43–535
+  // RECOVERY ENGINE — verbatim from RecoveryScreen
+  // Source: RecoveryScreen.tsx lines 43–536
+  // Pending extraction to src/utils/recoveryEngine.ts
   // ============================================================
   const recoveryData = useMemo(() => {
     const validSleepLogs = sleepLogs.filter(s => s.timestamp <= currentTime);
@@ -361,7 +363,7 @@ export function WeeklyReportScreen({
       }
     }
 
-    // Status copy
+    // Status copy (retained for cnsStatus/cnsSub — used in score breakdown)
     let cnsStatus = "Calculating...";
     let cnsSub = "Need more tracking data.";
     let cnsColor = "text-zinc-400";
@@ -424,8 +426,9 @@ export function WeeklyReportScreen({
   }, [sleepLogs, foodLogs, weightLogs, targetCals, targetPro, targetCarbs, targetFats, strategy, currentTime, answers.weight]);
 
   // ============================================================
-  // TOP ACTIONS — copied verbatim from RecoveryScreen
-  // Source: RecoveryScreen.tsx lines 543–753
+  // TOP ACTIONS — verbatim from RecoveryScreen
+  // Source: RecoveryScreen.tsx lines 543–754
+  // Pending extraction to src/utils/recoveryEngine.ts
   // ============================================================
   const topActions = useMemo(() => {
     if (recoveryData.isLocked || !recoveryData.hasData) return [];
@@ -616,7 +619,7 @@ export function WeeklyReportScreen({
   }, [recoveryData, targetCals, targetPro, targetCarbs, targetFats, strategy]);
 
   // ============================================================
-  // REPORT-SPECIFIC DERIVED DATA (new, minimal)
+  // REPORT-SPECIFIC DERIVED DATA
   // ============================================================
   const weekDateRange = useMemo(() => getWeekDateRange(), []);
 
@@ -655,19 +658,77 @@ export function WeeklyReportScreen({
     return count;
   }, [recoveryData.proByDay, targetPro]);
 
-  const weightExpectedRange = useMemo(() => {
-    if (strategy === "Cut") return { min: -0.7, max: -0.2 };
-    if (strategy === "Lean Bulk") return { min: 0.1, max: 0.4 };
-    return { min: -0.2, max: 0.2 };
-  }, [strategy]);
-
-  const isWeightOnTrack = recoveryData.weeklyWeightDelta !== 0
-    && recoveryData.weeklyWeightDelta >= weightExpectedRange.min
-    && recoveryData.weeklyWeightDelta <= weightExpectedRange.max;
-
   const calDelta = Math.round(recoveryData.avgDailyCals - targetCals);
   const proDelta = Math.round(recoveryData.avgDailyPro - targetPro);
 
+  // Coach narrative — generated from existing data, no AI or API
+  const weeklyNarrative = useMemo(() => {
+    if (!recoveryData.hasData) return null;
+
+    const score = recoveryData.finalScore;
+    let opening: string;
+    if (recoveryData.isLocked) {
+      opening = "Report calibrating.";
+    } else if (score >= 80) {
+      opening = "Strong week overall.";
+    } else if (score >= 60) {
+      opening = "Solid week with clear areas to improve.";
+    } else if (score >= 40) {
+      opening = "Mixed week — recovery fell short of target.";
+    } else {
+      opening = "Difficult week — recovery was significantly impaired.";
+    }
+
+    const detail: string[] = [];
+
+    if (recoveryData.hasSleepData && recoveryData.avgSleepHours > 0) {
+      const nights = recoveryData.sleepByDay.size;
+      const hrsF = recoveryData.avgSleepHours.toFixed(1);
+      if (recoveryData.avgSleepHours >= 7) {
+        detail.push(`Sleep averaged ${hrsF} hours across ${nights} tracked night${nights !== 1 ? "s" : ""}.`);
+      } else {
+        detail.push(`Sleep averaged ${hrsF} hours across ${nights} tracked night${nights !== 1 ? "s" : ""} — below the 7-hour recovery threshold.`);
+      }
+    }
+
+    if (recoveryData.hasFoodData) {
+      const trackedDays = recoveryData.calsByDay.size;
+      if (proAdherenceDays >= 5) {
+        detail.push(`Protein target was hit on ${proAdherenceDays} of ${trackedDays} tracked days.`);
+      } else if (proAdherenceDays > 0) {
+        detail.push(`Protein target was met on ${proAdherenceDays} of ${trackedDays} tracked days.`);
+      } else if (trackedDays > 0) {
+        detail.push(`Protein target was missed on all ${trackedDays} tracked days.`);
+      }
+    }
+
+    if (recoveryData.hasSleepData || recoveryData.hasFoodData) {
+      if (dataConfidencePct >= 70) {
+        detail.push(`Data quality was high at ${dataConfidencePct}% weekly coverage.`);
+      } else if (dataConfidencePct >= 40) {
+        detail.push(`${dataConfidencePct}% of days had complete logs — moderate data confidence.`);
+      } else if (dataConfidencePct > 0) {
+        detail.push(`Only ${dataConfidencePct}% of days were fully logged. More consistent tracking will improve accuracy.`);
+      }
+    }
+
+    // Primary focus: weakest scoring factor
+    let primaryFocus: string | null = null;
+    if (!recoveryData.isLocked) {
+      const factorScores = [
+        { label: "Sleep consistency", score: recoveryData.sleepScore },
+        { label: "Nutrition adherence", score: recoveryData.nutritionScore },
+        { label: "Tracking consistency", score: recoveryData.consistencyScore },
+        { label: "Weight trend alignment", score: recoveryData.weightTrendScore },
+      ];
+      const weakest = factorScores.reduce((a, b) => a.score < b.score ? a : b);
+      if (weakest.score < 90) primaryFocus = weakest.label;
+    }
+
+    return { opening, detail, primaryFocus };
+  }, [recoveryData, proAdherenceDays, dataConfidencePct]);
+
+  // Factor data for demoted score breakdown section
   const factors = [
     {
       label: "Sleep",
@@ -740,123 +801,77 @@ export function WeeklyReportScreen({
           </motion.div>
         </div>
 
-        {/* ── SECTION 2: Overall Readiness Score ── */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: EASE, delay: 0.14 }}
-          className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-5 py-6 flex flex-col items-center gap-4"
-        >
-          <p className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-600 self-start">
-            Overall Readiness
-          </p>
-
-          {/* Score circle — adapted from RecoveryScreen; unique gradient ID avoids <defs> collision */}
-          <div className="relative w-36 h-36 flex items-center justify-center">
-            <svg width="144" height="144" viewBox="0 0 144 144" className="transform -rotate-90">
-              <circle cx="72" cy="72" r="62" fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth="6" />
-              <motion.circle
-                cx="72" cy="72" r="62"
-                fill="none"
-                stroke="url(#wrsGradient)"
-                strokeWidth="6"
-                strokeLinecap="round"
-                strokeDasharray={390}
-                initial={{ strokeDashoffset: 390 }}
-                animate={{
-                  strokeDashoffset: !recoveryData.isLocked
-                    ? 390 - (recoveryData.finalScore / 100) * 390
-                    : 390,
-                }}
-                transition={{ duration: 1.5, ease: EASE, delay: 0.3 }}
-                style={{ filter: "drop-shadow(0px 0px 8px rgba(139,92,246,0.3))" }}
-              />
-              <defs>
-                <linearGradient id="wrsGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#a78bfa" />
-                  <stop offset="50%" stopColor="#8b5cf6" />
-                  <stop offset="100%" stopColor="#3b82f6" />
-                </linearGradient>
-              </defs>
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-4xl font-light tracking-tighter text-white">
-                {!recoveryData.isLocked ? formatScore(recoveryData.finalScore) : "--"}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-col items-center gap-1 text-center">
-            <p className={`text-sm font-medium ${recoveryData.cnsColor}`}>{recoveryData.cnsStatus}</p>
-            <p className="text-xs text-zinc-500 font-light leading-relaxed max-w-[220px]">
-              {recoveryData.cnsSub}
+        {/* ── SECTION 1b: Coach Narrative — new hero ── */}
+        {weeklyNarrative ? (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, ease: EASE, delay: 0.14 }}
+            className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-5 py-5 flex flex-col gap-3"
+          >
+            <p className="text-base font-light text-white leading-snug tracking-tight">
+              {weeklyNarrative.opening}
             </p>
-          </div>
 
-          {recoveryData.isLocked && (
-            <div className="w-full">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[10px] text-zinc-600 font-mono">Calibrating</span>
-                <span className="text-[10px] text-zinc-600 font-mono">
-                  {recoveryData.calibrationDays}/7 days
-                </span>
-              </div>
-              <div className="h-1 w-full rounded-full bg-white/[0.05] overflow-hidden">
-                <motion.div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-500/70 to-amber-400"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${(recoveryData.calibrationDays / 7) * 100}%` }}
-                  transition={{ duration: 1.2, ease: EASE, delay: 0.4 }}
-                />
-              </div>
-            </div>
-          )}
-        </motion.div>
+            {weeklyNarrative.detail.map((line, i) => (
+              <p key={i} className="text-sm font-light text-zinc-400 leading-relaxed">
+                {line}
+              </p>
+            ))}
 
-        {/* ── SECTION 3: Four-Factor Breakdown ── */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: EASE, delay: 0.2 }}
-          className="flex flex-col gap-2"
-        >
-          <p className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-600">
-            Score Breakdown
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {factors.map((factor, i) => (
-              <div
-                key={factor.label}
-                className="rounded-xl bg-white/[0.02] border border-white/[0.06] px-4 py-3 flex flex-col gap-2"
-              >
+            {/* Calibration progress (shown inside narrative card when locked) */}
+            {recoveryData.isLocked && (
+              <div className="pt-1 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-600">
-                    {factor.label}
-                  </span>
-                  <span className={`text-base font-light ${factor.textColor}`}>
-                    {recoveryData.isLocked ? "--" : Math.round(factor.score)}
+                  <span className="text-[10px] text-zinc-600 font-mono">Calibrating</span>
+                  <span className="text-[10px] text-zinc-600 font-mono">
+                    {recoveryData.calibrationDays}/7 days
                   </span>
                 </div>
                 <div className="h-0.5 w-full rounded-full bg-white/[0.05] overflow-hidden">
                   <motion.div
-                    className={`h-full rounded-full ${factor.barColor}`}
+                    className="h-full rounded-full bg-gradient-to-r from-amber-500/70 to-amber-400"
                     initial={{ width: 0 }}
-                    animate={{ width: recoveryData.isLocked ? "0%" : `${factor.score}%` }}
-                    transition={{ duration: 1, ease: EASE, delay: 0.4 + i * 0.05 }}
+                    animate={{ width: `${(recoveryData.calibrationDays / 7) * 100}%` }}
+                    transition={{ duration: 1.2, ease: EASE, delay: 0.4 }}
                   />
                 </div>
-                <span className="text-[10px] text-zinc-600 font-light">{factor.sub}</span>
               </div>
-            ))}
-          </div>
-        </motion.div>
+            )}
 
-        {/* ── SECTION 4: Nutrition Summary ── */}
-        {recoveryData.hasFoodData && (
+            {/* Primary focus chip */}
+            {weeklyNarrative.primaryFocus && (
+              <div className="pt-0.5 flex items-center gap-2 flex-wrap">
+                <span className="text-[10px] font-mono uppercase tracking-[0.15em] text-zinc-600">
+                  Primary focus next week
+                </span>
+                <span className="text-[9px] font-mono uppercase tracking-widest text-amber-400 bg-amber-500/[0.08] border border-amber-500/20 rounded-full px-2 py-0.5 leading-none">
+                  {weeklyNarrative.primaryFocus}
+                </span>
+              </div>
+            )}
+          </motion.div>
+        ) : (
+          /* ── Empty state ── */
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5, delay: 0.2 }}
+            className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-5 py-10 flex flex-col items-center gap-3 text-center"
+          >
+            <span className="text-sm text-zinc-500 font-light">No data for this week yet.</span>
+            <span className="text-xs text-zinc-600 font-light leading-relaxed max-w-[200px]">
+              Log food, sleep, and weight to generate your weekly report.
+            </span>
+          </motion.div>
+        )}
+
+        {/* ── SECTION 2: Nutrition Summary ── */}
+        {recoveryData.hasFoodData && !recoveryData.isLocked && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: EASE, delay: 0.27 }}
+            transition={{ duration: 0.45, ease: EASE, delay: 0.22 }}
             className="flex flex-col gap-2"
           >
             <p className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-600">
@@ -942,59 +957,57 @@ export function WeeklyReportScreen({
           </motion.div>
         )}
 
-        {/* ── SECTION 5: Weight Trend ── */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: EASE, delay: 0.34 }}
-          className="flex flex-col gap-2"
-        >
-          <p className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-600">
-            Weight Trend
-          </p>
-          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-5 py-4">
-            {recoveryData.weeklyWeightDelta !== 0 ? (
-              <div className="flex flex-col gap-3">
-                <div className="flex items-end justify-between">
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-2xl font-light text-white tracking-tight">
-                      {recoveryData.weeklyWeightDelta > 0 ? "+" : ""}
-                      {recoveryData.weeklyWeightDelta.toFixed(2)} kg
-                    </span>
-                    <span className="text-[10px] text-zinc-600">this week</span>
-                  </div>
-                  <span
-                    className={`text-[10px] font-mono uppercase tracking-[0.15em] px-2.5 py-1 rounded-full border ${
-                      isWeightOnTrack
-                        ? "text-emerald-400 border-emerald-500/20 bg-emerald-500/[0.05]"
-                        : "text-amber-400 border-amber-500/20 bg-amber-500/[0.05]"
-                    }`}
-                  >
-                    {isWeightOnTrack ? "On Track" : "Off Target"}
-                  </span>
-                </div>
-                <span className="text-[10px] text-zinc-600">
-                  {strategy} target:{" "}
-                  {weightExpectedRange.min > 0 ? "+" : ""}
-                  {weightExpectedRange.min} to{" "}
-                  {weightExpectedRange.max > 0 ? "+" : ""}
-                  {weightExpectedRange.max} kg/wk
-                </span>
-              </div>
-            ) : (
-              <span className="text-xs text-zinc-600 font-light">
-                Not enough weight entries to calculate trend.
+        {/* ── SECTION 3: Score Breakdown (demoted — supporting data, not hero) ── */}
+        {recoveryData.hasData && !recoveryData.isLocked && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: EASE, delay: 0.29 }}
+            className="flex flex-col gap-2"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-600">
+                Readiness Breakdown
+              </p>
+              <span className="text-sm font-light text-zinc-400">
+                {recoveryData.finalScore}
               </span>
-            )}
-          </div>
-        </motion.div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {factors.map((factor, i) => (
+                <div
+                  key={factor.label}
+                  className="rounded-xl bg-white/[0.02] border border-white/[0.06] px-4 py-3 flex flex-col gap-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-600">
+                      {factor.label}
+                    </span>
+                    <span className={`text-base font-light ${factor.textColor}`}>
+                      {Math.round(factor.score)}
+                    </span>
+                  </div>
+                  <div className="h-0.5 w-full rounded-full bg-white/[0.05] overflow-hidden">
+                    <motion.div
+                      className={`h-full rounded-full ${factor.barColor}`}
+                      initial={{ width: 0 }}
+                      animate={{ width: `${factor.score}%` }}
+                      transition={{ duration: 1, ease: EASE, delay: 0.4 + i * 0.05 }}
+                    />
+                  </div>
+                  <span className="text-[10px] text-zinc-600 font-light">{factor.sub}</span>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
 
-        {/* ── SECTION 6: Issues This Week ── */}
+        {/* ── SECTION 4: Issues This Week ── */}
         {!recoveryData.isLocked && recoveryData.warnings.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: EASE, delay: 0.41 }}
+            transition={{ duration: 0.45, ease: EASE, delay: 0.36 }}
             className="flex flex-col gap-2"
           >
             <p className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-600">
@@ -1028,45 +1041,49 @@ export function WeeklyReportScreen({
           </motion.div>
         )}
 
-        {/* ── SECTION 7: Recommended Actions ── */}
+        {/* ── SECTION 5: Next Week Priority ── */}
         {topActions.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: EASE, delay: 0.48 }}
+            transition={{ duration: 0.45, ease: EASE, delay: 0.43 }}
             className="flex flex-col gap-2"
           >
             <p className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-600">
-              Recommended Actions
+              Next Week Priority
             </p>
-            <div className="flex flex-col gap-2">
-              {topActions.map((act, i) => (
-                <div
-                  key={i}
-                  className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-4 flex flex-col gap-2"
-                >
-                  <span className="text-[12px] font-medium text-white leading-snug">{act.title}</span>
-                  <span className="text-[11px] text-zinc-500 font-light leading-relaxed">{act.context}</span>
-                  <div className="h-px bg-white/[0.04]" />
-                  <span className="text-[11px] text-zinc-400 font-light leading-relaxed">{act.action}</span>
-                </div>
-              ))}
-            </div>
-          </motion.div>
-        )}
 
-        {/* ── Empty state ── */}
-        {!recoveryData.hasData && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-            className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-5 py-10 flex flex-col items-center gap-3 text-center"
-          >
-            <span className="text-sm text-zinc-500 font-light">No data for this week yet.</span>
-            <span className="text-xs text-zinc-600 font-light leading-relaxed max-w-[200px]">
-              Log food, sleep, and weight to generate your weekly report.
-            </span>
+            {/* Primary focus — most prominent card */}
+            <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-4 flex flex-col gap-2">
+              <span className="text-[9px] font-mono uppercase tracking-widest text-amber-400">
+                Primary
+              </span>
+              <span className="text-[13px] font-medium text-white leading-snug">
+                {topActions[0].title}
+              </span>
+              <span className="text-[11px] text-zinc-500 font-light leading-relaxed">
+                {topActions[0].context}
+              </span>
+              <div className="h-px bg-white/[0.04]" />
+              <span className="text-[11px] text-zinc-400 font-light leading-relaxed">
+                {topActions[0].action}
+              </span>
+            </div>
+
+            {/* Supporting actions */}
+            {topActions.slice(1).map((act, i) => (
+              <div
+                key={i}
+                className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 flex flex-col gap-1.5"
+              >
+                <span className="text-[12px] font-medium text-zinc-300 leading-snug">
+                  {act.title}
+                </span>
+                <span className="text-[11px] text-zinc-500 font-light leading-relaxed">
+                  {act.action}
+                </span>
+              </div>
+            ))}
           </motion.div>
         )}
 
