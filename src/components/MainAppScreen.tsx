@@ -175,6 +175,7 @@ export function MainAppScreen({
 
   const handleOpenFlow = (flow: FoodFlow) => {
     setPendingFlow(flow);
+    setLastValidTab('progress'); // mount ProgressScreen this render, not after useEffect round-trip
     const basePath = isPreview ? "/preview-" : "/";
     navigate(`${basePath}progress`);
   };

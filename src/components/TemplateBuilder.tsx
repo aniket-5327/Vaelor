@@ -110,7 +110,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
       exit={{ y: "100%", opacity: 0.8 }}
       transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
       style={{ willChange: "transform, opacity" }}
-      className="fixed inset-0 z-[60] bg-[#050505] flex flex-col overflow-hidden"
+      className="fixed inset-0 z-[120] bg-[#050505] flex flex-col overflow-hidden"
     >
       {/* ── Header ── */}
       <div

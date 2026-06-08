@@ -169,6 +169,8 @@ export function ProgressScreen({
   onFlowConsumed,
 }: ProgressScreenProps) {
   const [showModal, setShowModal] = useState(false);
+  // true when the food modal was opened via the "Manual Logging" card — hides the NI section
+  const [showManualMode, setShowManualMode] = useState(false);
   const [showSleepModal, setShowSleepModal] = useState(false);
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [showFoodLog, setShowFoodLog] = useState(false);
@@ -224,7 +226,7 @@ export function ProgressScreen({
       setShowModal(true);
     } else if (initialFlow === "manual") {
       setShowModal(true);
-      scrollToManualRef.current = true;
+      setShowManualMode(true);
     } else if (initialFlow === "barcode") {
       setIsScanning(true);
     } else if (initialFlow === "templates") {
@@ -234,25 +236,9 @@ export function ProgressScreen({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFlow]);
 
-  // Scroll modal body to manual entry section when launched from Manual Logging card
-  useEffect(() => {
-    if (!showModal || !scrollToManualRef.current) return;
-    scrollToManualRef.current = false;
-    // Two rAFs: first lets React flush the modal DOM, second lets the browser paint
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        manualSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
-    });
-  }, [showModal]);
-
   // Ref flag: set to true before loading a recent food to suppress the
   // auto-reset effects that would otherwise overwrite qty/unit.
   const loadingFromRecentRef = useReactRef(false);
-
-  // ── Manual-entry deep-link: scrolls the modal body to the manual section ──
-  const scrollToManualRef = useReactRef(false);
-  const manualSectionRef = useReactRef<HTMLDivElement>(null);
 
   // Automatically reset quantity when unit changes
   useEffect(() => {
@@ -352,6 +338,7 @@ export function ProgressScreen({
    */
   const closeModal = () => {
     setShowModal(false);
+    setShowManualMode(false);
     resetNiState();
     setTemplatePreviewVisible(false);
     setActiveTemplate(null);
@@ -1651,7 +1638,7 @@ export function ProgressScreen({
       {/* Modal */}
       <AnimatePresence>
         {showModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
             <motion.div 
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 
@@ -1682,7 +1669,8 @@ export function ProgressScreen({
               {/* Scrollable Body */}
               <div className="overflow-y-auto flex flex-col gap-0 flex-1 pb-6">
 
-                {/* ── NUTRITIONAL INTELLIGENCE SECTION ── */}
+                {/* ── NUTRITIONAL INTELLIGENCE SECTION — hidden in manual mode ── */}
+                {!showManualMode && (
                 <div className="px-6 pt-5 pb-4 flex flex-col gap-4">
                   {/* Section label */}
                   <div className="inline-flex items-center gap-2 bg-gradient-to-r from-zinc-900 to-amber-900/20 border border-amber-500/20 rounded-full px-3 py-1.5 self-start shadow-[0_0_15px_rgba(245,158,11,0.1)]">
@@ -1884,9 +1872,10 @@ export function ProgressScreen({
                     )}
                   </AnimatePresence>
                 </div>
+                )} {/* end !showManualMode */}
 
                 <AnimatePresence>
-                  {!niSearchActive && !niSelected && (
+                  {(!niSearchActive && !niSelected) || showManualMode ? (
                     <motion.div
                       initial={{ opacity: 0, y: -8 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -1895,12 +1884,14 @@ export function ProgressScreen({
                       style={{ willChange: "transform, opacity" }}
                       className="overflow-visible"
                     >
-                      {/* Divider — scroll target for Manual Logging deep-link */}
-                      <div ref={manualSectionRef} className="flex items-center gap-4 px-6 py-4">
+                      {/* Divider — hidden in manual mode (no NI section above to separate from) */}
+                      {!showManualMode && (
+                      <div className="flex items-center gap-4 px-6 py-4">
                         <div className="flex-1 h-[2px] bg-gradient-to-r from-transparent to-white/10" />
                         <span className="text-xs font-bold uppercase font-mono tracking-[0.25em] text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.4)]">or manual entry</span>
                         <div className="flex-1 h-[2px] bg-gradient-to-l from-transparent to-white/10" />
                       </div>
+                      )}
 
                       {/* ── MANUAL ENTRY SECTION (preserved) ── */}
                       <div className="px-6 pb-6 flex flex-col gap-4">
@@ -1967,7 +1958,7 @@ export function ProgressScreen({
                   </button>
                 </div>
                     </motion.div>
-                  )}
+                  ) : null}
                 </AnimatePresence>
 
               </div>{/* end scrollable body */}
@@ -2100,7 +2091,7 @@ export function ProgressScreen({
 
       <AnimatePresence>
         {showSleepModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
             <motion.div 
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 
@@ -2176,7 +2167,7 @@ export function ProgressScreen({
       {/* Weight Modal */}
       <AnimatePresence>
         {showWeightModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
             <motion.div 
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 
@@ -2229,7 +2220,7 @@ export function ProgressScreen({
       {/* Barcode Scanner Viewport Modal */}
       <AnimatePresence>
         {isScanning && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/90 backdrop-blur-sm" />
             <div className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-4 items-center z-10">
               <div className="flex justify-between items-center w-full pb-2 border-b border-white/5">
@@ -2272,7 +2263,7 @@ export function ProgressScreen({
       {/* Looking up modal */}
       <AnimatePresence>
         {isLookingUp && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
             <div className="relative w-full max-w-xs bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col items-center justify-center gap-5 z-10">
               <div className="w-10 h-10 border-2 border-zinc-700 border-t-blue-500 rounded-full animate-spin" />
@@ -2297,7 +2288,7 @@ export function ProgressScreen({
       {/* Lookup timed out / cancelled modal */}
       <AnimatePresence>
         {lookupTimedOut && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -2346,7 +2337,7 @@ export function ProgressScreen({
       {/* Product Found modal */}
       <AnimatePresence>
         {scannedProduct && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
             <motion.div 
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 
@@ -2533,7 +2524,7 @@ export function ProgressScreen({
       {/* Product Not Found modal */}
       <AnimatePresence>
         {productNotFound && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
             <motion.div 
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 
@@ -2605,7 +2596,7 @@ export function ProgressScreen({
             exit={{ opacity: 0, y: 20 }}
             transition={{ duration: 0.22, ease: "easeOut" }}
             style={{ willChange: "transform, opacity", bottom: "calc(6rem + env(safe-area-inset-bottom))" }}
-            className="fixed left-1/2 -translate-x-1/2 z-[70] flex items-center gap-2 bg-[#1a1a1a] border border-white/10 rounded-full px-5 py-3 shadow-2xl"
+            className="fixed left-1/2 -translate-x-1/2 z-[130] flex items-center gap-2 bg-[#1a1a1a] border border-white/10 rounded-full px-5 py-3 shadow-2xl"
           >
             <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span className="text-xs font-sans text-white tracking-wide">Meal Logged</span>
