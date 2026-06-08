@@ -2,7 +2,9 @@ import React, { useState, useEffect, useRef as useReactRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Plus, Check, Activity, Flame, Apple, X, ChevronDown, Moon, Scale, Trash2, Search, Zap, Scan } from "lucide-react";
 import { Html5Qrcode } from "html5-qrcode";
-import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
+import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood } from "../types";
+import { loadTemplates, saveTemplate, deleteTemplate, MealTemplate, createTemplateId, SCHEMA_VERSION } from "../utils/templates";
+import { TemplateBuilderOverlay } from "./TemplateBuilder";
 
 import { getAdherenceDate, getAdherenceDateStr, isSameAdherenceDay } from "../utils/timeTracker";
 import { formatScore, formatWeight } from "../utils/formatters";
@@ -128,17 +130,7 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
 
 // ─── Nutritional Intelligence Database (per 100g unless noted) ───────────────
 // Values: { cal, pro, carb, fat } all per 100g of the raw/cooked food
-// ─── Food entry type ────────────────────────────────────────────────────────
-interface NIFood {
-  name: string;
-  cal: number;         // kcal per 100 g
-  pro: number;         // protein g per 100 g
-  carb: number;        // carbs g per 100 g
-  fat: number;         // fat g per 100 g
-  category: string;
-  gramsPerPiece?: number;   // grams for 1 piece/unit  (falls back to 100)
-  gramsPerServing?: number; // grams for 1 serving      (falls back to 150)
-}
+// NIFood is defined in src/types.ts and imported above.
 
 const NI_DATABASE: NIFood[] = [
   // ─── Proteins (audited) ──────────────────────────────────────────────────────────
@@ -764,7 +756,7 @@ const UNIT_SCALE_FALLBACK: Record<string, number> = {
   piece: 100,   // fallback only — food.gramsPerPiece takes priority
 };
 
-function resolveGrams(food: NIFood, qty: number, unit: string): number {
+export function resolveGrams(food: NIFood, qty: number, unit: string): number {
   if (unit === "g")       return qty;
   if (unit === "kg")      return qty * 1000;
   if (unit === "piece")   return qty * (food.gramsPerPiece   ?? 100);
@@ -772,7 +764,7 @@ function resolveGrams(food: NIFood, qty: number, unit: string): number {
   return qty * (UNIT_SCALE_FALLBACK[unit] ?? 1);
 }
 
-function calcNI(food: NIFood, qty: number, unit: string) {
+export function calcNI(food: NIFood, qty: number, unit: string) {
   const grams = resolveGrams(food, qty, unit);
   const scale = grams / 100;
   return {
@@ -784,7 +776,7 @@ function calcNI(food: NIFood, qty: number, unit: string) {
   };
 }
 
-const NISearchBox = React.memo(({
+export const NISearchBox = React.memo(({
   onSelect,
   niSelected,
   onSearchActiveChange,
@@ -1071,6 +1063,15 @@ export function ProgressScreen({
   // Tracks recent foods from localStorage; refreshed after each successful log
   const [recentFoods, setRecentFoods] = useState<RecentFoodEntry[]>(() => loadRecentFoods());
 
+  // ── Meal Templates state ──────────────────────────────────────────────────
+  const [templates, setTemplates] = useState<MealTemplate[]>(() => loadTemplates());
+  const [activeTemplate, setActiveTemplate] = useState<MealTemplate | null>(null);
+  const [templatePreviewVisible, setTemplatePreviewVisible] = useState(false);
+  const [showTemplateBuilder, setShowTemplateBuilder] = useState(false);
+  const [chipMenuTemplate, setChipMenuTemplate] = useState<MealTemplate | null>(null);
+  const [templateToastVisible, setTemplateToastVisible] = useState(false);
+  const templateToastTimerRef = useReactRef<ReturnType<typeof setTimeout> | null>(null);
+
   // Ref flag: set to true before loading a recent food to suppress the
   // auto-reset effects that would otherwise overwrite qty/unit.
   const loadingFromRecentRef = useReactRef(false);
@@ -1124,6 +1125,38 @@ export function ProgressScreen({
     setRecentFoods(loadRecentFoods());
     setNiSuccessVisible(true);
     // No auto-close: user chooses "Add Another" or "Done"
+  };
+
+  const showTemplateToast = () => {
+    if (templateToastTimerRef.current) clearTimeout(templateToastTimerRef.current);
+    setTemplateToastVisible(true);
+    templateToastTimerRef.current = setTimeout(() => {
+      setTemplateToastVisible(false);
+    }, 2200);
+  };
+
+  const handleLogTemplate = (template: MealTemplate) => {
+    if (niSuccessVisible) return;
+    const sharedTs = Date.now();
+    template.items.forEach((item, idx) => {
+      const ni = calcNI(item.food, item.qty, item.unit);
+      const label = `${item.food.name} (${item.qty}${item.unit})`;
+      onAddFoodLog({
+        id: `${sharedTs}_${idx}`,
+        name: label,
+        calories: ni.calories,
+        protein: ni.protein,
+        carbs: ni.carbs,
+        fats: ni.fat,
+        timestamp: sharedTs + idx,
+      });
+      saveRecentFood(item.food, item.qty, item.unit);
+    });
+    setRecentFoods(loadRecentFoods());
+    setTemplatePreviewVisible(false);
+    setActiveTemplate(null);
+    setShowModal(false);
+    showTemplateToast();
   };
 
   const resetNiState = () => {
@@ -2465,6 +2498,66 @@ export function ProgressScreen({
                     <span className="text-[10px] uppercase font-mono tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]">Nutritional Intelligence</span>
                   </div>
 
+                  {/* ── MEAL TEMPLATES ROW — shown when modal is in base state ── */}
+                  {!niSelected && !niSearchActive && (
+                    <div className="flex flex-col gap-2">
+                      <span className="text-[10px] uppercase font-sans tracking-[0.15em] text-zinc-500">My Templates</span>
+                      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                        {templates.map((t) => (
+                          <div key={t.id} className="flex items-center shrink-0 rounded-xl border border-white/[0.10] bg-white/[0.04] overflow-hidden">
+                            <button
+                              onClick={() => { setActiveTemplate(t); setTemplatePreviewVisible(true); setChipMenuTemplate(null); }}
+                              className="px-3 py-2 text-[11px] text-white font-sans max-w-[130px] truncate hover:text-amber-300 transition-colors"
+                            >
+                              {t.name}
+                            </button>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setChipMenuTemplate(chipMenuTemplate?.id === t.id ? null : t); }}
+                              className="px-2 py-2 text-zinc-600 hover:text-zinc-300 transition-colors border-l border-white/[0.06] text-[11px] font-bold leading-none"
+                              aria-label={`Options for ${t.name}`}
+                            >
+                              ···
+                            </button>
+                          </div>
+                        ))}
+                        <button
+                          onClick={() => { setChipMenuTemplate(null); setShowTemplateBuilder(true); }}
+                          className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl border border-dashed border-white/[0.12] text-[11px] text-zinc-500 hover:text-white hover:border-white/20 transition-all"
+                        >
+                          <span className="text-base leading-none pb-0.5">+</span>
+                          <span>New</span>
+                        </button>
+                      </div>
+
+                      {/* Chip delete menu — inline popover */}
+                      {chipMenuTemplate && (
+                        <div className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-red-500/20 bg-red-500/[0.04]">
+                          <span className="text-[11px] text-zinc-400 font-sans">
+                            Delete <span className="text-white">"{chipMenuTemplate.name}"</span>?
+                          </span>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => setChipMenuTemplate(null)}
+                              className="text-[10px] uppercase tracking-wider text-zinc-500 hover:text-white transition-colors px-2 py-1"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              onClick={() => {
+                                const updated = deleteTemplate(chipMenuTemplate.id);
+                                setTemplates(updated);
+                                setChipMenuTemplate(null);
+                              }}
+                              className="text-[10px] uppercase tracking-wider text-red-400 hover:text-red-300 transition-colors px-2 py-1"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Recently Logged — shown when recents exist and no food is selected/searching */}
                   {recentFoods.length > 0 && !niSelected && !niSearchActive && (
                     <div className="flex flex-col gap-2">
@@ -2686,6 +2779,93 @@ export function ProgressScreen({
                 </AnimatePresence>
 
               </div>{/* end scrollable body */}
+
+              {/* ── TEMPLATE PREVIEW OVERLAY — absolute inset-0 z-50, same pattern as niSuccessVisible ── */}
+              <AnimatePresence>
+                {templatePreviewVisible && activeTemplate && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 12 }}
+                    transition={{ duration: 0.22, ease: "easeOut" }}
+                    style={{ willChange: "transform, opacity" }}
+                    className="absolute inset-0 z-50 flex flex-col bg-[#0C0C0C] rounded-3xl overflow-hidden"
+                  >
+                    {/* Preview header */}
+                    <div className="flex justify-between items-center px-6 pt-6 pb-4 border-b border-white/5 shrink-0">
+                      <span className="text-sm font-light text-white tracking-wide truncate pr-4">{activeTemplate.name}</span>
+                      <button
+                        onClick={() => { setTemplatePreviewVisible(false); setActiveTemplate(null); }}
+                        className="text-zinc-500 hover:text-white transition-colors shrink-0"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+
+                    {/* Items list */}
+                    <div className="overflow-y-auto flex-1 px-6 py-4 flex flex-col gap-2">
+                      {activeTemplate.items.map((item, i) => {
+                        const ni = calcNI(item.food, item.qty, item.unit);
+                        return (
+                          <div key={i} className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07]">
+                            <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                              <span className="text-xs text-white font-light truncate">{item.food.name}</span>
+                              <span className="text-[10px] text-zinc-500 font-mono">{item.qty}{item.unit}</span>
+                            </div>
+                            <div className="flex items-center gap-3 ml-3 shrink-0">
+                              <span className="text-[10px] text-zinc-400 font-mono">{ni.calories} kcal</span>
+                              <span className="text-[10px] text-emerald-400 font-mono">{ni.protein}g P</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Macro totals */}
+                    {(() => {
+                      const totals = activeTemplate.items.reduce(
+                        (acc, item) => {
+                          const ni = calcNI(item.food, item.qty, item.unit);
+                          return {
+                            cal: acc.cal + ni.calories,
+                            pro: acc.pro + ni.protein,
+                            carb: acc.carb + ni.carbs,
+                            fat: acc.fat + ni.fat,
+                          };
+                        },
+                        { cal: 0, pro: 0, carb: 0, fat: 0 }
+                      );
+                      return (
+                        <div className="px-6 py-3 border-t border-white/5 shrink-0">
+                          <div className="grid grid-cols-4 gap-2">
+                            {[
+                              { label: "Cal", value: Math.round(totals.cal), color: "text-white" },
+                              { label: "Protein", value: `${Math.round(totals.pro)}g`, color: "text-emerald-400" },
+                              { label: "Carbs", value: `${Math.round(totals.carb)}g`, color: "text-sky-400" },
+                              { label: "Fat", value: `${Math.round(totals.fat)}g`, color: "text-indigo-400" },
+                            ].map((m) => (
+                              <div key={m.label} className="flex flex-col items-center gap-0.5 bg-black/30 rounded-xl py-2 px-1">
+                                <span className={`text-sm font-light leading-none ${m.color}`}>{m.value}</span>
+                                <span className="text-[9px] text-zinc-600 font-mono uppercase">{m.label}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Log Meal CTA */}
+                    <div className="px-6 pb-6 pt-3 shrink-0">
+                      <button
+                        onClick={() => handleLogTemplate(activeTemplate)}
+                        className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-600/90 to-orange-600/90 hover:from-amber-500/90 hover:to-orange-500/90 text-white text-xs font-sans uppercase tracking-widest font-semibold transition-all border border-amber-500/30 shadow-[0_0_20px_rgba(245,158,11,0.15)]"
+                      >
+                        Log Meal · {activeTemplate.items.length} {activeTemplate.items.length === 1 ? "item" : "items"}
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <AnimatePresence>
                 {niSuccessVisible && (
@@ -3206,6 +3386,37 @@ export function ProgressScreen({
               </div>
             </motion.div>
           </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── TEMPLATE BUILDER — fixed inset-0 z-[60], above food modal ── */}
+      <AnimatePresence>
+        {showTemplateBuilder && (
+          <TemplateBuilderOverlay
+            onSave={(template) => {
+              const updated = saveTemplate(template);
+              setTemplates(updated);
+              setShowTemplateBuilder(false);
+            }}
+            onCancel={() => setShowTemplateBuilder(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* ── MEAL LOGGED TOAST ── */}
+      <AnimatePresence>
+        {templateToastVisible && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
+            style={{ willChange: "transform, opacity" }}
+            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-2 bg-[#1a1a1a] border border-white/10 rounded-full px-5 py-3 shadow-2xl"
+          >
+            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span className="text-xs font-sans text-white tracking-wide">Meal Logged</span>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

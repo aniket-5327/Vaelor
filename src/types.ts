@@ -72,6 +72,21 @@ export interface VaelorUser {
   };
 }
 
+/**
+ * Nutritional Intelligence food entry.
+ * All macro values are per 100 g unless noted.
+ */
+export interface NIFood {
+  name: string;
+  cal: number;          // kcal per 100 g
+  pro: number;          // protein g per 100 g
+  carb: number;         // carbs g per 100 g
+  fat: number;          // fat g per 100 g
+  category: string;
+  gramsPerPiece?: number;    // grams for 1 piece/unit (falls back to 100)
+  gramsPerServing?: number;  // grams for 1 serving   (falls back to 150)
+}
+
 export interface FoodLog {
   id: string;
   name: string;
