@@ -180,6 +180,12 @@ export function MainAppScreen({
     navigate(`${basePath}progress`);
   };
 
+  const handleFlowClosed = () => {
+    setLastValidTab('nutrition');
+    const basePath = isPreview ? "/preview-" : "/";
+    navigate(`${basePath}nutrition`);
+  };
+
   return (
     <MainAppLayout showDock={showDock}>
       <TopNavigation onOpenProfile={handleOpenProfile} />
@@ -245,6 +251,7 @@ export function MainAppScreen({
                 biomechanics={biomechanics}
                 initialFlow={pendingFlow}
                 onFlowConsumed={() => setPendingFlow(null)}
+                onFlowClosed={handleFlowClosed}
               />
             </motion.div>
           )}

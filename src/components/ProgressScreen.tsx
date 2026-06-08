@@ -150,6 +150,8 @@ interface ProgressScreenProps {
   initialFlow?: "modal" | "manual" | "barcode" | "templates" | null;
   /** Called immediately after consuming initialFlow so the parent can clear it. */
   onFlowConsumed?: () => void;
+  /** Called when a flow-launched modal closes — parent navigates back to /nutrition. */
+  onFlowClosed?: () => void;
 }
 
 export function ProgressScreen({
@@ -167,6 +169,7 @@ export function ProgressScreen({
   biomechanics,
   initialFlow,
   onFlowConsumed,
+  onFlowClosed,
 }: ProgressScreenProps) {
   const [showModal, setShowModal] = useState(false);
   // true when the food modal was opened via the "Manual Logging" card — hides the NI section
@@ -224,9 +227,11 @@ export function ProgressScreen({
     onFlowConsumed?.();
     if (initialFlow === "modal") {
       setShowModal(true);
+      flowLaunchedRef.current = true;
     } else if (initialFlow === "manual") {
       setShowModal(true);
       setShowManualMode(true);
+      flowLaunchedRef.current = true;
     } else if (initialFlow === "barcode") {
       setIsScanning(true);
     } else if (initialFlow === "templates") {
@@ -239,6 +244,9 @@ export function ProgressScreen({
   // Ref flag: set to true before loading a recent food to suppress the
   // auto-reset effects that would otherwise overwrite qty/unit.
   const loadingFromRecentRef = useReactRef(false);
+  // Tracks whether the current food modal was launched via a NutritionScreen flow.
+  // Consumed in closeModal() to navigate back to /nutrition.
+  const flowLaunchedRef = useReactRef(false);
 
   // Automatically reset quantity when unit changes
   useEffect(() => {
@@ -343,6 +351,10 @@ export function ProgressScreen({
     setTemplatePreviewVisible(false);
     setActiveTemplate(null);
     setChipMenuTemplate(null);
+    if (flowLaunchedRef.current) {
+      flowLaunchedRef.current = false;
+      onFlowClosed?.();
+    }
   };
 
   // Populate form from a recent food entry without triggering the auto-reset effects
@@ -1875,7 +1887,7 @@ export function ProgressScreen({
                 )} {/* end !showManualMode */}
 
                 <AnimatePresence>
-                  {(!niSearchActive && !niSelected) || showManualMode ? (
+                  {showManualMode ? (
                     <motion.div
                       initial={{ opacity: 0, y: -8 }}
                       animate={{ opacity: 1, y: 0 }}
