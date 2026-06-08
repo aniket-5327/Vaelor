@@ -850,24 +850,111 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           </div>
         </motion.div>
 
-        {/* SECTION 2: Warning Banner (Calibrating State) */}
+        {/* SECTION 2: Calibration State (shown while locked) */}
         {recoveryData.isLocked && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.5 }}
-            className="p-4 rounded-xl border border-red-500/20 bg-red-500/[0.02] flex items-center gap-3 relative overflow-hidden"
+            className="flex flex-col gap-3"
           >
-            <div className="absolute inset-0 bg-gradient-to-r from-red-500/[0.01] to-transparent pointer-events-none" />
-            <div className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0 animate-pulse" />
-            <div className="flex flex-col min-w-0">
-              <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-red-400 font-semibold">
-                Recovery Engine Calibrating
-              </span>
-              <span className="text-xs font-light text-zinc-300 mt-0.5">
-                Unlocks in {7 - recoveryData.calibrationDays} day{7 - recoveryData.calibrationDays !== 1 ? 's' : ''} of tracking.
-              </span>
+            {/* Main calibration card */}
+            <div className="p-5 rounded-2xl border border-amber-500/15 bg-amber-500/[0.03] flex flex-col gap-4 relative overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-br from-amber-500/[0.03] to-transparent pointer-events-none" />
+
+              {/* Header row */}
+              <div className="flex items-center justify-between relative z-10">
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20">
+                  <div className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                  <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-amber-400 font-semibold">Calibrating</span>
+                </div>
+                <span className="text-[10px] text-zinc-500 font-sans">
+                  {Math.round((recoveryData.calibrationDays / 7) * 100)}% complete
+                </span>
+              </div>
+
+              {/* Day counter */}
+              <div className="flex flex-col gap-1 relative z-10">
+                <span className="text-2xl font-light text-white tracking-tight">
+                  Day {recoveryData.calibrationDays} of 7
+                </span>
+                <span className="text-xs font-light text-zinc-400">
+                  {7 - recoveryData.calibrationDays > 0
+                    ? `Full analysis unlocks in ${7 - recoveryData.calibrationDays} more day${7 - recoveryData.calibrationDays !== 1 ? 's' : ''} of tracking`
+                    : 'Finalising recovery analysis…'}
+                </span>
+              </div>
+
+              {/* Progress bar */}
+              <div className="h-1.5 w-full rounded-full bg-white/5 overflow-hidden relative z-10">
+                <motion.div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-500/70 to-amber-400"
+                  initial={{ width: 0 }}
+                  animate={{ width: `${(recoveryData.calibrationDays / 7) * 100}%` }}
+                  transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1], delay: 0.4 }}
+                />
+              </div>
+            </div>
+
+            {/* Data collection counts */}
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                {
+                  label: 'Sleep',
+                  value: new Set(recoveryData.recentSleep.map(s => getAdherenceDateStr(s.timestamp))).size,
+                  icon: <Moon className="w-3.5 h-3.5" />
+                },
+                {
+                  label: 'Nutrition',
+                  value: recoveryData.calsByDay.size,
+                  icon: <Activity className="w-3.5 h-3.5" />
+                },
+                {
+                  label: 'Weight',
+                  value: new Set(recoveryData.recentWeight.map(w => getAdherenceDateStr(w.timestamp))).size,
+                  icon: <ShieldCheck className="w-3.5 h-3.5" />
+                }
+              ].map((item, i) => (
+                <div key={i} className="p-3 rounded-xl bg-white/[0.02] border border-white/5 flex flex-col gap-1.5 items-center">
+                  <div className="text-zinc-500">{item.icon}</div>
+                  <span className="text-xl font-light text-white">{item.value}</span>
+                  <span className="text-[10px] text-zinc-500 font-sans">{item.label} days</span>
+                </div>
+              ))}
+            </div>
+
+            {/* Early Insights — shown only once some data exists */}
+            {recoveryData.hasData && (recoveryData.hasSleepData || recoveryData.hasFoodData) && (
+              <div className="p-4 rounded-xl border border-white/5 bg-white/[0.02] flex flex-col gap-3">
+                <span className="text-[10px] uppercase font-sans tracking-[0.15em] text-zinc-500">Early Insights</span>
+                <div className="flex flex-col gap-2.5">
+                  {recoveryData.hasSleepData && recoveryData.avgSleepHours > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-light text-zinc-400">Avg Sleep</span>
+                      <span className="text-xs font-mono text-white">{recoveryData.avgSleepHours.toFixed(1)} hrs</span>
+                    </div>
+                  )}
+                  {recoveryData.hasFoodData && recoveryData.avgDailyPro > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-light text-zinc-400">Avg Protein</span>
+                      <span className="text-xs font-mono text-white">{Math.round(recoveryData.avgDailyPro)}g</span>
+                    </div>
+                  )}
+                  {recoveryData.hasFoodData && recoveryData.avgDailyCals > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-light text-zinc-400">Avg Calories</span>
+                      <span className="text-xs font-mono text-white">{Math.round(recoveryData.avgDailyCals)} kcal</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Explanation */}
+            <div className="px-4 py-3 rounded-xl border border-white/[0.04] bg-white/[0.01]">
+              <p className="text-[11px] font-light text-zinc-500 leading-relaxed">
+                7 days of combined sleep and nutrition logs are required to generate your first Recovery Readiness score. Keep tracking — insights improve with every entry.
+              </p>
             </div>
           </motion.div>
         )}
