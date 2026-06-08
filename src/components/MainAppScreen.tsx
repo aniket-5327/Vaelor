@@ -207,13 +207,7 @@ export function MainAppScreen({
               transition={{ duration: 0.3 }}
               className="w-full h-full absolute inset-0"
             >
-              <NutritionScreen
-                foodLogs={foodLogs}
-                onAddFoodLog={onAddFoodLog}
-                onDeleteFoodLog={onDeleteFoodLog}
-                biomechanics={biomechanics}
-                onScroll={handleScroll}
-              />
+              <NutritionScreen onScroll={handleScroll} />
             </motion.div>
           )}
 
@@ -226,7 +220,7 @@ export function MainAppScreen({
               transition={{ duration: 0.3 }}
               className="w-full h-full absolute inset-0"
             >
-              <ProgressScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddSleepLog={onAddSleepLog} onAddWeightLog={onAddWeightLog} onDeleteWeightLog={onDeleteWeightLog} onDeleteSleepLog={onDeleteSleepLog} onScroll={handleScroll} biomechanics={biomechanics} />
+              <ProgressScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={onAddFoodLog} onAddSleepLog={onAddSleepLog} onAddWeightLog={onAddWeightLog} onDeleteWeightLog={onDeleteWeightLog} onDeleteSleepLog={onDeleteSleepLog} onDeleteFoodLog={onDeleteFoodLog} onScroll={handleScroll} biomechanics={biomechanics} />
             </motion.div>
           )}
           
