@@ -1070,7 +1070,15 @@ export function ProgressScreen({
   const [showTemplateBuilder, setShowTemplateBuilder] = useState(false);
   const [chipMenuTemplate, setChipMenuTemplate] = useState<MealTemplate | null>(null);
   const [templateToastVisible, setTemplateToastVisible] = useState(false);
+  const [loggingTemplate, setLoggingTemplate] = useState(false);
   const templateToastTimerRef = useReactRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Cleanup toast timer on unmount to prevent setState after unmount
+  useEffect(() => {
+    return () => {
+      if (templateToastTimerRef.current) clearTimeout(templateToastTimerRef.current);
+    };
+  }, []);
 
   // Ref flag: set to true before loading a recent food to suppress the
   // auto-reset effects that would otherwise overwrite qty/unit.
@@ -1136,7 +1144,9 @@ export function ProgressScreen({
   };
 
   const handleLogTemplate = (template: MealTemplate) => {
-    if (niSuccessVisible) return;
+    // Double-submit guard: first tap wins, second tap is a no-op
+    if (loggingTemplate || niSuccessVisible) return;
+    setLoggingTemplate(true);
     const sharedTs = Date.now();
     template.items.forEach((item, idx) => {
       const ni = calcNI(item.food, item.qty, item.unit);
@@ -1153,9 +1163,8 @@ export function ProgressScreen({
       saveRecentFood(item.food, item.qty, item.unit);
     });
     setRecentFoods(loadRecentFoods());
-    setTemplatePreviewVisible(false);
-    setActiveTemplate(null);
-    setShowModal(false);
+    setLoggingTemplate(false);
+    closeModal();
     showTemplateToast();
   };
 
@@ -1164,6 +1173,19 @@ export function ProgressScreen({
     setNiQty(100);
     setNiUnit("g");
     setNiSearchActive(false);
+  };
+
+  /**
+   * Centralized modal close — clears all transient template and NI state so
+   * the food modal always reopens in a clean base state regardless of which
+   * close path the user took (backdrop click, × button, "Done", log template).
+   */
+  const closeModal = () => {
+    setShowModal(false);
+    resetNiState();
+    setTemplatePreviewVisible(false);
+    setActiveTemplate(null);
+    setChipMenuTemplate(null);
   };
 
   // Populate form from a recent food entry without triggering the auto-reset effects
@@ -1403,7 +1425,7 @@ export function ProgressScreen({
     setProtein("");
     setCarbs("");
     setFats("");
-    setShowModal(false);
+    closeModal();
   };
 
   const handleSaveSleep = () => {
@@ -2467,7 +2489,7 @@ export function ProgressScreen({
               transition={{ duration: 0.22, ease: "easeOut" }}
               style={{ willChange: "opacity, backdrop-filter" }}
               className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-              onClick={() => setShowModal(false)}
+              onClick={closeModal}
             />
             <motion.div 
               initial={{ opacity: 0, y: 15 }} 
@@ -2482,7 +2504,7 @@ export function ProgressScreen({
               {/* Modal Header */}
               <div className="flex justify-between items-center px-6 pt-6 pb-4 border-b border-white/5 shrink-0">
                 <span className="text-sm font-light text-white tracking-wide">Log Food</span>
-                <button onClick={() => { setShowModal(false); resetNiState(); }} className="text-zinc-500 hover:text-white transition-colors">
+                <button onClick={closeModal} className="text-zinc-500 hover:text-white transition-colors">
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -2858,7 +2880,8 @@ export function ProgressScreen({
                     <div className="px-6 pb-6 pt-3 shrink-0">
                       <button
                         onClick={() => handleLogTemplate(activeTemplate)}
-                        className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-600/90 to-orange-600/90 hover:from-amber-500/90 hover:to-orange-500/90 text-white text-xs font-sans uppercase tracking-widest font-semibold transition-all border border-amber-500/30 shadow-[0_0_20px_rgba(245,158,11,0.15)]"
+                        disabled={loggingTemplate}
+                        className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-600/90 to-orange-600/90 hover:from-amber-500/90 hover:to-orange-500/90 text-white text-xs font-sans uppercase tracking-widest font-semibold transition-all border border-amber-500/30 shadow-[0_0_20px_rgba(245,158,11,0.15)] disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         Log Meal · {activeTemplate.items.length} {activeTemplate.items.length === 1 ? "item" : "items"}
                       </button>
@@ -2890,7 +2913,7 @@ export function ProgressScreen({
                           Add Another
                         </button>
                         <button
-                          onClick={() => { setNiSuccessVisible(false); resetNiState(); setShowModal(false); }}
+                          onClick={() => { setNiSuccessVisible(false); closeModal(); }}
                           className="w-full py-3 rounded-xl bg-emerald-600/80 hover:bg-emerald-500/80 text-white text-xs font-sans uppercase tracking-widest font-semibold transition-all border border-emerald-500/50"
                         >
                           Done
@@ -3411,8 +3434,8 @@ export function ProgressScreen({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
             transition={{ duration: 0.22, ease: "easeOut" }}
-            style={{ willChange: "transform, opacity" }}
-            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-2 bg-[#1a1a1a] border border-white/10 rounded-full px-5 py-3 shadow-2xl"
+            style={{ willChange: "transform, opacity", bottom: "calc(6rem + env(safe-area-inset-bottom))" }}
+            className="fixed left-1/2 -translate-x-1/2 z-[70] flex items-center gap-2 bg-[#1a1a1a] border border-white/10 rounded-full px-5 py-3 shadow-2xl"
           >
             <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span className="text-xs font-sans text-white tracking-wide">Meal Logged</span>

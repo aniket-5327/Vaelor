@@ -12,7 +12,7 @@ import { motion } from "motion/react";
 import { X, Plus, Trash2 } from "lucide-react";
 import { NIFood } from "../types";
 import { MealTemplate, TemplateItem, createTemplateId, SCHEMA_VERSION } from "../utils/templates";
-import { NISearchBox, calcNI, resolveGrams } from "./ProgressScreen";
+import { NISearchBox, calcNI } from "./ProgressScreen";
 import { formatScore } from "../utils/formatters";
 
 interface TemplateBuilderOverlayProps {
@@ -32,22 +32,17 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
   const [builderUnit, setBuilderUnit] = useState<"g" | "kg" | "serving" | "piece">("g");
   const [builderSearchActive, setBuilderSearchActive] = useState(false);
   const builderSearchRef = useReactRef<HTMLDivElement>(null);
-  const loadingFromRecentRef = useReactRef(false);
 
-  // Reset unit/qty when selected food changes
+  // Reset unit and qty when a new food is selected from search
   React.useEffect(() => {
-    if (builderSelected && !loadingFromRecentRef.current) {
+    if (builderSelected) {
       setBuilderUnit("g");
       setBuilderQty(100);
     }
-    if (loadingFromRecentRef.current) {
-      loadingFromRecentRef.current = false;
-    }
   }, [builderSelected]);
 
-  // Reset qty when unit changes
+  // Reset qty to a sensible default when unit changes
   React.useEffect(() => {
-    if (loadingFromRecentRef.current) return;
     if (builderUnit === "g") setBuilderQty(100);
     else if (builderUnit === "piece" || builderUnit === "serving") setBuilderQty(1);
   }, [builderUnit]);
@@ -117,7 +112,10 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
       className="fixed inset-0 z-[60] bg-[#050505] flex flex-col overflow-hidden"
     >
       {/* ── Header ── */}
-      <div className="flex items-center justify-between px-6 pt-12 pb-4 border-b border-white/5 shrink-0">
+      <div
+        className="flex items-center justify-between px-6 pb-4 border-b border-white/5 shrink-0"
+        style={{ paddingTop: "max(3rem, env(safe-area-inset-top))" }}
+      >
         <span className="text-sm font-light text-white tracking-wide">New Template</span>
         <div className="flex items-center gap-4">
           <button
