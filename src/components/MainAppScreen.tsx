@@ -5,6 +5,7 @@ import { MainAppLayout } from "./MainAppLayout";
 import ResultsDashboard from "./ResultsDashboard";
 import { NutritionScreen, FoodFlow } from "./NutritionScreen";
 import { ProgressScreen } from "./ProgressScreen";
+import { WeeklyReportScreen } from "./WeeklyReportScreen";
 import { RecoveryScreen } from "./RecoveryScreen";
 import { TopNavigation } from "./TopNavigation";
 import { ProfileDrawer } from "./Profile/ProfileDrawer";
@@ -58,19 +59,19 @@ export function MainAppScreen({
   const cleanPath = pathWithoutPreview.startsWith('/') ? pathWithoutPreview.substring(1) : pathWithoutPreview;
 
   // Determine active tab while preserving state when drawer is opened
-  const [lastValidTab, setLastValidTab] = useState<'dashboard' | 'nutrition' | 'progress' | 'recovery'>(() => {
+  const [lastValidTab, setLastValidTab] = useState<'dashboard' | 'nutrition' | 'progress' | 'recovery' | 'weekly-report'>(() => {
     const parts = cleanPath.split('/');
     const firstPart = parts[0];
-    return ['dashboard', 'nutrition', 'progress', 'recovery'].includes(firstPart)
-      ? (firstPart as 'dashboard' | 'nutrition' | 'progress' | 'recovery')
+    return ['dashboard', 'nutrition', 'progress', 'recovery', 'weekly-report'].includes(firstPart)
+      ? (firstPart as 'dashboard' | 'nutrition' | 'progress' | 'recovery' | 'weekly-report')
       : 'dashboard';
   });
 
   useEffect(() => {
     const parts = cleanPath.split('/');
     const firstPart = parts[0];
-    if (['dashboard', 'nutrition', 'progress', 'recovery'].includes(firstPart)) {
-      setLastValidTab(firstPart as 'dashboard' | 'nutrition' | 'progress' | 'recovery');
+    if (['dashboard', 'nutrition', 'progress', 'recovery', 'weekly-report'].includes(firstPart)) {
+      setLastValidTab(firstPart as 'dashboard' | 'nutrition' | 'progress' | 'recovery' | 'weekly-report');
     }
   }, [cleanPath]);
 
@@ -186,6 +187,12 @@ export function MainAppScreen({
     navigate(`${basePath}nutrition`);
   };
 
+  const handleOpenWeeklyReport = () => {
+    setLastValidTab('weekly-report');
+    const basePath = isPreview ? "/preview-" : "/";
+    navigate(`${basePath}weekly-report`);
+  };
+
   return (
     <MainAppLayout showDock={showDock}>
       <TopNavigation onOpenProfile={handleOpenProfile} />
@@ -223,7 +230,7 @@ export function MainAppScreen({
               transition={{ duration: 0.15 }}
               className="w-full h-full absolute inset-0"
             >
-              <NutritionScreen onScroll={handleScroll} onOpenFlow={handleOpenFlow} />
+              <NutritionScreen onScroll={handleScroll} onOpenFlow={handleOpenFlow} onOpenWeeklyReport={handleOpenWeeklyReport} />
             </motion.div>
           )}
 
@@ -256,6 +263,26 @@ export function MainAppScreen({
             </motion.div>
           )}
           
+          {activeTab === 'weekly-report' && (
+            <motion.div
+              key="weekly-report"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="w-full h-full absolute inset-0"
+            >
+              <WeeklyReportScreen
+                answers={answers}
+                foodLogs={foodLogs}
+                sleepLogs={sleepLogs}
+                weightLogs={weightLogs}
+                biomechanics={biomechanics}
+                onScroll={handleScroll}
+              />
+            </motion.div>
+          )}
+
           {activeTab === 'recovery' && (
             <motion.div
               key="recovery"

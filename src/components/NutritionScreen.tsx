@@ -16,6 +16,7 @@ export type FoodFlow = "modal" | "barcode" | "templates" | "manual";
 interface NutritionScreenProps {
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   onOpenFlow?: (flow: FoodFlow) => void;
+  onOpenWeeklyReport?: () => void;
 }
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -74,7 +75,7 @@ const ROADMAP: {
   },
 ];
 
-export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) {
+export function NutritionScreen({ onScroll, onOpenFlow, onOpenWeeklyReport }: NutritionScreenProps) {
   return (
     <div
       className="w-full h-full overflow-y-auto bg-[#050505] font-sans"
@@ -188,7 +189,8 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, ease: EASE, delay: 0.56 + i * 0.07 }}
-              className="flex items-center gap-3 w-full bg-white/[0.02] border border-white/[0.06] rounded-xl px-4 py-3"
+              className={`flex items-center gap-3 w-full bg-white/[0.02] border border-white/[0.06] rounded-xl px-4 py-3 ${item.title === "Weekly Intelligence Report" && onOpenWeeklyReport ? "cursor-pointer hover:bg-white/[0.04] hover:border-white/[0.10] active:scale-[0.985] transition-all duration-150" : ""}`}
+              onClick={item.title === "Weekly Intelligence Report" && onOpenWeeklyReport ? onOpenWeeklyReport : undefined}
             >
               {/* Icon badge — smaller than action cards */}
               <div className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.07] flex items-center justify-center shrink-0">
@@ -208,9 +210,9 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
                 </span>
               </div>
 
-              {/* Coming Soon badge */}
-              <span className="shrink-0 text-[9px] font-mono uppercase tracking-widest text-zinc-600 bg-white/[0.04] border border-white/[0.06] rounded-full px-2 py-1 leading-none">
-                Soon
+              {/* Coming Soon / Open badge */}
+              <span className={`shrink-0 text-[9px] font-mono uppercase tracking-widest rounded-full px-2 py-1 leading-none border ${item.title === "Weekly Intelligence Report" && onOpenWeeklyReport ? "text-amber-400 bg-amber-500/[0.08] border-amber-500/20" : "text-zinc-600 bg-white/[0.04] border-white/[0.06]"}`}>
+                {item.title === "Weekly Intelligence Report" && onOpenWeeklyReport ? "Open" : "Soon"}
               </span>
             </motion.div>
           ))}
