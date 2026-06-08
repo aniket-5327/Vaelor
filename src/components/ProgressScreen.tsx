@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef as useReactRef } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Check, Activity, Flame, Apple, X, ChevronDown, Moon, Scale, Trash2, Search, Zap, Scan } from "lucide-react";
+import { Plus, Check, Activity, Flame, Apple, X, ChevronDown, Moon, Scale, Trash2, Search, Zap, ChevronRight } from "lucide-react";
 import { Html5Qrcode } from "html5-qrcode";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood } from "../types";
 import { calcNI } from "../utils/niHelpers";
@@ -389,6 +390,11 @@ export function ProgressScreen({
     setNiQty(entry.lastQty);
   };
   
+  // ── Navigation (for "Food Logging →" button) ──────────────────────────────
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const isPreview = pathname.startsWith('/preview-');
+
   const [sleepHours, setSleepHours] = useState<number | "">(8);
   const [sleepMinutes, setSleepMinutes] = useState<number | "">(0);
   const [sleepQuality, setSleepQuality] = useState<'Poor' | 'Fair' | 'Good' | 'Optimal'>('Good');
@@ -1243,22 +1249,13 @@ export function ProgressScreen({
                     )}
                   </div>
                   {todayLogs.length < 20 && (
-                    <div className="grid grid-cols-2 gap-3 w-full">
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); setIsScanning(true); }}
-                        className="w-full bg-white text-black text-[11px] uppercase font-sans tracking-[0.1em] font-bold flex items-center justify-center gap-2 py-3 rounded-xl transition-all hover:bg-zinc-200 border border-zinc-200"
-                      >
-                        <Scan className="w-3.5 h-3.5 text-black" />
-                        Scan Barcode
-                      </button>
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); setShowModal(true); }}
-                        className="w-full bg-white text-black text-[11px] uppercase font-sans tracking-[0.1em] font-bold flex items-center justify-center gap-2 py-3 rounded-xl transition-all hover:bg-zinc-200 border border-zinc-200"
-                      >
-                        <Plus className="w-3.5 h-3.5 text-black" />
-                        Add Item
-                      </button>
-                    </div>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); navigate(isPreview ? '/preview-nutrition' : '/nutrition'); }}
+                      className="w-full bg-white text-black text-[11px] uppercase font-sans tracking-[0.1em] font-bold flex items-center justify-center gap-2 py-3 rounded-xl transition-all hover:bg-zinc-200 border border-zinc-200"
+                    >
+                      Food Logging
+                      <ChevronRight className="w-3.5 h-3.5 text-black" />
+                    </button>
                   )}
                   
                   <div className="flex flex-col gap-2">
@@ -1664,7 +1661,9 @@ export function ProgressScreen({
     adherence,
     onDeleteWeightLog,
     onDeleteSleepLog,
-    onDeleteFoodLog
+    onDeleteFoodLog,
+    navigate,
+    isPreview
   ]);
 
   return (
