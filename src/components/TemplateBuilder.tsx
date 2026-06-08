@@ -12,7 +12,8 @@ import { motion } from "motion/react";
 import { X, Plus, Trash2 } from "lucide-react";
 import { NIFood } from "../types";
 import { MealTemplate, TemplateItem, createTemplateId, SCHEMA_VERSION } from "../utils/templates";
-import { NISearchBox, calcNI } from "./ProgressScreen";
+import { NISearchBox } from "./NISearchBox";
+import { calcNI } from "../utils/niHelpers";
 import { formatScore } from "../utils/formatters";
 
 interface TemplateBuilderOverlayProps {

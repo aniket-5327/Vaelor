@@ -1,0 +1,236 @@
+/**
+ * NISearchBox — Nutritional Intelligence food search component.
+ * Extracted from ProgressScreen for shared use.
+ */
+
+import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "motion/react";
+import { Search, X } from "lucide-react";
+import { NIFood } from "../types";
+import { NI_DATABASE } from "../utils/niDatabase";
+
+export const NISearchBox = React.memo(({
+  onSelect,
+  niSelected,
+  onSearchActiveChange,
+  niSearchRef
+}: {
+  onSelect: (food: NIFood | null) => void;
+  niSelected: NIFood | null;
+  onSearchActiveChange: (active: boolean) => void;
+  niSearchRef: React.RefObject<HTMLDivElement>;
+}) => {
+  const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+
+  // Sync query with external selection
+  useEffect(() => {
+    if (!niSelected) {
+      setQuery("");
+    } else {
+      setQuery(niSelected.name);
+    }
+  }, [niSelected]);
+
+  // Click outside handling for dropdown
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent | TouchEvent) {
+      if (niSearchRef.current && !niSearchRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("touchstart", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
+  }, [niSearchRef]);
+
+  // Notify parent of active search state to hide/show manual entry
+  const active = focused || dropdownOpen || !!(query && !niSelected);
+  useEffect(() => {
+    onSearchActiveChange(active);
+  }, [active, onSearchActiveChange]);
+
+  const results = React.useMemo(() => {
+    if (!query.trim() || query.length < 2) return [];
+    const q = query.toLowerCase().trim();
+    const qSingular = q.endsWith("s") && q.length > 3 ? q.slice(0, -1) : q;
+
+    // Standard regex escape helper
+    const escapeRegExp = (str: string): string => {
+      return str.replace(/[.*+?^${}()|[\\\]]/g, '\\$&');
+    };
+
+    // Safe regex test wrapper to prevent any unhandled SyntaxError crash
+    const safeTestRegex = (pattern: string, text: string): boolean => {
+      try {
+        return new RegExp(pattern).test(text);
+      } catch (e) {
+        return false;
+      }
+    };
+
+    const queryTokens = q.split(/\s+/).filter(Boolean);
+
+    const matched = NI_DATABASE.filter(f => {
+      const nameLower = f.name.toLowerCase();
+      if ((q === "egg" || q === "eggs" || qSingular === "egg") && nameLower.includes("veggie")) {
+        return false;
+      }
+      // 1. Check direct phrase match
+      if (nameLower.includes(q) || nameLower.includes(qSingular)) {
+        return true;
+      }
+      // 2. Check tokenized match (all search tokens must be present in the food name)
+      if (queryTokens.length > 1) {
+        return queryTokens.every(token => {
+          const tokenSingular = token.endsWith("s") && token.length > 3 ? token.slice(0, -1) : token;
+          return nameLower.includes(token) || nameLower.includes(tokenSingular);
+        });
+      }
+      return false;
+    });
+
+    const scored = matched.map(f => {
+      const nameLower = f.name.toLowerCase();
+      const cleanName = nameLower.replace(/\s*\(.*?\)/g, "").trim();
+      const cleanNameSingular = cleanName.endsWith("s") && cleanName.length > 3 ? cleanName.slice(0, -1) : cleanName;
+
+      let score = 0;
+      const escapedQ = escapeRegExp(q);
+      const escapedQSingular = escapeRegExp(qSingular);
+
+      if (cleanName === q || cleanName === qSingular || cleanNameSingular === q || cleanNameSingular === qSingular) {
+        score += 100; // Exact Match
+      } else if (cleanName.startsWith(q) || cleanName.startsWith(qSingular)) {
+        score += 50;  // Word Match (Starts With)
+      } else if (
+        safeTestRegex(`\\b${escapedQ}\\b`, nameLower) ||
+        safeTestRegex(`\\b${escapedQSingular}\\b`, nameLower)
+      ) {
+        score += 30;  // Full Phrase Word Boundary Match
+      } else if (
+        safeTestRegex(`\\b${escapedQ}`, nameLower) ||
+        safeTestRegex(`\\b${escapedQSingular}`, nameLower)
+      ) {
+        score += 20;  // Full Phrase Prefix Match
+      } else if (
+        queryTokens.length > 1 &&
+        queryTokens.every(token => {
+          const tokenEsc = escapeRegExp(token);
+          const tokenSing = token.endsWith("s") && token.length > 3 ? token.slice(0, -1) : token;
+          const tokenSingEsc = escapeRegExp(tokenSing);
+          return safeTestRegex(`\\b${tokenEsc}`, nameLower) || safeTestRegex(`\\b${tokenSingEsc}`, nameLower);
+        })
+      ) {
+        score += 15;  // Token Word/Prefix Match
+      } else {
+        score += 10;  // Partial Match
+      }
+
+      if ((q === "egg" || q === "eggs" || qSingular === "egg") && (nameLower.includes("eggplant") || nameLower.includes("veggie"))) {
+        score -= 40;
+      }
+
+      if (["Protein", "Carbs", "Dairy"].includes(f.category)) {
+        score += 5;
+      }
+
+      score -= nameLower.length * 0.01;
+
+      return { food: f, score };
+    });
+
+    scored.sort((a, b) => {
+      if (b.score !== a.score) {
+        return b.score - a.score;
+      }
+      return a.food.name.localeCompare(b.food.name);
+    });
+
+    return scored.map(s => s.food).slice(0, 8);
+  }, [query]);
+
+  return (
+    <div className="relative" ref={niSearchRef}>
+      <div className="relative flex items-center">
+        <Search className="absolute left-3 w-3.5 h-3.5 text-zinc-500 pointer-events-none" />
+        <input
+          type="text"
+          value={query}
+          placeholder="Search food (e.g. Chicken Breast)"
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (niSelected) onSelect(null);
+            setDropdownOpen(true);
+          }}
+          onFocus={() => {
+            setDropdownOpen(true);
+            setFocused(true);
+          }}
+          onBlur={() => {
+            setFocused(false);
+            setTimeout(() => {
+              if (niSearchRef.current && !niSearchRef.current.contains(document.activeElement)) {
+                setDropdownOpen(false);
+              }
+            }, 150);
+          }}
+          className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-3 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans placeholder:text-zinc-600"
+        />
+        {query && (
+          <button
+            onClick={() => {
+              setQuery("");
+              onSelect(null);
+              setDropdownOpen(false);
+            }}
+            className="absolute right-3 text-zinc-500 hover:text-white transition-colors"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+
+      <AnimatePresence>
+        {dropdownOpen && results.length > 0 && !niSelected && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            style={{ willChange: "transform, opacity" }}
+            className="absolute left-0 right-0 top-full mt-1.5 z-[100] bg-white border border-zinc-200 rounded-xl overflow-y-auto max-h-[280px] shadow-2xl"
+          >
+            {results.map((food, i) => (
+              <button
+                key={i}
+                onClick={() => {
+                  onSelect(food);
+                  setQuery(food.name);
+                  setDropdownOpen(false);
+                }}
+                className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-zinc-100 active:bg-zinc-200 transition-colors text-left border-b border-zinc-100 last:border-b-0"
+              >
+                <div className="flex flex-col">
+                  <span className="text-xs text-black font-medium">{food.name}</span>
+                  <span className="text-[10px] text-zinc-600 font-mono">
+                    {food.cal} kcal · {food.pro}g P · {food.carb}g C · {food.fat}g F per 100g
+                  </span>
+                </div>
+                <span className="text-[9px] uppercase tracking-wider text-amber-700 bg-amber-100 rounded-full px-2 py-0.5 ml-2 shrink-0">
+                  {food.category}
+                </span>
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+});
+
+NISearchBox.displayName = "NISearchBox";

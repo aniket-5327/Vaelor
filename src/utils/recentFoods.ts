@@ -1,0 +1,44 @@
+/**
+ * Recent Foods localStorage utilities.
+ * Tracks the last 10 foods logged by the user.
+ */
+
+import { NIFood } from "../types";
+
+export const RECENT_FOODS_KEY = "vaelor_recent_foods";
+const RECENT_FOODS_MAX = 10;
+
+export interface RecentFoodEntry {
+  food: NIFood;
+  lastQty: number;
+  lastUnit: "g" | "kg" | "serving" | "piece";
+}
+
+export function loadRecentFoods(): RecentFoodEntry[] {
+  try {
+    const raw = localStorage.getItem(RECENT_FOODS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((e: any) =>
+      e && e.food &&
+      typeof e.food.name === "string" &&
+      typeof e.food.cal === "number" &&
+      typeof e.food.pro === "number" &&
+      typeof e.lastQty === "number" &&
+      typeof e.lastUnit === "string"
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveRecentFood(food: NIFood, qty: number, unit: "g" | "kg" | "serving" | "piece") {
+  try {
+    const existing = loadRecentFoods().filter(e => e.food.name !== food.name);
+    const updated: RecentFoodEntry[] = [{ food, lastQty: qty, lastUnit: unit }, ...existing].slice(0, RECENT_FOODS_MAX);
+    localStorage.setItem(RECENT_FOODS_KEY, JSON.stringify(updated));
+  } catch {
+    // Non-fatal
+  }
+}
