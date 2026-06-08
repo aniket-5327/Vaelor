@@ -146,21 +146,27 @@ interface ProgressScreenProps {
   onDeleteFoodLog: (id: string) => void;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   biomechanics: any;
+  /** Flow requested from NutritionScreen — opens the matching modal on mount. */
+  initialFlow?: "modal" | "barcode" | "templates" | null;
+  /** Called immediately after consuming initialFlow so the parent can clear it. */
+  onFlowConsumed?: () => void;
 }
 
-export function ProgressScreen({ 
-  answers, 
-  foodLogs, 
-  sleepLogs, 
-  weightLogs, 
-  onAddFoodLog, 
-  onAddSleepLog, 
-  onAddWeightLog, 
-  onDeleteWeightLog, 
-  onDeleteSleepLog, 
+export function ProgressScreen({
+  answers,
+  foodLogs,
+  sleepLogs,
+  weightLogs,
+  onAddFoodLog,
+  onAddSleepLog,
+  onAddWeightLog,
+  onDeleteWeightLog,
+  onDeleteSleepLog,
   onDeleteFoodLog,
   onScroll,
-  biomechanics
+  biomechanics,
+  initialFlow,
+  onFlowConsumed,
 }: ProgressScreenProps) {
   const [showModal, setShowModal] = useState(false);
   const [showSleepModal, setShowSleepModal] = useState(false);
@@ -209,6 +215,17 @@ export function ProgressScreen({
       if (templateToastTimerRef.current) clearTimeout(templateToastTimerRef.current);
     };
   }, []);
+
+  // ── NutritionScreen deep-link: open the requested flow on mount ───────────
+  useEffect(() => {
+    if (!initialFlow) return;
+    onFlowConsumed?.();
+    if (initialFlow === "modal") setShowModal(true);
+    else if (initialFlow === "barcode") setIsScanning(true);
+    else if (initialFlow === "templates") setShowTemplateBuilder(true);
+  // initialFlow is intentionally the only dep — we act once on mount delivery
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFlow]);
 
   // Ref flag: set to true before loading a recent food to suppress the
   // auto-reset effects that would otherwise overwrite qty/unit.

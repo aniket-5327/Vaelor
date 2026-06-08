@@ -1,83 +1,101 @@
 /**
  * NutritionScreen — Nutrition Tab
  *
- * Foundation placeholder for the food logging ecosystem.
- * Full migration (food modal, templates, NI, recent foods) happens in a later phase.
+ * Navigation hub only. Owns zero food state.
+ * Each card triggers the matching flow inside ProgressScreen via the
+ * onOpenFlow callback → MainAppScreen sets pendingFlow → navigates to
+ * /progress → ProgressScreen opens the requested modal on mount.
  */
 
 import React from "react";
-import { Utensils, ScanBarcode, Sparkles, LayoutTemplate } from "lucide-react";
+import { Zap, LayoutTemplate, ScanBarcode, PenLine, ChevronRight } from "lucide-react";
+
+export type FoodFlow = "modal" | "barcode" | "templates";
 
 interface NutritionScreenProps {
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
+  onOpenFlow?: (flow: FoodFlow) => void;
 }
 
-export function NutritionScreen({ onScroll }: NutritionScreenProps) {
+const ACTIONS: {
+  flow: FoodFlow;
+  Icon: React.ElementType;
+  title: string;
+  subtitle: string;
+}[] = [
+  {
+    flow: "modal",
+    Icon: Zap,
+    title: "Food Logging",
+    subtitle: "Search 700+ foods with Nutritional Intelligence",
+  },
+  {
+    flow: "templates",
+    Icon: LayoutTemplate,
+    title: "Meal Templates",
+    subtitle: "Save and log meals in one tap",
+  },
+  {
+    flow: "barcode",
+    Icon: ScanBarcode,
+    title: "Barcode Scanner",
+    subtitle: "Scan packaged foods instantly",
+  },
+  {
+    flow: "modal",
+    Icon: PenLine,
+    title: "Manual Logging",
+    subtitle: "Enter calories and macros manually",
+  },
+];
+
+export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) {
   return (
     <div
-      className="w-full h-full overflow-y-auto bg-[#050505] font-sans"
+      className="w-full h-full overflow-y-auto bg-white font-sans"
       onScroll={onScroll}
       style={{ paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" }}
     >
-      {/* ── Header ─────────────────────────────────────────────────────────── */}
+      {/* ── Header ── */}
       <div
-        className="px-6 pt-6 pb-4"
-        style={{ paddingTop: "max(1.5rem, env(safe-area-inset-top))" }}
+        className="px-6 pb-6"
+        style={{ paddingTop: "max(2rem, env(safe-area-inset-top))" }}
       >
-        <h1 className="text-2xl font-light text-white tracking-tight">
+        <h1 className="text-3xl font-semibold text-black tracking-tight">
           Nutrition
         </h1>
-        <p className="text-[11px] text-zinc-500 tracking-wide mt-1 leading-relaxed">
-          Home of food logging, templates, barcode scanning, and nutritional intelligence.
+        <p className="text-sm text-zinc-500 mt-1 leading-relaxed">
+          Log food, scan barcodes, or use templates.
         </p>
       </div>
 
-      {/* ── Main content ───────────────────────────────────────────────────── */}
-      <div className="px-6 pt-2 flex flex-col gap-4">
-
-        {/* Coming Soon card */}
-        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.04] px-5 py-6 flex flex-col items-center gap-3 text-center">
-          <div className="w-10 h-10 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
-            <Utensils className="w-5 h-5 text-amber-400" />
-          </div>
-          <div>
-            <p className="text-sm font-light text-white tracking-wide">
-              Nutrition Hub Coming Soon
-            </p>
-            <p className="text-[11px] text-zinc-500 mt-1 leading-relaxed">
-              Food logging is being migrated here.
-            </p>
-          </div>
-        </div>
-
-        {/* Feature preview pills */}
-        <div className="flex flex-col gap-2">
-          <p className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-600 mb-1">
-            What's coming
-          </p>
-
-          {[
-            { icon: <Utensils className="w-4 h-4" />, label: "Food Logging", desc: "Log meals with Nutritional Intelligence search" },
-            { icon: <LayoutTemplate className="w-4 h-4" />, label: "Meal Templates", desc: "Save and log your regular meals in one tap" },
-            { icon: <ScanBarcode className="w-4 h-4" />, label: "Barcode Scanner", desc: "Scan packaged food for instant macro data" },
-            { icon: <Sparkles className="w-4 h-4" />, label: "Nutritional Intelligence", desc: "700+ foods with precise macro breakdowns" },
-          ].map((feature) => (
-            <div
-              key={feature.label}
-              className="flex items-start gap-3.5 px-4 py-3.5 rounded-xl bg-white/[0.025] border border-white/[0.06]"
-            >
-              <div className="mt-0.5 text-zinc-500 shrink-0">{feature.icon}</div>
-              <div className="flex flex-col gap-0.5 min-w-0">
-                <span className="text-xs font-light text-zinc-300 tracking-wide">
-                  {feature.label}
-                </span>
-                <span className="text-[10px] text-zinc-600 leading-relaxed">
-                  {feature.desc}
-                </span>
-              </div>
+      {/* ── Action Cards ── */}
+      <div className="px-6 flex flex-col gap-3">
+        {ACTIONS.map((action) => (
+          <button
+            key={action.title}
+            onClick={() => onOpenFlow?.(action.flow)}
+            className="flex items-center gap-4 w-full bg-white border border-zinc-200 rounded-2xl px-5 py-5 text-left shadow-sm active:scale-[0.98] transition-transform duration-100"
+          >
+            {/* Icon badge */}
+            <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center shrink-0">
+              <action.Icon className="w-5 h-5 text-amber-500" />
             </div>
-          ))}
-        </div>
+
+            {/* Text */}
+            <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+              <span className="text-[15px] font-semibold text-black leading-tight">
+                {action.title}
+              </span>
+              <span className="text-[13px] text-zinc-500 leading-snug">
+                {action.subtitle}
+              </span>
+            </div>
+
+            {/* Arrow */}
+            <ChevronRight className="w-5 h-5 text-zinc-300 shrink-0" />
+          </button>
+        ))}
       </div>
     </div>
   );

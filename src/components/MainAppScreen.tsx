@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { MainAppLayout } from "./MainAppLayout";
 import ResultsDashboard from "./ResultsDashboard";
-import { NutritionScreen } from "./NutritionScreen";
+import { NutritionScreen, FoodFlow } from "./NutritionScreen";
 import { ProgressScreen } from "./ProgressScreen";
 import { RecoveryScreen } from "./RecoveryScreen";
 import { TopNavigation } from "./TopNavigation";
@@ -170,6 +170,15 @@ export function MainAppScreen({
     );
   }, [answers]);
 
+  // ── NutritionScreen → ProgressScreen flow bridge ─────────────────────────
+  const [pendingFlow, setPendingFlow] = useState<FoodFlow | null>(null);
+
+  const handleOpenFlow = (flow: FoodFlow) => {
+    setPendingFlow(flow);
+    const basePath = isPreview ? "/preview-" : "/";
+    navigate(`${basePath}progress`);
+  };
+
   return (
     <MainAppLayout showDock={showDock}>
       <TopNavigation onOpenProfile={handleOpenProfile} />
@@ -207,7 +216,7 @@ export function MainAppScreen({
               transition={{ duration: 0.3 }}
               className="w-full h-full absolute inset-0"
             >
-              <NutritionScreen onScroll={handleScroll} />
+              <NutritionScreen onScroll={handleScroll} onOpenFlow={handleOpenFlow} />
             </motion.div>
           )}
 
@@ -220,7 +229,22 @@ export function MainAppScreen({
               transition={{ duration: 0.3 }}
               className="w-full h-full absolute inset-0"
             >
-              <ProgressScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={onAddFoodLog} onAddSleepLog={onAddSleepLog} onAddWeightLog={onAddWeightLog} onDeleteWeightLog={onDeleteWeightLog} onDeleteSleepLog={onDeleteSleepLog} onDeleteFoodLog={onDeleteFoodLog} onScroll={handleScroll} biomechanics={biomechanics} />
+              <ProgressScreen
+                answers={answers}
+                foodLogs={foodLogs}
+                sleepLogs={sleepLogs}
+                weightLogs={weightLogs}
+                onAddFoodLog={onAddFoodLog}
+                onAddSleepLog={onAddSleepLog}
+                onAddWeightLog={onAddWeightLog}
+                onDeleteWeightLog={onDeleteWeightLog}
+                onDeleteSleepLog={onDeleteSleepLog}
+                onDeleteFoodLog={onDeleteFoodLog}
+                onScroll={handleScroll}
+                biomechanics={biomechanics}
+                initialFlow={pendingFlow}
+                onFlowConsumed={() => setPendingFlow(null)}
+              />
             </motion.div>
           )}
           
