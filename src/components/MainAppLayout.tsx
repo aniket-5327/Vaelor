@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Copy as DashboardIcon, BarChart2, PieChart, Moon } from "lucide-react";
+import { Copy as DashboardIcon, Utensils, BarChart2, Moon } from "lucide-react";
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -11,16 +11,17 @@ interface MainAppLayoutProps {
 export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  
+
   // Extract active tab from location name, fallback to dashboard
   const tabPath = location.pathname.replace('/preview-', '/').replace('/', '') || 'dashboard';
   // Standardize active tab
-  const activeTab = ['dashboard', 'progress', 'recovery'].includes(tabPath) ? tabPath : 'dashboard';
-  
+  const activeTab = ['dashboard', 'nutrition', 'progress', 'recovery'].includes(tabPath) ? tabPath : 'dashboard';
+
   const basePath = location.pathname.startsWith('/preview-') ? '/preview-' : '/';
 
   const tabs = [
     { id: 'dashboard', label: 'Dashboard', icon: <DashboardIcon className="w-[18px] h-[18px]" /> },
+    { id: 'nutrition', label: 'Nutrition', icon: <Utensils className="w-[18px] h-[18px]" /> },
     { id: 'progress', label: 'Progress', icon: <BarChart2 className="w-[18px] h-[18px]" /> },
     { id: 'recovery', label: 'Recovery', icon: <Moon className="w-[18px] h-[18px]" /> },
   ] as const;
@@ -54,7 +55,7 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
                   <button
                     key={tab.id}
                     onClick={() => handleTabChange(tab.id)}
-                    className={`relative w-[4.5rem] h-11 rounded-full flex flex-col items-center justify-center gap-[3px] transition-all duration-400 ${
+                    className={`relative w-[3.75rem] h-11 rounded-full flex flex-col items-center justify-center gap-[3px] transition-all duration-400 ${
                       isActive 
                         ? 'text-zinc-100' 
                         : 'text-zinc-500 hover:text-zinc-300'

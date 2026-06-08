@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { MainAppLayout } from "./MainAppLayout";
 import ResultsDashboard from "./ResultsDashboard";
+import { NutritionScreen } from "./NutritionScreen";
 import { ProgressScreen } from "./ProgressScreen";
 import { RecoveryScreen } from "./RecoveryScreen";
 import { TopNavigation } from "./TopNavigation";
@@ -57,19 +58,19 @@ export function MainAppScreen({
   const cleanPath = pathWithoutPreview.startsWith('/') ? pathWithoutPreview.substring(1) : pathWithoutPreview;
 
   // Determine active tab while preserving state when drawer is opened
-  const [lastValidTab, setLastValidTab] = useState<'dashboard' | 'progress' | 'recovery'>(() => {
+  const [lastValidTab, setLastValidTab] = useState<'dashboard' | 'nutrition' | 'progress' | 'recovery'>(() => {
     const parts = cleanPath.split('/');
     const firstPart = parts[0];
-    return ['dashboard', 'progress', 'recovery'].includes(firstPart) 
-      ? (firstPart as 'dashboard' | 'progress' | 'recovery') 
+    return ['dashboard', 'nutrition', 'progress', 'recovery'].includes(firstPart)
+      ? (firstPart as 'dashboard' | 'nutrition' | 'progress' | 'recovery')
       : 'dashboard';
   });
 
   useEffect(() => {
     const parts = cleanPath.split('/');
     const firstPart = parts[0];
-    if (['dashboard', 'progress', 'recovery'].includes(firstPart)) {
-      setLastValidTab(firstPart as 'dashboard' | 'progress' | 'recovery');
+    if (['dashboard', 'nutrition', 'progress', 'recovery'].includes(firstPart)) {
+      setLastValidTab(firstPart as 'dashboard' | 'nutrition' | 'progress' | 'recovery');
     }
   }, [cleanPath]);
 
@@ -197,6 +198,19 @@ export function MainAppScreen({
             </motion.div>
           )}
           
+          {activeTab === 'nutrition' && (
+            <motion.div
+              key="nutrition"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.3 }}
+              className="w-full h-full absolute inset-0"
+            >
+              <NutritionScreen onScroll={handleScroll} />
+            </motion.div>
+          )}
+
           {activeTab === 'progress' && (
             <motion.div
               key="progress"
