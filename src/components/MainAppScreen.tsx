@@ -190,6 +190,9 @@ export function MainAppScreen({
                 onScroll={handleScroll}
                 onUpdateAnswers={onUpdateAnswers}
                 biomechanics={biomechanics}
+                foodLogs={foodLogs}
+                sleepLogs={sleepLogs}
+                weightLogs={weightLogs}
               />
             </motion.div>
           )}

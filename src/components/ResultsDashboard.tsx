@@ -5,10 +5,11 @@ import {
   Dumbbell, Activity, Flame, Scale, Sparkles, AlertCircle,
   Sliders, Info, ChevronDown, CheckCircle, Clock, X, ArrowRight
 } from "lucide-react";
-import { OnboardingAnswers } from "../types";
+import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
 import { formatMacro, formatWeight, formatPercentage } from "../utils/formatters";
 import { TYPOGRAPHY } from "../styles/typography";
+import { getAdherenceDateStr } from "../utils/timeTracker";
 
 const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecimal?: boolean }) => {
   const motionValue = useMotionValue(0);
@@ -33,6 +34,9 @@ interface ResultsDashboardProps {
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   onUpdateAnswers: (updates: Partial<OnboardingAnswers>) => void;
   biomechanics: any;
+  foodLogs: FoodLog[];
+  sleepLogs: SleepLog[];
+  weightLogs: WeightLog[];
 }
 
 export default function ResultsDashboard({
@@ -40,7 +44,10 @@ export default function ResultsDashboard({
   onReset,
   onScroll,
   onUpdateAnswers,
-  biomechanics
+  biomechanics,
+  foodLogs,
+  sleepLogs,
+  weightLogs,
 }: ResultsDashboardProps) {
   const targetWeight = initialAnswers.targetWeight || initialAnswers.weight;
 
@@ -87,25 +94,202 @@ export default function ResultsDashboard({
 
   const colors = getStrategyColors(metrics.recommendedStrategy);
 
-  // Compute mock but physiologically logical readiness score.
-  // Advanced training age is usually slightly lower readiness due to accumulated fatigue. Higher age slightly offsets etc.
-  const computeReadiness = () => {
-    let score = 95;
-    if (initialAnswers.trainingExperience === "2–4 Years" || initialAnswers.trainingExperience === "4+ Years") score -= 7;
-    if (initialAnswers.trainingExperience === "1–2 Years") score -= 3;
-    if (initialAnswers.activityLevel === "Very Active" || initialAnswers.activityLevel === "Extra Active") score -= 10;
-    if (initialAnswers.age > 45) score -= 4;
-    return Math.max(score, 65);
-  };
-
-  const readinessScore = computeReadiness();
-
   const dynamicBriefing = React.useMemo(() => {
     const simulatedAnswers = { ...initialAnswers, weight: targetWeight };
     return generatePhysiqueReportFallback(simulatedAnswers, metrics);
   }, [initialAnswers, targetWeight, metrics]);
 
   const briefing = dynamicBriefing;
+
+  // ============================================================
+  // DASHBOARD SIGNAL ENGINE — single-primary-signal, priority cascade
+  // This is a signal layer only. No physiology calculations are
+  // duplicated here. Weight-trend thresholds are verbatim from
+  // RecoveryScreen's warning engine (lines 377–385).
+  // ============================================================
+  const dashboardSignal = React.useMemo(() => {
+    const now = Date.now();
+    const msPerDay = 24 * 60 * 60 * 1000;
+    const sevenDaysAgo = now - 7 * msPerDay;
+
+    // Rolling 7-day window
+    const recentFood = foodLogs.filter(f => f.timestamp > sevenDaysAgo);
+    const recentSleep = sleepLogs.filter(s => s.timestamp > sevenDaysAgo);
+    const recentWeight = weightLogs.filter(w => w.timestamp > sevenDaysAgo);
+
+    // Per-day nutrition aggregation
+    const calsByDay = new Map<string, number>();
+    const proByDay = new Map<string, number>();
+    recentFood.forEach(f => {
+      const d = getAdherenceDateStr(f.timestamp);
+      calsByDay.set(d, (calsByDay.get(d) || 0) + f.calories);
+      proByDay.set(d, (proByDay.get(d) || 0) + f.protein);
+    });
+
+    const sleepDays = new Set(recentSleep.map(s => getAdherenceDateStr(s.timestamp)));
+    const foodDays = new Set(calsByDay.keys());
+    const allLoggedDays = new Set([...sleepDays, ...foodDays]);
+    const fullyLoggedDays = Array.from(sleepDays).filter(d => foodDays.has(d)).length;
+
+    // Data confidence: proportion of days with BOTH sleep and nutrition logged
+    const dataConfidencePct = Math.min(100, Math.round((fullyLoggedDays / 7) * 100));
+
+    const targetCals: number = metrics.targetCalories;
+    const targetPro: number = metrics.macros.protein.grams;
+    const strategy: string = metrics.recommendedStrategy;
+
+    // Weekly weight delta — per-day averaging + 7-day rate normalization
+    // (arithmetic replication of RecoveryScreen lines 270–294; no physiology)
+    let weeklyWeightDelta: number | null = null;
+    if (recentWeight.length > 0) {
+      const weightByDay = new Map<string, { total: number; count: number; timestamp: number }>();
+      recentWeight.forEach(w => {
+        const d = getAdherenceDateStr(w.timestamp);
+        const existing = weightByDay.get(d);
+        if (existing) {
+          existing.total += w.weight;
+          existing.count += 1;
+          existing.timestamp = Math.max(existing.timestamp, w.timestamp);
+        } else {
+          weightByDay.set(d, { total: w.weight, count: 1, timestamp: w.timestamp });
+        }
+      });
+      const uniqueDayWeights = Array.from(weightByDay.values())
+        .map(e => ({ weight: e.total / e.count, timestamp: e.timestamp }));
+      if (uniqueDayWeights.length >= 2) {
+        const sorted = [...uniqueDayWeights].sort((a, b) => a.timestamp - b.timestamp);
+        const earliest = sorted[0];
+        const latest = sorted[sorted.length - 1];
+        const daysBetween = Math.max(1, (latest.timestamp - earliest.timestamp) / msPerDay);
+        weeklyWeightDelta = ((latest.weight - earliest.weight) / daysBetween) * 7;
+      } else if (uniqueDayWeights.length === 1 && initialAnswers.weight) {
+        weeklyWeightDelta = uniqueDayWeights[0].weight - initialAnswers.weight;
+      }
+    }
+
+    type ColorKey = 'zinc' | 'amber' | 'red' | 'indigo' | 'emerald';
+    type SignalKey = 'nodata' | 'calibrating' | 'protein' | 'calories' | 'weight' | 'consistency' | 'momentum';
+    const makeSignal = (
+      signal: SignalKey, headline: string, body: string,
+      urgent: boolean, colorKey: ColorKey
+    ) => ({ signal, headline, body, urgent, colorKey, dataConfidencePct, fullyLoggedDays });
+
+    // ── P0: No data ──────────────────────────────────────────
+    if (allLoggedDays.size === 0) {
+      return makeSignal(
+        'nodata',
+        'Start logging to unlock live insights',
+        'Log your first meal or sleep entry and the dashboard will start surfacing personalised signals.',
+        false, 'zinc'
+      );
+    }
+
+    // ── P1: Recovery calibrating — lightweight signal, no duplicate UI ─
+    if (fullyLoggedDays < 7) {
+      const remaining = 7 - fullyLoggedDays;
+      return makeSignal(
+        'calibrating',
+        `Recovery engine calibrating — Day ${fullyLoggedDays} of 7`,
+        `${remaining} more fully-logged day${remaining !== 1 ? 's' : ''} needed. Log both sleep and nutrition daily to progress.`,
+        false, 'amber'
+      );
+    }
+
+    // ── P2: Protein — threshold from RecoveryScreen warning engine ───
+    // Fires when protein < targetPro − 30 g on ≥ 3 days (same threshold as RecoveryScreen)
+    const proKeys = Array.from(proByDay.keys());
+    const lowProteinDays = proKeys.filter(d => (proByDay.get(d) || 0) < targetPro - 30).length;
+    if (lowProteinDays >= 3) {
+      const avgPro = proKeys.length > 0
+        ? proKeys.reduce((s, d) => s + (proByDay.get(d) || 0), 0) / proKeys.length : 0;
+      return makeSignal(
+        'protein',
+        `Protein ~${Math.round(targetPro - avgPro)}g below target on ${lowProteinDays} of 7 days`,
+        `Protein deficit exceeds 30 g on ${lowProteinDays} days this week. Closing this gap is the highest-return body composition action available.`,
+        true, 'indigo'
+      );
+    }
+
+    // ── P3: Calories — threshold from RecoveryScreen warning engine ──
+    // Fires when |cals − target| > 150 kcal on ≥ 3 days, directional
+    const calKeys = Array.from(calsByDay.keys());
+    if (calKeys.length >= 3) {
+      const overDays  = calKeys.filter(d => (calsByDay.get(d) || 0) - targetCals > 150);
+      const underDays = calKeys.filter(d => targetCals - (calsByDay.get(d) || 0) > 150);
+      if (strategy === 'Cut' && overDays.length >= 3) {
+        const avgOver = Math.round(overDays.reduce((s, d) => s + (calsByDay.get(d) || 0) - targetCals, 0) / overDays.length);
+        return makeSignal(
+          'calories',
+          `Averaging ~${avgOver} kcal over cut target`,
+          `Calorie intake exceeded your Cut target by 150+ kcal on ${overDays.length} days this week. Audit the highest-calorie meal in your recent logs.`,
+          true, 'amber'
+        );
+      }
+      if (strategy === 'Lean Bulk' && underDays.length >= 3) {
+        const avgUnder = Math.round(underDays.reduce((s, d) => s + targetCals - (calsByDay.get(d) || 0), 0) / underDays.length);
+        return makeSignal(
+          'calories',
+          `Averaging ~${avgUnder} kcal under bulk target`,
+          `Calorie intake fell 150+ kcal below your Lean Bulk target on ${underDays.length} days this week. An energy gap at this phase directly limits hypertrophy.`,
+          true, 'amber'
+        );
+      }
+    }
+
+    // ── P4: Weight Trend — verbatim thresholds from RecoveryScreen ───
+    // Warning engine lines 377–385: Cut >0.1, Cut <-0.8, LeanBulk <-0.1, LeanBulk >0.5
+    if (weeklyWeightDelta !== null) {
+      if (strategy === 'Cut' && weeklyWeightDelta > 0.1) {
+        return makeSignal('weight',
+          `Weight up +${weeklyWeightDelta.toFixed(1)} kg/wk on a Cut`,
+          'A positive weekly trend indicates calorie balance is in surplus. Audit your largest logged meal and reduce by 200–300 kcal.',
+          true, 'red');
+      }
+      if (strategy === 'Cut' && weeklyWeightDelta < -0.8) {
+        return makeSignal('weight',
+          `Losing ${Math.abs(weeklyWeightDelta).toFixed(1)} kg/wk — above safe ceiling`,
+          'Aggressive loss rate exceeds the −0.7 kg/wk safe ceiling on a Cut. Add 200–250 kcal to today\'s intake to protect lean tissue.',
+          true, 'red');
+      }
+      if (strategy === 'Lean Bulk' && weeklyWeightDelta < -0.1) {
+        return makeSignal('weight',
+          `Weight down −${Math.abs(weeklyWeightDelta).toFixed(1)} kg/wk on a Bulk`,
+          'Negative weight trend while targeting lean gains. Add 200–300 kcal to the meal closest to training today.',
+          true, 'amber');
+      }
+      if (strategy === 'Lean Bulk' && weeklyWeightDelta > 0.5) {
+        return makeSignal('weight',
+          `Gaining +${weeklyWeightDelta.toFixed(1)} kg/wk — above bulk ceiling`,
+          'Rate exceeds the +0.4 kg/wk Lean Bulk ceiling. Reduce your highest-calorie meal by 150–200 kcal for the next 3–4 days.',
+          true, 'amber');
+      }
+    }
+
+    // ── P5: Consistency ──────────────────────────────────────
+    if (allLoggedDays.size < 5) {
+      const missing = 7 - allLoggedDays.size;
+      return makeSignal(
+        'consistency',
+        `${missing} unlogged day${missing !== 1 ? 's' : ''} in the past 7 days`,
+        'Consistent data is the foundation of accurate analysis. Even approximate entries on missed days are better than gaps.',
+        false, 'zinc'
+      );
+    }
+
+    // ── P6: Positive momentum ────────────────────────────────
+    const momentumByStrategy: Record<string, string> = {
+      Cut: 'All fat loss signals are aligned. Maintain your current deficit and sleep consistency.',
+      'Lean Bulk': 'Lean bulk is on track — weight, protein, and calorie balance are all within target range.',
+      Recomp: 'Recomposition is progressing. Protein and calorie targets are being hit consistently.',
+      Maintain: 'Maintenance phase is dialled in. All tracked metrics are within range.',
+    };
+    return makeSignal(
+      'momentum',
+      'All signals clear',
+      momentumByStrategy[strategy] ?? 'All tracked signals are within target range. Keep going.',
+      false, 'emerald'
+    );
+  }, [foodLogs, sleepLogs, weightLogs, metrics, initialAnswers.weight]);
 
   const intelligenceCards = [
     {
@@ -170,6 +354,33 @@ export default function ResultsDashboard({
           <p className="text-sm text-zinc-400 mt-1.5 font-light">
             Your intelligence profile is fully calibrated.
           </p>
+        </motion.div>
+
+        {/* LIVE SIGNAL CARD */}
+        <motion.div
+          key={dashboardSignal.signal}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+          className={`p-4 rounded-xl border flex items-start gap-3 relative overflow-hidden ${
+            dashboardSignal.colorKey === 'red'     ? 'border-red-500/25 bg-red-500/[0.03]' :
+            dashboardSignal.colorKey === 'amber'   ? 'border-amber-500/25 bg-amber-500/[0.03]' :
+            dashboardSignal.colorKey === 'indigo'  ? 'border-indigo-500/25 bg-indigo-500/[0.04]' :
+            dashboardSignal.colorKey === 'emerald' ? 'border-emerald-500/25 bg-emerald-500/[0.03]' :
+                                                     'border-white/8 bg-white/[0.02]'
+          }`}
+        >
+          <div className={`w-1.5 h-1.5 rounded-full shrink-0 mt-[5px] ${dashboardSignal.urgent ? 'animate-pulse' : ''} ${
+            dashboardSignal.colorKey === 'red'     ? 'bg-red-500' :
+            dashboardSignal.colorKey === 'amber'   ? 'bg-amber-400' :
+            dashboardSignal.colorKey === 'indigo'  ? 'bg-indigo-400' :
+            dashboardSignal.colorKey === 'emerald' ? 'bg-emerald-400' :
+                                                     'bg-zinc-500'
+          }`} />
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <span className="text-xs font-medium text-white leading-snug">{dashboardSignal.headline}</span>
+            <span className="text-[11px] font-light text-zinc-500 leading-relaxed">{dashboardSignal.body}</span>
+          </div>
         </motion.div>
 
         {/* HERO BLOCK: CORE PHY-STRATEGY */}
@@ -282,17 +493,17 @@ export default function ResultsDashboard({
             <div className="absolute inset-0 rounded-xl bg-gradient-to-tl from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
             <div className="flex justify-between items-center text-zinc-400 relative z-10">
               <Activity className="w-4 h-4 text-white" />
-              <span className={`${TYPOGRAPHY.label.emphasized} text-[11px]`}>Recovery Level</span>
+              <span className={`${TYPOGRAPHY.label.emphasized} text-[11px]`}>Data Signal</span>
             </div>
             <div className="space-y-1 mt-2">
-              <span className={`block ${TYPOGRAPHY.label.base}`}>Readiness</span>
-              <span className="text-3xl md:text-4xl font-medium font-sans tracking-tight text-white"><AnimatedCounter value={readinessScore} />%</span>
+              <span className={`block ${TYPOGRAPHY.label.base}`}>Confidence</span>
+              <span className="text-3xl md:text-4xl font-medium font-sans tracking-tight text-white"><AnimatedCounter value={dashboardSignal.dataConfidencePct} />%</span>
               <div className="w-full bg-white/5 h-1.5 rounded-full overflow-hidden mt-1.5">
-                <motion.div 
+                <motion.div
                   initial={{ width: 0 }}
-                  animate={{ width: `${readinessScore}%` }}
+                  animate={{ width: `${dashboardSignal.dataConfidencePct}%` }}
                   transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }}
-                  className="h-full bg-white rounded-full" 
+                  className="h-full bg-white rounded-full"
                 />
               </div>
             </div>
@@ -410,8 +621,18 @@ export default function ResultsDashboard({
               </p>
               <ul className="space-y-3 pt-1 text-xs font-sans text-zinc-300 relative z-10">
                 <li className="flex justify-between items-center bg-white/[0.02] p-2.5 rounded-lg border border-white/5">
-                  <span className="text-zinc-400 font-medium">Recovery Capacity:</span>
-                  <span className="font-semibold text-white">{readinessScore > 85 ? "High (Fast Recovery)" : "Needs Rest (Reload)"}</span>
+                  <span className="text-zinc-400 font-medium">Recovery Signal:</span>
+                  <span className={`font-semibold ${
+                    dashboardSignal.signal === 'momentum'    ? 'text-emerald-400' :
+                    dashboardSignal.signal === 'calibrating' ? 'text-amber-400'   :
+                    dashboardSignal.signal === 'nodata'      ? 'text-zinc-500'    :
+                    dashboardSignal.urgent                   ? 'text-red-400'     : 'text-white'
+                  }`}>
+                    {dashboardSignal.signal === 'momentum'    ? 'All Clear'                    :
+                     dashboardSignal.signal === 'calibrating' ? `Day ${dashboardSignal.fullyLoggedDays} of 7` :
+                     dashboardSignal.signal === 'nodata'      ? 'No Data Yet'                  :
+                     dashboardSignal.urgent                   ? 'Action Needed'                : 'Monitoring'}
+                  </span>
                 </li>
                 <li className="flex justify-between items-center bg-white/[0.02] p-2.5 rounded-lg border border-white/5">
                   <span className="text-zinc-400 font-medium">Recommended Protein Intake:</span>
