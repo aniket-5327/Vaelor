@@ -223,7 +223,14 @@ export function MainAppScreen({
               transition={{ duration: 0.15 }}
               className="w-full h-full absolute inset-0"
             >
-              <NutritionScreen onScroll={handleScroll} onOpenFlow={handleOpenFlow} />
+              <NutritionScreen
+                onScroll={handleScroll}
+                onOpenFlow={handleOpenFlow}
+                answers={answers}
+                foodLogs={foodLogs}
+                onAddFoodLog={onAddFoodLog}
+                biomechanics={biomechanics}
+              />
             </motion.div>
           )}
 

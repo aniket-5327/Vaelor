@@ -10,12 +10,18 @@
 import React from "react";
 import { motion } from "motion/react";
 import { Utensils, Zap, LayoutTemplate, ScanBarcode, PenLine, ChevronRight } from "lucide-react";
+import { OnboardingAnswers, FoodLog } from "../types";
 
 export type FoodFlow = "modal" | "barcode" | "templates" | "manual";
 
 interface NutritionScreenProps {
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   onOpenFlow?: (flow: FoodFlow) => void;
+  /** Phase A: wired ahead of FoodHub migration — not yet consumed. */
+  answers?: OnboardingAnswers;
+  foodLogs?: FoodLog[];
+  onAddFoodLog?: (log: FoodLog) => void;
+  biomechanics?: any;
 }
 
 const ACTIONS: {
@@ -50,7 +56,15 @@ const ACTIONS: {
   },
 ];
 
-export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) {
+export function NutritionScreen({
+  onScroll,
+  onOpenFlow,
+  // Phase A: received but not yet used — FoodHub migration (Phase B+) will consume these.
+  answers: _answers,
+  foodLogs: _foodLogs,
+  onAddFoodLog: _onAddFoodLog,
+  biomechanics: _biomechanics,
+}: NutritionScreenProps) {
   return (
     <div
       className="w-full h-full overflow-y-auto bg-[#050505] font-sans"
