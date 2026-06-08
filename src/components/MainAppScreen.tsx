@@ -230,7 +230,7 @@ export function MainAppScreen({
               transition={{ duration: 0.15 }}
               className="w-full h-full absolute inset-0"
             >
-              <NutritionScreen onScroll={handleScroll} onOpenFlow={handleOpenFlow} onOpenWeeklyReport={handleOpenWeeklyReport} />
+              <NutritionScreen onScroll={handleScroll} onOpenFlow={handleOpenFlow} />
             </motion.div>
           )}
 
@@ -292,7 +292,7 @@ export function MainAppScreen({
               transition={{ duration: 0.15 }}
               className="w-full h-full absolute inset-0"
             >
-              <RecoveryScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onScroll={handleScroll} biomechanics={biomechanics} />
+              <RecoveryScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onScroll={handleScroll} biomechanics={biomechanics} onOpenWeeklyReport={handleOpenWeeklyReport} />
             </motion.div>
           )}
         </AnimatePresence>

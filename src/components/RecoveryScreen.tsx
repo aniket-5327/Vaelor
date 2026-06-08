@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Moon, Activity, ShieldCheck, ChevronDown, X, Check } from "lucide-react";
+import { Moon, Activity, ShieldCheck, ChevronDown, X, Check, FileText, ChevronRight } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDate, getAdherenceDateStr } from "../utils/timeTracker";
@@ -14,9 +14,10 @@ interface RecoveryScreenProps {
   weightLogs: WeightLog[];
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   biomechanics: any;
+  onOpenWeeklyReport?: () => void;
 }
 
-export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScroll, biomechanics }: RecoveryScreenProps) {
+export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScroll, biomechanics, onOpenWeeklyReport }: RecoveryScreenProps) {
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [isCnsExpanded, setIsCnsExpanded] = useState(false);
   const [showRecommendations, setShowRecommendations] = useState(false);
@@ -1094,6 +1095,36 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             </p>
           </div>
 
+        </motion.div>
+
+        {/* Weekly Report CTA */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.55 }}
+          className="flex flex-col gap-2"
+        >
+          <span className="text-[10px] uppercase font-sans tracking-[0.15em] text-zinc-500">Weekly Report</span>
+          <button
+            disabled={recoveryData.isLocked}
+            onClick={() => onOpenWeeklyReport?.()}
+            className={`w-full p-4 rounded-2xl border transition-all duration-300 flex items-center gap-4 text-left ${
+              recoveryData.isLocked
+                ? 'bg-[#0a0a0c] border-white/5 opacity-40 cursor-not-allowed'
+                : 'bg-[#0a0a0c] border-white/5 hover:border-white/10 hover:bg-[#111114]'
+            }`}
+          >
+            <div className="w-10 h-10 rounded-full bg-white/[0.03] border border-white/5 flex items-center justify-center shrink-0">
+              <FileText className={`w-5 h-5 ${recoveryData.isLocked ? 'text-zinc-600' : 'text-white'}`} />
+            </div>
+            <div className="flex flex-col gap-0.5 flex-1">
+              <span className="text-sm font-light text-white">View This Week's Report</span>
+              <span className="text-xs font-light text-zinc-500">
+                {recoveryData.isLocked ? "Unlocks after 7 days of tracking" : "Coach-style retrospective summary"}
+              </span>
+            </div>
+            {!recoveryData.isLocked && <ChevronRight className="w-4 h-4 text-zinc-500" />}
+          </button>
         </motion.div>
 
       </div>

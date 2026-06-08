@@ -9,14 +9,13 @@
 
 import React from "react";
 import { motion } from "motion/react";
-import { Utensils, Zap, LayoutTemplate, ScanBarcode, PenLine, ChevronRight, Activity, BarChart3, Target } from "lucide-react";
+import { Utensils, Zap, LayoutTemplate, ScanBarcode, PenLine, ChevronRight, Activity, Target } from "lucide-react";
 
 export type FoodFlow = "modal" | "barcode" | "templates" | "manual";
 
 interface NutritionScreenProps {
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   onOpenFlow?: (flow: FoodFlow) => void;
-  onOpenWeeklyReport?: () => void;
 }
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -64,18 +63,13 @@ const ROADMAP: {
     subtitle: "Coming in Phase 2",
   },
   {
-    Icon: BarChart3,
-    title: "Weekly Intelligence Report",
-    subtitle: "Weekly nutrition insights and progress summaries",
-  },
-  {
     Icon: Target,
     title: "Adaptive Targets",
     subtitle: "Smart calorie targets based on progress",
   },
 ];
 
-export function NutritionScreen({ onScroll, onOpenFlow, onOpenWeeklyReport }: NutritionScreenProps) {
+export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) {
   return (
     <div
       className="w-full h-full overflow-y-auto bg-[#050505] font-sans"
@@ -189,18 +183,14 @@ export function NutritionScreen({ onScroll, onOpenFlow, onOpenWeeklyReport }: Nu
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, ease: EASE, delay: 0.56 + i * 0.07 }}
-              className={`flex items-center gap-3 w-full bg-white/[0.02] border border-white/[0.06] rounded-xl px-4 py-3 ${item.title === "Weekly Intelligence Report" && onOpenWeeklyReport ? "cursor-pointer hover:bg-white/[0.04] hover:border-white/[0.10] active:scale-[0.985] transition-all duration-150" : ""}`}
-              onClick={item.title === "Weekly Intelligence Report" && onOpenWeeklyReport ? onOpenWeeklyReport : undefined}
+              className="flex items-center gap-3 w-full bg-white/[0.02] border border-white/[0.06] rounded-xl px-4 py-3"
             >
-              {/* Icon badge — smaller than action cards */}
               <div className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.07] flex items-center justify-center shrink-0">
                 <item.Icon
                   className="text-zinc-500"
                   style={{ width: "15px", height: "15px" }}
                 />
               </div>
-
-              {/* Text */}
               <div className="flex flex-col gap-0.5 flex-1 min-w-0">
                 <span className="text-[12px] font-medium text-zinc-400 leading-snug tracking-wide">
                   {item.title}
@@ -209,10 +199,8 @@ export function NutritionScreen({ onScroll, onOpenFlow, onOpenWeeklyReport }: Nu
                   {item.subtitle}
                 </span>
               </div>
-
-              {/* Coming Soon / Open badge */}
-              <span className={`shrink-0 text-[9px] font-mono uppercase tracking-widest rounded-full px-2 py-1 leading-none border ${item.title === "Weekly Intelligence Report" && onOpenWeeklyReport ? "text-amber-400 bg-amber-500/[0.08] border-amber-500/20" : "text-zinc-600 bg-white/[0.04] border-white/[0.06]"}`}>
-                {item.title === "Weekly Intelligence Report" && onOpenWeeklyReport ? "Open" : "Soon"}
+              <span className="shrink-0 text-[9px] font-mono uppercase tracking-widest rounded-full px-2 py-1 leading-none border text-zinc-600 bg-white/[0.04] border-white/[0.06]">
+                Soon
               </span>
             </motion.div>
           ))}
