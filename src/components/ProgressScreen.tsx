@@ -234,8 +234,10 @@ export function ProgressScreen({
       flowLaunchedRef.current = true;
     } else if (initialFlow === "barcode") {
       setIsScanning(true);
+      flowLaunchedRef.current = true;
     } else if (initialFlow === "templates") {
       setShowTemplateBuilder(true);
+      flowLaunchedRef.current = true;
     }
   // initialFlow is intentionally the only dep — we act once on mount delivery
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -351,6 +353,28 @@ export function ProgressScreen({
     setTemplatePreviewVisible(false);
     setActiveTemplate(null);
     setChipMenuTemplate(null);
+    if (flowLaunchedRef.current) {
+      flowLaunchedRef.current = false;
+      onFlowClosed?.();
+    }
+  };
+
+  /** Close the barcode scanner; navigate back to /nutrition if launched from there. */
+  const closeBarcodeScanner = () => {
+    setIsScanning(false);
+    if (flowLaunchedRef.current) {
+      flowLaunchedRef.current = false;
+      onFlowClosed?.();
+    }
+  };
+
+  /** Close the TemplateBuilder (optionally saving first); navigate back to /nutrition if launched from there. */
+  const closeTemplateBuilderOverlay = (templateToSave?: Parameters<typeof saveTemplate>[0]) => {
+    if (templateToSave) {
+      const updated = saveTemplate(templateToSave);
+      setTemplates(updated);
+    }
+    setShowTemplateBuilder(false);
     if (flowLaunchedRef.current) {
       flowLaunchedRef.current = false;
       onFlowClosed?.();
@@ -1712,13 +1736,6 @@ export function ProgressScreen({
                             </button>
                           </div>
                         ))}
-                        <button
-                          onClick={() => { setChipMenuTemplate(null); setShowTemplateBuilder(true); }}
-                          className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl border border-dashed border-white/[0.12] text-[11px] text-zinc-500 hover:text-white hover:border-white/20 transition-all"
-                        >
-                          <span className="text-base leading-none pb-0.5">+</span>
-                          <span>New</span>
-                        </button>
                       </div>
 
                       {/* Chip delete menu — inline popover */}
@@ -2237,8 +2254,8 @@ export function ProgressScreen({
             <div className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-4 items-center z-10">
               <div className="flex justify-between items-center w-full pb-2 border-b border-white/5">
                 <span className="text-sm font-light text-white tracking-wide">Scan Barcode</span>
-                <button 
-                  onClick={() => setIsScanning(false)}
+                <button
+                  onClick={closeBarcodeScanner}
                   className="text-zinc-500 hover:text-white transition-colors"
                 >
                   <X className="w-5 h-5" />
@@ -2261,8 +2278,8 @@ export function ProgressScreen({
                 Align barcode inside the frame to scan
               </div>
 
-              <button 
-                onClick={() => setIsScanning(false)}
+              <button
+                onClick={closeBarcodeScanner}
                 className="w-full py-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold border border-white/5"
               >
                 Cancel
@@ -2589,12 +2606,8 @@ export function ProgressScreen({
       <AnimatePresence>
         {showTemplateBuilder && (
           <TemplateBuilderOverlay
-            onSave={(template) => {
-              const updated = saveTemplate(template);
-              setTemplates(updated);
-              setShowTemplateBuilder(false);
-            }}
-            onCancel={() => setShowTemplateBuilder(false)}
+            onSave={(template) => closeTemplateBuilderOverlay(template)}
+            onCancel={() => closeTemplateBuilderOverlay()}
           />
         )}
       </AnimatePresence>

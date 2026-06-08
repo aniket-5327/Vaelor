@@ -104,19 +104,28 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
   };
 
   return (
-    <motion.div
-      initial={{ y: "100%", opacity: 0.8 }}
-      animate={{ y: 0, opacity: 1 }}
-      exit={{ y: "100%", opacity: 0.8 }}
-      transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-      style={{ willChange: "transform, opacity" }}
-      className="fixed inset-0 z-[120] bg-[#050505] flex flex-col overflow-hidden"
-    >
-      {/* ── Header ── */}
-      <div
-        className="flex items-center justify-between px-6 pb-4 border-b border-white/5 shrink-0"
-        style={{ paddingTop: "max(3rem, env(safe-area-inset-top))" }}
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+        className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+        onClick={onCancel}
+      />
+
+      {/* Panel */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.96, y: 12 }}
+        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        style={{ willChange: "transform, opacity", maxHeight: "min(90vh, 640px)" }}
+        className="relative w-full max-w-md bg-[#050505] border border-white/10 rounded-2xl flex flex-col overflow-hidden shadow-2xl"
       >
+      {/* ── Header ── */}
+      <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-white/5 shrink-0">
         <span className="text-sm font-light text-white tracking-wide">New Template</span>
         <div className="flex items-center gap-4">
           <button
@@ -333,6 +342,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
           Save Template
         </button>
       </div>
-    </motion.div>
+      </motion.div>
+    </div>
   );
 }
