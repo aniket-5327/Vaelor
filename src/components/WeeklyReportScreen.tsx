@@ -14,6 +14,7 @@ import { motion } from "motion/react";
 import { FileText, ChevronRight, Copy, Check } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { getAdherenceDate, getAdherenceDateStr } from "../utils/timeTracker";
+import { computeRecoveryData } from "../utils/recoveryEngine";
 
 interface WeeklyReportScreenProps {
   answers: OnboardingAnswers;
@@ -64,312 +65,37 @@ export function WeeklyReportScreen({
   // Pending extraction to src/utils/recoveryEngine.ts
   // ============================================================
   const recoveryData = useMemo(() => {
-    const validSleepLogs = sleepLogs.filter(s => s.timestamp <= currentTime);
-    const validFoodLogs = foodLogs.filter(f => f.timestamp <= currentTime);
-    const validWeightLogs = weightLogs.filter(w => w.timestamp <= currentTime);
-
-    const activeSleepDates = new Set(validSleepLogs.map(s => getAdherenceDateStr(s.timestamp)));
-    const activeFoodDates = new Set(validFoodLogs.map(f => getAdherenceDateStr(f.timestamp)));
-
-    const todayD = getAdherenceDate(currentTime);
-    todayD.setHours(0, 0, 0, 0);
-    const msPerDay = 24 * 60 * 60 * 1000;
-
-    const limit28Days = currentTime - 28 * 24 * 60 * 60 * 1000;
-    const hasSleepIn28 = validSleepLogs.some(s => s.timestamp > limit28Days);
-    const hasFoodIn28 = validFoodLogs.some(f => f.timestamp > limit28Days);
-    const isInactive = !hasSleepIn28 && !hasFoodIn28;
-
-    let isLocked = true;
-    let calibrationDays = 0;
-
-    const activeDatesSorted = Array.from(new Set([
-      ...validSleepLogs.map(s => getAdherenceDateStr(s.timestamp)),
-      ...validFoodLogs.map(f => getAdherenceDateStr(f.timestamp))
-    ]))
-      .map(dStr => new Date(dStr))
-      .sort((a, b) => a.getTime() - b.getTime());
-
-    if (!isInactive && activeDatesSorted.length > 0) {
-      let epochStartIndex = 0;
-      for (let i = 1; i < activeDatesSorted.length; i++) {
-        const gapDays = (activeDatesSorted[i].getTime() - activeDatesSorted[i - 1].getTime()) / msPerDay;
-        if (gapDays >= 28) epochStartIndex = i;
-      }
-
-      const fullyLoggedDates = activeDatesSorted
-        .slice(epochStartIndex)
-        .filter(d => {
-          const dStr = d.toDateString();
-          return activeSleepDates.has(dStr) && activeFoodDates.has(dStr);
-        });
-
-      let maxConsecutive = 0;
-      let consecutive = 0;
-      let prevTime = 0;
-
-      for (let i = 0; i < fullyLoggedDates.length; i++) {
-        const currTime = fullyLoggedDates[i].getTime();
-        if (i === 0) {
-          consecutive = 1;
-        } else {
-          const diffDays = Math.round((currTime - prevTime) / msPerDay);
-          if (diffDays === 1) consecutive++;
-          else if (diffDays > 1) consecutive = 1;
-        }
-        if (consecutive > maxConsecutive) maxConsecutive = consecutive;
-        prevTime = currTime;
-      }
-
-      isLocked = maxConsecutive < 7;
-
-      for (let d = 0; d < 7; d++) {
-        const day = new Date(todayD);
-        day.setDate(day.getDate() - d);
-        const dayStr = day.toDateString();
-        if (activeSleepDates.has(dayStr) || activeFoodDates.has(dayStr)) calibrationDays++;
-      }
-    }
-
-    const oneWeekAgoTs = currentTime - 7 * msPerDay;
-    const recentSleep = validSleepLogs.filter(s => s.timestamp > oneWeekAgoTs);
-    const recentFood = validFoodLogs.filter(f => f.timestamp > oneWeekAgoTs);
-    const recentWeight = validWeightLogs.filter(w => w.timestamp > oneWeekAgoTs);
-
-    const hasSleepData = validSleepLogs.some(s => s.timestamp > oneWeekAgoTs);
-    const hasFoodData = validFoodLogs.some(f => f.timestamp > oneWeekAgoTs);
-    const hasWeightData = validWeightLogs.some(w => w.timestamp > oneWeekAgoTs);
-
-    const sleepByDay = new Map<string, number>();
-    recentSleep.forEach(s => {
-      const d = getAdherenceDateStr(s.timestamp);
-      sleepByDay.set(d, (sleepByDay.get(d) || 0) + s.totalMinutes);
+    // Scoring, calibration, weight-trend, confidence, and warning generation are
+    // delegated to the shared engine (single source of truth — see
+    // src/utils/recoveryEngine.ts). WeeklyReportScreen layers its own
+    // (intentionally simpler) status copy on top, exactly as before.
+    const r = computeRecoveryData({
+      foodLogs, sleepLogs, weightLogs, currentTime,
+      targetCals, targetPro, targetCarbs, targetFats, strategy,
+      bodyweightFallback: answers.weight,
     });
 
-    const calsByDay = new Map<string, number>();
-    const proByDay = new Map<string, number>();
-    const carbsByDay = new Map<string, number>();
-    const fatsByDay = new Map<string, number>();
-    recentFood.forEach(f => {
-      const d = getAdherenceDateStr(f.timestamp);
-      calsByDay.set(d, (calsByDay.get(d) || 0) + f.calories);
-      proByDay.set(d, (proByDay.get(d) || 0) + f.protein);
-      carbsByDay.set(d, (carbsByDay.get(d) || 0) + f.carbs);
-      fatsByDay.set(d, (fatsByDay.get(d) || 0) + f.fats);
-    });
-
-    const sleepDaysCount = sleepByDay.size;
-    const foodDaysCount = calsByDay.size;
-    let confidence = "High";
-    if (sleepDaysCount < 3 || foodDaysCount < 3) confidence = "Low";
-    else if (sleepDaysCount < 5 || foodDaysCount < 5) confidence = "Medium";
-
-    // Sleep Score (35%)
-    let sleepScore = 0;
-    let avgSleepHours = 0;
-    const sleepDayValues = Array.from(sleepByDay.values());
-    if (sleepDayValues.length > 0) {
-      let total = 0;
-      let totalMins = 0;
-      sleepDayValues.forEach(mins => {
-        totalMins += mins;
-        const hrs = mins / 60;
-        if (hrs >= 8) total += 100;
-        else if (hrs >= 7) total += 85;
-        else if (hrs >= 6) total += 60;
-        else if (hrs >= 5) total += 30;
-        else total += 10;
-      });
-      sleepScore = Math.min(100, total / 7);
-      avgSleepHours = (totalMins / sleepDayValues.length) / 60;
-    }
-
-    const sleepDayMins = Array.from(sleepByDay.values());
-    const sleepVariance = sleepDayMins.length >= 2
-      ? (Math.max(...sleepDayMins) - Math.min(...sleepDayMins)) / 60
-      : 0;
-    const sleepIssueType: "consistency" | "duration" | "none" =
-      sleepScore >= 75 ? "none"
-      : sleepVariance > 1.5 ? "consistency"
-      : "duration";
-
-    // Nutrition Score (30%)
-    let nutritionScore = 0;
-    let avgDailyCals = 0;
-    let avgDailyPro = 0;
-    let avgDailyCarbs = 0;
-    let avgDailyFats = 0;
-    const foodDayKeys = Array.from(calsByDay.keys());
-
-    if (foodDayKeys.length > 0) {
-      let totalNS = 0;
-      let totalCals = 0;
-      let totalPro = 0;
-      let totalCarbs = 0;
-      let totalFats = 0;
-
-      foodDayKeys.forEach(day => {
-        const dCals = calsByDay.get(day) || 0;
-        const dPro = proByDay.get(day) || 0;
-        const dCarbs = carbsByDay.get(day) || 0;
-        const dFats = fatsByDay.get(day) || 0;
-        totalCals += dCals;
-        totalPro += dPro;
-        totalCarbs += dCarbs;
-        totalFats += dFats;
-
-        const calsDiff = Math.abs(dCals - targetCals);
-        const calsScore = calsDiff <= 100 ? 100 : calsDiff <= 200 ? 75 : calsDiff <= 400 ? 40 : 10;
-        const proScore = dPro >= targetPro ? 100 : dPro >= targetPro - 15 ? 85 : dPro >= targetPro - 30 ? 50 : 20;
-        const carbsDiff = Math.abs(dCarbs - targetCarbs);
-        const carbsScore = carbsDiff <= 10 ? 100 : carbsDiff <= 20 ? 70 : carbsDiff <= 30 ? 40 : 15;
-        const fatsDiff = Math.abs(dFats - targetFats);
-        const fatsScore = fatsDiff <= 10 ? 100 : fatsDiff <= 15 ? 70 : fatsDiff <= 20 ? 40 : 15;
-        totalNS += calsScore * 0.40 + proScore * 0.30 + carbsScore * 0.15 + fatsScore * 0.15;
-      });
-
-      nutritionScore = Math.min(100, totalNS / 7);
-      avgDailyCals = totalCals / foodDayKeys.length;
-      avgDailyPro = totalPro / foodDayKeys.length;
-      avgDailyCarbs = totalCarbs / foodDayKeys.length;
-      avgDailyFats = totalFats / foodDayKeys.length;
-    }
-
-    // Consistency Score (20%)
-    let daysWithBothLogs = 0;
-    for (let d = 0; d < 7; d++) {
-      const day = new Date(todayD);
-      day.setDate(day.getDate() - d);
-      const dayStr = day.toDateString();
-      if (activeSleepDates.has(dayStr) && activeFoodDates.has(dayStr)) daysWithBothLogs++;
-    }
-    const consistencyScore = (daysWithBothLogs / 7) * 100;
-
-    // Weight Trend Score (15%)
-    let weightTrendScore = 50;
-    let weightTrendDirection: "up" | "down" | "stable" | "none" = "none";
-    let weeklyWeightDelta = 0;
-
-    const weightByDay = new Map<string, { total: number; count: number; timestamp: number }>();
-    recentWeight.forEach(w => {
-      const d = getAdherenceDateStr(w.timestamp);
-      const existing = weightByDay.get(d);
-      if (existing) {
-        existing.total += w.weight;
-        existing.count += 1;
-        existing.timestamp = Math.max(existing.timestamp, w.timestamp);
-      } else {
-        weightByDay.set(d, { total: w.weight, count: 1, timestamp: w.timestamp });
-      }
-    });
-
-    const uniqueDayWeights = Array.from(weightByDay.values()).map(data => ({
-      weight: data.total / data.count,
-      timestamp: data.timestamp,
-    }));
-
-    if (uniqueDayWeights.length >= 2) {
-      const sorted = [...uniqueDayWeights].sort((a, b) => a.timestamp - b.timestamp);
-      const earliest = sorted[0];
-      const latest = sorted[sorted.length - 1];
-      const daysBetween = Math.max(1, (latest.timestamp - earliest.timestamp) / msPerDay);
-      weeklyWeightDelta = ((latest.weight - earliest.weight) / daysBetween) * 7;
-
-      let expMin = -0.2, expMax = 0.2;
-      if (strategy === "Cut") { expMin = -0.7; expMax = -0.2; }
-      else if (strategy === "Lean Bulk") { expMin = 0.1; expMax = 0.4; }
-
-      if (weeklyWeightDelta >= expMin && weeklyWeightDelta <= expMax) {
-        weightTrendScore = 100;
-        weightTrendDirection = "stable";
-      } else {
-        const dist = weeklyWeightDelta < expMin
-          ? Math.abs(weeklyWeightDelta - expMin)
-          : Math.abs(weeklyWeightDelta - expMax);
-        weightTrendScore = dist <= 0.3 ? 70 : 40;
-        weightTrendDirection = weeklyWeightDelta > 0 ? "up" : "down";
-      }
-    } else if (uniqueDayWeights.length === 1 && answers.weight) {
-      weeklyWeightDelta = uniqueDayWeights[0].weight - answers.weight;
-      let expMin = -0.2, expMax = 0.2;
-      if (strategy === "Cut") { expMin = -0.7; expMax = -0.2; }
-      else if (strategy === "Lean Bulk") { expMin = 0.1; expMax = 0.4; }
-
-      if (weeklyWeightDelta >= expMin && weeklyWeightDelta <= expMax) {
-        weightTrendScore = 100;
-        weightTrendDirection = "stable";
-      } else {
-        const dist = weeklyWeightDelta < expMin
-          ? Math.abs(weeklyWeightDelta - expMin)
-          : Math.abs(weeklyWeightDelta - expMax);
-        weightTrendScore = dist <= 0.3 ? 70 : 40;
-        weightTrendDirection = weeklyWeightDelta > 0 ? "up" : "down";
-      }
-    }
-
-    // Final Score
-    const baseScore = Math.round(
-      sleepScore * 0.35 +
-      nutritionScore * 0.30 +
-      consistencyScore * 0.20 +
-      weightTrendScore * 0.15
-    );
-    const finalScore = Math.min(100, Math.max(0, baseScore));
-
-    // Warning Engine
-    const warnings: { message: string; severity: "critical" | "moderate" }[] = [];
-
-    if (confidence === "Low") {
-      warnings.push({ message: "Low Data Confidence: Less than 3 days of sleep or food logs recorded in the last week. Recovery score may not fully reflect current physiological state.", severity: "moderate" });
-    }
-
-    let lowProteinDays = 0;
-    let carbsDeviateDays = 0;
-    let fatsDeviateDays = 0;
-    let calorieDeviateDays = 0;
-
-    foodDayKeys.forEach(day => {
-      const pro = proByDay.get(day) || 0;
-      const carb = carbsByDay.get(day) || 0;
-      const fat = fatsByDay.get(day) || 0;
-      const cals = calsByDay.get(day) || 0;
-      if (pro < targetPro - 30) lowProteinDays++;
-      if (carb < targetCarbs - 20 || carb > targetCarbs + 20) carbsDeviateDays++;
-      if (fat < targetFats - 20 || fat > targetFats + 20) fatsDeviateDays++;
-      if (Math.abs(cals - targetCals) > 150) calorieDeviateDays++;
-    });
-
-    if (lowProteinDays >= 3) {
-      warnings.push({ message: `Protein critically low: deficit exceeds 30 g on ${lowProteinDays} days this week.`, severity: "critical" });
-    }
-    if (carbsDeviateDays >= 3) {
-      warnings.push({ message: `Carb intake off target by 20 g+ on ${carbsDeviateDays} days this week.`, severity: "moderate" });
-    }
-    if (fatsDeviateDays >= 3) {
-      warnings.push({ message: `Fat intake off target by 20 g+ on ${fatsDeviateDays} days this week.`, severity: "moderate" });
-    }
-    if (calorieDeviateDays >= 3) {
-      warnings.push({ message: `Sustained calorie drift: intake off target by > 150 kcal on ${calorieDeviateDays} days.`, severity: "critical" });
-    }
-
-    if (uniqueDayWeights.length >= 2 || (uniqueDayWeights.length === 1 && answers.weight)) {
-      if (strategy === "Cut" && weeklyWeightDelta > 0.1) {
-        warnings.push({ message: `Excessive weight gain (+${weeklyWeightDelta.toFixed(1)} kg/wk) on a Cut strategy.`, severity: "critical" });
-      } else if (strategy === "Cut" && weeklyWeightDelta < -0.8) {
-        warnings.push({ message: `Excessive weight loss (${weeklyWeightDelta.toFixed(1)} kg/wk) on a Cut strategy.`, severity: "critical" });
-      } else if (strategy === "Lean Bulk" && weeklyWeightDelta < -0.1) {
-        warnings.push({ message: `Excessive weight loss (${weeklyWeightDelta.toFixed(1)} kg/wk) on a Lean Bulk strategy.`, severity: "critical" });
-      } else if (strategy === "Lean Bulk" && weeklyWeightDelta > 0.5) {
-        warnings.push({ message: `Excessive weight gain (+${weeklyWeightDelta.toFixed(1)} kg/wk) on a Lean Bulk strategy.`, severity: "critical" });
-      }
-    }
+    // Unrounded scores preserve the original `< 75` copy thresholds exactly.
+    const sleepScore = r.sleepScoreRaw;
+    const nutritionScore = r.nutritionScoreRaw;
+    const consistencyScore = r.consistencyScoreRaw;
+    const weightTrendScore = r.weightTrendScoreRaw;
+    const {
+      finalScore, isLocked, calibrationDays, warnings,
+      recentSleep, recentFood, recentWeight,
+      hasSleepData, hasFoodData, hasWeightData,
+      weeklyWeightDelta, weightTrendDirection,
+      avgSleepHours, avgDailyCals, avgDailyPro, avgDailyCarbs, avgDailyFats,
+      calsByDay, proByDay, carbsByDay, fatsByDay, sleepByDay,
+      sleepVariance, sleepIssueType,
+    } = r;
 
     // Status copy (retained for cnsStatus/cnsSub — used in score breakdown)
     let cnsStatus = "Calculating...";
     let cnsSub = "Need more tracking data.";
     let cnsColor = "text-zinc-400";
 
-    const loggedDays = new Set([...Array.from(sleepByDay.keys()), ...foodDayKeys]);
+    const loggedDays = r.loggedDays;
 
     if (loggedDays.size > 0) {
       if (finalScore >= 80) {
