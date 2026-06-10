@@ -22,13 +22,36 @@ interface OFFProduct {
   fat: number;
   servingSizeGrams: number;
   servingSizeDisplay: string;
-  nutritionUnavailable?: boolean;
+  hasCalories: boolean;
+  hasProtein: boolean;
+  hasCarbs: boolean;
+  hasFat: boolean;
+  hasServingSize: boolean;
+  nutritionUnavailable: boolean;
 }
+
+// Older cached entries predate the per-field availability flags below —
+// fill them in so stale localStorage data doesn't crash or mis-render the modal.
+const migrateCachedProduct = (p: any): OFFProduct => ({
+  name: p.name ?? "Unknown Product",
+  calories: p.calories ?? 0,
+  protein: p.protein ?? 0,
+  carbs: p.carbs ?? 0,
+  fat: p.fat ?? 0,
+  servingSizeGrams: p.servingSizeGrams ?? 100,
+  servingSizeDisplay: p.servingSizeDisplay ?? "100g",
+  hasCalories: p.hasCalories ?? true,
+  hasProtein: p.hasProtein ?? true,
+  hasCarbs: p.hasCarbs ?? true,
+  hasFat: p.hasFat ?? true,
+  hasServingSize: p.hasServingSize ?? !(p.servingSizeGrams === 100 && p.servingSizeDisplay === "100g"),
+  nutritionUnavailable: p.nutritionUnavailable ?? false,
+});
 
 const getCachedProduct = (barcode: string): OFFProduct | null => {
   try {
     const cached = localStorage.getItem(`vaelor_barcode_${barcode}`);
-    if (cached) return JSON.parse(cached);
+    if (cached) return migrateCachedProduct(JSON.parse(cached));
   } catch (e) {
     console.error("Error reading barcode cache", e);
   }
@@ -77,24 +100,23 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
   const carbs = Number(nut["carbohydrates_100g"] ?? nut["carbohydrates"] ?? 0) || 0;
   const fat = Number(nut["fat_100g"] ?? nut["fat"] ?? 0) || 0;
 
-  // Detect products with missing nutrition data
-  const hasEnergy = nut["energy-kcal_100g"] !== undefined || 
-                    nut["energy-kcal"] !== undefined || 
-                    nut["energy_100g"] !== undefined || 
-                    nut["energy"] !== undefined ||
-                    nut["energy-kj_100g"] !== undefined ||
-                    nut["energy-kj"] !== undefined;
-  const hasMacros = nut["proteins_100g"] !== undefined || 
-                    nut["proteins"] !== undefined || 
-                    nut["carbohydrates_100g"] !== undefined || 
-                    nut["carbohydrates"] !== undefined || 
-                    nut["fat_100g"] !== undefined || 
-                    nut["fat"] !== undefined;
-                    
-  const nutritionUnavailable = !hasEnergy && !hasMacros;
+  // Track availability per field — OFF entries are frequently incomplete,
+  // so a missing field must render as "—", not a fabricated 0.
+  const hasCalories = nut["energy-kcal_100g"] !== undefined ||
+                       nut["energy-kcal"] !== undefined ||
+                       nut["energy_100g"] !== undefined ||
+                       nut["energy"] !== undefined ||
+                       nut["energy-kj_100g"] !== undefined ||
+                       nut["energy-kj"] !== undefined;
+  const hasProtein = nut["proteins_100g"] !== undefined || nut["proteins"] !== undefined;
+  const hasCarbs = nut["carbohydrates_100g"] !== undefined || nut["carbohydrates"] !== undefined;
+  const hasFat = nut["fat_100g"] !== undefined || nut["fat"] !== undefined;
+
+  const nutritionUnavailable = !hasCalories && !hasProtein && !hasCarbs && !hasFat;
 
   let servingSizeGrams = 100;
   let servingSizeDisplay = "100g";
+  let hasServingSize = false;
 
   if (p.serving_size) {
     servingSizeDisplay = p.serving_size;
@@ -107,17 +129,26 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
       } else {
         servingSizeGrams = val;
       }
+      hasServingSize = true;
     } else if (p.serving_quantity && !isNaN(Number(p.serving_quantity))) {
       servingSizeGrams = Number(p.serving_quantity);
+      hasServingSize = true;
     } else {
       const countMatch = String(p.serving_size).match(/^(\d+(?:\.\d+)?)$/);
       if (countMatch) {
         servingSizeGrams = parseFloat(countMatch[1]);
+        hasServingSize = true;
       }
     }
   } else if (p.serving_quantity && !isNaN(Number(p.serving_quantity))) {
     servingSizeGrams = Number(p.serving_quantity);
     servingSizeDisplay = `${p.serving_quantity}g`;
+    hasServingSize = true;
+  }
+
+  if (!hasServingSize) {
+    servingSizeGrams = 100;
+    servingSizeDisplay = "100g";
   }
 
   return {
@@ -128,6 +159,11 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
     fat,
     servingSizeGrams,
     servingSizeDisplay,
+    hasCalories,
+    hasProtein,
+    hasCarbs,
+    hasFat,
+    hasServingSize,
     nutritionUnavailable
   };
 };
@@ -415,7 +451,8 @@ export function ProgressScreen({
   const lookupAbortControllerRef = useReactRef<AbortController | null>(null);
   const [lookupTimedOut, setLookupTimedOut] = useState(false);
 
-  // Dynamically scale nutrition values based on entered amount
+  // Dynamically scale nutrition values based on entered amount.
+  // Fields the source data didn't provide stay `null` so the UI renders "—" instead of a fabricated 0.
   const scannedPreview = React.useMemo(() => {
     if (!scannedProduct) return null;
     const parsedQty = typeof scannedQty === "string" ? parseFloat(scannedQty) : scannedQty;
@@ -423,12 +460,12 @@ export function ProgressScreen({
     const scale = scannedUnit === "g" || scannedUnit === "ml"
       ? qty / 100
       : (qty * scannedProduct.servingSizeGrams) / 100;
-      
+
     return {
-      calories: Math.round(scannedProduct.calories * scale),
-      protein: Number((scannedProduct.protein * scale).toFixed(1)),
-      carbs: Number((scannedProduct.carbs * scale).toFixed(1)),
-      fat: Number((scannedProduct.fat * scale).toFixed(1)),
+      calories: scannedProduct.hasCalories ? Math.round(scannedProduct.calories * scale) : null,
+      protein: scannedProduct.hasProtein ? Number((scannedProduct.protein * scale).toFixed(1)) : null,
+      carbs: scannedProduct.hasCarbs ? Number((scannedProduct.carbs * scale).toFixed(1)) : null,
+      fat: scannedProduct.hasFat ? Number((scannedProduct.fat * scale).toFixed(1)) : null,
       grams: Math.round(scale * 100)
     };
   }, [scannedProduct, scannedQty, scannedUnit]);
@@ -530,19 +567,30 @@ export function ProgressScreen({
     };
   }, [isScanning]);
 
+  // Apply a scanned/cached product, defaulting the qty/unit based on whether
+  // OFF gave us a real serving size — avoids showing 100g values as "1 serving".
+  const applyScannedProduct = (product: OFFProduct) => {
+    if (product.hasServingSize) {
+      setScannedUnit("serving");
+      setScannedQty(1);
+    } else {
+      setScannedUnit("g");
+      setScannedQty(100);
+    }
+    setScannedProduct(product);
+  };
+
   const handleBarcodeScanned = async (barcode: string) => {
     activeBarcodeRef.current = barcode;
     setIsLookingUp(true);
     setLookupTimedOut(false);
     setProductNotFound(false);
     setScannedProduct(null);
-    setScannedQty(1);
-    setScannedUnit("serving");
 
     const cached = getCachedProduct(barcode);
     if (cached) {
       if (activeBarcodeRef.current === barcode) {
-        setScannedProduct(cached);
+        applyScannedProduct(cached);
         setIsLookingUp(false);
       }
       return;
@@ -566,7 +614,7 @@ export function ProgressScreen({
       const parsed = parseOFFProduct(data);
       if (parsed) {
         setCachedProduct(barcode, parsed);
-        setScannedProduct(parsed);
+        applyScannedProduct(parsed);
       } else {
         setProductNotFound(true);
       }
@@ -2385,9 +2433,15 @@ export function ProgressScreen({
                   <h3 className="text-white text-base font-medium tracking-wide leading-tight">
                     {scannedProduct.name}
                   </h3>
-                  <span className="text-[10px] text-zinc-400 font-light mt-0.5">
-                    Serving Size: {scannedProduct.servingSizeDisplay} ({scannedProduct.servingSizeGrams}g)
-                  </span>
+                  {scannedProduct.hasServingSize ? (
+                    <span className="text-[10px] text-zinc-400 font-light mt-0.5">
+                      Serving Size: {scannedProduct.servingSizeDisplay} ({scannedProduct.servingSizeGrams}g)
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-amber-400/80 font-light mt-0.5">
+                      No serving size on package — values shown per 100g
+                    </span>
+                  )}
                 </div>
                 <button 
                   onClick={() => setScannedProduct(null)}
@@ -2405,29 +2459,29 @@ export function ProgressScreen({
               ) : (
                 <div className="grid grid-cols-4 gap-2 bg-white/[0.02] border border-white/5 rounded-2xl p-4">
                   {[
-                    { 
-                      label: "Calories", 
-                      value: scannedPreview ? Math.round(scannedPreview.calories) : 0, 
-                      unit: "kcal", 
-                      color: "text-white" 
+                    {
+                      label: "Calories",
+                      value: scannedPreview && scannedPreview.calories !== null ? Math.round(scannedPreview.calories) : "—",
+                      unit: "kcal",
+                      color: "text-white"
                     },
-                    { 
-                      label: "Protein", 
-                      value: scannedPreview ? formatScore(scannedPreview.protein) : 0, 
-                      unit: "g", 
-                      color: "text-emerald-400" 
+                    {
+                      label: "Protein",
+                      value: scannedPreview && scannedPreview.protein !== null ? formatScore(scannedPreview.protein) : "—",
+                      unit: "g",
+                      color: "text-emerald-400"
                     },
-                    { 
-                      label: "Carbs", 
-                      value: scannedPreview ? formatScore(scannedPreview.carbs) : 0, 
-                      unit: "g", 
-                      color: "text-sky-400" 
+                    {
+                      label: "Carbs",
+                      value: scannedPreview && scannedPreview.carbs !== null ? formatScore(scannedPreview.carbs) : "—",
+                      unit: "g",
+                      color: "text-sky-400"
                     },
-                    { 
-                      label: "Fat", 
-                      value: scannedPreview ? formatScore(scannedPreview.fat) : 0, 
-                      unit: "g", 
-                      color: "text-indigo-400" 
+                    {
+                      label: "Fat",
+                      value: scannedPreview && scannedPreview.fat !== null ? formatScore(scannedPreview.fat) : "—",
+                      unit: "g",
+                      color: "text-indigo-400"
                     },
                   ].map((m) => (
                     <div key={m.label} className="flex flex-col items-center gap-0.5 bg-black/30 rounded-xl py-2 px-1">
@@ -2502,10 +2556,10 @@ export function ProgressScreen({
                     onAddFoodLog({
                       id: Date.now().toString(),
                       name: label,
-                      calories: scannedPreview ? scannedPreview.calories : 0,
-                      protein: scannedPreview ? scannedPreview.protein : 0,
-                      carbs: scannedPreview ? scannedPreview.carbs : 0,
-                      fats: scannedPreview ? scannedPreview.fat : 0,
+                      calories: scannedPreview?.calories ?? 0,
+                      protein: scannedPreview?.protein ?? 0,
+                      carbs: scannedPreview?.carbs ?? 0,
+                      fats: scannedPreview?.fat ?? 0,
                       timestamp: Date.now()
                     });
 
