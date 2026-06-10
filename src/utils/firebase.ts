@@ -9,23 +9,26 @@ import {
   browserLocalPersistence,
   User as FirebaseUser 
 } from "firebase/auth";
-import { 
-  getFirestore, 
-  doc, 
-  getDoc, 
+import {
+  getFirestore,
+  doc,
+  getDoc,
   getDocFromServer,
-  setDoc, 
+  setDoc,
   updateDoc,
-  collection, 
-  query, 
-  where, 
-  getDocs, 
+  collection,
+  query,
+  where,
+  getDocs,
   addDoc,
   deleteDoc,
   enableIndexedDbPersistence,
   initializeFirestore,
   persistentLocalCache,
-  persistentMultipleTabManager
+  persistentMultipleTabManager,
+  serverTimestamp,
+  increment,
+  Timestamp
 } from "firebase/firestore";
 import firebaseConfigImport from "../../firebase-applet-config.json";
 import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, RecoveryMetric } from "../types";
@@ -504,5 +507,111 @@ export async function logoutUser(): Promise<void> {
     await signOut(auth);
   } catch (err) {
     console.error("Sign-out failed: ", err);
+  }
+}
+
+// BARCODE CACHE OPERATIONS (shared, cross-user)
+
+export const BARCODE_CACHE_SCHEMA_VERSION = 1;
+
+// Nutrition values that pass through to the shared cache, independent of provenance.
+export interface BarcodeCacheProduct {
+  name: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  servingSizeGrams: number;
+  servingSizeDisplay: string;
+  hasCalories: boolean;
+  hasProtein: boolean;
+  hasCarbs: boolean;
+  hasFat: boolean;
+  hasServingSize: boolean;
+  nutritionUnavailable: boolean;
+}
+
+export interface BarcodeCacheDoc extends BarcodeCacheProduct {
+  barcode: string;
+  schemaVersion: number;
+  source: "off" | "user_correction";
+  offStatus: number;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+  lastVerifiedAt: Timestamp;
+  verifiedCount: number;
+}
+
+const BARCODE_FORMAT_REGEX = /^[0-9]{8,14}$/;
+const BARCODE_CACHE_MAX_CALORIES = 900;
+const BARCODE_CACHE_MAX_MACRO_GRAMS = 100;
+
+// EAN-8/EAN-13/UPC-A barcodes only — anything else (e.g. a QR code payload)
+// is never read from or written to the shared cache.
+export function isValidBarcodeFormat(barcode: string): boolean {
+  return BARCODE_FORMAT_REGEX.test(barcode);
+}
+
+// Sanity bounds so a single malformed OFF entry can't poison the shared cache for every user.
+export function isProductInRange(product: BarcodeCacheProduct): boolean {
+  return (
+    product.calories >= 0 && product.calories <= BARCODE_CACHE_MAX_CALORIES &&
+    product.protein >= 0 && product.protein <= BARCODE_CACHE_MAX_MACRO_GRAMS &&
+    product.carbs >= 0 && product.carbs <= BARCODE_CACHE_MAX_MACRO_GRAMS &&
+    product.fat >= 0 && product.fat <= BARCODE_CACHE_MAX_MACRO_GRAMS
+  );
+}
+
+// Complete entries are trusted for 90 days; partial/unavailable entries are
+// re-checked against OFF after 14 days in case the community fills the gaps.
+// Any schemaVersion mismatch is treated as stale immediately.
+export function isBarcodeCacheStale(entry: BarcodeCacheDoc): boolean {
+  if (entry.schemaVersion !== BARCODE_CACHE_SCHEMA_VERSION) return true;
+
+  const lastVerifiedMs = entry.lastVerifiedAt?.toMillis ? entry.lastVerifiedAt.toMillis() : 0;
+  const isComplete = entry.hasCalories && entry.hasProtein && entry.hasCarbs && entry.hasFat;
+  const ttlMs = (isComplete ? 90 : 14) * 24 * 60 * 60 * 1000;
+
+  return Date.now() - lastVerifiedMs > ttlMs;
+}
+
+export async function getBarcodeCacheEntry(barcode: string): Promise<BarcodeCacheDoc | null> {
+  if (!CLOUD_SYNC_ENABLED) return null;
+  if (!isValidBarcodeFormat(barcode)) return null;
+
+  const path = `barcodeCache/${barcode}`;
+  try {
+    const snap = await getDoc(doc(db, "barcodeCache", barcode));
+    if (!snap.exists()) return null;
+    return snap.data() as BarcodeCacheDoc;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+    return null;
+  }
+}
+
+// Write-through: only called after a successful, in-range OFF parse.
+// Negative misses (status !== 1) are never written in v1.
+export async function saveBarcodeCacheEntry(barcode: string, product: BarcodeCacheProduct): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+  if (!isValidBarcodeFormat(barcode)) return;
+  if (!isProductInRange(product)) return;
+
+  const path = `barcodeCache/${barcode}`;
+  try {
+    const now = serverTimestamp();
+    await setDoc(doc(db, "barcodeCache", barcode), {
+      barcode,
+      ...product,
+      schemaVersion: BARCODE_CACHE_SCHEMA_VERSION,
+      source: "off",
+      offStatus: 1,
+      createdAt: now,
+      updatedAt: now,
+      lastVerifiedAt: now,
+      verifiedCount: increment(1)
+    }, { merge: true });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
   }
 }

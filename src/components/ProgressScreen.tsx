@@ -13,6 +13,13 @@ import { TemplateBuilderOverlay } from "./TemplateBuilder";
 import { getAdherenceDate, getAdherenceDateStr, isSameAdherenceDay } from "../utils/timeTracker";
 import { formatScore, formatWeight } from "../utils/formatters";
 import { NumericInput } from "./NumericInput";
+import {
+  BARCODE_CACHE_SCHEMA_VERSION,
+  BarcodeCacheDoc,
+  getBarcodeCacheEntry,
+  saveBarcodeCacheEntry,
+  isBarcodeCacheStale
+} from "../utils/firebase";
 
 interface OFFProduct {
   name: string;
@@ -28,30 +35,19 @@ interface OFFProduct {
   hasFat: boolean;
   hasServingSize: boolean;
   nutritionUnavailable: boolean;
+  schemaVersion: number;
 }
 
-// Older cached entries predate the per-field availability flags below —
-// fill them in so stale localStorage data doesn't crash or mis-render the modal.
-const migrateCachedProduct = (p: any): OFFProduct => ({
-  name: p.name ?? "Unknown Product",
-  calories: p.calories ?? 0,
-  protein: p.protein ?? 0,
-  carbs: p.carbs ?? 0,
-  fat: p.fat ?? 0,
-  servingSizeGrams: p.servingSizeGrams ?? 100,
-  servingSizeDisplay: p.servingSizeDisplay ?? "100g",
-  hasCalories: p.hasCalories ?? true,
-  hasProtein: p.hasProtein ?? true,
-  hasCarbs: p.hasCarbs ?? true,
-  hasFat: p.hasFat ?? true,
-  hasServingSize: p.hasServingSize ?? !(p.servingSizeGrams === 100 && p.servingSizeDisplay === "100g"),
-  nutritionUnavailable: p.nutritionUnavailable ?? false,
-});
-
+// Schema-versioned: a mismatch (including entries from before this field
+// existed) is treated as a cache miss so the product is re-fetched fresh
+// from the shared Firestore cache or OFF rather than risking a stale shape.
 const getCachedProduct = (barcode: string): OFFProduct | null => {
   try {
     const cached = localStorage.getItem(`vaelor_barcode_${barcode}`);
-    if (cached) return migrateCachedProduct(JSON.parse(cached));
+    if (!cached) return null;
+    const parsed = JSON.parse(cached);
+    if (parsed.schemaVersion !== BARCODE_CACHE_SCHEMA_VERSION) return null;
+    return parsed as OFFProduct;
   } catch (e) {
     console.error("Error reading barcode cache", e);
   }
@@ -65,6 +61,25 @@ const setCachedProduct = (barcode: string, product: OFFProduct) => {
     console.error("Error writing barcode cache", e);
   }
 };
+
+// Shared Firestore cache entries carry provenance fields the local OFFProduct
+// shape doesn't need — strip them down before using/persisting locally.
+const fromBarcodeCacheDoc = (entry: BarcodeCacheDoc): OFFProduct => ({
+  name: entry.name,
+  calories: entry.calories,
+  protein: entry.protein,
+  carbs: entry.carbs,
+  fat: entry.fat,
+  servingSizeGrams: entry.servingSizeGrams,
+  servingSizeDisplay: entry.servingSizeDisplay,
+  hasCalories: entry.hasCalories,
+  hasProtein: entry.hasProtein,
+  hasCarbs: entry.hasCarbs,
+  hasFat: entry.hasFat,
+  hasServingSize: entry.hasServingSize,
+  nutritionUnavailable: entry.nutritionUnavailable,
+  schemaVersion: BARCODE_CACHE_SCHEMA_VERSION,
+});
 
 const parseOFFProduct = (data: any): OFFProduct | null => {
   if (!data || data.status !== 1 || !data.product) return null;
@@ -164,7 +179,8 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
     hasCarbs,
     hasFat,
     hasServingSize,
-    nutritionUnavailable
+    nutritionUnavailable,
+    schemaVersion: BARCODE_CACHE_SCHEMA_VERSION
   };
 };
 
@@ -587,6 +603,7 @@ export function ProgressScreen({
     setProductNotFound(false);
     setScannedProduct(null);
 
+    // L1: per-device localStorage cache
     const cached = getCachedProduct(barcode);
     if (cached) {
       if (activeBarcodeRef.current === barcode) {
@@ -594,6 +611,22 @@ export function ProgressScreen({
         setIsLookingUp(false);
       }
       return;
+    }
+
+    // L2: shared Firestore cache (no-ops if cloud sync is disabled)
+    try {
+      const sharedEntry = await getBarcodeCacheEntry(barcode);
+      if (activeBarcodeRef.current !== barcode) return; // Stale lookup guard
+
+      if (sharedEntry && !isBarcodeCacheStale(sharedEntry)) {
+        const product = fromBarcodeCacheDoc(sharedEntry);
+        setCachedProduct(barcode, product);
+        applyScannedProduct(product);
+        setIsLookingUp(false);
+        return;
+      }
+    } catch (e) {
+      console.error("Error reading shared barcode cache", e);
     }
 
     const controller = new AbortController();
@@ -615,6 +648,10 @@ export function ProgressScreen({
       if (parsed) {
         setCachedProduct(barcode, parsed);
         applyScannedProduct(parsed);
+        // Write-through to the shared cache — fire-and-forget, validated/no-op internally.
+        saveBarcodeCacheEntry(barcode, parsed).catch((err) => {
+          console.error("Error writing shared barcode cache", err);
+        });
       } else {
         setProductNotFound(true);
       }
