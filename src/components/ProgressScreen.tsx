@@ -161,6 +161,14 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
     hasServingSize = true;
   }
 
+  // OFF placeholder convention: "1 portion (100 g)", "100g", "Nutrients per 100g",
+  // or serving_quantity=100 usually just means "values are per 100g", not a real
+  // serving. Numerically inert (100g via "serving" == 100g via "g"), so it's safe
+  // to relabel as "no serving size" rather than show a misleading "1 serving".
+  if (hasServingSize && servingSizeGrams === 100) {
+    hasServingSize = false;
+  }
+
   if (!hasServingSize) {
     servingSizeGrams = 100;
     servingSizeDisplay = "100g";
