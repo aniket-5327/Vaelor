@@ -8,6 +8,7 @@ import { ProgressScreen } from "./ProgressScreen";
 import { WeeklyReportScreen } from "./WeeklyReportScreen";
 import { RecoveryScreen } from "./RecoveryScreen";
 import { TopNavigation } from "./TopNavigation";
+import ScreenErrorBoundary from "./ScreenErrorBoundary";
 import { ProfileDrawer } from "./Profile/ProfileDrawer";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { User as FirebaseUser } from "firebase/auth";
@@ -208,16 +209,18 @@ export function MainAppScreen({
               transition={{ duration: 0.15 }}
               className="w-full h-full absolute inset-0"
             >
-              <ResultsDashboard
-                initialAnswers={answers}
-                onReset={onReset}
-                onScroll={handleScroll}
-                onUpdateAnswers={onUpdateAnswers}
-                biomechanics={biomechanics}
-                foodLogs={foodLogs}
-                sleepLogs={sleepLogs}
-                weightLogs={weightLogs}
-              />
+              <ScreenErrorBoundary screenName="dashboard">
+                <ResultsDashboard
+                  initialAnswers={answers}
+                  onReset={onReset}
+                  onScroll={handleScroll}
+                  onUpdateAnswers={onUpdateAnswers}
+                  biomechanics={biomechanics}
+                  foodLogs={foodLogs}
+                  sleepLogs={sleepLogs}
+                  weightLogs={weightLogs}
+                />
+              </ScreenErrorBoundary>
             </motion.div>
           )}
           
@@ -230,7 +233,9 @@ export function MainAppScreen({
               transition={{ duration: 0.15 }}
               className="w-full h-full absolute inset-0"
             >
-              <NutritionScreen onScroll={handleScroll} onOpenFlow={handleOpenFlow} />
+              <ScreenErrorBoundary screenName="nutrition">
+                <NutritionScreen onScroll={handleScroll} onOpenFlow={handleOpenFlow} />
+              </ScreenErrorBoundary>
             </motion.div>
           )}
 
@@ -243,23 +248,25 @@ export function MainAppScreen({
               transition={{ duration: 0.15 }}
               className="w-full h-full absolute inset-0"
             >
-              <ProgressScreen
-                answers={answers}
-                foodLogs={foodLogs}
-                sleepLogs={sleepLogs}
-                weightLogs={weightLogs}
-                onAddFoodLog={onAddFoodLog}
-                onAddSleepLog={onAddSleepLog}
-                onAddWeightLog={onAddWeightLog}
-                onDeleteWeightLog={onDeleteWeightLog}
-                onDeleteSleepLog={onDeleteSleepLog}
-                onDeleteFoodLog={onDeleteFoodLog}
-                onScroll={handleScroll}
-                biomechanics={biomechanics}
-                initialFlow={pendingFlow}
-                onFlowConsumed={() => setPendingFlow(null)}
-                onFlowClosed={handleFlowClosed}
-              />
+              <ScreenErrorBoundary screenName="progress">
+                <ProgressScreen
+                  answers={answers}
+                  foodLogs={foodLogs}
+                  sleepLogs={sleepLogs}
+                  weightLogs={weightLogs}
+                  onAddFoodLog={onAddFoodLog}
+                  onAddSleepLog={onAddSleepLog}
+                  onAddWeightLog={onAddWeightLog}
+                  onDeleteWeightLog={onDeleteWeightLog}
+                  onDeleteSleepLog={onDeleteSleepLog}
+                  onDeleteFoodLog={onDeleteFoodLog}
+                  onScroll={handleScroll}
+                  biomechanics={biomechanics}
+                  initialFlow={pendingFlow}
+                  onFlowConsumed={() => setPendingFlow(null)}
+                  onFlowClosed={handleFlowClosed}
+                />
+              </ScreenErrorBoundary>
             </motion.div>
           )}
           
@@ -272,14 +279,16 @@ export function MainAppScreen({
               transition={{ duration: 0.15 }}
               className="w-full h-full absolute inset-0"
             >
-              <WeeklyReportScreen
-                answers={answers}
-                foodLogs={foodLogs}
-                sleepLogs={sleepLogs}
-                weightLogs={weightLogs}
-                biomechanics={biomechanics}
-                onScroll={handleScroll}
-              />
+              <ScreenErrorBoundary screenName="weekly-report">
+                <WeeklyReportScreen
+                  answers={answers}
+                  foodLogs={foodLogs}
+                  sleepLogs={sleepLogs}
+                  weightLogs={weightLogs}
+                  biomechanics={biomechanics}
+                  onScroll={handleScroll}
+                />
+              </ScreenErrorBoundary>
             </motion.div>
           )}
 
@@ -292,7 +301,9 @@ export function MainAppScreen({
               transition={{ duration: 0.15 }}
               className="w-full h-full absolute inset-0"
             >
-              <RecoveryScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onScroll={handleScroll} biomechanics={biomechanics} onOpenWeeklyReport={handleOpenWeeklyReport} />
+              <ScreenErrorBoundary screenName="recovery">
+                <RecoveryScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onScroll={handleScroll} biomechanics={biomechanics} onOpenWeeklyReport={handleOpenWeeklyReport} />
+              </ScreenErrorBoundary>
             </motion.div>
           )}
         </AnimatePresence>
