@@ -15,6 +15,7 @@ import {
   doc,
   getDoc,
   setDoc,
+  addDoc,
   collection,
   query,
   where,
@@ -573,4 +574,30 @@ export async function saveBarcodeCacheEntry(barcode: string, product: BarcodeCac
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
+}
+
+// SEARCH ANALYTICS (lightweight, fire-and-forget)
+
+export type SearchAnalyticsEvent =
+  | { event: "search_query"; query: string; resultCount: number }
+  | { event: "search_select"; query: string; selectedFood: string; selectedCategory: string; selectedRank: number; resultCount: number }
+  | { event: "search_no_result"; query: string }
+  | { event: "search_abandon"; query: string; resultCount: number };
+
+// Fire-and-forget: never awaited by callers, never throws, never blocks the UI.
+// Skips silently if cloud sync is disabled, the user is signed out, or the
+// client is offline (this project uses getFirestore without persistent cache,
+// so offline writes would fail outright rather than queue).
+export function logSearchEvent(payload: SearchAnalyticsEvent): void {
+  if (!CLOUD_SYNC_ENABLED) return;
+  if (!auth.currentUser) return;
+  if (!navigator.onLine) return;
+
+  addDoc(collection(db, "searchAnalytics"), {
+    ...payload,
+    userId: auth.currentUser.uid,
+    timestamp: serverTimestamp()
+  }).catch(() => {
+    // Analytics failures must never surface to the user.
+  });
 }

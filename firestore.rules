@@ -25,6 +25,12 @@ service cloud.firestore {
       allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
     }
 
+    // Write-only analytics events for the nutrition search box.
+    match /searchAnalytics/{eventId} {
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow read, update, delete: if false;
+    }
+
     // Shared, cross-user barcode -> nutrition cache. Doc ID is the barcode itself.
     match /barcodeCache/{barcode} {
       allow read: if request.auth != null;

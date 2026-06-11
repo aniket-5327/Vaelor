@@ -3,11 +3,14 @@
  * Extracted from ProgressScreen for shared use.
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Search, X } from "lucide-react";
 import { NIFood } from "../types";
 import { NI_DATABASE } from "../utils/niDatabase";
+import { logSearchEvent } from "../utils/firebase";
+
+const SEARCH_TRACKING_DEBOUNCE_MS = 600;
 
 const SYNONYM_MAP: Record<string, string[]> = {
   "biriyani": ["biryani"],
@@ -70,6 +73,10 @@ export const NISearchBox = React.memo(({
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+
+  // Tracks whether search_abandon has already been logged for the current query,
+  // so blur/clear/click-outside don't double-fire it.
+  const abandonFiredRef = useRef(false);
 
   // Sync query with external selection
   useEffect(() => {
@@ -309,6 +316,25 @@ export const NISearchBox = React.memo(({
     return scored.map(s => s.food).slice(0, 12);
   }, [query]);
 
+  // Debounced search_query / search_no_result tracking. Resets the
+  // abandon flag for each new query so a later blur/clear can log it.
+  useEffect(() => {
+    if (niSelected) return;
+    if (!query.trim() || query.length < 2) return;
+
+    abandonFiredRef.current = false;
+
+    const timer = setTimeout(() => {
+      if (results.length === 0) {
+        logSearchEvent({ event: "search_no_result", query });
+      } else {
+        logSearchEvent({ event: "search_query", query, resultCount: results.length });
+      }
+    }, SEARCH_TRACKING_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+  }, [query, results, niSelected]);
+
   return (
     <div className="relative" ref={niSearchRef}>
       <div className="relative flex items-center">
@@ -331,6 +357,10 @@ export const NISearchBox = React.memo(({
             setTimeout(() => {
               if (niSearchRef.current && !niSearchRef.current.contains(document.activeElement)) {
                 setDropdownOpen(false);
+                if (!niSelected && query.trim().length >= 2 && !abandonFiredRef.current) {
+                  abandonFiredRef.current = true;
+                  logSearchEvent({ event: "search_abandon", query, resultCount: results.length });
+                }
               }
             }, 150);
           }}
@@ -339,6 +369,10 @@ export const NISearchBox = React.memo(({
         {query && (
           <button
             onClick={() => {
+              if (!niSelected && query.trim().length >= 2 && !abandonFiredRef.current) {
+                abandonFiredRef.current = true;
+                logSearchEvent({ event: "search_abandon", query, resultCount: results.length });
+              }
               setQuery("");
               onSelect(null);
               setDropdownOpen(false);
@@ -364,6 +398,15 @@ export const NISearchBox = React.memo(({
               <button
                 key={i}
                 onClick={() => {
+                  abandonFiredRef.current = true;
+                  logSearchEvent({
+                    event: "search_select",
+                    query,
+                    selectedFood: food.name,
+                    selectedCategory: food.category,
+                    selectedRank: i + 1,
+                    resultCount: results.length
+                  });
                   onSelect(food);
                   setQuery(food.name);
                   setDropdownOpen(false);
