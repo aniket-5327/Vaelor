@@ -9,6 +9,53 @@ import { Search, X } from "lucide-react";
 import { NIFood } from "../types";
 import { NI_DATABASE } from "../utils/niDatabase";
 
+const SYNONYM_MAP: Record<string, string[]> = {
+  "biriyani": ["biryani"],
+  "biryani": ["biriyani"],
+  "panner": ["paneer"],
+  "paneer": ["panner"],
+  "chappati": ["chapati"],
+  "chapati": ["roti"],
+  "roti": ["chapati"],
+  "phulka": ["roti"],
+  "chaas": ["buttermilk"],
+  "buttermilk": ["chaas"],
+  "curd": ["dahi"],
+  "dahi": ["curd"],
+  "noodles": ["chowmein"],
+  "chowmein": ["noodles"],
+  "hakka": ["chowmein"],
+  "roll": ["frankie"],
+  "frankie": ["roll"],
+  "kathi roll": ["roll"]
+};
+
+// Helper for Levenshtein distance
+const getLevenshteinDistance = (a: string, b: string): number => {
+  const distanceMatrix = Array(b.length + 1).fill(null).map(() => Array(a.length + 1).fill(null));
+
+  for (let i = 0; i <= a.length; i += 1) {
+    distanceMatrix[0][i] = i;
+  }
+
+  for (let j = 0; j <= b.length; j += 1) {
+    distanceMatrix[j][0] = j;
+  }
+
+  for (let j = 1; j <= b.length; j += 1) {
+    for (let i = 1; i <= a.length; i += 1) {
+      const indicator = a[i - 1] === b[j - 1] ? 0 : 1;
+      distanceMatrix[j][i] = Math.min(
+        distanceMatrix[j][i - 1] + 1, // deletion
+        distanceMatrix[j - 1][i] + 1, // insertion
+        distanceMatrix[j - 1][i - 1] + indicator // substitution
+      );
+    }
+  }
+
+  return distanceMatrix[b.length][a.length];
+};
+
 export const NISearchBox = React.memo(({
   onSelect,
   niSelected,
@@ -73,26 +120,73 @@ export const NISearchBox = React.memo(({
       }
     };
 
+    // Generate query aliases/synonyms
+    const aliases = [q];
+    if (SYNONYM_MAP[q]) {
+      aliases.push(...SYNONYM_MAP[q]);
+    }
+    const words = q.split(/\s+/).filter(Boolean);
+    if (words.length > 1) {
+      words.forEach((word, idx) => {
+        if (SYNONYM_MAP[word]) {
+          SYNONYM_MAP[word].forEach(syn => {
+            const newWords = [...words];
+            newWords[idx] = syn;
+            aliases.push(newWords.join(" "));
+          });
+        }
+      });
+    }
+
+    const allQueryVariants = Array.from(new Set(aliases)).flatMap(eq => {
+      const eqSingular = eq.endsWith("s") && eq.length > 3 ? eq.slice(0, -1) : eq;
+      return eq === eqSingular ? [eq] : [eq, eqSingular];
+    });
+
     const queryTokens = q.split(/\s+/).filter(Boolean);
 
-    const matched = NI_DATABASE.filter(f => {
+    let matched = NI_DATABASE.filter(f => {
       const nameLower = f.name.toLowerCase();
       if ((q === "egg" || q === "eggs" || qSingular === "egg") && nameLower.includes("veggie")) {
         return false;
       }
-      // 1. Check direct phrase match
-      if (nameLower.includes(q) || nameLower.includes(qSingular)) {
+      // 1. Check direct phrase match with synonym expansion
+      if (allQueryVariants.some(variant => nameLower.includes(variant))) {
         return true;
       }
-      // 2. Check tokenized match (all search tokens must be present in the food name)
+      // 2. Check tokenized match with synonym expansion (all search tokens must be present/synonym-matched)
       if (queryTokens.length > 1) {
         return queryTokens.every(token => {
-          const tokenSingular = token.endsWith("s") && token.length > 3 ? token.slice(0, -1) : token;
-          return nameLower.includes(token) || nameLower.includes(tokenSingular);
+          const syns = [token];
+          if (SYNONYM_MAP[token]) {
+            syns.push(...SYNONYM_MAP[token]);
+          }
+          return syns.some(s => {
+            const sSing = s.endsWith("s") && s.length > 3 ? s.slice(0, -1) : s;
+            return nameLower.includes(s) || nameLower.includes(sSing);
+          });
         });
       }
       return false;
     });
+
+    // Fuzzy fallback: only run if normal search returns zero results and query length >= 4
+    if (matched.length === 0 && q.length >= 4) {
+      matched = NI_DATABASE.filter(f => {
+        const nameLower = f.name.toLowerCase();
+        if ((q === "egg" || q === "eggs" || qSingular === "egg") && nameLower.includes("veggie")) {
+          return false;
+        }
+
+        const foodTokens = nameLower.split(/\s+/).filter(Boolean);
+        return queryTokens.every(qToken => {
+          if (qToken.length < 4) {
+            return foodTokens.some(fToken => fToken.includes(qToken));
+          }
+          return foodTokens.some(fToken => getLevenshteinDistance(qToken, fToken) <= 1);
+        });
+      });
+    }
 
     const scored = matched.map(f => {
       const nameLower = f.name.toLowerCase();
@@ -100,46 +194,107 @@ export const NISearchBox = React.memo(({
       const cleanNameSingular = cleanName.endsWith("s") && cleanName.length > 3 ? cleanName.slice(0, -1) : cleanName;
 
       let score = 0;
-      const escapedQ = escapeRegExp(q);
-      const escapedQSingular = escapeRegExp(qSingular);
 
-      if (cleanName === q || cleanName === qSingular || cleanNameSingular === q || cleanNameSingular === qSingular) {
-        score += 100; // Exact Match
-      } else if (cleanName.startsWith(q) || cleanName.startsWith(qSingular)) {
-        score += 50;  // Word Match (Starts With)
-      } else if (
-        safeTestRegex(`\\b${escapedQ}\\b`, nameLower) ||
-        safeTestRegex(`\\b${escapedQSingular}\\b`, nameLower)
-      ) {
-        score += 30;  // Full Phrase Word Boundary Match
-      } else if (
-        safeTestRegex(`\\b${escapedQ}`, nameLower) ||
-        safeTestRegex(`\\b${escapedQSingular}`, nameLower)
-      ) {
-        score += 20;  // Full Phrase Prefix Match
+      let matchesExact = false;
+      let matchesStartsWith = false;
+      let matchesWordBoundary = false;
+      let matchesWordPrefix = false;
+
+      for (const variant of allQueryVariants) {
+        const escaped = escapeRegExp(variant);
+        if (cleanName === variant || cleanNameSingular === variant) {
+          matchesExact = true;
+        }
+        if (cleanName.startsWith(variant)) {
+          matchesStartsWith = true;
+        }
+        if (safeTestRegex(`\\b${escaped}\\b`, nameLower)) {
+          matchesWordBoundary = true;
+        }
+        if (safeTestRegex(`\\b${escaped}`, nameLower)) {
+          matchesWordPrefix = true;
+        }
+      }
+
+      if (matchesExact) {
+        score += 100;
+      } else if (matchesStartsWith) {
+        score += 60;
+      } else if (matchesWordBoundary) {
+        score += 35;
+      } else if (matchesWordPrefix) {
+        score += 22;
       } else if (
         queryTokens.length > 1 &&
         queryTokens.every(token => {
-          const tokenEsc = escapeRegExp(token);
-          const tokenSing = token.endsWith("s") && token.length > 3 ? token.slice(0, -1) : token;
-          const tokenSingEsc = escapeRegExp(tokenSing);
-          return safeTestRegex(`\\b${tokenEsc}`, nameLower) || safeTestRegex(`\\b${tokenSingEsc}`, nameLower);
+          const syns = [token];
+          if (SYNONYM_MAP[token]) {
+            syns.push(...SYNONYM_MAP[token]);
+          }
+          return syns.some(s => {
+            const sSing = s.endsWith("s") && s.length > 3 ? s.slice(0, -1) : s;
+            const tokenEsc = escapeRegExp(s);
+            const tokenSingEsc = escapeRegExp(sSing);
+            return safeTestRegex(`\\b${tokenEsc}`, nameLower) || safeTestRegex(`\\b${tokenSingEsc}`, nameLower);
+          });
         })
       ) {
-        score += 15;  // Token Word/Prefix Match
+        score += 15;
       } else {
-        score += 10;  // Partial Match
+        score += 5;
       }
 
       if ((q === "egg" || q === "eggs" || qSingular === "egg") && (nameLower.includes("eggplant") || nameLower.includes("veggie"))) {
         score -= 40;
       }
 
-      if (["Protein", "Carbs", "Dairy"].includes(f.category)) {
-        score += 5;
+      // Intent-aware boosting
+      let hasProteinIntent = false;
+      let hasCarbIntent = false;
+      let hasNoBoostIntent = false;
+
+      for (const token of queryTokens) {
+        const syns = [token];
+        if (SYNONYM_MAP[token]) {
+          syns.push(...SYNONYM_MAP[token]);
+        }
+        for (const s of syns) {
+          const sSing = s.endsWith("s") && s.length > 3 ? s.slice(0, -1) : s;
+          if (["egg", "chicken", "paneer", "whey", "soya", "fish", "mutton", "protein"].includes(s) || ["egg", "chicken", "paneer", "whey", "soya", "fish", "mutton", "protein"].includes(sSing)) {
+            hasProteinIntent = true;
+          }
+          if (["rice", "bread", "roti", "oats", "pasta"].includes(s) || ["rice", "bread", "roti", "oats", "pasta"].includes(sSing)) {
+            hasCarbIntent = true;
+          }
+          if (["roll", "frankie", "sandwich", "biryani", "momo", "chowmein", "noodles"].includes(s) || ["roll", "frankie", "sandwich", "biryani", "momo", "chowmein", "noodles"].includes(sSing)) {
+            hasNoBoostIntent = true;
+          }
+        }
+      }
+
+      if (!hasNoBoostIntent) {
+        if (hasProteinIntent && (f.category === "Protein" || f.category === "Dairy")) {
+          score += 5;
+        }
+        if (hasCarbIntent && f.category === "Carbs") {
+          score += 5;
+        }
       }
 
       score -= nameLower.length * 0.01;
+
+      // Canonical-food boost: for the bare "rice" query, prioritize staple
+      // rice preparations over incidental matches like "Rice Cakes".
+      if (q === "rice") {
+        if (
+          nameLower.includes("white rice") ||
+          nameLower.includes("brown rice") ||
+          nameLower.includes("basmati rice") ||
+          nameLower.includes("jeera rice")
+        ) {
+          score += 25;
+        }
+      }
 
       return { food: f, score };
     });
@@ -151,7 +306,7 @@ export const NISearchBox = React.memo(({
       return a.food.name.localeCompare(b.food.name);
     });
 
-    return scored.map(s => s.food).slice(0, 8);
+    return scored.map(s => s.food).slice(0, 12);
   }, [query]);
 
   return (
