@@ -480,3 +480,277 @@ export function computeRecoveryData({
     nightsAbove7,
   };
 }
+
+// ===========================================================================
+// TOP ACTION FACTS — shared pattern-detection + impact-ranking engine
+//
+// Extracted verbatim (logic-identical) from the duplicated `topActions`
+// useMemos in RecoveryScreen.tsx and WeeklyReportScreen.tsx. The two screens'
+// detection, thresholds, impact math, sort, and slice limit were byte-identical;
+// only their rendered copy differs. This function therefore returns structured
+// FACTS only (no rendered strings) — already sorted by impact and sliced to the
+// per-week limit — and each screen maps facts to its own copy.
+// ===========================================================================
+
+/** A single detected recovery action, as structured data (no rendered copy). */
+export type TopActionFact =
+  | {
+      type: 'protein';
+      pattern: 'lowIntake' | 'weekendDrop' | 'consistent';
+      lowProDaysCount: number;
+      trackedProDays: number;
+      wkdayProAvg: number;
+      wkendProAvg: number;
+      avgDailyPro: number;
+      targetPro: number;
+      deficit: number;
+      foodHint: string | null;
+      impact: number;
+    }
+  | {
+      type: 'calorieDeficit';
+      pattern: 'weekdayHeavy' | 'weekendHeavy' | 'general';
+      wkdayCalAvg: number;
+      wkendCalAvg: number;
+      calDiff: number;
+      targetCals: number;
+      avgDailyCals: number;
+      trackedCalDays: number;
+      impact: number;
+    }
+  | {
+      type: 'calorieSurplus';
+      surplus: number;
+      avgDailyCals: number;
+      targetCals: number;
+      impact: number;
+    }
+  | {
+      type: 'sleep';
+      pattern: 'consistency' | 'duration';
+      sleepVariance: number;
+      avgSleepHours: number;
+      sleepDeficit: number;
+      impact: number;
+    }
+  | {
+      type: 'weightTrend';
+      pattern: 'cutGain' | 'cutLossFast' | 'bulkLoss' | 'bulkGainFast';
+      weeklyWeightDelta: number;
+      impact: number;
+    }
+  | {
+      type: 'consistency';
+      missingDays: number;
+      missingDayNames: string[];
+      consistencyScore: number;
+      impact: number;
+    };
+
+/**
+ * Inputs for computeTopActionFacts. Accepts the (already-rounded-where-relevant)
+ * recovery snapshot each screen derives from computeRecoveryData. Only the fields
+ * the detection logic actually reads are required — note `consistencyScore` is
+ * expected pre-rounded, exactly as both screens passed it before extraction.
+ */
+export interface TopActionInputs {
+  recoveryData: {
+    isLocked: boolean;
+    hasData: boolean;
+    recentFood: FoodLog[];
+    proByDay: Map<string, number>;
+    calsByDay: Map<string, number>;
+    avgDailyPro: number;
+    avgDailyCals: number;
+    avgSleepHours: number;
+    sleepVariance: number;
+    sleepIssueType: 'consistency' | 'duration' | 'none';
+    weeklyWeightDelta: number;
+    consistencyScore: number;
+    loggedDays: Set<string>;
+  };
+  targetCals: number;
+  targetPro: number;
+  strategy: string;
+}
+
+export function computeTopActionFacts({
+  recoveryData,
+  targetCals,
+  targetPro,
+  strategy,
+}: TopActionInputs): TopActionFact[] {
+  if (recoveryData.isLocked || !recoveryData.hasData) return [];
+
+  const facts: TopActionFact[] = [];
+
+  const avgArr = (arr: number[]) =>
+    arr.length > 0 ? arr.reduce((s, v) => s + v, 0) / arr.length : 0;
+
+  const dayCategory = (dateStr: string): 'weekday' | 'weekend' => {
+    const d = new Date(dateStr);
+    return d.getDay() === 0 || d.getDay() === 6 ? 'weekend' : 'weekday';
+  };
+
+  // Top protein-contributing food names the user actually logs this week
+  const proteinByFood = new Map<string, number>();
+  recoveryData.recentFood.forEach(f => {
+    if (f.protein >= 8) {
+      proteinByFood.set(f.name, (proteinByFood.get(f.name) || 0) + f.protein);
+    }
+  });
+  const topProteinFoods = Array.from(proteinByFood.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([name]) => name);
+
+  const proKeys: string[] = Array.from(recoveryData.proByDay.keys());
+  const calKeys: string[] = Array.from(recoveryData.calsByDay.keys());
+
+  // ── 1. Protein ───────────────────────────────────────────
+  if (recoveryData.avgDailyPro > 0 && recoveryData.avgDailyPro < targetPro) {
+    const deficit = targetPro - recoveryData.avgDailyPro;
+    if (deficit > 5) {
+      const lowProDays = proKeys.filter(d => (recoveryData.proByDay.get(d) || 0) < targetPro - 10);
+      const lowProAlsoLowCal = lowProDays.filter(
+        d => (recoveryData.calsByDay.get(d) || 0) < targetCals - 100
+      );
+      const isLowIntakePattern =
+        lowProDays.length > 0 &&
+        lowProAlsoLowCal.length / lowProDays.length >= 0.6;
+
+      const wkdayProVals = proKeys
+        .filter(d => dayCategory(d) === 'weekday')
+        .map(d => recoveryData.proByDay.get(d) || 0);
+      const wkendProVals = proKeys
+        .filter(d => dayCategory(d) === 'weekend')
+        .map(d => recoveryData.proByDay.get(d) || 0);
+      const wkdayProAvg = avgArr(wkdayProVals);
+      const wkendProAvg = avgArr(wkendProVals);
+      const isWeekendDrop = wkendProVals.length > 0 && wkendProAvg < wkdayProAvg - 15;
+
+      const foodHint =
+        topProteinFoods.length >= 2
+          ? `${topProteinFoods[0]} or ${topProteinFoods[1]}`
+          : topProteinFoods[0] || null;
+
+      const pattern: 'lowIntake' | 'weekendDrop' | 'consistent' =
+        isLowIntakePattern ? 'lowIntake' : isWeekendDrop ? 'weekendDrop' : 'consistent';
+
+      facts.push({
+        type: 'protein',
+        pattern,
+        lowProDaysCount: lowProDays.length,
+        trackedProDays: proKeys.length,
+        wkdayProAvg,
+        wkendProAvg,
+        avgDailyPro: recoveryData.avgDailyPro,
+        targetPro,
+        deficit,
+        foodHint,
+        impact: deficit * 1.5,
+      });
+    }
+  }
+
+  // ── 2. Calorie Deficit / Surplus ─────────────────────────
+  if (recoveryData.avgDailyCals > 0) {
+    const calDiff = targetCals - recoveryData.avgDailyCals;
+    if (calDiff > 50) {
+      const wkdayCalVals = calKeys
+        .filter(d => dayCategory(d) === 'weekday')
+        .map(d => recoveryData.calsByDay.get(d) || 0);
+      const wkendCalVals = calKeys
+        .filter(d => dayCategory(d) === 'weekend')
+        .map(d => recoveryData.calsByDay.get(d) || 0);
+      const wkdayCalAvg = avgArr(wkdayCalVals);
+      const wkendCalAvg = avgArr(wkendCalVals);
+      const wkdayDeficitFrac = wkdayCalVals.length > 0
+        ? wkdayCalVals.filter(v => v < targetCals - 100).length / wkdayCalVals.length
+        : 0;
+      const wkendDeficitFrac = wkendCalVals.length > 0
+        ? wkendCalVals.filter(v => v < targetCals - 100).length / wkendCalVals.length
+        : 0;
+      const isWeekdayHeavy = wkendCalVals.length > 0 && wkdayDeficitFrac > 0.5 && wkendDeficitFrac < 0.4;
+      const isWeekendHeavy = wkdayCalVals.length > 0 && wkendDeficitFrac > 0.5 && wkdayDeficitFrac < 0.4;
+
+      const pattern: 'weekdayHeavy' | 'weekendHeavy' | 'general' =
+        isWeekdayHeavy ? 'weekdayHeavy' : isWeekendHeavy ? 'weekendHeavy' : 'general';
+
+      facts.push({
+        type: 'calorieDeficit',
+        pattern,
+        wkdayCalAvg,
+        wkendCalAvg,
+        calDiff,
+        targetCals,
+        avgDailyCals: recoveryData.avgDailyCals,
+        trackedCalDays: calKeys.length,
+        impact: calDiff * 0.15,
+      });
+    } else if (calDiff < -50) {
+      const surplus = Math.abs(calDiff);
+      facts.push({
+        type: 'calorieSurplus',
+        surplus,
+        avgDailyCals: recoveryData.avgDailyCals,
+        targetCals,
+        impact: surplus * 0.15,
+      });
+    }
+  }
+
+  // ── 3. Sleep ─────────────────────────────────────────────
+  if (recoveryData.avgSleepHours > 0 && recoveryData.avgSleepHours < 7) {
+    const sleepDeficit = 7 - recoveryData.avgSleepHours;
+    facts.push({
+      type: 'sleep',
+      pattern: recoveryData.sleepIssueType === 'consistency' ? 'consistency' : 'duration',
+      sleepVariance: recoveryData.sleepVariance,
+      avgSleepHours: recoveryData.avgSleepHours,
+      sleepDeficit,
+      impact: sleepDeficit * 45,
+    });
+  }
+
+  // ── 4. Weight Trend Divergence ───────────────────────────
+  if (recoveryData.weeklyWeightDelta !== 0) {
+    const wd = recoveryData.weeklyWeightDelta;
+    if (strategy === 'Cut' && wd > 0.1) {
+      facts.push({ type: 'weightTrend', pattern: 'cutGain', weeklyWeightDelta: wd, impact: Math.abs(wd - (-0.4)) * 30 });
+    } else if (strategy === 'Cut' && wd < -0.8) {
+      facts.push({ type: 'weightTrend', pattern: 'cutLossFast', weeklyWeightDelta: wd, impact: Math.abs(wd - (-0.4)) * 30 });
+    } else if (strategy === 'Lean Bulk' && wd < -0.1) {
+      facts.push({ type: 'weightTrend', pattern: 'bulkLoss', weeklyWeightDelta: wd, impact: Math.abs(wd - 0.25) * 30 });
+    } else if (strategy === 'Lean Bulk' && wd > 0.5) {
+      facts.push({ type: 'weightTrend', pattern: 'bulkGainFast', weeklyWeightDelta: wd, impact: Math.abs(wd - 0.25) * 30 });
+    }
+  }
+
+  // ── 5. Consistency (only when significantly low) ─────────
+  if (recoveryData.consistencyScore < 75) {
+    const missingDays = 7 - Math.round(recoveryData.consistencyScore / 100 * 7);
+    const todayBase = new Date();
+    todayBase.setHours(0, 0, 0, 0);
+    const missingDayNames: string[] = [];
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(todayBase);
+      day.setDate(day.getDate() - d);
+      if (!recoveryData.loggedDays.has(day.toDateString())) {
+        missingDayNames.push(day.toLocaleDateString('en-US', { weekday: 'short' }));
+      }
+    }
+    facts.push({
+      type: 'consistency',
+      missingDays,
+      missingDayNames,
+      consistencyScore: recoveryData.consistencyScore,
+      impact: (100 - recoveryData.consistencyScore) * 0.20,
+    });
+  }
+
+  // Sort by impact. With sparse data produce 1 high-confidence rec; otherwise top 3.
+  facts.sort((a, b) => b.impact - a.impact);
+  const limit = proKeys.length < 3 && calKeys.length < 3 ? 1 : 3;
+  return facts.slice(0, limit);
+}

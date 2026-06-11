@@ -4,9 +4,132 @@ import { Moon, Activity, ShieldCheck, ChevronDown, X, Check, FileText, ChevronRi
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDateStr } from "../utils/timeTracker";
-import { computeRecoveryData } from "../utils/recoveryEngine";
+import { computeRecoveryData, computeTopActionFacts, TopActionFact } from "../utils/recoveryEngine";
 import { formatPercentage, formatCalories, formatMacro, formatScore } from "../utils/formatters";
 import { TYPOGRAPHY } from "../styles/typography";
+
+/** A rendered top-action card: title + supporting context + recommended action + impact rank. */
+interface TopAction {
+  title: string;
+  context: string;
+  action: string;
+  impact: number;
+}
+
+// ============================================================
+// FACT → COPY MAPPER (RecoveryScreen voice — the more verbose variant)
+// Detection/thresholds/impact/ordering live in recoveryEngine.computeTopActionFacts().
+// This maps each structured fact to RecoveryScreen's exact card copy — unchanged.
+// ============================================================
+function factToAction(fact: TopActionFact): TopAction {
+  switch (fact.type) {
+    case 'protein': {
+      const foodHint = fact.foodHint;
+      let title: string, context: string, action: string;
+      if (fact.pattern === 'lowIntake') {
+        title = 'Protein Drops on Lower-Intake Days';
+        context = `Protein fell short on ${fact.lowProDaysCount} of ${fact.trackedProDays} tracked days — mostly on days when total calories were also low. When eating volume drops, protein tends to fall furthest.`;
+        action = foodHint
+          ? `On any lighter day, log ${foodHint} first. Anchoring protein before other foods prevents the gap from compounding silently.`
+          : `On lighter eating days, prioritise your highest-protein meal first to lock in protein before calories fill elsewhere.`;
+      } else if (fact.pattern === 'weekendDrop') {
+        title = 'Weekend Protein Dropoff';
+        context = `Protein averages ~${Math.round(fact.wkdayProAvg)}g on weekdays but drops to ~${Math.round(fact.wkendProAvg)}g on weekends — a ${Math.round(fact.wkdayProAvg - fact.wkendProAvg)}g gap compounding your weekly shortfall.`;
+        action = foodHint
+          ? `This weekend, plan one meal around ${foodHint}. It alone would close most of the weekend gap before it carries into the recovery score.`
+          : `Plan one structured protein meal this weekend. Unstructured days are where protein targets slip most.`;
+      } else {
+        title = 'Consistent Protein Shortfall';
+        context = `Averaging ${Math.round(fact.avgDailyPro)}g daily against a ${Math.round(fact.targetPro)}g target — a ${Math.round(fact.deficit)}g gap across all ${fact.trackedProDays} tracked days this week.`;
+        action = foodHint
+          ? `Add a serving of ${foodHint} to one meal today. Based on your recent logs, this single addition would close most of today's protein gap.`
+          : `Prioritise a protein-first meal approach today. Daily gaps of this size are the hardest to recover from across a week.`;
+      }
+      return { title, context, action, impact: fact.impact };
+    }
+    case 'calorieDeficit': {
+      let title: string, context: string, action: string;
+      if (fact.pattern === 'weekdayHeavy') {
+        title = 'Calorie Gap on Weekdays';
+        context = `Calories average ${Math.round(fact.wkdayCalAvg)} kcal on weekdays vs ${Math.round(fact.wkendCalAvg)} kcal on weekends. The ${Math.round(fact.calDiff)} kcal shortfall is concentrated in the weekday pattern — likely from busier, less structured eating.`;
+        action = `Add a consistent mid-morning or afternoon snack on work days. A small, repeatable addition closes the gap without disrupting meal structure.`;
+      } else if (fact.pattern === 'weekendHeavy') {
+        title = 'Calorie Drop on Weekends';
+        context = `Weekend intake averages ${Math.round(fact.wkendCalAvg)} kcal — ${Math.round(fact.targetCals - fact.wkendCalAvg)} kcal below target. Weekdays are closer to plan at ${Math.round(fact.wkdayCalAvg)} kcal. Unstructured days tend to mean skipped meals.`;
+        action = `Plan one additional structured meal on weekend days. Logging meals in advance on weekends prevents the pattern from repeating.`;
+      } else {
+        title = `${Math.round(fact.calDiff)} kcal Daily Shortfall`;
+        context = `Averaging ${Math.round(fact.avgDailyCals)} kcal against a ${Math.round(fact.targetCals)} kcal target across ${fact.trackedCalDays} tracked days. A consistent deficit at this level slows recovery and reduces training adaptation over time.`;
+        action = `Slightly increase portions at your most frequent logged meal. A ${Math.round(fact.calDiff / 2)}–${Math.round(fact.calDiff)} kcal addition distributed across two meals is the cleanest fix.`;
+      }
+      return { title, context, action, impact: fact.impact };
+    }
+    case 'calorieSurplus':
+      return {
+        title: `${Math.round(fact.surplus)} kcal Daily Surplus`,
+        context: `Averaging ${Math.round(fact.avgDailyCals)} kcal against a ${Math.round(fact.targetCals)} kcal target — a ${Math.round(fact.surplus)} kcal surplus across tracked days.`,
+        action: `Review the portion size at your most calorie-dense logged meal. A reduction of ${Math.round(fact.surplus * 0.6)}–${Math.round(fact.surplus)} kcal at one sitting is usually enough to realign.`,
+        impact: fact.impact,
+      };
+    case 'sleep': {
+      const avgHrsFmt = `${Math.floor(fact.avgSleepHours)}h ${Math.round((fact.avgSleepHours % 1) * 60)}m`;
+      if (fact.pattern === 'consistency') {
+        return {
+          title: 'Inconsistent Sleep Schedule',
+          context: `Sleep duration swings ~${(Math.round(fact.sleepVariance * 10) / 10).toFixed(1)} hrs between nights this week. Variable bedtimes disrupt the slow-wave and REM cycles that drive muscle repair and CNS recovery — even when total weekly hours appear acceptable.`,
+          action: `Set one fixed wake-up time and hold it for 7 days regardless of bedtime. Consistent wake times reset circadian rhythm faster than any other single sleep intervention.`,
+          impact: fact.impact,
+        };
+      }
+      return {
+        title: 'Sleep Below Recovery Threshold',
+        context: `Averaging ${avgHrsFmt} nightly — ${Math.floor(fact.sleepDeficit)}h ${Math.round((fact.sleepDeficit % 1) * 60)}m below the 7-hour recovery minimum. Sleep is the highest-weighted factor in the recovery score at 35% of total readiness.`,
+        action: `Move bedtime ${Math.round(fact.sleepDeficit * 60)} minutes earlier tonight and maintain it for 3 consecutive nights. Brief, consistent extensions compound faster than a single long recovery night.`,
+        impact: fact.impact,
+      };
+    }
+    case 'weightTrend': {
+      const wd = fact.weeklyWeightDelta;
+      if (fact.pattern === 'cutGain') {
+        return {
+          title: 'Weight Trending Up on a Cut',
+          context: `Weight moved +${wd.toFixed(1)} kg this week against a Cut target of −0.2 to −0.7 kg/wk. A positive weekly trend indicates calorie balance is in surplus.`,
+          action: `Audit the largest calorie meal in your recent logs. Reducing one high-calorie addition today is usually enough to flip the weekly balance back to deficit.`,
+          impact: fact.impact,
+        };
+      }
+      if (fact.pattern === 'cutLossFast') {
+        return {
+          title: 'Dropping Weight Too Fast',
+          context: `Losing ${Math.abs(wd).toFixed(1)} kg/wk on a Cut — above the −0.7 kg safe ceiling. Aggressive loss rates accelerate muscle catabolism and directly suppress the recovery markers this engine tracks.`,
+          action: `Add 200–250 kcal to today's intake distributed across two meals. Slowing the rate protects the lean tissue that drives long-term physique outcomes.`,
+          impact: fact.impact,
+        };
+      }
+      if (fact.pattern === 'bulkLoss') {
+        return {
+          title: 'Weight Dropping on a Bulk',
+          context: `Weight trended −${Math.abs(wd).toFixed(1)} kg this week while targeting a +0.1 to +0.4 kg/wk Lean Bulk. Negative balance at this phase directly limits hypertrophy and recovery capacity.`,
+          action: `Add 200–300 kcal to the meal closest to training today. Closing the energy gap is the highest-priority recovery action this week.`,
+          impact: fact.impact,
+        };
+      }
+      return {
+        title: 'Gaining Faster Than Planned',
+        context: `+${wd.toFixed(1)} kg this week exceeds the +0.4 kg/wk Lean Bulk ceiling. Rates above this consistently increase the fat-to-muscle ratio of the gain.`,
+        action: `Reduce your highest-calorie logged meal by 150–200 kcal for the next 3–4 days and re-evaluate the trend before making larger adjustments.`,
+        impact: fact.impact,
+      };
+    }
+    case 'consistency':
+      return {
+        title: 'Recovery Data Gaps',
+        context: `${fact.missingDays} of the last 7 days ${fact.missingDays === 1 ? 'has' : 'have'} missing sleep or food logs${fact.missingDayNames.length > 0 ? ` (${fact.missingDayNames.slice(0, 3).join(', ')})` : ''}. Incomplete days lower the score directly via the 20% consistency weighting.`,
+        action: `Log tonight's sleep and today's meals, even if approximate. Partial entries are meaningfully better than no data for calibrating your readiness score.`,
+        impact: fact.impact,
+      };
+  }
+}
 
 interface RecoveryScreenProps {
   answers: OnboardingAnswers;
@@ -219,220 +342,12 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
   // ============================================================
   // TOP ACTIONS — Personalized, behavior-based recovery actions
-  // Analyzes per-day patterns, food history, and weekly trends.
-  // Generates fewer, higher-confidence recommendations over generic ones.
+  // Detection, thresholds, impact ranking, and the top-N limit are computed by
+  // the shared engine (recoveryEngine.computeTopActionFacts). This screen only
+  // maps each structured fact to its own card copy via factToAction (above).
   // ============================================================
   const topActions = useMemo(() => {
-    if (recoveryData.isLocked || !recoveryData.hasData) return [];
-
-    const items: { title: string; context: string; action: string; impact: number }[] = [];
-
-    // ── Helpers ──────────────────────────────────────────────
-    const avgArr = (arr: number[]) =>
-      arr.length > 0 ? arr.reduce((s, v) => s + v, 0) / arr.length : 0;
-
-    const dayCategory = (dateStr: string): 'weekday' | 'weekend' => {
-      const d = new Date(dateStr);
-      return d.getDay() === 0 || d.getDay() === 6 ? 'weekend' : 'weekday';
-    };
-
-    // Top protein-contributing food names the user actually logs this week
-    const proteinByFood = new Map<string, number>();
-    recoveryData.recentFood.forEach(f => {
-      if (f.protein >= 8) {
-        proteinByFood.set(f.name, (proteinByFood.get(f.name) || 0) + f.protein);
-      }
-    });
-    const topProteinFoods = Array.from(proteinByFood.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 2)
-      .map(([name]) => name);
-
-    const proKeys: string[] = Array.from(recoveryData.proByDay.keys());
-    const calKeys: string[] = Array.from(recoveryData.calsByDay.keys());
-
-    // ── 1. Protein ───────────────────────────────────────────
-    if (recoveryData.avgDailyPro > 0 && recoveryData.avgDailyPro < targetPro) {
-      const deficit = targetPro - recoveryData.avgDailyPro;
-      if (deficit > 5) {
-        // Pattern: did low-protein days also have low total calories?
-        const lowProDays = proKeys.filter(d => (recoveryData.proByDay.get(d) || 0) < targetPro - 10);
-        const lowProAlsoLowCal = lowProDays.filter(
-          d => (recoveryData.calsByDay.get(d) || 0) < targetCals - 100
-        );
-        const isLowIntakePattern =
-          lowProDays.length > 0 &&
-          lowProAlsoLowCal.length / lowProDays.length >= 0.6;
-
-        // Pattern: weekday vs weekend protein split
-        const wkdayProVals = proKeys
-          .filter(d => dayCategory(d) === 'weekday')
-          .map(d => recoveryData.proByDay.get(d) || 0);
-        const wkendProVals = proKeys
-          .filter(d => dayCategory(d) === 'weekend')
-          .map(d => recoveryData.proByDay.get(d) || 0);
-        const wkdayProAvg = avgArr(wkdayProVals);
-        const wkendProAvg = avgArr(wkendProVals);
-        const isWeekendDrop = wkendProVals.length > 0 && wkendProAvg < wkdayProAvg - 15;
-
-        const foodHint =
-          topProteinFoods.length >= 2
-            ? `${topProteinFoods[0]} or ${topProteinFoods[1]}`
-            : topProteinFoods[0] || null;
-
-        let title: string, context: string, action: string;
-
-        if (isLowIntakePattern) {
-          title = 'Protein Drops on Lower-Intake Days';
-          context = `Protein fell short on ${lowProDays.length} of ${proKeys.length} tracked days — mostly on days when total calories were also low. When eating volume drops, protein tends to fall furthest.`;
-          action = foodHint
-            ? `On any lighter day, log ${foodHint} first. Anchoring protein before other foods prevents the gap from compounding silently.`
-            : `On lighter eating days, prioritise your highest-protein meal first to lock in protein before calories fill elsewhere.`;
-        } else if (isWeekendDrop) {
-          title = 'Weekend Protein Dropoff';
-          context = `Protein averages ~${Math.round(wkdayProAvg)}g on weekdays but drops to ~${Math.round(wkendProAvg)}g on weekends — a ${Math.round(wkdayProAvg - wkendProAvg)}g gap compounding your weekly shortfall.`;
-          action = foodHint
-            ? `This weekend, plan one meal around ${foodHint}. It alone would close most of the weekend gap before it carries into the recovery score.`
-            : `Plan one structured protein meal this weekend. Unstructured days are where protein targets slip most.`;
-        } else {
-          title = 'Consistent Protein Shortfall';
-          context = `Averaging ${Math.round(recoveryData.avgDailyPro)}g daily against a ${Math.round(targetPro)}g target — a ${Math.round(deficit)}g gap across all ${proKeys.length} tracked days this week.`;
-          action = foodHint
-            ? `Add a serving of ${foodHint} to one meal today. Based on your recent logs, this single addition would close most of today's protein gap.`
-            : `Prioritise a protein-first meal approach today. Daily gaps of this size are the hardest to recover from across a week.`;
-        }
-
-        items.push({ title, context, action, impact: deficit * 1.5 });
-      }
-    }
-
-    // ── 2. Calorie Deficit / Surplus ─────────────────────────
-    if (recoveryData.avgDailyCals > 0) {
-      const calDiff = targetCals - recoveryData.avgDailyCals;
-      if (calDiff > 50) {
-        const wkdayCalVals = calKeys
-          .filter(d => dayCategory(d) === 'weekday')
-          .map(d => recoveryData.calsByDay.get(d) || 0);
-        const wkendCalVals = calKeys
-          .filter(d => dayCategory(d) === 'weekend')
-          .map(d => recoveryData.calsByDay.get(d) || 0);
-        const wkdayCalAvg = avgArr(wkdayCalVals);
-        const wkendCalAvg = avgArr(wkendCalVals);
-        const wkdayDeficitFrac = wkdayCalVals.length > 0
-          ? wkdayCalVals.filter(v => v < targetCals - 100).length / wkdayCalVals.length
-          : 0;
-        const wkendDeficitFrac = wkendCalVals.length > 0
-          ? wkendCalVals.filter(v => v < targetCals - 100).length / wkendCalVals.length
-          : 0;
-        const isWeekdayHeavy = wkendCalVals.length > 0 && wkdayDeficitFrac > 0.5 && wkendDeficitFrac < 0.4;
-        const isWeekendHeavy = wkdayCalVals.length > 0 && wkendDeficitFrac > 0.5 && wkdayDeficitFrac < 0.4;
-
-        let title: string, context: string, action: string;
-
-        if (isWeekdayHeavy) {
-          title = 'Calorie Gap on Weekdays';
-          context = `Calories average ${Math.round(wkdayCalAvg)} kcal on weekdays vs ${Math.round(wkendCalAvg)} kcal on weekends. The ${Math.round(calDiff)} kcal shortfall is concentrated in the weekday pattern — likely from busier, less structured eating.`;
-          action = `Add a consistent mid-morning or afternoon snack on work days. A small, repeatable addition closes the gap without disrupting meal structure.`;
-        } else if (isWeekendHeavy) {
-          title = 'Calorie Drop on Weekends';
-          context = `Weekend intake averages ${Math.round(wkendCalAvg)} kcal — ${Math.round(targetCals - wkendCalAvg)} kcal below target. Weekdays are closer to plan at ${Math.round(wkdayCalAvg)} kcal. Unstructured days tend to mean skipped meals.`;
-          action = `Plan one additional structured meal on weekend days. Logging meals in advance on weekends prevents the pattern from repeating.`;
-        } else {
-          title = `${Math.round(calDiff)} kcal Daily Shortfall`;
-          context = `Averaging ${Math.round(recoveryData.avgDailyCals)} kcal against a ${Math.round(targetCals)} kcal target across ${calKeys.length} tracked days. A consistent deficit at this level slows recovery and reduces training adaptation over time.`;
-          action = `Slightly increase portions at your most frequent logged meal. A ${Math.round(calDiff / 2)}–${Math.round(calDiff)} kcal addition distributed across two meals is the cleanest fix.`;
-        }
-
-        items.push({ title, context, action, impact: calDiff * 0.15 });
-      } else if (calDiff < -50) {
-        const surplus = Math.abs(calDiff);
-        items.push({
-          title: `${Math.round(surplus)} kcal Daily Surplus`,
-          context: `Averaging ${Math.round(recoveryData.avgDailyCals)} kcal against a ${Math.round(targetCals)} kcal target — a ${Math.round(surplus)} kcal surplus across tracked days.`,
-          action: `Review the portion size at your most calorie-dense logged meal. A reduction of ${Math.round(surplus * 0.6)}–${Math.round(surplus)} kcal at one sitting is usually enough to realign.`,
-          impact: surplus * 0.15
-        });
-      }
-    }
-
-    // ── 3. Sleep ─────────────────────────────────────────────
-    if (recoveryData.avgSleepHours > 0 && recoveryData.avgSleepHours < 7) {
-      const sleepDeficit = 7 - recoveryData.avgSleepHours;
-      const avgHrsFmt = `${Math.floor(recoveryData.avgSleepHours)}h ${Math.round((recoveryData.avgSleepHours % 1) * 60)}m`;
-
-      let title: string, context: string, action: string;
-
-      if (recoveryData.sleepIssueType === 'consistency') {
-        title = 'Inconsistent Sleep Schedule';
-        context = `Sleep duration swings ~${(Math.round(recoveryData.sleepVariance * 10) / 10).toFixed(1)} hrs between nights this week. Variable bedtimes disrupt the slow-wave and REM cycles that drive muscle repair and CNS recovery — even when total weekly hours appear acceptable.`;
-        action = `Set one fixed wake-up time and hold it for 7 days regardless of bedtime. Consistent wake times reset circadian rhythm faster than any other single sleep intervention.`;
-      } else {
-        title = 'Sleep Below Recovery Threshold';
-        context = `Averaging ${avgHrsFmt} nightly — ${Math.floor(sleepDeficit)}h ${Math.round((sleepDeficit % 1) * 60)}m below the 7-hour recovery minimum. Sleep is the highest-weighted factor in the recovery score at 35% of total readiness.`;
-        action = `Move bedtime ${Math.round(sleepDeficit * 60)} minutes earlier tonight and maintain it for 3 consecutive nights. Brief, consistent extensions compound faster than a single long recovery night.`;
-      }
-
-      items.push({ title, context, action, impact: sleepDeficit * 45 });
-    }
-
-    // ── 4. Weight Trend Divergence ───────────────────────────
-    if (recoveryData.weeklyWeightDelta !== 0) {
-      if (strategy === 'Cut' && recoveryData.weeklyWeightDelta > 0.1) {
-        items.push({
-          title: 'Weight Trending Up on a Cut',
-          context: `Weight moved +${recoveryData.weeklyWeightDelta.toFixed(1)} kg this week against a Cut target of −0.2 to −0.7 kg/wk. A positive weekly trend indicates calorie balance is in surplus.`,
-          action: `Audit the largest calorie meal in your recent logs. Reducing one high-calorie addition today is usually enough to flip the weekly balance back to deficit.`,
-          impact: Math.abs(recoveryData.weeklyWeightDelta - (-0.4)) * 30
-        });
-      } else if (strategy === 'Cut' && recoveryData.weeklyWeightDelta < -0.8) {
-        items.push({
-          title: 'Dropping Weight Too Fast',
-          context: `Losing ${Math.abs(recoveryData.weeklyWeightDelta).toFixed(1)} kg/wk on a Cut — above the −0.7 kg safe ceiling. Aggressive loss rates accelerate muscle catabolism and directly suppress the recovery markers this engine tracks.`,
-          action: `Add 200–250 kcal to today's intake distributed across two meals. Slowing the rate protects the lean tissue that drives long-term physique outcomes.`,
-          impact: Math.abs(recoveryData.weeklyWeightDelta - (-0.4)) * 30
-        });
-      } else if (strategy === 'Lean Bulk' && recoveryData.weeklyWeightDelta < -0.1) {
-        items.push({
-          title: 'Weight Dropping on a Bulk',
-          context: `Weight trended −${Math.abs(recoveryData.weeklyWeightDelta).toFixed(1)} kg this week while targeting a +0.1 to +0.4 kg/wk Lean Bulk. Negative balance at this phase directly limits hypertrophy and recovery capacity.`,
-          action: `Add 200–300 kcal to the meal closest to training today. Closing the energy gap is the highest-priority recovery action this week.`,
-          impact: Math.abs(recoveryData.weeklyWeightDelta - 0.25) * 30
-        });
-      } else if (strategy === 'Lean Bulk' && recoveryData.weeklyWeightDelta > 0.5) {
-        items.push({
-          title: 'Gaining Faster Than Planned',
-          context: `+${recoveryData.weeklyWeightDelta.toFixed(1)} kg this week exceeds the +0.4 kg/wk Lean Bulk ceiling. Rates above this consistently increase the fat-to-muscle ratio of the gain.`,
-          action: `Reduce your highest-calorie logged meal by 150–200 kcal for the next 3–4 days and re-evaluate the trend before making larger adjustments.`,
-          impact: Math.abs(recoveryData.weeklyWeightDelta - 0.25) * 30
-        });
-      }
-    }
-
-    // ── 5. Consistency (only when significantly low) ─────────
-    if (recoveryData.consistencyScore < 75) {
-      const missingDays = 7 - Math.round(recoveryData.consistencyScore / 100 * 7);
-      const todayBase = new Date();
-      todayBase.setHours(0, 0, 0, 0);
-      const missingDayNames: string[] = [];
-      for (let d = 0; d < 7; d++) {
-        const day = new Date(todayBase);
-        day.setDate(day.getDate() - d);
-        if (!recoveryData.loggedDays.has(day.toDateString())) {
-          missingDayNames.push(day.toLocaleDateString('en-US', { weekday: 'short' }));
-        }
-      }
-      items.push({
-        title: 'Recovery Data Gaps',
-        context: `${missingDays} of the last 7 days ${missingDays === 1 ? 'has' : 'have'} missing sleep or food logs${missingDayNames.length > 0 ? ` (${missingDayNames.slice(0, 3).join(', ')})` : ''}. Incomplete days lower the score directly via the 20% consistency weighting.`,
-        action: `Log tonight's sleep and today's meals, even if approximate. Partial entries are meaningfully better than no data for calibrating your readiness score.`,
-        impact: (100 - recoveryData.consistencyScore) * 0.20
-      });
-    }
-
-    // Sort by impact. With sparse data produce 1 high-confidence rec; otherwise top 3.
-    items.sort((a, b) => b.impact - a.impact);
-    const limit = proKeys.length < 3 && calKeys.length < 3 ? 1 : 3;
-    return items.slice(0, limit);
+    return computeTopActionFacts({ recoveryData, targetCals, targetPro, strategy }).map(factToAction);
   }, [recoveryData, targetCals, targetPro, targetCarbs, targetFats, strategy]);
 
   const actionableMessage = useMemo(() => {
