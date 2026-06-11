@@ -503,19 +503,64 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           {/* Adaptive Target Review Card */}
           <button 
             onClick={() => setShowTargetReviewModal(true)}
-            className="w-full text-left p-4 rounded-xl border border-white/5 bg-[#0a0a0c] hover:bg-[#111114] hover:border-white/10 transition-all duration-300 flex items-center justify-between relative group overflow-hidden font-sans"
+            className="w-full text-left p-4 rounded-xl border border-white/5 bg-[#0a0a0c] hover:bg-[#111114] hover:border-white/10 transition-all duration-300 flex flex-col gap-3.5 relative group overflow-hidden font-sans"
           >
             <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-white/[0.01] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
-            <div className="flex items-center gap-3 relative z-10">
-              <div className="w-8 h-8 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center shrink-0">
-                <Activity className="w-4 h-4 text-indigo-400" />
+            
+            <div className="flex justify-between items-center w-full relative z-10">
+              <div className="flex items-center gap-2">
+                <div className="w-5 h-5 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center shrink-0">
+                  <Activity className="w-3 h-3 text-indigo-400" />
+                </div>
+                <span className="text-[10px] tracking-[0.15em] font-sans uppercase font-bold text-zinc-400">Adaptive Target Review</span>
               </div>
-              <div className="flex flex-col gap-0.5">
-                <span className="text-sm font-bold text-white leading-none">Adaptive Target Review</span>
-                <span className="text-xs text-zinc-400 font-light leading-tight">Review whether your current calorie target is still optimal.</span>
+              <div className="flex items-center gap-1.5">
+                <div className={`w-1.5 h-1.5 rounded-full ${
+                  review.severity === 'GREEN' ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.5)]' :
+                  review.severity === 'AMBER' ? 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.5)]' :
+                  review.severity === 'RED' ? 'bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.5)]' :
+                  'bg-zinc-500 shadow-[0_0_6px_rgba(113,113,122,0.5)]'
+                }`} />
+                <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-mono font-medium">
+                  {review.severity === 'GREEN' ? 'Optimal' : review.severity === 'GRAY' ? 'Insufficient Data' : 'Review suggested'}
+                </span>
               </div>
             </div>
-            <ChevronDown className="w-4 h-4 text-zinc-500 group-hover:text-zinc-300 transition-colors shrink-0 relative z-10" />
+
+            <div className="flex items-end justify-between w-full relative z-10">
+              <div className="flex flex-col gap-1">
+                {!review.isAvailable ? (
+                  <>
+                    <span className="text-base font-bold text-zinc-400 leading-tight">Tracking data is insufficient</span>
+                    <span className="text-xs text-zinc-500 font-light leading-relaxed max-w-[280px]">
+                      More logging is needed before calibration can begin.
+                    </span>
+                  </>
+                ) : review.recommendedCalories === review.currentCalories ? (
+                  <>
+                    <span className="text-base font-bold text-white leading-tight">Target Appears Correct</span>
+                    <span className="text-xs text-zinc-400 font-light leading-relaxed max-w-[280px]">
+                      Your weight is stable/optimal at {review.currentCalories} kcal.
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-2 leading-none mb-0.5">
+                      <span className="text-sm font-light text-zinc-500 line-through">{review.currentCalories}</span>
+                      <span className="text-zinc-500 text-xs">➔</span>
+                      <span className="text-base font-bold text-emerald-400">{review.recommendedCalories} kcal</span>
+                    </div>
+                    <span className="text-xs text-zinc-400 font-light max-w-[280px]">
+                      {review.verdict}
+                    </span>
+                  </>
+                )}
+              </div>
+              <div className="flex items-center gap-0.5 text-xs text-indigo-400 group-hover:text-indigo-300 transition-colors shrink-0 pb-0.5">
+                <span className="font-light">View Analysis</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </div>
+            </div>
           </button>
         </motion.div>
 
