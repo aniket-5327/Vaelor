@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ChevronRight, ChevronLeft, Scale, Ruler, Sparkles, Check, HelpCircle, X } from "lucide-react";
+import { ChevronRight, ChevronLeft, Sparkles, Check, HelpCircle, X } from "lucide-react";
 import { OnboardingAnswers, PhysiqueGoal, ActivityLevel, TrainingExperience } from "../types";
 
 interface OnboardingFlowProps {

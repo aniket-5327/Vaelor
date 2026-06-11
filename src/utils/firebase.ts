@@ -1,4 +1,4 @@
-import { initializeApp } from "firebase/app";
+import { initializeApp, FirebaseApp } from "firebase/app";
 import { 
   getAuth, 
   GoogleAuthProvider, 
@@ -7,7 +7,8 @@ import {
   setPersistence,
   inMemoryPersistence,
   browserLocalPersistence,
-  User as FirebaseUser 
+  User as FirebaseUser,
+  Auth
 } from "firebase/auth";
 import {
   getFirestore,
@@ -21,7 +22,8 @@ import {
   deleteDoc,
   serverTimestamp,
   increment,
-  Timestamp
+  Timestamp,
+  Firestore
 } from "firebase/firestore";
 import firebaseConfigImport from "../../firebase-applet-config.json";
 import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog } from "../types";
@@ -46,10 +48,10 @@ export const isFirebaseSetupPlaceholder = (
 export const CLOUD_SYNC_ENABLED = !isFirebaseSetupPlaceholder;
 
 // Initialize Firebase with persistence settings conditionally
-let app: any = null;
-export let db: any = null;
-export let auth: any = { currentUser: null };
-export let googleProvider: any = null;
+let app: FirebaseApp | null = null;
+export let db: Firestore = null as unknown as Firestore;
+export let auth: Auth = { currentUser: null } as unknown as Auth;
+export let googleProvider: GoogleAuthProvider | null = null;
 
 if (CLOUD_SYNC_ENABLED) {
   try {
@@ -323,7 +325,7 @@ export async function saveUserFoodLog(userId: string, foodLog: FoodLog): Promise
   }
 }
 
-export async function deleteUserFoodLog(userId: string, logId: string): Promise<void> {
+export async function deleteUserFoodLog(_userId: string, logId: string): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
   const path = `foodLogs/${logId}`;
@@ -363,7 +365,7 @@ export async function saveUserSleepLog(userId: string, sleepLog: SleepLog): Prom
   }
 }
 
-export async function deleteUserSleepLog(userId: string, logId: string): Promise<void> {
+export async function deleteUserSleepLog(_userId: string, logId: string): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
   const path = `sleepLogs/${logId}`;
@@ -403,7 +405,7 @@ export async function saveUserWeightLog(userId: string, weightLog: WeightLog): P
   }
 }
 
-export async function deleteUserWeightLog(userId: string, logId: string): Promise<void> {
+export async function deleteUserWeightLog(_userId: string, logId: string): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
   const path = `weightLogs/${logId}`;
@@ -447,10 +449,10 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
 
 // Google Authentication Actions
 export async function loginWithGoogle(): Promise<void> {
-  if (!CLOUD_SYNC_ENABLED) return;
+  if (!CLOUD_SYNC_ENABLED || !googleProvider) return;
 
   try {
-    const result = await signInWithPopup(auth, googleProvider);
+    await signInWithPopup(auth, googleProvider);
   } catch (err) {
     console.error("Authentication popup failed: ", err);
     throw err;

@@ -11,7 +11,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { motion } from "motion/react";
-import { FileText, ChevronRight, Copy, Check } from "lucide-react";
+import { FileText, Copy, Check } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { getAdherenceDate, getAdherenceDateStr } from "../utils/timeTracker";
 import { computeRecoveryData, computeTopActionFacts, TopActionFact } from "../utils/recoveryEngine";

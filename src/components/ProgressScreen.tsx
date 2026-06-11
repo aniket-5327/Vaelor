@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef as useReactRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Check, Activity, Flame, Apple, X, ChevronDown, Moon, Scale, Trash2, Search, Zap, ChevronRight } from "lucide-react";
+import { Plus, Check, Activity, Flame, Apple, X, ChevronDown, Moon, Scale, Trash2, Zap, ChevronRight } from "lucide-react";
 import { Html5Qrcode } from "html5-qrcode";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood } from "../types";
 import { calcNI } from "../utils/niHelpers";
 import { RecentFoodEntry, loadRecentFoods, saveRecentFood } from "../utils/recentFoods";
 import { NISearchBox } from "./NISearchBox";
-import { loadTemplates, saveTemplate, deleteTemplate, MealTemplate, createTemplateId, SCHEMA_VERSION } from "../utils/templates";
+import { loadTemplates, saveTemplate, deleteTemplate, MealTemplate } from "../utils/templates";
 import { TemplateBuilderOverlay } from "./TemplateBuilder";
 
 import { getAdherenceDate, getAdherenceDateStr, isSameAdherenceDay } from "../utils/timeTracker";
@@ -814,7 +814,13 @@ export function ProgressScreen({
     const cycleStartD = new Date(currentD.getTime());
     cycleStartD.setDate(cycleStartD.getDate() - cycleDayIndex);
 
-    const arr = [];
+    interface SleepGraphDay {
+      dateStr: string;
+      minutes: number;
+      dayOfWeek: string;
+      isFuture: boolean;
+    }
+    const arr: SleepGraphDay[] = [];
     let maxMins = 0;
     let minMins = 9999;
     let hasData = false;
@@ -976,7 +982,13 @@ export function ProgressScreen({
     const cycleStartD = new Date(currentD.getTime());
     cycleStartD.setDate(cycleStartD.getDate() - cycleDayIndex);
 
-    const arr = [];
+    interface CalorieGraphDay {
+      dateStr: string;
+      calories: number;
+      displayDate: string;
+      isFuture: boolean;
+    }
+    const arr: CalorieGraphDay[] = [];
     let maxCals = targetCals;
     let totalSurplus = 0;
     

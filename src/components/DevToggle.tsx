@@ -1,12 +1,9 @@
 import { useState } from "react";
-import { useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Settings } from "lucide-react";
 import { mockAnswers, mockAiAnalysis } from "../utils/mockData";
-
 export function DevToggle() {
   const [isOpen, setIsOpen] = useState(false);
-  const location = useLocation();
 
   // ONLY appear in preview/development mode. NEVER appear for production users.
   if (import.meta.env.PROD) return null;

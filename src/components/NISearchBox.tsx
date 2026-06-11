@@ -18,7 +18,7 @@ export const NISearchBox = React.memo(({
   onSelect: (food: NIFood | null) => void;
   niSelected: NIFood | null;
   onSearchActiveChange: (active: boolean) => void;
-  niSearchRef: React.RefObject<HTMLDivElement>;
+  niSearchRef: React.RefObject<HTMLDivElement | null>;
 }) => {
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);

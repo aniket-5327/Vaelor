@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 import { motion } from "motion/react";
-import { Network, Moon, Activity, Cpu, Check, ChevronRight } from "lucide-react";
+import { Network, Moon, Check, ChevronRight } from "lucide-react";
 
 interface IntroSequenceScreenProps {
   onComplete: () => void;
@@ -20,7 +20,7 @@ const CNSVisual = ({ isActive }: { isActive: boolean }) => {
       setPercent(0);
       return;
     }
-    let start = 0;
+
     const end = 98;
     const duration = 3000; // 3 seconds calibration
     let startTime: number | null = null;

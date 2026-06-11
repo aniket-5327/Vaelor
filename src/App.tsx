@@ -3,7 +3,7 @@
  * Entry React application orchestrator with robust navigation and routing.
  */
 
-import React, { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import LuxuryDeviceShell from "./components/LuxuryDeviceShell";
@@ -70,7 +70,7 @@ function StandardAppScreen({
   answers,
   aiAnalysis,
   onLogout,
-  onReset,
+  onReset: _onReset,
   onEraseAllData,
   onUpdateAnswers,
   foodLogs,
@@ -188,7 +188,7 @@ interface PreviewAppScreenProps {
 
 function PreviewAppScreen({
   onLogout,
-  onReset,
+  onReset: _onReset,
   onEraseAllData,
   foodLogs,
   sleepLogs,
@@ -784,8 +784,7 @@ function AppInner() {
       if (localStorage.getItem("vaelor_session_active") !== "true") localStorage.setItem("vaelor_session_active", "true");
     }
 
-    const hasCompletedOnboarding = localStorage.getItem("hasCompletedOnboarding") === "true";
-    const hasCreatedProfile = localStorage.getItem("hasCreatedProfile") === "true";
+
 
     // Debug Logs as explicitly requested by user:
     console.log(`[Vaelor Onboarding Debug] ` +

@@ -31,7 +31,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
   const [builderSelected, setBuilderSelected] = useState<NIFood | null>(null);
   const [builderQty, setBuilderQty] = useState<number | string>(100);
   const [builderUnit, setBuilderUnit] = useState<"g" | "kg" | "serving" | "piece">("g");
-  const [builderSearchActive, setBuilderSearchActive] = useState(false);
+
   const builderSearchRef = useReactRef<HTMLDivElement>(null);
 
   // Reset unit and qty when a new food is selected from search
@@ -81,7 +81,6 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
     setBuilderSelected(null);
     setBuilderQty(100);
     setBuilderUnit("g");
-    setBuilderSearchActive(false);
     setAddingFood(false);
   };
 
@@ -206,7 +205,6 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                 onClick={() => {
                   setAddingFood(false);
                   setBuilderSelected(null);
-                  setBuilderSearchActive(false);
                 }}
                 className="text-zinc-600 hover:text-white transition-colors"
               >
@@ -217,7 +215,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
             <NISearchBox
               onSelect={setBuilderSelected}
               niSelected={builderSelected}
-              onSearchActiveChange={setBuilderSearchActive}
+              onSearchActiveChange={() => {}}
               niSearchRef={builderSearchRef}
             />
 

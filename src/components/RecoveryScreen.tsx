@@ -5,7 +5,7 @@ import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDateStr } from "../utils/timeTracker";
 import { computeRecoveryData, computeTopActionFacts, TopActionFact } from "../utils/recoveryEngine";
-import { formatPercentage, formatCalories, formatMacro, formatScore } from "../utils/formatters";
+import { formatPercentage, formatScore } from "../utils/formatters";
 import { TYPOGRAPHY } from "../styles/typography";
 
 /** A rendered top-action card: title + supporting context + recommended action + impact rank. */

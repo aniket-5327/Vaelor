@@ -2,8 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, animate, AnimatePresence, useMotionValue, useTransform } from "motion/react";
 import {
-  Dumbbell, Activity, Flame, Scale, Sparkles, AlertCircle,
-  Sliders, Info, ChevronDown, CheckCircle, Clock, X, ArrowRight
+  Dumbbell, Activity, Flame, Scale, Sparkles,
+  Sliders, ChevronDown, CheckCircle, Clock, X, ArrowRight
 } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
@@ -14,7 +14,7 @@ import { getAdherenceDateStr } from "../utils/timeTracker";
 const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecimal?: boolean }) => {
   const motionValue = useMotionValue(0);
   const rounded = useTransform(motionValue, (latest) => 
-    isDecimal ? latest.toFixed(1) : Math.round(latest)
+    isDecimal ? latest.toFixed(1) : Math.round(latest).toString()
   );
 
   useEffect(() => {
@@ -41,7 +41,7 @@ interface ResultsDashboardProps {
 
 export default function ResultsDashboard({
   initialAnswers,
-  onReset,
+  onReset: _onReset,
   onScroll,
   onUpdateAnswers,
   biomechanics,
@@ -320,7 +320,7 @@ export default function ResultsDashboard({
       title: "Training Strategy",
       summary: "Strategic recommendations and protocol.",
       icon: <CheckCircle className="w-4 h-4" />,
-      content: briefing.scienceBasedRecommendations?.map((rec, i) => `• ${rec}`).join("\n\n") || "Creating your exact training and nutrition plan...",
+      content: briefing.scienceBasedRecommendations?.map(rec => `• ${rec}`).join("\n\n") || "Creating your exact training and nutrition plan...",
     }
   ];
 

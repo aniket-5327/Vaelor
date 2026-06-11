@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { OnboardingAnswers } from "../../types";
 import { NumericInput } from "../NumericInput";
 import { TYPOGRAPHY } from "../../styles/typography";

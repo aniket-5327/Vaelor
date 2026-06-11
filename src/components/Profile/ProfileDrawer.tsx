@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { User, Edit3, Settings, Shield, LogOut, ArrowLeft } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../../types";
@@ -6,7 +6,7 @@ import { EditProfileMenu } from "./EditProfileMenu";
 import { User as FirebaseUser } from "firebase/auth";
 import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED } from "../../utils/firebase";
 import { mockAnswers, mockAiAnalysis } from "../../utils/mockData";
-import { TYPOGRAPHY, UI_ELEMENTS } from "../../styles/typography";
+import { TYPOGRAPHY } from "../../styles/typography";
 
 interface ProfileDrawerProps {
   isOpen: boolean;
@@ -30,16 +30,16 @@ export function ProfileDrawer({
   onClose, 
   user,
   answers, 
-  foodLogs,
-  sleepLogs,
-  weightLogs,
+  foodLogs: _foodLogs,
+  sleepLogs: _sleepLogs,
+  weightLogs: _weightLogs,
   onUpdateAnswers, 
   onLogout, 
   onEraseAllData,
   activeSection,
   onSectionChange,
   onGoogleSignIn,
-  biomechanics
+  biomechanics: _biomechanics
 }: ProfileDrawerProps) {
   
   // Local state for erase confirmation modal
