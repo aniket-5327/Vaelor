@@ -1,135 +1,14 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Moon, Activity, ShieldCheck, ChevronDown, X, Check, FileText, ChevronRight } from "lucide-react";
+import { Moon, Activity, ShieldCheck, ChevronDown, FileText, ChevronRight } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDateStr } from "../utils/timeTracker";
-import { computeRecoveryData, computeTopActionFacts, TopActionFact } from "../utils/recoveryEngine";
+import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
 import { formatPercentage, formatScore } from "../utils/formatters";
 import { TYPOGRAPHY } from "../styles/typography";
 
-/** A rendered top-action card: title + supporting context + recommended action + impact rank. */
-interface TopAction {
-  title: string;
-  context: string;
-  action: string;
-  impact: number;
-}
 
-// ============================================================
-// FACT → COPY MAPPER (RecoveryScreen voice — the more verbose variant)
-// Detection/thresholds/impact/ordering live in recoveryEngine.computeTopActionFacts().
-// This maps each structured fact to RecoveryScreen's exact card copy — unchanged.
-// ============================================================
-function factToAction(fact: TopActionFact): TopAction {
-  switch (fact.type) {
-    case 'protein': {
-      const foodHint = fact.foodHint;
-      let title: string, context: string, action: string;
-      if (fact.pattern === 'lowIntake') {
-        title = 'Protein Drops on Lower-Intake Days';
-        context = `Protein fell short on ${fact.lowProDaysCount} of ${fact.trackedProDays} tracked days — mostly on days when total calories were also low. When eating volume drops, protein tends to fall furthest.`;
-        action = foodHint
-          ? `On any lighter day, log ${foodHint} first. Anchoring protein before other foods prevents the gap from compounding silently.`
-          : `On lighter eating days, prioritise your highest-protein meal first to lock in protein before calories fill elsewhere.`;
-      } else if (fact.pattern === 'weekendDrop') {
-        title = 'Weekend Protein Dropoff';
-        context = `Protein averages ~${Math.round(fact.wkdayProAvg)}g on weekdays but drops to ~${Math.round(fact.wkendProAvg)}g on weekends — a ${Math.round(fact.wkdayProAvg - fact.wkendProAvg)}g gap compounding your weekly shortfall.`;
-        action = foodHint
-          ? `This weekend, plan one meal around ${foodHint}. It alone would close most of the weekend gap before it carries into the recovery score.`
-          : `Plan one structured protein meal this weekend. Unstructured days are where protein targets slip most.`;
-      } else {
-        title = 'Consistent Protein Shortfall';
-        context = `Averaging ${Math.round(fact.avgDailyPro)}g daily against a ${Math.round(fact.targetPro)}g target — a ${Math.round(fact.deficit)}g gap across all ${fact.trackedProDays} tracked days this week.`;
-        action = foodHint
-          ? `Add a serving of ${foodHint} to one meal today. Based on your recent logs, this single addition would close most of today's protein gap.`
-          : `Prioritise a protein-first meal approach today. Daily gaps of this size are the hardest to recover from across a week.`;
-      }
-      return { title, context, action, impact: fact.impact };
-    }
-    case 'calorieDeficit': {
-      let title: string, context: string, action: string;
-      if (fact.pattern === 'weekdayHeavy') {
-        title = 'Calorie Gap on Weekdays';
-        context = `Calories average ${Math.round(fact.wkdayCalAvg)} kcal on weekdays vs ${Math.round(fact.wkendCalAvg)} kcal on weekends. The ${Math.round(fact.calDiff)} kcal shortfall is concentrated in the weekday pattern — likely from busier, less structured eating.`;
-        action = `Add a consistent mid-morning or afternoon snack on work days. A small, repeatable addition closes the gap without disrupting meal structure.`;
-      } else if (fact.pattern === 'weekendHeavy') {
-        title = 'Calorie Drop on Weekends';
-        context = `Weekend intake averages ${Math.round(fact.wkendCalAvg)} kcal — ${Math.round(fact.targetCals - fact.wkendCalAvg)} kcal below target. Weekdays are closer to plan at ${Math.round(fact.wkdayCalAvg)} kcal. Unstructured days tend to mean skipped meals.`;
-        action = `Plan one additional structured meal on weekend days. Logging meals in advance on weekends prevents the pattern from repeating.`;
-      } else {
-        title = `${Math.round(fact.calDiff)} kcal Daily Shortfall`;
-        context = `Averaging ${Math.round(fact.avgDailyCals)} kcal against a ${Math.round(fact.targetCals)} kcal target across ${fact.trackedCalDays} tracked days. A consistent deficit at this level slows recovery and reduces training adaptation over time.`;
-        action = `Slightly increase portions at your most frequent logged meal. A ${Math.round(fact.calDiff / 2)}–${Math.round(fact.calDiff)} kcal addition distributed across two meals is the cleanest fix.`;
-      }
-      return { title, context, action, impact: fact.impact };
-    }
-    case 'calorieSurplus':
-      return {
-        title: `${Math.round(fact.surplus)} kcal Daily Surplus`,
-        context: `Averaging ${Math.round(fact.avgDailyCals)} kcal against a ${Math.round(fact.targetCals)} kcal target — a ${Math.round(fact.surplus)} kcal surplus across tracked days.`,
-        action: `Review the portion size at your most calorie-dense logged meal. A reduction of ${Math.round(fact.surplus * 0.6)}–${Math.round(fact.surplus)} kcal at one sitting is usually enough to realign.`,
-        impact: fact.impact,
-      };
-    case 'sleep': {
-      const avgHrsFmt = `${Math.floor(fact.avgSleepHours)}h ${Math.round((fact.avgSleepHours % 1) * 60)}m`;
-      if (fact.pattern === 'consistency') {
-        return {
-          title: 'Inconsistent Sleep Schedule',
-          context: `Sleep duration swings ~${(Math.round(fact.sleepVariance * 10) / 10).toFixed(1)} hrs between nights this week. Variable bedtimes disrupt the slow-wave and REM cycles that drive muscle repair and CNS recovery — even when total weekly hours appear acceptable.`,
-          action: `Set one fixed wake-up time and hold it for 7 days regardless of bedtime. Consistent wake times reset circadian rhythm faster than any other single sleep intervention.`,
-          impact: fact.impact,
-        };
-      }
-      return {
-        title: 'Sleep Below Recovery Threshold',
-        context: `Averaging ${avgHrsFmt} nightly — ${Math.floor(fact.sleepDeficit)}h ${Math.round((fact.sleepDeficit % 1) * 60)}m below the 7-hour recovery minimum. Sleep is the highest-weighted factor in the recovery score at 35% of total readiness.`,
-        action: `Move bedtime ${Math.round(fact.sleepDeficit * 60)} minutes earlier tonight and maintain it for 3 consecutive nights. Brief, consistent extensions compound faster than a single long recovery night.`,
-        impact: fact.impact,
-      };
-    }
-    case 'weightTrend': {
-      const wd = fact.weeklyWeightDelta;
-      if (fact.pattern === 'cutGain') {
-        return {
-          title: 'Weight Trending Up on a Cut',
-          context: `Weight moved +${wd.toFixed(1)} kg this week against a Cut target of −0.2 to −0.7 kg/wk. A positive weekly trend indicates calorie balance is in surplus.`,
-          action: `Audit the largest calorie meal in your recent logs. Reducing one high-calorie addition today is usually enough to flip the weekly balance back to deficit.`,
-          impact: fact.impact,
-        };
-      }
-      if (fact.pattern === 'cutLossFast') {
-        return {
-          title: 'Dropping Weight Too Fast',
-          context: `Losing ${Math.abs(wd).toFixed(1)} kg/wk on a Cut — above the −0.7 kg safe ceiling. Aggressive loss rates accelerate muscle catabolism and directly suppress the recovery markers this engine tracks.`,
-          action: `Add 200–250 kcal to today's intake distributed across two meals. Slowing the rate protects the lean tissue that drives long-term physique outcomes.`,
-          impact: fact.impact,
-        };
-      }
-      if (fact.pattern === 'bulkLoss') {
-        return {
-          title: 'Weight Dropping on a Bulk',
-          context: `Weight trended −${Math.abs(wd).toFixed(1)} kg this week while targeting a +0.1 to +0.4 kg/wk Lean Bulk. Negative balance at this phase directly limits hypertrophy and recovery capacity.`,
-          action: `Add 200–300 kcal to the meal closest to training today. Closing the energy gap is the highest-priority recovery action this week.`,
-          impact: fact.impact,
-        };
-      }
-      return {
-        title: 'Gaining Faster Than Planned',
-        context: `+${wd.toFixed(1)} kg this week exceeds the +0.4 kg/wk Lean Bulk ceiling. Rates above this consistently increase the fat-to-muscle ratio of the gain.`,
-        action: `Reduce your highest-calorie logged meal by 150–200 kcal for the next 3–4 days and re-evaluate the trend before making larger adjustments.`,
-        impact: fact.impact,
-      };
-    }
-    case 'consistency':
-      return {
-        title: 'Recovery Data Gaps',
-        context: `${fact.missingDays} of the last 7 days ${fact.missingDays === 1 ? 'has' : 'have'} missing sleep or food logs${fact.missingDayNames.length > 0 ? ` (${fact.missingDayNames.slice(0, 3).join(', ')})` : ''}. Incomplete days lower the score directly via the 20% consistency weighting.`,
-        action: `Log tonight's sleep and today's meals, even if approximate. Partial entries are meaningfully better than no data for calibrating your readiness score.`,
-        impact: fact.impact,
-      };
-  }
-}
 
 interface RecoveryScreenProps {
   answers: OnboardingAnswers;
@@ -144,7 +23,6 @@ interface RecoveryScreenProps {
 export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScroll, biomechanics, onOpenWeeklyReport }: RecoveryScreenProps) {
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [isCnsExpanded, setIsCnsExpanded] = useState(false);
-  const [showRecommendations, setShowRecommendations] = useState(false);
 
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(Date.now()), 60000); // UI updates every min automatically
@@ -309,6 +187,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       { name: 'weightTrend', score: weightTrendScore, label: 'weight trend alignment' }
     ];
 
+    const review = computeAdaptiveTargetReview(r, strategy, targetCals);
+
     return {
       sleepScore: Math.round(sleepScore),
       nutritionScore: Math.round(nutritionScore),
@@ -336,43 +216,12 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       calsByDay,
       proByDay,
       sleepVariance,
-      sleepIssueType
+      sleepIssueType,
+      review
     };
   }, [sleepLogs, foodLogs, weightLogs, targetCals, targetPro, targetCarbs, targetFats, strategy, currentTime, answers.weight]);
 
-  // ============================================================
-  // TOP ACTIONS — Personalized, behavior-based recovery actions
-  // Detection, thresholds, impact ranking, and the top-N limit are computed by
-  // the shared engine (recoveryEngine.computeTopActionFacts). This screen only
-  // maps each structured fact to its own card copy via factToAction (above).
-  // ============================================================
-  const topActions = useMemo(() => {
-    return computeTopActionFacts({ recoveryData, targetCals, targetPro, strategy }).map(factToAction);
-  }, [recoveryData, targetCals, targetPro, targetCarbs, targetFats, strategy]);
-
-  const actionableMessage = useMemo(() => {
-    if (recoveryData.isLocked) return "Log data to unlock recommendations";
-    if (topActions.length === 0) return "Maintain optimal habits";
-    return topActions[0].title;
-  }, [recoveryData.isLocked, topActions]);
-
-  useEffect(() => {
-    if (topActions.length > 0 && !recoveryData.isLocked) {
-      try {
-        const storedStr = localStorage.getItem('vaelor_rec_history') || '[]';
-        const history = JSON.parse(storedStr);
-        const snapshot = JSON.stringify(topActions);
-        const dateKey = new Date().toDateString();
-        const exists = history.find((h: any) => h.dateKey === dateKey);
-
-        if (!exists || exists.rec !== snapshot) {
-          const filtered = history.filter((h: any) => h.dateKey !== dateKey);
-          filtered.unshift({ dateKey, timestamp: Date.now(), rec: snapshot });
-          localStorage.setItem('vaelor_rec_history', JSON.stringify(filtered.slice(0, 30)));
-        }
-      } catch(e) {}
-    }
-  }, [topActions, recoveryData.isLocked]);
+  const { review } = recoveryData;
 
   return (
     <div onScroll={onScroll} className="flex flex-col h-full bg-[#030305] text-zinc-100 no-scrollbar relative overflow-y-auto w-full p-6" style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
@@ -650,31 +499,79 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             ))}
           </div>
 
-          {/* Action Plan Button (Full Width) */}
-          <button
-            disabled={recoveryData.isLocked}
-            onClick={() => setShowRecommendations(true)}
-            className={`w-full p-4 rounded-2xl border transition-all duration-300 relative overflow-hidden group flex items-center justify-between text-left ${
-              recoveryData.isLocked
-                ? 'bg-[#0a0a0c] border-white/5 opacity-50 cursor-not-allowed'
-                : 'bg-[#0a0a0c] border-white/5 hover:border-white/10 hover:bg-[#111114]'
-            }`}
-          >
-            <div className="flex items-center gap-4 relative z-10">
-               <div className="w-10 h-10 rounded-full bg-white/[0.03] border border-white/5 flex items-center justify-center">
-                  <Activity className={`w-5 h-5 ${recoveryData.isLocked ? 'text-zinc-600' : 'text-white'}`} />
-               </div>
-               <div className="flex flex-col gap-0.5">
-                  <span className={TYPOGRAPHY.label.emphasized}>Action Plan</span>
-                  <span className="text-sm font-normal text-white">
-                     {recoveryData.isLocked ? "Log data to unlock recommendations" : actionableMessage}
+          {/* Adaptive Target Review Card */}
+          <div className="p-5 rounded-2xl border border-white/5 bg-[#0a0a0c] hover:bg-[#111114] hover:border-white/10 transition-all duration-500 flex flex-col gap-4 relative group overflow-hidden font-sans">
+            <div className="absolute inset-0 rounded-2xl bg-gradient-to-tr from-white/[0.01] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
+            
+            <div className="flex justify-between items-center z-10 relative">
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
+                  <Activity className="w-3.5 h-3.5 text-indigo-400" />
+                </div>
+                <span className="text-[10px] tracking-[0.2em] font-sans uppercase font-bold text-zinc-400">Adaptive Target Review</span>
+              </div>
+              
+              {review.isAvailable && (
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-mono">Confidence:</span>
+                  <span className={`text-[9px] uppercase tracking-widest font-mono font-bold px-2 py-0.5 rounded-full border ${
+                    review.confidence === 'High' 
+                      ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' 
+                      : review.confidence === 'Medium'
+                        ? 'bg-amber-500/10 border-amber-500/20 text-amber-400'
+                        : 'bg-red-500/10 border-red-500/20 text-red-400'
+                  }`}>
+                    {review.confidence}
                   </span>
-               </div>
+                </div>
+              )}
             </div>
-            {!recoveryData.isLocked && (
-               <ChevronDown className="w-5 h-5 text-zinc-500 group-hover:text-white transition-colors duration-200" />
+
+            {!review.isAvailable ? (
+              <div className="flex flex-col gap-2 z-10 relative py-2">
+                <span className="text-sm font-light text-zinc-400">Adaptive Target Review unavailable</span>
+                <p className="text-xs font-light text-zinc-500 leading-relaxed">
+                  {review.reason}
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-4 z-10 relative">
+                <div className="grid grid-cols-2 gap-4 border-y border-white/5 py-4">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-mono">Current Target</span>
+                    <span className="text-xl font-medium tracking-tight text-zinc-400 font-sans">
+                      {review.currentCalories} <span className="text-xs font-light text-zinc-600">kcal</span>
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 border-l border-white/5 pl-4">
+                    <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-mono">Recommended</span>
+                    <span className={`text-xl font-semibold tracking-tight font-sans ${
+                      review.recommendedCalories !== review.currentCalories ? 'text-emerald-400' : 'text-white'
+                    }`}>
+                      {review.recommendedCalories} <span className="text-xs font-light text-emerald-500/50">kcal</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-3.5 text-xs font-light leading-relaxed">
+                  <div>
+                    <span className="block text-[9px] uppercase tracking-widest text-zinc-500 font-mono mb-1">Coach Assessment</span>
+                    <p className="text-zinc-300">{review.reason}</p>
+                  </div>
+                  
+                  <div>
+                    <span className="block text-[9px] uppercase tracking-widest text-zinc-500 font-mono mb-1">Expected Outcome</span>
+                    <p className="text-white font-medium">{review.expectedOutcome}</p>
+                  </div>
+
+                  <div>
+                    <span className="block text-[9px] uppercase tracking-widest text-zinc-500 font-mono mb-1">Calibration Basis</span>
+                    <p className="text-zinc-400 text-[11px] leading-snug">{review.confidenceReason}</p>
+                  </div>
+                </div>
+              </div>
             )}
-          </button>
+          </div>
         </motion.div>
 
 
@@ -725,68 +622,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
       </div>
 
-      {/* Top Actions Bottom Sheet */}
-      <AnimatePresence>
-        {showRecommendations && (
-          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 sm:p-6" style={{ zIndex: 9999 }}>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.3 }}
-              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-              onClick={() => setShowRecommendations(false)}
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 40 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 40 }}
-              transition={{ duration: 0.4, type: "spring", bounce: 0.2 }}
-              className="relative w-full max-w-sm bg-[#0a0a0a] border border-white/10 rounded-[32px] overflow-hidden flex flex-col mt-auto sm:mt-0"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="p-8 pb-10 flex flex-col gap-6">
-                <div className="flex items-start justify-between">
-                  <div className="flex flex-col gap-1">
-                    <span className={TYPOGRAPHY.label.base}>Action Plan</span>
-                    <h2 className={`text-2xl font-light text-white tracking-tight leading-tight`}>
-                      {topActions.length > 0 ? "Top Recovery Issues" : "Recovery Optimal"}
-                    </h2>
-                  </div>
-                  <button onClick={() => setShowRecommendations(false)} className="p-2 -mr-2 -mt-2 text-zinc-500 hover:text-white transition-colors bg-[#111] rounded-full">
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
 
-                {topActions.length > 0 ? (
-                  <div className="flex flex-col gap-4">
-                    {topActions.map((action, idx) => (
-                      <div key={idx} className="p-4 bg-white/[0.03] border border-white/5 rounded-2xl flex flex-col gap-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center shrink-0">
-                            <span className="text-[10px] font-semibold text-white">{idx + 1}</span>
-                          </div>
-                          <span className="text-sm font-medium text-white leading-snug">{action.title}</span>
-                        </div>
-                        <p className="text-xs font-light text-zinc-400 leading-relaxed">{action.context}</p>
-                        <p className="text-xs font-light text-white leading-relaxed">{action.action}</p>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="p-5 bg-emerald-500/[0.05] border border-emerald-500/10 rounded-2xl flex flex-col items-center gap-2 text-center">
-                    <div className="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center mb-1">
-                      <Check className="w-5 h-5 text-emerald-400" />
-                    </div>
-                    <span className="text-sm font-medium text-emerald-200">All recovery factors are performing optimally.</span>
-                    <span className="text-xs text-zinc-400 font-light">Continue maintaining your current habits for sustained results.</span>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

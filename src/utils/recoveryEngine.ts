@@ -1,4 +1,4 @@
-﻿/**
+/**
  * recoveryEngine â€” shared recovery/adherence scoring core.
  *
  * Extracted from RecoveryScreen.tsx (recoveryData + topActions, lines ~44-755)
@@ -753,4 +753,111 @@ export function computeTopActionFacts({
   facts.sort((a, b) => b.impact - a.impact);
   const limit = proKeys.length < 3 && calKeys.length < 3 ? 1 : 3;
   return facts.slice(0, limit);
+}
+
+export interface AdaptiveTargetReviewResult {
+  isAvailable: boolean;
+  currentCalories: number;
+  recommendedCalories: number;
+  confidence: 'High' | 'Medium' | 'Low';
+  confidenceReason: string;
+  reason: string;
+  expectedOutcome: string;
+}
+
+export function computeAdaptiveTargetReview(
+  recoveryData: RecoveryData,
+  strategy: string,
+  targetCals: number
+): AdaptiveTargetReviewResult {
+  // 1. Insufficient Data check
+  const loggedFoodDays = recoveryData.calsByDay.size;
+  const loggedWeightDays = recoveryData.recentWeight.length;
+  
+  if (
+    recoveryData.isLocked || 
+    recoveryData.confidence === 'Low' || 
+    loggedFoodDays < 4 || 
+    recoveryData.consistencyScore < 60
+  ) {
+    return {
+      isAvailable: false,
+      currentCalories: targetCals,
+      recommendedCalories: targetCals,
+      confidence: 'Low',
+      confidenceReason: 'Tracking consistency is below the minimum threshold required to calculate metabolic shifts.',
+      reason: 'More consistent tracking is required before recommendations can be generated.',
+      expectedOutcome: 'Calibration requires at least 4 logged days of food and weight data.'
+    };
+  }
+
+  // 2. Fat Loss Stalled
+  if (
+    strategy === 'Cut' &&
+    loggedWeightDays > 0 &&
+    Math.abs(recoveryData.weeklyWeightDelta) <= 0.1 &&
+    recoveryData.nutritionScore >= 75 &&
+    recoveryData.consistencyScore >= 70
+  ) {
+    return {
+      isAvailable: true,
+      currentCalories: targetCals,
+      recommendedCalories: Math.round((targetCals - 150) / 50) * 50,
+      confidence: 'High',
+      confidenceReason: 'High adherence to the cut target indicates the current caloric floor is too close to maintenance.',
+      reason: 'You have followed your calorie target consistently but weight loss has stalled.',
+      expectedOutcome: '~0.4–0.6 kg/week fat loss'
+    };
+  }
+
+  // 3. Losing Too Fast
+  if (
+    strategy === 'Cut' &&
+    loggedWeightDays > 0 &&
+    recoveryData.weeklyWeightDelta < -0.8 &&
+    (recoveryData.finalScore < 70 || recoveryData.sleepScoreRaw < 70)
+  ) {
+    return {
+      isAvailable: true,
+      currentCalories: targetCals,
+      recommendedCalories: Math.round((targetCals + 150) / 50) * 50,
+      confidence: 'Medium',
+      confidenceReason: 'The rapid weight loss rate is associated with declining sleep quality or recovery markers.',
+      reason: 'Your current rate of loss may be impacting recovery.',
+      expectedOutcome: 'Improved recovery while maintaining progress.'
+    };
+  }
+
+  // 4. Bulking Too Slowly
+  if (
+    strategy === 'Lean Bulk' &&
+    loggedWeightDays > 0 &&
+    recoveryData.weeklyWeightDelta <= 0.05 &&
+    recoveryData.nutritionScore >= 75 &&
+    recoveryData.consistencyScore >= 70
+  ) {
+    return {
+      isAvailable: true,
+      currentCalories: targetCals,
+      recommendedCalories: Math.round((targetCals + 150) / 50) * 50,
+      confidence: 'High',
+      confidenceReason: 'High adherence to bulk target without expected positive scale trend.',
+      reason: 'You have followed your calorie target consistently but weight gain has stalled.',
+      expectedOutcome: '~0.1–0.3 kg/week lean mass gain'
+    };
+  }
+
+  // 5. Default Fallback - optimal progression, no changes needed
+  const overallConfidence: 'High' | 'Medium' | 'Low' = recoveryData.confidence === 'High' ? 'High' : 'Medium';
+  return {
+    isAvailable: true,
+    currentCalories: targetCals,
+    recommendedCalories: targetCals,
+    confidence: overallConfidence,
+    confidenceReason: overallConfidence === 'High'
+      ? 'Strong logging consistency confirms your energy balance is perfectly calibrated.'
+      : 'Sufficient logging consistency is present to verify current progress.',
+    reason: 'Your current rate of progress and recovery are within the optimal range. Maintain current targets.',
+    expectedOutcome: 'Continued progress toward your physique goals.'
+  };
 }
