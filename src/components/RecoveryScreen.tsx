@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Moon, Activity, ShieldCheck, ChevronDown, FileText, ChevronRight } from "lucide-react";
+import { Moon, Activity, ShieldCheck, ChevronDown, FileText, ChevronRight, X } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDateStr } from "../utils/timeTracker";
@@ -23,6 +23,7 @@ interface RecoveryScreenProps {
 export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScroll, biomechanics, onOpenWeeklyReport }: RecoveryScreenProps) {
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [isCnsExpanded, setIsCnsExpanded] = useState(false);
+  const [showTargetReviewModal, setShowTargetReviewModal] = useState(false);
 
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(Date.now()), 60000); // UI updates every min automatically
@@ -500,78 +501,22 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           </div>
 
           {/* Adaptive Target Review Card */}
-          <div className="p-5 rounded-2xl border border-white/5 bg-[#0a0a0c] hover:bg-[#111114] hover:border-white/10 transition-all duration-500 flex flex-col gap-4 relative group overflow-hidden font-sans">
-            <div className="absolute inset-0 rounded-2xl bg-gradient-to-tr from-white/[0.01] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
-            
-            <div className="flex justify-between items-center z-10 relative">
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
-                  <Activity className="w-3.5 h-3.5 text-indigo-400" />
-                </div>
-                <span className="text-[10px] tracking-[0.2em] font-sans uppercase font-bold text-zinc-400">Adaptive Target Review</span>
+          <button 
+            onClick={() => setShowTargetReviewModal(true)}
+            className="w-full text-left p-4 rounded-xl border border-white/5 bg-[#0a0a0c] hover:bg-[#111114] hover:border-white/10 transition-all duration-300 flex items-center justify-between relative group overflow-hidden font-sans"
+          >
+            <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-white/[0.01] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
+            <div className="flex items-center gap-3 relative z-10">
+              <div className="w-8 h-8 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center shrink-0">
+                <Activity className="w-4 h-4 text-indigo-400" />
               </div>
-              
-              {review.isAvailable && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-mono">Confidence:</span>
-                  <span className={`text-[9px] uppercase tracking-widest font-mono font-bold px-2 py-0.5 rounded-full border ${
-                    review.confidence === 'High' 
-                      ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' 
-                      : review.confidence === 'Medium'
-                        ? 'bg-amber-500/10 border-amber-500/20 text-amber-400'
-                        : 'bg-red-500/10 border-red-500/20 text-red-400'
-                  }`}>
-                    {review.confidence}
-                  </span>
-                </div>
-              )}
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm font-bold text-white leading-none">Adaptive Target Review</span>
+                <span className="text-xs text-zinc-400 font-light leading-tight">Review whether your current calorie target is still optimal.</span>
+              </div>
             </div>
-
-            {!review.isAvailable ? (
-              <div className="flex flex-col gap-2 z-10 relative py-2">
-                <span className="text-sm font-light text-zinc-400">Adaptive Target Review unavailable</span>
-                <p className="text-xs font-light text-zinc-500 leading-relaxed">
-                  {review.reason}
-                </p>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-4 z-10 relative">
-                <div className="grid grid-cols-2 gap-4 border-y border-white/5 py-4">
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-mono">Current Target</span>
-                    <span className="text-xl font-medium tracking-tight text-zinc-400 font-sans">
-                      {review.currentCalories} <span className="text-xs font-light text-zinc-600">kcal</span>
-                    </span>
-                  </div>
-                  <div className="flex flex-col gap-0.5 border-l border-white/5 pl-4">
-                    <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-mono">Recommended</span>
-                    <span className={`text-xl font-semibold tracking-tight font-sans ${
-                      review.recommendedCalories !== review.currentCalories ? 'text-emerald-400' : 'text-white'
-                    }`}>
-                      {review.recommendedCalories} <span className="text-xs font-light text-emerald-500/50">kcal</span>
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-3.5 text-xs font-light leading-relaxed">
-                  <div>
-                    <span className="block text-[9px] uppercase tracking-widest text-zinc-500 font-mono mb-1">Coach Assessment</span>
-                    <p className="text-zinc-300">{review.reason}</p>
-                  </div>
-                  
-                  <div>
-                    <span className="block text-[9px] uppercase tracking-widest text-zinc-500 font-mono mb-1">Expected Outcome</span>
-                    <p className="text-white font-medium">{review.expectedOutcome}</p>
-                  </div>
-
-                  <div>
-                    <span className="block text-[9px] uppercase tracking-widest text-zinc-500 font-mono mb-1">Calibration Basis</span>
-                    <p className="text-zinc-400 text-[11px] leading-snug">{review.confidenceReason}</p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+            <ChevronDown className="w-4 h-4 text-zinc-500 group-hover:text-zinc-300 transition-colors shrink-0 relative z-10" />
+          </button>
         </motion.div>
 
 
@@ -622,7 +567,150 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
       </div>
 
+      <AnimatePresence>
+        {showTargetReviewModal && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              onClick={() => setShowTargetReviewModal(false)}
+              className="fixed inset-0 bg-black/85 backdrop-blur-sm z-[900]"
+            />
 
+            {/* Bottom-Sheet Panel */}
+            <motion.div
+              initial={{ opacity: 0, y: 50, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 40, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className="fixed z-[1000] bottom-0 left-0 right-0 max-h-[85vh] m-3 bg-[#0a0a0c] border border-white/10 rounded-2xl shadow-2xl flex flex-col font-sans overflow-hidden"
+            >
+              {/* Header */}
+              <div className="shrink-0 bg-[#0a0a0c] pt-4 px-5 pb-3 border-b border-white/5 flex justify-between items-center z-10">
+                <div className="flex items-center gap-2">
+                  <div className="w-5 h-5 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
+                    <Activity className="w-3 h-3 text-indigo-400" />
+                  </div>
+                  <span className="text-[10px] tracking-[0.2em] font-sans uppercase font-bold text-zinc-400">
+                    Adaptive Target Review
+                  </span>
+                </div>
+                <button
+                  onClick={() => setShowTargetReviewModal(false)}
+                  className="p-1.5 rounded-full bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Scrollable Content */}
+              <div className="p-5 flex-1 overflow-y-auto space-y-6 no-scrollbar">
+                
+                {/* Severity Badge / Verdict */}
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center gap-2">
+                    {/* Color dot accent based on severity */}
+                    <div className={`w-2 h-2 rounded-full ${
+                      review.severity === 'GREEN' ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]' :
+                      review.severity === 'AMBER' ? 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]' :
+                      review.severity === 'RED' ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.6)]' :
+                      'bg-zinc-500 shadow-[0_0_8px_rgba(113,113,122,0.6)]'
+                    }`} />
+                    <span className={`text-[10px] uppercase font-mono tracking-widest font-bold ${
+                      review.severity === 'GREEN' ? 'text-emerald-400' :
+                      review.severity === 'AMBER' ? 'text-amber-400' :
+                      review.severity === 'RED' ? 'text-red-400' :
+                      'text-zinc-400'
+                    }`}>
+                      {review.severity === 'GREEN' ? 'No change needed' :
+                       review.severity === 'AMBER' ? 'Small adjustment recommended' :
+                       review.severity === 'RED' ? 'Strong adjustment recommended' :
+                       'Insufficient data'}
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-semibold text-white tracking-tight leading-snug">
+                    {review.verdict}
+                  </h2>
+                </div>
+
+                {/* Why Vaelor Thinks This (Real Evidence) */}
+                <div className="space-y-3">
+                  <h3 className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">
+                    Why Vaelor Thinks This
+                  </h3>
+                  <div className="bg-[#111114]/50 border border-white/[0.03] rounded-xl p-4 space-y-2.5">
+                    <div className="flex items-center gap-2 text-xs font-light text-zinc-300">
+                      <span className="text-emerald-400 font-medium">✓</span>
+                      <span>{review.evidenceWeightTrend}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-light text-zinc-300">
+                      <span className="text-emerald-400 font-medium">✓</span>
+                      <span>{review.evidenceCalorieAdherence}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-light text-zinc-300">
+                      <span className="text-emerald-400 font-medium">✓</span>
+                      <span>{review.evidenceRecoveryScore}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-light text-zinc-300">
+                      <span className="text-emerald-400 font-medium">✓</span>
+                      <span>{review.evidenceLoggedDays}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Verdict Explanation / Coaching Insight */}
+                <div className="space-y-1.5 text-xs font-light text-zinc-300 leading-relaxed">
+                  <span className="block text-[10px] uppercase font-mono tracking-wider text-zinc-500">
+                    Coaching Assessment
+                  </span>
+                  <p>{review.reasonText}</p>
+                </div>
+
+                {/* Caloric target recommendation & expected impact */}
+                <div className="grid grid-cols-2 gap-4 border-t border-white/5 pt-5">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">
+                      Recommendation
+                    </span>
+                    <span className={`text-base font-semibold tracking-tight font-sans ${
+                      review.recommendedCalories !== review.currentCalories ? 'text-emerald-400' : 'text-white'
+                    }`}>
+                      {review.recommendationText}
+                    </span>
+                    {review.recommendedCalories !== review.currentCalories && (
+                      <span className="text-[10px] text-zinc-500 font-mono">
+                        Adjust from {review.currentCalories} kcal
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-1 border-l border-white/5 pl-4">
+                    <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">
+                      Expected Impact
+                    </span>
+                    <span className="text-xs font-medium text-white font-sans leading-relaxed">
+                      {review.expectedImpactText}
+                    </span>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Action Button at bottom of modal */}
+              <div className="p-4 shrink-0 bg-[#0a0a0c] border-t border-white/5 flex gap-3">
+                <button
+                  onClick={() => setShowTargetReviewModal(false)}
+                  className="w-full py-3 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-medium text-zinc-300 hover:text-white transition-all duration-300"
+                >
+                  Close Review
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

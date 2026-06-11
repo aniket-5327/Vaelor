@@ -81,6 +81,7 @@ export interface RecoveryData {
   sleepVariance: number;
   sleepIssueType: 'consistency' | 'duration' | 'none';
   nightsAbove7: number;
+  loggedDays28Count: number;
 }
 
 export function computeRecoveryData({
@@ -445,6 +446,12 @@ export function computeRecoveryData({
   let nightsAbove7 = 0;
   recentSleep.forEach(s => { if (s.totalMinutes >= 420) nightsAbove7++; });
 
+  // Count unique logged days in the last 28 days (food or sleep)
+  const foodDays28 = new Set(validFoodLogs.filter(f => f.timestamp > limit28Days).map(f => getAdherenceDateStr(f.timestamp)));
+  const sleepDays28 = new Set(validSleepLogs.filter(s => s.timestamp > limit28Days).map(s => getAdherenceDateStr(s.timestamp)));
+  const loggedDays28 = new Set([...Array.from(foodDays28.keys()), ...Array.from(sleepDays28.keys())]);
+  const loggedDays28Count = loggedDays28.size;
+
   return {
     sleepScore: Math.round(sleepScore),
     nutritionScore: Math.round(nutritionScore),
@@ -478,6 +485,7 @@ export function computeRecoveryData({
     sleepVariance,
     sleepIssueType,
     nightsAbove7,
+    loggedDays28Count,
   };
 }
 
@@ -757,12 +765,17 @@ export function computeTopActionFacts({
 
 export interface AdaptiveTargetReviewResult {
   isAvailable: boolean;
+  severity: 'GREEN' | 'AMBER' | 'RED' | 'GRAY';
+  verdict: string;
+  evidenceWeightTrend: string;
+  evidenceCalorieAdherence: string;
+  evidenceRecoveryScore: string;
+  evidenceLoggedDays: string;
+  recommendationText: string;
+  expectedImpactText: string;
+  reasonText: string;
   currentCalories: number;
   recommendedCalories: number;
-  confidence: 'High' | 'Medium' | 'Low';
-  confidenceReason: string;
-  reason: string;
-  expectedOutcome: string;
 }
 
 export function computeAdaptiveTargetReview(
@@ -770,10 +783,24 @@ export function computeAdaptiveTargetReview(
   strategy: string,
   targetCals: number
 ): AdaptiveTargetReviewResult {
-  // 1. Insufficient Data check
   const loggedFoodDays = recoveryData.calsByDay.size;
   const loggedWeightDays = recoveryData.recentWeight.length;
+  const weeklyWeightDelta = recoveryData.weeklyWeightDelta;
+  const nutritionScore = recoveryData.nutritionScore;
+  const finalScore = recoveryData.finalScore;
+  const loggedDays28Count = recoveryData.loggedDays28Count || 0;
+
+  // Format the common evidence strings
+  const formattedWeightDelta = loggedWeightDays > 0 
+    ? `${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week` 
+    : 'No trend data';
   
+  const evidenceWeightTrend = `Weight trend: ${formattedWeightDelta}`;
+  const evidenceCalorieAdherence = `Calorie adherence: ${nutritionScore}%`;
+  const evidenceRecoveryScore = `Recovery score: ${finalScore}%`;
+  const evidenceLoggedDays = `Logged days: ${loggedDays28Count}/28`;
+
+  // 1. Insufficient Data check
   if (
     recoveryData.isLocked || 
     recoveryData.confidence === 'Low' || 
@@ -782,82 +809,120 @@ export function computeAdaptiveTargetReview(
   ) {
     return {
       isAvailable: false,
+      severity: 'GRAY',
+      verdict: 'Tracking data is insufficient',
+      evidenceWeightTrend,
+      evidenceCalorieAdherence,
+      evidenceRecoveryScore,
+      evidenceLoggedDays,
+      recommendationText: `Maintain ${targetCals} kcal`,
+      expectedImpactText: 'Establish a consistent logging routine.',
+      reasonText: 'Tracking consistency is below the minimum threshold required to calculate metabolic shifts. Calibration requires at least 4 logged days of food and weight data.',
       currentCalories: targetCals,
       recommendedCalories: targetCals,
-      confidence: 'Low',
-      confidenceReason: 'Tracking consistency is below the minimum threshold required to calculate metabolic shifts.',
-      reason: 'More consistent tracking is required before recommendations can be generated.',
-      expectedOutcome: 'Calibration requires at least 4 logged days of food and weight data.'
     };
   }
+
+  // Helper to round to nearest 50 kcal
+  const roundTo50 = (val: number) => Math.round(val / 50) * 50;
 
   // 2. Fat Loss Stalled
   if (
     strategy === 'Cut' &&
     loggedWeightDays > 0 &&
-    Math.abs(recoveryData.weeklyWeightDelta) <= 0.1 &&
-    recoveryData.nutritionScore >= 75 &&
+    Math.abs(weeklyWeightDelta) <= 0.1 &&
+    nutritionScore >= 75 &&
     recoveryData.consistencyScore >= 70
   ) {
+    const recommendedCalories = roundTo50(targetCals - 150);
     return {
       isAvailable: true,
+      severity: 'RED',
+      verdict: 'Fat loss has stalled',
+      evidenceWeightTrend,
+      evidenceCalorieAdherence,
+      evidenceRecoveryScore,
+      evidenceLoggedDays,
+      recommendationText: `Reduce to ${recommendedCalories} kcal`,
+      expectedImpactText: 'Expected fat loss: 0.4–0.6 kg/week',
+      reasonText: `Your weight is stagnant at ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week while calorie adherence is high (${nutritionScore}%), indicating your current caloric floor is too close to maintenance.`,
       currentCalories: targetCals,
-      recommendedCalories: Math.round((targetCals - 150) / 50) * 50,
-      confidence: 'High',
-      confidenceReason: 'High adherence to the cut target indicates the current caloric floor is too close to maintenance.',
-      reason: 'You have followed your calorie target consistently but weight loss has stalled.',
-      expectedOutcome: '~0.4–0.6 kg/week fat loss'
+      recommendedCalories,
     };
   }
 
-  // 3. Losing Too Fast
+  // 3. Losing Too Fast / Recovery suggests calories are too low
   if (
     strategy === 'Cut' &&
     loggedWeightDays > 0 &&
-    recoveryData.weeklyWeightDelta < -0.8 &&
-    (recoveryData.finalScore < 70 || recoveryData.sleepScoreRaw < 70)
+    weeklyWeightDelta < -0.8 &&
+    (finalScore < 70 || recoveryData.sleepScoreRaw < 70)
   ) {
+    const recommendedCalories = roundTo50(targetCals + 150);
     return {
       isAvailable: true,
+      severity: 'AMBER',
+      verdict: 'Recovery suggests calories are too low',
+      evidenceWeightTrend,
+      evidenceCalorieAdherence,
+      evidenceRecoveryScore,
+      evidenceLoggedDays,
+      recommendationText: `Increase to ${recommendedCalories} kcal`,
+      expectedImpactText: 'Expected recovery improvement: Moderate',
+      reasonText: `Your weight is decreasing rapidly at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week, which is causing CNS recovery markers to drop to ${finalScore}%.`,
       currentCalories: targetCals,
-      recommendedCalories: Math.round((targetCals + 150) / 50) * 50,
-      confidence: 'Medium',
-      confidenceReason: 'The rapid weight loss rate is associated with declining sleep quality or recovery markers.',
-      reason: 'Your current rate of loss may be impacting recovery.',
-      expectedOutcome: 'Improved recovery while maintaining progress.'
+      recommendedCalories,
     };
   }
 
-  // 4. Bulking Too Slowly
+  // 4. Bulk progress is slower than expected
   if (
     strategy === 'Lean Bulk' &&
     loggedWeightDays > 0 &&
-    recoveryData.weeklyWeightDelta <= 0.05 &&
-    recoveryData.nutritionScore >= 75 &&
+    weeklyWeightDelta <= 0.05 &&
+    nutritionScore >= 75 &&
     recoveryData.consistencyScore >= 70
   ) {
+    const recommendedCalories = roundTo50(targetCals + 150);
     return {
       isAvailable: true,
+      severity: 'AMBER',
+      verdict: 'Bulk progress is slower than expected',
+      evidenceWeightTrend,
+      evidenceCalorieAdherence,
+      evidenceRecoveryScore,
+      evidenceLoggedDays,
+      recommendationText: `Increase to ${recommendedCalories} kcal`,
+      expectedImpactText: 'Expected muscle gain: 0.1–0.3 kg/week',
+      reasonText: `Your bulking rate of ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week is slower than expected despite high adherence (${nutritionScore}%) and consistent tracking.`,
       currentCalories: targetCals,
-      recommendedCalories: Math.round((targetCals + 150) / 50) * 50,
-      confidence: 'High',
-      confidenceReason: 'High adherence to bulk target without expected positive scale trend.',
-      reason: 'You have followed your calorie target consistently but weight gain has stalled.',
-      expectedOutcome: '~0.1–0.3 kg/week lean mass gain'
+      recommendedCalories,
     };
   }
 
   // 5. Default Fallback - optimal progression, no changes needed
-  const overallConfidence: 'High' | 'Medium' | 'Low' = recoveryData.confidence === 'High' ? 'High' : 'Medium';
+  let reasonText = '';
+  if (strategy === 'Cut' && loggedWeightDays > 0) {
+    reasonText = `Your weight is decreasing at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week while recovery remains above 80%, which matches your target range.`;
+  } else if (strategy === 'Lean Bulk' && loggedWeightDays > 0) {
+    reasonText = `Your weight is increasing at ${weeklyWeightDelta.toFixed(2)} kg/week while recovery remains above 80%, which matches your target range.`;
+  } else {
+    reasonText = `Your weight trend of ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week and recovery score of ${finalScore}% match your active target range.`;
+  }
+
   return {
     isAvailable: true,
+    severity: 'GREEN',
+    verdict: 'Target is correctly calibrated',
+    evidenceWeightTrend,
+    evidenceCalorieAdherence,
+    evidenceRecoveryScore,
+    evidenceLoggedDays,
+    recommendationText: 'Target Appears Correct',
+    expectedImpactText: 'Continued progress toward your physique goals.',
+    reasonText,
     currentCalories: targetCals,
     recommendedCalories: targetCals,
-    confidence: overallConfidence,
-    confidenceReason: overallConfidence === 'High'
-      ? 'Strong logging consistency confirms your energy balance is perfectly calibrated.'
-      : 'Sufficient logging consistency is present to verify current progress.',
-    reason: 'Your current rate of progress and recovery are within the optimal range. Maintain current targets.',
-    expectedOutcome: 'Continued progress toward your physique goals.'
   };
 }
+
