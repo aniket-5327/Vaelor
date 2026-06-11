@@ -470,7 +470,9 @@ function AppInner() {
         setUser(firebaseUser);
         setIsAuthLoading(true);
         setSyncStatus(prev => ({ ...prev, auth: "OK" }));
-        console.log("[Vaelor Diagnostic Sync] auth resolved: authenticated profile found (", firebaseUser.email || firebaseUser.uid, ")");
+        if (import.meta.env.DEV) {
+          console.log("[Vaelor Diagnostic Sync] auth resolved: authenticated profile found (", firebaseUser.email || firebaseUser.uid, ")");
+        }
         
         try {
           // Verify firestore connected state
@@ -478,7 +480,9 @@ function AppInner() {
           console.log("[Vaelor Diagnostic Sync] firestore connected checkpoint initialized.");
           
           setSyncStatus(prev => ({ ...prev, firestore: "OK", profile: "FETCHING" }));
-          console.log("[Vaelor Diagnostic Sync] profile fetch started for user: ", firebaseUser.uid);
+          if (import.meta.env.DEV) {
+            console.log("[Vaelor Diagnostic Sync] profile fetch started for user: ", firebaseUser.uid);
+          }
 
           // Verify Cache Ownership by User ID (UID) to avoid data leak across different Google Accounts.
           // IMPORTANT: storedUid === null means an unauthenticated guest session is being promoted to a
@@ -1157,7 +1161,7 @@ function AppInner() {
   const appTransitionKey = useMemo(() => {
     const firstSeg = location.pathname.split("/")[1] || "";
     const appRoutes = [
-      "dashboard", "nutrition", "progress", "recovery", "weekly-report", "profile", "settings", "account", "about", "data",
+      "dashboard", "nutrition", "progress", "recovery", "weekly-report", "profile", "settings", "account", "about",
       "preview-dashboard", "preview-nutrition", "preview-progress", "preview-recovery", "preview-weekly-report", "preview-profile", "preview-settings", "preview-account", "preview-about", "preview-data"
     ];
     if (appRoutes.includes(firstSeg)) {
@@ -1323,7 +1327,6 @@ function AppInner() {
             <Route path="/preview-profile/settings" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onEraseAllData={handleEraseAllData} />} />
             <Route path="/preview-profile/account" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onEraseAllData={handleEraseAllData} />} />
             <Route path="/preview-profile/about" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-profile/data" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onEraseAllData={handleEraseAllData} />} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

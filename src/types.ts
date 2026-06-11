@@ -27,25 +27,6 @@ export type ActivityLevel = 'Sedentary' | 'Lightly Active' | 'Moderately Active'
 
 export type TrainingExperience = '0–1 Years' | '1–2 Years' | '2–4 Years' | '4+ Years';
 
-export interface MacroTarget {
-  protein: { grams: number; calories: number; percentage: number };
-  carbs: { grams: number; calories: number; percentage: number };
-  fats: { grams: number; calories: number; percentage: number };
-}
-
-export interface FormulaResults {
-  bmi: number;
-  bmiCategory: string;
-  ffmi: number;
-  ffmiCategory: string;
-  adjustedFfmi: number;
-  tdee: number;
-  targetCalories: number;
-  proteinRecommendation: number; // grams
-  recommendedStrategy: 'Cut' | 'Lean Bulk' | 'Recomp' | 'Maintain';
-  idealBodyFatRange: { min: number; max: number };
-}
-
 export interface GeminiAnalysisPayload {
   executiveSummary: string;
   biologicalContext: string;
@@ -53,23 +34,6 @@ export interface GeminiAnalysisPayload {
   ffmiEvaluation: string;
   estimatedTimeframe: string;
   weeklyFatLossOrTargetGain: string;
-}
-
-export interface VaelorUser {
-  id: string;
-  name: string;
-  email: string;
-  profileData: OnboardingAnswers;
-  assessmentData: GeminiAnalysisPayload;
-  foodLogs: FoodLog[];
-  sleepLogs: SleepLog[];
-  weightLogs: WeightLog[];
-  recoveryMetrics: Record<string, any>;
-  preferences: {
-    theme: string;
-    notificationsEnabled: boolean;
-    dailyResetTime: string;
-  };
 }
 
 /**
@@ -110,17 +74,3 @@ export interface WeightLog {
   timestamp: number;
 }
 
-export interface RecoveryMetric {
-  id: string;
-  userId: string;
-  timestamp: number;
-  recoveryScore: number;
-  notes: string;
-}
-
-export interface UserState {
-  answers: OnboardingAnswers | null;
-  foodLogs: FoodLog[];
-  sleepLogs: SleepLog[];
-  weightLogs: WeightLog[];
-}

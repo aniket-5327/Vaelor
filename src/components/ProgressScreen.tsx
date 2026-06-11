@@ -94,7 +94,9 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
   const nut = p.nutriments || {};
   
   // Log and inspect raw nutriments payload
-  console.log("Raw nutriments payload for " + name + ":", JSON.stringify(nut));
+  if (import.meta.env.DEV) {
+    console.log("Raw nutriments payload for " + name + ":", JSON.stringify(nut));
+  }
 
   let calories = 0;
   if (nut["energy-kcal_100g"] !== undefined && !isNaN(Number(nut["energy-kcal_100g"]))) {

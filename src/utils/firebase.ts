@@ -13,25 +13,18 @@ import {
   getFirestore,
   doc,
   getDoc,
-  getDocFromServer,
   setDoc,
-  updateDoc,
   collection,
   query,
   where,
   getDocs,
-  addDoc,
   deleteDoc,
-  enableIndexedDbPersistence,
-  initializeFirestore,
-  persistentLocalCache,
-  persistentMultipleTabManager,
   serverTimestamp,
   increment,
   Timestamp
 } from "firebase/firestore";
 import firebaseConfigImport from "../../firebase-applet-config.json";
-import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, RecoveryMetric } from "../types";
+import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog } from "../types";
 
 // Detect if there are user-configured Vite environment variables to override the placeholder config
 export const firebaseConfig = {
@@ -285,9 +278,11 @@ export async function updateOnboardingProfile(
       const hasAnalysis = !!vData?.onboardingAnalysis;
       const isComplete = vData?.profileCompleted === true;
       
-      console.log(`[Vaelor Diagnostic Sync] Onboarding Saved To Firestore: SUCCESS`);
-      console.log(`[Vaelor Diagnostic Sync] Firestore Write Path: users/${userId}`);
-      console.log(`[Vaelor Diagnostic Sync] Readback fields - profileCompleted: ${isComplete}, hasAnswers: ${hasAnswers}, hasAnalysis: ${hasAnalysis}`);
+      if (import.meta.env.DEV) {
+        console.log(`[Vaelor Diagnostic Sync] Onboarding Saved To Firestore: SUCCESS`);
+        console.log(`[Vaelor Diagnostic Sync] Firestore Write Path: users/${userId}`);
+        console.log(`[Vaelor Diagnostic Sync] Readback fields - profileCompleted: ${isComplete}, hasAnswers: ${hasAnswers}, hasAnalysis: ${hasAnalysis}`);
+      }
     } else {
       console.error(`[Vaelor Diagnostic Sync] Onboarding Saved To Firestore: FAILED (Readback missing document)`);
     }
@@ -419,46 +414,6 @@ export async function deleteUserWeightLog(userId: string, logId: string): Promis
   }
 }
 
-// RECOVERY METRIC OPERATIONS
-export async function fetchUserRecoveryMetrics(userId: string): Promise<RecoveryMetric[]> {
-  if (!CLOUD_SYNC_ENABLED) return [];
-
-  const path = "recoveryMetrics";
-  try {
-    const q = query(collection(db, path), where("userId", "==", userId));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RecoveryMetric));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, path);
-    return [];
-  }
-}
-
-export async function saveUserRecoveryMetric(userId: string, recoveryMetric: RecoveryMetric): Promise<void> {
-  if (!CLOUD_SYNC_ENABLED) return;
-
-  const path = `recoveryMetrics/${recoveryMetric.id}`;
-  try {
-    await setDoc(doc(db, "recoveryMetrics", recoveryMetric.id), {
-      ...recoveryMetric,
-      userId
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, path);
-  }
-}
-
-export async function deleteUserRecoveryMetric(userId: string, logId: string): Promise<void> {
-  if (!CLOUD_SYNC_ENABLED) return;
-
-  const path = `recoveryMetrics/${logId}`;
-  try {
-    await deleteDoc(doc(db, "recoveryMetrics", logId));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, path);
-  }
-}
-
 export async function eraseUserCloudData(userId: string): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
@@ -481,7 +436,9 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
         await deleteDoc(doc(db, colName, d.id));
       }
     }
-    console.log(`[Vaelor Cloud Purge] Successfully erased all Firestore data for user ${userId}`);
+    if (import.meta.env.DEV) {
+      console.log(`[Vaelor Cloud Purge] Successfully erased all Firestore data for user ${userId}`);
+    }
   } catch (err) {
     console.error("Failed to erase user cloud data:", err);
     handleFirestoreError(err, OperationType.DELETE, path);
