@@ -2,6 +2,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { Copy as DashboardIcon, Utensils, BarChart2, Moon } from "lucide-react";
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { BACKGROUND, BORDER, TEXT } from "../styles/colors";
+import { FONT } from "../styles/typography";
+import { RADIUS } from "../styles/radii";
 
 interface MainAppLayoutProps {
   children?: React.ReactNode;
@@ -31,10 +34,12 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
   };
 
   return (
-    <div className="w-full h-full relative overflow-hidden bg-[#050505]">
+    <div className={`w-full h-full relative overflow-hidden ${BACKGROUND.canvas}`}>
       {children}
 
-      {/* Floating Navigation Dock */}
+      {/* Floating Navigation Dock — DS v2 reference (raised-blur surface, tokenized
+          border/radius/type). 11px label = navigation-chrome tier (same sanctioned
+          sub-12px exception as badges), kept to preserve the dock's compact layout. */}
       <AnimatePresence>
         {showDock && (
           <motion.div
@@ -45,32 +50,32 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
             className="absolute bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-auto"
             style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
           >
-            <div className="flex items-center gap-1 px-1.5 py-1.5 rounded-full bg-[#111111]/80 backdrop-blur-2xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.6),0_0_0_1px_rgba(255,255,255,0.02)_inset] relative group">
-              <div className="absolute inset-0 rounded-full border border-white/5 pointer-events-none" />
-              <div className="absolute inset-0 rounded-full bg-gradient-to-b from-white/10 to-transparent opacity-0 group-hover:opacity-[0.03] transition-opacity duration-500 pointer-events-none" />
-              
+            <div className={`flex items-center gap-1 px-1.5 py-1.5 ${RADIUS.full} ${BACKGROUND.raisedBlur} backdrop-blur-2xl border ${BORDER.default} shadow-[0_8px_32px_rgba(0,0,0,0.6),0_0_0_1px_rgba(255,255,255,0.02)_inset] relative group`}>
+              <div className={`absolute inset-0 ${RADIUS.full} border ${BORDER.hairline} pointer-events-none`} />
+              <div className={`absolute inset-0 ${RADIUS.full} bg-gradient-to-b from-white/10 to-transparent opacity-0 group-hover:opacity-[0.03] transition-opacity duration-500 pointer-events-none`} />
+
               {tabs.map(tab => {
                 const isActive = activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
                     onClick={() => handleTabChange(tab.id)}
-                    className={`relative w-[3.75rem] h-11 rounded-full flex flex-col items-center justify-center gap-[3px] transition-all duration-400 ${
-                      isActive 
-                        ? 'text-zinc-100' 
-                        : 'text-zinc-500 hover:text-zinc-300'
+                    className={`relative w-[3.75rem] h-11 ${RADIUS.full} flex flex-col items-center justify-center gap-[3px] transition-all duration-400 ${
+                      isActive
+                        ? 'text-zinc-100'
+                        : `${TEXT.disabled} hover:text-zinc-300`
                     }`}
                   >
                     {isActive && (
                       <motion.div
                         layoutId="activeDockTab"
-                        className="absolute inset-0 bg-[#222222]/90 rounded-full shadow-[0_0_15px_rgba(255,255,255,0.03)_inset]"
+                        className={`absolute inset-0 bg-white/[0.08] ${RADIUS.full} shadow-[0_0_15px_rgba(255,255,255,0.03)_inset]`}
                         transition={{ type: "spring", bounce: 0, duration: 0.5 }}
                       />
                     )}
                     <div className="relative z-10 flex flex-col items-center gap-[3px]">
                       {tab.icon}
-                      <span className="text-[8px] font-sans tracking-wide font-medium">
+                      <span className={`${FONT.body} text-[11px] tracking-[0.08em] font-medium`}>
                         {tab.label}
                       </span>
                     </div>

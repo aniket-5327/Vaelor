@@ -1,19 +1,67 @@
 /**
  * Vaelor Typography System
  *
- * Three-level hierarchy for consistent visual language across all screens.
- * Use these primitives instead of scattering Tailwind classes.
+ * ┌─────────────────────────────────────────────────────────────────────────┐
+ * │ DS v2 (CANONICAL) — use the `FONT` + `TYPE` tokens below for all new work │
+ * │ and during screen migration. Four roles: Heading · Subheading · Body ·    │
+ * │ Label. Outfit = primary headings only, Inter = all UI/body, JetBrains     │
+ * │ Mono = DebugConsole only.                                                 │
+ * └─────────────────────────────────────────────────────────────────────────┘
+ *
+ * The original `TYPOGRAPHY` / `UI_ELEMENTS` / `getResponsiveLabel` exports are
+ * RETAINED unchanged for backward compatibility (still imported by Recovery,
+ * Dashboard, Profile screens). They are DEPRECATED — do not use in new code;
+ * the migration replaces them with the `TYPE` tokens. Keeping them means this
+ * file changes no current rendered output.
  */
 
-// ============================================================
-// LEVEL 1 — HEADINGS
-// Purpose: Screen titles, card titles, section titles, major UI labels
-// ============================================================
+// ============================================================================
+// DS v2 — CANONICAL TOKENS
+// ============================================================================
+
+/** Font-family utilities. `display` = Outfit, `body` = Inter, `mono` = debug only. */
+export const FONT = {
+  display: "font-heading", // Outfit — primary headings + hero metrics
+  body:    "font-sans",    // Inter  — all UI and body text
+  mono:    "font-mono",    // JetBrains Mono — DebugConsole only
+} as const;
+
+/**
+ * Four text roles. Sizes: 44 / 24 / 20 / 16 / 14 / 12 (minimum 12px).
+ * Weights: 400 / 500 / 600 / 700. Tracking: tight (Outfit), 0 (Inter), 0.08em (labels).
+ */
+export const TYPE = {
+  heading: {
+    // Hero metrics — recovery score, calorie totals (big numbers only).
+    display: "font-heading font-bold text-white tracking-tight text-[44px] leading-none",
+    // Screen titles + major section titles.
+    title:   "font-heading font-semibold text-white tracking-tight text-2xl leading-[1.1]",
+    // Minor section headers.
+    section: "font-heading font-semibold text-white tracking-tight text-xl leading-[1.15]",
+  },
+  // Card titles, insight titles, recovery-section titles.
+  subheading: "font-sans font-semibold text-white text-base leading-[1.3]",
+  body: {
+    // Explanations, narratives, reports — anything >10 words.
+    base:      "font-sans font-normal text-zinc-200 text-sm leading-[1.55]",
+    emphasis:  "font-sans font-medium text-white text-sm leading-[1.55]",
+    // Captions, meta, supporting text.
+    secondary: "font-sans font-normal text-zinc-400 text-xs leading-[1.5]",
+  },
+  // Eyebrows, category markers, status labels, form labels.
+  label: "font-sans font-medium uppercase text-zinc-400 text-xs tracking-[0.08em] leading-[1.2]",
+} as const;
+
+export type HeadingToken = keyof typeof TYPE.heading;
+export type BodyToken = keyof typeof TYPE.body;
+
+// ============================================================================
+// DEPRECATED — retained verbatim for backward compatibility (do not use in new code)
+// ============================================================================
 export const TYPOGRAPHY = {
   // LEVEL 1 — HEADINGS
   heading: {
     base: "font-sans font-semibold text-white tracking-tight",
-    // Variants for different heading contexts
     screenTitle: "font-sans font-semibold text-white tracking-tight text-lg",
     cardTitle: "font-sans font-semibold text-white tracking-tight",
     sectionTitle: "font-sans font-semibold text-white tracking-tight",
@@ -21,28 +69,20 @@ export const TYPOGRAPHY = {
   },
 
   // LEVEL 2 — SECTION LABELS
-  // Purpose: Metadata labels, category markers, status indicators
   label: {
     base: "text-[10px] uppercase font-medium tracking-[0.15em] text-zinc-400",
-    // Variant for labels that need more emphasis (like status badges)
     emphasized: "text-[10px] uppercase font-semibold tracking-[0.15em] text-zinc-300",
-    // Variant for labels with semantic color
     success: "text-[10px] uppercase font-medium tracking-[0.15em] text-emerald-400",
     warning: "text-[10px] uppercase font-medium tracking-[0.15em] text-yellow-500",
     error: "text-[10px] uppercase font-medium tracking-[0.15em] text-red-400",
   },
 
   // LEVEL 3 — CONTENT
-  // Purpose: Descriptions, status text, values, explanations
   content: {
     base: "text-sm font-normal text-zinc-200",
-    // Variant for slightly larger content (e.g., status values)
     large: "text-base font-normal text-zinc-200",
-    // Variant for slightly smaller supporting text
     small: "text-xs font-normal text-zinc-300",
-    // Variant for muted/secondary content
     muted: "text-xs font-normal text-zinc-400",
-    // Variant for high-contrast important content
     emphasis: "text-sm font-normal text-white",
   },
 
@@ -52,50 +92,24 @@ export const TYPOGRAPHY = {
   },
 };
 
-// ============================================================
-// QUICK REFERENCE FOR COMMON UI ELEMENTS
-// ============================================================
+// ============================================================================
+// QUICK REFERENCE FOR COMMON UI ELEMENTS (DEPRECATED)
+// ============================================================================
 export const UI_ELEMENTS = {
-  // Drawer/Panel headers
   drawerHeader: "font-sans font-semibold text-white tracking-tight",
   drawerSubheader: "text-[10px] uppercase font-medium tracking-[0.15em] text-zinc-400",
-
-  // Form labels
   formLabel: "text-[10px] uppercase font-medium tracking-[0.15em] text-zinc-400",
-
-  // Input/Select
   input: "bg-zinc-900 border border-white/5 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-white/20 transition-colors font-normal",
-
-  // Buttons
   buttonText: "text-xs uppercase tracking-[0.15em] font-semibold",
   buttonTextSmall: "text-[10px] uppercase tracking-[0.15em] font-semibold",
-
-  // Card titles
   cardTitle: "font-sans font-semibold text-white tracking-tight",
-
-  // Status badges
   statusLabel: "text-[10px] uppercase font-medium tracking-[0.15em]",
-
-  // Error messages
   errorMessage: "text-xs font-normal text-red-400",
 };
 
-// ============================================================
-// HELPER FUNCTION FOR RESPONSIVE TYPOGRAPHY
-// ============================================================
+// ============================================================================
+// HELPER FUNCTION FOR RESPONSIVE TYPOGRAPHY (DEPRECATED)
+// ============================================================================
 export function getResponsiveLabel() {
-  // For labels that should be slightly larger on sm+ screens
   return "text-[9px] sm:text-[10px] uppercase font-medium tracking-[0.15em] text-zinc-400";
 }
-
-// ============================================================
-// DEPRECATED PATTERNS TO AVOID
-// ============================================================
-// DO NOT USE:
-// - font-mono for normal UI text (only for actual code)
-// - tracking-widest (use tracking-[0.15em])
-// - tracking-[0.25em] (use tracking-[0.15em])
-// - tracking-[0.3em] (use tracking-[0.15em])
-// - tracking-[0.2em] (standardize to tracking-[0.15em])
-// - Mixed font sizes without purpose
-// - Military/dashboard terminal styling
