@@ -14,7 +14,7 @@ import { motion } from "motion/react";
 import { FileText, Copy, Check } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { getAdherenceDate, getAdherenceDateStr } from "../utils/timeTracker";
-import { computeRecoveryData, computeTopActionFacts, TopActionFact } from "../utils/recoveryEngine";
+import { computeRecoveryData, computeCalibration, computeTopActionFacts, TopActionFact } from "../utils/recoveryEngine";
 
 /** A rendered top-action card: title + supporting context + recommended action + impact rank. */
 interface TopAction {
@@ -150,18 +150,6 @@ interface WeeklyReportScreenProps {
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-function getWeekDateRange(): string {
-  const today = new Date();
-  const day = today.getDay();
-  const diffToMon = day === 0 ? -6 : 1 - day;
-  const mon = new Date(today);
-  mon.setDate(today.getDate() + diffToMon);
-  const sun = new Date(mon);
-  sun.setDate(mon.getDate() + 6);
-  const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return `${fmt(mon)} – ${fmt(sun)}`;
-}
-
 export function WeeklyReportScreen({
   answers,
   foodLogs,
@@ -183,6 +171,77 @@ export function WeeklyReportScreen({
   const strategy: string = biomechanics.recommendedStrategy;
 
   // ============================================================
+  // USER-RELATIVE JOURNEY WEEKS
+  // Weeks are numbered from the user's earliest tracked log (Day 1-7 = Week 1,
+  // Day 8-14 = Week 2, …) — never calendar weeks. This makes the header weekday-
+  // independent and guarantees a future calendar date can never appear.
+  // weekStartTime / weekEndTimeExclusive are real timestamps derived from
+  // adherence-day boundaries (each adherence day runs 4:30 AM -> 4:30 AM).
+  // Logs are filtered directly to this window for the report's analytics —
+  // no fake/future "currentTime" is passed to the recovery engine.
+  // Calibration is computed separately from full history (see recoveryData
+  // below) so it is unaffected by this windowing.
+  // ============================================================
+  const journey = useMemo(() => {
+    const msPerDay = 24 * 60 * 60 * 1000;
+    const adherenceOffsetMs = 4.5 * 60 * 60 * 1000; // adherence day boundary = 4:30 AM local
+
+    // Day 1 = earliest tracked timestamp across food, sleep, and weight.
+    let earliest = Infinity;
+    for (const f of foodLogs) if (f.timestamp < earliest) earliest = f.timestamp;
+    for (const s of sleepLogs) if (s.timestamp < earliest) earliest = s.timestamp;
+    for (const w of weightLogs) if (w.timestamp < earliest) earliest = w.timestamp;
+    const hasHistory = earliest !== Infinity;
+
+    // Work in adherence-day space so boundaries match the rest of the engine.
+    const startDay = getAdherenceDate(hasHistory ? earliest : currentTime);
+    startDay.setHours(0, 0, 0, 0);
+    const todayDay = getAdherenceDate(currentTime);
+    todayDay.setHours(0, 0, 0, 0);
+
+    const daysSinceStart = Math.max(
+      1,
+      Math.round((todayDay.getTime() - startDay.getTime()) / msPerDay) + 1
+    );
+    const weekNumber = Math.ceil(daysSinceStart / 7);
+    const weekStartDay = (weekNumber - 1) * 7 + 1;
+    const weekEndDay = weekNumber * 7;
+    const currentDay = daysSinceStart;
+    const isComplete = currentDay >= weekEndDay;
+    // In-progress weeks show up to today; complete weeks show the full 7-day block.
+    const displayEndDay = isComplete ? weekEndDay : currentDay;
+
+    // Explicit journey-week window, as real timestamps: [weekStartTime, weekEndTimeExclusive).
+    const startDayTime = startDay.getTime();
+    const weekStartTime = startDayTime + (weekStartDay - 1) * msPerDay + adherenceOffsetMs;
+    const weekEndTimeExclusive = startDayTime + weekEndDay * msPerDay + adherenceOffsetMs;
+
+    const label = `Week ${weekNumber}${isComplete ? " Complete" : " (In Progress)"}`;
+    const dayRange = `Days ${weekStartDay}-${displayEndDay}`;
+
+    return {
+      weekNumber, weekStartDay, weekEndDay, currentDay, daysSinceStart,
+      isComplete, displayEndDay, startDayTime, weekStartTime, weekEndTimeExclusive, label, dayRange,
+    };
+  }, [foodLogs, sleepLogs, weightLogs, currentTime]);
+
+  // Logs that fall within the current journey week's window — this is the
+  // exact data set the weekly report analyzes (requirement: "only analyze
+  // logs that fall within that specific user-relative week").
+  const journeyFoodLogs = useMemo(
+    () => foodLogs.filter(f => f.timestamp >= journey.weekStartTime && f.timestamp < journey.weekEndTimeExclusive),
+    [foodLogs, journey.weekStartTime, journey.weekEndTimeExclusive]
+  );
+  const journeySleepLogs = useMemo(
+    () => sleepLogs.filter(s => s.timestamp >= journey.weekStartTime && s.timestamp < journey.weekEndTimeExclusive),
+    [sleepLogs, journey.weekStartTime, journey.weekEndTimeExclusive]
+  );
+  const journeyWeightLogs = useMemo(
+    () => weightLogs.filter(w => w.timestamp >= journey.weekStartTime && w.timestamp < journey.weekEndTimeExclusive),
+    [weightLogs, journey.weekStartTime, journey.weekEndTimeExclusive]
+  );
+
+  // ============================================================
   // RECOVERY ENGINE — scoring delegated to recoveryEngine.computeRecoveryData.
   // This screen layers its own (concise) status copy on top of the shared data.
   // ============================================================
@@ -192,10 +251,22 @@ export function WeeklyReportScreen({
     // src/utils/recoveryEngine.ts). WeeklyReportScreen layers its own
     // (intentionally simpler) status copy on top, exactly as before.
     const r = computeRecoveryData({
-      foodLogs, sleepLogs, weightLogs, currentTime,
+      // Analytics window = exactly the current journey week's logs (pre-filtered
+      // above), not a rolling 7-day window or a fake future "currentTime".
+      foodLogs: journeyFoodLogs, sleepLogs: journeySleepLogs, weightLogs: journeyWeightLogs,
+      currentTime: Math.min(journey.weekEndTimeExclusive, currentTime),
       targetCals, targetPro, targetCarbs, targetFats, strategy,
       bodyweightFallback: answers.weight,
     });
+
+    // Calibration is a full-history, real-time concept (single source of truth —
+    // see recoveryEngine.computeCalibration) and must NOT be derived from the
+    // journey-week-filtered logs above, which would make it look "uncalibrated"
+    // for users on Week 2+.
+    const calibration = computeCalibration(foodLogs, sleepLogs, currentTime);
+    const isLocked = calibration.isLocked;
+    const calibrationProgressDays = calibration.calibrationProgressDays;
+    const calibrationRequiredDays = calibration.calibrationRequiredDays;
 
     // Unrounded scores preserve the original `< 75` copy thresholds exactly.
     const sleepScore = r.sleepScoreRaw;
@@ -203,7 +274,7 @@ export function WeeklyReportScreen({
     const consistencyScore = r.consistencyScoreRaw;
     const weightTrendScore = r.weightTrendScoreRaw;
     const {
-      finalScore, isLocked, calibrationProgressDays, calibrationRequiredDays, warnings,
+      finalScore, warnings,
       recentSleep, recentFood, recentWeight,
       hasSleepData, hasFoodData, hasWeightData,
       weeklyWeightDelta, weightTrendDirection,
@@ -273,7 +344,7 @@ export function WeeklyReportScreen({
       calsByDay, proByDay, carbsByDay, fatsByDay,
       sleepByDay, sleepVariance, sleepIssueType,
     };
-  }, [sleepLogs, foodLogs, weightLogs, targetCals, targetPro, targetCarbs, targetFats, strategy, currentTime, answers.weight]);
+  }, [journeyFoodLogs, journeySleepLogs, journeyWeightLogs, foodLogs, sleepLogs, currentTime, journey.weekEndTimeExclusive, targetCals, targetPro, targetCarbs, targetFats, strategy, answers.weight]);
 
   // ============================================================
   // TOP ACTIONS — detection, thresholds, impact ranking, and the top-N limit are
@@ -287,26 +358,17 @@ export function WeeklyReportScreen({
   // ============================================================
   // REPORT-SPECIFIC DERIVED DATA
   // ============================================================
-  const weekDateRange = useMemo(() => getWeekDateRange(), []);
-
   const dataConfidencePct = useMemo(() => {
-    const todayD = getAdherenceDate(currentTime);
-    todayD.setHours(0, 0, 0, 0);
-    const sleepDates = new Set(
-      sleepLogs.filter(s => s.timestamp <= currentTime).map(s => getAdherenceDateStr(s.timestamp))
-    );
-    const foodDates = new Set(
-      foodLogs.filter(f => f.timestamp <= currentTime).map(f => getAdherenceDateStr(f.timestamp))
-    );
+    const msPerDay = 24 * 60 * 60 * 1000;
+    const sleepDates = new Set(journeySleepLogs.map(s => getAdherenceDateStr(s.timestamp)));
+    const foodDates = new Set(journeyFoodLogs.map(f => getAdherenceDateStr(f.timestamp)));
     let fullyLoggedDays = 0;
-    for (let d = 0; d < 7; d++) {
-      const day = new Date(todayD);
-      day.setDate(day.getDate() - d);
-      const dayStr = day.toDateString();
+    for (let dayNum = journey.weekStartDay; dayNum <= journey.weekEndDay; dayNum++) {
+      const dayStr = new Date(journey.startDayTime + (dayNum - 1) * msPerDay).toDateString();
       if (sleepDates.has(dayStr) && foodDates.has(dayStr)) fullyLoggedDays++;
     }
     return Math.min(100, Math.round((fullyLoggedDays / 7) * 100));
-  }, [sleepLogs, foodLogs, currentTime]);
+  }, [journeySleepLogs, journeyFoodLogs, journey.weekStartDay, journey.weekEndDay, journey.startDayTime]);
 
   const calAdherenceDays = useMemo(() => {
     let count = 0;
@@ -496,7 +558,7 @@ export function WeeklyReportScreen({
   function generateReportText(): string {
     const lines: string[] = [
       "VAELOR WEEKLY REPORT",
-      weekDateRange,
+      `${journey.label} · ${journey.dayRange}`,
       "",
       `Readiness: ${recoveryData.hasData && !recoveryData.isLocked ? `${recoveryData.finalScore}/100` : "Calibrating"}`,
       "",
@@ -562,7 +624,10 @@ export function WeeklyReportScreen({
             transition={{ duration: 0.6, delay: 0.08, ease: EASE }}
             className="flex items-center justify-between"
           >
-            <span className="text-sm font-light text-zinc-500">{weekDateRange}</span>
+            <div className="flex flex-col">
+              <span className="text-sm font-medium text-zinc-300">{journey.label}</span>
+              <span className="text-xs font-light text-zinc-500">{journey.dayRange}</span>
+            </div>
             <span
               className={`text-[10px] font-mono uppercase tracking-[0.15em] px-2 py-1 rounded-full border ${
                 dataConfidencePct >= 70

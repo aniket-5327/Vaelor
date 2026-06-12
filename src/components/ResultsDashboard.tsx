@@ -10,7 +10,6 @@ import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
 import { formatMacro, formatWeight, formatPercentage } from "../utils/formatters";
 import { TYPOGRAPHY } from "../styles/typography";
 import { getAdherenceDateStr } from "../utils/timeTracker";
-import { computeCalibration } from "../utils/recoveryEngine";
 
 const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecimal?: boolean }) => {
   const motionValue = useMotionValue(0);
@@ -131,10 +130,6 @@ export default function ResultsDashboard({
     const foodDays = new Set(calsByDay.keys());
     const allLoggedDays = new Set([...sleepDays, ...foodDays]);
 
-    // Calibration comes EXCLUSIVELY from the recovery engine (single source of
-    // truth) — the dashboard never derives its own calibration state.
-    const calibration = computeCalibration(foodLogs, sleepLogs, now);
-
     // Data confidence is a SEPARATE data-coverage indicator (proportion of the
     // last 7 days with BOTH sleep and nutrition logged) shown on the "Data
     // Signal" card. It is intentionally NOT used for calibration gating.
@@ -175,16 +170,11 @@ export default function ResultsDashboard({
     }
 
     type ColorKey = 'zinc' | 'amber' | 'red' | 'indigo' | 'emerald';
-    type SignalKey = 'nodata' | 'calibrating' | 'protein' | 'calories' | 'weight' | 'consistency' | 'momentum';
+    type SignalKey = 'nodata' | 'protein' | 'calories' | 'weight' | 'consistency' | 'momentum';
     const makeSignal = (
       signal: SignalKey, headline: string, body: string,
       urgent: boolean, colorKey: ColorKey
-    ) => ({
-      signal, headline, body, urgent, colorKey, dataConfidencePct,
-      calibrationComplete: calibration.calibrationComplete,
-      calibrationProgressDays: calibration.calibrationProgressDays,
-      calibrationRequiredDays: calibration.calibrationRequiredDays,
-    });
+    ) => ({ signal, headline, body, urgent, colorKey, dataConfidencePct });
 
     // ── P0: No data ──────────────────────────────────────────
     if (allLoggedDays.size === 0) {
@@ -193,17 +183,6 @@ export default function ResultsDashboard({
         'Start logging to unlock live insights',
         'Log your first meal or sleep entry and the dashboard will start surfacing personalised signals.',
         false, 'zinc'
-      );
-    }
-
-    // ── P1: Recovery calibrating — gated by the recovery engine (single source of truth) ─
-    if (!calibration.calibrationComplete) {
-      const remaining = calibration.calibrationRequiredDays - calibration.calibrationProgressDays;
-      return makeSignal(
-        'calibrating',
-        `Recovery engine calibrating — Day ${calibration.calibrationProgressDays} of ${calibration.calibrationRequiredDays}`,
-        `${remaining} more consecutive fully-logged day${remaining !== 1 ? 's' : ''} needed. Log both sleep and nutrition daily to progress.`,
-        false, 'amber'
       );
     }
 
@@ -364,9 +343,7 @@ export default function ResultsDashboard({
             {getGreeting()}{initialAnswers.firstName ? `, ${initialAnswers.firstName}` : ''}.
           </h1>
           <p className="text-sm text-zinc-400 mt-1.5 font-light">
-            {dashboardSignal.calibrationComplete
-              ? 'Your intelligence profile is fully calibrated.'
-              : `Calibrating your intelligence profile — Day ${dashboardSignal.calibrationProgressDays} of ${dashboardSignal.calibrationRequiredDays}.`}
+            Your live training and recovery intelligence.
           </p>
         </motion.div>
 
@@ -638,12 +615,10 @@ export default function ResultsDashboard({
                   <span className="text-zinc-400 font-medium">Recovery Signal:</span>
                   <span className={`font-semibold ${
                     dashboardSignal.signal === 'momentum'    ? 'text-emerald-400' :
-                    dashboardSignal.signal === 'calibrating' ? 'text-amber-400'   :
                     dashboardSignal.signal === 'nodata'      ? 'text-zinc-500'    :
                     dashboardSignal.urgent                   ? 'text-red-400'     : 'text-white'
                   }`}>
                     {dashboardSignal.signal === 'momentum'    ? 'All Clear'                    :
-                     dashboardSignal.signal === 'calibrating' ? `Day ${dashboardSignal.calibrationProgressDays} of ${dashboardSignal.calibrationRequiredDays}` :
                      dashboardSignal.signal === 'nodata'      ? 'No Data Yet'                  :
                      dashboardSignal.urgent                   ? 'Action Needed'                : 'Monitoring'}
                   </span>
