@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef as useReactRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { Plus, Check, Activity, Flame, Apple, X, ChevronDown, Moon, Scale, Trash2, Zap, ChevronRight } from "lucide-react";
-import { Html5Qrcode } from "html5-qrcode";
+import type { Html5Qrcode } from "html5-qrcode";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood } from "../types";
 import { calcNI } from "../utils/niHelpers";
 import { RecentFoodEntry, loadRecentFoods, saveRecentFood } from "../utils/recentFoods";
@@ -296,6 +296,9 @@ export function ProgressScreen({
       setShowManualMode(true);
       flowLaunchedRef.current = true;
     } else if (initialFlow === "barcode") {
+      // Start every scanner session from a clean state so a previous session's
+      // error (permission denial / chunk-load failure) can't brick the reopen.
+      setCameraError(null);
       setIsScanning(true);
       flowLaunchedRef.current = true;
     } else if (initialFlow === "templates") {
@@ -534,8 +537,27 @@ export function ProgressScreen({
         return;
       }
 
+      // Lazy-load the scanner library (~485 KB min / ~111 KB gz) only when the
+      // camera actually opens, keeping it off the startup critical path.
+      // Chunk-load failures are handled separately from camera failures so the
+      // user gets an accurate, actionable message (e.g. when offline).
+      let Html5QrcodeImpl!: typeof import("html5-qrcode").Html5Qrcode;
       try {
-        scanner = new Html5Qrcode("vaelor-barcode-reader");
+        ({ Html5Qrcode: Html5QrcodeImpl } = await import("html5-qrcode"));
+      } catch (err) {
+        console.error("Failed to load scanner chunk:", err);
+        if (active) {
+          setCameraError("Couldn't load the scanner. Check your connection and try again.");
+        }
+        return;
+      }
+
+      // If the modal was canceled while the chunk was downloading, abort before
+      // touching the camera (mirrors the post-start() cancellation guard below).
+      if (!active) return;
+
+      try {
+        scanner = new Html5QrcodeImpl("vaelor-barcode-reader");
         html5QrcodeRef.current = scanner;
 
         await scanner.start(
