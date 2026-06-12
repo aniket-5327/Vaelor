@@ -6,7 +6,11 @@ import { EditProfileMenu } from "./EditProfileMenu";
 import { User as FirebaseUser } from "firebase/auth";
 import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED } from "../../utils/firebase";
 import { mockAnswers, mockAiAnalysis } from "../../utils/mockData";
-import { TYPOGRAPHY } from "../../styles/typography";
+import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../../styles/colors";
+import { RADIUS, CARD_RADIUS } from "../../styles/radii";
+import { TYPE } from "../../styles/typography";
+import { badge, statusDot } from "../../styles/badges";
+import { button } from "../../styles/buttons";
 
 interface ProfileDrawerProps {
   isOpen: boolean;
@@ -74,26 +78,26 @@ export function ProfileDrawer({
              exit={{ x: "100%" }}
              transition={{ type: "tween", ease: [0.16, 1, 0.3, 1], duration: 0.38 }}
              style={{ transform: "translate3d(0, 0, 0)", willChange: "transform" }}
-             className="fixed top-0 right-0 bottom-0 w-[85%] max-w-sm bg-[#070708] border-l border-white/5 z-[1000] shadow-2xl flex flex-col"
+             className={`fixed top-0 right-0 bottom-0 w-[85%] max-w-sm ${BACKGROUND.raised} border-l ${BORDER.hairline} z-[1000] shadow-2xl flex flex-col`}
           >
              {/* Dynamic Header */}
-             <div className="p-5 border-b border-white/5 flex items-center justify-between">
+             <div className={`p-4 border-b ${BORDER.hairline} flex items-center justify-between`}>
                 <div className="flex items-center gap-3">
-                   <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-zinc-800 to-zinc-900 border border-white/10 flex items-center justify-center">
-                     <span className="text-white text-sm font-semibold tracking-tight">
-                       {(answers.firstName || "U").substring(0, 1).toUpperCase()}
-                     </span>
+                   <div className={`w-10 h-10 ${RADIUS.full} ${BACKGROUND.surface} border ${BORDER.default} flex items-center justify-center`}>
+                      <span className={`${TEXT.primary} text-sm font-semibold tracking-tight`}>
+                        {(answers.firstName || "U").substring(0, 1).toUpperCase()}
+                      </span>
                    </div>
                    <div className="flex flex-col">
-                     <span className={`${TYPOGRAPHY.heading.userName} h-5`}>
-                       {answers.firstName || "Physique User"}
-                     </span>
-                     <span className={TYPOGRAPHY.label.base}>
-                       {answers.goal || "Intelligence Optimization"}
-                     </span>
+                      <span className={`text-base font-semibold ${TEXT.primary} h-5`}>
+                        {answers.firstName || "Physique User"}
+                      </span>
+                      <span className={TYPE.label}>
+                        {answers.goal || "Intelligence Optimization"}
+                      </span>
                    </div>
                 </div>
-                <button onClick={handleClose} className="p-2 -mr-2 text-zinc-500 hover:text-white transition-colors">
+                <button onClick={handleClose} className={`p-2 -mr-2 ${TEXT.disabled} hover:${TEXT.primary} transition-colors`}>
                    <span className="sr-only">Close Profile</span>
                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                      <line x1="18" y1="6" x2="6" y2="18" />
@@ -105,37 +109,39 @@ export function ProfileDrawer({
              {/* Main Options Menu */}
              {!activeSection && (
               <div className="p-6 flex flex-col gap-6 overflow-y-auto flex-1 font-sans">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
-                  <span className={TYPOGRAPHY.label.success}>Profile Calibrated</span>
+                <div className="mb-2">
+                  <span className={statusDot("success")}>
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+                    Profile Calibrated
+                  </span>
                 </div>
                 
                 <div className="space-y-1">
 
-                  <button onClick={() => onSectionChange("edit")} className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-white/[0.03] transition-colors group">
-                    <Edit3 className="w-4 h-4 text-zinc-400 group-hover:text-zinc-100" />
-                    <span className="text-xs text-zinc-300 group-hover:text-white flex-1 text-left select-none">Edit Profile</span>
+                  <button onClick={() => onSectionChange("edit")} className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
+                    <Edit3 className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
+                    <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Edit Profile</span>
                   </button>
-                  <button onClick={() => onSectionChange("account")} className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-white/[0.03] transition-colors group">
-                    <User className="w-4 h-4 text-zinc-400 group-hover:text-zinc-100" />
-                    <span className="text-xs text-zinc-300 group-hover:text-white flex-1 text-left select-none">Account Management</span>
+                  <button onClick={() => onSectionChange("account")} className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
+                    <User className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
+                    <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Account Management</span>
                   </button>
-                  <button onClick={() => onSectionChange("settings")} className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-white/[0.03] transition-colors group">
-                    <Settings className="w-4 h-4 text-zinc-400 group-hover:text-zinc-100" />
-                    <span className="text-xs text-zinc-300 group-hover:text-white flex-1 text-left select-none">App Settings</span>
+                  <button onClick={() => onSectionChange("settings")} className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
+                    <Settings className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
+                    <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>App Settings</span>
                   </button>
-                  <button onClick={() => onSectionChange("about")} className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-white/[0.03] transition-colors group">
-                    <Shield className="w-4 h-4 text-zinc-400 group-hover:text-zinc-100" />
-                    <span className="text-xs text-zinc-300 group-hover:text-white flex-1 text-left select-none">About Vaelor</span>
+                  <button onClick={() => onSectionChange("about")} className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
+                    <Shield className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
+                    <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>About Vaelor</span>
                   </button>
                 </div>
                 
                 <div className="mt-auto pt-8">
                   <button 
                     onClick={() => onSectionChange("logout_confirm")} 
-                    className="w-full flex items-center justify-center gap-2 p-3 rounded-xl border border-red-500/20 text-red-500/90 hover:bg-red-500/10 transition-colors uppercase tracking-[0.2em] text-[9px] font-sans font-bold"
+                    className={`w-full ${button("danger", "md")} uppercase tracking-[0.1em] text-xs`}
                   >
-                    <LogOut className="w-3.5 h-3.5" />
+                    <LogOut className="w-4 h-4 mr-2" />
                     Log Out
                   </button>
                 </div>
@@ -149,35 +155,35 @@ export function ProfileDrawer({
                 <EditProfileMenu onBack={handleBack} answers={answers} onUpdateAnswers={onUpdateAnswers} />
              )}
 
-             {activeSection === "account" && (
-                <div className="flex flex-col h-full bg-[#070708] font-sans">
-                  <div className="p-4 border-b border-white/5 flex items-center justify-between">
-                    <button onClick={handleBack} className="text-zinc-500 hover:text-white text-[10px] uppercase tracking-widest flex items-center gap-1">
+              {activeSection === "account" && (
+                <div className={`flex flex-col h-full ${BACKGROUND.raised} font-sans`}>
+                  <div className={`p-4 border-b ${BORDER.hairline} flex items-center justify-between`}>
+                    <button onClick={handleBack} className={`text-xs uppercase tracking-wider ${TEXT.disabled} hover:${TEXT.primary} transition-colors flex items-center gap-1`}>
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Back
                     </button>
-                    <span className={TYPOGRAPHY.heading.base}>Account</span>
+                    <span className={`text-sm font-semibold ${TEXT.primary}`}>Account</span>
                   </div>
                   
                   <div className="p-6 flex flex-col gap-4 flex-grow overflow-y-auto">
                     {user ? (
                       // Dynamic Logged-in Cloud Account state
                       <div className="space-y-4">
-                        <div className="p-4 rounded-xl border border-white/5 bg-white/[0.01]">
-                          <span className={`block mb-1 ${TYPOGRAPHY.label.base}`}>Registration Status</span>
-                          <span className="inline-flex items-center gap-1.5 text-xs text-white">
+                        <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
+                          <span className={`block mb-1 ${TYPE.label}`}>Registration Status</span>
+                          <span className={`inline-flex items-center gap-1.5 text-xs ${TEXT.primary}`}>
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
                             Cloud Synced Profile
                           </span>
                         </div>
 
-                        <div className="p-4 rounded-xl border border-white/5 bg-white/[0.01] space-y-3">
-                          <span className={`block ${TYPOGRAPHY.label.base}`}>User Details</span>
+                        <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} space-y-3`}>
+                          <span className={`block ${TYPE.label}`}>User Details</span>
                           <div className="space-y-1">
-                            <span className="block text-xs font-semibold text-white leading-none">
+                            <span className={`block text-xs font-semibold ${TEXT.primary} leading-none`}>
                               {user.displayName || "Elite User"}
                             </span>
-                            <span className="block text-[10px] text-zinc-400 font-mono">
+                            <span className={`block text-xs ${TEXT.secondary}`}>
                               {user.email || "no-email-linked@google.com"}
                             </span>
                           </div>
@@ -186,7 +192,7 @@ export function ProfileDrawer({
                               src={user.photoURL} 
                               alt="Profile" 
                               referrerPolicy="no-referrer"
-                              className="w-10 h-10 rounded-full border border-white/10 mt-1"
+                              className={`w-10 h-10 ${RADIUS.full} border ${BORDER.default} mt-1`}
                             />
                           )}
                         </div>
@@ -194,51 +200,51 @@ export function ProfileDrawer({
                     ) : (
                       // Guest/Offline state
                       <div className="space-y-4">
-                        <div className="p-4 rounded-xl border border-white/5 bg-white/[0.01]">
-                          <span className={`block mb-1 ${TYPOGRAPHY.label.base}`}>Registration Status</span>
-                          <span className="block text-xs text-zinc-300 font-medium">Local Guest Profile</span>
-                          <p className="text-[10px] text-zinc-500 leading-relaxed mt-1">
+                        <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
+                          <span className={`block mb-1 ${TYPE.label}`}>Registration Status</span>
+                          <span className={`block text-xs ${TEXT.secondary} font-medium`}>Local Guest Profile</span>
+                          <p className={`text-xs ${TEXT.tertiary} leading-relaxed mt-1`}>
                             All your assessments, food records, weight history, and fitness calibrations reside securely in the browser's persistent sandbox.
                           </p>
                         </div>
 
                         {!CLOUD_SYNC_ENABLED ? (
-                          <div className="p-4 rounded-xl border border-white/5 bg-white/[0.01] space-y-2">
-                            <span className={`block ${TYPOGRAPHY.label.base}`}>Cloud Sync</span>
-                            <p className="text-[10px] text-zinc-400 leading-relaxed font-light">
+                          <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} space-y-2`}>
+                            <span className={`block ${TYPE.label}`}>Cloud Sync</span>
+                            <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
                               Physique backing with Google Synced profiles is disabled during local development mode. Your assessments and tracking logs are safe on this device.
                             </p>
                             <button 
                               disabled 
-                              className="w-full flex items-center justify-center gap-2 p-3 mt-2 rounded-xl border border-white/5 bg-zinc-900/30 text-zinc-600 cursor-not-allowed text-[10px] uppercase tracking-wider font-mono font-bold"
+                              className={`w-full ${button("secondary", "md")} mt-2 cursor-not-allowed text-xs uppercase tracking-wider opacity-30`}
                             >
                               Cloud Sync Coming Soon
                             </button>
                           </div>
                         ) : isFirebaseSetupPlaceholder ? (
                           // Firebase is incomplete warning state
-                          <div className="p-4 rounded-xl border border-yellow-500/10 bg-yellow-500/[0.02] space-y-2">
-                            <span className={TYPOGRAPHY.label.warning}>Provisioning Pending</span>
-                            <p className="text-[10px] text-zinc-400 leading-relaxed font-light">
+                          <div className={`p-4 ${RADIUS.md} border ${COLOR.warning.border} ${COLOR.warning.tint} space-y-2`}>
+                            <span className={`text-xs font-semibold uppercase tracking-wider ${COLOR.warning.text}`}>Provisioning Pending</span>
+                            <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
                               Connect with Google is running offline because automatic database setup is waiting for terms approval in AI Studio. Define credentials inside `VITE_FIREBASE_*` to activate.
                             </p>
                             <button 
                               disabled 
-                              className="w-full flex items-center justify-center gap-2 p-3 mt-2 rounded-xl border border-white/5 bg-zinc-900/50 text-zinc-600 cursor-not-allowed text-[10px] uppercase tracking-wider font-mono font-bold"
+                              className={`w-full ${button("secondary", "md")} mt-2 cursor-not-allowed text-xs uppercase tracking-wider opacity-30`}
                             >
                               Sync with Google (Disabled)
                             </button>
                           </div>
                         ) : (
                           // Real Firebase available - allow login linking
-                          <div className="p-4 rounded-xl border border-white/5 bg-white/[0.01] space-y-3">
-                            <span className="block text-[8px] text-zinc-500 uppercase tracking-widest font-mono font-semibold">Cloud Sync</span>
-                            <p className="text-[10px] text-zinc-400 leading-relaxed font-light">
+                          <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} space-y-3`}>
+                            <span className={TYPE.label}>Cloud Sync</span>
+                            <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
                               Link your local physique intelligence reports with Google Auth to sync calories and tracking metrics globally across screens.
                             </p>
                             <button 
                               onClick={onGoogleSignIn}
-                              className="w-full flex items-center justify-center gap-2 p-3 mt-2 rounded-xl border border-white/10 hover:border-white/20 bg-zinc-900/50 hover:bg-zinc-900/90 text-white transition-colors active:scale-[0.98] text-[10px] uppercase tracking-wider font-mono font-semibold"
+                              className={`w-full ${button("secondary", "md")} mt-2 text-xs uppercase tracking-wider`}
                             >
                               Connect Google Account
                             </button>
@@ -248,27 +254,27 @@ export function ProfileDrawer({
                     )}
 
                     {/* Critical Action: Erase All Data */}
-                    <div className="pt-4 border-t border-white/5">
+                    <div className={`pt-4 border-t ${BORDER.hairline}`}>
                       <button 
                         onClick={() => setShowEraseConfirm(true)}
-                        className="w-full flex items-center justify-center gap-2 p-3.5 rounded-xl border border-red-500/20 hover:border-red-500/30 bg-red-500/[0.02] hover:bg-red-500/[0.05] text-red-400 transition-colors text-[10px] uppercase tracking-wider font-mono font-bold"
+                        className={`w-full ${button("danger", "md")} text-xs uppercase tracking-wider`}
                       >
                         Erase All Data
                       </button>
                     </div>
 
                     {/* Subscription Tier Card (VAELOR PLUS) */}
-                    <div className="p-4 rounded-xl border border-amber-500/10 hover:border-amber-500/20 bg-[#0a0a0c] shadow-[0_0_10px_rgba(245,158,11,0.02)] transition-all duration-300 relative overflow-hidden group mt-auto">
-                      <div className="absolute top-0 right-0 w-16 h-16 bg-amber-500/[0.01] rounded-full blur-xl pointer-events-none" />
+                    <div className={`p-4 ${RADIUS.md} border ${COLOR.warning.border} hover:border-amber-500/30 ${BACKGROUND.surface} transition-all duration-300 relative overflow-hidden group mt-auto`}>
+                      <div className={`absolute top-0 right-0 w-16 h-16 bg-amber-500/[0.01] ${RADIUS.full} blur-xl pointer-events-none`} />
                       <div className="flex items-center justify-between">
-                        <span className={`${TYPOGRAPHY.heading.base} text-xs`}>
-                          Vaelor <span className="text-amber-500/95 font-semibold">Plus</span>
+                        <span className={`text-xs font-semibold ${TEXT.primary}`}>
+                          Vaelor <span className={`font-semibold ${COLOR.warning.text}`}>Plus</span>
                         </span>
-                        <span className={`border border-amber-500/30 px-1.5 py-0.5 rounded bg-amber-500/[0.02] ${TYPOGRAPHY.label.base}`}>
+                        <span className={badge("premium")}>
                           Active
                         </span>
                       </div>
-                      <p className="text-[9px] text-zinc-500 mt-2 font-light leading-relaxed">
+                      <p className={`text-xs ${TEXT.tertiary} mt-2 font-light leading-relaxed`}>
                         Premium biometric analytics & clinical-grade intelligence active.
                       </p>
                     </div>
@@ -276,34 +282,34 @@ export function ProfileDrawer({
                 </div>
              )}
 
-             {activeSection === "settings" && (
-                <div className="flex flex-col h-full bg-[#070708] font-sans">
-                  <div className="p-4 border-b border-white/5 flex items-center justify-between">
-                    <button onClick={handleBack} className="text-zinc-500 hover:text-white text-[10px] uppercase tracking-widest flex items-center gap-1">
+              {activeSection === "settings" && (
+                <div className={`flex flex-col h-full ${BACKGROUND.raised} font-sans`}>
+                  <div className={`p-4 border-b ${BORDER.hairline} flex items-center justify-between`}>
+                    <button onClick={handleBack} className={`text-xs uppercase tracking-wider ${TEXT.disabled} hover:${TEXT.primary} transition-colors flex items-center gap-1`}>
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Back
                     </button>
-                    <span className={TYPOGRAPHY.heading.base}>App Settings</span>
+                    <span className={`text-sm font-semibold ${TEXT.primary}`}>App Settings</span>
                   </div>
                   <div className="p-6 flex flex-col gap-4 flex-grow">
-                    <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.02]">
-                       <span className={`block mb-1 ${TYPOGRAPHY.label.success}`}>Theme Selection</span>
-                       <span className="block text-xs text-white">Vaelor High-Contrast Cinematic Dark</span>
+                    <div className={`p-4 ${RADIUS.md} border ${COLOR.success.border} ${COLOR.success.tint}`}>
+                       <span className={`block mb-1 text-xs font-semibold uppercase tracking-wider ${COLOR.success.text}`}>Theme Selection</span>
+                       <span className={`block text-xs ${TEXT.primary}`}>Vaelor High-Contrast Cinematic Dark</span>
                     </div>
                     
-                    <div className="p-4 rounded-xl border border-white/5 bg-white/[0.01]">
-                       <span className={`block mb-1 ${TYPOGRAPHY.label.base}`}>Telemetry & Pings</span>
-                       <span className="block text-xs text-zinc-400">Disabled For Privacy</span>
+                    <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
+                       <span className={`block mb-1 ${TYPE.label}`}>Telemetry & Pings</span>
+                       <span className={`block text-xs ${TEXT.secondary}`}>Disabled For Privacy</span>
                     </div>
 
-                    <div className="p-4 rounded-xl border border-white/5 bg-white/[0.01]">
-                       <span className={`block mb-1 ${TYPOGRAPHY.label.base}`}>Daily Reset Time</span>
-                       <span className="block text-xs text-white font-mono">04:30 AM (Standard UTC)</span>
+                    <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
+                       <span className={`block mb-1 ${TYPE.label}`}>Daily Reset Time</span>
+                       <span className={`block text-xs ${TEXT.primary} font-sans`}>04:30 AM (Standard UTC)</span>
                     </div>
 
                      {!import.meta.env.PROD && (
-                       <div className="p-4 rounded-xl border border-dashed border-zinc-800 bg-black/50 mt-4 flex flex-col gap-2">
-                         <span className={TYPOGRAPHY.label.warning}>Developer Bypass (Dev Only)</span>
+                       <div className={`p-4 ${RADIUS.md} border border-dashed ${BORDER.strong} ${SURFACE.subtle} mt-4 flex flex-col gap-2`}>
+                         <span className={`text-xs font-semibold uppercase tracking-wider ${COLOR.warning.text}`}>Developer Bypass (Dev Only)</span>
                          <button 
                            onClick={() => {
                              localStorage.setItem("hasSeenIntro", "false");
@@ -314,7 +320,7 @@ export function ProfileDrawer({
                              localStorage.removeItem("vaelor_onboarding_analysis");
                              window.location.href = "/";
                            }}
-                           className="w-full text-left p-2.5 rounded-lg border border-white/5 bg-white/[0.02] hover:bg-white/[0.05] transition-colors text-xs text-zinc-300 font-sans cursor-pointer"
+                           className={`w-full text-left p-2.5 ${RADIUS.sm} border ${BORDER.hairline} ${SURFACE.default} hover:bg-white/5 transition-colors text-xs ${TEXT.secondary} font-sans cursor-pointer`}
                          >
                            Go To Intro
                          </button>
@@ -327,7 +333,7 @@ export function ProfileDrawer({
                              localStorage.removeItem("vaelor_onboarding_analysis");
                              window.location.href = "/onboarding";
                            }}
-                           className="w-full text-left p-2.5 rounded-lg border border-white/5 bg-white/[0.02] hover:bg-white/[0.05] transition-colors text-xs text-zinc-300 font-sans cursor-pointer"
+                           className={`w-full text-left p-2.5 ${RADIUS.sm} border ${BORDER.hairline} ${SURFACE.default} hover:bg-white/5 transition-colors text-xs ${TEXT.secondary} font-sans cursor-pointer`}
                          >
                            Go To Onboarding
                          </button>
@@ -345,7 +351,7 @@ export function ProfileDrawer({
                              }
                              window.location.href = "/dashboard";
                            }}
-                           className="w-full text-left p-2.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 hover:bg-emerald-500/20 transition-colors text-xs text-zinc-300 font-sans cursor-pointer"
+                           className={`w-full text-left p-2.5 ${RADIUS.sm} border ${COLOR.success.border} ${COLOR.success.tint} hover:bg-emerald-500/20 transition-colors text-xs ${TEXT.secondary} font-sans cursor-pointer`}
                          >
                            Go To Dashboard
                          </button>
@@ -355,53 +361,53 @@ export function ProfileDrawer({
                 </div>
              )}
 
-             {activeSection === "about" && (
-                <div className="flex flex-col h-full bg-[#070708] font-sans">
-                  <div className="p-4 border-b border-white/5 flex items-center justify-between">
-                    <button onClick={handleBack} className="text-zinc-500 hover:text-white text-[10px] uppercase tracking-widest flex items-center gap-1">
+              {activeSection === "about" && (
+                <div className={`flex flex-col h-full ${BACKGROUND.raised} font-sans`}>
+                  <div className={`p-4 border-b ${BORDER.hairline} flex items-center justify-between`}>
+                    <button onClick={handleBack} className={`text-xs uppercase tracking-wider ${TEXT.disabled} hover:${TEXT.primary} transition-colors flex items-center gap-1`}>
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Back
                     </button>
-                    <span className={TYPOGRAPHY.heading.base}>About Vaelor</span>
+                    <span className={`text-sm font-semibold ${TEXT.primary}`}>About Vaelor</span>
                   </div>
                   <div className="p-8 flex flex-col items-center justify-center text-center h-full gap-6">
                     <div className="flex items-center gap-2">
-                       <span className={TYPOGRAPHY.heading.base}>Vaelor</span>
+                       <span className={TYPE.heading.title}>Vaelor</span>
                     </div>
-                    <p className="text-xs text-zinc-400 font-light leading-relaxed max-w-[240px]">
+                    <p className={`text-xs ${TEXT.secondary} font-light leading-relaxed max-w-[240px]`}>
                       VAELOR is an adaptive physique intelligence system designed to simplify biological optimization through measurable recovery, nutrition, and structural adherence tracking.
                     </p>
-                    <div className="space-y-1 bg-white/[0.01] border border-white/5 rounded-xl px-4 py-3">
-                      <span className={`block ${TYPOGRAPHY.label.base}`}>Model: Vaelor Engine 1.0</span>
-                      <span className={`block ${TYPOGRAPHY.label.base}`}>Build Stamp: 5042A</span>
+                    <div className={`space-y-1 ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} px-4 py-3`}>
+                      <span className={`block ${TYPE.label}`}>Model: Vaelor Engine 1.0</span>
+                      <span className={`block ${TYPE.label}`}>Build Stamp: 5042A</span>
                     </div>
                   </div>
                 </div>
              )}
 
-             {activeSection === "logout_confirm" && (
-                <div className="flex flex-col h-full bg-[#070708] font-sans">
-                  <div className="p-4 border-b border-white/5 flex items-center justify-between">
-                    <button onClick={handleBack} className="text-zinc-500 hover:text-white text-[10px] uppercase tracking-widest flex items-center gap-1">
+              {activeSection === "logout_confirm" && (
+                <div className={`flex flex-col h-full ${BACKGROUND.raised} font-sans`}>
+                  <div className={`p-4 border-b ${BORDER.hairline} flex items-center justify-between`}>
+                    <button onClick={handleBack} className={`text-xs uppercase tracking-wider ${TEXT.disabled} hover:${TEXT.primary} transition-colors flex items-center gap-1`}>
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Back
                     </button>
-                    <span className={TYPOGRAPHY.label.error}>Session Safety</span>
+                    <span className={`text-xs font-semibold uppercase tracking-wider ${COLOR.danger.text}`}>Session Safety</span>
                   </div>
                   <div className="p-8 flex flex-col items-center justify-center text-center h-full gap-5">
-                    <div className="w-12 h-12 rounded-full border border-red-500/20 flex items-center justify-center bg-red-500/[0.03] mb-2">
-                      <LogOut className="w-5 h-5 text-red-500" />
+                    <div className={`w-12 h-12 ${RADIUS.full} border ${COLOR.danger.border} ${COLOR.danger.tint} flex items-center justify-center mb-2`}>
+                      <LogOut className={`w-5 h-5 ${COLOR.danger.text}`} />
                     </div>
-                    <h3 className={`${TYPOGRAPHY.heading.base} text-base`}>Log out of active session?</h3>
-                    <p className="text-zinc-400 text-xs font-light max-w-[220px]">
+                    <h3 className={`text-base font-semibold ${TEXT.primary}`}>Log out of active session?</h3>
+                    <p className={`${TEXT.secondary} text-xs font-light max-w-[220px]`}>
                       Your clinical physique logs remain fully backed up on this device. Your telemetry statistics will clear.
                     </p>
                     
                     <div className="flex gap-4 mt-6 w-full">
-                      <button onClick={handleBack} className="flex-1 py-3 rounded-xl border border-white/10 hover:bg-white/5 transition-colors text-white text-[10px] uppercase tracking-wider font-mono">
+                      <button onClick={handleBack} className={`flex-1 ${button("secondary", "md")} text-xs uppercase tracking-wider`}>
                         Cancel
                       </button>
-                      <button onClick={onLogout} className="flex-1 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 transition-colors text-[10px] uppercase tracking-wider font-mono font-bold">
+                      <button onClick={onLogout} className={`flex-1 ${button("danger", "md")} text-xs uppercase tracking-wider font-bold`}>
                         Logout
                       </button>
                     </div>
@@ -420,20 +426,20 @@ export function ProfileDrawer({
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ duration: 0.2 }}
-                  className="w-full max-w-xs bg-zinc-950 border border-red-500/30 rounded-2xl p-6 shadow-2xl shadow-black/80 space-y-4"
+                  className={`w-full max-w-xs ${BACKGROUND.raised} border ${COLOR.danger.border} ${CARD_RADIUS} p-6 shadow-2xl space-y-4`}
                 >
                   <div className="space-y-3">
-                    <h3 className={`${TYPOGRAPHY.heading.base} text-center`}>
+                    <h3 className={`text-base font-semibold ${TEXT.primary} text-center`}>
                       Erase All Data?
                     </h3>
-                    <div className="text-[10px] text-zinc-400 leading-relaxed space-y-2">
+                    <div className={`text-xs ${TEXT.tertiary} leading-relaxed space-y-2`}>
                       <p>
                         This will permanently remove all tracking history, profile calibration, food logs, recovery metrics, and onboarding data.
                       </p>
                       <p>
                         Your account will remain active.
                       </p>
-                      <p className="font-semibold text-zinc-300">
+                      <p className={`font-semibold ${TEXT.secondary}`}>
                         This action cannot be undone.
                       </p>
                     </div>
@@ -441,7 +447,7 @@ export function ProfileDrawer({
                   <div className="flex gap-3 pt-2">
                     <button
                       onClick={() => setShowEraseConfirm(false)}
-                      className="flex-1 py-2.5 rounded-xl border border-white/10 text-white hover:bg-white/5 transition-colors text-[10px] uppercase tracking-wider font-mono font-semibold"
+                      className={`flex-1 ${button("secondary", "md")} text-xs uppercase tracking-wider font-semibold`}
                     >
                       Cancel
                     </button>
@@ -453,7 +459,7 @@ export function ProfileDrawer({
                           await onEraseAllData();
                         }
                       }}
-                      className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white transition-colors text-[10px] uppercase tracking-wider font-mono font-bold shadow-[0_0_12px_rgba(220,38,38,0.3)]"
+                      className={`flex-1 ${button("danger", "md")} text-xs uppercase tracking-wider font-bold`}
                     >
                       Erase Everything
                     </button>

@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { OnboardingAnswers } from "../../types";
 import { NumericInput } from "../NumericInput";
-import { TYPOGRAPHY } from "../../styles/typography";
+import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../../styles/colors";
+import { RADIUS, INPUT_RADIUS } from "../../styles/radii";
+import { FONT, TYPE } from "../../styles/typography";
 
 interface EditProfileMenuProps {
   onBack: () => void;
@@ -102,20 +104,20 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#0A0A0C]">
-      <div className="p-4 border-b border-white/5 flex items-center justify-between">
-        <button onClick={onBack} className="text-zinc-500 hover:text-white text-xs flex items-center gap-1">
+    <div className={`flex flex-col h-full ${BACKGROUND.surface}`}>
+      <div className={`p-4 border-b ${BORDER.hairline} flex items-center justify-between`}>
+        <button onClick={onBack} className={`text-xs flex items-center gap-1 ${TEXT.secondary} hover:${TEXT.primary} transition-colors`}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
           Cancel
         </button>
-        <span className={TYPOGRAPHY.heading.base}>Edit Profile</span>
-        <button onClick={handleSave} className="text-emerald-400 hover:text-emerald-300 text-xs font-semibold">
+        <span className={`text-sm font-semibold ${TEXT.primary}`}>Edit Profile</span>
+        <button onClick={handleSave} className={`text-xs font-semibold ${COLOR.success.text} hover:text-emerald-300 transition-colors`}>
           Save
         </button>
       </div>
 
       {errorMsg && (
-        <div className="mx-6 mt-4 p-3 bg-red-950/40 border border-red-500/30 rounded-xl text-xs text-red-400 font-sans">
+        <div className={`mx-6 mt-4 p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text} font-sans`}>
           {errorMsg}
         </div>
       )}
@@ -123,44 +125,44 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
       <div className="p-6 flex flex-col gap-6 overflow-y-auto hidden-scrollbar flex-grow">
         <div className="space-y-5">
           <label className="flex flex-col gap-2">
-            <span className={TYPOGRAPHY.label.base}>First Name</span>
+            <span className={TYPE.label}>First Name</span>
             <input 
               type="text" 
               value={formData.firstName} 
               onChange={(e) => handleChange("firstName", e.target.value)}
-              className="bg-zinc-900 border border-white/5 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-white/20 transition-colors font-light"
+              className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-white/20 transition-colors font-normal ${FONT.body}`}
               placeholder="e.g. Kaiser"
             />
           </label>
 
           <div className="grid grid-cols-2 gap-4">
             <label className="flex flex-col gap-2">
-              <span className={TYPOGRAPHY.label.base}>Age (years)</span>
+              <span className={TYPE.label}>Age (years)</span>
               <NumericInput 
                 value={formData.age === undefined ? "" : formData.age} 
                 onChange={(val) => handleChange("age", val)}
-                className="bg-zinc-900 border border-white/5 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-white/20 transition-colors font-light"
+                className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-white/20 transition-colors font-normal ${FONT.body}`}
               />
             </label>
             <label className="flex flex-col gap-2">
-              <span className={TYPOGRAPHY.label.base}>
+              <span className={TYPE.label}>
                 Height ({isFt ? "inches" : "cm"})
               </span>
               <NumericInput 
                 allowDecimals={isFt}
                 value={formData.height === undefined ? "" : formData.height} 
                 onChange={(val) => handleChange("height", val)}
-                className="bg-zinc-900 border border-white/5 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-white/20 transition-colors font-light"
+                className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-white/20 transition-colors font-normal ${FONT.body}`}
               />
             </label>
           </div>
 
           <label className="flex flex-col gap-2">
-            <span className={TYPOGRAPHY.label.base}>Gender</span>
+            <span className={TYPE.label}>Gender</span>
             <select 
               value={formData.gender} 
               onChange={(e) => handleChange("gender", e.target.value)}
-              className="bg-zinc-900 border border-white/5 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-white/20 transition-colors appearance-none font-light"
+              className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-white/20 transition-colors font-normal ${FONT.body} appearance-none`}
             >
               <option value="male">Male</option>
               <option value="female">Female</option>
@@ -169,23 +171,23 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
           </label>
 
           <label className="flex flex-col gap-2">
-            <span className={TYPOGRAPHY.label.base}>
+            <span className={TYPE.label}>
               Weight ({isLbs ? "lbs" : "kg"})
             </span>
             <NumericInput 
               allowDecimals={true}
               value={formData.weight === undefined ? "" : formData.weight} 
               onChange={(val) => handleChange("weight", val)}
-              className="bg-zinc-900 border border-white/5 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-white/20 transition-colors font-light"
+              className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-white/20 transition-colors font-normal ${FONT.body}`}
             />
           </label>
 
           <label className="flex flex-col gap-2">
-            <span className={TYPOGRAPHY.label.base}>Target Timeline</span>
+            <span className={TYPE.label}>Target Timeline</span>
             <select 
               value={formData.targetTimeline} 
               onChange={(e) => handleChange("targetTimeline", e.target.value)}
-              className="bg-zinc-900 border border-white/5 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-white/20 transition-colors appearance-none font-light"
+              className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-white/20 transition-colors font-normal ${FONT.body} appearance-none`}
             >
               <option value="8 Weeks">8 Weeks</option>
               <option value="12 Weeks">12 Weeks</option>
