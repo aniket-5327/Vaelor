@@ -56,7 +56,7 @@ export function MainAppScreen({
 
   // Extract clean path and preview status
   const isPreview = location.pathname.startsWith('/preview-');
-  const pathWithoutPreview = isPreview ? location.pathname.substring(8) : location.pathname;
+  const pathWithoutPreview = isPreview ? location.pathname.substring(9) : location.pathname;
   const cleanPath = pathWithoutPreview.startsWith('/') ? pathWithoutPreview.substring(1) : pathWithoutPreview;
 
   // Determine active tab while preserving state when drawer is opened
