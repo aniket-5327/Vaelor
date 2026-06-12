@@ -10,6 +10,11 @@
 import React from "react";
 import { motion } from "motion/react";
 import { Utensils, Zap, LayoutTemplate, ScanBarcode, PenLine, ChevronRight, Activity, Target } from "lucide-react";
+import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
+import { RADIUS, CARD_RADIUS } from "../styles/radii";
+import { FONT, TYPE } from "../styles/typography";
+import { LAYOUT } from "../styles/spacing";
+import { badge } from "../styles/badges";
 
 export type FoodFlow = "modal" | "barcode" | "templates" | "manual";
 
@@ -72,20 +77,20 @@ const ROADMAP: {
 export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) {
   return (
     <div
-      className="w-full h-full overflow-y-auto bg-[#050505] font-sans"
+      className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body}`}
       onScroll={onScroll}
       style={{ paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" }}
     >
       {/* ── Header ── */}
       <div
-        className="px-6 pb-6"
+        className={`${LAYOUT.screenGutter} pb-6`}
         style={{ paddingTop: "max(1.5rem, env(safe-area-inset-top))" }}
       >
         <motion.h1
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: EASE }}
-          className="text-3xl font-light tracking-tight text-white mb-2"
+          className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary} mb-2`}
         >
           Nutrition
         </motion.h1>
@@ -93,30 +98,30 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.08, ease: EASE }}
-          className="text-sm font-light text-zinc-500 leading-relaxed"
+          className={`text-sm ${TEXT.secondary} leading-relaxed`}
         >
           Log food, manage templates, and track your intake.
         </motion.p>
       </div>
 
       {/* ── Main content ── */}
-      <div className="px-6 flex flex-col gap-5">
+      <div className={`${LAYOUT.screenGutter} pt-0 flex flex-col ${LAYOUT.stackGap}`}>
 
         {/* ── Coming Soon hero card ── */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
-          className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.05] px-5 py-5 flex items-start gap-4"
+          className={`${CARD_RADIUS} border ${COLOR.warning.border} ${COLOR.warning.tint} ${LAYOUT.cardPadding} flex items-start gap-4`}
         >
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0 mt-0.5">
-            <Utensils className="w-5 h-5 text-amber-400" />
+          <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center shrink-0 mt-0.5`}>
+            <Utensils className={`w-5 h-5 ${COLOR.warning.text}`} />
           </div>
           <div className="flex flex-col gap-1 min-w-0">
-            <p className="text-sm font-medium text-white tracking-wide leading-snug">
+            <p className={`text-sm font-semibold ${TEXT.primary} tracking-wide leading-snug`}>
               Nutrition Hub Coming Soon
             </p>
-            <p className="text-[12px] text-zinc-500 leading-relaxed">
+            <p className={`text-xs ${TEXT.tertiary} leading-relaxed`}>
               Food logging has moved here. Future nutrition tools will be added to this hub.
             </p>
           </div>
@@ -128,7 +133,7 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.4, delay: 0.2 }}
-            className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-600 mb-1"
+            className={`${TYPE.label} mb-1`}
           >
             Log food
           </motion.p>
@@ -140,28 +145,28 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, ease: EASE, delay: 0.22 + i * 0.07 }}
               onClick={() => onOpenFlow?.(action.flow)}
-              className="flex items-center gap-4 w-full bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.08] hover:border-white/[0.14] rounded-2xl px-4 py-4 text-left active:scale-[0.985] transition-all duration-150"
+              className={`flex items-center gap-4 w-full ${SURFACE.default} hover:bg-white/5 border ${BORDER.default} hover:border-white/20 ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-all duration-150`}
             >
               {/* Icon badge */}
-              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
+              <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center shrink-0`}>
                 <action.Icon
-                  className="text-amber-400"
+                  className={COLOR.warning.text}
                   style={{ width: "18px", height: "18px" }}
                 />
               </div>
 
               {/* Text */}
               <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                <span className="text-[13px] font-medium text-white leading-snug tracking-wide">
+                <span className={`text-sm font-semibold ${TEXT.primary} leading-snug tracking-wide`}>
                   {action.title}
                 </span>
-                <span className="text-[11px] text-zinc-500 leading-snug font-light">
+                <span className={`text-xs ${TEXT.tertiary} leading-snug`}>
                   {action.subtitle}
                 </span>
               </div>
 
               {/* Arrow */}
-              <ChevronRight className="w-4 h-4 text-zinc-600 shrink-0" />
+              <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} shrink-0`} />
             </motion.button>
           ))}
         </div>
@@ -172,7 +177,7 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.4, delay: 0.52 }}
-            className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-600 mb-1"
+            className={`${TYPE.label} mb-1`}
           >
             Nutrition Tools
           </motion.p>
@@ -183,23 +188,23 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, ease: EASE, delay: 0.56 + i * 0.07 }}
-              className="flex items-center gap-3 w-full bg-white/[0.02] border border-white/[0.06] rounded-xl px-4 py-3"
+              className={`flex items-center gap-3 w-full ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} px-4 py-3`}
             >
-              <div className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.07] flex items-center justify-center shrink-0">
+              <div className={`w-8 h-8 ${RADIUS.sm} ${SURFACE.default} border ${BORDER.hairline} flex items-center justify-center shrink-0`}>
                 <item.Icon
-                  className="text-zinc-500"
+                  className={TEXT.disabled}
                   style={{ width: "15px", height: "15px" }}
                 />
               </div>
               <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                <span className="text-[12px] font-medium text-zinc-400 leading-snug tracking-wide">
+                <span className={`text-xs font-semibold ${TEXT.secondary} leading-snug tracking-wide`}>
                   {item.title}
                 </span>
-                <span className="text-[10px] text-zinc-600 leading-snug font-light">
+                <span className={`text-xs ${TEXT.disabled} leading-snug`}>
                   {item.subtitle}
                 </span>
               </div>
-              <span className="shrink-0 text-[9px] font-mono uppercase tracking-widest rounded-full px-2 py-1 leading-none border text-zinc-600 bg-white/[0.04] border-white/[0.06]">
+              <span className={`shrink-0 ${badge("neutral")}`}>
                 Soon
               </span>
             </motion.div>

@@ -9,6 +9,11 @@ import { Search, X } from "lucide-react";
 import { NIFood } from "../types";
 import { NI_DATABASE } from "../utils/niDatabase";
 import { logSearchEvent } from "../utils/firebase";
+import { BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
+import { RADIUS } from "../styles/radii";
+import { ELEVATION } from "../styles/elevation";
+import { FONT } from "../styles/typography";
+import { badge } from "../styles/badges";
 
 const SEARCH_TRACKING_DEBOUNCE_MS = 600;
 
@@ -338,7 +343,7 @@ export const NISearchBox = React.memo(({
   return (
     <div className="relative" ref={niSearchRef}>
       <div className="relative flex items-center">
-        <Search className="absolute left-3 w-3.5 h-3.5 text-zinc-500 pointer-events-none" />
+        <Search className={`absolute left-3 w-3.5 h-3.5 ${TEXT.tertiary} pointer-events-none`} />
         <input
           type="text"
           value={query}
@@ -364,7 +369,7 @@ export const NISearchBox = React.memo(({
               }
             }, 150);
           }}
-          className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-3 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans placeholder:text-zinc-600"
+          className={`w-full ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} pl-9 pr-4 py-3 ${TEXT.primary} text-sm outline-none focus:border-amber-500/30 focus:ring-1 focus:ring-amber-500/30 transition-all ${FONT.body} placeholder:${TEXT.disabled}`}
         />
         {query && (
           <button
@@ -377,7 +382,7 @@ export const NISearchBox = React.memo(({
               onSelect(null);
               setDropdownOpen(false);
             }}
-            className="absolute right-3 text-zinc-500 hover:text-white transition-colors"
+            className={`absolute right-3 ${TEXT.disabled} hover:text-white transition-colors`}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -392,7 +397,7 @@ export const NISearchBox = React.memo(({
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             style={{ willChange: "transform, opacity" }}
-            className="absolute left-0 right-0 top-full mt-1.5 z-[100] bg-white border border-zinc-200 rounded-xl overflow-y-auto max-h-[280px] shadow-2xl"
+            className={`absolute left-0 right-0 top-full mt-1.5 z-[100] ${BACKGROUND.raised} border ${BORDER.default} ${RADIUS.md} overflow-y-auto max-h-[280px] ${ELEVATION.raised}`}
           >
             {results.map((food, i) => (
               <button
@@ -411,15 +416,15 @@ export const NISearchBox = React.memo(({
                   setQuery(food.name);
                   setDropdownOpen(false);
                 }}
-                className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-zinc-100 active:bg-zinc-200 transition-colors text-left border-b border-zinc-100 last:border-b-0"
+                className={`w-full flex items-center justify-between px-4 py-2.5 hover:bg-white/5 active:bg-white/10 transition-colors text-left border-b ${BORDER.hairline} last:border-b-0`}
               >
                 <div className="flex flex-col">
-                  <span className="text-xs text-black font-medium">{food.name}</span>
-                  <span className="text-[10px] text-zinc-600 font-mono">
+                  <span className={`text-xs ${TEXT.primary} font-medium`}>{food.name}</span>
+                  <span className={`text-xs ${TEXT.tertiary} mt-0.5`}>
                     {food.cal} kcal · {food.pro}g P · {food.carb}g C · {food.fat}g F per 100g
                   </span>
                 </div>
-                <span className="text-[9px] uppercase tracking-wider text-amber-700 bg-amber-100 rounded-full px-2 py-0.5 ml-2 shrink-0">
+                <span className={`${badge("warning")} ml-2 shrink-0`}>
                   {food.category}
                 </span>
               </button>
