@@ -203,7 +203,7 @@ export function WeeklyReportScreen({
     const consistencyScore = r.consistencyScoreRaw;
     const weightTrendScore = r.weightTrendScoreRaw;
     const {
-      finalScore, isLocked, calibrationDays, warnings,
+      finalScore, isLocked, calibrationProgressDays, calibrationRequiredDays, warnings,
       recentSleep, recentFood, recentWeight,
       hasSleepData, hasFoodData, hasWeightData,
       weeklyWeightDelta, weightTrendDirection,
@@ -265,7 +265,8 @@ export function WeeklyReportScreen({
       recentFood, recentSleep, recentWeight,
       loggedDays,
       warnings,
-      calibrationDays,
+      calibrationProgressDays,
+      calibrationRequiredDays,
       hasSleepData, hasFoodData, hasWeightData,
       weeklyWeightDelta, weightTrendDirection,
       avgSleepHours, avgDailyCals, avgDailyPro, avgDailyCarbs, avgDailyFats,
@@ -612,14 +613,14 @@ export function WeeklyReportScreen({
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] text-zinc-600 font-mono">Calibrating</span>
                   <span className="text-[10px] text-zinc-600 font-mono">
-                    {recoveryData.calibrationDays}/7 days
+                    {recoveryData.calibrationProgressDays}/{recoveryData.calibrationRequiredDays} days
                   </span>
                 </div>
                 <div className="h-0.5 w-full rounded-full bg-white/[0.05] overflow-hidden">
                   <motion.div
                     className="h-full rounded-full bg-gradient-to-r from-amber-500/60 to-amber-400"
                     initial={{ width: 0 }}
-                    animate={{ width: `${(recoveryData.calibrationDays / 7) * 100}%` }}
+                    animate={{ width: `${(recoveryData.calibrationProgressDays / recoveryData.calibrationRequiredDays) * 100}%` }}
                     transition={{ duration: 1.2, ease: EASE, delay: 0.3 }}
                   />
                 </div>

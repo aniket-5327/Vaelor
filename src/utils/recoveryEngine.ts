@@ -56,7 +56,10 @@ export interface RecoveryData {
   confidence: string;
   hasData: boolean;
   isLocked: boolean;
-  calibrationDays: number;
+  /** Calibration state — see computeCalibration (single source of truth). */
+  calibrationComplete: boolean;
+  calibrationProgressDays: number;
+  calibrationRequiredDays: number;
   hasSleepData: boolean;
   hasFoodData: boolean;
   hasWeightData: boolean;
@@ -84,6 +87,110 @@ export interface RecoveryData {
   loggedDays28Count: number;
 }
 
+/** Days of consecutive full logging required to complete calibration. */
+export const CALIBRATION_REQUIRED_DAYS = 7;
+
+/**
+ * Single source of truth for calibration state.
+ *
+ * Both the unlock decision and the progress number are derived from the SAME
+ * rule: the longest run of consecutive *fully-logged* days (sleep AND food on
+ * the same adherence day) within the current activity epoch. Because progress
+ * and unlock share one quantity (`maxConsecutive`), a surface can never show
+ * "Day 7 of 7" while still locked.
+ *
+ * Calibration is permanent once reached — `maxConsecutive` only ever grows
+ * within an epoch — so an isolated missed day after completion never sends a
+ * user back into calibration. It resets only when the existing 28-day
+ * inactivity logic starts a new epoch.
+ *
+ * Consumed by RecoveryScreen, WeeklyReportScreen, and ResultsDashboard so all
+ * three surfaces always agree.
+ */
+export interface CalibrationState {
+  calibrationComplete: boolean;
+  /** Progress toward calibrationRequiredDays, using the exact rule that unlocks. */
+  calibrationProgressDays: number;
+  calibrationRequiredDays: number;
+  /** Back-compat alias: true while calibration is incomplete (legacy `isLocked`). */
+  isLocked: boolean;
+}
+
+export function computeCalibration(
+  foodLogs: FoodLog[],
+  sleepLogs: SleepLog[],
+  currentTime: number
+): CalibrationState {
+  const msPerDay = 24 * 60 * 60 * 1000;
+
+  // Ignore future-dated logs (epoch-hijack / clock-skew guard).
+  const validSleepLogs = sleepLogs.filter(s => s.timestamp <= currentTime);
+  const validFoodLogs = foodLogs.filter(f => f.timestamp <= currentTime);
+
+  const activeSleepDates = new Set(validSleepLogs.map(s => getAdherenceDateStr(s.timestamp)));
+  const activeFoodDates = new Set(validFoodLogs.map(f => getAdherenceDateStr(f.timestamp)));
+
+  // 28-day inactivity check (weight logs intentionally excluded).
+  const limit28Days = currentTime - 28 * msPerDay;
+  const hasSleepIn28 = validSleepLogs.some(s => s.timestamp > limit28Days);
+  const hasFoodIn28 = validFoodLogs.some(f => f.timestamp > limit28Days);
+  const isInactive = !hasSleepIn28 && !hasFoodIn28;
+
+  // Unique active days (sleep OR food), ascending.
+  const activeDatesSorted = Array.from(new Set([
+    ...validSleepLogs.map(s => getAdherenceDateStr(s.timestamp)),
+    ...validFoodLogs.map(f => getAdherenceDateStr(f.timestamp))
+  ]))
+    .map(dStr => new Date(dStr))
+    .sort((a, b) => a.getTime() - b.getTime());
+
+  let maxConsecutive = 0;
+
+  if (!isInactive && activeDatesSorted.length > 0) {
+    // Current epoch begins after the most recent gap of >= 28 days.
+    let epochStartIndex = 0;
+    for (let i = 1; i < activeDatesSorted.length; i++) {
+      const gapDays = (activeDatesSorted[i].getTime() - activeDatesSorted[i - 1].getTime()) / msPerDay;
+      if (gapDays >= 28) {
+        epochStartIndex = i;
+      }
+    }
+
+    // Fully-logged days in the current epoch (both sleep AND food).
+    const fullyLoggedDates = activeDatesSorted
+      .slice(epochStartIndex)
+      .filter(d => {
+        const dStr = d.toDateString();
+        return activeSleepDates.has(dStr) && activeFoodDates.has(dStr);
+      });
+
+    // Longest consecutive streak of fully-logged days in the current epoch.
+    let consecutive = 0;
+    let prevTime = 0;
+    for (let i = 0; i < fullyLoggedDates.length; i++) {
+      const currTime = fullyLoggedDates[i].getTime();
+      if (i === 0) {
+        consecutive = 1;
+      } else {
+        const diffDays = Math.round((currTime - prevTime) / msPerDay);
+        if (diffDays === 1) consecutive++;
+        else if (diffDays > 1) consecutive = 1;
+      }
+      if (consecutive > maxConsecutive) maxConsecutive = consecutive;
+      prevTime = currTime;
+    }
+  }
+
+  const calibrationComplete = maxConsecutive >= CALIBRATION_REQUIRED_DAYS;
+
+  return {
+    calibrationComplete,
+    calibrationProgressDays: Math.min(maxConsecutive, CALIBRATION_REQUIRED_DAYS),
+    calibrationRequiredDays: CALIBRATION_REQUIRED_DAYS,
+    isLocked: !calibrationComplete,
+  };
+}
+
 export function computeRecoveryData({
   foodLogs,
   sleepLogs,
@@ -108,79 +215,14 @@ export function computeRecoveryData({
   todayD.setHours(0, 0, 0, 0);
   const msPerDay = 24 * 60 * 60 * 1000;
 
-  // --- 28-Day Inactivity Check (Excludes Weight Logs) ---
+  // --- 28-day window boundary (reused by the 28-day logged-days count below) ---
   const limit28Days = currentTime - 28 * 24 * 60 * 60 * 1000;
-  const hasSleepIn28 = validSleepLogs.some(s => s.timestamp > limit28Days);
-  const hasFoodIn28 = validFoodLogs.some(f => f.timestamp > limit28Days);
-  const isInactive = !hasSleepIn28 && !hasFoodIn28;
 
-  // --- Epoch-Based Unlock & Permanent Calibration Tracking ---
-  let isLocked = true;
-  let calibrationDays = 0;
-
-  // Parse and sort unique active dates (days with sleep OR food logs) ascending
-  const activeDatesSorted = Array.from(new Set([
-    ...validSleepLogs.map(s => getAdherenceDateStr(s.timestamp)),
-    ...validFoodLogs.map(f => getAdherenceDateStr(f.timestamp))
-  ]))
-    .map(dStr => new Date(dStr))
-    .sort((a, b) => a.getTime() - b.getTime());
-
-  if (!isInactive && activeDatesSorted.length > 0) {
-    // Find the start of the current active epoch (demarcated by any gap >= 28 days)
-    let epochStartIndex = 0;
-    for (let i = 1; i < activeDatesSorted.length; i++) {
-      const gapDays = (activeDatesSorted[i].getTime() - activeDatesSorted[i - 1].getTime()) / msPerDay;
-      if (gapDays >= 28) {
-        epochStartIndex = i;
-      }
-    }
-    const epochStart = activeDatesSorted[epochStartIndex];
-    void epochStart; // retained for parity with original (unused, kept for traceability)
-
-    // Find all fully logged days in the current epoch (both sleep AND food logged)
-    const fullyLoggedDates = activeDatesSorted
-      .slice(epochStartIndex)
-      .filter(d => {
-        const dStr = d.toDateString();
-        return activeSleepDates.has(dStr) && activeFoodDates.has(dStr);
-      });
-
-    // Find the longest consecutive streak of fully logged days in the current epoch
-    let maxConsecutive = 0;
-    let consecutive = 0;
-    let prevTime = 0;
-
-    for (let i = 0; i < fullyLoggedDates.length; i++) {
-      const currTime = fullyLoggedDates[i].getTime();
-      if (i === 0) {
-        consecutive = 1;
-      } else {
-        const diffDays = Math.round((currTime - prevTime) / msPerDay);
-        if (diffDays === 1) {
-          consecutive++;
-        } else if (diffDays > 1) {
-          consecutive = 1;
-        }
-      }
-      if (consecutive > maxConsecutive) {
-        maxConsecutive = consecutive;
-      }
-      prevTime = currTime;
-    }
-
-    isLocked = maxConsecutive < 7;
-
-    // Count active days in the rolling 7-day window (DST-safe calendar arithmetic)
-    for (let d = 0; d < 7; d++) {
-      const day = new Date(todayD);
-      day.setDate(day.getDate() - d);
-      const dayStr = day.toDateString();
-      if (activeSleepDates.has(dayStr) || activeFoodDates.has(dayStr)) {
-        calibrationDays++;
-      }
-    }
-  }
+  // --- Calibration: single source of truth (see computeCalibration) ---
+  // Unlock + progress are both derived from the same rule and shared verbatim
+  // with the Dashboard and Weekly Report, so every surface agrees.
+  const calibration = computeCalibration(foodLogs, sleepLogs, currentTime);
+  const isLocked = calibration.isLocked;
 
   // 7-day rolling window
   const oneWeekAgoTs = currentTime - 7 * msPerDay;
@@ -465,7 +507,9 @@ export function computeRecoveryData({
     finalScore,
     hasData: loggedDays.size > 0,
     isLocked,
-    calibrationDays,
+    calibrationComplete: calibration.calibrationComplete,
+    calibrationProgressDays: calibration.calibrationProgressDays,
+    calibrationRequiredDays: calibration.calibrationRequiredDays,
     hasSleepData, hasFoodData, hasWeightData,
     recentSleep, recentFood, recentWeight, loggedDays,
     warnings,

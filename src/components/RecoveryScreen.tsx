@@ -61,7 +61,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     const consistencyScore = r.consistencyScoreRaw;
     const weightTrendScore = r.weightTrendScoreRaw;
     const {
-      finalScore, isLocked, calibrationDays, warnings,
+      finalScore, isLocked, calibrationProgressDays, calibrationRequiredDays, warnings,
       recentSleep, recentFood, recentWeight,
       hasSleepData, hasFoodData, hasWeightData,
       weeklyWeightDelta, weightTrendDirection,
@@ -203,7 +203,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       isLocked,
       recentSleep, recentFood, recentWeight, loggedDays,
       warnings,
-      calibrationDays,
+      calibrationProgressDays,
+      calibrationRequiredDays,
       hasSleepData, hasFoodData, hasWeightData,
       weeklyWeightDelta,
       weightTrendDirection,
@@ -316,18 +317,18 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                   <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-amber-400 font-semibold">Calibrating</span>
                 </div>
                 <span className="text-[10px] text-zinc-500 font-sans">
-                  {Math.round((recoveryData.calibrationDays / 7) * 100)}% complete
+                  {Math.round((recoveryData.calibrationProgressDays / recoveryData.calibrationRequiredDays) * 100)}% complete
                 </span>
               </div>
 
               {/* Day counter */}
               <div className="flex flex-col gap-1 relative z-10">
                 <span className="text-2xl font-light text-white tracking-tight">
-                  Day {recoveryData.calibrationDays} of 7
+                  Day {recoveryData.calibrationProgressDays} of {recoveryData.calibrationRequiredDays}
                 </span>
                 <span className="text-xs font-light text-zinc-400">
-                  {7 - recoveryData.calibrationDays > 0
-                    ? `Full analysis unlocks in ${7 - recoveryData.calibrationDays} more day${7 - recoveryData.calibrationDays !== 1 ? 's' : ''} of tracking`
+                  {recoveryData.calibrationRequiredDays - recoveryData.calibrationProgressDays > 0
+                    ? `Full analysis unlocks in ${recoveryData.calibrationRequiredDays - recoveryData.calibrationProgressDays} more day${recoveryData.calibrationRequiredDays - recoveryData.calibrationProgressDays !== 1 ? 's' : ''} of tracking`
                     : 'Finalising recovery analysis…'}
                 </span>
               </div>
@@ -337,7 +338,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 <motion.div
                   className="h-full rounded-full bg-gradient-to-r from-amber-500/70 to-amber-400"
                   initial={{ width: 0 }}
-                  animate={{ width: `${(recoveryData.calibrationDays / 7) * 100}%` }}
+                  animate={{ width: `${(recoveryData.calibrationProgressDays / recoveryData.calibrationRequiredDays) * 100}%` }}
                   transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1], delay: 0.4 }}
                 />
               </div>
