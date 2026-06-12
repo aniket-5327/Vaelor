@@ -15,6 +15,11 @@ import { FileText, Copy, Check } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { getAdherenceDate, getAdherenceDateStr } from "../utils/timeTracker";
 import { computeRecoveryData, computeCalibration, computeTopActionFacts, TopActionFact } from "../utils/recoveryEngine";
+import { TYPE, FONT } from "../styles/typography";
+import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
+import { RADIUS, CARD_RADIUS } from "../styles/radii";
+import { LAYOUT } from "../styles/spacing";
+import { badge } from "../styles/badges";
 
 /** A rendered top-action card: title + supporting context + recommended action + impact rank. */
 interface TopAction {
@@ -547,8 +552,9 @@ export function WeeklyReportScreen({
       sub: recoveryData.weeklyWeightDelta !== 0
         ? `${recoveryData.weeklyWeightDelta > 0 ? "+" : ""}${recoveryData.weeklyWeightDelta.toFixed(1)} kg/wk`
         : "No data",
-      barColor: "bg-sky-500/60",
-      textColor: "text-sky-400",
+      // DS v2: weight-trend factor uses the neutral ramp (sky is non-system).
+      barColor: "bg-zinc-500/60",
+      textColor: "text-zinc-400",
     },
   ];
 
@@ -602,7 +608,7 @@ export function WeeklyReportScreen({
 
   return (
     <div
-      className="w-full h-full overflow-y-auto bg-[#050505] font-sans"
+      className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body}`}
       onScroll={onScroll}
       style={{ paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" }}
     >
@@ -614,7 +620,7 @@ export function WeeklyReportScreen({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: EASE }}
-            className="text-3xl font-light tracking-tight text-white mb-2"
+            className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary} mb-2`}
           >
             Weekly Report
           </motion.h1>
@@ -625,18 +631,10 @@ export function WeeklyReportScreen({
             className="flex items-center justify-between"
           >
             <div className="flex flex-col">
-              <span className="text-sm font-medium text-zinc-300">{journey.label}</span>
-              <span className="text-xs font-light text-zinc-500">{journey.dayRange}</span>
+              <span className={`${FONT.body} text-sm font-medium ${TEXT.secondary}`}>{journey.label}</span>
+              <span className={TYPE.body.secondary}>{journey.dayRange}</span>
             </div>
-            <span
-              className={`text-[10px] font-mono uppercase tracking-[0.15em] px-2 py-1 rounded-full border ${
-                dataConfidencePct >= 70
-                  ? "text-emerald-400 border-emerald-500/20 bg-emerald-500/[0.05]"
-                  : dataConfidencePct >= 40
-                  ? "text-amber-400 border-amber-500/20 bg-amber-500/[0.05]"
-                  : "text-zinc-500 border-white/[0.06] bg-white/[0.02]"
-              }`}
-            >
+            <span className={badge(dataConfidencePct >= 70 ? 'success' : dataConfidencePct >= 40 ? 'warning' : 'neutral')}>
               {dataConfidencePct}% data
             </span>
           </motion.div>
@@ -648,10 +646,10 @@ export function WeeklyReportScreen({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.5, delay: 0.2 }}
-            className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-5 py-12 flex flex-col items-center gap-3 text-center"
+            className={`${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} px-5 py-12 flex flex-col items-center gap-3 text-center`}
           >
-            <span className="text-sm text-zinc-500 font-light">No data for this week yet.</span>
-            <span className="text-xs text-zinc-600 font-light leading-relaxed max-w-[200px]">
+            <span className={`${FONT.body} text-sm ${TEXT.tertiary}`}>No data for this week yet.</span>
+            <span className={`${TYPE.body.secondary} leading-relaxed max-w-[200px]`}>
               Log food, sleep, and weight to generate your weekly report.
             </span>
           </motion.div>
@@ -663,27 +661,27 @@ export function WeeklyReportScreen({
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.55, ease: EASE, delay: 0.12 }}
-            className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-5 py-6 flex flex-col gap-3"
+            className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} px-5 py-6 flex flex-col gap-3`}
           >
-            <p className="text-[10px] uppercase font-mono tracking-[0.2em] text-zinc-600">
+            <p className={TYPE.label}>
               Week in Review
             </p>
-            <p className="text-xl font-light text-white leading-snug tracking-tight">
+            <p className={`${FONT.display} text-xl font-semibold ${TEXT.primary} leading-snug tracking-tight`}>
               {weeklyNarrative.oneSentence}
             </p>
 
             {/* Calibration progress bar — inside hero when locked */}
             {recoveryData.isLocked && (
-              <div className="pt-1 flex flex-col gap-1.5">
+              <div className="pt-1 flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-zinc-600 font-mono">Calibrating</span>
-                  <span className="text-[10px] text-zinc-600 font-mono">
+                  <span className={TYPE.body.secondary}>Calibrating</span>
+                  <span className={TYPE.body.secondary}>
                     {recoveryData.calibrationProgressDays}/{recoveryData.calibrationRequiredDays} days
                   </span>
                 </div>
-                <div className="h-0.5 w-full rounded-full bg-white/[0.05] overflow-hidden">
+                <div className={`h-0.5 w-full ${RADIUS.full} bg-white/[0.05] overflow-hidden`}>
                   <motion.div
-                    className="h-full rounded-full bg-gradient-to-r from-amber-500/60 to-amber-400"
+                    className={`h-full ${RADIUS.full} bg-gradient-to-r from-amber-500/60 to-amber-400`}
                     initial={{ width: 0 }}
                     animate={{ width: `${(recoveryData.calibrationProgressDays / recoveryData.calibrationRequiredDays) * 100}%` }}
                     transition={{ duration: 1.2, ease: EASE, delay: 0.3 }}
@@ -702,11 +700,11 @@ export function WeeklyReportScreen({
             transition={{ duration: 0.5, ease: EASE, delay: 0.2 }}
             className="flex flex-col gap-2"
           >
-            <p className="text-[10px] uppercase font-mono tracking-[0.2em] text-zinc-600">
+            <p className={TYPE.label}>
               This Week
             </p>
-            <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-5 py-5">
-              <p className="text-sm font-light text-zinc-300 leading-[1.7]">
+            <div className={`${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} px-5 py-5`}>
+              <p className={`${FONT.body} text-sm ${TEXT.secondary} leading-[1.7]`}>
                 {weeklyNarrative.coachParagraph}
               </p>
             </div>
@@ -721,31 +719,25 @@ export function WeeklyReportScreen({
             transition={{ duration: 0.45, ease: EASE, delay: 0.28 }}
             className="flex flex-col gap-2"
           >
-            <p className="text-[10px] uppercase font-mono tracking-[0.2em] text-zinc-600">
+            <p className={TYPE.label}>
               Nutrition
             </p>
-            <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-5 py-4 flex flex-col gap-4">
+            <div className={`${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} px-5 py-4 flex flex-col gap-4`}>
 
               {/* Calories row */}
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-xs text-zinc-500 font-light">Avg Calories</span>
+                  <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Avg Calories</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-white font-light tabular-nums">
+                    <span className={`${FONT.body} text-sm ${TEXT.primary} tabular-nums`}>
                       {Math.round(recoveryData.avgDailyCals)} kcal
                     </span>
-                    <span
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
-                        Math.abs(calDelta) <= 100
-                          ? "text-emerald-400 border-emerald-500/20 bg-emerald-500/[0.05]"
-                          : "text-amber-400 border-amber-500/20 bg-amber-500/[0.05]"
-                      }`}
-                    >
+                    <span className={badge(Math.abs(calDelta) <= 100 ? 'success' : 'warning')}>
                       {calDelta > 0 ? "+" : ""}{calDelta}
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-[10px] text-zinc-600 font-mono">
+                <div className={`flex items-center justify-between ${TYPE.body.secondary}`}>
                   <span>Target {Math.round(targetCals)} kcal</span>
                   <span>{calAdherenceDays}/7 days on target</span>
                 </div>
@@ -754,25 +746,19 @@ export function WeeklyReportScreen({
               <div className="h-px bg-white/[0.04]" />
 
               {/* Protein row */}
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-xs text-zinc-500 font-light">Avg Protein</span>
+                  <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Avg Protein</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-white font-light tabular-nums">
+                    <span className={`${FONT.body} text-sm ${TEXT.primary} tabular-nums`}>
                       {Math.round(recoveryData.avgDailyPro)}g
                     </span>
-                    <span
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
-                        proDelta >= -15
-                          ? "text-emerald-400 border-emerald-500/20 bg-emerald-500/[0.05]"
-                          : "text-red-400 border-red-500/20 bg-red-500/[0.05]"
-                      }`}
-                    >
+                    <span className={badge(proDelta >= -15 ? 'success' : 'danger')}>
                       {proDelta > 0 ? "+" : ""}{proDelta}g
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-[10px] text-zinc-600 font-mono">
+                <div className={`flex items-center justify-between ${TYPE.body.secondary}`}>
                   <span>Target {Math.round(targetPro)}g</span>
                   <span>{proAdherenceDays}/7 days on target</span>
                 </div>
@@ -783,18 +769,18 @@ export function WeeklyReportScreen({
                 <>
                   <div className="h-px bg-white/[0.04]" />
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-[10px] text-zinc-600 font-mono">Avg Carbs</span>
-                      <span className="text-xs text-zinc-400 font-light tabular-nums">
+                    <div className="flex flex-col gap-1">
+                      <span className={TYPE.body.secondary}>Avg Carbs</span>
+                      <span className={`${FONT.body} text-xs ${TEXT.tertiary} tabular-nums`}>
                         {Math.round(recoveryData.avgDailyCarbs)}g
-                        <span className="text-zinc-600"> / {Math.round(targetCarbs)}g</span>
+                        <span className={TEXT.disabled}> / {Math.round(targetCarbs)}g</span>
                       </span>
                     </div>
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-[10px] text-zinc-600 font-mono">Avg Fats</span>
-                      <span className="text-xs text-zinc-400 font-light tabular-nums">
+                    <div className="flex flex-col gap-1">
+                      <span className={TYPE.body.secondary}>Avg Fats</span>
+                      <span className={`${FONT.body} text-xs ${TEXT.tertiary} tabular-nums`}>
                         {Math.round(recoveryData.avgDailyFats)}g
-                        <span className="text-zinc-600"> / {Math.round(targetFats)}g</span>
+                        <span className={TEXT.disabled}> / {Math.round(targetFats)}g</span>
                       </span>
                     </div>
                   </div>
@@ -812,27 +798,27 @@ export function WeeklyReportScreen({
             transition={{ duration: 0.45, ease: EASE, delay: 0.34 }}
             className="flex flex-col gap-2"
           >
-            <p className="text-[10px] uppercase font-mono tracking-[0.2em] text-zinc-600">
+            <p className={TYPE.label}>
               Issues This Week
             </p>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               {recoveryData.warnings.map((w, i) => (
                 <div
                   key={i}
-                  className={`rounded-xl border px-4 py-3 flex items-start gap-3 ${
+                  className={`${RADIUS.md} border px-4 py-3 flex items-start gap-3 ${
                     w.severity === "critical"
-                      ? "border-red-500/15 bg-red-500/[0.03]"
-                      : "border-amber-500/15 bg-amber-500/[0.03]"
+                      ? `${COLOR.danger.border} ${COLOR.danger.tint}`
+                      : `${COLOR.warning.border} ${COLOR.warning.tint}`
                   }`}
                 >
                   <div
-                    className={`w-1 h-1 rounded-full shrink-0 mt-[5px] ${
-                      w.severity === "critical" ? "bg-red-400" : "bg-amber-400"
+                    className={`w-1 h-1 ${RADIUS.full} shrink-0 mt-1 ${
+                      w.severity === "critical" ? COLOR.danger.solid : COLOR.warning.solid
                     }`}
                   />
                   <span
-                    className={`text-xs font-light leading-relaxed ${
-                      w.severity === "critical" ? "text-red-300/90" : "text-amber-300/90"
+                    className={`${FONT.body} text-xs leading-relaxed ${
+                      w.severity === "critical" ? COLOR.danger.text : COLOR.warning.text
                     }`}
                   >
                     {w.message}
@@ -852,10 +838,10 @@ export function WeeklyReportScreen({
             className="flex flex-col gap-2"
           >
             <div className="flex items-center justify-between">
-              <p className="text-[10px] uppercase font-mono tracking-[0.2em] text-zinc-600">
+              <p className={TYPE.label}>
                 Why This Week Scored What It Did
               </p>
-              <span className="text-xs font-mono text-zinc-600 tabular-nums">
+              <span className={`${FONT.body} text-xs ${TEXT.disabled} tabular-nums`}>
                 {recoveryData.finalScore}/100
               </span>
             </div>
@@ -863,23 +849,23 @@ export function WeeklyReportScreen({
               {factors.map(factor => (
                 <div
                   key={factor.label}
-                  className="rounded-xl bg-white/[0.02] border border-white/[0.05] px-4 py-3 flex flex-col gap-2"
+                  className={`${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} px-4 py-3 flex flex-col gap-2`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono tracking-[0.12em] text-zinc-600 uppercase">
+                    <span className={TYPE.label}>
                       {factor.label}
                     </span>
-                    <span className={`text-sm font-light ${factor.textColor}`}>
+                    <span className={`${FONT.body} text-sm ${factor.textColor}`}>
                       {Math.round(factor.score)}
                     </span>
                   </div>
-                  <div className="h-px w-full rounded-full bg-white/[0.04] overflow-hidden">
+                  <div className={`h-px w-full ${RADIUS.full} bg-white/[0.04] overflow-hidden`}>
                     <div
-                      className={`h-full rounded-full ${factor.barColor}`}
+                      className={`h-full ${RADIUS.full} ${factor.barColor}`}
                       style={{ width: `${factor.score}%` }}
                     />
                   </div>
-                  <span className="text-[10px] text-zinc-600 font-light">{factor.sub}</span>
+                  <span className={TYPE.body.secondary}>{factor.sub}</span>
                 </div>
               ))}
             </div>
@@ -894,18 +880,18 @@ export function WeeklyReportScreen({
             transition={{ duration: 0.45, ease: EASE, delay: 0.46 }}
             className="flex flex-col gap-2"
           >
-            <p className="text-[10px] uppercase font-mono tracking-[0.2em] text-zinc-600">
+            <p className={TYPE.label}>
               Primary Focus Next Week
             </p>
-            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-5 py-5 flex flex-col gap-3">
-              <span className="text-base font-light text-white leading-snug">
+            <div className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} ${LAYOUT.cardPadding} flex flex-col gap-3`}>
+              <span className={TYPE.subheading}>
                 {topActions[0].title}
               </span>
-              <span className="text-[12px] text-zinc-500 font-light leading-relaxed">
+              <span className={`${TYPE.body.secondary} leading-relaxed`}>
                 {topActions[0].context}
               </span>
               <div className="h-px bg-white/[0.04]" />
-              <span className="text-[12px] text-zinc-300 font-light leading-relaxed">
+              <span className={`${FONT.body} text-xs ${TEXT.secondary} leading-relaxed`}>
                 {topActions[0].action}
               </span>
             </div>
@@ -920,28 +906,28 @@ export function WeeklyReportScreen({
             transition={{ duration: 0.45, ease: EASE, delay: 0.52 }}
             className="flex flex-col gap-2 pb-2"
           >
-            <p className="text-[10px] uppercase font-mono tracking-[0.2em] text-zinc-600">
+            <p className={TYPE.label}>
               Share
             </p>
             <button
               onClick={handleCopy}
-              className="w-full flex items-center gap-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/[0.10] active:scale-[0.985] transition-all duration-150 px-5 py-4 text-left"
+              className={`w-full flex items-center gap-4 ${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-white/[0.04] hover:border-white/10 active:scale-[0.98] transition-all duration-150 px-5 py-4 text-left`}
             >
-              <div className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/[0.07] flex items-center justify-center shrink-0">
+              <div className={`w-9 h-9 ${RADIUS.md} ${SURFACE.default} border ${BORDER.default} flex items-center justify-center shrink-0`}>
                 {copied
-                  ? <Check className="w-4 h-4 text-emerald-400" />
-                  : <Copy className="w-4 h-4 text-zinc-500" />
+                  ? <Check className={`w-4 h-4 ${COLOR.success.text}`} />
+                  : <Copy className={`w-4 h-4 ${TEXT.tertiary}`} />
                 }
               </div>
               <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                <span className={`text-[13px] font-light leading-snug transition-colors duration-200 ${copied ? "text-emerald-400" : "text-white"}`}>
+                <span className={`${FONT.body} text-sm leading-snug transition-colors duration-200 ${copied ? COLOR.success.text : TEXT.primary}`}>
                   {copied ? "Copied to clipboard" : "Copy Report"}
                 </span>
-                <span className="text-[11px] text-zinc-600 font-light">
+                <span className={TYPE.body.secondary}>
                   Plain text — paste into a message to your coach
                 </span>
               </div>
-              {!copied && <FileText className="w-4 h-4 text-zinc-600 shrink-0" />}
+              {!copied && <FileText className={`w-4 h-4 ${TEXT.disabled} shrink-0`} />}
             </button>
           </motion.div>
         )}

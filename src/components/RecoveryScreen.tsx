@@ -6,7 +6,13 @@ import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { getAdherenceDateStr } from "../utils/timeTracker";
 import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
 import { formatPercentage, formatScore } from "../utils/formatters";
-import { TYPOGRAPHY } from "../styles/typography";
+import { TYPE, FONT } from "../styles/typography";
+import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
+import { RADIUS, CARD_RADIUS } from "../styles/radii";
+import { LAYOUT } from "../styles/spacing";
+import { ELEVATION } from "../styles/elevation";
+import { badge } from "../styles/badges";
+import { button } from "../styles/buttons";
 
 
 
@@ -225,8 +231,19 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
   const { review } = recoveryData;
 
+  // Adaptive-review severity -> DS v2 semantic badge variant (single source of truth).
+  const severityBadge =
+    review.severity === 'GREEN' ? 'success' :
+    review.severity === 'AMBER' ? 'warning' :
+    review.severity === 'RED' ? 'danger' : 'neutral';
+  const severityLabel =
+    review.severity === 'GREEN' ? 'No change needed' :
+    review.severity === 'AMBER' ? 'Small adjustment recommended' :
+    review.severity === 'RED' ? 'Strong adjustment recommended' :
+    'Insufficient data';
+
   return (
-    <div onScroll={onScroll} className="flex flex-col h-full bg-[#030305] text-zinc-100 no-scrollbar relative overflow-y-auto w-full p-6" style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
+    <div onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} text-zinc-100 no-scrollbar relative overflow-y-auto w-full ${LAYOUT.screenGutter}`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
       <div className="relative z-10 flex flex-col space-y-8 max-w-lg mx-auto w-full pt-4">
 
         {/* Header */}
@@ -235,7 +252,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-            className="text-3xl font-light tracking-tight text-white mb-2"
+            className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary} mb-2`}
           >
             Recovery & Readiness
           </motion.h1>
@@ -243,7 +260,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-            className="text-sm font-light text-white"
+            className={`${FONT.body} text-sm ${TEXT.secondary}`}
           >
             Track recovery, sleep, and training readiness.
           </motion.p>
@@ -271,34 +288,35 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 initial={{ strokeDashoffset: 477 }}
                 animate={{ strokeDashoffset: !recoveryData.isLocked ? 477 - ((recoveryData.finalScore / 100) * 477) : 477 }}
                 transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
-                style={{ filter: "drop-shadow(0px 0px 10px rgba(139,92,246,0.35))" }}
+                style={{ filter: "drop-shadow(0px 0px 10px rgba(99,102,241,0.35))" }}
               />
               <circle cx="88" cy="88" r="68" fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth="1" />
               <defs>
+                {/* DS v2: recovery score = intelligence (indigo) gradient */}
                 <linearGradient id="premiumRecoveryGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#a78bfa" />
-                  <stop offset="50%" stopColor="#8b5cf6" />
-                  <stop offset="100%" stopColor="#3b82f6" />
+                  <stop offset="0%" stopColor="#818CF8" />
+                  <stop offset="50%" stopColor="#6366F1" />
+                  <stop offset="100%" stopColor="#4F46E5" />
                 </linearGradient>
               </defs>
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-5xl font-light tracking-tighter text-white font-sans">{!recoveryData.isLocked ? formatScore(recoveryData.finalScore) : '--'}</span>
+              <span className={`${FONT.display} text-5xl font-bold tracking-tight ${TEXT.primary}`}>{!recoveryData.isLocked ? formatScore(recoveryData.finalScore) : '--'}</span>
             </div>
           </div>
           <div className="mt-4 flex flex-col items-center gap-3 max-w-xs mx-auto text-center">
-            <div className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-white/[0.02] border border-white/10 shadow-[0_0_12px_rgba(255,255,255,0.02)] backdrop-blur-md">
-              <span className="text-[10px] font-semibold text-white tracking-widest font-sans uppercase">
+            <div className={`inline-flex items-center px-4 py-1 ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.default} shadow-[0_0_12px_rgba(255,255,255,0.02)] backdrop-blur-md`}>
+              <span className={`${FONT.body} text-xs font-semibold ${TEXT.primary} tracking-[0.08em] uppercase`}>
                 System Readiness Score
               </span>
             </div>
-            <span className="text-[10px] text-white font-normal leading-relaxed">
+            <span className={`${TYPE.body.secondary} text-center`}>
               Measures recovery quality, nutritional adherence, consistency, and physiological preparedness.
             </span>
           </div>
         </motion.div>
 
-        {/* SECTION 2: Calibration State (shown while locked) */}
+        {/* SECTION 2: Calibration State (shown while locked) — warning tokens */}
         {recoveryData.isLocked && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -307,26 +325,26 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             className="flex flex-col gap-3"
           >
             {/* Main calibration card */}
-            <div className="p-5 rounded-2xl border border-amber-500/15 bg-amber-500/[0.03] flex flex-col gap-4 relative overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-br from-amber-500/[0.03] to-transparent pointer-events-none" />
+            <div className={`${LAYOUT.cardPadding} ${CARD_RADIUS} border ${COLOR.warning.border} ${COLOR.warning.tint} flex flex-col gap-4 relative overflow-hidden`}>
+              <div className="absolute inset-0 bg-gradient-to-br from-amber-500/[0.04] to-transparent pointer-events-none" />
 
               {/* Header row */}
               <div className="flex items-center justify-between relative z-10">
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20">
-                  <div className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                  <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-amber-400 font-semibold">Calibrating</span>
+                <div className={`inline-flex items-center gap-2 px-2 py-1 ${RADIUS.full} ${COLOR.warning.tint} border ${COLOR.warning.border}`}>
+                  <div className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} animate-pulse`} />
+                  <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${COLOR.warning.text} font-semibold`}>Calibrating</span>
                 </div>
-                <span className="text-[10px] text-zinc-500 font-sans">
+                <span className={TYPE.body.secondary}>
                   {Math.round((recoveryData.calibrationProgressDays / recoveryData.calibrationRequiredDays) * 100)}% complete
                 </span>
               </div>
 
               {/* Day counter */}
               <div className="flex flex-col gap-1 relative z-10">
-                <span className="text-2xl font-light text-white tracking-tight">
+                <span className={`${FONT.display} text-2xl font-semibold ${TEXT.primary} tracking-tight`}>
                   Day {recoveryData.calibrationProgressDays} of {recoveryData.calibrationRequiredDays}
                 </span>
-                <span className="text-xs font-light text-zinc-400">
+                <span className={TYPE.body.secondary}>
                   {recoveryData.calibrationRequiredDays - recoveryData.calibrationProgressDays > 0
                     ? `Full analysis unlocks in ${recoveryData.calibrationRequiredDays - recoveryData.calibrationProgressDays} more day${recoveryData.calibrationRequiredDays - recoveryData.calibrationProgressDays !== 1 ? 's' : ''} of tracking`
                     : 'Finalising recovery analysis…'}
@@ -334,9 +352,9 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               </div>
 
               {/* Progress bar */}
-              <div className="h-1.5 w-full rounded-full bg-white/5 overflow-hidden relative z-10">
+              <div className={`h-1.5 w-full ${RADIUS.full} bg-white/5 overflow-hidden relative z-10`}>
                 <motion.div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-500/70 to-amber-400"
+                  className={`h-full ${RADIUS.full} bg-gradient-to-r from-amber-500/70 to-amber-400`}
                   initial={{ width: 0 }}
                   animate={{ width: `${(recoveryData.calibrationProgressDays / recoveryData.calibrationRequiredDays) * 100}%` }}
                   transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1], delay: 0.4 }}
@@ -363,35 +381,35 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                   icon: <ShieldCheck className="w-3.5 h-3.5" />
                 }
               ].map((item, i) => (
-                <div key={i} className="p-3 rounded-xl bg-white/[0.02] border border-white/5 flex flex-col gap-1.5 items-center">
-                  <div className="text-zinc-500">{item.icon}</div>
-                  <span className="text-xl font-light text-white">{item.value}</span>
-                  <span className="text-[10px] text-zinc-500 font-sans">{item.label} days</span>
+                <div key={i} className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-2 items-center`}>
+                  <div className={TEXT.disabled}>{item.icon}</div>
+                  <span className={TYPE.heading.section}>{item.value}</span>
+                  <span className={TYPE.body.secondary}>{item.label} days</span>
                 </div>
               ))}
             </div>
 
             {/* Early Insights — shown only once some data exists */}
             {recoveryData.hasData && (recoveryData.hasSleepData || recoveryData.hasFoodData) && (
-              <div className="p-4 rounded-xl border border-white/5 bg-white/[0.02] flex flex-col gap-3">
-                <span className="text-[10px] uppercase font-sans tracking-[0.15em] text-zinc-500">Early Insights</span>
-                <div className="flex flex-col gap-2.5">
+              <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} flex flex-col gap-3`}>
+                <span className={TYPE.label}>Early Insights</span>
+                <div className="flex flex-col gap-2">
                   {recoveryData.hasSleepData && recoveryData.avgSleepHours > 0 && (
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-light text-zinc-400">Avg Sleep</span>
-                      <span className="text-xs font-mono text-white">{recoveryData.avgSleepHours.toFixed(1)} hrs</span>
+                      <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Avg Sleep</span>
+                      <span className={`${FONT.body} text-xs ${TEXT.primary}`}>{recoveryData.avgSleepHours.toFixed(1)} hrs</span>
                     </div>
                   )}
                   {recoveryData.hasFoodData && recoveryData.avgDailyPro > 0 && (
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-light text-zinc-400">Avg Protein</span>
-                      <span className="text-xs font-mono text-white">{Math.round(recoveryData.avgDailyPro)}g</span>
+                      <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Avg Protein</span>
+                      <span className={`${FONT.body} text-xs ${TEXT.primary}`}>{Math.round(recoveryData.avgDailyPro)}g</span>
                     </div>
                   )}
                   {recoveryData.hasFoodData && recoveryData.avgDailyCals > 0 && (
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-light text-zinc-400">Avg Calories</span>
-                      <span className="text-xs font-mono text-white">{Math.round(recoveryData.avgDailyCals)} kcal</span>
+                      <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Avg Calories</span>
+                      <span className={`${FONT.body} text-xs ${TEXT.primary}`}>{Math.round(recoveryData.avgDailyCals)} kcal</span>
                     </div>
                   )}
                 </div>
@@ -399,8 +417,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             )}
 
             {/* Explanation */}
-            <div className="px-4 py-3 rounded-xl border border-white/[0.04] bg-white/[0.01]">
-              <p className="text-[11px] font-light text-zinc-500 leading-relaxed">
+            <div className={`px-4 py-3 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
+              <p className={`${TYPE.body.secondary} leading-relaxed`}>
                 7 days of combined sleep and nutrition logs are required to generate your first Recovery Readiness score. Keep tracking — insights improve with every entry.
               </p>
             </div>
@@ -413,21 +431,21 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2 }}
-            className="flex flex-col border border-white/5 bg-[#0a0a0c]/80 rounded-2xl relative overflow-hidden"
+            className={`flex flex-col border ${BORDER.hairline} ${BACKGROUND.surface} ${CARD_RADIUS} relative overflow-hidden`}
           >
-            <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/[0.03] to-purple-500/[0.02] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/[0.03] to-indigo-500/[0.02] pointer-events-none" />
             <button
               onClick={() => setIsCnsExpanded(!isCnsExpanded)}
               className="p-5 flex flex-col w-full text-left relative z-10 transition-colors hover:bg-white/[0.02]"
             >
               <div className="flex items-center gap-3 mb-2 w-full">
                 <Activity className={`w-4 h-4 ${recoveryData.iconColor}`} />
-                <span className={TYPOGRAPHY.label.emphasized}>Recovery Readiness</span>
+                <span className={TYPE.label}>Recovery Readiness</span>
                 <div className="flex-1" />
-                <span className={`text-sm font-normal ${recoveryData.cnsColor}`}>{recoveryData.cnsStatus}</span>
-                <ChevronDown className={`w-4 h-4 text-zinc-500 transition-transform duration-200 ml-1 ${isCnsExpanded ? 'rotate-180' : ''}`} />
+                <span className={`${FONT.body} text-sm ${recoveryData.cnsColor}`}>{recoveryData.cnsStatus}</span>
+                <ChevronDown className={`w-4 h-4 ${TEXT.disabled} transition-transform duration-200 ml-1 ${isCnsExpanded ? 'rotate-180' : ''}`} />
               </div>
-              <p className="text-sm font-light text-zinc-300 leading-relaxed max-w-[90%] mt-1">
+              <p className={`${FONT.body} text-sm ${TEXT.secondary} leading-relaxed max-w-[90%] mt-1`}>
                 {recoveryData.cnsSub}
               </p>
             </button>
@@ -440,8 +458,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                   transition={{ duration: 0.2 }}
                   className="overflow-hidden relative z-10"
                 >
-                  <div className="px-5 pb-5 pt-1 border-t border-white/5">
-                    <p className="text-xs font-light text-zinc-400 leading-relaxed">
+                  <div className={`px-5 pb-5 pt-1 border-t ${BORDER.hairline}`}>
+                    <p className={`${TYPE.body.secondary} leading-relaxed`}>
                       {recoveryData.cnsExpanded}
                     </p>
                   </div>
@@ -451,21 +469,21 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           </motion.div>
         )}
 
-        {/* SECTION: Warning Alerts */}
+        {/* SECTION: Warning Alerts — danger semantic alert */}
         {!recoveryData.isLocked && recoveryData.warnings.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.25 }}
-            className="p-4 rounded-xl border border-red-500/10 bg-red-500/[0.02] flex flex-col gap-2"
+            className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} border ${COLOR.danger.border} ${COLOR.danger.tint} flex flex-col gap-2`}
           >
             <div className="flex items-center gap-2 mb-1">
-              <span className={TYPOGRAPHY.label.emphasized}>Active Physiological Warnings</span>
+              <span className={TYPE.label}>Active Physiological Warnings</span>
             </div>
-            <ul className="list-disc list-inside text-xs font-light text-zinc-400 space-y-1.5">
+            <ul className={`list-disc list-inside ${FONT.body} text-xs ${TEXT.tertiary} space-y-2`}>
               {recoveryData.warnings.map((w, idx) => (
                 <li key={idx} className="leading-relaxed">
-                  <span className={w.severity === 'critical' ? 'text-red-300' : 'text-amber-300'}>{w.message}</span>
+                  <span className={w.severity === 'critical' ? COLOR.danger.text : COLOR.warning.text}>{w.message}</span>
                 </li>
               ))}
             </ul>
@@ -477,23 +495,23 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.3 }}
-          className="flex flex-col gap-3.5"
+          className="flex flex-col gap-3"
         >
           {/* 2x2 Grid of factors */}
-          <div className="grid grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-2 gap-3">
             {[
               { label: "Sleep Engine", score: recoveryData.sleepScore, icon: <Moon className="w-4 h-4 text-white" /> },
               { label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className="w-4 h-4 text-white" /> }
             ].map((factor, i) => (
-              <div key={i} className="p-4 rounded-xl bg-[#0a0a0c] border border-white/5 flex flex-col justify-between aspect-square hover:bg-[#111114] hover:border-white/10 transition-all duration-500 relative group">
-                <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
-                <div className="flex justify-between items-center text-zinc-400 relative z-10 w-full">
+              <div key={i} className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col justify-between aspect-square hover:bg-white/[0.04] hover:border-white/10 transition-all duration-500 relative group`}>
+                <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
+                <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10 w-full`}>
                   {factor.icon}
-                  <span className={`${TYPOGRAPHY.label.base} text-right max-w-[80%] leading-tight`}>{factor.label}</span>
+                  <span className={`${TYPE.label} text-right max-w-[80%] leading-tight`}>{factor.label}</span>
                 </div>
                 <div className="space-y-1 mt-auto pt-4 flex flex-col z-10 relative">
-                  <span className={`block ${TYPOGRAPHY.label.base}`}>Status Level</span>
-                  <span className="text-3xl md:text-4xl font-medium tracking-tight font-sans text-white">
+                  <span className={`block ${TYPE.label}`}>Status Level</span>
+                  <span className={`text-3xl md:text-4xl font-semibold tracking-tight ${FONT.display} ${TEXT.primary}`}>
                     {!recoveryData.isLocked ? formatPercentage(factor.score) : '--'}
                   </span>
                 </div>
@@ -506,15 +524,15 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             /* Minimized Optimal Calorie Target Row */
             <button
               onClick={() => setShowTargetReviewModal(true)}
-              className="w-full flex items-center justify-between py-2.5 px-4 rounded-xl border border-emerald-500/10 bg-emerald-500/[0.01] hover:bg-emerald-500/[0.03] transition-all duration-300 font-sans"
+              className={`w-full flex items-center justify-between py-2 px-4 ${RADIUS.md} border ${COLOR.success.border} ${COLOR.success.tint} hover:bg-emerald-500/[0.06] transition-all duration-300 ${FONT.body} active:scale-[0.99]`}
             >
               <div className="flex items-center gap-2">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.5)] shrink-0" />
-                <span className="text-xs text-zinc-300 font-light">
-                  Calorie target is optimal <span className="font-semibold text-white">({review.currentCalories} kcal)</span>.
+                <div className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.success.solid} shadow-[0_0_6px_rgba(16,185,129,0.5)] shrink-0`} />
+                <span className={`text-xs ${TEXT.secondary}`}>
+                  Calorie target is optimal <span className={`font-semibold ${TEXT.primary}`}>({review.currentCalories} kcal)</span>.
                 </span>
               </div>
-              <div className="flex items-center gap-0.5 text-[10px] uppercase font-mono tracking-wider text-emerald-400 font-semibold shrink-0">
+              <div className={`flex items-center gap-0.5 text-xs uppercase tracking-[0.08em] ${COLOR.success.text} font-semibold shrink-0`}>
                 <span>Analysis</span>
                 <ChevronRight className="w-3 h-3" />
               </div>
@@ -523,61 +541,61 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             /* Progress Tracker toward Calibration */
             <button
               onClick={() => setShowTargetReviewModal(true)}
-              className="w-full text-left p-4 rounded-xl border border-white/5 bg-[#0a0a0c] hover:bg-[#111114] hover:border-white/10 transition-all duration-300 flex flex-col gap-3 relative group overflow-hidden font-sans"
+              className={`w-full text-left ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-white/[0.04] hover:border-white/10 transition-all duration-300 flex flex-col gap-3 relative group overflow-hidden ${FONT.body} active:scale-[0.99]`}
             >
-              <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-white/[0.01] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
-              
+              <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-white/[0.01] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
+
               <div className="flex justify-between items-center w-full relative z-10">
                 <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded-full bg-zinc-500/10 border border-zinc-500/20 flex items-center justify-center shrink-0">
-                    <Activity className="w-3 h-3 text-zinc-400" />
+                  <div className={`w-5 h-5 ${RADIUS.full} bg-zinc-500/10 border border-zinc-500/20 flex items-center justify-center shrink-0`}>
+                    <Activity className={`w-3 h-3 ${TEXT.tertiary}`} />
                   </div>
-                  <span className="text-[10px] tracking-[0.15em] font-sans uppercase font-bold text-zinc-400">Calibration Progress</span>
+                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>Calibration Progress</span>
                 </div>
-                <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-mono font-medium">
+                <span className={`text-xs uppercase tracking-[0.08em] ${TEXT.disabled} font-medium`}>
                   {recoveryData.calsByDay.size >= 4 ? 'Weight data needed' : `${recoveryData.calsByDay.size}/4 Days Logged`}
                 </span>
               </div>
 
               <div className="flex items-end justify-between w-full relative z-10">
                 <div className="flex flex-col gap-1 w-full max-w-[80%]">
-                  <span className="text-sm font-bold text-zinc-300 leading-tight">Adaptive calibration in progress</span>
-                  
+                  <span className={`text-sm font-semibold ${TEXT.secondary} leading-tight`}>Adaptive calibration in progress</span>
+
                   {/* Progress Bar */}
-                  <div className="w-full bg-zinc-800/50 rounded-full h-1.5 mt-1 relative overflow-hidden border border-white/5">
-                    <div 
-                      className="bg-indigo-500 h-full rounded-full transition-all duration-500" 
+                  <div className={`w-full bg-zinc-800/50 ${RADIUS.full} h-1.5 mt-1 relative overflow-hidden border ${BORDER.hairline}`}>
+                    <div
+                      className={`${COLOR.intelligence.solid} h-full ${RADIUS.full} transition-all duration-500`}
                       style={{ width: `${Math.min(100, (recoveryData.calsByDay.size / 4) * 100)}%` }}
                     />
                   </div>
                 </div>
-                <div className="flex items-center gap-0.5 text-xs text-zinc-500 group-hover:text-zinc-400 transition-colors shrink-0">
-                  <span className="font-light">Details</span>
+                <div className={`flex items-center gap-0.5 text-xs ${TEXT.disabled} group-hover:text-zinc-400 transition-colors shrink-0`}>
+                  <span>Details</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </div>
               </div>
             </button>
           ) : (
             /* Full Action Recommended Card (RED or AMBER) */
-            <button 
+            <button
               onClick={() => setShowTargetReviewModal(true)}
-              className="w-full text-left p-4 rounded-xl border border-white/5 bg-[#0a0a0c] hover:bg-[#111114] hover:border-white/10 transition-all duration-300 flex flex-col gap-3.5 relative group overflow-hidden font-sans"
+              className={`w-full text-left ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-white/[0.04] hover:border-white/10 transition-all duration-300 flex flex-col gap-3 relative group overflow-hidden ${FONT.body} active:scale-[0.99]`}
             >
-              <div className="absolute inset-0 rounded-xl bg-gradient-to-tr from-white/[0.01] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
-              
+              <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-white/[0.01] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
+
               <div className="flex justify-between items-center w-full relative z-10">
                 <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center shrink-0">
-                    <Activity className="w-3 h-3 text-indigo-400" />
+                  <div className={`w-5 h-5 ${RADIUS.full} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
+                    <Activity className={`w-3 h-3 ${COLOR.intelligence.text}`} />
                   </div>
-                  <span className="text-[10px] tracking-[0.15em] font-sans uppercase font-bold text-zinc-400">Adaptive Target Review</span>
+                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>Adaptive Target Review</span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <div className={`w-1.5 h-1.5 rounded-full ${
-                    review.severity === 'AMBER' ? 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.5)]' :
-                    'bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.5)]'
+                <div className="flex items-center gap-2">
+                  <div className={`w-1.5 h-1.5 ${RADIUS.full} ${
+                    review.severity === 'AMBER' ? `${COLOR.warning.solid} shadow-[0_0_6px_rgba(245,158,11,0.5)]` :
+                    `${COLOR.danger.solid} shadow-[0_0_6px_rgba(239,68,68,0.5)]`
                   }`} />
-                  <span className="text-[9px] uppercase tracking-widest text-zinc-500 font-mono font-medium">
+                  <span className={`text-xs uppercase tracking-[0.08em] ${TEXT.disabled} font-medium`}>
                     Review suggested
                   </span>
                 </div>
@@ -586,16 +604,16 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               <div className="flex items-end justify-between w-full relative z-10">
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2 leading-none mb-0.5">
-                    <span className="text-sm font-light text-zinc-500 line-through">{review.currentCalories}</span>
-                    <span className="text-zinc-500 text-xs">➔</span>
-                    <span className="text-base font-bold text-emerald-400">{review.recommendedCalories} kcal</span>
+                    <span className={`text-sm ${TEXT.disabled} line-through`}>{review.currentCalories}</span>
+                    <span className={`${TEXT.disabled} text-xs`}>➔</span>
+                    <span className={`text-base font-bold ${COLOR.success.text}`}>{review.recommendedCalories} kcal</span>
                   </div>
-                  <span className="text-xs text-zinc-400 font-light max-w-[280px]">
+                  <span className={`text-xs ${TEXT.tertiary} max-w-[280px]`}>
                     {review.verdict}
                   </span>
                 </div>
-                <div className="flex items-center gap-0.5 text-xs text-indigo-400 group-hover:text-indigo-300 transition-colors shrink-0 pb-0.5">
-                  <span className="font-light">View Analysis</span>
+                <div className={`flex items-center gap-0.5 text-xs ${COLOR.intelligence.text} group-hover:text-indigo-300 transition-colors shrink-0 pb-0.5`}>
+                  <span>View Analysis</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </div>
               </div>
@@ -611,8 +629,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           transition={{ duration: 0.6, delay: 0.5 }}
           className="flex flex-col gap-3"
         >
-          <div className="p-4 rounded-xl border border-indigo-500/10 bg-indigo-500/[0.02]">
-            <p className="text-sm font-light text-indigo-100 leading-relaxed">
+          <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} border ${COLOR.intelligence.border} ${COLOR.intelligence.tint}`}>
+            <p className={`${TYPE.body.base} leading-relaxed`}>
               {recoveryData.insight}
             </p>
           </div>
@@ -626,26 +644,26 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           transition={{ duration: 0.6, delay: 0.55 }}
           className="flex flex-col gap-2"
         >
-          <span className="text-[10px] uppercase font-sans tracking-[0.15em] text-zinc-500">Weekly Report</span>
+          <span className={TYPE.label}>Weekly Report</span>
           <button
             disabled={recoveryData.isLocked}
             onClick={() => onOpenWeeklyReport?.()}
-            className={`w-full p-4 rounded-2xl border transition-all duration-300 flex items-center gap-4 text-left ${
+            className={`w-full ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border transition-all duration-300 flex items-center gap-4 text-left ${
               recoveryData.isLocked
-                ? 'bg-[#0a0a0c] border-white/5 opacity-40 cursor-not-allowed'
-                : 'bg-[#0a0a0c] border-white/5 hover:border-white/10 hover:bg-[#111114]'
+                ? `${SURFACE.subtle} ${BORDER.hairline} opacity-40 cursor-not-allowed`
+                : `${SURFACE.subtle} ${BORDER.hairline} hover:border-white/10 hover:bg-white/[0.04] active:scale-[0.99]`
             }`}
           >
-            <div className="w-10 h-10 rounded-full bg-white/[0.03] border border-white/5 flex items-center justify-center shrink-0">
-              <FileText className={`w-5 h-5 ${recoveryData.isLocked ? 'text-zinc-600' : 'text-white'}`} />
+            <div className={`w-10 h-10 ${RADIUS.full} bg-white/[0.03] border ${BORDER.hairline} flex items-center justify-center shrink-0`}>
+              <FileText className={`w-5 h-5 ${recoveryData.isLocked ? TEXT.disabled : TEXT.primary}`} />
             </div>
             <div className="flex flex-col gap-0.5 flex-1">
-              <span className="text-sm font-light text-white">View This Week's Report</span>
-              <span className="text-xs font-light text-zinc-500">
+              <span className={`${FONT.body} text-sm ${TEXT.primary}`}>View This Week's Report</span>
+              <span className={TYPE.body.secondary}>
                 {recoveryData.isLocked ? "Unlocks after 7 days of tracking" : "Coach-style retrospective summary"}
               </span>
             </div>
-            {!recoveryData.isLocked && <ChevronRight className="w-4 h-4 text-zinc-500" />}
+            {!recoveryData.isLocked && <ChevronRight className={`w-4 h-4 ${TEXT.disabled}`} />}
           </button>
         </motion.div>
 
@@ -670,21 +688,21 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 40, scale: 0.98 }}
               transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className="fixed z-[1000] bottom-0 left-0 right-0 max-h-[85vh] m-3 bg-[#0a0a0c] border border-white/10 rounded-2xl shadow-2xl flex flex-col font-sans overflow-hidden"
+              className={`fixed z-[1000] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
             >
               {/* Header */}
-              <div className="shrink-0 bg-[#0a0a0c] pt-4 px-5 pb-3 border-b border-white/5 flex justify-between items-center z-10">
+              <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
                 <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
-                    <Activity className="w-3 h-3 text-indigo-400" />
+                  <div className={`w-5 h-5 ${RADIUS.full} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center`}>
+                    <Activity className={`w-3 h-3 ${COLOR.intelligence.text}`} />
                   </div>
-                  <span className="text-[10px] tracking-[0.2em] font-sans uppercase font-bold text-zinc-400">
+                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
                     Adaptive Target Review
                   </span>
                 </div>
                 <button
                   onClick={() => setShowTargetReviewModal(false)}
-                  className="p-1.5 rounded-full bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white transition-colors"
+                  className={`p-2 ${RADIUS.full} bg-white/5 hover:bg-white/10 ${TEXT.tertiary} hover:text-white transition-colors`}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -692,89 +710,70 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
               {/* Scrollable Content */}
               <div className="p-5 flex-1 overflow-y-auto space-y-6 no-scrollbar">
-                
+
                 {/* Severity Badge / Verdict */}
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2">
-                    {/* Color dot accent based on severity */}
-                    <div className={`w-2 h-2 rounded-full ${
-                      review.severity === 'GREEN' ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]' :
-                      review.severity === 'AMBER' ? 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]' :
-                      review.severity === 'RED' ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.6)]' :
-                      'bg-zinc-500 shadow-[0_0_8px_rgba(113,113,122,0.6)]'
-                    }`} />
-                    <span className={`text-[10px] uppercase font-mono tracking-widest font-bold ${
-                      review.severity === 'GREEN' ? 'text-emerald-400' :
-                      review.severity === 'AMBER' ? 'text-amber-400' :
-                      review.severity === 'RED' ? 'text-red-400' :
-                      'text-zinc-400'
-                    }`}>
-                      {review.severity === 'GREEN' ? 'No change needed' :
-                       review.severity === 'AMBER' ? 'Small adjustment recommended' :
-                       review.severity === 'RED' ? 'Strong adjustment recommended' :
-                       'Insufficient data'}
-                    </span>
-                  </div>
-                  <h2 className="text-xl font-semibold text-white tracking-tight leading-snug">
+                <div className="flex flex-col gap-2">
+                  <span className={badge(severityBadge)}>{severityLabel}</span>
+                  <h2 className={`${TYPE.heading.section} leading-snug`}>
                     {review.verdict}
                   </h2>
                 </div>
 
                 {/* Why Vaelor Thinks This (Real Evidence) */}
                 <div className="space-y-3">
-                  <h3 className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">
+                  <h3 className={TYPE.label}>
                     Why Vaelor Thinks This
                   </h3>
-                  <div className="bg-[#111114]/50 border border-white/[0.03] rounded-xl p-4 space-y-2.5">
-                    <div className="flex items-center gap-2 text-xs font-light text-zinc-300">
-                      <span className="text-emerald-400 font-medium">✓</span>
+                  <div className={`${BACKGROUND.raised} border ${BORDER.hairline} ${RADIUS.md} ${LAYOUT.cardPaddingCompact} space-y-2`}>
+                    <div className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
+                      <span className={`${COLOR.success.text} font-medium`}>✓</span>
                       <span>{review.evidenceWeightTrend}</span>
                     </div>
-                    <div className="flex items-center gap-2 text-xs font-light text-zinc-300">
-                      <span className="text-emerald-400 font-medium">✓</span>
+                    <div className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
+                      <span className={`${COLOR.success.text} font-medium`}>✓</span>
                       <span>{review.evidenceCalorieAdherence}</span>
                     </div>
-                    <div className="flex items-center gap-2 text-xs font-light text-zinc-300">
-                      <span className="text-emerald-400 font-medium">✓</span>
+                    <div className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
+                      <span className={`${COLOR.success.text} font-medium`}>✓</span>
                       <span>{review.evidenceRecoveryScore}</span>
                     </div>
-                    <div className="flex items-center gap-2 text-xs font-light text-zinc-300">
-                      <span className="text-emerald-400 font-medium">✓</span>
+                    <div className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
+                      <span className={`${COLOR.success.text} font-medium`}>✓</span>
                       <span>{review.evidenceLoggedDays}</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Verdict Explanation / Coaching Insight */}
-                <div className="space-y-1.5 text-xs font-light text-zinc-300 leading-relaxed">
-                  <span className="block text-[10px] uppercase font-mono tracking-wider text-zinc-500">
+                <div className={`space-y-2 ${FONT.body} text-xs ${TEXT.secondary} leading-relaxed`}>
+                  <span className={`block ${TYPE.label}`}>
                     Coaching Assessment
                   </span>
                   <p>{review.reasonText}</p>
                 </div>
 
                 {/* Caloric target recommendation & expected impact */}
-                <div className="grid grid-cols-2 gap-4 border-t border-white/5 pt-5">
+                <div className={`grid grid-cols-2 gap-4 border-t ${BORDER.hairline} pt-5`}>
                   <div className="flex flex-col gap-1">
-                    <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">
+                    <span className={TYPE.label}>
                       Recommendation
                     </span>
-                    <span className={`text-base font-semibold tracking-tight font-sans ${
-                      review.recommendedCalories !== review.currentCalories ? 'text-emerald-400' : 'text-white'
+                    <span className={`text-base font-semibold tracking-tight ${FONT.body} ${
+                      review.recommendedCalories !== review.currentCalories ? COLOR.success.text : TEXT.primary
                     }`}>
                       {review.recommendationText}
                     </span>
                     {review.recommendedCalories !== review.currentCalories && (
-                      <span className="text-[10px] text-zinc-500 font-mono">
+                      <span className={TYPE.body.secondary}>
                         Adjust from {review.currentCalories} kcal
                       </span>
                     )}
                   </div>
-                  <div className="flex flex-col gap-1 border-l border-white/5 pl-4">
-                    <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">
+                  <div className={`flex flex-col gap-1 border-l ${BORDER.hairline} pl-4`}>
+                    <span className={TYPE.label}>
                       Expected Impact
                     </span>
-                    <span className="text-xs font-medium text-white font-sans leading-relaxed">
+                    <span className={`${FONT.body} text-xs font-medium ${TEXT.primary} leading-relaxed`}>
                       {review.expectedImpactText}
                     </span>
                   </div>
@@ -783,10 +782,10 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               </div>
 
               {/* Action Button at bottom of modal */}
-              <div className="p-4 shrink-0 bg-[#0a0a0c] border-t border-white/5 flex gap-3">
+              <div className={`p-4 shrink-0 ${BACKGROUND.surface} border-t ${BORDER.hairline} flex gap-3`}>
                 <button
                   onClick={() => setShowTargetReviewModal(false)}
-                  className="w-full py-3 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-medium text-zinc-300 hover:text-white transition-all duration-300"
+                  className={`${button('secondary')} w-full`}
                 >
                   Close Review
                 </button>
