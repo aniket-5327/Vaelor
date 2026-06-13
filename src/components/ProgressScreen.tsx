@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef as useReactRef } from "react";
+﻿import React, { useState, useEffect, useRef as useReactRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Plus, Check, Flame, Apple, X, ChevronDown, Moon, Scale, Trash2, Zap } from "lucide-react";
 import type { Html5Qrcode } from "html5-qrcode";
@@ -19,7 +19,7 @@ import {
   saveBarcodeCacheEntry,
   isBarcodeCacheStale
 } from "../utils/firebase";
-// DS v2 tokens — Phases 6a/6b (dashboard body, log previews, food modal).
+// DS v2 tokens â€” Phases 6a/6b (dashboard body, log previews, food modal).
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../styles/radii";
 import { FONT, TYPE } from "../styles/typography";
@@ -68,7 +68,7 @@ const setCachedProduct = (barcode: string, product: OFFProduct) => {
 };
 
 // Shared Firestore cache entries carry provenance fields the local OFFProduct
-// shape doesn't need — strip them down before using/persisting locally.
+// shape doesn't need â€” strip them down before using/persisting locally.
 const fromBarcodeCacheDoc = (entry: BarcodeCacheDoc): OFFProduct => ({
   name: entry.name,
   calories: entry.calories,
@@ -122,8 +122,8 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
   const carbs = Number(nut["carbohydrates_100g"] ?? nut["carbohydrates"] ?? 0) || 0;
   const fat = Number(nut["fat_100g"] ?? nut["fat"] ?? 0) || 0;
 
-  // Track availability per field — OFF entries are frequently incomplete,
-  // so a missing field must render as "—", not a fabricated 0.
+  // Track availability per field â€” OFF entries are frequently incomplete,
+  // so a missing field must render as "â€”", not a fabricated 0.
   const hasCalories = nut["energy-kcal_100g"] !== undefined ||
                        nut["energy-kcal"] !== undefined ||
                        nut["energy_100g"] !== undefined ||
@@ -214,11 +214,11 @@ interface ProgressScreenProps {
   onDeleteFoodLog: (id: string) => void;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   biomechanics: any;
-  /** Flow requested from NutritionScreen — opens the matching modal on mount. */
+  /** Flow requested from NutritionScreen â€” opens the matching modal on mount. */
   initialFlow?: "modal" | "manual" | "barcode" | "templates" | null;
   /** Called immediately after consuming initialFlow so the parent can clear it. */
   onFlowConsumed?: () => void;
-  /** Called when a flow-launched modal closes — parent navigates back to /nutrition. */
+  /** Called when a flow-launched modal closes â€” parent navigates back to /nutrition. */
   onFlowClosed?: () => void;
 }
 
@@ -240,28 +240,26 @@ export function ProgressScreen({
   onFlowClosed,
 }: ProgressScreenProps) {
   const [showModal, setShowModal] = useState(false);
-  // true when the food modal was opened via the "Manual Logging" card — hides the NI section
+  // true when the food modal was opened via the "Manual Logging" card â€” hides the NI section
   const [showManualMode, setShowManualMode] = useState(false);
   const [showSleepModal, setShowSleepModal] = useState(false);
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [showFoodLog, setShowFoodLog] = useState(false);
   const [showSleepLogSection, setShowSleepLogSection] = useState(false);
   const [showWeightSection, setShowWeightSection] = useState(false);
-  const [showWeeklySummary, setShowWeeklySummary] = useState(false);
   const [showSleepList, setShowSleepList] = useState(false);
-  
+
   const foodLogRef = React.useRef<HTMLDivElement>(null);
   const sleepLogRef = React.useRef<HTMLDivElement>(null);
   const weightLogRef = React.useRef<HTMLDivElement>(null);
-  const weeklySummaryRef = React.useRef<HTMLDivElement>(null);
-  
+
   const [mealName, setMealName] = useState("");
   const [calories, setCalories] = useState<number | "">("");
   const [protein, setProtein] = useState<number | "">("");
   const [carbs, setCarbs] = useState<number | "">("");
   const [fats, setFats] = useState<number | "">("");
 
-  // ── Nutritional Intelligence state ────────────────────────────────────────
+  // â”€â”€ Nutritional Intelligence state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [niSelected, setNiSelected] = useState<NIFood | null>(null);
   const [niQty, setNiQty] = useState<number | string>(100);
   const [niUnit, setNiUnit] = useState<"g" | "kg" | "serving" | "piece">("g");
@@ -272,7 +270,7 @@ export function ProgressScreen({
   // Tracks recent foods from localStorage; refreshed after each successful log
   const [recentFoods, setRecentFoods] = useState<RecentFoodEntry[]>(() => loadRecentFoods());
 
-  // ── Meal Templates state ──────────────────────────────────────────────────
+  // â”€â”€ Meal Templates state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [templates, setTemplates] = useState<MealTemplate[]>(() => loadTemplates());
   const [activeTemplate, setActiveTemplate] = useState<MealTemplate | null>(null);
   const [templatePreviewVisible, setTemplatePreviewVisible] = useState(false);
@@ -294,7 +292,7 @@ export function ProgressScreen({
     };
   }, []);
 
-  // ── NutritionScreen deep-link: open the requested flow on mount ───────────
+  // â”€â”€ NutritionScreen deep-link: open the requested flow on mount â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   useEffect(() => {
     if (!initialFlow) return;
     onFlowConsumed?.();
@@ -315,7 +313,7 @@ export function ProgressScreen({
       setShowTemplateBuilder(true);
       flowLaunchedRef.current = true;
     }
-  // initialFlow is intentionally the only dep — we act once on mount delivery
+  // initialFlow is intentionally the only dep â€” we act once on mount delivery
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFlow]);
 
@@ -328,7 +326,7 @@ export function ProgressScreen({
 
   // Automatically reset quantity when unit changes
   useEffect(() => {
-    if (loadingFromRecentRef.current) return; // skip — loading from recent food
+    if (loadingFromRecentRef.current) return; // skip â€” loading from recent food
     if (niUnit === "g") {
       setNiQty(100);
     } else if (niUnit === "piece" || niUnit === "serving") {
@@ -418,9 +416,9 @@ export function ProgressScreen({
   };
 
   /**
-   * Centralized modal close — clears all transient template and NI state so
+   * Centralized modal close â€” clears all transient template and NI state so
    * the food modal always reopens in a clean base state regardless of which
-   * close path the user took (backdrop click, × button, "Done", log template).
+   * close path the user took (backdrop click, Ã— button, "Done", log template).
    */
   const closeModal = () => {
     setShowModal(false);
@@ -472,7 +470,7 @@ export function ProgressScreen({
 
   const [weightValue, setWeightValue] = useState<number | "">(Math.round(answers.weight) || 75);
 
-  // ── Barcode Scanner state ──────────────────────────────────────────────────
+  // â”€â”€ Barcode Scanner state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [isScanning, setIsScanning] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [scannedProduct, setScannedProduct] = useState<OFFProduct | null>(null);
@@ -487,7 +485,7 @@ export function ProgressScreen({
   const [lookupTimedOut, setLookupTimedOut] = useState(false);
 
   // Dynamically scale nutrition values based on entered amount.
-  // Fields the source data didn't provide stay `null` so the UI renders "—" instead of a fabricated 0.
+  // Fields the source data didn't provide stay `null` so the UI renders "â€”" instead of a fabricated 0.
   const scannedPreview = React.useMemo(() => {
     if (!scannedProduct) return null;
     const parsedQty = typeof scannedQty === "string" ? parseFloat(scannedQty) : scannedQty;
@@ -579,7 +577,7 @@ export function ProgressScreen({
             if (!active) return;
             active = false;
             // Start lookup immediately so the spinner appears the same frame
-            // the scanner closes — eliminates the visible dead-time gap.
+            // the scanner closes â€” eliminates the visible dead-time gap.
             handleBarcodeScanned(decodedText);
             setIsScanning(false);
             // Cleanup runs in parallel; do not await so it never delays the UI.
@@ -622,7 +620,7 @@ export function ProgressScreen({
   }, [isScanning]);
 
   // Apply a scanned/cached product, defaulting the qty/unit based on whether
-  // OFF gave us a real serving size — avoids showing 100g values as "1 serving".
+  // OFF gave us a real serving size â€” avoids showing 100g values as "1 serving".
   const applyScannedProduct = (product: OFFProduct) => {
     if (product.hasServingSize) {
       setScannedUnit("serving");
@@ -669,7 +667,7 @@ export function ProgressScreen({
 
     const controller = new AbortController();
     lookupAbortControllerRef.current = controller;
-    // Hard 8-second timeout — aborts fetch and shows actionable message
+    // Hard 8-second timeout â€” aborts fetch and shows actionable message
     const timeoutId = setTimeout(() => controller.abort(), 8000);
 
     try {
@@ -686,7 +684,7 @@ export function ProgressScreen({
       if (parsed) {
         setCachedProduct(barcode, parsed);
         applyScannedProduct(parsed);
-        // Write-through to the shared cache — fire-and-forget, validated/no-op internally.
+        // Write-through to the shared cache â€” fire-and-forget, validated/no-op internally.
         saveBarcodeCacheEntry(barcode, parsed).catch((err) => {
           console.error("Error writing shared barcode cache", err);
         });
@@ -724,8 +722,7 @@ export function ProgressScreen({
       if (foodLogRef.current && !foodLogRef.current.contains(target)) setShowFoodLog(false);
       if (sleepLogRef.current && !sleepLogRef.current.contains(target)) setShowSleepLogSection(false);
       if (weightLogRef.current && !weightLogRef.current.contains(target)) setShowWeightSection(false);
-      if (weeklySummaryRef.current && !weeklySummaryRef.current.contains(target)) setShowWeeklySummary(false);
-      
+
       // Close NI search dropdown is handled internally by NISearchBox
     }
     document.addEventListener("mousedown", handleClickOutside);
@@ -943,7 +940,7 @@ export function ProgressScreen({
     // Sort logs chronologically to map by entry index
     const sortedLogs = [...weightLogs].sort((a, b) => a.timestamp - b.timestamp);
     
-    // Deduplicate by calendar date using a Map — later entries overwrite earlier ones.
+    // Deduplicate by calendar date using a Map â€” later entries overwrite earlier ones.
     const uniqueWeightsMap = new Map<string, number>();
     sortedLogs.forEach(log => {
       if (log.weight > 0) {
@@ -953,7 +950,7 @@ export function ProgressScreen({
     const uniqueWeights = Array.from(uniqueWeightsMap.values());
     
     for (let i = 0; i < 7; i++) {
-       const dayLabel = `Day ${i + 1}`;
+       const dayLabel = `Week ${i + 1}`;
        if (i < uniqueWeights.length) {
           arr.push({ weight: uniqueWeights[i], dayOfWeek: dayLabel });
           hasData = true;
@@ -1347,22 +1344,24 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.5 }}
           className="flex flex-col gap-4"
         >
-          <div ref={foodLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group`}>
-            <div className="absolute inset-0 bg-gradient-to-r from-emerald-400/[0.12] via-emerald-400/[0.08] to-emerald-300/[0.10] pointer-events-none" />
+          <div ref={foodLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
             <button
               onClick={() => setShowFoodLog(!showFoodLog)}
-              className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
+              className="w-full flex items-center gap-4 p-4 text-left hover:bg-white/5 transition-colors duration-150"
             >
-              <div className="flex flex-col gap-1">
-                <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${COLOR.success.text}`}>Recorded Meals</span>
-                <p className={TYPE.body.secondary}>{todayLogs.length} entries recorded today</p>
+              <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.success.tint} border ${COLOR.success.border} flex items-center justify-center shrink-0`}>
+                <Apple className={COLOR.success.text} style={{ width: "18px", height: "18px" }} />
               </div>
-              <ChevronDown className={`w-4 h-4 ${TEXT.secondary} transition-transform duration-200 ${showFoodLog ? 'rotate-180' : ''}`} />
+              <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+                <span className={`text-sm font-semibold ${TEXT.primary} leading-snug tracking-wide`}>Recorded Meals</span>
+                <span className={`text-xs ${TEXT.tertiary} leading-snug`}>{todayLogs.length} entries recorded today</span>
+              </div>
+              <ChevronDown className={`w-4 h-4 ${TEXT.tertiary} shrink-0 transition-transform duration-200 ${showFoodLog ? 'rotate-180' : ''}`} />
             </button>
-            
+
             <AnimatePresence>
             {showFoodLog && (
-              <motion.div 
+              <motion.div
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
@@ -1371,7 +1370,9 @@ export function ProgressScreen({
               >
                 <div className={`p-4 border-t ${BORDER.default} space-y-4 bg-black/40 relative z-10`}>
                   <div className="flex justify-between items-end">
-                    <span className={TYPE.label}>Recorded Meals</span>
+                    <span className={`inline-flex items-center ${RADIUS.full} border ${COLOR.success.border} ${COLOR.success.tint} px-3 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${COLOR.success.text} shadow-[0_0_16px_rgba(16,185,129,0.15)]`}>
+                      Recorded Meals
+                    </span>
                     {todayLogs.length >= 20 && (
                        <span className={`${TYPE.label} bg-white/5 px-3 py-1.5 ${RADIUS.full} border ${BORDER.hairline}`}>
                          Daily food entry limit reached
@@ -1389,14 +1390,13 @@ export function ProgressScreen({
                          </p>
                        </div>
                     ) : todayLogs.map((log) => (
-                      <div key={log.id} className={`p-4 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.default} flex items-center justify-between gap-4 hover:bg-white/[0.04] transition-colors relative overflow-hidden group`}>
-                        <div className="absolute inset-0 bg-gradient-to-r from-emerald-400/[0.04] via-transparent to-transparent pointer-events-none" />
-                        <div className="flex items-center min-w-0 flex-1 relative z-10">
-                          <span className={`text-sm ${TEXT.primary} font-medium leading-tight`}>{log.name}</span>
+                      <div key={log.id} className={`p-3 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.default} flex items-center justify-between gap-2 hover:bg-white/[0.04] transition-colors relative overflow-hidden group`}>
+                        <div className="flex items-center min-w-0 flex-1">
+                          <span className={`text-sm ${TEXT.primary} font-medium leading-tight break-words`}>{log.name}</span>
                         </div>
-                        <div className="flex items-center gap-3 relative z-10 shrink-0">
-                           <div className={`flex flex-col items-end ${RADIUS.md} border ${BORDER.default} bg-black/30 px-2 py-1.5`}>
-                             <span className={`text-sm font-light ${TEXT.primary} whitespace-nowrap`}>{log.calories} <span className={`text-[10px] ${TEXT.disabled} uppercase`}>kcal</span></span>
+                        <div className="flex items-center gap-2 shrink-0">
+                           <div className={`flex items-center ${RADIUS.md} border ${BORDER.default} bg-black/30 px-2 py-1`}>
+                             <span className={`text-xs font-light ${TEXT.primary} whitespace-nowrap`}>{log.calories} <span className={`text-[10px] ${TEXT.disabled} uppercase`}>kcal</span></span>
                            </div>
                            <button
                              id={`delete-food-${log.id}`}
@@ -1424,22 +1424,24 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.7 }}
           className="flex flex-col gap-4"
         >
-          <div ref={sleepLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group`}>
-            <div className="absolute inset-0 bg-gradient-to-r from-emerald-400/[0.12] via-emerald-400/[0.08] to-emerald-300/[0.10] pointer-events-none" />
+          <div ref={sleepLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
             <button
               onClick={() => setShowSleepLogSection(!showSleepLogSection)}
-              className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
+              className="w-full flex items-center gap-4 p-4 text-left hover:bg-white/5 transition-colors duration-150"
             >
-              <div className="flex flex-col gap-1">
-                <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${COLOR.success.text}`}>Daily Sleep Log</span>
-                <p className={TYPE.body.secondary}>{sleepLogs.length} entries recorded total</p>
+              <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.success.tint} border ${COLOR.success.border} flex items-center justify-center shrink-0`}>
+                <Moon className={COLOR.success.text} style={{ width: "18px", height: "18px" }} />
               </div>
-              <ChevronDown className={`w-4 h-4 ${TEXT.secondary} transition-transform duration-200 ${showSleepLogSection ? 'rotate-180' : ''}`} />
+              <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+                <span className={`text-sm font-semibold ${TEXT.primary} leading-snug tracking-wide`}>Daily Sleep Log</span>
+                <span className={`text-xs ${TEXT.tertiary} leading-snug`}>{sleepLogs.length} entries recorded total</span>
+              </div>
+              <ChevronDown className={`w-4 h-4 ${TEXT.tertiary} shrink-0 transition-transform duration-200 ${showSleepLogSection ? 'rotate-180' : ''}`} />
             </button>
-            
+
             <AnimatePresence>
             {showSleepLogSection && (
-              <motion.div 
+              <motion.div
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
@@ -1448,10 +1450,12 @@ export function ProgressScreen({
               >
                 <div className={`p-4 border-t ${BORDER.default} space-y-4 bg-black/40 relative z-10`}>
                   <div className="flex justify-between items-end">
-                    <span className={TYPE.label}>Recorded Sessions</span>
+                    <span className={`inline-flex items-center ${RADIUS.full} border ${COLOR.success.border} ${COLOR.success.tint} px-3 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${COLOR.success.text} shadow-[0_0_16px_rgba(16,185,129,0.15)]`}>
+                      Recorded Sessions
+                    </span>
                     {hasLoggedSleepToday ? (
-                       <span className={`${TYPE.label} bg-white/5 px-3 py-1.5 ${RADIUS.full} border ${BORDER.hairline}`}>
-                         Sleep logged for cycle
+                       <span className={`inline-flex items-center ${RADIUS.full} border ${COLOR.success.border} ${COLOR.success.tint} px-3 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${COLOR.success.text} shadow-[0_0_16px_rgba(16,185,129,0.15)]`}>
+                         Sleep Logged For Cycle
                        </span>
                     ) : (
                        <button 
@@ -1482,8 +1486,8 @@ export function ProgressScreen({
                            <div key={i} className="flex flex-col items-center gap-2 flex-1 group relative">
                              <div className="w-full relative flex items-end justify-center h-24">
                                {day.minutes > 0 ? (
-                                  <div 
-                                    className="w-full max-w-[12px] bg-gradient-to-t from-indigo-500 to-indigo-300 rounded-t-sm transition-all duration-500 group-hover:scale-105 opacity-100 shadow-[0_0_15px_rgba(99,102,241,0.7)] relative flex justify-center"
+                                  <div
+                                    className="w-full max-w-[12px] bg-gradient-to-t from-emerald-500 to-emerald-300 rounded-t-sm transition-all duration-500 group-hover:scale-105 opacity-100 shadow-[0_0_15px_rgba(16,185,129,0.7)] relative flex justify-center"
                                     style={{ height: `${heightPct}%` }}
                                   >
                                     <span className="absolute bottom-full mb-1.5 text-[9px] text-white font-sans whitespace-nowrap tracking-tighter">
@@ -1570,17 +1574,19 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.6 }}
           className="flex flex-col gap-4"
         >
-          <div ref={weightLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group`}>
-            <div className="absolute inset-0 bg-gradient-to-r from-emerald-400/[0.12] via-emerald-400/[0.08] to-emerald-300/[0.10] pointer-events-none" />
+          <div ref={weightLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
             <button
               onClick={() => setShowWeightSection(!showWeightSection)}
-              className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
+              className="w-full flex items-center gap-4 p-4 text-left hover:bg-white/5 transition-colors duration-150"
             >
-              <div className="flex flex-col gap-1">
-                <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${COLOR.success.text}`}>Weekly Weight Trend</span>
-                <p className={TYPE.body.secondary}>{weightGraphData.entriesThisCycle} entries recorded this cycle</p>
+              <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.success.tint} border ${COLOR.success.border} flex items-center justify-center shrink-0`}>
+                <Scale className={COLOR.success.text} style={{ width: "18px", height: "18px" }} />
               </div>
-              <ChevronDown className={`w-4 h-4 ${TEXT.secondary} transition-transform duration-200 ${showWeightSection ? 'rotate-180' : ''}`} />
+              <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+                <span className={`text-sm font-semibold ${TEXT.primary} leading-snug tracking-wide`}>Weekly Weight Trend</span>
+                <span className={`text-xs ${TEXT.tertiary} leading-snug`}>{weightGraphData.entriesThisCycle} entries recorded this cycle</span>
+              </div>
+              <ChevronDown className={`w-4 h-4 ${TEXT.tertiary} shrink-0 transition-transform duration-200 ${showWeightSection ? 'rotate-180' : ''}`} />
             </button>
             <AnimatePresence>
             {showWeightSection && (
@@ -1594,10 +1600,12 @@ export function ProgressScreen({
                 <div className={`p-4 bg-black/40 backdrop-blur-sm border-t ${BORDER.default}`}>
 
                   <div className="flex justify-between items-end">
-                    <span className={TYPE.label}>Recorded Sessions</span>
+                    <span className={`inline-flex items-center ${RADIUS.full} border ${COLOR.success.border} ${COLOR.success.tint} px-3 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${COLOR.success.text} shadow-[0_0_16px_rgba(16,185,129,0.15)]`}>
+                      Recorded Sessions
+                    </span>
                     {hasLoggedWeightThisWeek ? (
-                       <span className={`${TYPE.label} bg-white/5 px-3 py-1.5 ${RADIUS.full} border ${BORDER.hairline}`}>
-                         Weight logged for cycle
+                       <span className={`inline-flex items-center ${RADIUS.full} border ${COLOR.success.border} ${COLOR.success.tint} px-3 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${COLOR.success.text} shadow-[0_0_16px_rgba(16,185,129,0.15)]`}>
+                         Weight Logged For Cycle
                        </span>
                     ) : (
                        <button 
@@ -1641,7 +1649,7 @@ export function ProgressScreen({
                                   <div className={`w-[12px] h-[2px] bg-white/5 ${RADIUS.full}`} />
                                )}
                              </div>
-                             <span className={`text-[9px] font-sans uppercase ${i === (weightGraphData.entriesThisCycle > 0 ? weightGraphData.entriesThisCycle - 1 : 0) ? 'text-white font-medium' : 'text-zinc-500'}`}>{day.dayOfWeek}</span>
+                             <span className={`text-[9px] font-sans uppercase ${day.weight > 0 ? 'text-white font-medium' : 'text-zinc-500'}`}>{day.dayOfWeek}</span>
                            </div>
                          )
                       })}
@@ -1681,66 +1689,6 @@ export function ProgressScreen({
           </div>
         </motion.div>
 
-        {/* NEW SECTION: Weekly Summary Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.7 }}
-          className="flex flex-col gap-4"
-        >
-          <div ref={weeklySummaryRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group`}>
-            <div className="absolute inset-0 bg-gradient-to-r from-emerald-400/[0.12] via-emerald-400/[0.08] to-emerald-300/[0.10] pointer-events-none" />
-            <button
-              onClick={() => setShowWeeklySummary(!showWeeklySummary)}
-              className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
-            >
-              <div className="flex flex-col gap-1">
-                <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${COLOR.success.text}`}>7-Day Aggregation</span>
-                <p className={TYPE.body.secondary}>Performance & Adherence Averages</p>
-              </div>
-              <ChevronDown className={`w-4 h-4 ${TEXT.secondary} transition-transform duration-200 ${showWeeklySummary ? 'rotate-180' : ''}`} />
-            </button>
-            <AnimatePresence>
-            {showWeeklySummary && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.3 }}
-                className="overflow-hidden relative z-10"
-              >
-                <div className={`p-4 bg-black/40 backdrop-blur-sm border-t ${BORDER.default}`}>
-                  {sleepLogs.length > 0 || foodLogs.length > 0 || weightLogs.length > 0 ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className={`p-4 ${BACKGROUND.surface} ${RADIUS.md} border ${BORDER.hairline} flex flex-col gap-1`}>
-                        <span className={TYPE.label}>Weekly Sleep</span>
-                        <span className={`text-lg font-light ${TEXT.primary}`}>{sleepLogs.length > 0 ? formatSleepTime(Math.round(sleepLogs.reduce((acc, l) => acc + l.totalMinutes, 0) / Math.max(1, new Set(sleepLogs.map(l => getAdherenceDateStr(l.timestamp))).size))) : 'No Data'}</span>
-                      </div>
-                      <div className={`p-4 ${BACKGROUND.surface} ${RADIUS.md} border ${BORDER.hairline} flex flex-col gap-1`}>
-                        <span className={TYPE.label}>Energy Int.</span>
-                        <span className={`text-lg font-light ${TEXT.primary}`}>{foodLogs.length > 0 ? Math.round(foodLogs.reduce((acc, l) => acc + l.calories, 0) / Math.max(1, new Set(foodLogs.map(l => getAdherenceDateStr(l.timestamp))).size)) : 'No Data'} <span className={`text-xs ${TEXT.disabled}`}>kcal</span></span>
-                      </div>
-                      <div className={`p-4 ${BACKGROUND.surface} ${RADIUS.md} border ${BORDER.hairline} flex flex-col gap-1`}>
-                        <span className={TYPE.label}>Protein Syn.</span>
-                        <span className={`text-lg font-light ${TEXT.primary}`}>{foodLogs.length > 0 ? Math.round(foodLogs.reduce((acc, l) => acc + l.protein, 0) / Math.max(1, new Set(foodLogs.map(l => getAdherenceDateStr(l.timestamp))).size)) : 'No Data'} <span className={`text-xs ${TEXT.disabled}`}>g</span></span>
-                      </div>
-                      <div className={`p-4 ${BACKGROUND.surface} ${RADIUS.md} border ${BORDER.hairline} flex flex-col gap-1`}>
-                        <span className={TYPE.label}>Adherence</span>
-                        <span className={`text-lg font-light ${TEXT.primary}`}>{adherence.score}%</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className={`flex items-center justify-center p-6 ${BACKGROUND.surface} ${RADIUS.md} border ${BORDER.hairline}`}>
-                      <span className={`text-xs font-light ${TEXT.disabled} text-center`}>More data required to generate averages.</span>
-                    </div>
-                  )}
-                </div>
-              </motion.div>
-            )}
-            </AnimatePresence>
-          </div>
-        </motion.div>
-
       </div>
   ), [
     answers,
@@ -1749,7 +1697,6 @@ export function ProgressScreen({
     weightLogs,
     onScroll,
     currentTime,
-    showWeeklySummary,
     showFoodLog,
     showSleepLogSection,
     showWeightSection,
@@ -1802,7 +1749,7 @@ export function ProgressScreen({
               {/* Scrollable Body */}
               <div className="overflow-y-auto flex flex-col gap-0 flex-1 pb-6">
 
-                {/* ── NUTRITIONAL INTELLIGENCE SECTION — hidden in manual mode ── */}
+                {/* â”€â”€ NUTRITIONAL INTELLIGENCE SECTION â€” hidden in manual mode â”€â”€ */}
                 {!showManualMode && (
                 <div className="px-6 pt-5 pb-4 flex flex-col gap-4">
                   {/* Section label */}
@@ -1819,7 +1766,7 @@ export function ProgressScreen({
                     niSearchRef={niSearchRef}
                   />
 
-                  {/* Recently Logged — shown when recents exist and no food is selected/searching */}
+                  {/* Recently Logged â€” shown when recents exist and no food is selected/searching */}
                   {recentFoods.length > 0 && !niSelected && !niSearchActive && (
                     <div className="flex flex-col gap-2">
                       <span className={TYPE.label}>Recently Logged</span>
@@ -1832,7 +1779,7 @@ export function ProgressScreen({
                           >
                             <div className="flex flex-col gap-0.5 min-w-0 flex-1">
                               <span className={`text-xs ${TEXT.primary} font-light truncate`}>{entry.food.name}</span>
-                              <span className={TYPE.body.secondary}>{entry.food.cal} kcal · {entry.food.pro}g P per 100g</span>
+                              <span className={TYPE.body.secondary}>{entry.food.cal} kcal Â· {entry.food.pro}g P per 100g</span>
                             </div>
                             <span className={`text-[11px] ${TEXT.disabled} ${FONT.body} ml-3 shrink-0 bg-white/5 px-2 py-1 ${RADIUS.sm} border ${BORDER.hairline}`}>
                               {entry.lastQty}{entry.lastUnit}
@@ -1843,7 +1790,7 @@ export function ProgressScreen({
                     </div>
                   )}
 
-                  {/* Quantity + Unit — only shown when a food is selected */}
+                  {/* Quantity + Unit â€” only shown when a food is selected */}
                   <AnimatePresence>
                     {niSelected && (
                       <motion.div
@@ -1914,7 +1861,7 @@ export function ProgressScreen({
                           <div className={`${CARD_RADIUS} border ${COLOR.warning.border} bg-amber-500/[0.04] p-4 flex flex-col gap-3`}>
                             <div className="flex items-center justify-between">
                               <span className={`${FONT.body} text-[11px] uppercase tracking-[0.15em] ${COLOR.warning.textMuted}`}>Calculated Nutrition</span>
-                              <span className={`text-[11px] ${TEXT.disabled} ${FONT.body}`}>{niQty}{niUnit} · ~{niPreview.grams}g</span>
+                              <span className={`text-[11px] ${TEXT.disabled} ${FONT.body}`}>{niQty}{niUnit} Â· ~{niPreview.grams}g</span>
                             </div>
                             <div className="grid grid-cols-4 gap-2">
                               {[
@@ -1957,7 +1904,7 @@ export function ProgressScreen({
                       style={{ willChange: "transform, opacity" }}
                       className="overflow-visible"
                     >
-                      {/* Divider — hidden in manual mode (no NI section above to separate from) */}
+                      {/* Divider â€” hidden in manual mode (no NI section above to separate from) */}
                       {!showManualMode && (
                       <div className="flex items-center gap-4 px-6 py-4">
                         <div className="flex-1 h-[2px] bg-gradient-to-r from-transparent to-white/10" />
@@ -1966,7 +1913,7 @@ export function ProgressScreen({
                       </div>
                       )}
 
-                      {/* ── MANUAL ENTRY SECTION (preserved) ── */}
+                      {/* â”€â”€ MANUAL ENTRY SECTION (preserved) â”€â”€ */}
                       <div className="px-6 pb-6 flex flex-col gap-4">
                   <label className={`text-xs ${TEXT.tertiary} ${FONT.body} uppercase tracking-widest`}>Food Name</label>
                   <input
@@ -2036,7 +1983,7 @@ export function ProgressScreen({
 
               </div>{/* end scrollable body */}
 
-              {/* ── TEMPLATE PREVIEW OVERLAY — absolute inset-0 z-50, same pattern as niSuccessVisible ── */}
+              {/* â”€â”€ TEMPLATE PREVIEW OVERLAY â€” absolute inset-0 z-50, same pattern as niSuccessVisible â”€â”€ */}
               <AnimatePresence>
                 {templatePreviewVisible && activeTemplate && (
                   <motion.div
@@ -2120,7 +2067,7 @@ export function ProgressScreen({
                         disabled={loggingTemplate}
                         className={`w-full py-3.5 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-500/90 hover:from-amber-500/90 hover:to-amber-400/90 text-white text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border ${COLOR.warning.border} shadow-[0_0_20px_rgba(245,158,11,0.15)] disabled:opacity-50 disabled:cursor-not-allowed`}
                       >
-                        Log Meal · {activeTemplate.items.length} {activeTemplate.items.length === 1 ? "item" : "items"}
+                        Log Meal Â· {activeTemplate.items.length} {activeTemplate.items.length === 1 ? "item" : "items"}
                       </button>
                     </div>
                   </motion.div>
@@ -2464,7 +2411,7 @@ export function ProgressScreen({
                   </span>
                 ) : (
                   <span className={`text-[11px] ${COLOR.warning.text}/80 font-light mt-0.5`}>
-                    No serving size on package — values shown per 100g
+                    No serving size on package â€” values shown per 100g
                   </span>
                 )}
               </div>
@@ -2479,25 +2426,25 @@ export function ProgressScreen({
                   {[
                     {
                       label: "Calories",
-                      value: scannedPreview && scannedPreview.calories !== null ? Math.round(scannedPreview.calories) : "—",
+                      value: scannedPreview && scannedPreview.calories !== null ? Math.round(scannedPreview.calories) : "â€”",
                       unit: "kcal",
                       color: TEXT.primary
                     },
                     {
                       label: "Protein",
-                      value: scannedPreview && scannedPreview.protein !== null ? formatScore(scannedPreview.protein) : "—",
+                      value: scannedPreview && scannedPreview.protein !== null ? formatScore(scannedPreview.protein) : "â€”",
                       unit: "g",
                       color: COLOR.success.text
                     },
                     {
                       label: "Carbs",
-                      value: scannedPreview && scannedPreview.carbs !== null ? formatScore(scannedPreview.carbs) : "—",
+                      value: scannedPreview && scannedPreview.carbs !== null ? formatScore(scannedPreview.carbs) : "â€”",
                       unit: "g",
                       color: COLOR.intelligence.text
                     },
                     {
                       label: "Fat",
-                      value: scannedPreview && scannedPreview.fat !== null ? formatScore(scannedPreview.fat) : "—",
+                      value: scannedPreview && scannedPreview.fat !== null ? formatScore(scannedPreview.fat) : "â€”",
                       unit: "g",
                       color: COLOR.warning.text
                     },
@@ -2581,7 +2528,7 @@ export function ProgressScreen({
                       timestamp: Date.now()
                     });
 
-                    // Save to recent foods — synthesise an NIFood-shaped entry from
+                    // Save to recent foods â€” synthesise an NIFood-shaped entry from
                     // the per-100g OFFProduct values so it can be recalled from the
                     // NI search modal. "ml" maps to "g" since the scale is identical.
                     const recentUnit = (scannedUnit === "ml" ? "g" : scannedUnit) as "g" | "kg" | "serving" | "piece";
@@ -2681,7 +2628,7 @@ export function ProgressScreen({
         )}
       </AnimatePresence>
 
-      {/* ── TEMPLATE BUILDER — fixed inset-0 z-[60], above food modal ── */}
+      {/* â”€â”€ TEMPLATE BUILDER â€” fixed inset-0 z-[60], above food modal â”€â”€ */}
       <AnimatePresence>
         {showTemplateBuilder && (
           <TemplateBuilderOverlay
@@ -2691,7 +2638,7 @@ export function ProgressScreen({
         )}
       </AnimatePresence>
 
-      {/* ── MEAL LOGGED TOAST ── */}
+      {/* â”€â”€ MEAL LOGGED TOAST â”€â”€ */}
       <AnimatePresence>
         {templateToastVisible && (
           <motion.div
