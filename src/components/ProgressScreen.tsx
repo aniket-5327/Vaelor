@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef as useReactRef } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Check, Flame, Apple, X, ChevronDown, Moon, Scale, Trash2, Zap, ChevronRight } from "lucide-react";
+import { Plus, Check, Flame, Apple, X, ChevronDown, Moon, Scale, Trash2, Zap } from "lucide-react";
 import type { Html5Qrcode } from "html5-qrcode";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood } from "../types";
 import { calcNI } from "../utils/niHelpers";
@@ -466,10 +465,6 @@ export function ProgressScreen({
     setNiQty(entry.lastQty);
   };
   
-  // ── Navigation (for "Open Nutrition Hub →" button) ───────────────────────
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const isPreview = pathname.startsWith('/preview-');
 
   const [sleepHours, setSleepHours] = useState<number | "">(8);
   const [sleepMinutes, setSleepMinutes] = useState<number | "">(0);
@@ -1352,18 +1347,16 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.5 }}
           className="flex flex-col gap-4"
         >
-          <div className="flex justify-between items-end">
-            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
-              Daily Food Log
-            </span>
-          </div>
           <div ref={foodLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group`}>
-            <div className="absolute inset-0 bg-gradient-to-r from-indigo-400/[0.12] via-indigo-400/[0.08] to-indigo-300/[0.10] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-emerald-400/[0.12] via-emerald-400/[0.08] to-emerald-300/[0.10] pointer-events-none" />
             <button
               onClick={() => setShowFoodLog(!showFoodLog)}
               className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
             >
-              <p className={TYPE.body.secondary}>{todayLogs.length} entries recorded today</p>
+              <div className="flex flex-col gap-1">
+                <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${COLOR.success.text}`}>Recorded Meals</span>
+                <p className={TYPE.body.secondary}>{todayLogs.length} entries recorded today</p>
+              </div>
               <ChevronDown className={`w-4 h-4 ${TEXT.secondary} transition-transform duration-200 ${showFoodLog ? 'rotate-180' : ''}`} />
             </button>
             
@@ -1385,16 +1378,6 @@ export function ProgressScreen({
                        </span>
                     )}
                   </div>
-                  {todayLogs.length < 20 && (
-                    <button
-                      onClick={(e) => { e.stopPropagation(); navigate(isPreview ? '/preview-nutrition' : '/nutrition'); }}
-                      className={`w-full bg-white text-black ${FONT.body} text-xs uppercase tracking-[0.08em] font-bold flex items-center justify-center gap-2 py-3 ${RADIUS.md} transition-all hover:bg-zinc-200 border border-zinc-200`}
-                    >
-                      Open Nutrition Hub
-                      <ChevronRight className="w-3.5 h-3.5 text-black" />
-                    </button>
-                  )}
-                  
                   <div className="flex flex-col gap-2">
                     {todayLogs.length === 0 ? (
                        <div className={`p-8 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-3`}>
@@ -1407,20 +1390,13 @@ export function ProgressScreen({
                        </div>
                     ) : todayLogs.map((log) => (
                       <div key={log.id} className={`p-4 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.default} flex items-center justify-between gap-4 hover:bg-white/[0.04] transition-colors relative overflow-hidden group`}>
-                        <div className="absolute inset-0 bg-gradient-to-r from-indigo-400/[0.04] via-transparent to-transparent pointer-events-none" />
-                        <div className="flex items-center gap-3 relative z-10 min-w-0">
-                          <div className={`w-11 h-11 ${RADIUS.lg} bg-black/30 border ${BORDER.default} flex items-center justify-center shrink-0`}>
-                            <Apple className="w-4 h-4 text-indigo-300" />
-                          </div>
-                          <div className="flex min-w-0 flex-col gap-1">
-                            <span className={`text-sm ${TEXT.primary} font-medium leading-tight truncate`}>{log.name}</span>
-                            <span className={TYPE.label}>Logged Entry</span>
-                          </div>
+                        <div className="absolute inset-0 bg-gradient-to-r from-emerald-400/[0.04] via-transparent to-transparent pointer-events-none" />
+                        <div className="flex items-center min-w-0 flex-1 relative z-10">
+                          <span className={`text-sm ${TEXT.primary} font-medium leading-tight`}>{log.name}</span>
                         </div>
                         <div className="flex items-center gap-3 relative z-10 shrink-0">
-                           <div className={`flex flex-col items-end gap-1 ${RADIUS.md} border ${BORDER.default} bg-black/30 px-3 py-2`}>
-                             <span className={TYPE.label}>Calories</span>
-                             <span className={`text-sm font-light ${TEXT.primary}`}>{log.calories} <span className={`text-[11px] ${TEXT.disabled} uppercase`}>kcal</span></span>
+                           <div className={`flex flex-col items-end ${RADIUS.md} border ${BORDER.default} bg-black/30 px-2 py-1.5`}>
+                             <span className={`text-sm font-light ${TEXT.primary} whitespace-nowrap`}>{log.calories} <span className={`text-[10px] ${TEXT.disabled} uppercase`}>kcal</span></span>
                            </div>
                            <button
                              id={`delete-food-${log.id}`}
@@ -1448,18 +1424,16 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.7 }}
           className="flex flex-col gap-4"
         >
-          <div className="flex justify-between items-end">
-            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
-              Daily Sleep Log
-            </span>
-          </div>
           <div ref={sleepLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group`}>
-            <div className="absolute inset-0 bg-gradient-to-r from-indigo-400/[0.12] via-indigo-400/[0.08] to-indigo-300/[0.10] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-emerald-400/[0.12] via-emerald-400/[0.08] to-emerald-300/[0.10] pointer-events-none" />
             <button
               onClick={() => setShowSleepLogSection(!showSleepLogSection)}
               className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
             >
-              <p className={TYPE.body.secondary}>{sleepLogs.length} entries recorded total</p>
+              <div className="flex flex-col gap-1">
+                <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${COLOR.success.text}`}>Daily Sleep Log</span>
+                <p className={TYPE.body.secondary}>{sleepLogs.length} entries recorded total</p>
+              </div>
               <ChevronDown className={`w-4 h-4 ${TEXT.secondary} transition-transform duration-200 ${showSleepLogSection ? 'rotate-180' : ''}`} />
             </button>
             
@@ -1596,18 +1570,16 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.6 }}
           className="flex flex-col gap-4"
         >
-          <div className="flex justify-between items-end">
-            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
-              Weekly Weight Trend
-            </span>
-          </div>
           <div ref={weightLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group`}>
             <div className="absolute inset-0 bg-gradient-to-r from-emerald-400/[0.12] via-emerald-400/[0.08] to-emerald-300/[0.10] pointer-events-none" />
             <button
               onClick={() => setShowWeightSection(!showWeightSection)}
               className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
             >
-              <p className={TYPE.body.secondary}>{weightGraphData.entriesThisCycle} entries recorded this cycle</p>
+              <div className="flex flex-col gap-1">
+                <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${COLOR.success.text}`}>Weekly Weight Trend</span>
+                <p className={TYPE.body.secondary}>{weightGraphData.entriesThisCycle} entries recorded this cycle</p>
+              </div>
               <ChevronDown className={`w-4 h-4 ${TEXT.secondary} transition-transform duration-200 ${showWeightSection ? 'rotate-180' : ''}`} />
             </button>
             <AnimatePresence>
@@ -1716,18 +1688,16 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.7 }}
           className="flex flex-col gap-4"
         >
-          <div className="flex justify-between items-end">
-            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
-              7-Day Aggregation
-            </span>
-          </div>
           <div ref={weeklySummaryRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group`}>
-            <div className="absolute inset-0 bg-gradient-to-r from-white/[0.10] via-zinc-300/[0.05] to-zinc-500/[0.10] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-emerald-400/[0.12] via-emerald-400/[0.08] to-emerald-300/[0.10] pointer-events-none" />
             <button
               onClick={() => setShowWeeklySummary(!showWeeklySummary)}
               className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
             >
-              <p className={TYPE.body.secondary}>Performance & Adherence Averages</p>
+              <div className="flex flex-col gap-1">
+                <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${COLOR.success.text}`}>7-Day Aggregation</span>
+                <p className={TYPE.body.secondary}>Performance & Adherence Averages</p>
+              </div>
               <ChevronDown className={`w-4 h-4 ${TEXT.secondary} transition-transform duration-200 ${showWeeklySummary ? 'rotate-180' : ''}`} />
             </button>
             <AnimatePresence>
@@ -1790,8 +1760,6 @@ export function ProgressScreen({
     onDeleteWeightLog,
     onDeleteSleepLog,
     onDeleteFoodLog,
-    navigate,
-    isPreview
   ]);
 
   return (
