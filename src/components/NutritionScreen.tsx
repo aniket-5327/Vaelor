@@ -9,12 +9,11 @@
 
 import React from "react";
 import { motion } from "motion/react";
-import { Utensils, Zap, LayoutTemplate, ScanBarcode, PenLine, ChevronRight, Activity, Target } from "lucide-react";
+import { Utensils, Zap, LayoutTemplate, ScanBarcode, PenLine, ChevronRight } from "lucide-react";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
-import { FONT, TYPE } from "../styles/typography";
+import { FONT } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
-import { badge } from "../styles/badges";
 
 export type FoodFlow = "modal" | "barcode" | "templates" | "manual";
 
@@ -54,23 +53,6 @@ const ACTIONS: {
     Icon: PenLine,
     title: "Manual Logging",
     subtitle: "Enter calories and macros manually",
-  },
-];
-
-const ROADMAP: {
-  Icon: React.ElementType;
-  title: string;
-  subtitle: string;
-}[] = [
-  {
-    Icon: Activity,
-    title: "Recovery Calibration",
-    subtitle: "Coming in Phase 2",
-  },
-  {
-    Icon: Target,
-    title: "Adaptive Targets",
-    subtitle: "Smart calorie targets based on progress",
   },
 ];
 
@@ -119,24 +101,21 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
           </div>
           <div className="flex flex-col gap-1 min-w-0">
             <p className={`text-sm font-semibold ${TEXT.primary} tracking-wide leading-snug`}>
-              Nutrition Hub Coming Soon
+              Nutrition Hub
             </p>
             <p className={`text-xs ${TEXT.tertiary} leading-relaxed`}>
-              Food logging has moved here. Future nutrition tools will be added to this hub.
+              Your central location for tracking dietary intake. Log meals using advanced barcode scanning, save frequent targets as custom templates, and unlock Nutritional Intelligence. All logged data automatically feeds Progress analytics and contributes to dashboard insights and recommendations.
             </p>
           </div>
         </motion.div>
 
         {/* ── Action cards ── */}
         <div className="flex flex-col gap-2">
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.4, delay: 0.2 }}
-            className={`${TYPE.label} mb-1`}
-          >
-            Log food
-          </motion.p>
+          <div className="flex justify-between items-end mb-2">
+            <span className={`inline-flex items-center ${RADIUS.full} border border-white/10 bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
+              Log food
+            </span>
+          </div>
 
           {ACTIONS.map((action, i) => (
             <motion.button
@@ -168,46 +147,6 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
               {/* Arrow */}
               <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} shrink-0`} />
             </motion.button>
-          ))}
-        </div>
-
-        {/* ── Roadmap section ── */}
-        <div className="flex flex-col gap-2">
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.4, delay: 0.52 }}
-            className={`${TYPE.label} mb-1`}
-          >
-            Nutrition Tools
-          </motion.p>
-
-          {ROADMAP.map((item, i) => (
-            <motion.div
-              key={item.title}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease: EASE, delay: 0.56 + i * 0.07 }}
-              className={`flex items-center gap-3 w-full ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} px-4 py-3`}
-            >
-              <div className={`w-8 h-8 ${RADIUS.sm} ${SURFACE.default} border ${BORDER.hairline} flex items-center justify-center shrink-0`}>
-                <item.Icon
-                  className={TEXT.disabled}
-                  style={{ width: "15px", height: "15px" }}
-                />
-              </div>
-              <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                <span className={`text-xs font-semibold ${TEXT.secondary} leading-snug tracking-wide`}>
-                  {item.title}
-                </span>
-                <span className={`text-xs ${TEXT.disabled} leading-snug`}>
-                  {item.subtitle}
-                </span>
-              </div>
-              <span className={`shrink-0 ${badge("neutral")}`}>
-                Soon
-              </span>
-            </motion.div>
           ))}
         </div>
 
