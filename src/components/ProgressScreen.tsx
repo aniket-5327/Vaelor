@@ -2003,7 +2003,7 @@ export function ProgressScreen({
                         {niPreview && (
                           <div className={`${CARD_RADIUS} border ${COLOR.warning.border} bg-amber-500/[0.04] p-4 flex flex-col gap-3`}>
                             <div className="flex items-center justify-between">
-                              <span className={`${FONT.body} text-[11px] uppercase tracking-[0.15em] text-amber-400/70`}>Calculated Nutrition</span>
+                              <span className={`${FONT.body} text-[11px] uppercase tracking-[0.15em] ${COLOR.warning.textMuted}`}>Calculated Nutrition</span>
                               <span className={`text-[11px] ${TEXT.disabled} ${FONT.body}`}>{niQty}{niUnit} · ~{niPreview.grams}g</span>
                             </div>
                             <div className="grid grid-cols-4 gap-2">

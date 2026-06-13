@@ -73,7 +73,7 @@ export const COLOR = {
     tint: "bg-emerald-500/10", border: "border-emerald-500/20", ring: "ring-emerald-500/40", hex: PALETTE.emerald,
   },
   warning: {
-    text: "text-amber-400", solid: "bg-amber-500", solidHover: "hover:bg-amber-400",
+    text: "text-amber-400", textMuted: "text-amber-400/70", solid: "bg-amber-500", solidHover: "hover:bg-amber-400",
     tint: "bg-amber-500/10", border: "border-amber-500/20", ring: "ring-amber-500/40", hex: PALETTE.amber,
   },
   danger: {

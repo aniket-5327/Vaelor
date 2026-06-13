@@ -1,12 +1,33 @@
 /**
- * Vaelor Typography System
+ * Vaelor Typography System (DS v2 Canonical)
  *
- * ┌─────────────────────────────────────────────────────────────────────────┐
- * │ DS v2 (CANONICAL) — use the `FONT` + `TYPE` tokens below for all new work │
- * │ and during screen migration. Four roles: Heading · Subheading · Body ·    │
- * │ Label. Outfit = primary headings only, Inter = all UI/body, JetBrains     │
- * │ Mono = DebugConsole only.                                                 │
- * └─────────────────────────────────────────────────────────────────────────┘
+ * Use the FONT + TYPE tokens below for all typography.
+ * Minimum readable font size for user-facing UI is 12px (text-xs).
+ *
+ * Font family roles:
+ * - Outfit (font-heading)   → Primary headings and hero metrics only.
+ * - Inter (font-sans)       → All standard UI, labels, and body text.
+ * - JetBrains Mono (font-mono) → DebugConsole and developer utilities only.
+ *
+ * ─────────────────────────────────────────────────────────────────────────────
+ * SANCTIONED DESIGN SYSTEM EXCEPTIONS
+ * ─────────────────────────────────────────────────────────────────────────────
+ * The following occurrences are officially sanctioned exceptions to DS v2 rules:
+ *
+ * 1. DebugConsole (src/components/DebugConsole.tsx)
+ *    - Uses `font-mono` and sub-12px font sizes (`text-[8px]`, `text-[9px]`, `text-[10px]`).
+ *    - Rationale: Developer-only diagnostic overlay. Not visible to end users in production.
+ *
+ * 2. ProgressScreen Chart Labels (src/components/ProgressScreen.tsx)
+ *    - Uses sub-12px font sizes (`text-[8px]` and `text-[9px]`).
+ *    - Rationale: High-density data visualization labels, tooltips, and axis rail labels
+ *      where a minimum size of 12px would cause label truncation or overlap.
+ *
+ * 3. LuxuryDeviceShell Bezel (src/components/LuxuryDeviceShell.tsx)
+ *    - Uses non-system radius `rounded-[50px]`.
+ *    - Rationale: Simulates realistic hardware bezel curve. No design system token
+ *      exists or is appropriate for this specific device mockup component.
+ * ─────────────────────────────────────────────────────────────────────────────
  */
 
 // ============================================================================
