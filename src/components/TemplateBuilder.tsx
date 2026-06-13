@@ -15,6 +15,9 @@ import { MealTemplate, TemplateItem, createTemplateId, SCHEMA_VERSION } from "..
 import { NISearchBox } from "./NISearchBox";
 import { calcNI } from "../utils/niHelpers";
 import { formatScore } from "../utils/formatters";
+import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../styles/colors";
+import { RADIUS, CARD_RADIUS } from "../styles/radii";
+import { FONT } from "../styles/typography";
 
 interface TemplateBuilderOverlayProps {
   onSave: (template: MealTemplate) => void;
@@ -121,20 +124,20 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
         exit={{ opacity: 0, scale: 0.96, y: 12 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         style={{ willChange: "transform, opacity", maxHeight: "min(90vh, 640px)" }}
-        className="relative w-full max-w-md bg-[#050505] border border-white/10 rounded-2xl flex flex-col overflow-hidden shadow-2xl"
+        className={`relative w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden shadow-2xl`}
       >
       {/* ── Header ── */}
-      <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-white/5 shrink-0">
-        <span className="text-sm font-light text-white tracking-wide">New Template</span>
+      <div className={`flex items-center justify-between px-6 pt-5 pb-4 border-b ${BORDER.hairline} shrink-0`}>
+        <span className={`text-sm font-light ${TEXT.primary} tracking-wide`}>New Template</span>
         <div className="flex items-center gap-4">
           <button
             onClick={handleSave}
             disabled={!canSave}
-            className="text-xs font-sans uppercase tracking-widest text-amber-400 disabled:text-zinc-600 transition-colors font-semibold"
+            className={`text-xs font-sans uppercase tracking-widest ${COLOR.warning.text} disabled:${TEXT.disabled} transition-colors font-semibold`}
           >
             Save
           </button>
-          <button onClick={onCancel} className="text-zinc-500 hover:text-white transition-colors">
+          <button onClick={onCancel} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors`}>
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -147,7 +150,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
       >
         {/* Template name input */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-500">
+          <label className={`text-xs uppercase font-sans tracking-[0.15em] ${TEXT.disabled}`}>
             Template Name
           </label>
           <input
@@ -156,7 +159,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
             maxLength={40}
             placeholder="e.g. Morning Protein Meal"
             onChange={(e) => setBuilderName(e.target.value)}
-            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans placeholder:text-zinc-600"
+            className={`w-full ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} px-4 py-3 ${TEXT.primary} text-sm outline-none focus:border-amber-500/30 transition-all ${FONT.body} placeholder:${TEXT.disabled}`}
             autoFocus
           />
         </div>
@@ -164,7 +167,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
         {/* Items list */}
         {builderItems.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-500">
+            <label className={`text-xs uppercase font-sans tracking-[0.15em] ${TEXT.disabled}`}>
               Foods · {builderItems.length}/{ITEMS_MAX}
             </label>
             <div className="flex flex-col gap-1.5">
@@ -173,17 +176,17 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                 return (
                   <div
                     key={i}
-                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08]"
+                    className={`flex items-center gap-3 px-3.5 py-2.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}
                   >
                     <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                      <span className="text-xs text-white font-light truncate">{item.food.name}</span>
-                      <span className="text-[10px] text-zinc-500 font-mono">
+                      <span className={`text-xs ${TEXT.primary} font-light truncate`}>{item.food.name}</span>
+                      <span className={`text-xs ${TEXT.tertiary} font-sans`}>
                         {item.qty}{item.unit} · {ni.calories} kcal · {ni.protein}g P
                       </span>
                     </div>
                     <button
                       onClick={() => handleRemoveItem(i)}
-                      className="text-zinc-600 hover:text-red-400 transition-colors shrink-0"
+                      className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors shrink-0`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -196,9 +199,9 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
 
         {/* Add Food sub-flow */}
         {addingFood ? (
-          <div className="flex flex-col gap-3 p-4 rounded-2xl border border-amber-500/20 bg-amber-500/[0.03]">
+          <div className={`flex flex-col gap-3 p-4 ${CARD_RADIUS} border ${COLOR.warning.border} ${COLOR.warning.tint}`}>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase font-mono tracking-[0.15em] text-amber-400/70">
+              <span className={`text-xs uppercase font-sans tracking-[0.15em] ${COLOR.warning.text} opacity-70`}>
                 Add Food
               </span>
               <button
@@ -206,7 +209,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                   setAddingFood(false);
                   setBuilderSelected(null);
                 }}
-                className="text-zinc-600 hover:text-white transition-colors"
+                className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors`}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -224,7 +227,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                 {/* Qty + Unit */}
                 <div className="flex gap-3 items-end">
                   <div className="flex flex-col gap-1 flex-1">
-                    <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">
+                    <label className={`text-xs uppercase font-sans tracking-widest ${TEXT.disabled}`}>
                       Quantity
                     </label>
                     <input
@@ -239,11 +242,11 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                         if (isNaN(val) || val <= 0) setBuilderQty(builderUnit === "g" ? 100 : 1);
                         else setBuilderQty(val);
                       }}
-                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans"
+                      className={`w-full ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} px-4 py-2.5 ${TEXT.primary} text-sm outline-none focus:border-amber-500/30 transition-all ${FONT.body}`}
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">
+                    <label className={`text-xs uppercase font-sans tracking-widest ${TEXT.disabled}`}>
                       Unit
                     </label>
                     <div className="flex gap-1">
@@ -258,10 +261,10 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                           <button
                             key={u}
                             onClick={() => setBuilderUnit(u)}
-                            className={`px-2.5 py-2 rounded-lg text-[10px] font-mono uppercase tracking-wide border transition-all ${
+                            className={`px-2.5 py-2 ${RADIUS.sm} text-xs font-sans uppercase tracking-wide border transition-all ${
                               builderUnit === u
-                                ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
-                                : "bg-white/5 border-white/10 text-zinc-500 hover:border-white/20 hover:text-zinc-300"
+                                ? `${COLOR.warning.tint} border-amber-500/30 ${COLOR.warning.text}`
+                                : `${SURFACE.default} border ${BORDER.hairline} ${TEXT.disabled} hover:border-white/20 hover:${TEXT.secondary}`
                             }`}
                           >
                             {u}
@@ -275,14 +278,14 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                 {builderPreview && (
                   <div className="grid grid-cols-4 gap-2">
                     {[
-                      { label: "Cal", value: String(builderPreview.calories), color: "text-white" },
-                      { label: "P", value: `${formatScore(builderPreview.protein)}g`, color: "text-emerald-400" },
-                      { label: "C", value: `${formatScore(builderPreview.carbs)}g`, color: "text-sky-400" },
-                      { label: "F", value: `${formatScore(builderPreview.fat)}g`, color: "text-indigo-400" },
+                      { label: "Cal", value: String(builderPreview.calories), color: TEXT.primary },
+                      { label: "P", value: `${formatScore(builderPreview.protein)}g`, color: COLOR.success.text },
+                      { label: "C", value: `${formatScore(builderPreview.carbs)}g`, color: COLOR.intelligence.text },
+                      { label: "F", value: `${formatScore(builderPreview.fat)}g`, color: COLOR.intelligence.text },
                     ].map((m) => (
-                      <div key={m.label} className="flex flex-col items-center gap-0.5 bg-black/30 rounded-xl py-2 px-1">
+                      <div key={m.label} className={`flex flex-col items-center gap-0.5 bg-black/30 ${RADIUS.md} py-2 px-1`}>
                         <span className={`text-sm font-light leading-none ${m.color}`}>{m.value}</span>
-                        <span className="text-[9px] text-zinc-600 font-mono uppercase">{m.label}</span>
+                        <span className={`text-xs ${TEXT.disabled} font-sans uppercase`}>{m.label}</span>
                       </div>
                     ))}
                   </div>
@@ -292,7 +295,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                 <button
                   onClick={handleAddItem}
                   disabled={!builderPreview}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-600/90 to-orange-600/90 hover:from-amber-500/90 hover:to-orange-500/90 text-white text-xs font-sans uppercase tracking-widest font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed border border-amber-500/30"
+                  className={`w-full py-3 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-700/90 hover:from-amber-500/90 hover:to-amber-600/90 ${TEXT.primary} text-xs font-sans uppercase tracking-widest font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed border ${COLOR.warning.border}`}
                 >
                   Add to Template
                 </button>
@@ -302,7 +305,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
         ) : builderItems.length < ITEMS_MAX ? (
           <button
             onClick={() => setAddingFood(true)}
-            className="flex items-center justify-center gap-2 w-full py-3 rounded-xl border border-dashed border-white/[0.12] text-zinc-500 hover:text-white hover:border-white/20 transition-all text-xs font-sans uppercase tracking-widest"
+            className={`flex items-center justify-center gap-2 w-full py-3 ${RADIUS.md} border border-dashed ${BORDER.default} ${TEXT.disabled} hover:${TEXT.primary} hover:border-white/20 transition-all text-xs font-sans uppercase tracking-widest`}
           >
             <Plus className="w-3.5 h-3.5" />
             Add Food
@@ -312,19 +315,19 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
         {/* Totals row (when items exist) */}
         {builderItems.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] uppercase font-mono tracking-[0.15em] text-zinc-500">
+            <label className={`text-xs uppercase font-sans tracking-[0.15em] ${TEXT.disabled}`}>
               Total Nutrition
             </label>
             <div className="grid grid-cols-4 gap-2">
               {[
-                { label: "Cal", value: Math.round(totals.cal), color: "text-white" },
-                { label: "Protein", value: `${Math.round(totals.pro)}g`, color: "text-emerald-400" },
-                { label: "Carbs", value: `${Math.round(totals.carb)}g`, color: "text-sky-400" },
-                { label: "Fat", value: `${Math.round(totals.fat)}g`, color: "text-indigo-400" },
+                { label: "Cal", value: Math.round(totals.cal), color: TEXT.primary },
+                { label: "Protein", value: `${Math.round(totals.pro)}g`, color: COLOR.success.text },
+                { label: "Carbs", value: `${Math.round(totals.carb)}g`, color: COLOR.intelligence.text },
+                { label: "Fat", value: `${Math.round(totals.fat)}g`, color: COLOR.intelligence.text },
               ].map((m) => (
-                <div key={m.label} className="flex flex-col items-center gap-0.5 bg-white/[0.03] border border-white/[0.06] rounded-xl py-2.5 px-1">
+                <div key={m.label} className={`flex flex-col items-center gap-0.5 ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} py-2.5 px-1`}>
                   <span className={`text-base font-light leading-none ${m.color}`}>{m.value}</span>
-                  <span className="text-[9px] text-zinc-600 font-mono uppercase">{m.label}</span>
+                  <span className={`text-xs ${TEXT.disabled} font-sans uppercase`}>{m.label}</span>
                 </div>
               ))}
             </div>
@@ -335,7 +338,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
         <button
           onClick={handleSave}
           disabled={!canSave}
-          className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-600/90 to-orange-600/90 hover:from-amber-500/90 hover:to-orange-500/90 text-white text-xs font-sans uppercase tracking-widest font-semibold transition-all disabled:opacity-30 disabled:cursor-not-allowed border border-amber-500/30 shadow-[0_0_20px_rgba(245,158,11,0.15)]"
+          className={`w-full py-3.5 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-700/90 hover:from-amber-500/90 hover:to-amber-600/90 ${TEXT.primary} text-xs font-sans uppercase tracking-widest font-semibold transition-all disabled:opacity-30 disabled:cursor-not-allowed border ${COLOR.warning.border} shadow-[0_0_20px_rgba(245,158,11,0.15)]`}
         >
           Save Template
         </button>
