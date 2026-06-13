@@ -7,12 +7,6 @@
  * │ Label. Outfit = primary headings only, Inter = all UI/body, JetBrains     │
  * │ Mono = DebugConsole only.                                                 │
  * └─────────────────────────────────────────────────────────────────────────┘
- *
- * The original `TYPOGRAPHY` / `UI_ELEMENTS` / `getResponsiveLabel` exports are
- * RETAINED unchanged for backward compatibility (still imported by Recovery,
- * Dashboard, Profile screens). They are DEPRECATED — do not use in new code;
- * the migration replaces them with the `TYPE` tokens. Keeping them means this
- * file changes no current rendered output.
  */
 
 // ============================================================================
@@ -54,62 +48,3 @@ export const TYPE = {
 
 export type HeadingToken = keyof typeof TYPE.heading;
 export type BodyToken = keyof typeof TYPE.body;
-
-// ============================================================================
-// DEPRECATED — retained verbatim for backward compatibility (do not use in new code)
-// ============================================================================
-export const TYPOGRAPHY = {
-  // LEVEL 1 — HEADINGS
-  heading: {
-    base: "font-sans font-semibold text-white tracking-tight",
-    screenTitle: "font-sans font-semibold text-white tracking-tight text-lg",
-    cardTitle: "font-sans font-semibold text-white tracking-tight",
-    sectionTitle: "font-sans font-semibold text-white tracking-tight",
-    userName: "font-sans font-semibold text-white tracking-tight",
-  },
-
-  // LEVEL 2 — SECTION LABELS
-  label: {
-    base: "text-[10px] uppercase font-medium tracking-[0.15em] text-zinc-400",
-    emphasized: "text-[10px] uppercase font-semibold tracking-[0.15em] text-zinc-300",
-    success: "text-[10px] uppercase font-medium tracking-[0.15em] text-emerald-400",
-    warning: "text-[10px] uppercase font-medium tracking-[0.15em] text-yellow-500",
-    error: "text-[10px] uppercase font-medium tracking-[0.15em] text-red-400",
-  },
-
-  // LEVEL 3 — CONTENT
-  content: {
-    base: "text-sm font-normal text-zinc-200",
-    large: "text-base font-normal text-zinc-200",
-    small: "text-xs font-normal text-zinc-300",
-    muted: "text-xs font-normal text-zinc-400",
-    emphasis: "text-sm font-normal text-white",
-  },
-
-  // SPECIAL CASES — Only for actual code/IDs/technical info
-  code: {
-    base: "font-mono text-[10px] text-zinc-400",
-  },
-};
-
-// ============================================================================
-// QUICK REFERENCE FOR COMMON UI ELEMENTS (DEPRECATED)
-// ============================================================================
-export const UI_ELEMENTS = {
-  drawerHeader: "font-sans font-semibold text-white tracking-tight",
-  drawerSubheader: "text-[10px] uppercase font-medium tracking-[0.15em] text-zinc-400",
-  formLabel: "text-[10px] uppercase font-medium tracking-[0.15em] text-zinc-400",
-  input: "bg-zinc-900 border border-white/5 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-white/20 transition-colors font-normal",
-  buttonText: "text-xs uppercase tracking-[0.15em] font-semibold",
-  buttonTextSmall: "text-[10px] uppercase tracking-[0.15em] font-semibold",
-  cardTitle: "font-sans font-semibold text-white tracking-tight",
-  statusLabel: "text-[10px] uppercase font-medium tracking-[0.15em]",
-  errorMessage: "text-xs font-normal text-red-400",
-};
-
-// ============================================================================
-// HELPER FUNCTION FOR RESPONSIVE TYPOGRAPHY (DEPRECATED)
-// ============================================================================
-export function getResponsiveLabel() {
-  return "text-[9px] sm:text-[10px] uppercase font-medium tracking-[0.15em] text-zinc-400";
-}
