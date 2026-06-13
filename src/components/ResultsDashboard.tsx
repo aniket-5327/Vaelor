@@ -2,12 +2,12 @@ import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, animate, AnimatePresence, useMotionValue, useTransform } from "motion/react";
 import {
-  Dumbbell, Activity, Flame, Scale, Sparkles,
+  Dumbbell, Activity, Flame, Scale,
   Sliders, ChevronDown, CheckCircle, Clock, X, ArrowRight
 } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
-import { formatMacro, formatWeight, formatPercentage } from "../utils/formatters";
+import { formatWeight, formatPercentage } from "../utils/formatters";
 import { TYPE, FONT } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
@@ -59,7 +59,6 @@ export default function ResultsDashboard({
 
   const [showSandbox, setShowSandbox] = useState(false);
   const sandboxRef = useRef<HTMLDivElement>(null);
-  const [activeTab, setActiveTab] = useState<'macros' | 'readiness'>('macros');
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -286,15 +285,7 @@ export default function ResultsDashboard({
     );
   }, [foodLogs, sleepLogs, weightLogs, metrics, initialAnswers.weight]);
 
-  // Signal colorKey → DS v2 semantic tone (alert-card treatment: tint + border + dot).
-  const SIGNAL_TONE: Record<'zinc' | 'amber' | 'red' | 'indigo' | 'emerald', { tint: string; border: string; dot: string }> = {
-    red:     { tint: COLOR.danger.tint,       border: COLOR.danger.border,       dot: COLOR.danger.solid },
-    amber:   { tint: COLOR.warning.tint,      border: COLOR.warning.border,      dot: COLOR.warning.solid },
-    indigo:  { tint: COLOR.intelligence.tint, border: COLOR.intelligence.border, dot: COLOR.intelligence.solid },
-    emerald: { tint: COLOR.success.tint,      border: COLOR.success.border,      dot: COLOR.success.solid },
-    zinc:    { tint: SURFACE.subtle,          border: BORDER.default,            dot: "bg-zinc-500" },
-  };
-  const signalTone = SIGNAL_TONE[dashboardSignal.colorKey];
+
 
   const intelligenceCards = [
     {
@@ -325,7 +316,7 @@ export default function ResultsDashboard({
       title: "Training Strategy",
       summary: "Strategic recommendations and protocol.",
       icon: <CheckCircle className="w-4 h-4" />,
-      content: briefing.scienceBasedRecommendations?.map(rec => `• ${rec}`).join("\n\n") || "Creating your exact training and nutrition plan...",
+      content: briefing.scienceBasedRecommendations?.map((rec: string) => `• ${rec}`).join("\n\n") || "Creating your exact training and nutrition plan...",
     }
   ];
 
@@ -361,20 +352,7 @@ export default function ResultsDashboard({
           </p>
         </motion.div>
 
-        {/* LIVE SIGNAL CARD */}
-        <motion.div
-          key={dashboardSignal.signal}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-          className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border flex items-start gap-3 relative overflow-hidden ${signalTone.tint} ${signalTone.border}`}
-        >
-          <div className={`w-2 h-2 ${RADIUS.full} shrink-0 mt-1 ${dashboardSignal.urgent ? 'animate-pulse' : ''} ${signalTone.dot}`} />
-          <div className="flex flex-col gap-1 min-w-0">
-            <span className={`${FONT.body} text-xs font-medium ${TEXT.primary} leading-snug`}>{dashboardSignal.headline}</span>
-            <span className={`${TYPE.body.secondary} leading-relaxed`}>{dashboardSignal.body}</span>
-          </div>
-        </motion.div>
+
 
         {/* HERO BLOCK: CORE PHY-STRATEGY */}
         <div className={`${CARD_RADIUS} bg-gradient-to-br from-zinc-900 via-zinc-950 to-black border ${BORDER.default} overflow-hidden relative edge-illumination`}>
@@ -382,7 +360,7 @@ export default function ResultsDashboard({
 
             <div className="flex justify-between items-start">
               <span className={`${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary}`}>Vaelor Recommended Protocol</span>
-              <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] px-2 py-0.5 ${RADIUS.full} ${colors.bg} ${colors.glow} border ${colors.border}`}>
+              <span className={`${FONT.body} text-[9px] uppercase tracking-[0.08em] px-1.5 py-[1px] ${RADIUS.full} ${colors.bg} ${colors.glow} border ${colors.border}`}>
                 {colors.label}
               </span>
             </div>
@@ -451,9 +429,6 @@ export default function ResultsDashboard({
                 <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}><AnimatedCounter value={metrics.ffmi} isDecimal /></span>
                 <span className={`${TYPE.body.secondary}`}>Adj: <AnimatedCounter value={metrics.adjustedFfmi} isDecimal /></span>
               </div>
-              <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${COLOR.success.text} block truncate`}>
-                {metrics.ffmiCategory}
-              </span>
             </div>
           </motion.div>
 
@@ -471,9 +446,6 @@ export default function ResultsDashboard({
             <div className="space-y-1 mt-2">
               <span className={`block ${TYPE.label}`}>BMI Reading</span>
               <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}><AnimatedCounter value={metrics.bmi} isDecimal /></span>
-              <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${COLOR.intelligence.text} block truncate`}>
-                {metrics.bmiCategory}
-              </span>
             </div>
           </motion.div>
 
@@ -504,138 +476,78 @@ export default function ResultsDashboard({
 
         </div>
 
-        {/* TAB CONTROLS: MACROS VS READINESS DETAILS */}
-        <div className="space-y-3">
-          <div className={`flex border-b ${BORDER.default}`}>
-            <button
-              onClick={() => setActiveTab('macros')}
-              className={`pb-3 ${FONT.body} text-xs uppercase tracking-[0.08em] mr-6 transition-colors relative ${
-                activeTab === 'macros' ? `${TEXT.primary} font-medium` : TEXT.disabled
-              }`}
-            >
+        {/* NUTRITION PLAN */}
+        <div className="space-y-4">
+          <div className="flex justify-between items-end">
+            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
               Nutrition Plan
-              {activeTab === 'macros' && (
-                <div className={`absolute bottom-0 left-0 right-0 h-[2px] bg-white ${RADIUS.full}`} />
-              )}
-            </button>
-            <button
-              onClick={() => setActiveTab('readiness')}
-              className={`pb-3 ${FONT.body} text-xs uppercase tracking-[0.08em] transition-colors relative ${
-                activeTab === 'readiness' ? `${TEXT.primary} font-medium` : TEXT.disabled
-              }`}
-            >
-              Recovery Focus
-              {activeTab === 'readiness' && (
-                <div className={`absolute bottom-0 left-0 right-0 h-[2px] bg-white ${RADIUS.full}`} />
-              )}
-            </button>
+            </span>
           </div>
 
-          {activeTab === 'macros' ? (
-            <motion.div
-              initial={{ opacity: 0, y: 5 }}
-              animate={{ opacity: 1, y: 0 }}
-              className={`${LAYOUT.cardPadding} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} space-y-4 edge-illumination relative group`}
-            >
-              <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-indigo-500/[0.02] to-indigo-500/[0.04] opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none`} />
-              <div className="flex justify-between items-center relative z-10">
-                <span className={TYPE.subheading}>Daily Macronutrients</span>
-                <span className={TYPE.body.secondary}>Target Protein: {metrics.proteinRecommendation}g</span>
-              </div>
+          <motion.div
+            initial={{ opacity: 0, y: 5 }}
+            animate={{ opacity: 1, y: 0 }}
+            className={`${LAYOUT.cardPadding} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} space-y-4 edge-illumination relative group`}
+          >
+            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-indigo-500/[0.02] to-indigo-500/[0.04] opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none`} />
+            <div className="flex justify-between items-center relative z-10">
+              <span className={TYPE.subheading}>Daily Macronutrients</span>
+              <span className={TYPE.body.secondary}>Target Protein: {metrics.proteinRecommendation}g</span>
+            </div>
 
-              {/* Stacked Macronutrient Percentage Indicator Bar */}
-              <div className={`h-3 w-full bg-white/5 ${RADIUS.full} overflow-hidden flex`}>
-                <div
-                  className="bg-zinc-200 h-full transition-all duration-300"
-                  style={{ width: `${metrics.macros.protein.percentage}%` }}
-                  title={`Protein: ${metrics.macros.protein.percentage}%`}
-                />
-                <div
-                  className="bg-indigo-500/50 h-full transition-all duration-300"
-                  style={{ width: `${metrics.macros.carbs.percentage}%` }}
-                  title={`Carbohydrates: ${metrics.macros.carbs.percentage}%`}
-                />
-                <div
-                  className="bg-indigo-500/25 h-full transition-all duration-300"
-                  style={{ width: `${metrics.macros.fats.percentage}%` }}
-                  title={`Fats: ${metrics.macros.fats.percentage}%`}
-                />
-              </div>
+            {/* Stacked Macronutrient Percentage Indicator Bar */}
+            <div className={`h-3 w-full bg-white/5 ${RADIUS.full} overflow-hidden flex`}>
+              <div
+                className="bg-zinc-200 h-full transition-all duration-300"
+                style={{ width: `${metrics.macros.protein.percentage}%` }}
+                title={`Protein: ${metrics.macros.protein.percentage}%`}
+              />
+              <div
+                className="bg-indigo-500/50 h-full transition-all duration-300"
+                style={{ width: `${metrics.macros.carbs.percentage}%` }}
+                title={`Carbohydrates: ${metrics.macros.carbs.percentage}%`}
+              />
+              <div
+                className="bg-indigo-500/25 h-full transition-all duration-300"
+                style={{ width: `${metrics.macros.fats.percentage}%` }}
+                title={`Fats: ${metrics.macros.fats.percentage}%`}
+              />
+            </div>
 
-              {/* Detailed Breakdown Legend */}
-              <div className="grid grid-cols-3 gap-2 mt-2">
+            {/* Detailed Breakdown Legend */}
+            <div className="grid grid-cols-3 gap-2 mt-2">
 
-                {/* Protein */}
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <div className={`w-2 h-2 ${RADIUS.full} bg-zinc-200`} />
-                    <span className={TYPE.label}>Protein</span>
-                  </div>
-                  <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.protein.grams} />g</div>
-                  <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.protein.percentage} />% • <AnimatedCounter value={metrics.macros.protein.calories} /> kcal</div>
+              {/* Protein */}
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <div className={`w-2 h-2 ${RADIUS.full} bg-zinc-200`} />
+                  <span className={TYPE.label}>Protein</span>
                 </div>
-
-                {/* Carbs */}
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <div className={`w-2 h-2 ${RADIUS.full} bg-indigo-500/50`} />
-                    <span className={TYPE.label}>Carbs</span>
-                  </div>
-                  <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.carbs.grams} />g</div>
-                  <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.carbs.percentage} />% • <AnimatedCounter value={metrics.macros.carbs.calories} /> kcal</div>
-                </div>
-
-                {/* Fats */}
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <div className={`w-2 h-2 ${RADIUS.full} bg-indigo-500/25`} />
-                    <span className={TYPE.label}>Fats</span>
-                  </div>
-                  <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.fats.grams} />g</div>
-                  <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.fats.percentage} />% • <AnimatedCounter value={metrics.macros.fats.calories} /> kcal</div>
-                </div>
+                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.protein.grams} />g</div>
+                <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.protein.percentage} />% • <AnimatedCounter value={metrics.macros.protein.calories} /> kcal</div>
               </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              initial={{ opacity: 0, y: 5 }}
-              animate={{ opacity: 1, y: 0 }}
-              className={`${LAYOUT.cardPadding} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.default} space-y-4 edge-illumination relative group`}
-            >
-              <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-indigo-500/[0.03] to-white/[0.02] opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none`} />
-              <div className={`flex items-center gap-2 justify-between relative z-10 border-b ${BORDER.hairline} pb-2`}>
-                <span className={TYPE.subheading}>Recovery Focus</span>
-                <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] bg-white/10 ${TEXT.secondary} px-2 py-0.5 ${RADIUS.sm} border ${BORDER.default} font-medium`}>
-                  {initialAnswers.trainingExperience} CALIBER
-                </span>
+
+              {/* Carbs */}
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <div className={`w-2 h-2 ${RADIUS.full} bg-indigo-500/50`} />
+                  <span className={TYPE.label}>Carbs</span>
+                </div>
+                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.carbs.grams} />g</div>
+                <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.carbs.percentage} />% • <AnimatedCounter value={metrics.macros.carbs.calories} /> kcal</div>
               </div>
-              <p className={`${FONT.body} text-xs font-medium ${TEXT.secondary} relative z-10`}>
-                Analyzing your body's recovery signals and exercise load to optimize your progression:
-              </p>
-              <ul className={`space-y-3 pt-1 ${FONT.body} text-xs ${TEXT.secondary} relative z-10`}>
-                <li className={`flex justify-between items-center ${SURFACE.subtle} p-3 ${RADIUS.sm} border ${BORDER.hairline}`}>
-                  <span className={`${TEXT.tertiary} font-medium`}>Recovery Signal:</span>
-                  <span className={`font-semibold ${
-                    dashboardSignal.signal === 'momentum'    ? COLOR.success.text :
-                    dashboardSignal.signal === 'nodata'      ? TEXT.disabled      :
-                    dashboardSignal.urgent                   ? COLOR.danger.text  : TEXT.primary
-                  }`}>
-                    {dashboardSignal.signal === 'momentum'    ? 'All Clear'                    :
-                     dashboardSignal.signal === 'nodata'      ? 'No Data Yet'                  :
-                     dashboardSignal.urgent                   ? 'Action Needed'                : 'Monitoring'}
-                  </span>
-                </li>
-                <li className={`flex justify-between items-center ${SURFACE.subtle} p-3 ${RADIUS.sm} border ${BORDER.hairline}`}>
-                  <span className={`${TEXT.tertiary} font-medium`}>Recommended Protein Intake:</span>
-                  <span className={`font-semibold ${TEXT.primary}`}>{formatMacro(metrics.macros.protein.grams)} / day</span>
-                </li>
-                <li className={`flex justify-between items-center ${SURFACE.subtle} p-3 ${RADIUS.sm} border ${BORDER.hairline}`}>
-                  <span className={`${TEXT.tertiary} font-medium`}>Recommended Training Days:</span>
-                  <span className={`font-semibold ${TEXT.primary}`}>{(initialAnswers.trainingExperience === "2–4 Years" || initialAnswers.trainingExperience === "4+ Years") ? "4-5 Days" : "3 Days"}</span>
-                </li>
-              </ul>
-            </motion.div>
-          )}
+
+              {/* Fats */}
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <div className={`w-2 h-2 ${RADIUS.full} bg-indigo-500/25`} />
+                  <span className={TYPE.label}>Fats</span>
+                </div>
+                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.fats.grams} />g</div>
+                <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.fats.percentage} />% • <AnimatedCounter value={metrics.macros.fats.calories} /> kcal</div>
+              </div>
+            </div>
+          </motion.div>
         </div>
 
         {/* SANDBOX SECTION: THE INTERACTIVE TUNING PANEL */}
@@ -778,12 +690,10 @@ export default function ResultsDashboard({
 
         {/* PHYSIQUE INTELLIGENCE BRIEFING (CARDS) */}
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className={`flex items-center gap-2 ${TYPE.label}`}>
-              <Sparkles className={`w-4 h-4 ${TEXT.tertiary}`} />
-              <span>Physique Intelligence Briefing</span>
-            </div>
-            <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.disabled} font-medium bg-white/5 px-2 py-0.5 ${RADIUS.sm} border ${BORDER.default}`}>Calibrated</span>
+          <div className="flex justify-between items-end">
+            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
+              Physique Intelligence Briefing
+            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 relative z-20">
@@ -857,7 +767,7 @@ export default function ResultsDashboard({
                 <div className="p-5 flex-1 overflow-y-auto no-scrollbar relative z-20">
                   <div className={`${TYPE.body.base} space-y-4`}>
                      <div className="opacity-100 relative z-20">
-                        {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.content.split('\n').map((paragraph, idx) => (
+                        {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.content.split('\n').map((paragraph: string, idx: number) => (
                             <p key={idx} className={`${TYPE.body.base} mb-4`}>
                               {paragraph}
                             </p>
@@ -910,7 +820,7 @@ export default function ResultsDashboard({
                 <div className="p-5 flex-1 overflow-y-auto no-scrollbar relative z-20">
                   <div className={`${TYPE.body.base} space-y-4`}>
                      <div className="opacity-100 relative z-20">
-                        {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.content.split('\n').map((paragraph, idx) => (
+                        {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.content.split('\n').map((paragraph: string, idx: number) => (
                             <p key={idx} className={`${TYPE.body.base} mb-4`}>
                               {paragraph}
                             </p>
