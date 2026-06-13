@@ -37,6 +37,25 @@ Never skip validation before committing.
 - No Express
 - No server-side API routes
 
+## Design System v2 (Styling)
+
+DS v2 migration is complete. All new UI work must utilize the canonical Design System tokens and helpers.
+
+**Allowed tokens & exports**:
+- `COLOR` (from `src/styles/colors`)
+- `TEXT` (from `src/styles/colors`)
+- `BORDER` (from `src/styles/colors`)
+- `BACKGROUND` (from `src/styles/colors`)
+- `SURFACE` (from `src/styles/colors`)
+- `FONT` (from `src/styles/typography`)
+- `TYPE` (from `src/styles/typography`)
+- `RADIUS` (from `src/styles/radii`)
+- `CARD_RADIUS` (from `src/styles/radii`)
+
+**Banned/Deprecated items**:
+- Do not introduce `TYPOGRAPHY` or `UI_ELEMENTS` (fully deprecated).
+- Do not introduce alternate styling systems or raw, hardcoded Tailwind values (e.g. `bg-emerald-500` or `p-[10px]`) in user-facing components.
+
 ## Investigation Rules
 
 - Search the repository first.
