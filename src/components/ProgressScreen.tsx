@@ -20,6 +20,12 @@ import {
   saveBarcodeCacheEntry,
   isBarcodeCacheStale
 } from "../utils/firebase";
+// DS v2 tokens — Phases 6a/6b (dashboard body, log previews, food modal).
+import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
+import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../styles/radii";
+import { FONT, TYPE } from "../styles/typography";
+import { LAYOUT } from "../styles/spacing";
+import { badge } from "../styles/badges";
 
 interface OFFProduct {
   name: string;
@@ -781,7 +787,7 @@ export function ProgressScreen({
 
   const metrics = biomechanics;
 
-  if (!metrics) return <div className="flex flex-col h-full bg-[#050505]" />;
+  if (!metrics) return <div className={`flex flex-col h-full ${BACKGROUND.canvas}`} />;
 
   const targetCals = metrics.targetCalories;
   const targetPro = metrics.macros.protein.grams;
@@ -804,9 +810,9 @@ export function ProgressScreen({
   const fatPercent = Math.min(100, Math.round((consumedFats / targetFats) * 100));
 
   const isOverCals = remainingCals < 0;
-  const proteinBarColor = consumedPro > targetPro + 10 ? 'bg-red-500' : consumedPro > targetPro ? 'bg-orange-400' : 'bg-white';
-  const carbBarColor = consumedCarbs > targetCarbs + 10 ? 'bg-red-500' : consumedCarbs > targetCarbs ? 'bg-orange-400' : 'bg-sky-400';
-  const fatBarColor = consumedFats > targetFats + 10 ? 'bg-red-500' : consumedFats > targetFats ? 'bg-orange-400' : 'bg-indigo-400';
+  const proteinBarColor = consumedPro > targetPro + 10 ? COLOR.danger.solid : consumedPro > targetPro ? COLOR.warning.solid : 'bg-white';
+  const carbBarColor = consumedCarbs > targetCarbs + 10 ? COLOR.danger.solid : consumedCarbs > targetCarbs ? COLOR.warning.solid : COLOR.intelligence.solid;
+  const fatBarColor = consumedFats > targetFats + 10 ? COLOR.danger.solid : consumedFats > targetFats ? COLOR.warning.solid : COLOR.intelligence.solid;
 
   const formatSleepTime = (mins: number) => {
     if (typeof mins !== 'number' || isNaN(mins)) return "0h 00m";
@@ -907,21 +913,21 @@ export function ProgressScreen({
     
     let pace = "Awaiting Data";
     let paceSub = "Log metrics to calculate physiological trajectory.";
-    let paceColor = "text-zinc-400";
-    
+    let paceColor: string = TEXT.tertiary;
+
     if (loggedMeals || loggedSleep) {
       if (score >= 75) {
         pace = "Optimal Pace";
         paceSub = hitCalories ? "Energy balance strictly aligned with physique goals." : "Protein synthesis favored, excellent execution.";
-        paceColor = "text-emerald-400";
+        paceColor = COLOR.success.text;
       } else if (score >= 50) {
         pace = "On Track";
         paceSub = "Consistent, prioritize missing targets for acceleration.";
-        paceColor = "text-blue-400";
+        paceColor = COLOR.intelligence.text;
       } else {
         pace = "Execution Deficit";
         paceSub = "Adherence low. Recalibrate daily habits.";
-        paceColor = "text-amber-400";
+        paceColor = COLOR.warning.text;
       }
     }
     
@@ -1106,19 +1112,19 @@ export function ProgressScreen({
 
         {/* Header */}
         <div className="flex flex-col items-start gap-1">
-          <motion.h1 
+          <motion.h1
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-            className="text-3xl font-light tracking-tight text-white mb-2"
+            className={`${TYPE.heading.title} sm:text-3xl mb-2`}
           >
             Progress & Macros
           </motion.h1>
-          <motion.p 
+          <motion.p
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-            className="text-sm font-light text-zinc-500 max-w-sm"
+            className={`${FONT.body} text-sm ${TEXT.tertiary} max-w-sm`}
           >
             Track your energy balance, macronutrient targets, and execution consistency.
           </motion.p>
@@ -1129,14 +1135,14 @@ export function ProgressScreen({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.15 }}
-          className="flex flex-col border border-white/5 bg-[#0a0a0a]/80 p-5 rounded-2xl relative overflow-hidden"
+          className={`flex flex-col border ${BORDER.hairline} ${BACKGROUND.surface} ${LAYOUT.cardPadding} ${CARD_RADIUS} relative overflow-hidden`}
         >
-          <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/[0.02] to-sky-500/[0.02] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/[0.02] to-indigo-500/[0.02] pointer-events-none" />
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-zinc-500">Biological Trajectory</span>
-            <span className={`text-[10px] font-mono tracking-wider ${adherence.paceColor}`}>{adherence.pace}</span>
+            <span className={TYPE.label}>Biological Trajectory</span>
+            <span className={`${FONT.body} text-xs font-medium uppercase tracking-[0.08em] ${adherence.paceColor}`}>{adherence.pace}</span>
           </div>
-          <p className="text-sm font-light text-zinc-300 leading-relaxed max-w-[90%]">
+          <p className={`${TYPE.body.base} ${TEXT.secondary} max-w-[90%]`}>
             {adherence.paceSub}
           </p>
         </motion.div>
@@ -1148,7 +1154,7 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.2 }}
           className="flex flex-col gap-3"
         >
-          <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500">Daily Execution</span>
+          <span className={TYPE.label}>Daily Execution</span>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
             {[
               { label: "Logged Meals", hit: adherence.loggedMeals },
@@ -1156,11 +1162,11 @@ export function ProgressScreen({
               { label: "Protein Goal", hit: adherence.hitProtein },
               { label: "Calorie Target", hit: adherence.hitCalories }
             ].map((habit, i) => (
-              <div key={i} className={`flex items-center gap-2 p-3 rounded-xl border ${habit.hit ? 'border-white/10 bg-white/5 text-white' : 'border-white/5 bg-[#0a0a0a] text-zinc-500'}`}>
-                <div className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 border ${habit.hit ? 'bg-emerald-500/20 border-emerald-500/50' : 'bg-transparent border-zinc-700'}`}>
-                  {habit.hit && <Check className="w-2.5 h-2.5 text-emerald-400" />}
+              <div key={i} className={`flex items-center gap-2 p-3 ${RADIUS.md} border ${habit.hit ? `${BORDER.default} bg-white/5 ${TEXT.primary}` : `${BORDER.hairline} ${BACKGROUND.surface} ${TEXT.disabled}`}`}>
+                <div className={`w-4 h-4 ${RADIUS.full} flex items-center justify-center shrink-0 border ${habit.hit ? `${COLOR.success.tint} border-emerald-500/50` : 'bg-transparent border-zinc-700'}`}>
+                  {habit.hit && <Check className={`w-2.5 h-2.5 ${COLOR.success.text}`} />}
                 </div>
-                <span className="text-[10px] font-sans tracking-wide truncate">{habit.label}</span>
+                <span className={`${FONT.body} text-xs tracking-wide truncate`}>{habit.label}</span>
               </div>
             ))}
           </div>
@@ -1171,32 +1177,32 @@ export function ProgressScreen({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.3 }}
-          className="relative rounded-3xl border border-white/10 bg-[#0C0C0C]/80 p-8 overflow-hidden flex flex-col items-center text-center group"
+          className={`relative ${CARD_RADIUS} border ${BORDER.default} ${BACKGROUND.surface} p-8 overflow-hidden flex flex-col items-center text-center group`}
         >
-          <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/5 blur-[80px] rounded-full pointer-events-none" />
+          <div className={`absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 blur-[80px] ${RADIUS.full} pointer-events-none`} />
           <div className="absolute inset-x-0 bottom-0 h-1 bg-white/5">
-            <motion.div 
-              initial={{ width: 0 }} 
-              animate={{ width: `${calPercent}%` }} 
+            <motion.div
+              initial={{ width: 0 }}
+              animate={{ width: `${calPercent}%` }}
               transition={{ duration: 1.5, ease: "easeOut" }}
-              className={`h-full ${isOverCals ? 'bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.5)]' : 'bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.5)]'}`} 
+              className={`h-full ${isOverCals ? `${COLOR.danger.solid} shadow-[0_0_10px_rgba(239,68,68,0.5)]` : `${COLOR.intelligence.solid} shadow-[0_0_10px_rgba(99,102,241,0.5)]`}`}
             />
           </div>
 
-          <span className="text-[10px] uppercase font-sans tracking-[0.2em] text-zinc-500 mb-6 flex items-center gap-1.5">
+          <span className={`${TYPE.label} mb-6 flex items-center gap-1.5`}>
             <Flame className="w-3 h-3" />
             Energy Balance
           </span>
-          
+
           <div className="flex flex-col items-center justify-center mb-6 relative">
-            <div className="text-5xl font-light tracking-tighter text-white flex items-baseline gap-1">
+            <div className={`${FONT.display} text-5xl font-light tracking-tighter ${TEXT.primary} flex items-baseline gap-1`}>
               {consumedCals}
-              <span className="text-lg text-zinc-500">/ {targetCals}</span>
+              <span className={`text-lg ${TEXT.disabled}`}>/ {targetCals}</span>
             </div>
-            <span className="text-xs text-zinc-500 mt-2 font-sans tracking-wide">KCAL CONSUMED</span>
+            <span className={`${FONT.body} text-xs ${TEXT.disabled} mt-2 tracking-wide`}>KCAL CONSUMED</span>
           </div>
 
-          <div className={`px-4 py-1.5 rounded-full border border-white/5 backdrop-blur-sm text-[10px] font-sans tracking-wider uppercase flex items-center gap-1.5 ${isOverCals ? 'bg-red-500/10 text-red-400' : 'bg-emerald-500/10 text-emerald-400'}`}>
+          <div className={`${badge(isOverCals ? 'danger' : 'success')} backdrop-blur-sm`}>
             {isOverCals ? (
               <>OVER TARGET BY {Math.abs(remainingCals)} KCAL</>
             ) : (
@@ -1213,12 +1219,12 @@ export function ProgressScreen({
           className="flex flex-col gap-4"
         >
           <div className="flex justify-between items-end">
-            <span className="inline-flex items-center rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-[10px] font-sans font-semibold uppercase tracking-[0.16em] text-white shadow-[0_0_20px_rgba(255,255,255,0.06)]">
+            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
               7-Day Calorie Adherence
             </span>
           </div>
-          
-          <div className="rounded-[24px] border border-white/5 bg-[#0A0A0A] p-6 overflow-hidden relative group">
+
+          <div className={`${CARD_RADIUS} border ${BORDER.hairline} ${BACKGROUND.surface} p-6 overflow-hidden relative group`}>
             <div className="relative h-40 pt-4 pb-8 flex items-end justify-between space-x-1">
               {/* Chart Coordinate Container */}
               <div className="absolute inset-x-0 bottom-8 top-4 flex items-end justify-between">
@@ -1246,7 +1252,7 @@ export function ProgressScreen({
                              </span>
                            </div>
                         ) : (
-                           <div className="w-[12px] h-[2px] bg-white/5 rounded-full" />
+                           <div className={`w-[12px] h-[2px] bg-white/5 ${RADIUS.full}`} />
                         )}
                         <span className="absolute top-full mt-2 text-[9px] font-sans text-zinc-500 uppercase">{day.displayDate}</span>
                      </div>
@@ -1255,9 +1261,9 @@ export function ProgressScreen({
               </div>
             </div>
 
-            <div className="mt-2 pt-4 border-t border-white/5 flex items-center justify-between">
-              <span className="text-[10px] font-sans uppercase tracking-wider text-zinc-500">Projected Trend</span>
-              <span className={`font-sans tracking-wide ${projectedWeightChange === 'Insufficient data' ? 'text-sm font-semibold uppercase tracking-[0.12em] text-red-400' : 'text-[11px] text-white'}`}>
+            <div className={`mt-2 pt-4 border-t ${BORDER.hairline} flex items-center justify-between`}>
+              <span className={TYPE.label}>Projected Trend</span>
+              <span className={`${FONT.body} tracking-wide ${projectedWeightChange === 'Insufficient data' ? `text-sm font-semibold uppercase tracking-[0.08em] ${COLOR.danger.text}` : `text-xs ${TEXT.primary}`}`}>
                 {projectedWeightChange}
               </span>
             </div>
@@ -1272,7 +1278,7 @@ export function ProgressScreen({
           className="flex flex-col gap-4"
         >
           <div className="flex justify-between items-end">
-            <span className="inline-flex items-center rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-[10px] font-sans font-semibold uppercase tracking-[0.16em] text-white shadow-[0_0_20px_rgba(255,255,255,0.06)]">
+            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
               Macro Compliance
             </span>
           </div>
@@ -1281,17 +1287,17 @@ export function ProgressScreen({
             {/* Protein */}
             <div className="flex flex-col gap-2">
               <div className="flex justify-between items-center font-sans">
-                <span className="text-xs text-zinc-300 font-medium">Protein</span>
-                <span className="text-xs text-zinc-400">
-                  <span className="text-white font-medium">{formatScore(consumedPro)}g</span> / {formatScore(targetPro)}g
+                <span className={`text-xs ${TEXT.secondary} font-medium`}>Protein</span>
+                <span className={`text-xs ${TEXT.tertiary}`}>
+                  <span className={`${TEXT.primary} font-medium`}>{formatScore(consumedPro)}g</span> / {formatScore(targetPro)}g
                 </span>
               </div>
-              <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden relative">
+              <div className={`w-full h-2 bg-white/5 ${RADIUS.full} overflow-hidden relative`}>
                 <motion.div 
                   initial={{ width: 0 }} 
                   animate={{ width: `${proPercent}%` }} 
                   transition={{ duration: 1, delay: 0.5 }}
-                  className={`h-full rounded-full ${proteinBarColor}`} 
+                  className={`h-full ${RADIUS.full} ${proteinBarColor}`}
                 />
               </div>
             </div>
@@ -1299,17 +1305,17 @@ export function ProgressScreen({
             {/* Carbs */}
             <div className="flex flex-col gap-2">
               <div className="flex justify-between items-center font-sans">
-                <span className="text-xs text-zinc-300 font-medium">Carbs</span>
-                <span className="text-xs text-zinc-400">
-                  <span className="text-white font-medium">{formatScore(consumedCarbs)}g</span> / {formatScore(targetCarbs)}g
+                <span className={`text-xs ${TEXT.secondary} font-medium`}>Carbs</span>
+                <span className={`text-xs ${TEXT.tertiary}`}>
+                  <span className={`${TEXT.primary} font-medium`}>{formatScore(consumedCarbs)}g</span> / {formatScore(targetCarbs)}g
                 </span>
               </div>
-              <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden relative">
+              <div className={`w-full h-2 bg-white/5 ${RADIUS.full} overflow-hidden relative`}>
                 <motion.div 
                    initial={{ width: 0 }} 
                    animate={{ width: `${carbPercent}%` }} 
                    transition={{ duration: 1, delay: 0.6 }}
-                  className={`h-full rounded-full ${carbBarColor}`} 
+                  className={`h-full ${RADIUS.full} ${carbBarColor}`}
                 />
               </div>
             </div>
@@ -1317,17 +1323,17 @@ export function ProgressScreen({
             {/* Fats */}
             <div className="flex flex-col gap-2">
               <div className="flex justify-between items-center font-sans">
-                <span className="text-xs text-zinc-300 font-medium">Fats</span>
-                <span className="text-xs text-zinc-400">
-                  <span className="text-white font-medium">{formatScore(consumedFats)}g</span> / {formatScore(targetFats)}g
+                <span className={`text-xs ${TEXT.secondary} font-medium`}>Fats</span>
+                <span className={`text-xs ${TEXT.tertiary}`}>
+                  <span className={`${TEXT.primary} font-medium`}>{formatScore(consumedFats)}g</span> / {formatScore(targetFats)}g
                 </span>
               </div>
-              <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden relative">
+              <div className={`w-full h-2 bg-white/5 ${RADIUS.full} overflow-hidden relative`}>
                 <motion.div 
                    initial={{ width: 0 }} 
                    animate={{ width: `${fatPercent}%` }} 
                    transition={{ duration: 1, delay: 0.7 }}
-                  className={`h-full rounded-full ${fatBarColor}`} 
+                  className={`h-full ${RADIUS.full} ${fatBarColor}`}
                 />
               </div>
             </div>
@@ -1341,22 +1347,22 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.5 }}
           className="mt-2"
         >
-          <div ref={foodLogRef} className="border border-white/10 rounded-[24px] overflow-hidden bg-[#0B0B0B]/90 shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group">
-            <div className="absolute inset-0 bg-gradient-to-r from-indigo-400/[0.12] via-sky-400/[0.08] to-cyan-300/[0.10] pointer-events-none" />
-            <button 
+          <div ref={foodLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group`}>
+            <div className="absolute inset-0 bg-gradient-to-r from-indigo-400/[0.12] via-indigo-400/[0.08] to-indigo-300/[0.10] pointer-events-none" />
+            <button
               onClick={() => setShowFoodLog(!showFoodLog)}
               className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08] shadow-[0_0_20px_rgba(56,189,248,0.08)]">
-                  <Apple className="w-4 h-4 text-sky-300" />
+                <div className={`flex h-10 w-10 items-center justify-center ${RADIUS.lg} border ${BORDER.default} bg-white/[0.08] shadow-[0_0_20px_rgba(99,102,241,0.08)]`}>
+                  <Apple className="w-4 h-4 text-indigo-300" />
                 </div>
                 <div className="space-y-1">
-                  <span className="text-xs uppercase font-semibold tracking-[0.14em] text-white">Daily Food Log</span>
-                  <p className="text-[10px] text-zinc-400 font-sans">{todayLogs.length} entries recorded today</p>
+                  <span className={`${FONT.body} text-xs uppercase font-semibold tracking-[0.08em] ${TEXT.primary}`}>Daily Food Log</span>
+                  <p className={TYPE.body.secondary}>{todayLogs.length} entries recorded today</p>
                 </div>
               </div>
-              <ChevronDown className={`w-4 h-4 text-zinc-300 transition-transform duration-200 ${showFoodLog ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-4 h-4 ${TEXT.secondary} transition-transform duration-200 ${showFoodLog ? 'rotate-180' : ''}`} />
             </button>
             
             <AnimatePresence>
@@ -1368,11 +1374,11 @@ export function ProgressScreen({
                 transition={{ duration: 0.2, ease: "easeInOut" }}
                 className="overflow-hidden"
               >
-                <div className="p-4 border-t border-white/10 space-y-4 bg-black/40 relative z-10">
+                <div className={`p-4 border-t ${BORDER.default} space-y-4 bg-black/40 relative z-10`}>
                   <div className="flex justify-between items-end">
-                    <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500">Recorded Meals</span>
+                    <span className={TYPE.label}>Recorded Meals</span>
                     {todayLogs.length >= 20 && (
-                       <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500 bg-white/5 px-3 py-1.5 rounded-full border border-white/5">
+                       <span className={`${TYPE.label} bg-white/5 px-3 py-1.5 ${RADIUS.full} border ${BORDER.hairline}`}>
                          Daily food entry limit reached
                        </span>
                     )}
@@ -1380,7 +1386,7 @@ export function ProgressScreen({
                   {todayLogs.length < 20 && (
                     <button
                       onClick={(e) => { e.stopPropagation(); navigate(isPreview ? '/preview-nutrition' : '/nutrition'); }}
-                      className="w-full bg-white text-black text-[11px] uppercase font-sans tracking-[0.1em] font-bold flex items-center justify-center gap-2 py-3 rounded-xl transition-all hover:bg-zinc-200 border border-zinc-200"
+                      className={`w-full bg-white text-black ${FONT.body} text-xs uppercase tracking-[0.08em] font-bold flex items-center justify-center gap-2 py-3 ${RADIUS.md} transition-all hover:bg-zinc-200 border border-zinc-200`}
                     >
                       Open Nutrition Hub
                       <ChevronRight className="w-3.5 h-3.5 text-black" />
@@ -1389,30 +1395,30 @@ export function ProgressScreen({
                   
                   <div className="flex flex-col gap-2">
                     {todayLogs.length === 0 ? (
-                       <div className="p-8 rounded-[16px] bg-[#0A0A0A] border border-white/5 flex flex-col items-center justify-center text-center space-y-3">
-                         <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center">
+                       <div className={`p-8 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-3`}>
+                         <div className={`w-12 h-12 ${RADIUS.full} bg-white/5 flex items-center justify-center`}>
                            <Apple className="w-5 h-5 text-zinc-600" />
                          </div>
-                         <p className="text-xs text-zinc-500 font-light max-w-[200px]">
+                         <p className={`text-xs ${TEXT.disabled} font-light max-w-[200px]`}>
                            No meals logged today.
                          </p>
                        </div>
                     ) : todayLogs.map((log) => (
-                      <div key={log.id} className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 flex items-center justify-between gap-4 hover:bg-white/[0.04] transition-colors relative overflow-hidden group">
-                        <div className="absolute inset-0 bg-gradient-to-r from-sky-400/[0.04] via-transparent to-transparent pointer-events-none" />
+                      <div key={log.id} className={`p-4 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.default} flex items-center justify-between gap-4 hover:bg-white/[0.04] transition-colors relative overflow-hidden group`}>
+                        <div className="absolute inset-0 bg-gradient-to-r from-indigo-400/[0.04] via-transparent to-transparent pointer-events-none" />
                         <div className="flex items-center gap-3 relative z-10 min-w-0">
-                          <div className="w-11 h-11 rounded-2xl bg-black/30 border border-white/10 flex items-center justify-center shrink-0">
-                            <Apple className="w-4 h-4 text-sky-300" />
+                          <div className={`w-11 h-11 ${RADIUS.lg} bg-black/30 border ${BORDER.default} flex items-center justify-center shrink-0`}>
+                            <Apple className="w-4 h-4 text-indigo-300" />
                           </div>
                           <div className="flex min-w-0 flex-col gap-1">
-                            <span className="text-sm text-white font-medium leading-tight truncate">{log.name}</span>
-                            <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-500">Logged Entry</span>
+                            <span className={`text-sm ${TEXT.primary} font-medium leading-tight truncate`}>{log.name}</span>
+                            <span className={TYPE.label}>Logged Entry</span>
                           </div>
                         </div>
                         <div className="flex items-center gap-3 relative z-10 shrink-0">
-                           <div className="flex flex-col items-end gap-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2">
-                             <span className="text-[9px] font-mono uppercase tracking-[0.16em] text-zinc-500">Calories</span>
-                             <span className="text-sm font-light text-white">{log.calories} <span className="text-[10px] text-zinc-500 uppercase">kcal</span></span>
+                           <div className={`flex flex-col items-end gap-1 ${RADIUS.md} border ${BORDER.default} bg-black/30 px-3 py-2`}>
+                             <span className={TYPE.label}>Calories</span>
+                             <span className={`text-sm font-light ${TEXT.primary}`}>{log.calories} <span className={`text-[11px] ${TEXT.disabled} uppercase`}>kcal</span></span>
                            </div>
                            <button
                              id={`delete-food-${log.id}`}
@@ -1440,22 +1446,22 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.7 }}
           className="mt-2"
         >
-          <div ref={sleepLogRef} className="border border-white/10 rounded-[24px] overflow-hidden bg-[#0B0B0B]/90 shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group">
-            <div className="absolute inset-0 bg-gradient-to-r from-purple-400/[0.12] via-violet-400/[0.08] to-fuchsia-300/[0.10] pointer-events-none" />
-            <button 
+          <div ref={sleepLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group`}>
+            <div className="absolute inset-0 bg-gradient-to-r from-indigo-400/[0.12] via-indigo-400/[0.08] to-indigo-300/[0.10] pointer-events-none" />
+            <button
               onClick={() => setShowSleepLogSection(!showSleepLogSection)}
               className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08] shadow-[0_0_20px_rgba(192,132,252,0.08)]">
-                  <Moon className="w-4 h-4 text-purple-300" />
+                <div className={`flex h-10 w-10 items-center justify-center ${RADIUS.lg} border ${BORDER.default} bg-white/[0.08] shadow-[0_0_20px_rgba(99,102,241,0.08)]`}>
+                  <Moon className="w-4 h-4 text-indigo-300" />
                 </div>
                 <div className="space-y-1">
-                  <span className="text-xs uppercase font-semibold tracking-[0.14em] text-white">Daily Sleep Log</span>
-                  <p className="text-[10px] text-zinc-400 font-sans">{sleepLogs.length} entries recorded total</p>
+                  <span className={`${FONT.body} text-xs uppercase font-semibold tracking-[0.08em] ${TEXT.primary}`}>Daily Sleep Log</span>
+                  <p className={TYPE.body.secondary}>{sleepLogs.length} entries recorded total</p>
                 </div>
               </div>
-              <ChevronDown className={`w-4 h-4 text-zinc-300 transition-transform duration-200 ${showSleepLogSection ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-4 h-4 ${TEXT.secondary} transition-transform duration-200 ${showSleepLogSection ? 'rotate-180' : ''}`} />
             </button>
             
             <AnimatePresence>
@@ -1467,17 +1473,17 @@ export function ProgressScreen({
                 transition={{ duration: 0.2, ease: "easeInOut" }}
                 className="overflow-hidden"
               >
-                <div className="p-4 border-t border-white/10 space-y-4 bg-black/40 relative z-10">
+                <div className={`p-4 border-t ${BORDER.default} space-y-4 bg-black/40 relative z-10`}>
                   <div className="flex justify-between items-end">
-                    <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500">Recorded Sessions</span>
+                    <span className={TYPE.label}>Recorded Sessions</span>
                     {hasLoggedSleepToday ? (
-                       <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500 bg-white/5 px-3 py-1.5 rounded-full border border-white/5">
+                       <span className={`${TYPE.label} bg-white/5 px-3 py-1.5 ${RADIUS.full} border ${BORDER.hairline}`}>
                          Sleep logged for cycle
                        </span>
                     ) : (
                        <button 
                          onClick={(e) => { e.stopPropagation(); setShowSleepModal(true); }}
-                         className="text-[10px] uppercase font-sans tracking-[0.1em] text-white flex items-center gap-1 bg-white/5 hover:bg-white/10 px-3 py-1.5 rounded-full transition-all border border-white/5 disabled:opacity-50"
+                         className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} flex items-center gap-1 bg-white/5 hover:bg-white/10 px-3 py-1.5 ${RADIUS.full} transition-all border ${BORDER.hairline} disabled:opacity-50`}
                        >
                          <Plus className="w-3 h-3" />
                          Add Record
@@ -1504,7 +1510,7 @@ export function ProgressScreen({
                              <div className="w-full relative flex items-end justify-center h-24">
                                {day.minutes > 0 ? (
                                   <div 
-                                    className="w-full max-w-[12px] bg-gradient-to-t from-purple-500 to-fuchsia-300 rounded-t-sm transition-all duration-500 group-hover:scale-105 opacity-100 shadow-[0_0_15px_rgba(217,70,239,0.7)] relative flex justify-center" 
+                                    className="w-full max-w-[12px] bg-gradient-to-t from-indigo-500 to-indigo-300 rounded-t-sm transition-all duration-500 group-hover:scale-105 opacity-100 shadow-[0_0_15px_rgba(99,102,241,0.7)] relative flex justify-center"
                                     style={{ height: `${heightPct}%` }}
                                   >
                                     <span className="absolute bottom-full mb-1.5 text-[9px] text-white font-sans whitespace-nowrap tracking-tighter">
@@ -1512,7 +1518,7 @@ export function ProgressScreen({
                                     </span>
                                   </div>
                                ) : (
-                                  <div className="w-[12px] h-[2px] bg-white/5 rounded-full" />
+                                  <div className={`w-[12px] h-[2px] bg-white/5 ${RADIUS.full}`} />
                                )}
                              </div>
                              <span className={`text-[9px] font-sans uppercase ${day.minutes > 0 ? 'text-white font-medium' : 'text-zinc-500'}`}>{day.dayOfWeek}</span>
@@ -1525,7 +1531,7 @@ export function ProgressScreen({
                       <div className="flex justify-center pb-2">
                         <button 
                           onClick={() => setShowSleepList(!showSleepList)}
-                          className="flex items-center gap-1 text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500 hover:text-zinc-300 transition-colors py-1 px-3 rounded-full bg-white/5 hover:bg-white/10 border border-white/5"
+                          className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.disabled} hover:text-zinc-300 transition-colors py-1 px-3 ${RADIUS.full} bg-white/5 hover:bg-white/10 border ${BORDER.hairline}`}
                         >
                           <span>{showSleepList ? "Hide Sleep History" : "Show Sleep History"}</span>
                           <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showSleepList ? 'rotate-180' : ''}`} />
@@ -1543,22 +1549,22 @@ export function ProgressScreen({
                           className="overflow-hidden flex flex-col gap-2"
                         >
                           {sleepLogs.slice().reverse().map((log) => (
-                            <div key={log.id} className="p-4 rounded-[16px] bg-[#0A0A0A] border border-white/5 flex flex-col gap-2 relative overflow-hidden group">
-                              <div className="absolute inset-0 bg-gradient-to-r from-purple-500/[0.015] to-transparent pointer-events-none" />
+                            <div key={log.id} className={`p-4 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col gap-2 relative overflow-hidden group`}>
+                              <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/[0.015] to-transparent pointer-events-none" />
                               <div className="flex justify-between items-center relative z-10">
                                 <div className="flex items-center gap-2">
-                                  <Moon className="w-4 h-4 text-purple-400" />
-                                  <span className="text-sm text-zinc-200 font-light">{new Date(log.timestamp).toLocaleDateString()}</span>
+                                  <Moon className={`w-4 h-4 ${COLOR.intelligence.text}`} />
+                                  <span className={`text-sm ${TEXT.secondary} font-light`}>{new Date(log.timestamp).toLocaleDateString()}</span>
                                 </div>
                                 <div className="flex items-center gap-3">
-                                  <span className="text-xs text-zinc-400 font-sans">{formatSleepTime(log.totalMinutes)}</span>
+                                  <span className={`text-xs ${TEXT.tertiary} ${FONT.body}`}>{formatSleepTime(log.totalMinutes)}</span>
                                   <button onClick={() => onDeleteSleepLog(log.id)} className="text-zinc-600 hover:text-red-400 transition-colors">
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
                                 </div>
                               </div>
                               <div className="flex justify-between items-center relative z-10">
-                                <span className="text-[10px] uppercase font-sans tracking-widest text-zinc-500">Quality: {log.quality}</span>
+                                <span className={TYPE.label}>Quality: {log.quality}</span>
                               </div>
                             </div>
                           ))}
@@ -1567,11 +1573,11 @@ export function ProgressScreen({
                     </AnimatePresence>
 
                     {sleepLogs.length === 0 && (
-                      <div className="p-8 rounded-[16px] bg-[#0A0A0A] border border-white/5 flex flex-col items-center justify-center text-center space-y-3">
-                        <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center">
+                      <div className={`p-8 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-3`}>
+                        <div className={`w-12 h-12 ${RADIUS.full} bg-white/5 flex items-center justify-center`}>
                           <Moon className="w-5 h-5 text-zinc-600" />
                         </div>
-                        <p className="text-xs text-zinc-500 font-light max-w-[200px]">
+                        <p className={`text-xs ${TEXT.disabled} font-light max-w-[200px]`}>
                           No sleep records logged.
                         </p>
                       </div>
@@ -1591,22 +1597,22 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.6 }}
           className="mt-2"
         >
-          <div ref={weightLogRef} className="border border-white/10 rounded-[24px] overflow-hidden bg-[#0B0B0B]/90 shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group">
-            <div className="absolute inset-0 bg-gradient-to-r from-emerald-400/[0.12] via-teal-400/[0.08] to-cyan-300/[0.10] pointer-events-none" />
-            <button 
+          <div ref={weightLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group`}>
+            <div className="absolute inset-0 bg-gradient-to-r from-emerald-400/[0.12] via-emerald-400/[0.08] to-emerald-300/[0.10] pointer-events-none" />
+            <button
               onClick={() => setShowWeightSection(!showWeightSection)}
               className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08] shadow-[0_0_20px_rgba(52,211,153,0.08)]">
+                <div className={`flex h-10 w-10 items-center justify-center ${RADIUS.lg} border ${BORDER.default} bg-white/[0.08] shadow-[0_0_20px_rgba(52,211,153,0.08)]`}>
                   <Scale className="w-4 h-4 text-emerald-300" />
                 </div>
                 <div className="space-y-1">
-                  <span className="text-xs uppercase font-semibold tracking-[0.14em] text-white">Weekly Weight Trend</span>
-                  <p className="text-[10px] text-zinc-400 font-sans">{weightGraphData.entriesThisCycle} entries recorded this cycle</p>
+                  <span className={`${FONT.body} text-xs uppercase font-semibold tracking-[0.08em] ${TEXT.primary}`}>Weekly Weight Trend</span>
+                  <p className={TYPE.body.secondary}>{weightGraphData.entriesThisCycle} entries recorded this cycle</p>
                 </div>
               </div>
-              <ChevronDown className={`w-4 h-4 text-zinc-300 transition-transform duration-200 ${showWeightSection ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-4 h-4 ${TEXT.secondary} transition-transform duration-200 ${showWeightSection ? 'rotate-180' : ''}`} />
             </button>
             <AnimatePresence>
             {showWeightSection && (
@@ -1617,18 +1623,18 @@ export function ProgressScreen({
                 transition={{ duration: 0.3 }}
                 className="overflow-hidden relative z-10"
               >
-                <div className="p-4 bg-black/40 backdrop-blur-sm border-t border-white/10">
-                  
+                <div className={`p-4 bg-black/40 backdrop-blur-sm border-t ${BORDER.default}`}>
+
                   <div className="flex justify-between items-end">
-                    <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500">Recorded Sessions</span>
+                    <span className={TYPE.label}>Recorded Sessions</span>
                     {hasLoggedWeightThisWeek ? (
-                       <span className="text-[10px] uppercase font-sans tracking-[0.1em] text-zinc-500 bg-white/5 px-3 py-1.5 rounded-full border border-white/5">
+                       <span className={`${TYPE.label} bg-white/5 px-3 py-1.5 ${RADIUS.full} border ${BORDER.hairline}`}>
                          Weight logged for cycle
                        </span>
                     ) : (
                        <button 
                          onClick={(e) => { e.stopPropagation(); setShowWeightModal(true); }}
-                         className="text-[10px] uppercase font-sans tracking-[0.1em] text-white flex items-center gap-1 bg-white/5 hover:bg-white/10 px-3 py-1.5 rounded-full transition-all border border-white/5 disabled:opacity-50"
+                         className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} flex items-center gap-1 bg-white/5 hover:bg-white/10 px-3 py-1.5 ${RADIUS.full} transition-all border ${BORDER.hairline} disabled:opacity-50`}
                        >
                          <Plus className="w-3 h-3" />
                          Add Record
@@ -1664,7 +1670,7 @@ export function ProgressScreen({
                                     </span>
                                   </div>
                                ) : (
-                                  <div className="w-[12px] h-[2px] bg-white/5 rounded-full" />
+                                  <div className={`w-[12px] h-[2px] bg-white/5 ${RADIUS.full}`} />
                                )}
                              </div>
                              <span className={`text-[9px] font-sans uppercase ${i === (weightGraphData.entriesThisCycle > 0 ? weightGraphData.entriesThisCycle - 1 : 0) ? 'text-white font-medium' : 'text-zinc-500'}`}>{day.dayOfWeek}</span>
@@ -1674,24 +1680,24 @@ export function ProgressScreen({
                     </div>
 
                     {weightLogs.length === 0 ? (
-                       <div className="p-8 rounded-[16px] bg-[#0A0A0A] border border-white/5 flex flex-col items-center justify-center text-center space-y-3">
-                         <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center">
+                       <div className={`p-8 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-3`}>
+                         <div className={`w-12 h-12 ${RADIUS.full} bg-white/5 flex items-center justify-center`}>
                            <Scale className="w-5 h-5 text-zinc-600" />
                          </div>
-                         <p className="text-xs text-zinc-500 font-light max-w-[200px]">
+                         <p className={`text-xs ${TEXT.disabled} font-light max-w-[200px]`}>
                            No weight records logged.
                          </p>
                        </div>
                     ) : weightLogs.slice().reverse().map((log) => (
-                      <div key={log.id} className="p-4 rounded-[16px] bg-[#0A0A0A] border border-white/5 flex flex-col gap-2 relative overflow-hidden group">
+                      <div key={log.id} className={`p-4 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col gap-2 relative overflow-hidden group`}>
                         <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/[0.015] to-transparent pointer-events-none" />
                         <div className="flex justify-between items-center relative z-10">
                           <div className="flex items-center gap-2">
                             <Scale className="w-4 h-4 text-emerald-400" />
-                            <span className="text-sm text-zinc-200 font-light">{new Date(log.timestamp).toLocaleDateString()}</span>
+                            <span className={`text-sm ${TEXT.secondary} font-light`}>{new Date(log.timestamp).toLocaleDateString()}</span>
                           </div>
                           <div className="flex items-center gap-3">
-                            <span className="text-xs text-zinc-400 font-sans">{formatWeight(log.weight)}</span>
+                            <span className={`text-xs ${TEXT.tertiary} ${FONT.body}`}>{formatWeight(log.weight)}</span>
                             <button onClick={() => onDeleteWeightLog(log.id)} className="text-zinc-600 hover:text-red-400 transition-colors">
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1714,22 +1720,22 @@ export function ProgressScreen({
           transition={{ duration: 0.6, delay: 0.7 }}
           className="mt-2"
         >
-          <div ref={weeklySummaryRef} className="border border-white/10 rounded-[24px] overflow-hidden bg-[#0B0B0B]/90 shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group">
+          <div ref={weeklySummaryRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[0_18px_40px_rgba(0,0,0,0.28),inset_0_1px_rgba(255,255,255,0.06)] relative group`}>
             <div className="absolute inset-0 bg-gradient-to-r from-white/[0.10] via-zinc-300/[0.05] to-zinc-500/[0.10] pointer-events-none" />
-            <button 
+            <button
               onClick={() => setShowWeeklySummary(!showWeeklySummary)}
               className="w-full flex justify-between items-center p-5 text-left bg-white/[0.06] hover:bg-white/[0.10] transition-colors duration-200 relative z-10"
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08] shadow-[0_0_20px_rgba(255,255,255,0.06)]">
-                  <Activity className="w-4 h-4 text-zinc-200" />
+                <div className={`flex h-10 w-10 items-center justify-center ${RADIUS.lg} border ${BORDER.default} bg-white/[0.08] shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
+                  <Activity className={`w-4 h-4 ${TEXT.secondary}`} />
                 </div>
                 <div className="space-y-1">
-                  <span className="text-xs uppercase font-semibold tracking-[0.14em] text-white">7-Day Aggregation</span>
-                  <p className="text-[10px] text-zinc-400 font-sans">Performance & Adherence Averages</p>
+                  <span className={`${FONT.body} text-xs uppercase font-semibold tracking-[0.08em] ${TEXT.primary}`}>7-Day Aggregation</span>
+                  <p className={TYPE.body.secondary}>Performance & Adherence Averages</p>
                 </div>
               </div>
-              <ChevronDown className={`w-4 h-4 text-zinc-300 transition-transform duration-200 ${showWeeklySummary ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-4 h-4 ${TEXT.secondary} transition-transform duration-200 ${showWeeklySummary ? 'rotate-180' : ''}`} />
             </button>
             <AnimatePresence>
             {showWeeklySummary && (
@@ -1740,29 +1746,29 @@ export function ProgressScreen({
                 transition={{ duration: 0.3 }}
                 className="overflow-hidden relative z-10"
               >
-                <div className="p-4 bg-black/40 backdrop-blur-sm border-t border-white/10">
+                <div className={`p-4 bg-black/40 backdrop-blur-sm border-t ${BORDER.default}`}>
                   {sleepLogs.length > 0 || foodLogs.length > 0 || weightLogs.length > 0 ? (
                     <div className="grid grid-cols-2 gap-2">
-                      <div className="p-4 bg-[#0a0a0a] rounded-xl border border-white/5 flex flex-col gap-1">
-                        <span className="text-[10px] uppercase font-sans tracking-wider text-zinc-500">Weekly Sleep</span>
-                        <span className="text-lg font-light text-white">{sleepLogs.length > 0 ? formatSleepTime(Math.round(sleepLogs.reduce((acc, l) => acc + l.totalMinutes, 0) / Math.max(1, new Set(sleepLogs.map(l => getAdherenceDateStr(l.timestamp))).size))) : 'No Data'}</span>
+                      <div className={`p-4 ${BACKGROUND.surface} ${RADIUS.md} border ${BORDER.hairline} flex flex-col gap-1`}>
+                        <span className={TYPE.label}>Weekly Sleep</span>
+                        <span className={`text-lg font-light ${TEXT.primary}`}>{sleepLogs.length > 0 ? formatSleepTime(Math.round(sleepLogs.reduce((acc, l) => acc + l.totalMinutes, 0) / Math.max(1, new Set(sleepLogs.map(l => getAdherenceDateStr(l.timestamp))).size))) : 'No Data'}</span>
                       </div>
-                      <div className="p-4 bg-[#0a0a0a] rounded-xl border border-white/5 flex flex-col gap-1">
-                        <span className="text-[10px] uppercase font-sans tracking-wider text-zinc-500">Energy Int.</span>
-                        <span className="text-lg font-light text-white">{foodLogs.length > 0 ? Math.round(foodLogs.reduce((acc, l) => acc + l.calories, 0) / Math.max(1, new Set(foodLogs.map(l => getAdherenceDateStr(l.timestamp))).size)) : 'No Data'} <span className="text-xs text-zinc-500">kcal</span></span>
+                      <div className={`p-4 ${BACKGROUND.surface} ${RADIUS.md} border ${BORDER.hairline} flex flex-col gap-1`}>
+                        <span className={TYPE.label}>Energy Int.</span>
+                        <span className={`text-lg font-light ${TEXT.primary}`}>{foodLogs.length > 0 ? Math.round(foodLogs.reduce((acc, l) => acc + l.calories, 0) / Math.max(1, new Set(foodLogs.map(l => getAdherenceDateStr(l.timestamp))).size)) : 'No Data'} <span className={`text-xs ${TEXT.disabled}`}>kcal</span></span>
                       </div>
-                      <div className="p-4 bg-[#0a0a0a] rounded-xl border border-white/5 flex flex-col gap-1">
-                        <span className="text-[10px] uppercase font-sans tracking-wider text-zinc-500">Protein Syn.</span>
-                        <span className="text-lg font-light text-white">{foodLogs.length > 0 ? Math.round(foodLogs.reduce((acc, l) => acc + l.protein, 0) / Math.max(1, new Set(foodLogs.map(l => getAdherenceDateStr(l.timestamp))).size)) : 'No Data'} <span className="text-xs text-zinc-500">g</span></span>
+                      <div className={`p-4 ${BACKGROUND.surface} ${RADIUS.md} border ${BORDER.hairline} flex flex-col gap-1`}>
+                        <span className={TYPE.label}>Protein Syn.</span>
+                        <span className={`text-lg font-light ${TEXT.primary}`}>{foodLogs.length > 0 ? Math.round(foodLogs.reduce((acc, l) => acc + l.protein, 0) / Math.max(1, new Set(foodLogs.map(l => getAdherenceDateStr(l.timestamp))).size)) : 'No Data'} <span className={`text-xs ${TEXT.disabled}`}>g</span></span>
                       </div>
-                      <div className="p-4 bg-[#0a0a0a] rounded-xl border border-white/5 flex flex-col gap-1">
-                        <span className="text-[10px] uppercase font-sans tracking-wider text-zinc-500">Adherence</span>
-                        <span className="text-lg font-light text-white">{adherence.score}%</span>
+                      <div className={`p-4 ${BACKGROUND.surface} ${RADIUS.md} border ${BORDER.hairline} flex flex-col gap-1`}>
+                        <span className={TYPE.label}>Adherence</span>
+                        <span className={`text-lg font-light ${TEXT.primary}`}>{adherence.score}%</span>
                       </div>
                     </div>
                   ) : (
-                    <div className="flex items-center justify-center p-6 bg-[#0a0a0a] rounded-xl border border-white/5">
-                      <span className="text-xs font-light text-zinc-500 text-center">More data required to generate averages.</span>
+                    <div className={`flex items-center justify-center p-6 ${BACKGROUND.surface} ${RADIUS.md} border ${BORDER.hairline}`}>
+                      <span className={`text-xs font-light ${TEXT.disabled} text-center`}>More data required to generate averages.</span>
                     </div>
                   )}
                 </div>
@@ -1796,7 +1802,7 @@ export function ProgressScreen({
   ]);
 
   return (
-    <div onScroll={onScroll} className="flex flex-col h-full bg-[#050505] text-zinc-100 no-scrollbar relative overflow-y-auto w-full p-6" style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
+    <div onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} text-zinc-100 no-scrollbar ${FONT.body} relative overflow-y-auto w-full ${LAYOUT.screenGutter}`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
       {dashboardBody}
 
       {/* Modal */}
@@ -1818,14 +1824,14 @@ export function ProgressScreen({
               exit={{ opacity: 0, y: 15 }}
               transition={{ duration: 0.22, ease: "easeOut" }}
               style={{ willChange: "transform, opacity" }}
-              className={`relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh] transition-all duration-200 ${
+              className={`relative w-full max-w-sm bg-[#0C0C0C] border ${BORDER.default} rounded-3xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh] transition-all duration-200 ${
                 niSearchActive && !niSelected ? 'min-h-[450px]' : ''
               }`}
             >
               {/* Modal Header */}
-              <div className="flex justify-between items-center px-6 pt-6 pb-4 border-b border-white/5 shrink-0">
-                <span className="text-sm font-light text-white tracking-wide">Log Food</span>
-                <button onClick={closeModal} className="text-zinc-500 hover:text-white transition-colors">
+              <div className={`flex justify-between items-center px-6 pt-6 pb-4 border-b ${BORDER.hairline} shrink-0`}>
+                <span className={`text-sm font-light ${TEXT.primary} tracking-wide`}>Log Food</span>
+                <button onClick={closeModal} className={`${TEXT.disabled} hover:text-white transition-colors`}>
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -1837,27 +1843,27 @@ export function ProgressScreen({
                 {!showManualMode && (
                 <div className="px-6 pt-5 pb-4 flex flex-col gap-4">
                   {/* Section label */}
-                  <div className="inline-flex items-center gap-2 bg-gradient-to-r from-zinc-900 to-amber-900/20 border border-amber-500/20 rounded-full px-3 py-1.5 self-start shadow-[0_0_15px_rgba(245,158,11,0.1)]">
-                    <Zap className="w-3.5 h-3.5 text-amber-400" />
-                    <span className="text-[10px] uppercase font-mono tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]">Nutritional Intelligence</span>
+                  <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-zinc-900 to-amber-900/20 border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 self-start shadow-[0_0_15px_rgba(245,158,11,0.1)]`}>
+                    <Zap className={`w-3.5 h-3.5 ${COLOR.warning.text}`} />
+                    <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]`}>Nutritional Intelligence</span>
                   </div>
 
                   {/* ── MEAL TEMPLATES ROW — shown when modal is in base state ── */}
                   {!niSelected && !niSearchActive && (
                     <div className="flex flex-col gap-2">
-                      <span className="text-[10px] uppercase font-sans tracking-[0.15em] text-zinc-500">My Templates</span>
+                      <span className={TYPE.label}>My Templates</span>
                       <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
                         {templates.map((t) => (
-                          <div key={t.id} className="flex items-center shrink-0 rounded-xl border border-white/[0.10] bg-white/[0.04] overflow-hidden">
+                          <div key={t.id} className={`flex items-center shrink-0 ${RADIUS.md} border ${BORDER.default} ${SURFACE.default} overflow-hidden`}>
                             <button
                               onClick={() => { setActiveTemplate(t); setTemplatePreviewVisible(true); setChipMenuTemplate(null); }}
-                              className="px-3 py-2 text-[11px] text-white font-sans max-w-[130px] truncate hover:text-amber-300 transition-colors"
+                              className={`px-3 py-2 text-xs ${TEXT.primary} ${FONT.body} max-w-[130px] truncate hover:text-amber-300 transition-colors`}
                             >
                               {t.name}
                             </button>
                             <button
                               onClick={(e) => { e.stopPropagation(); setChipMenuTemplate(chipMenuTemplate?.id === t.id ? null : t); }}
-                              className="px-2 py-2 text-zinc-600 hover:text-zinc-300 transition-colors border-l border-white/[0.06] text-[11px] font-bold leading-none"
+                              className={`px-2 py-2 ${TEXT.disabled} hover:text-zinc-300 transition-colors border-l ${BORDER.hairline} text-[11px] font-bold leading-none`}
                               aria-label={`Options for ${t.name}`}
                             >
                               ···
@@ -1868,14 +1874,14 @@ export function ProgressScreen({
 
                       {/* Chip delete menu — inline popover */}
                       {chipMenuTemplate && (
-                        <div className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-red-500/20 bg-red-500/[0.04]">
-                          <span className="text-[11px] text-zinc-400 font-sans">
-                            Delete <span className="text-white">"{chipMenuTemplate.name}"</span>?
+                        <div className={`flex items-center justify-between px-3 py-2.5 ${RADIUS.md} border ${COLOR.danger.border} ${COLOR.danger.tint}`}>
+                          <span className={`text-xs ${TEXT.tertiary} ${FONT.body}`}>
+                            Delete <span className={TEXT.primary}>"{chipMenuTemplate.name}"</span>?
                           </span>
                           <div className="flex gap-2">
                             <button
                               onClick={() => setChipMenuTemplate(null)}
-                              className="text-[10px] uppercase tracking-wider text-zinc-500 hover:text-white transition-colors px-2 py-1"
+                              className={`text-xs uppercase tracking-wider ${TEXT.disabled} hover:text-white transition-colors px-2 py-1`}
                             >
                               Cancel
                             </button>
@@ -1885,7 +1891,7 @@ export function ProgressScreen({
                                 setTemplates(updated);
                                 setChipMenuTemplate(null);
                               }}
-                              className="text-[10px] uppercase tracking-wider text-red-400 hover:text-red-300 transition-colors px-2 py-1"
+                              className={`text-xs uppercase tracking-wider ${COLOR.danger.text} hover:text-red-300 transition-colors px-2 py-1`}
                             >
                               Delete
                             </button>
@@ -1898,19 +1904,19 @@ export function ProgressScreen({
                   {/* Recently Logged — shown when recents exist and no food is selected/searching */}
                   {recentFoods.length > 0 && !niSelected && !niSearchActive && (
                     <div className="flex flex-col gap-2">
-                      <span className="text-[10px] uppercase font-sans tracking-[0.15em] text-zinc-500">Recently Logged</span>
+                      <span className={TYPE.label}>Recently Logged</span>
                       <div className="flex flex-col gap-1.5">
                         {recentFoods.slice(0, 5).map((entry, i) => (
                           <button
                             key={i}
                             onClick={() => handleSelectRecentFood(entry)}
-                            className="flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] hover:bg-white/[0.06] hover:border-white/[0.15] transition-all text-left"
+                            className={`flex items-center justify-between w-full px-3.5 py-2.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.default} hover:bg-white/[0.06] hover:border-white/[0.15] transition-all text-left`}
                           >
                             <div className="flex flex-col gap-0.5 min-w-0 flex-1">
-                              <span className="text-xs text-white font-light truncate">{entry.food.name}</span>
-                              <span className="text-[10px] text-zinc-500 font-mono">{entry.food.cal} kcal · {entry.food.pro}g P per 100g</span>
+                              <span className={`text-xs ${TEXT.primary} font-light truncate`}>{entry.food.name}</span>
+                              <span className={TYPE.body.secondary}>{entry.food.cal} kcal · {entry.food.pro}g P per 100g</span>
                             </div>
-                            <span className="text-[10px] text-zinc-500 font-sans ml-3 shrink-0 bg-white/5 px-2 py-1 rounded-lg border border-white/5">
+                            <span className={`text-[11px] ${TEXT.disabled} ${FONT.body} ml-3 shrink-0 bg-white/5 px-2 py-1 ${RADIUS.sm} border ${BORDER.hairline}`}>
                               {entry.lastQty}{entry.lastUnit}
                             </span>
                           </button>
@@ -1941,7 +1947,7 @@ export function ProgressScreen({
                         {/* Qty + Unit row */}
                         <div className="flex gap-3 items-end">
                           <div className="flex flex-col gap-1 flex-1">
-                            <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Quantity</label>
+                            <label className={TYPE.label}>Quantity</label>
                             <input
                               type="number"
                               step="any"
@@ -1963,11 +1969,11 @@ export function ProgressScreen({
                                   setNiQty(val);
                                 }
                               }}
-                              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans"
+                              className={`w-full bg-white/5 border ${BORDER.default} ${INPUT_RADIUS} px-4 py-2.5 ${TEXT.primary} text-sm outline-none focus:border-amber-500/40 transition-all ${FONT.body}`}
                             />
                           </div>
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Unit</label>
+                            <label className={TYPE.label}>Unit</label>
                             <div className="flex gap-1">
                               {(["g", "serving", "piece"] as const)
                                 .filter((u) => {
@@ -1980,10 +1986,10 @@ export function ProgressScreen({
                                   <button
                                     key={u}
                                     onClick={() => setNiUnit(u)}
-                                    className={`px-2.5 py-2 rounded-lg text-[10px] font-mono uppercase tracking-wide border transition-all ${
+                                    className={`px-2.5 py-2 ${RADIUS.sm} text-[11px] ${FONT.body} uppercase tracking-wide border transition-all ${
                                       niUnit === u
                                         ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
-                                        : "bg-white/5 border-white/10 text-zinc-500 hover:border-white/20 hover:text-zinc-300"
+                                        : `bg-white/5 ${BORDER.default} ${TEXT.disabled} hover:border-white/20 hover:text-zinc-300`
                                     }`}
                                   >
                                     {u}
@@ -1995,22 +2001,22 @@ export function ProgressScreen({
 
                         {/* Macro preview card */}
                         {niPreview && (
-                          <div className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.04] p-4 flex flex-col gap-3">
+                          <div className={`${CARD_RADIUS} border ${COLOR.warning.border} bg-amber-500/[0.04] p-4 flex flex-col gap-3`}>
                             <div className="flex items-center justify-between">
-                              <span className="text-[10px] uppercase font-mono tracking-[0.15em] text-amber-400/70">Calculated Nutrition</span>
-                              <span className="text-[10px] text-zinc-500 font-mono">{niQty}{niUnit} · ~{niPreview.grams}g</span>
+                              <span className={`${FONT.body} text-[11px] uppercase tracking-[0.15em] text-amber-400/70`}>Calculated Nutrition</span>
+                              <span className={`text-[11px] ${TEXT.disabled} ${FONT.body}`}>{niQty}{niUnit} · ~{niPreview.grams}g</span>
                             </div>
                             <div className="grid grid-cols-4 gap-2">
                               {[
-                                { label: "Calories", value: `${Math.round(niPreview.calories)}`, unit: "kcal", color: "text-white" },
-                                { label: "Protein", value: `${formatScore(niPreview.protein)}`, unit: "g", color: "text-emerald-400" },
-                                { label: "Carbs", value: `${formatScore(niPreview.carbs)}`, unit: "g", color: "text-sky-400" },
-                                { label: "Fat", value: `${formatScore(niPreview.fat)}`, unit: "g", color: "text-indigo-400" },
+                                { label: "Calories", value: `${Math.round(niPreview.calories)}`, unit: "kcal", color: TEXT.primary },
+                                { label: "Protein", value: `${formatScore(niPreview.protein)}`, unit: "g", color: COLOR.success.text },
+                                { label: "Carbs", value: `${formatScore(niPreview.carbs)}`, unit: "g", color: COLOR.intelligence.text },
+                                { label: "Fat", value: `${formatScore(niPreview.fat)}`, unit: "g", color: COLOR.warning.text },
                               ].map((m) => (
-                                <div key={m.label} className="flex flex-col items-center gap-0.5 bg-black/30 rounded-xl py-2.5 px-1">
+                                <div key={m.label} className={`flex flex-col items-center gap-0.5 bg-black/30 ${RADIUS.md} py-2.5 px-1`}>
                                   <span className={`text-base font-light leading-none ${m.color}`}>{m.value}</span>
-                                  <span className="text-[9px] text-zinc-600 font-mono uppercase">{m.unit}</span>
-                                  <span className="text-[8px] text-zinc-600 font-mono uppercase tracking-wider mt-0.5">{m.label}</span>
+                                  <span className={`text-[11px] ${TEXT.disabled} ${FONT.body} uppercase`}>{m.unit}</span>
+                                  <span className={`text-[11px] ${TEXT.disabled} ${FONT.body} uppercase tracking-wider mt-0.5`}>{m.label}</span>
                                 </div>
                               ))}
                             </div>
@@ -2021,7 +2027,7 @@ export function ProgressScreen({
                         <button
                           onClick={handleNiAdd}
                           disabled={!niPreview}
-                          className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-600/90 to-orange-600/90 hover:from-amber-500/90 hover:to-orange-500/90 text-white text-xs font-sans uppercase tracking-widest font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed border border-amber-500/30 shadow-[0_0_20px_rgba(245,158,11,0.15)]"
+                          className={`w-full py-3 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-500/90 hover:from-amber-500/90 hover:to-amber-400/90 text-white text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed border ${COLOR.warning.border} shadow-[0_0_20px_rgba(245,158,11,0.15)]`}
                         >
                           Add Food
                         </button>
@@ -2045,71 +2051,71 @@ export function ProgressScreen({
                       {!showManualMode && (
                       <div className="flex items-center gap-4 px-6 py-4">
                         <div className="flex-1 h-[2px] bg-gradient-to-r from-transparent to-white/10" />
-                        <span className="text-xs font-bold uppercase font-mono tracking-[0.25em] text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.4)]">or manual entry</span>
+                        <span className={`text-xs font-bold uppercase ${FONT.body} tracking-[0.25em] ${TEXT.primary} drop-shadow-[0_0_8px_rgba(255,255,255,0.4)]`}>or manual entry</span>
                         <div className="flex-1 h-[2px] bg-gradient-to-l from-transparent to-white/10" />
                       </div>
                       )}
 
                       {/* ── MANUAL ENTRY SECTION (preserved) ── */}
                       <div className="px-6 pb-6 flex flex-col gap-4">
-                  <label className="text-xs text-zinc-400 font-sans uppercase tracking-widest">Food Name</label>
-                  <input 
-                    type="text" 
+                  <label className={`text-xs ${TEXT.tertiary} ${FONT.body} uppercase tracking-widest`}>Food Name</label>
+                  <input
+                    type="text"
                     value={mealName}
                     placeholder="Enter food name"
                     onChange={(e) => setMealName(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans"
+                    className={`w-full bg-white/5 border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-sm outline-none focus:border-white/30 transition-all ${FONT.body}`}
                   />
 
                   <div className="grid grid-cols-2 gap-4">
                      <div>
-                       <label className="text-xs text-zinc-400 font-sans uppercase tracking-widest">Calories</label>
+                       <label className={`text-xs ${TEXT.tertiary} ${FONT.body} uppercase tracking-widest`}>Calories</label>
                        <NumericInput 
                          min="0"
                          value={calories}
                          placeholder="Calories"
                          onChange={(val) => setCalories(val)}
-                         className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans mt-2"
+                         className={`w-full bg-white/5 border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-sm outline-none focus:border-white/30 transition-all ${FONT.body} mt-2`}
                        />
                      </div>
                      <div>
-                       <label className="text-xs text-emerald-400/80 font-sans uppercase tracking-widest">Protein (g)</label>
+                       <label className={`text-xs ${COLOR.success.text} ${FONT.body} uppercase tracking-widest`}>Protein (g)</label>
                        <NumericInput 
                          min="0"
                           allowDecimals={true}
                          value={protein}
                          placeholder="Protein (g)"
                          onChange={(val) => setProtein(val)}
-                         className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans mt-2"
+                         className={`w-full bg-white/5 border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-sm outline-none focus:border-white/30 transition-all ${FONT.body} mt-2`}
                        />
                      </div>
                      <div>
-                       <label className="text-xs text-sky-400/80 font-sans uppercase tracking-widest">Carbs (g)</label>
+                       <label className={`text-xs ${COLOR.intelligence.text} ${FONT.body} uppercase tracking-widest`}>Carbs (g)</label>
                        <NumericInput 
                          min="0"
                           allowDecimals={true}
                          value={carbs}
                          placeholder="Carbs (g)"
                          onChange={(val) => setCarbs(val)}
-                         className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans mt-2"
+                         className={`w-full bg-white/5 border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-sm outline-none focus:border-white/30 transition-all ${FONT.body} mt-2`}
                        />
                      </div>
                      <div>
-                       <label className="text-xs text-indigo-400/80 font-sans uppercase tracking-widest">Fats (g)</label>
+                       <label className={`text-xs ${COLOR.warning.text} ${FONT.body} uppercase tracking-widest`}>Fats (g)</label>
                        <NumericInput 
                          min="0"
                           allowDecimals={true}
                          value={fats}
                          placeholder="Fat (g)"
                          onChange={(val) => setFats(val)}
-                         className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-white/30 transition-all font-sans mt-2"
+                         className={`w-full bg-white/5 border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-sm outline-none focus:border-white/30 transition-all ${FONT.body} mt-2`}
                        />
                      </div>
                   </div>
 
                   <button 
                     onClick={handleSave}
-                    className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold"
+                    className={`w-full py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
                   >
                     Save Changes
                   </button>
@@ -2132,11 +2138,11 @@ export function ProgressScreen({
                     className="absolute inset-0 z-50 flex flex-col bg-[#0C0C0C] rounded-3xl overflow-hidden"
                   >
                     {/* Preview header */}
-                    <div className="flex justify-between items-center px-6 pt-6 pb-4 border-b border-white/5 shrink-0">
-                      <span className="text-sm font-light text-white tracking-wide truncate pr-4">{activeTemplate.name}</span>
+                    <div className={`flex justify-between items-center px-6 pt-6 pb-4 border-b ${BORDER.hairline} shrink-0`}>
+                      <span className={`text-sm font-light ${TEXT.primary} tracking-wide truncate pr-4`}>{activeTemplate.name}</span>
                       <button
                         onClick={() => { setTemplatePreviewVisible(false); setActiveTemplate(null); }}
-                        className="text-zinc-500 hover:text-white transition-colors shrink-0"
+                        className={`${TEXT.disabled} hover:text-white transition-colors shrink-0`}
                       >
                         <X className="w-5 h-5" />
                       </button>
@@ -2147,14 +2153,14 @@ export function ProgressScreen({
                       {activeTemplate.items.map((item, i) => {
                         const ni = calcNI(item.food, item.qty, item.unit);
                         return (
-                          <div key={i} className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07]">
+                          <div key={i} className={`flex items-center justify-between px-3.5 py-2.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.default}`}>
                             <div className="flex flex-col gap-0.5 min-w-0 flex-1">
-                              <span className="text-xs text-white font-light truncate">{item.food.name}</span>
-                              <span className="text-[10px] text-zinc-500 font-mono">{item.qty}{item.unit}</span>
+                              <span className={`text-xs ${TEXT.primary} font-light truncate`}>{item.food.name}</span>
+                              <span className={`text-[11px] ${TEXT.disabled} ${FONT.body}`}>{item.qty}{item.unit}</span>
                             </div>
                             <div className="flex items-center gap-3 ml-3 shrink-0">
-                              <span className="text-[10px] text-zinc-400 font-mono">{ni.calories} kcal</span>
-                              <span className="text-[10px] text-emerald-400 font-mono">{ni.protein}g P</span>
+                              <span className={`text-[11px] ${TEXT.tertiary} ${FONT.body}`}>{ni.calories} kcal</span>
+                              <span className={`text-[11px] ${COLOR.success.text} ${FONT.body}`}>{ni.protein}g P</span>
                             </div>
                           </div>
                         );
@@ -2176,17 +2182,17 @@ export function ProgressScreen({
                         { cal: 0, pro: 0, carb: 0, fat: 0 }
                       );
                       return (
-                        <div className="px-6 py-3 border-t border-white/5 shrink-0">
+                        <div className={`px-6 py-3 border-t ${BORDER.hairline} shrink-0`}>
                           <div className="grid grid-cols-4 gap-2">
                             {[
-                              { label: "Cal", value: Math.round(totals.cal), color: "text-white" },
-                              { label: "Protein", value: `${Math.round(totals.pro)}g`, color: "text-emerald-400" },
-                              { label: "Carbs", value: `${Math.round(totals.carb)}g`, color: "text-sky-400" },
-                              { label: "Fat", value: `${Math.round(totals.fat)}g`, color: "text-indigo-400" },
+                              { label: "Cal", value: Math.round(totals.cal), color: TEXT.primary },
+                              { label: "Protein", value: `${Math.round(totals.pro)}g`, color: COLOR.success.text },
+                              { label: "Carbs", value: `${Math.round(totals.carb)}g`, color: COLOR.intelligence.text },
+                              { label: "Fat", value: `${Math.round(totals.fat)}g`, color: COLOR.warning.text },
                             ].map((m) => (
-                              <div key={m.label} className="flex flex-col items-center gap-0.5 bg-black/30 rounded-xl py-2 px-1">
+                              <div key={m.label} className={`flex flex-col items-center gap-0.5 bg-black/30 ${RADIUS.md} py-2 px-1`}>
                                 <span className={`text-sm font-light leading-none ${m.color}`}>{m.value}</span>
-                                <span className="text-[9px] text-zinc-600 font-mono uppercase">{m.label}</span>
+                                <span className={`text-[11px] ${TEXT.disabled} ${FONT.body} uppercase`}>{m.label}</span>
                               </div>
                             ))}
                           </div>
@@ -2199,7 +2205,7 @@ export function ProgressScreen({
                       <button
                         onClick={() => handleLogTemplate(activeTemplate)}
                         disabled={loggingTemplate}
-                        className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-600/90 to-orange-600/90 hover:from-amber-500/90 hover:to-orange-500/90 text-white text-xs font-sans uppercase tracking-widest font-semibold transition-all border border-amber-500/30 shadow-[0_0_20px_rgba(245,158,11,0.15)] disabled:opacity-50 disabled:cursor-not-allowed"
+                        className={`w-full py-3.5 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-500/90 hover:from-amber-500/90 hover:to-amber-400/90 text-white text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border ${COLOR.warning.border} shadow-[0_0_20px_rgba(245,158,11,0.15)] disabled:opacity-50 disabled:cursor-not-allowed`}
                       >
                         Log Meal · {activeTemplate.items.length} {activeTemplate.items.length === 1 ? "item" : "items"}
                       </button>
@@ -2219,20 +2225,20 @@ export function ProgressScreen({
                     className="absolute inset-0 z-50 flex items-center justify-center bg-[#0C0C0C]/95"
                   >
                     <div className="flex flex-col items-center justify-center gap-6 px-8 w-full">
-                      <div className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center border border-emerald-500/50 shadow-[0_0_30px_rgba(16,185,129,0.3)]">
-                        <Check className="w-8 h-8 text-emerald-400" />
+                      <div className={`w-16 h-16 ${RADIUS.full} ${COLOR.success.tint} flex items-center justify-center border ${COLOR.success.border} shadow-[0_0_30px_rgba(16,185,129,0.3)]`}>
+                        <Check className={`w-8 h-8 ${COLOR.success.text}`} />
                       </div>
-                      <span className="text-white font-sans text-sm tracking-wide font-medium">Food logged</span>
-                      <div className="flex flex-col gap-2.5 w-full max-w-[220px]">
+                      <span className={`${TEXT.primary} ${FONT.body} text-sm tracking-wide font-medium`}>Food logged</span>
+                      <div className="flex flex-col gap-2 w-full max-w-[220px]">
                         <button
                           onClick={() => { setNiSuccessVisible(false); resetNiState(); }}
-                          className="w-full py-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.13] text-white text-xs font-sans uppercase tracking-widest font-semibold transition-all border border-white/10"
+                          className={`w-full py-3 ${RADIUS.md} bg-white/[0.08] hover:bg-white/[0.13] text-white text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border ${BORDER.default}`}
                         >
                           Add Another
                         </button>
                         <button
                           onClick={() => { setNiSuccessVisible(false); closeModal(); }}
-                          className="w-full py-3 rounded-xl bg-emerald-600/80 hover:bg-emerald-500/80 text-white text-xs font-sans uppercase tracking-widest font-semibold transition-all border border-emerald-500/50"
+                          className={`w-full py-3 ${RADIUS.md} bg-emerald-600/80 hover:bg-emerald-500/80 text-white text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border border-emerald-500/50`}
                         >
                           Done
                         </button>
@@ -2266,44 +2272,44 @@ export function ProgressScreen({
               style={{ willChange: "transform, opacity" }}
               className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-6 group"
             >
-              <div className="absolute inset-0 bg-gradient-to-br from-purple-500/[0.02] to-violet-500/[0.02] pointer-events-none rounded-3xl" />
+              <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/[0.02] to-indigo-400/[0.02] pointer-events-none rounded-3xl" />
               <div className="flex justify-between items-center relative z-10">
-                <span className="text-sm font-light text-white tracking-wide">Log Sleep</span>
-                <button onClick={() => setShowSleepModal(false)} className="text-zinc-500 hover:text-white transition-colors">
+                <span className={`text-sm font-light ${TEXT.primary} tracking-wide`}>Log Sleep</span>
+                <button onClick={() => setShowSleepModal(false)} className={`${TEXT.disabled} hover:text-white transition-colors`}>
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               <div className="flex flex-col gap-4 relative z-10">
-                <label className="text-xs text-purple-400/80 font-sans uppercase tracking-widest">Duration</label>
+                <label className={`text-xs ${COLOR.intelligence.text}/80 ${FONT.body} uppercase tracking-widest`}>Duration</label>
                 <div className="flex gap-4">
                   <div className="flex-1 space-y-1">
-                    <span className="text-[10px] uppercase font-sans tracking-widest text-zinc-500">Hours</span>
+                    <span className={TYPE.label}>Hours</span>
                     <NumericInput 
                       min="0" max="24"
                       value={sleepHours}
                       onChange={(val) => setSleepHours(val)}
-                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-lg font-light outline-none focus:border-purple-500/30 transition-all font-sans"
+                      className={`w-full bg-white/5 border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-light outline-none focus:border-indigo-500/30 transition-all ${FONT.body}`}
                     />
                   </div>
                   <div className="flex-1 space-y-1">
-                    <span className="text-[10px] uppercase font-sans tracking-widest text-zinc-500">Minutes</span>
+                    <span className={TYPE.label}>Minutes</span>
                     <NumericInput 
                       min="0" max="59"
                       value={sleepMinutes}
                       onChange={(val) => setSleepMinutes(val)}
-                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-lg font-light outline-none focus:border-purple-500/30 transition-all font-sans"
+                      className={`w-full bg-white/5 border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-light outline-none focus:border-indigo-500/30 transition-all ${FONT.body}`}
                     />
                   </div>
                 </div>
 
-                <label className="text-xs text-zinc-400 font-sans uppercase tracking-widest mt-2">Quality</label>
+                <label className={`${TYPE.label} mt-2`}>Quality</label>
                 <div className="grid grid-cols-2 gap-2">
                   {['Poor', 'Fair', 'Good', 'Optimal'].map(q => (
                     <button 
                       key={q}
                       onClick={() => setSleepQuality(q as any)}
-                      className={`py-2 text-xs font-sans rounded-xl border transition-all ${sleepQuality === q ? 'bg-purple-900/40 text-purple-200 border-purple-500/50' : 'bg-transparent text-zinc-400 border-white/10 hover:border-white/30'}`}
+                      className={`py-2 text-xs ${FONT.body} ${RADIUS.md} border transition-all ${sleepQuality === q ? 'bg-indigo-900/40 text-indigo-200 border-indigo-500/50' : `bg-transparent ${TEXT.tertiary} ${BORDER.default} hover:border-white/30`}`}
                     >
                       {q}
                     </button>
@@ -2313,7 +2319,7 @@ export function ProgressScreen({
 
               <button 
                 onClick={handleSaveSleep}
-                className="w-full py-3.5 bg-purple-600/80 hover:bg-purple-500/80 text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold mt-2 relative z-10 border border-purple-500/50"
+                className={`w-full py-3.5 bg-indigo-600/80 hover:bg-indigo-500/80 text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold mt-2 relative z-10 border border-indigo-500/50`}
               >
                 Save Record
               </button>
@@ -2342,30 +2348,30 @@ export function ProgressScreen({
               style={{ willChange: "transform, opacity" }}
               className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-6 group"
             >
-              <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/[0.02] to-teal-500/[0.02] pointer-events-none rounded-3xl" />
+              <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/[0.02] to-emerald-400/[0.02] pointer-events-none rounded-3xl" />
               <div className="flex justify-between items-center relative z-10">
-                <span className="text-sm font-light text-white tracking-wide">Log Bodyweight</span>
-                <button onClick={() => setShowWeightModal(false)} className="text-zinc-500 hover:text-white transition-colors">
+                <span className={`text-sm font-light ${TEXT.primary} tracking-wide`}>Log Bodyweight</span>
+                <button onClick={() => setShowWeightModal(false)} className={`${TEXT.disabled} hover:text-white transition-colors`}>
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               <div className="flex flex-col gap-4 relative z-10">
-                <label className="text-xs text-emerald-400/80 font-sans uppercase tracking-widest">Weight (kg)</label>
+                <label className={`text-xs ${COLOR.success.text}/80 ${FONT.body} uppercase tracking-widest`}>Weight (kg)</label>
                 <div className="flex gap-4">
                   <NumericInput 
                     min="20" max="500"
                     allowDecimals={true}
                     value={weightValue}
                     onChange={(val) => setWeightValue(val)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-lg font-light outline-none focus:border-emerald-500/30 transition-all font-sans"
+                    className={`w-full bg-white/5 border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-light outline-none focus:border-emerald-500/30 transition-all ${FONT.body}`}
                   />
                 </div>
               </div>
 
               <button 
                 onClick={handleSaveWeight}
-                className="w-full py-3.5 bg-emerald-600/80 hover:bg-emerald-500/80 text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold mt-2 relative z-10 border border-emerald-500/50"
+                className={`w-full py-3.5 bg-emerald-600/80 hover:bg-emerald-500/80 text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold mt-2 relative z-10 border border-emerald-500/50`}
               >
                 Save Record
               </button>
@@ -2380,20 +2386,20 @@ export function ProgressScreen({
           <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/90 backdrop-blur-sm" />
             <div className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-4 items-center z-10">
-              <div className="flex justify-between items-center w-full pb-2 border-b border-white/5">
-                <span className="text-sm font-light text-white tracking-wide">Scan Barcode</span>
+              <div className={`flex justify-between items-center w-full pb-2 border-b ${BORDER.hairline}`}>
+                <span className={`text-sm font-light ${TEXT.primary} tracking-wide`}>Scan Barcode</span>
                 <button
                   onClick={closeBarcodeScanner}
-                  className="text-zinc-500 hover:text-white transition-colors"
+                  className={`${TEXT.disabled} hover:text-white transition-colors`}
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               {/* Camera feed */}
-              <div className="w-full max-w-[280px] aspect-square rounded-2xl border border-white/10 overflow-hidden relative bg-black/60 flex flex-col items-center justify-center">
+              <div className={`w-full max-w-[280px] aspect-square ${CARD_RADIUS} border ${BORDER.default} overflow-hidden relative bg-black/60 flex flex-col items-center justify-center`}>
                 {cameraError ? (
-                  <div className="p-4 text-center text-xs text-zinc-500">
+                  <div className={`p-4 text-center text-xs ${TEXT.disabled}`}>
                     {cameraError}
                   </div>
                 ) : (
@@ -2402,13 +2408,13 @@ export function ProgressScreen({
                 <div className="absolute left-0 right-0 h-[2px] bg-red-500/85 shadow-[0_0_10px_rgba(239,68,68,0.85)] animate-pulse top-1/2 pointer-events-none" />
               </div>
 
-              <div className="text-[10px] text-zinc-500 font-sans tracking-wide text-center">
+              <div className={`text-[11px] ${TEXT.disabled} ${FONT.body} tracking-wide text-center`}>
                 Align barcode inside the frame to scan
               </div>
 
               <button
                 onClick={closeBarcodeScanner}
-                className="w-full py-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold border border-white/5"
+                className={`w-full py-3 bg-zinc-900 hover:bg-zinc-800 ${TEXT.tertiary} hover:text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.hairline}`}
               >
                 Cancel
               </button>
@@ -2423,8 +2429,8 @@ export function ProgressScreen({
           <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
             <div className="relative w-full max-w-xs bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col items-center justify-center gap-5 z-10">
-              <div className="w-10 h-10 border-2 border-zinc-700 border-t-blue-500 rounded-full animate-spin" />
-              <span className="text-white font-sans text-xs tracking-wider uppercase font-semibold">
+              <div className={`w-10 h-10 border-2 border-zinc-700 border-t-indigo-500 ${RADIUS.full} animate-spin`} />
+              <span className={`${TEXT.primary} ${FONT.body} text-xs tracking-wider uppercase font-semibold`}>
                 Looking up product...
               </span>
               <button
@@ -2433,7 +2439,7 @@ export function ProgressScreen({
                     lookupAbortControllerRef.current.abort();
                   }
                 }}
-                className="text-zinc-500 hover:text-zinc-300 text-xs font-sans tracking-widest uppercase transition-colors"
+                className={`${TEXT.disabled} hover:${TEXT.secondary} text-xs ${FONT.body} tracking-widest uppercase transition-colors`}
               >
                 Cancel
               </button>
@@ -2461,27 +2467,27 @@ export function ProgressScreen({
               transition={{ duration: 0.22, ease: "easeOut" }}
               className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-5 items-center text-center z-10"
             >
-              <div className="w-12 h-12 rounded-full bg-amber-500/10 flex items-center justify-center border border-amber-500/20">
-                <svg className="w-6 h-6 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <div className={`w-12 h-12 ${RADIUS.full} ${COLOR.warning.tint} flex items-center justify-center border ${COLOR.warning.border}`}>
+                <svg className={`w-6 h-6 ${COLOR.warning.text}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
                 </svg>
               </div>
               <div className="flex flex-col gap-1.5">
-                <h3 className="text-white text-sm font-semibold tracking-wide">Lookup timed out</h3>
-                <p className="text-zinc-500 text-xs font-light leading-relaxed max-w-[200px]">
+                <h3 className={`${TEXT.primary} text-sm font-semibold tracking-wide`}>Lookup timed out</h3>
+                <p className={`${TEXT.disabled} text-xs font-light leading-relaxed max-w-[200px]`}>
                   The product database took too long to respond. Try scanning again or enter details manually.
                 </p>
               </div>
               <div className="flex flex-col gap-2 w-full mt-1">
                 <button
                   onClick={() => { setLookupTimedOut(false); setShowModal(true); }}
-                  className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold"
+                  className={`w-full py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
                 >
                   Manual Entry
                 </button>
                 <button
                   onClick={() => setLookupTimedOut(false)}
-                  className="w-full py-3.5 bg-transparent hover:bg-white/5 text-zinc-400 hover:text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold border border-white/5"
+                  className={`w-full py-3.5 bg-transparent hover:bg-white/5 ${TEXT.tertiary} hover:${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.hairline}`}
                 >
                   Dismiss
                 </button>
@@ -2510,23 +2516,23 @@ export function ProgressScreen({
             >
               <div className="flex justify-between items-start gap-4">
                 <div className="flex flex-col gap-1">
-                  <span className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Product Scanned</span>
-                  <h3 className="text-white text-base font-medium tracking-wide leading-tight">
+                  <span className={TYPE.label}>Product Scanned</span>
+                  <h3 className={`${TEXT.primary} text-base font-medium tracking-wide leading-tight`}>
                     {scannedProduct.name}
                   </h3>
                   {scannedProduct.hasServingSize ? (
-                    <span className="text-[10px] text-zinc-400 font-light mt-0.5">
+                    <span className={`text-[11px] ${TEXT.tertiary} font-light mt-0.5`}>
                       Serving Size: {scannedProduct.servingSizeDisplay} ({scannedProduct.servingSizeGrams}g)
                     </span>
                   ) : (
-                    <span className="text-[10px] text-amber-400/80 font-light mt-0.5">
+                    <span className={`text-[11px] ${COLOR.warning.text}/80 font-light mt-0.5`}>
                       No serving size on package — values shown per 100g
                     </span>
                   )}
                 </div>
                 <button 
                   onClick={() => setScannedProduct(null)}
-                  className="text-zinc-500 hover:text-white transition-colors shrink-0"
+                  className={`${TEXT.disabled} hover:text-white transition-colors shrink-0`}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -2534,41 +2540,41 @@ export function ProgressScreen({
 
               {/* Nutrition grid or missing message */}
               {scannedProduct.nutritionUnavailable ? (
-                <div className="flex items-center justify-center p-6 bg-red-500/[0.03] border border-red-500/10 rounded-2xl">
-                  <span className="text-sm font-light text-red-400">Nutrition data unavailable.</span>
+                <div className={`flex items-center justify-center p-6 bg-red-500/[0.03] border border-red-500/10 ${CARD_RADIUS}`}>
+                  <span className={`text-sm font-light ${COLOR.danger.text}`}>Nutrition data unavailable.</span>
                 </div>
               ) : (
-                <div className="grid grid-cols-4 gap-2 bg-white/[0.02] border border-white/5 rounded-2xl p-4">
+                <div className={`grid grid-cols-4 gap-2 ${SURFACE.subtle} border ${BORDER.hairline} ${CARD_RADIUS} p-4`}>
                   {[
                     {
                       label: "Calories",
                       value: scannedPreview && scannedPreview.calories !== null ? Math.round(scannedPreview.calories) : "—",
                       unit: "kcal",
-                      color: "text-white"
+                      color: TEXT.primary
                     },
                     {
                       label: "Protein",
                       value: scannedPreview && scannedPreview.protein !== null ? formatScore(scannedPreview.protein) : "—",
                       unit: "g",
-                      color: "text-emerald-400"
+                      color: COLOR.success.text
                     },
                     {
                       label: "Carbs",
                       value: scannedPreview && scannedPreview.carbs !== null ? formatScore(scannedPreview.carbs) : "—",
                       unit: "g",
-                      color: "text-sky-400"
+                      color: COLOR.intelligence.text
                     },
                     {
                       label: "Fat",
                       value: scannedPreview && scannedPreview.fat !== null ? formatScore(scannedPreview.fat) : "—",
                       unit: "g",
-                      color: "text-indigo-400"
+                      color: COLOR.warning.text
                     },
                   ].map((m) => (
-                    <div key={m.label} className="flex flex-col items-center gap-0.5 bg-black/30 rounded-xl py-2 px-1">
+                    <div key={m.label} className={`flex flex-col items-center gap-0.5 bg-black/30 ${RADIUS.md} py-2 px-1`}>
                       <span className={`text-sm font-light leading-none ${m.color}`}>{m.value}</span>
-                      <span className="text-[8px] text-zinc-600 font-mono uppercase mt-1">{m.unit}</span>
-                      <span className="text-[8px] text-zinc-500 font-mono uppercase tracking-wider mt-0.5">{m.label}</span>
+                      <span className={`text-[11px] ${TEXT.disabled} ${FONT.body} uppercase mt-1`}>{m.unit}</span>
+                      <span className={`text-[11px] ${TEXT.disabled} ${FONT.body} uppercase tracking-wider mt-0.5`}>{m.label}</span>
                     </div>
                   ))}
                 </div>
@@ -2577,7 +2583,7 @@ export function ProgressScreen({
               {/* Quantity and Unit controls */}
               <div className="flex gap-3 items-end">
                 <div className="flex flex-col gap-1 flex-1">
-                  <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Quantity</label>
+                  <label className={TYPE.label}>Quantity</label>
                   <input
                     type="number"
                     step="any"
@@ -2601,21 +2607,21 @@ export function ProgressScreen({
                         setScannedQty(val);
                       }
                     }}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-amber-500/40 transition-all font-sans"
+                    className={`w-full bg-white/5 border ${BORDER.default} ${INPUT_RADIUS} px-4 py-2.5 ${TEXT.primary} text-sm outline-none focus:border-amber-500/40 transition-all ${FONT.body}`}
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] uppercase font-mono tracking-widest text-zinc-500">Unit</label>
+                  <label className={TYPE.label}>Unit</label>
                   <div className="flex gap-1">
                     {(["g", "ml", "serving", "piece"] as const).map((u) => (
                       <button
                         key={u}
                         type="button"
                         onClick={() => setScannedUnit(u)}
-                        className={`px-2.5 py-2 rounded-lg text-[10px] font-mono uppercase tracking-wide border transition-all ${
+                        className={`px-2.5 py-2 ${RADIUS.sm} text-[11px] ${FONT.body} uppercase tracking-wide border transition-all ${
                           scannedUnit === u
                             ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
-                            : "bg-white/5 border-white/10 text-zinc-500 hover:border-white/20 hover:text-zinc-300"
+                            : `bg-white/5 ${BORDER.default} ${TEXT.disabled} hover:border-white/20 hover:text-zinc-300`
                         }`}
                       >
                         {u}
@@ -2664,17 +2670,17 @@ export function ProgressScreen({
 
                     setScannedProduct(null);
                   }}
-                  className={`w-full py-3.5 text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold ${
+                  className={`w-full py-3.5 text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold ${
                     scannedProduct.nutritionUnavailable
-                      ? "bg-zinc-800 text-zinc-500 cursor-not-allowed border border-white/5"
-                      : "bg-blue-600 hover:bg-blue-500 text-white"
+                      ? `bg-zinc-800 ${TEXT.disabled} cursor-not-allowed border ${BORDER.hairline}`
+                      : `${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white`
                   }`}
                 >
                   Log Item
                 </button>
                 <button
                   onClick={() => setScannedProduct(null)}
-                  className="w-full py-3.5 bg-transparent hover:bg-white/5 text-zinc-400 hover:text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold border border-white/5"
+                  className={`w-full py-3.5 bg-transparent hover:bg-white/5 ${TEXT.tertiary} hover:${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.hairline}`}
                 >
                   Cancel
                 </button>
@@ -2701,15 +2707,15 @@ export function ProgressScreen({
               exit={{ opacity: 0, y: 15 }}
               className="relative w-full max-w-sm bg-[#0C0C0C] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-6 items-center text-center z-10"
             >
-              <div className="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center border border-red-500/20 shadow-[0_0_20px_rgba(239,68,68,0.2)]">
+              <div className={`w-12 h-12 ${RADIUS.full} ${COLOR.danger.tint} flex items-center justify-center border ${COLOR.danger.border} shadow-[0_0_20px_rgba(239,68,68,0.2)]`}>
                 <X className="w-6 h-6 text-red-500" />
               </div>
 
               <div className="flex flex-col gap-1">
-                <h3 className="text-white text-base font-bold tracking-widest uppercase">
+                <h3 className={`${TEXT.primary} text-base font-bold tracking-widest uppercase`}>
                   Product not found
                 </h3>
-                <p className="text-zinc-500 text-xs font-light max-w-[200px] leading-relaxed">
+                <p className={`${TEXT.disabled} text-xs font-light max-w-[200px] leading-relaxed`}>
                   We couldn't retrieve this item from the barcode database.
                 </p>
               </div>
@@ -2720,13 +2726,13 @@ export function ProgressScreen({
                     setProductNotFound(false);
                     setShowModal(true);
                   }}
-                  className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold"
+                  className={`w-full py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
                 >
                   Manual Entry
                 </button>
                 <button
                   onClick={() => setProductNotFound(false)}
-                  className="w-full py-3.5 bg-transparent hover:bg-white/5 text-zinc-400 hover:text-white text-xs font-sans uppercase tracking-widest rounded-xl transition-all font-semibold border border-white/5"
+                  className={`w-full py-3.5 bg-transparent hover:bg-white/5 ${TEXT.tertiary} hover:${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.hairline}`}
                 >
                   Cancel
                 </button>
@@ -2755,10 +2761,10 @@ export function ProgressScreen({
             exit={{ opacity: 0, y: 20 }}
             transition={{ duration: 0.22, ease: "easeOut" }}
             style={{ willChange: "transform, opacity", bottom: "calc(6rem + env(safe-area-inset-bottom))" }}
-            className="fixed left-1/2 -translate-x-1/2 z-[130] flex items-center gap-2 bg-[#1a1a1a] border border-white/10 rounded-full px-5 py-3 shadow-2xl"
+            className={`fixed left-1/2 -translate-x-1/2 z-[130] flex items-center gap-2 bg-[#1a1a1a] border ${BORDER.default} ${RADIUS.full} px-5 py-3 shadow-2xl`}
           >
-            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="text-xs font-sans text-white tracking-wide">Meal Logged</span>
+            <Check className={`w-3.5 h-3.5 ${COLOR.success.text} shrink-0`} />
+            <span className={`text-xs ${FONT.body} ${TEXT.primary} tracking-wide`}>Meal Logged</span>
           </motion.div>
         )}
       </AnimatePresence>
