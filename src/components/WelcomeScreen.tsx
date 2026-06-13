@@ -2,6 +2,8 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Heart, Brain, Shield, Terminal, CheckCircle2, AlertTriangle, Cpu } from "lucide-react";
 import { firebaseConfig, CLOUD_SYNC_ENABLED, db } from "../utils/firebase";
+import { FONT, TYPE } from "../styles/typography";
+import { COLOR, TEXT } from "../styles/colors";
 
 interface WelcomeScreenProps {
   onStart: () => void;
@@ -47,17 +49,17 @@ export default function WelcomeScreen({
         className="flex justify-between items-center z-10 w-full pb-4"
       >
         {/* Biometric Sync badge in top-left */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.02] border border-white/5 text-[9px] font-sans text-zinc-400 backdrop-blur-md shadow-sm relative overflow-hidden group hover:bg-white/[0.04] transition-colors cursor-default">
+        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.02] border border-white/5 text-[11px] font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:bg-white/[0.04] transition-colors cursor-default`}>
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent skew-x-[-20deg] animate-shine pointer-events-none" />
           <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 relative z-10 shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
-          <span className="relative z-10 text-white/90 font-medium font-mono">Biometric Sync</span>
+          <span className={`relative z-10 text-white/90 font-medium ${FONT.body}`}>Biometric Sync</span>
         </div>
 
         {/* v1.2 version badge in top-right with shimmer/glow */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.02] border border-white/5 text-[9px] font-sans text-zinc-400 backdrop-blur-md shadow-sm relative overflow-hidden group hover:bg-white/[0.04] transition-colors cursor-default">
+        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.02] border border-white/5 text-[11px] font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:bg-white/[0.04] transition-colors cursor-default`}>
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent skew-x-[-20deg] animate-shine pointer-events-none" />
           <span className="w-1.5 h-1.5 rounded-full bg-amber-400 relative z-10 shadow-[0_0_8px_rgba(245,158,11,0.8)] animate-pulse" />
-          <span className="relative z-10 text-white/90 font-medium font-mono">v1.2</span>
+          <span className={`relative z-10 text-white/90 font-medium ${FONT.body}`}>v1.2</span>
         </div>
       </motion.div>
 
@@ -70,19 +72,19 @@ export default function WelcomeScreen({
         >
           <div className="flex flex-col gap-2">
             <div className="flex justify-between items-center">
-              <span className="text-[9px] font-sans tracking-[0.25em] text-zinc-400 uppercase font-semibold">
+              <span className={`text-[11px] font-sans tracking-[0.25em] ${TEXT.tertiary} uppercase font-semibold`}>
                 SYSTEM CALIBRATION
               </span>
               {onClearError && (
                 <button 
                   onClick={onClearError}
-                  className="text-[9px] font-sans tracking-widest text-zinc-500 hover:text-zinc-200 transition-colors uppercase font-light"
+                  className={`text-[11px] font-sans tracking-widest ${TEXT.disabled} hover:text-zinc-200 transition-colors uppercase font-light`}
                 >
                   dismiss
                 </button>
               )}
             </div>
-            <p className="text-[9.5px] text-zinc-400 tracking-wide font-light leading-relaxed">
+            <p className={`${TYPE.body.secondary} tracking-wide`}>
               {authError}
             </p>
           </div>
@@ -113,7 +115,7 @@ export default function WelcomeScreen({
             
             {/* Fallback placeholder until user uploads the file */}
             <div className="hidden flex-col items-center justify-center text-center absolute inset-0 z-20">
-              <span className="text-[10px] uppercase text-zinc-600 tracking-widest border border-dashed border-zinc-800 p-2 rounded-lg bg-black/50 backdrop-blur-sm">
+              <span className="text-[11px] uppercase text-zinc-600 tracking-widest border border-dashed border-zinc-800 p-2 rounded-lg bg-black/50 backdrop-blur-sm">
                 Awaiting<br/>Logo
               </span>
             </div>
@@ -133,7 +135,7 @@ export default function WelcomeScreen({
           initial={{ opacity: 0, y: 5 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1.2, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          className="text-[9px] font-sans text-zinc-500 uppercase tracking-[0.2em] mb-4"
+          className={`text-[11px] font-sans ${TEXT.disabled} uppercase tracking-[0.2em] mb-4`}
         >
           Built for disciplined self-improvement.
         </motion.div>
@@ -143,7 +145,7 @@ export default function WelcomeScreen({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1.4, delay: 0.4 }}
-            className="flex items-center justify-center px-4 py-2.5 rounded-xl bg-white/[0.02] border border-white/5 text-[9px] font-sans tracking-[0.2em] text-zinc-500 uppercase backdrop-blur-md shadow-sm"
+            className={`flex items-center justify-center px-4 py-2.5 rounded-xl bg-white/[0.02] border border-white/5 text-[11px] font-sans tracking-[0.2em] ${TEXT.disabled} uppercase backdrop-blur-md shadow-sm`}
           >
             ATHLETE ACCOUNT : <span className="text-white font-semibold ml-1.5">{autherName}</span>
           </motion.div>
@@ -152,7 +154,7 @@ export default function WelcomeScreen({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 1.4, delay: 0.4 }}
-            className="text-[10px] font-light tracking-[0.2em] text-zinc-500/90 max-w-[280px] uppercase"
+            className="text-[11px] font-light tracking-[0.2em] text-zinc-500/90 max-w-[280px] uppercase"
           >
             Precision Physique Intelligence
           </motion.p>
@@ -176,7 +178,7 @@ export default function WelcomeScreen({
             >
               <Heart className="w-3.5 h-3.5 text-amber-500 mb-2" />
             </motion.div>
-            <span className="text-[8px] uppercase font-sans tracking-widest text-white font-medium">Performance</span>
+            <span className={`text-[11px] uppercase font-sans tracking-widest ${TEXT.primary} font-medium`}>Performance</span>
             <motion.span 
               animate={{
                 boxShadow: [
@@ -197,21 +199,21 @@ export default function WelcomeScreen({
                 opacity: [0.6, 1, 0.6]
               }}
               transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
-              style={{ filter: "drop-shadow(0 0 4px rgba(6,182,212,0.5))" }}
+              style={{ filter: "drop-shadow(0 0 4px rgba(129,140,248,0.5))" }}
             >
-              <Brain className="w-3.5 h-3.5 text-cyan-400 mb-2" />
+              <Brain className={`w-3.5 h-3.5 ${COLOR.intelligence.text} mb-2`} />
             </motion.div>
-            <span className="text-[8px] uppercase font-sans tracking-widest text-white font-medium">Insights</span>
+            <span className={`text-[11px] uppercase font-sans tracking-widest ${TEXT.primary} font-medium`}>Insights</span>
             <motion.span 
               animate={{
                 boxShadow: [
-                  "0 0 2px rgba(6,182,212,0.2)",
-                  "0 0 8px rgba(6,182,212,0.8)",
-                  "0 0 2px rgba(6,182,212,0.2)"
+                  "0 0 2px rgba(129,140,248,0.2)",
+                  "0 0 8px rgba(129,140,248,0.8)",
+                  "0 0 2px rgba(129,140,248,0.2)"
                 ]
               }}
               transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
-              className="w-1 h-1 rounded-full bg-cyan-400 mt-2" 
+              className="w-1 h-1 rounded-full bg-indigo-400 mt-2" 
             />
           </div>
 
@@ -226,7 +228,7 @@ export default function WelcomeScreen({
             >
               <Shield className="w-3.5 h-3.5 text-emerald-400 mb-2" />
             </motion.div>
-            <span className="text-[8px] uppercase font-sans tracking-widest text-white font-medium">Recovery</span>
+            <span className={`text-[11px] uppercase font-sans tracking-widest ${TEXT.primary} font-medium`}>Recovery</span>
             <motion.span 
               animate={{
                 boxShadow: [
@@ -256,7 +258,7 @@ export default function WelcomeScreen({
             className="w-full active:scale-[0.98] transition-all duration-300 relative group bg-white text-zinc-950 font-normal py-4 px-6 rounded-2xl font-sans text-[11px] tracking-[0.2em] uppercase shadow-[0_4px_24px_rgba(255,255,255,0.15)] overflow-hidden flex items-center justify-center gap-2.5 disabled:opacity-50"
           >
             {isAuthLoading ? (
-              <span className="animate-pulse tracking-widest font-mono text-[9px] text-zinc-700">Calibrating Cloud Sync...</span>
+              <span className={`animate-pulse tracking-widest ${FONT.body} text-[11px] text-zinc-700`}>Calibrating Cloud Sync...</span>
             ) : (
               <>
                 <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
@@ -282,7 +284,7 @@ export default function WelcomeScreen({
                 <button
                   id="btn-start-analysis"
                   onClick={onStart}
-                  className="w-full active:scale-[0.98] transition-all duration-300 relative group bg-white/5 border border-white/10 text-white/50 hover:text-white/90 hover:bg-white/10 hover:border-white/20 py-3 px-6 rounded-2xl font-sans font-light text-[10px] tracking-[0.2em] uppercase overflow-hidden"
+                  className="w-full active:scale-[0.98] transition-all duration-300 relative group bg-white/5 border border-white/10 text-white/50 hover:text-white/90 hover:bg-white/10 hover:border-white/20 py-3 px-6 rounded-2xl font-sans font-light text-[11px] tracking-[0.2em] uppercase overflow-hidden"
                 >
                   <span className="relative z-10 flex items-center justify-center gap-2">
                     New Core Assessment
@@ -320,7 +322,7 @@ export default function WelcomeScreen({
 
         <div className="flex flex-col items-center gap-1.5 text-center mt-4">
           <div className="flex flex-col items-center">
-            <div className="text-[9px] text-white font-sans font-medium tracking-[0.4em] uppercase text-center ml-[0.4em]">
+            <div className={`text-[11px] ${TEXT.primary} font-sans font-medium tracking-[0.4em] uppercase text-center ml-[0.4em]`}>
               Designed and built in India
             </div>
             {/* Minimalist Flag Stripe with luxury dynamic breathing glow */}
@@ -346,7 +348,7 @@ export default function WelcomeScreen({
           <button
             type="button"
             onClick={() => setShowDiagnostics(!showDiagnostics)}
-            className="mt-4 px-2.5 py-1 rounded border border-white/5 bg-white/[0.01] text-[8px] font-mono tracking-widest text-zinc-500 hover:text-zinc-300 hover:border-white/10 uppercase transition-all duration-200 flex items-center gap-1.5 cursor-pointer focus:outline-none"
+            className={`mt-4 px-2.5 py-1 rounded border border-white/5 bg-white/[0.01] text-[11px] ${FONT.body} tracking-widest ${TEXT.disabled} hover:text-zinc-300 hover:border-white/10 uppercase transition-all duration-200 flex items-center gap-1.5 cursor-pointer focus:outline-none`}
           >
             <Terminal className="w-2.5 h-2.5 text-zinc-500" />
             {showDiagnostics ? "Hide Panel" : "Show Diagnostics"}
@@ -367,13 +369,13 @@ export default function WelcomeScreen({
             <div className="flex justify-between items-center border-b border-white/5 pb-3 mb-4">
               <div className="flex items-center gap-2">
                 <Cpu className="w-4 h-4 text-zinc-400" />
-                <span className="text-[10px] font-sans tracking-[0.2em] text-white uppercase font-bold">
+                <span className={`text-[11px] font-sans tracking-[0.2em] ${TEXT.primary} uppercase font-bold`}>
                   VAELOR CORE INTERFACE
                 </span>
               </div>
               <button 
                 onClick={() => setShowDiagnostics(false)}
-                className="text-[9px] font-mono tracking-widest text-zinc-400 hover:text-white uppercase transition-colors"
+                className={`text-[11px] ${FONT.mono} tracking-widest ${TEXT.tertiary} hover:text-white uppercase transition-colors`}
               >
                 Close [esc]
               </button>
@@ -382,21 +384,21 @@ export default function WelcomeScreen({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-3">
                 <div className="border border-white/5 rounded-xl p-3 bg-white/[0.01]">
-                  <span className="block text-[8px] font-mono tracking-widest text-zinc-500 uppercase mb-1">PROJECT CONFIGURATION</span>
+                  <span className={`block text-[11px] ${FONT.mono} tracking-widest ${TEXT.disabled} uppercase mb-1`}>PROJECT CONFIGURATION</span>
                   <div className="space-y-1.5">
-                    <div className="flex justify-between text-[10px] font-mono text-zinc-400">
+                    <div className={`flex justify-between text-[11px] ${FONT.mono} text-zinc-400`}>
                       <span>PROJECT_ID:</span>
                       <span className="text-white select-all">{firebaseConfig.projectId || "MISSING"}</span>
                     </div>
-                    <div className="flex justify-between text-[10px] font-mono text-zinc-400">
+                    <div className={`flex justify-between text-[11px] ${FONT.mono} text-zinc-400`}>
                       <span>AUTH_DOMAIN:</span>
                       <span className="text-white select-all">{firebaseConfig.authDomain || "MISSING"}</span>
                     </div>
-                    <div className="flex justify-between text-[10px] font-mono text-zinc-400">
+                    <div className={`flex justify-between text-[11px] ${FONT.mono} text-zinc-400`}>
                       <span>HOSTNAME:</span>
                       <span className="text-white select-all">{currentHostname}</span>
                     </div>
-                    <div className="flex justify-between text-[10px] font-mono text-zinc-400">
+                    <div className={`flex justify-between text-[11px] ${FONT.mono} text-zinc-400`}>
                       <span>SYNC ENGINE:</span>
                       <span className={CLOUD_SYNC_ENABLED ? "text-emerald-400 font-bold" : "text-amber-500 font-bold"}>
                         {CLOUD_SYNC_ENABLED ? "CLOUD_SYNC_ACTIVE" : "STANDBY_OFFLINE_ONLY"}
@@ -406,9 +408,9 @@ export default function WelcomeScreen({
                 </div>
 
                 <div className="border border-white/5 rounded-xl p-3 bg-white/[0.01]">
-                  <span className="block text-[8px] font-mono tracking-widest text-zinc-500 uppercase mb-1">FIREBASE CORE SERVICE</span>
+                  <span className={`block text-[11px] ${FONT.mono} tracking-widest ${TEXT.disabled} uppercase mb-1`}>FIREBASE CORE SERVICE</span>
                   <div className="space-y-1.5">
-                    <div className="flex justify-between items-center text-[10px] font-mono text-zinc-400">
+                    <div className={`flex justify-between items-center text-[11px] ${FONT.mono} text-zinc-400`}>
                       <span>INIT_STATUS:</span>
                       <span className="flex items-center gap-1">
                         {isInitialized ? (
@@ -418,13 +420,13 @@ export default function WelcomeScreen({
                           </>
                         ) : (
                           <>
-                            <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-                            <span className="text-rose-500 font-bold">UNINITIALIZED</span>
+                            <AlertTriangle className={`w-3.5 h-3.5 ${COLOR.danger.text}`} />
+                            <span className={`${COLOR.danger.text} font-bold`}>UNINITIALIZED</span>
                           </>
                         )}
                       </span>
                     </div>
-                    <div className="flex justify-between text-[10px] font-mono text-zinc-400">
+                    <div className={`flex justify-between text-[11px] ${FONT.mono} text-zinc-400`}>
                       <span>FIRESTORE CACHE:</span>
                       <span className="text-emerald-400">IN_MEMORY_CACHE</span>
                     </div>
@@ -435,19 +437,19 @@ export default function WelcomeScreen({
               <div className="space-y-3">
                 <div className="border border-white/5 rounded-xl p-3 bg-white/[0.01] h-full flex flex-col justify-between">
                   <div>
-                    <span className="block text-[8px] font-mono tracking-widest text-zinc-500 uppercase mb-2">DOMAIN AUTHORIZATION MANUAL</span>
-                    <p className="text-[10px] text-zinc-400 leading-relaxed space-y-2">
-                      Authentication popups will report <code className="text-rose-400">auth/unauthorized-domain</code> if your console project settings are outdated.
+                    <span className={`block text-[11px] ${FONT.mono} tracking-widest ${TEXT.disabled} uppercase mb-2`}>DOMAIN AUTHORIZATION MANUAL</span>
+                    <p className={`${TYPE.body.secondary} space-y-2`}>
+                      Authentication popups will report <code className={COLOR.danger.text}>auth/unauthorized-domain</code> if your console project settings are outdated.
                     </p>
-                    <ul className="text-[9.5px] text-zinc-400 space-y-1.5 mt-2 list-decimal list-inside leading-relaxed">
+                    <ul className={`${TYPE.body.secondary} space-y-1.5 mt-2 list-decimal list-inside`}>
                       <li>Open the <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer" className="text-white underline hover:text-zinc-300">Firebase Console</a></li>
                       <li>Go to <strong className="text-white">Authentication</strong> &gt; <strong className="text-white">Settings</strong> &gt; <strong className="text-white">Authorized domains</strong></li>
-                      <li>Double check that the exact host <code className="text-emerald-400 select-all font-mono italic">{currentHostname}</code> page is listed</li>
+                      <li>Double check that the exact host <code className={`text-emerald-400 select-all ${FONT.mono} italic`}>{currentHostname}</code> page is listed</li>
                       <li>Confirm that the Secrets variables (<code className="text-zinc-300">VITE_FIREBASE_API_KEY</code>, <code className="text-zinc-300">VITE_FIREBASE_AUTH_DOMAIN</code> etc.) are inputted correctly with no trailing whitespaces.</li>
                     </ul>
                   </div>
                   <div className="border-t border-white/5 pt-2 mt-2">
-                    <p className="text-[8px] font-mono text-zinc-500 leading-normal">
+                    <p className={`text-[11px] ${FONT.mono} ${TEXT.disabled} leading-normal`}>
                       A rebuild is NOT needed after domain changes. Host additions are immediately applied on Firebase's authentication servers.
                     </p>
                   </div>

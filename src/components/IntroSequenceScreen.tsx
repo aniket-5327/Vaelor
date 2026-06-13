@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useRef } from "react";
 import { motion } from "motion/react";
 import { Network, Moon, Check, ChevronRight } from "lucide-react";
+import { FONT } from "../styles/typography";
+import { COLOR, TEXT } from "../styles/colors";
 
 interface IntroSequenceScreenProps {
   onComplete: () => void;
@@ -68,8 +70,8 @@ const CNSVisual = ({ isActive }: { isActive: boolean }) => {
 
       <div className="flex flex-col items-center justify-center space-y-2.5 z-10">
         <Network className="w-8 h-8 text-zinc-400" />
-        <span className="text-[10px] font-mono tracking-[0.25em] text-zinc-500 uppercase">CNS Link</span>
-        <span className="text-4xl sm:text-5xl font-mono text-white font-extrabold tracking-tight">
+        <span className={`text-[11px] ${FONT.body} tracking-[0.25em] ${TEXT.disabled} uppercase`}>CNS Link</span>
+        <span className={`text-4xl sm:text-5xl ${FONT.display} text-white font-extrabold tracking-tight`}>
           {percent}<span className="text-amber-500 text-xl sm:text-2xl ml-0.5">%</span>
         </span>
       </div>
@@ -124,7 +126,7 @@ const MacroBar = ({ label, targetVal, unit, targetPercent, colorClass, shadowCla
         <span>{label}</span>
         <span>
           <Counter target={targetVal} isActive={isActive} duration={duration} />
-          <span className="text-[10px] text-zinc-400 ml-0.5">{unit}</span>
+          <span className={`text-[11px] ${TEXT.tertiary} ml-0.5`}>{unit}</span>
         </span>
       </div>
       <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
@@ -247,9 +249,9 @@ const RecoveryVisual = ({ isActive }: { isActive: boolean }) => {
       <div className="flex items-center justify-between pb-2 border-b border-white/5">
         <div className="flex items-center space-x-2">
           <Moon className="w-3.5 h-3.5 text-zinc-400" />
-          <span className="text-[9px] font-mono tracking-widest text-zinc-500 uppercase">Sleep & Recovery</span>
+          <span className={`text-[11px] ${FONT.body} tracking-widest ${TEXT.disabled} uppercase`}>Sleep & Recovery</span>
         </div>
-        <span className="text-[9px] font-mono text-amber-500 font-bold uppercase tracking-wider">Sync Completed</span>
+        <span className={`text-[11px] ${FONT.body} ${COLOR.warning.text} font-bold uppercase tracking-wider`}>Sync Completed</span>
       </div>
       
       <div className="grid grid-cols-2 gap-4 pt-1">
@@ -258,8 +260,8 @@ const RecoveryVisual = ({ isActive }: { isActive: boolean }) => {
           { label: "Sleep Score", val: sleep, suffix: "%" }
         ].map((metric) => (
           <div key={metric.label} className="bg-white/[0.02] border border-white/5 p-3.5 rounded-xl flex flex-col space-y-1 text-left">
-            <span className="text-[8px] uppercase tracking-wider text-zinc-500 font-sans">{metric.label}</span>
-            <span className="text-2xl font-mono text-white tracking-tight font-extrabold">{metric.val}{metric.suffix}</span>
+            <span className={`text-[11px] uppercase tracking-wider ${TEXT.disabled} font-sans`}>{metric.label}</span>
+            <span className={`text-2xl ${FONT.display} text-white tracking-tight font-extrabold`}>{metric.val}{metric.suffix}</span>
             <div className="h-0.5 bg-white/5 w-full rounded-full overflow-hidden mt-1">
               <motion.div
                 initial={{ width: 0 }}
@@ -316,10 +318,10 @@ const PhysiqueVisual = ({ isActive }: { isActive: boolean }) => {
   return (
     <div className="w-full max-w-[290px] flex flex-col space-y-4 border border-white/10 bg-black p-5 rounded-2xl">
       <div className="flex items-center justify-between pb-2.5 border-b border-white/5 w-full">
-        <span className="text-[9px] font-mono font-medium tracking-[0.15em] uppercase text-zinc-500">
+        <span className={`text-[11px] ${FONT.body} font-medium tracking-[0.15em] uppercase ${TEXT.disabled}`}>
           Anatomical Constants
         </span>
-        <span className="text-[11px] font-mono font-extrabold tracking-[0.25em] uppercase text-amber-500 animate-pulse">
+        <span className={`text-[11px] ${FONT.body} font-extrabold tracking-[0.25em] uppercase ${COLOR.warning.text} animate-pulse`}>
           Sync Active
         </span>
       </div>
@@ -332,10 +334,10 @@ const PhysiqueVisual = ({ isActive }: { isActive: boolean }) => {
           { label: "Body Mass Index", val: bmi, suffix: "" }
         ].map((metric) => (
           <div key={metric.label} className="flex justify-between items-center pr-1 w-full text-left">
-            <span className="text-[9px] uppercase tracking-wider text-zinc-400 font-sans">{metric.label}</span>
-            <span className="text-xs text-white font-mono font-bold">
+            <span className={`text-[11px] uppercase tracking-wider ${TEXT.tertiary} font-sans`}>{metric.label}</span>
+            <span className={`text-xs text-white ${FONT.body} font-bold`}>
               {metric.val}
-              {metric.suffix && <span className="text-[9.5px] text-amber-500 ml-0.5">{metric.suffix}</span>}
+              {metric.suffix && <span className={`text-[11px] ${COLOR.warning.text} ml-0.5`}>{metric.suffix}</span>}
             </span>
           </div>
         ))}
@@ -372,7 +374,7 @@ const AdaptiveVisual = ({ isActive }: { isActive: boolean }) => {
   return (
     <div className="w-full max-w-[290px] flex flex-col space-y-4 border border-white/10 bg-black p-5 rounded-2xl text-left font-sans">
       <div className="pb-2.5 border-b border-white/5 text-center">
-        <span className="text-[9px] font-mono tracking-widest text-zinc-500 uppercase font-semibold">Engine Activation Matrix</span>
+        <span className={`text-[11px] ${FONT.body} tracking-widest ${TEXT.disabled} uppercase font-semibold`}>Engine Activation Matrix</span>
       </div>
       
       <div className="space-y-2.5 pt-1">
@@ -394,10 +396,10 @@ const AdaptiveVisual = ({ isActive }: { isActive: boolean }) => {
                   <Check className="w-2.5 h-2.5 shrink-0" />
                 </div>
                 <div className="flex flex-col">
-                  <span className={`text-[9.5px] font-bold tracking-wide transition-colors ${isItemActive ? "text-white" : "text-zinc-500"}`}>
+                  <span className={`text-[11px] font-bold tracking-wide transition-colors ${isItemActive ? TEXT.primary : TEXT.disabled}`}>
                     {item.name}
                   </span>
-                  <span className="text-[8px] text-zinc-500 font-sans tracking-tight">
+                  <span className={`text-[11px] ${TEXT.disabled} font-sans tracking-tight`}>
                     {item.desc}
                   </span>
                 </div>
@@ -674,10 +676,10 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
 
       {/* Top Header Section */}
       <div className="fixed top-0 left-0 right-0 h-16 w-full flex justify-between items-center z-40 px-8 shrink-0 bg-gradient-to-b from-black to-transparent">
-        <span className="text-[10px] font-sans tracking-[0.25em] uppercase text-zinc-500 font-medium">
+        <span className={`text-[11px] font-sans tracking-[0.25em] uppercase ${TEXT.disabled} font-medium`}>
           Vaelor Platform
         </span>
-        <span className="text-[9px] font-mono tracking-[0.15em] uppercase text-zinc-500">
+        <span className={`text-[11px] ${FONT.body} tracking-[0.15em] uppercase ${TEXT.disabled}`}>
           Calibration Index // {activeSlide + 1} of 5
         </span>
       </div>
@@ -722,7 +724,7 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
                 initial={{ opacity: 0, x: -30 }}
                 animate={activeSlide === 1 ? { opacity: 1, x: 0 } : { opacity: 0, x: -30 }}
                 transition={{ duration: 0.5, ease: "easeOut" }}
-                className="text-xs sm:text-sm font-mono tracking-[0.2em] uppercase text-zinc-500 font-bold"
+                className={`text-xs sm:text-sm ${FONT.body} tracking-[0.2em] uppercase ${TEXT.disabled} font-bold`}
               >
                 Target Daily
               </motion.span>
@@ -753,8 +755,8 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
                 targetVal={240}
                 unit="g"
                 targetPercent="85%"
-                colorClass="bg-purple-500"
-                shadowClass="shadow-[0_0_8px_rgba(168,85,247,0.5)]"
+                colorClass={COLOR.intelligence.solid}
+                shadowClass="shadow-[0_0_8px_rgba(99,102,241,0.5)]"
                 isActive={activeSlide === 1}
                 duration={3000}
               />
@@ -763,8 +765,8 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
                 targetVal={75}
                 unit="g"
                 targetPercent="65%"
-                colorClass="bg-pink-500"
-                shadowClass="shadow-[0_0_8px_rgba(236,72,153,0.5)]"
+                colorClass={COLOR.warning.solid}
+                shadowClass="shadow-[0_0_8px_rgba(245,158,11,0.5)]"
                 isActive={activeSlide === 1}
                 duration={3000}
               />
