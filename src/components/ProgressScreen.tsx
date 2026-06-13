@@ -1422,7 +1422,7 @@ export function ProgressScreen({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.7 }}
-          className="flex flex-col gap-4 !mt-2"
+          className="flex flex-col gap-4 mt-2!"
         >
           <div ref={sleepLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
             <button
@@ -1454,8 +1454,8 @@ export function ProgressScreen({
                       Recorded Sessions
                     </span>
                     {hasLoggedSleepToday ? (
-                       <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-white/5 px-2.5 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${TEXT.tertiary}`}>
-                         Sleep Logged For Cycle
+                       <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-white/5 px-1.5 py-0.5 font-sans font-medium uppercase text-[10px] tracking-[0.06em] ${TEXT.tertiary}`}>
+                         Sleep Logged
                        </span>
                     ) : (
                        <button 
@@ -1572,7 +1572,7 @@ export function ProgressScreen({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.6 }}
-          className="flex flex-col gap-4 !mt-2"
+          className="flex flex-col gap-4 mt-2!"
         >
           <div ref={weightLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
             <button
@@ -1604,8 +1604,8 @@ export function ProgressScreen({
                       Recorded Sessions
                     </span>
                     {hasLoggedWeightThisWeek ? (
-                       <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-white/5 px-2.5 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${TEXT.tertiary}`}>
-                         Weight Logged For Cycle
+                       <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-white/5 px-1.5 py-0.5 font-sans font-medium uppercase text-[10px] tracking-[0.06em] ${TEXT.tertiary}`}>
+                         Weight Logged
                        </span>
                     ) : (
                        <button 
