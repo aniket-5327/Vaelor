@@ -707,7 +707,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     >
                       <div className="flex justify-between items-center w-full">
                         <span className="text-xs font-semibold tracking-wider">{act.name}</span>
-                        <span className={`text-[11px] font-sans uppercase ${activityLevel === act.name ? "text-zinc-650" : "text-zinc-500"}`}>
+                        <span className={`text-[11px] font-sans uppercase ${activityLevel === act.name ? "text-zinc-600" : "text-zinc-500"}`}>
                           {act.label}
                         </span>
                       </div>

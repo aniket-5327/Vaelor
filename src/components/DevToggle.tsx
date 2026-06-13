@@ -26,7 +26,7 @@ export function DevToggle() {
             transition={{ duration: 0.2 }}
             className="fixed bottom-20 right-6 z-[9999] bg-[#0A0A0A]/90 backdrop-blur-md border border-white/10 rounded-xl p-3 shadow-2xl flex flex-col gap-2 min-w-[180px]"
           >
-            <div className="text-[9px] uppercase tracking-wider text-zinc-500 font-mono font-bold px-2 pb-1 border-b border-white/5">
+            <div className="text-xs uppercase tracking-wider text-zinc-500 font-sans font-bold px-2 pb-1 border-b border-white/5">
               Dev Onboarding Bypass
             </div>
             

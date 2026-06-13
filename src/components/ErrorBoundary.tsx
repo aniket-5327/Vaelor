@@ -64,7 +64,7 @@ export default class ErrorBoundary extends Component<Props, State> {
               </button>
               <button 
                 onClick={this.handleGoHome}
-                className="flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 active:bg-zinc-850 text-zinc-200 border border-white/10 font-medium text-sm transition-all duration-200 w-full cursor-pointer"
+                className="flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 active:bg-zinc-950 text-zinc-200 border border-white/10 font-medium text-sm transition-all duration-200 w-full cursor-pointer"
               >
                 <LayoutDashboard className="w-4 h-4" />
                 Go To Dashboard
