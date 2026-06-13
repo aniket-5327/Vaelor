@@ -14,6 +14,9 @@ import AnalysisScreen from "./components/AnalysisScreen";
 import { MainAppScreen } from "./components/MainAppScreen";
 import { DevToggle } from "./components/DevToggle";
 import { DebugConsole } from "./components/DebugConsole";
+import { BACKGROUND, TEXT, COLOR } from "./styles/colors";
+import { RADIUS } from "./styles/radii";
+import { FONT } from "./styles/typography";
 import { calculatePhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
 import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog } from "./types";
 import { mockAnswers } from "./utils/mockData";
@@ -94,13 +97,13 @@ function StandardAppScreen({
 
   if (!answers || !aiAnalysis) {
     return (
-      <div className="w-full h-full flex flex-col justify-center items-center bg-[#050505] text-center p-8 relative overflow-hidden font-sans">
+      <div className={`w-full h-full flex flex-col justify-center items-center ${BACKGROUND.canvas} text-center p-8 relative overflow-hidden ${FONT.body}`}>
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-emerald-500/10 to-transparent animate-pulse" />
         <div className="absolute -top-[10%] left-1/2 -translate-x-1/2 w-64 h-64 bg-emerald-500/[0.01] rounded-full blur-3xl opacity-50" />
         <div className="h-16 w-16 mb-4 flex flex-col items-center justify-center relative select-none">
           <img src="/v-logo-1.png" alt="Vaelor" className="w-12 h-12 object-contain animate-pulse opacity-50" />
         </div>
-        <div className="text-[10px] font-sans tracking-[0.4em] text-zinc-500 uppercase mb-1">
+        <div className={`text-xs font-sans tracking-[0.4em] ${TEXT.disabled} uppercase mb-1`}>
           Synchronizing Profile
         </div>
       </div>
@@ -124,23 +127,23 @@ function StandardAppScreen({
           role="alert"
           aria-live="assertive"
         >
-          <div className="flex items-start gap-3 bg-zinc-900/95 border border-amber-500/30 rounded-xl px-4 py-3 shadow-xl shadow-black/40 backdrop-blur-md">
+          <div className={`flex items-start gap-3 ${BACKGROUND.raisedBlur} border ${COLOR.warning.border} ${RADIUS.md} px-4 py-3 shadow-xl shadow-black/40 backdrop-blur-md`}>
             {/* Warning icon */}
             <div className="flex-shrink-0 mt-0.5">
-              <svg className="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className={`w-4 h-4 ${COLOR.warning.text}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
               </svg>
             </div>
             {/* Message */}
             <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-semibold text-amber-400 tracking-wide uppercase mb-0.5">Cloud Sync Warning</p>
-              <p className="text-[11px] text-zinc-300 leading-relaxed">{syncError}</p>
+              <p className={`text-xs font-semibold ${COLOR.warning.text} tracking-wide uppercase mb-0.5`}>Cloud Sync Warning</p>
+              <p className={`text-xs ${TEXT.secondary} leading-relaxed`}>{syncError}</p>
             </div>
             {/* Dismiss button */}
             <button
               id="sync-error-dismiss-btn"
               onClick={onDismissSyncError}
-              className="flex-shrink-0 text-zinc-500 hover:text-zinc-300 transition-colors mt-0.5"
+              className={`flex-shrink-0 ${TEXT.disabled} hover:${TEXT.secondary} transition-colors mt-0.5`}
               aria-label="Dismiss sync warning"
             >
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -1171,7 +1174,7 @@ function AppInner() {
 
   if (!isVisualLoadingComplete) {
     return (
-      <div className="w-full h-full flex flex-col justify-center items-center bg-black text-center p-8 relative overflow-hidden font-sans select-none animate-none">
+      <div className={`w-full h-full flex flex-col justify-center items-center ${BACKGROUND.canvas} text-center p-8 relative overflow-hidden ${FONT.body} select-none animate-none`}>
         {/* Amber accent line at the top */}
         <div className="absolute top-0 left-0 right-0 h-[2px] bg-amber-500/20" />
         
@@ -1188,12 +1191,12 @@ function AppInner() {
         </motion.div>
         
         {/* Loading percentage counter */}
-        <div className="text-3xl font-mono font-extrabold text-white tracking-tight mb-4">
-          {Math.round(loadingProgress)}<span className="text-amber-500 text-lg">%</span>
+        <div className={`text-3xl font-sans font-extrabold ${TEXT.primary} tracking-tight mb-4`}>
+          {Math.round(loadingProgress)}<span className={`${COLOR.warning.text} text-lg`}>%</span>
         </div>
 
         {/* Smooth progress bar */}
-        <div className="w-48 h-1 bg-white/10 rounded-full overflow-hidden mb-3">
+        <div className={`w-48 h-1 bg-white/10 ${RADIUS.full} overflow-hidden mb-3`}>
           <div 
             className="h-full bg-amber-500 transition-all duration-150 ease-out" 
             style={{ width: `${loadingProgress}%` }}
@@ -1202,7 +1205,7 @@ function AppInner() {
 
         {/* Small status text underneath */}
         <div className="h-4">
-          <span className="text-[9px] font-mono tracking-[0.25em] text-zinc-500 uppercase">
+          <span className={`text-xs font-sans tracking-[0.25em] ${TEXT.disabled} uppercase`}>
             {getLoadingStatusText(loadingProgress)}
           </span>
         </div>
@@ -1211,7 +1214,7 @@ function AppInner() {
   }
 
   return (
-    <div className="w-full h-full relative overflow-hidden bg-zinc-950 font-sans">
+    <div className={`w-full h-full relative overflow-hidden ${BACKGROUND.canvas} ${FONT.body}`}>
       <AnimatePresence mode="wait">
         <motion.div key={appTransitionKey} className="w-full h-full">
           <Routes location={location}>
