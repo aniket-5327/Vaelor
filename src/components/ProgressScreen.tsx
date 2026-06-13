@@ -1422,7 +1422,7 @@ export function ProgressScreen({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.7 }}
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-4 !mt-2"
         >
           <div ref={sleepLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
             <button
@@ -1449,12 +1449,12 @@ export function ProgressScreen({
                 className="overflow-hidden"
               >
                 <div className={`p-4 border-t ${BORDER.default} space-y-4 bg-black/40 relative z-10`}>
-                  <div className="flex justify-between items-end">
-                    <span className={`inline-flex items-center ${RADIUS.full} border ${COLOR.success.border} ${COLOR.success.tint} px-3 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${COLOR.success.text} shadow-[0_0_16px_rgba(16,185,129,0.15)]`}>
+                  <div className="flex items-center gap-2">
+                    <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${COLOR.success.border} ${COLOR.success.tint} px-2.5 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${COLOR.success.text} shadow-[0_0_16px_rgba(16,185,129,0.15)]`}>
                       Recorded Sessions
                     </span>
                     {hasLoggedSleepToday ? (
-                       <span className={`inline-flex items-center ${RADIUS.full} border ${COLOR.success.border} ${COLOR.success.tint} px-3 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${COLOR.success.text} shadow-[0_0_16px_rgba(16,185,129,0.15)]`}>
+                       <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-white/5 px-2.5 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${TEXT.tertiary}`}>
                          Sleep Logged For Cycle
                        </span>
                     ) : (
@@ -1572,7 +1572,7 @@ export function ProgressScreen({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.6 }}
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-4 !mt-2"
         >
           <div ref={weightLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
             <button
@@ -1599,12 +1599,12 @@ export function ProgressScreen({
               >
                 <div className={`p-4 bg-black/40 backdrop-blur-sm border-t ${BORDER.default}`}>
 
-                  <div className="flex justify-between items-end">
-                    <span className={`inline-flex items-center ${RADIUS.full} border ${COLOR.success.border} ${COLOR.success.tint} px-3 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${COLOR.success.text} shadow-[0_0_16px_rgba(16,185,129,0.15)]`}>
+                  <div className="flex items-center gap-2">
+                    <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${COLOR.success.border} ${COLOR.success.tint} px-2.5 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${COLOR.success.text} shadow-[0_0_16px_rgba(16,185,129,0.15)]`}>
                       Recorded Sessions
                     </span>
                     {hasLoggedWeightThisWeek ? (
-                       <span className={`inline-flex items-center ${RADIUS.full} border ${COLOR.success.border} ${COLOR.success.tint} px-3 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${COLOR.success.text} shadow-[0_0_16px_rgba(16,185,129,0.15)]`}>
+                       <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-white/5 px-2.5 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${TEXT.tertiary}`}>
                          Weight Logged For Cycle
                        </span>
                     ) : (
