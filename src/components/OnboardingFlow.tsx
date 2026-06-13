@@ -2,6 +2,8 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ChevronRight, ChevronLeft, Sparkles, Check, HelpCircle, X } from "lucide-react";
 import { OnboardingAnswers, PhysiqueGoal, ActivityLevel, TrainingExperience } from "../types";
+import { TYPE } from "../styles/typography";
+import { TEXT } from "../styles/colors";
 
 interface OnboardingFlowProps {
   onComplete: (answers: OnboardingAnswers) => void;
@@ -350,7 +352,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
-        <span className="text-[10px] font-sans tracking-[0.2em] text-zinc-500">
+        <span className={`text-[11px] font-sans tracking-[0.2em] ${TEXT.disabled}`}>
           STEP {step} OF 11
         </span>
         <div className="w-16 h-[2px] bg-white/5 rounded-full relative overflow-hidden">
@@ -404,9 +406,9 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     >
                       <div className="space-y-0.5">
                         <span className="text-xs font-semibold tracking-wider">{g.name}</span>
-                        <p className={`text-[10px] ${goal === g.name ? "text-zinc-600" : "text-zinc-500"}`}>{g.sub}</p>
+                        <p className={`text-[11px] ${goal === g.name ? "text-zinc-600" : "text-zinc-500"}`}>{g.sub}</p>
                       </div>
-                      <span className={`text-[8px] font-sans tracking-widest uppercase px-2 py-0.5 rounded-full ${
+                      <span className={`text-[11px] font-sans tracking-widest uppercase px-2 py-0.5 rounded-full ${
                         goal === g.name ? "bg-black/10 text-black" : "bg-white/10 text-zinc-400"
                       }`}>
                         {g.context}
@@ -473,7 +475,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       onChange={(e) => setAge(parseInt(e.target.value))}
                       className="w-full accent-white bg-zinc-900 rounded-lg appearance-none h-1.5 focus:outline-none"
                     />
-                    <div className="flex justify-between text-[10px] font-sans text-zinc-600 mt-2">
+                    <div className="flex justify-between text-[11px] font-sans text-zinc-600 mt-2">
                       <span>16</span>
                       <span>35</span>
                       <span>55</span>
@@ -499,7 +501,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       setHeightUnit("cm");
                       // Standard equivalent if was ft
                     }}
-                    className={`text-[10px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
+                    className={`text-[11px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
                       heightUnit === "cm" ? "bg-zinc-900 border border-white/5 text-white" : "text-zinc-500 hover:text-zinc-300"
                     }`}
                   >
@@ -509,7 +511,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     onClick={() => {
                       setHeightUnit("ft");
                     }}
-                    className={`text-[10px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
+                    className={`text-[11px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
                       heightUnit === "ft" ? "bg-zinc-900 border border-white/5 text-white" : "text-zinc-500 hover:text-zinc-300"
                     }`}
                   >
@@ -539,7 +541,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       onChange={(e) => setHeight(parseInt(e.target.value))}
                       className="w-full accent-white bg-zinc-900 rounded-lg appearance-none h-1.5 focus:outline-none"
                     />
-                    <div className="flex justify-between text-[10px] font-sans text-zinc-600 mt-2">
+                    <div className="flex justify-between text-[11px] font-sans text-zinc-600 mt-2">
                       <span>{heightUnit === "ft" ? cmToFtIn(135) : "135 cm"}</span>
                       <span>{heightUnit === "ft" ? cmToFtIn(175) : "175 cm"}</span>
                       <span>{heightUnit === "ft" ? cmToFtIn(215) : "215 cm"}</span>
@@ -566,7 +568,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                         setWeight(Math.round(weight / 2.20462));
                       }
                     }}
-                    className={`text-[10px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
+                    className={`text-[11px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
                       weightUnit === "kg" ? "bg-zinc-900 border border-white/5 text-white" : "text-zinc-500 hover:text-zinc-300"
                     }`}
                   >
@@ -579,7 +581,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                         setWeight(Math.round(weight * 2.20462));
                       }
                     }}
-                    className={`text-[10px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
+                    className={`text-[11px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
                       weightUnit === "lbs" ? "bg-zinc-900 border border-white/5 text-white" : "text-zinc-500 hover:text-zinc-300"
                     }`}
                   >
@@ -601,7 +603,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       onChange={(e) => setWeight(parseInt(e.target.value))}
                       className="w-full accent-white bg-zinc-900 rounded-lg appearance-none h-1.5 focus:outline-none"
                     />
-                    <div className="flex justify-between text-[10px] font-sans text-zinc-600 mt-2">
+                    <div className="flex justify-between text-[11px] font-sans text-zinc-600 mt-2">
                       <span>{weightUnit === "kg" ? "40 kg" : "90 lbs"}</span>
                       <span>{weightUnit === "kg" ? "95 kg" : "210 lbs"}</span>
                       <span>{weightUnit === "kg" ? "150 kg" : "330 lbs"}</span>
@@ -627,7 +629,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   <div className={`text-xs font-sans uppercase tracking-widest ${bfStatus.color} font-medium mb-1`}>
                     {bfStatus.label}
                   </div>
-                  <div className="text-[10px] text-zinc-500 font-sans tracking-wide mb-6">
+                  <div className={`${TYPE.body.secondary} tracking-wide mb-6`}>
                     {bfStatus.desc}
                   </div>
                   
@@ -640,7 +642,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       onChange={(e) => setBodyFatPercentage(parseInt(e.target.value))}
                       className="w-full accent-white bg-zinc-900 rounded-lg appearance-none h-1.5 focus:outline-none"
                     />
-                    <div className="flex justify-between text-[10px] font-sans text-zinc-600 mt-2">
+                    <div className="flex justify-between text-[11px] font-sans text-zinc-600 mt-2">
                       <span>5% (Extremely Shredded)</span>
                       <span>25%</span>
                       <span>45% (High)</span>
@@ -665,7 +667,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     <button
                       key={val}
                       onClick={() => setBodyFatPercentage(val)}
-                      className={`py-3 rounded-lg border text-center font-sans text-[10px] transition-all ${
+                      className={`py-3 rounded-lg border text-center font-sans text-[11px] transition-all ${
                         bodyFatPercentage === val 
                           ? "bg-zinc-900 border-white/40 text-white font-semibold"
                           : "bg-zinc-900/20 border-white/10 text-zinc-500 hover:border-white/20"
@@ -705,11 +707,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     >
                       <div className="flex justify-between items-center w-full">
                         <span className="text-xs font-semibold tracking-wider">{act.name}</span>
-                        <span className={`text-[8px] font-sans uppercase ${activityLevel === act.name ? "text-zinc-650" : "text-zinc-500"}`}>
+                        <span className={`text-[11px] font-sans uppercase ${activityLevel === act.name ? "text-zinc-650" : "text-zinc-500"}`}>
                           {act.label}
                         </span>
                       </div>
-                      <p className={`text-[10px] leading-snug mt-1 ${activityLevel === act.name ? "text-zinc-700" : "text-zinc-500"}`}>
+                      <p className={`text-[11px] leading-snug mt-1 ${activityLevel === act.name ? "text-zinc-700" : "text-zinc-500"}`}>
                         {act.sub}
                       </p>
                     </button>
@@ -744,11 +746,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     >
                       <div className="flex flex-col items-center w-full">
                         <span className="text-xs font-semibold tracking-wider uppercase">{exp.label}</span>
-                        <span className={`text-[9px] font-sans block mt-1 ${trainingExperience === exp.id ? "text-zinc-600" : "text-zinc-500"}`}>
+                        <span className={`text-[11px] font-sans block mt-1 ${trainingExperience === exp.id ? "text-zinc-600" : "text-zinc-500"}`}>
                           {exp.sub}
                         </span>
                       </div>
-                      <p className={`text-[8px] leading-relaxed block ${trainingExperience === exp.id ? "text-zinc-700" : "text-zinc-500"}`}>
+                      <p className={`text-[11px] leading-relaxed block ${trainingExperience === exp.id ? "text-zinc-700" : "text-zinc-500"}`}>
                         {exp.cap}
                       </p>
                     </button>
@@ -828,7 +830,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       }`}
                     >
                       <span className="text-xs tracking-wide">{item.style}</span>
-                      <span className={`text-[10px] mt-0.5 ${desiredPhysiqueStyle === item.style ? "text-zinc-600" : "text-zinc-500"}`}>
+                      <span className={`text-[11px] mt-0.5 ${desiredPhysiqueStyle === item.style ? "text-zinc-600" : "text-zinc-500"}`}>
                         {item.desc}
                       </span>
                     </button>
@@ -856,7 +858,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     required
                   />
                   {step === 1 && !firstName.trim() && (
-                    <p className="text-[10px] text-zinc-500 mt-2 pl-1">Enter your name to continue.</p>
+                    <p className={`${TYPE.body.secondary} mt-2 pl-1`}>Enter your name to continue.</p>
                   )}
                 </div>
               </div>
@@ -878,7 +880,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
           <ChevronRight className="w-4 h-4" />
         </button>
 
-        <div className="flex justify-center gap-1.5 items-center text-[10px] font-sans text-zinc-600">
+        <div className="flex justify-center gap-1.5 items-center text-[11px] font-sans text-zinc-600">
           <Sparkles className="w-3.5 h-3.5" />
           <span>Biological constants mapped mathematically</span>
         </div>
@@ -949,7 +951,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               <div className="flex-1 overflow-y-auto p-6 space-y-5 no-scrollbar bg-black text-white">
                 {/* Age */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-sans tracking-widest uppercase text-white font-medium block">
+                  <label className={`${TYPE.label} block`}>
                     Age
                   </label>
                   <input
@@ -963,7 +965,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     placeholder="Enter age (e.g. 28)"
                   />
                   {touched.age && errors.age && (
-                    <span className="text-[9px] text-red-500 font-sans tracking-wide block">
+                    <span className="text-[11px] text-red-500 font-sans tracking-wide block">
                       {errors.age}
                     </span>
                   )}
@@ -971,7 +973,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
 
                 {/* Height */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-sans tracking-widest uppercase text-white font-medium block">
+                  <label className={`${TYPE.label} block`}>
                     Height ({heightUnit === "ft" ? "in" : "cm"})
                   </label>
                   <input
@@ -984,7 +986,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     placeholder={heightUnit === "ft" ? "Enter height in inches (e.g. 70)" : "Enter height in cm (e.g. 178)"}
                   />
                   {touched.height && errors.height && (
-                    <span className="text-[9px] text-red-500 font-sans tracking-wide block">
+                    <span className="text-[11px] text-red-500 font-sans tracking-wide block">
                       {errors.height}
                     </span>
                   )}
@@ -992,7 +994,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
 
                 {/* Weight */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-sans tracking-widest uppercase text-white font-medium block">
+                  <label className={`${TYPE.label} block`}>
                     Weight ({weightUnit})
                   </label>
                   <input
@@ -1005,7 +1007,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     placeholder={`Enter weight in ${weightUnit}`}
                   />
                   {touched.weight && errors.weight && (
-                    <span className="text-[9px] text-red-500 font-sans tracking-wide block">
+                    <span className="text-[11px] text-red-500 font-sans tracking-wide block">
                       {errors.weight}
                     </span>
                   )}
@@ -1013,7 +1015,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
 
                 {/* Waist Circumference */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-sans tracking-widest uppercase text-white font-medium block">
+                  <label className={`${TYPE.label} block`}>
                     Waist Circumference ({heightUnit === "ft" ? "in" : "cm"})
                   </label>
                   <input
@@ -1026,7 +1028,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     placeholder={heightUnit === "ft" ? "Enter waist in inches" : "Enter waist in cm"}
                   />
                   {touched.waist && errors.waist && (
-                    <span className="text-[9px] text-red-500 font-sans tracking-wide block">
+                    <span className="text-[11px] text-red-500 font-sans tracking-wide block">
                       {errors.waist}
                     </span>
                   )}
@@ -1034,7 +1036,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
 
                 {/* Neck Circumference */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-sans tracking-widest uppercase text-white font-medium block">
+                  <label className={`${TYPE.label} block`}>
                     Neck Circumference ({heightUnit === "ft" ? "in" : "cm"})
                   </label>
                   <input
@@ -1047,7 +1049,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     placeholder={heightUnit === "ft" ? "Enter neck in inches" : "Enter neck in cm"}
                   />
                   {touched.neck && errors.neck && (
-                    <span className="text-[9px] text-red-500 font-sans tracking-wide block">
+                    <span className="text-[11px] text-red-500 font-sans tracking-wide block">
                       {errors.neck}
                     </span>
                   )}
@@ -1056,7 +1058,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 {/* Hip Circumference - FEMALE ONLY */}
                 {gender === "female" && (
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-sans tracking-widest uppercase text-white font-medium block">
+                    <label className={`${TYPE.label} block`}>
                       Hip Circumference ({heightUnit === "ft" ? "in" : "cm"})
                     </label>
                     <input
@@ -1069,7 +1071,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       placeholder={heightUnit === "ft" ? "Enter hip in inches" : "Enter hip in cm"}
                     />
                     {touched.hip && errors.hip && (
-                      <span className="text-[9px] text-red-500 font-sans tracking-wide block">
+                      <span className="text-[11px] text-red-500 font-sans tracking-wide block">
                         {errors.hip}
                       </span>
                     )}
