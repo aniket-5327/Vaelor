@@ -429,6 +429,9 @@ export default function ResultsDashboard({
                 <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}><AnimatedCounter value={metrics.ffmi} isDecimal /></span>
                 <span className={`${TYPE.body.secondary}`}>Adj: <AnimatedCounter value={metrics.adjustedFfmi} isDecimal /></span>
               </div>
+              <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${COLOR.success.text} block truncate`}>
+                {metrics.ffmiCategory}
+              </span>
             </div>
           </motion.div>
 
@@ -446,6 +449,9 @@ export default function ResultsDashboard({
             <div className="space-y-1 mt-2">
               <span className={`block ${TYPE.label}`}>BMI Reading</span>
               <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}><AnimatedCounter value={metrics.bmi} isDecimal /></span>
+              <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${COLOR.intelligence.text} block truncate`}>
+                {metrics.bmiCategory}
+              </span>
             </div>
           </motion.div>
 
