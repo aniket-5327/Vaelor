@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Activity, ShieldCheck, Cpu, Terminal, CheckCircle } from "lucide-react";
+import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../styles/colors";
+import { CARD_RADIUS } from "../styles/radii";
+import { FONT } from "../styles/typography";
+import { LAYOUT } from "../styles/spacing";
 
 interface AnalysisScreenProps {
   onComplete: () => void;
@@ -102,7 +106,7 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
   }, [currentStage, isReady, showSuccess]);
 
   return (
-    <div id="analysis-screen-container" className="flex flex-col h-full bg-[#050505] px-8 py-10 justify-between items-center text-center font-sans relative overflow-hidden">
+    <div id="analysis-screen-container" className={`flex flex-col h-full ${BACKGROUND.canvas} px-8 py-10 justify-between items-center text-center ${FONT.body} relative overflow-hidden`}>
       
       {/* Upper scanning telemetry accent */}
       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-emerald-500/10 to-transparent animate-pulse" />
@@ -110,8 +114,8 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
 
       {/* Brand Watermark top */}
       <div className="pt-4 z-10 transition-opacity duration-500" style={{ opacity: showSuccess ? 0 : 1 }}>
-        <span className="text-[10px] font-sans tracking-[0.3em] text-zinc-500 block">VAELOR LABORATORY</span>
-        <span className="text-[8px] font-sans text-zinc-600 block mt-1 uppercase">SOMA-PROFILER STATUS: {currentStage === 4 ? "COMPLETE" : "RUNNING"}</span>
+        <span className={`text-xs font-sans tracking-[0.3em] ${TEXT.disabled} block`}>VAELOR LABORATORY</span>
+        <span className={`text-xs font-sans ${TEXT.disabled} block mt-1 uppercase tracking-wider`}>SOMA-PROFILER STATUS: {currentStage === 4 ? "COMPLETE" : "RUNNING"}</span>
       </div>
 
       {/* Main scanner core visual */}
@@ -124,21 +128,21 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
           <motion.div 
             animate={{ rotate: 360 }}
             transition={{ repeat: Infinity, duration: 8, ease: "linear" }}
-            className="absolute inset-0 rounded-full border border-dashed border-white/5"
+            className={`absolute inset-0 rounded-full border border-dashed ${BORDER.hairline}`}
           />
 
           {/* Core circular scanner line */}
           <motion.div 
             animate={{ rotate: -360 }}
             transition={{ repeat: Infinity, duration: 5, ease: "linear" }}
-            className={`absolute inset-2 rounded-full border border-white/10 ${currentStage === 4 ? 'border-emerald-500' : 'border-t-zinc-400 border-b-zinc-400'} transition-colors duration-500`}
+            className={`absolute inset-2 rounded-full border ${BORDER.default} ${currentStage === 4 ? 'border-emerald-500' : 'border-t-zinc-400 border-b-zinc-400'} transition-colors duration-500`}
           />
           
           {/* Internal rotating digital teeth */}
           <motion.div 
             animate={{ scale: [0.97, 1.03, 0.97] }}
             transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
-            className="absolute inset-6 rounded-full border border-white/5 flex items-center justify-center bg-zinc-900/10 backdrop-blur-md shadow-inner"
+            className={`absolute inset-6 rounded-full border ${BORDER.hairline} flex items-center justify-center ${SURFACE.subtle} backdrop-blur-md shadow-inner`}
           />
 
           <div className="absolute flex flex-col items-center">
@@ -146,34 +150,34 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
               animate={{ opacity: [0.4, 1, 0.4] }}
               transition={{ repeat: Infinity, duration: 1.5, ease: "easeInOut" }}
             >
-              <Activity className={`w-5 h-5 mb-1 ${currentStage === 4 ? 'text-emerald-400' : 'text-zinc-400'} transition-colors duration-500`} />
+              <Activity className={`w-5 h-5 mb-1 ${currentStage === 4 ? COLOR.success.text : TEXT.tertiary} transition-colors duration-500`} />
             </motion.div>
-            <span className="text-2xl font-sans font-extralight tracking-tighter text-white">
+            <span className={`text-2xl font-sans font-extralight tracking-tighter ${TEXT.primary}`}>
               {currentStage + 1}/5
             </span>
-            <span className="text-[8px] font-sans text-zinc-500 uppercase tracking-widest mt-0.5">Stage</span>
+            <span className={`text-xs font-sans ${TEXT.disabled} uppercase tracking-widest mt-0.5`}>Stage</span>
           </div>
 
         </div>
 
-        {/* Status Stages vertical calibration checklist */}
-        <div className={`w-full max-w-xs mt-2 mb-8 text-left space-y-3 bg-white/[0.01] border border-white/5 rounded-2xl p-5 backdrop-blur-md transition-all duration-1000 ${showSuccess ? 'scale-90 opacity-0' : 'scale-100 opacity-100'}`}>
+        {/* Status Stages vertical checklist */}
+        <div className={`w-full max-w-xs mt-2 mb-8 text-left space-y-3 ${SURFACE.subtle} border ${BORDER.hairline} ${CARD_RADIUS} ${LAYOUT.cardPadding} backdrop-blur-md transition-all duration-1000 ${showSuccess ? 'scale-90 opacity-0' : 'scale-100 opacity-100'}`}>
           {ONBOARDING_STAGES.map((stage, idx) => {
             const isCompleted = idx < currentStage;
             const isActive = idx === currentStage;
             return (
               <div key={stage} className={`flex items-center gap-3 transition-all duration-300 ${isActive ? 'scale-[1.01]' : 'opacity-50 scale-100'}`}>
-                <div className={`w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-mono border transition-all ${
-                  isCompleted ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-400" :
-                  isActive ? "bg-white/10 border-white/40 text-white animate-pulse" :
-                  "bg-transparent border-white/5 text-zinc-600"
+                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-sans border transition-all ${
+                  isCompleted ? `${COLOR.success.tint} ${COLOR.success.border} ${COLOR.success.text}` :
+                  isActive ? `bg-white/10 border-white/30 ${TEXT.primary} animate-pulse` :
+                  `bg-transparent ${BORDER.hairline} ${TEXT.disabled}`
                 }`}>
                   {isCompleted ? "✓" : idx + 1}
                 </div>
-                <span className={`text-[10.5px] font-sans tracking-wider uppercase transition-colors ${
-                  isActive ? "text-white font-semibold" :
-                  isCompleted ? "text-zinc-300" :
-                  "text-zinc-600"
+                <span className={`text-xs font-sans tracking-wider uppercase transition-colors ${
+                  isActive ? `${TEXT.primary} font-semibold` :
+                  isCompleted ? TEXT.secondary :
+                  TEXT.disabled
                 }`}>
                   {stage}
                 </span>
@@ -194,11 +198,11 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
                 transition={{ duration: 0.3 }}
                 className="w-full"
               >
-                <div className="text-zinc-450 font-sans text-[10px] tracking-wider uppercase mb-1">
+                <div className={`${TEXT.secondary} font-sans text-xs tracking-wider uppercase mb-1`}>
                   {SCIENTIFIC_PHASES[phaseIndex]}
                 </div>
-                <div className="flex items-center justify-center gap-1.5 text-[9px] text-zinc-500 font-sans uppercase">
-                  <Terminal className="w-3 h-3 text-zinc-500" />
+                <div className={`flex items-center justify-center gap-1.5 text-xs ${TEXT.disabled} font-sans uppercase`}>
+                  <Terminal className={`w-3.5 h-3.5 ${TEXT.disabled}`} />
                   <span>Calibrating elite bio-model parameters...</span>
                 </div>
               </motion.div>
@@ -210,13 +214,13 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
                 transition={{ duration: 0.5, ease: "easeOut" }}
                 className="absolute inset-0 flex flex-col items-center justify-center gap-3 w-full"
               >
-                <div className="w-12 h-12 rounded-full bg-emerald-500/10 flex items-center justify-center border border-emerald-500/20 shadow-[0_0_20px_rgba(16,185,129,0.2)] mb-2">
-                  <CheckCircle className="w-6 h-6 text-emerald-400" />
+                <div className={`w-12 h-12 rounded-full ${COLOR.success.tint} flex items-center justify-center border ${COLOR.success.border} shadow-[0_0_20px_rgba(16,185,129,0.2)] mb-2`}>
+                  <CheckCircle className={`w-6 h-6 ${COLOR.success.text}`} />
                 </div>
-                <h2 className="text-white font-sans text-base tracking-widest uppercase font-bold">
+                <h2 className={`${FONT.display} font-bold ${TEXT.primary} text-base tracking-widest uppercase`}>
                   PROFILE CALIBRATED
                 </h2>
-                <p className="text-zinc-400 text-[11px] font-light max-w-[220px] leading-relaxed">
+                <p className={`${TEXT.tertiary} text-xs font-light max-w-[220px] leading-relaxed`}>
                   Biological intelligence model successfully generated
                 </p>
               </motion.div>
@@ -227,14 +231,14 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
       </div>
 
       {/* Cybernetic details footer */}
-      <div className="w-full max-w-xs z-10 border-t border-white/5 pt-6 transition-opacity duration-500" style={{ opacity: showSuccess ? 0 : 1 }}>
-        <div className="flex justify-between items-center text-[10px] font-sans text-zinc-500">
+      <div className={`w-full max-w-xs z-10 border-t ${BORDER.hairline} pt-6 transition-opacity duration-500`} style={{ opacity: showSuccess ? 0 : 1 }}>
+        <div className={`flex justify-between items-center text-xs font-sans ${TEXT.disabled}`}>
           <div className="flex items-center gap-1">
-            <Cpu className="w-3 h-3 text-zinc-400" />
+            <Cpu className={`w-3 h-3 ${TEXT.tertiary}`} />
             <span>ALGORITHM_v4.2</span>
           </div>
           <div className="flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-zinc-400" />
+            <ShieldCheck className={`w-3.5 h-3.5 ${TEXT.tertiary}`} />
             <span>SECURE CHANNEL</span>
           </div>
         </div>
