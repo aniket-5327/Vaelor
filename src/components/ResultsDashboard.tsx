@@ -58,6 +58,28 @@ export default function ResultsDashboard({
 
   // Single Source of Truth from global app state
   const metrics = biomechanics;
+  const classification = metrics?.classification;
+
+  const getQuadrantLabel = (quadrant: string) => {
+    switch (quadrant) {
+      case "LowMuscleLowFat":
+        return "Lean & Developing";
+      case "LowMuscleHighFat":
+        return "High Fat / Low Muscle";
+      case "HighMuscleLowFat":
+        return "Athletic";
+      case "HighMuscleHighFat":
+        return "Muscular With Excess Fat";
+      default:
+        return quadrant;
+    }
+  };
+
+  const getConfidenceLabel = (confidence: number) => {
+    if (confidence >= 0.67) return "High";
+    if (confidence >= 0.33) return "Medium";
+    return "Low";
+  };
 
   const [showSandbox, setShowSandbox] = useState(false);
   const sandboxRef = useRef<HTMLDivElement>(null);
@@ -474,6 +496,53 @@ export default function ResultsDashboard({
               </div>
             </div>
           </motion.div>
+
+          {/* Physique Profile */}
+          {classification && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              className={`col-span-2 ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} hover:bg-white/[0.04] hover:border-white/10 transition-all duration-500 relative group`}
+            >
+              <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-indigo-500/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
+              <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10 mb-4`}>
+                <Sliders className="w-4 h-4 text-white" />
+                <span className={TYPE.label}>Physique Profile</span>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-2 relative z-10">
+                <div className="space-y-1">
+                  <span className={`block ${TYPE.label}`}>Classification</span>
+                  <h3 className={`text-xl md:text-2xl font-bold tracking-tight ${TEXT.primary}`}>
+                    {getQuadrantLabel(classification.quadrant)}
+                  </h3>
+                  <div className="mt-1">
+                    <span className={`inline-flex items-center text-[10px] px-2 py-0.5 ${RADIUS.full} font-medium ${
+                      getConfidenceLabel(classification.confidence) === "High" ? "bg-emerald-400/10 text-emerald-400 border border-emerald-400/20" :
+                      getConfidenceLabel(classification.confidence) === "Medium" ? "bg-amber-400/10 text-amber-400 border border-amber-400/20" :
+                      "bg-zinc-400/10 text-zinc-400 border border-zinc-400/20"
+                    }`}>
+                      {getConfidenceLabel(classification.confidence)} Confidence
+                    </span>
+                  </div>
+                </div>
+                <div className="flex gap-6 sm:gap-8 shrink-0">
+                  <div className="space-y-0.5">
+                    <span className={`block ${TYPE.label}`}>FFMI</span>
+                    <span className={`text-2xl md:text-3xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}>
+                      <AnimatedCounter value={classification.axes.muscularity.value} isDecimal />
+                    </span>
+                  </div>
+                  <div className="space-y-0.5">
+                    <span className={`block ${TYPE.label}`}>Body Fat</span>
+                    <span className={`text-2xl md:text-3xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}>
+                      <AnimatedCounter value={classification.axes.adiposity.value} />%
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
 
         </div>
 

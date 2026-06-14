@@ -253,3 +253,30 @@ Successfully migrated `ProfileDrawer.tsx` and `EditProfileMenu.tsx` to full Desi
 
 # `PASS`
 
+---
+
+# Phase 11: Surface Physique Profile on Dashboard
+
+**Change Status:** ✅ Build PASS | ✅ tsc PASS
+
+## What Was Done
+
+Successfully surfaced the existing Physique Classification Engine on the Dashboard as a visible, read-only intelligence card in the diagnostics Bento grid.
+
+### Specific Changes Made:
+*   **ResultsDashboard.tsx**:
+    *   Defined quadrant label mappings mapping internal keys `LowMuscleLowFat`, `LowMuscleHighFat`, `HighMuscleLowFat`, `HighMuscleHighFat` to user-facing labels in the component.
+    *   Defined confidence value mappings categorizing the confidence value into High (`>= 0.67`), Medium (`>= 0.33`), or Low (`< 0.33`).
+    *   Appended a new `col-span-2` Bento card for the Physique Profile at the bottom of the grid, displaying the mapped classification quadrant, confidence level pill, FFMI, and Body Fat values with animated counters.
+
+---
+
+## Validation Results
+
+| Check | Result |
+| :--- | :--- |
+| `npm run lint` (`tsc --noEmit`) | ✅ PASS (0 errors) |
+| `npm run build` (`vite build`) | ✅ PASS (8.55s) |
+| Business Logic Preserved | ✅ Verified (no calculations modified) |
+
+

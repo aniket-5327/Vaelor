@@ -1,0 +1,2939 @@
+<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:sl="http://schemas.openxmlformats.org/schemaLibrary/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:lc="http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas" xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:w16="http://schemas.microsoft.com/office/word/2018/wordml" xmlns:w16cex="http://schemas.microsoft.com/office/word/2018/wordml/cex" xmlns:w16cid="http://schemas.microsoft.com/office/word/2016/wordml/cid" xmlns="http://schemas.microsoft.com/office/tasks/2019/documenttasks" xmlns:cr="http://schemas.microsoft.com/office/comments/2020/reactions">
+  <w:body>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000001">
+      <w:pPr>
+        <w:pStyle w:val="Heading1"/>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Comprehensive Metabolic Profiling, Phenotypic Analysis, and Evidence-Based Training Protocols</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000002">
+      <w:pPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:after="225" w:line="300" w:lineRule="auto"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">A detailed investigative analysis evaluating the relationships between human body composition phenotypes, empirical energy expenditure, and subjective nutritional awareness. This document synthesizes the findings from the metabolic study conducted by fitness researcher Jeremy Ethier with established clinical literature on human metabolism, lean mass retention, and body recomposition.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000003">
+      <w:pPr>
+        <w:pStyle w:val="Heading2"/>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:before="0" w:lineRule="auto"/>
+        <w:rPr>
+          <w:color w:val="2c3e50"/>
+        </w:rPr>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:color w:val="2c3e50"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Section 1: Scientific Methodology &amp; Diagnostic Framework</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000004">
+      <w:pPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">To eliminate the errors inherent in subjective self-reporting, the tracking methodology relied on rigorous, clinically validated diagnostic instruments to establish an absolute baseline of body composition and energy flux:</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000005">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="1"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Dual-Energy X-ray Absorptiometry (DEXA) Scans:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Utilized to measure accurate tissue distribution across three compartments: bone mineral density, fat tissue mass, and fat-free lean mass. This allows for precise calculation of visceral adipose tissue (VAT) accumulation and skeleton-wide bone mineral concentrations.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000006">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="1"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">The Doubly Labeled Water (DLW) Test:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Recognized globally as the gold standard for measuring free-living Total Daily Energy Expenditure (TDEE). Subjects ingest water enriched with non-radioactive stable isotopes: deuterium (²H) and oxygen-18 (¹⁸O). By tracking the differential elimination rates of these isotopes via urine samples over a multi-week period, researchers accurately determine carbon dioxide (CO₂) production. This biochemical metric directly maps to daily metabolic output and caloric expenditure, carrying a tight coefficient of variation of 2% to 8%.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000007">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="1"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Fat-Free Mass Index (FFMI):</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Calculated by dividing a subject's total lean mass (in kilograms) by their height in meters squared (kg/m²). This metric isolates muscularity independent of body fat percentage. Clinical baselines show that the average un-trained male registers an FFMI of approximately 18, while the average female registers just under 16. Highly advanced natural lifters approach a physiological ceiling around an FFMI of 25.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000008">
+      <w:pPr>
+        <w:pStyle w:val="Heading2"/>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:rPr>
+          <w:color w:val="2c3e50"/>
+        </w:rPr>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:color w:val="2c3e50"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Section 2: Phenotypic Taxonomy &amp; Pathological Health Risks</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000009">
+      <w:pPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:after="240" w:line="300" w:lineRule="auto"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">The experiment categorized human physiques into four distinct phenotypes, each exhibiting specific behavioral profiles, physiological advantages, and unique health risks:</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000000A">
+      <w:pPr>
+        <w:pStyle w:val="Heading3"/>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:before="0" w:lineRule="auto"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">1. The Skinny Phenotype</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000000B">
+      <w:pPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Characterized by a naturally slender frame, low overall body fat, but critically below-average skeletal muscle mass. While externally perceived as fit, this group presented severe latent health risks:</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000000C">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="2"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Sarcopenia Risk:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Exemplified by participant Maria, whose appendicular muscle mass index fell to 5.09. Clinical cutoffs dictate that scores below 5.45 in women place individuals at heightened risk for accelerated age-related muscle wasting (sarcopenia), leading to early frailty and functional decline.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000000D">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="2"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Osteopenia &amp; Fracture Risk:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Maria's DEXA scan revealed bone density metrics lower than 72% of her age-matched peer demographic. This skeletal demineralization markedly escalates the risk of spontaneous or impact-induced bone fractures in later stages of life.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000000E">
+      <w:pPr>
+        <w:pStyle w:val="Heading3"/>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">2. The Skinny-Fat Phenotype</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000000F">
+      <w:pPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Characterized by a deceptively normal body weight when clothed, paired with a soft composition underneath. This is defined by a high body fat percentage concentrated around the midsection and lower abdomen, alongside poorly developed, below-average muscle mass (low FFMI).</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000010">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="3"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">The Sarcopenic Weight Gain Cycle:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Longitudinal data demonstrates that the average adult who avoids progressive resistance training subtly loses muscle mass while accumulating approximately 1 to 2 pounds of adipose tissue annually. This metabolic shift leads to a progressively softer phenotype even if overall scale weight remains stable.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000011">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="3"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Exercise Aversion:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Many subjects in this cohort reported a history of starting and quickly abandoning gym routines due to perceived lack of rapid visual progress or a systemic reliance on steady-state cardiovascular exercise (e.g., running) over heavy weight lifting.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000012">
+      <w:pPr>
+        <w:pStyle w:val="Heading3"/>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">3. The Bulky Phenotype</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000013">
+      <w:pPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Predominantly observed in dedicated gym-goers, this phenotype boasts advanced muscular development (above-average FFMI) alongside moderately high levels of body fat (typically 25-30% for men, 30-35% for women). This level of body fat obscures underlying muscle definition.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000014">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="4"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Visceral Adipose Tissue (VAT) Accumulation:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Subject Eric displayed advanced muscularity but carried over 1,000 grams of visceral fat—the pathogenic fat stored deep within the abdominal cavity wrapping around vital organs. Visceral fat is highly active, releasing inflammatory cytokines that significantly elevate the risk of type 2 diabetes, insulin resistance, and cardiovascular diseases.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000015">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="4"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">The &quot;Mass Moves Mass&quot; Paradox:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> While robust and physically capable, individuals in this group frequently struggle with structural joint stress and a reluctance to diet due to an intense behavioral preference for high caloric intake to support heavy lifting performance.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000016">
+      <w:pPr>
+        <w:pStyle w:val="Heading3"/>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">4. The High-Body-Fat Phenotype</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000017">
+      <w:pPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Classified by severe adipose tissue accumulation exceeding 30% in men and 40% in women. Participant AJ recorded a scale weight of 323 pounds with 51% total body fat.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000018">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="5"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">The Latent Muscle Advantage:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Paradoxically, because these individuals are forced to carry extensive structural weight during daily ambulation, they naturally build massive baseline levels of skeletal muscle mass without stepping foot in a weight room. AJ and Michelle possessed greater absolute muscle mass than the majority of the leaner subjects in the study.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000019">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="5"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Orthopedic and Systemic Demands:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> The intense load regularly precipitates orthopedic conditions, notably chronic plantar fasciitis (reported by Michelle), joint degradation, and extreme cardiovascular strain.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000001A">
+      <w:pPr>
+        <w:pStyle w:val="Heading2"/>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:rPr>
+          <w:color w:val="2c3e50"/>
+        </w:rPr>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:color w:val="2c3e50"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Section 3: Empirical Findings &amp; The Calorie Discrepancy Phenomenon</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000001B">
+      <w:pPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:after="300" w:line="300" w:lineRule="auto"/>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+        </w:rPr>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">The core revelation of the study was the profound disconnect between perceived caloric consumption and empirical data gathered via the Doubly Labeled Water test. Excluding active outliers, a linear correlation emerged: </w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">as a subject's body fat percentage increased, their tendency to underestimate their actual caloric intake widened.</w:t>
+      </w:r>
+    </w:p>
+    <w:tbl>
+      <w:tblPr>
+        <w:tblStyle w:val="Table1"/>
+        <w:tblW w:w="9360.0" w:type="dxa"/>
+        <w:jc w:val="left"/>
+        <w:tblBorders>
+          <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+          <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+          <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+          <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+          <w:insideH w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+          <w:insideV w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+        </w:tblBorders>
+        <w:tblLayout w:type="fixed"/>
+        <w:tblLook w:val="0600"/>
+      </w:tblPr>
+      <w:tblGrid>
+        <w:gridCol w:w="1872"/>
+        <w:gridCol w:w="1872"/>
+        <w:gridCol w:w="1872"/>
+        <w:gridCol w:w="1872"/>
+        <w:gridCol w:w="1872"/>
+        <w:tblGridChange w:id="0">
+          <w:tblGrid>
+            <w:gridCol w:w="1872"/>
+            <w:gridCol w:w="1872"/>
+            <w:gridCol w:w="1872"/>
+            <w:gridCol w:w="1872"/>
+            <w:gridCol w:w="1872"/>
+          </w:tblGrid>
+        </w:tblGridChange>
+      </w:tblGrid>
+      <w:tr>
+        <w:trPr>
+          <w:cantSplit w:val="0"/>
+          <w:tblHeader w:val="1"/>
+        </w:trPr>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="34495e" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000001C">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="ffffff"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="ffffff"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">Subject / Archetype</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="34495e" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000001D">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="ffffff"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="ffffff"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">Phenotype</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="34495e" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000001E">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="ffffff"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="ffffff"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">Predicted Caloric Intake</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="34495e" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000001F">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="ffffff"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="ffffff"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">Actual Caloric Intake (DLW)</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="34495e" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000020">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="ffffff"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="ffffff"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">Net Caloric Variance</w:t>
+            </w:r>
+          </w:p>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000021">
+            <w:pPr>
+              <w:keepNext w:val="0"/>
+              <w:keepLines w:val="0"/>
+              <w:pageBreakBefore w:val="0"/>
+              <w:widowControl w:val="0"/>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="0" w:before="0" w:line="240" w:lineRule="auto"/>
+              <w:ind w:left="0" w:right="0" w:firstLine="0"/>
+              <w:jc w:val="left"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve"> </w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+      </w:tr>
+      <w:tr>
+        <w:trPr>
+          <w:cantSplit w:val="0"/>
+          <w:tblHeader w:val="0"/>
+        </w:trPr>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000022">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">Aaron</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000023">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">Skinny (Hyper-Active)</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000024">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">~3,000 kcal</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000025">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">4,230 kcal</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000026">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="27ae60"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="27ae60"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">+1,230 kcal (Underestimated Burn)</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+      </w:tr>
+      <w:tr>
+        <w:trPr>
+          <w:cantSplit w:val="0"/>
+          <w:tblHeader w:val="0"/>
+        </w:trPr>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000027">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">Maria</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000028">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">Skinny (Sedentary)</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000029">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">~2,000 kcal</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000002A">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">2,080 kcal</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000002B">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:color w:val="7f8c8d"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:color w:val="7f8c8d"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">+80 kcal (Highly Accurate)</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+      </w:tr>
+      <w:tr>
+        <w:trPr>
+          <w:cantSplit w:val="0"/>
+          <w:tblHeader w:val="0"/>
+        </w:trPr>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000002C">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">David</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000002D">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">Skinny-Fat</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000002E">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">2,000 kcal</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000002F">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">3,300 kcal</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000030">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="c0392b"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="c0392b"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">+1,300 kcal (Underreported)</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+      </w:tr>
+      <w:tr>
+        <w:trPr>
+          <w:cantSplit w:val="0"/>
+          <w:tblHeader w:val="0"/>
+        </w:trPr>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000031">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">Sahil</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000032">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">Bulky</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000033">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">1,800 - 2,200 kcal</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000034">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">3,000 kcal</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000035">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="c0392b"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="c0392b"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">+1,000 kcal (Underreported)</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+      </w:tr>
+      <w:tr>
+        <w:trPr>
+          <w:cantSplit w:val="0"/>
+          <w:tblHeader w:val="0"/>
+        </w:trPr>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000036">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">Eric</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000037">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">Bulky</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000038">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">2,300 kcal</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000039">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">2,837 kcal</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="f8f9fa" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000003A">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="c0392b"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="c0392b"/>
+                <w:shd w:fill="auto" w:val="clear"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">+537 kcal (Underreported)</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+      </w:tr>
+      <w:tr>
+        <w:trPr>
+          <w:cantSplit w:val="0"/>
+          <w:tblHeader w:val="0"/>
+        </w:trPr>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000003B">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">AJ</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000003C">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">High Body Fat</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000003D">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">3,100 kcal</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000003E">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">3,900 kcal</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+        <w:tc>
+          <w:tcPr>
+            <w:tcBorders>
+              <w:top w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:left w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:bottom w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+              <w:right w:color="bdc3c7" w:space="0" w:sz="6" w:val="single"/>
+            </w:tcBorders>
+            <w:shd w:fill="auto" w:val="clear"/>
+            <w:tcMar>
+              <w:top w:w="180.0" w:type="dxa"/>
+              <w:left w:w="180.0" w:type="dxa"/>
+              <w:bottom w:w="180.0" w:type="dxa"/>
+              <w:right w:w="180.0" w:type="dxa"/>
+            </w:tcMar>
+            <w:vAlign w:val="top"/>
+          </w:tcPr>
+          <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000003F">
+            <w:pPr>
+              <w:pBdr>
+                <w:top w:space="0" w:sz="0" w:val="nil"/>
+                <w:left w:space="0" w:sz="0" w:val="nil"/>
+                <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+                <w:right w:space="0" w:sz="0" w:val="nil"/>
+                <w:between w:space="0" w:sz="0" w:val="nil"/>
+              </w:pBdr>
+              <w:shd w:fill="auto" w:val="clear"/>
+              <w:spacing w:after="180" w:before="180" w:lineRule="auto"/>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="c0392b"/>
+              </w:rPr>
+            </w:pPr>
+            <w:r>
+              <w:rPr>
+                <w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>
+                <w:b w:val="1"/>
+                <w:bCs w:val="1"/>
+                <w:color w:val="c0392b"/>
+                <w:rtl w:val="0"/>
+              </w:rPr>
+              <w:t xml:space="preserve">+800 kcal (Underreported)</w:t>
+            </w:r>
+          </w:p>
+        </w:tc>
+      </w:tr>
+    </w:tbl>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000040">
+      <w:pPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:before="300" w:line="300" w:lineRule="auto"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Debunking the &quot;Slow Metabolism&quot; Myth:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> A major insight from the DLW tracking was that </w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:i w:val="1"/>
+          <w:iCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">not a single subject suffered from an abnormally broken or slow resting metabolism</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">. Resting metabolic rates (RMR) scaled symmetrically with overall fat-free mass and absolute body weight. The heavier an individual, the more energy their body required to maintain cellular homeostasis at rest. The observed variance in body shapes was driven by hidden eating behaviors and distinct differences in physical activity.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000041">
+      <w:pPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:after="225" w:line="300" w:lineRule="auto"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">The Power of Non-Exercise Activity Thermogenesis (NEAT):</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Subject Aaron maintained an exceptionally lean physique despite an massive intake of 4,230 kcal. Although his RMR was completely standard for his frame (~1,500 kcal), his continuous activity—averaging 10,000 to 12,000 steps daily in retail work, coupled with recreational pickleball and longboarding—forced an enormous daily energy burn of nearly 3,000 kcal through active movement and subconscious fidgeting. Hidden cameras confirmed that lean subjects display high levels of genetic fidgeting (spontaneous kinetic movement), whereas high-body-fat subjects like Michelle remained perfectly stationary while seated, drastically minimizing non-exercise energy expenditure.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000042">
+      <w:pPr>
+        <w:pStyle w:val="Heading2"/>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:before="0" w:lineRule="auto"/>
+        <w:rPr>
+          <w:color w:val="2c3e50"/>
+        </w:rPr>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:color w:val="2c3e50"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Section 4: Evidence-Based Scientific Solutions &amp; Training Prescriptions</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000043">
+      <w:pPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:after="240" w:line="300" w:lineRule="auto"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">To transform these distinct phenotypes into a lean, muscular, and functional &quot;Athletic Phenotype&quot; (defined by low body fat and above-average muscle mass), specific physiological interventions must be targeted to each profile:</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000044">
+      <w:pPr>
+        <w:pStyle w:val="Heading3"/>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:before="0" w:lineRule="auto"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">1. Protocol for the Skinny Phenotype</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000045">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="6"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Nutritional Mandate:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Must enter a sustained caloric surplus to permit weight gain. Attempting to build muscle at maintenance calories or in a deficit is highly inefficient due to a lack of energy storage. Dietary protein must be anchored to a minimum target of a fist-sized portion (~30-40 grams) per meal.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000046">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="6"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Training Mandate:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Focus strictly on a minimalist, heavy resistance protocol. Three abbreviated full-body sessions per week centered around six foundational compound multi-joint movements (e.g., Squats, Deadlifts, Overhead Presses, Rows, Chest Presses, and Pull-ups) provide the mechanical tension required to spur skeletal muscle hypertrophy without driving up excess caloric burn.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000047">
+      <w:pPr>
+        <w:pStyle w:val="Heading3"/>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">2. Protocol for the Skinny-Fat Phenotype (Body Recomposition)</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000048">
+      <w:pPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">This group serves as the premier candidate for </w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">body recomposition</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">—the simultaneous loss of adipose tissue and synthesis of skeletal muscle tissue.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000049">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="7"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Condition 1 (High Intensity Resistance Training):</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Must step away from standard, low-intensity cardio and apply a progressive overload stimulus to weight training at least 3 times per week. Mechanical tension is required to signal the body to preserve and build lean mass.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000004A">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="7"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Condition 2 (Small Caloric Deficit):</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Establish a conservative caloric deficit to lose roughly 0.5 to 1 pound of scale weight weekly. This forces the body to draw upon stored fat tissue to fuel the energy-intensive process of muscle protein synthesis.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000004B">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="7"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Condition 3 (Elevated Protein Intake):</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Consume a daily protein minimum of </w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">0.8 grams per pound of body weight</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> (1.6 to 2.2 grams per kilogram). High protein availability is essential to keep a positive nitrogen balance during a caloric deficit.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000004C">
+      <w:pPr>
+        <w:pStyle w:val="Heading3"/>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">3. Protocol for the Bulky Phenotype</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000004D">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="8"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Nutritional Mandate:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Shift into a dedicated cutting phase by establishing an explicit deficit of 400 to 700 calories below maintenance, targetting a fat loss rate of 1 to 2 pounds per week.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000004E">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="8"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">The Food Tracking Requirement:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Because this group naturally possesses an elevated TDEE from carrying dense muscle mass, fat loss is often stalled by minor eating inaccuracies. The study demonstrated that subjective estimation fails; individuals must weigh their food on digital scales and log items precisely to guarantee the deficit.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="0000004F">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="8"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Training Mandate:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Retain existing heavy lifting volume to signal muscle retention, forcing the body to draw energy exclusively from adipose reserves.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000050">
+      <w:pPr>
+        <w:pStyle w:val="Heading3"/>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:rPr/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">4. Protocol for the High-Body-Fat Phenotype</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000051">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="9"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Caloric Strategy:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Due to their massive total mass, these individuals possess incredibly high metabolic rates (e.g., Michelle burning 3,379 kcal/day). They can implement an aggressive caloric deficit to lose 2 to 4 pounds per week safely without risking muscle loss.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000052">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="9"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Dietary Modifications:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Implement simple food swaps rather than unsustainable dietary restrictions. Replacing liquid calories (like chocolate milk) with calorie-free options, utilizing cooking oil sprays instead of pouring raw oils (saving hundreds of hidden calories), and substituting high-sugar treats with modern high-protein alternatives.</w:t>
+      </w:r>
+    </w:p>
+    <w:p w:rsidR="00000000" w:rsidDel="00000000" w:rsidP="00000000" w:rsidRDefault="00000000" w:rsidRPr="00000000" w14:paraId="00000053">
+      <w:pPr>
+        <w:numPr>
+          <w:ilvl w:val="0"/>
+          <w:numId w:val="9"/>
+        </w:numPr>
+        <w:pBdr>
+          <w:top w:space="0" w:sz="0" w:val="nil"/>
+          <w:left w:space="0" w:sz="0" w:val="nil"/>
+          <w:bottom w:space="0" w:sz="0" w:val="nil"/>
+          <w:right w:space="0" w:sz="0" w:val="nil"/>
+          <w:between w:space="0" w:sz="0" w:val="nil"/>
+        </w:pBdr>
+        <w:shd w:fill="auto" w:val="clear"/>
+        <w:spacing w:line="300" w:lineRule="auto"/>
+        <w:ind w:left="600" w:hanging="360"/>
+      </w:pPr>
+      <w:r>
+        <w:rPr>
+          <w:b w:val="1"/>
+          <w:bCs w:val="1"/>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve">Psychological Anchor:</w:t>
+      </w:r>
+      <w:r>
+        <w:rPr>
+          <w:rtl w:val="0"/>
+        </w:rPr>
+        <w:t xml:space="preserve"> Success in this cohort heavily depends on establishing a profound emotional &quot;Why&quot; (e.g., reversing an inflamed heart condition or preparing the body for future parenthood) to override complex neurological dopamine responses to highly palatable foods.</w:t>
+      </w:r>
+    </w:p>
+    <w:sectPr>
+      <w:pgSz w:h="15840" w:w="12240" w:orient="portrait"/>
+      <w:pgMar w:bottom="1440" w:top="1440" w:left="1440" w:right="1440" w:header="0" w:footer="720"/>
+      <w:pgNumType w:start="1"/>
+    </w:sectPr>
+  </w:body>
+</w:document>
