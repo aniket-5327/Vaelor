@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { motion, animate, AnimatePresence, useMotionValue, useTransform } from "motion/react";
 import {
   Dumbbell, Activity, Flame, Scale,
-  Sliders, ChevronDown, CheckCircle, Clock, X, ArrowRight
+  Sliders, ChevronDown, CheckCircle, X, ArrowRight
 } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
@@ -75,11 +75,7 @@ export default function ResultsDashboard({
     }
   };
 
-  const getConfidenceLabel = (confidence: number) => {
-    if (confidence >= 0.67) return "High";
-    if (confidence >= 0.33) return "Medium";
-    return "Low";
-  };
+
 
   const [showSandbox, setShowSandbox] = useState(false);
   const sandboxRef = useRef<HTMLDivElement>(null);
@@ -307,10 +303,10 @@ export default function ResultsDashboard({
   const intelligenceCards = [
     {
       id: "body-analysis",
-      title: "Body Analysis",
+      title: "Physique Profile",
       summary: "Overview of your current physique.",
       icon: <Activity className="w-4 h-4" />,
-      content: `${briefing.executiveSummary}\n\n${describePhysiqueQuadrant(metrics.classification)}`,
+      content: `${classification ? getQuadrantLabel(classification.quadrant) : "Physique Profile"}\n\n${classification ? describePhysiqueQuadrant(classification) : ""}`,
     },
     {
       id: "blueprint",
@@ -318,15 +314,6 @@ export default function ResultsDashboard({
       summary: "Your current starting point and potential.",
       icon: <Scale className="w-4 h-4" />,
       content: briefing.biologicalContext,
-    },
-    {
-      id: "recovery",
-      title: "Recovery & Stress",
-      summary: "Muscle repair pacing and fatigue management.",
-      icon: <Clock className="w-4 h-4" />,
-      content: (initialAnswers.trainingExperience === "2–4 Years" || initialAnswers.trainingExperience === "4+ Years")
-        ? "Advanced lifting creates high central nervous system fatigue. Allow 72 hours of targeted recovery between intense sessions. Prioritize sleep quality and deep rest."
-        : "Standard training requires 48 hours of recovery per muscle group. Focus on consistent nightly sleep and active rest to allow tissue repair.",
     },
     {
       id: "strategy",
@@ -497,52 +484,7 @@ export default function ResultsDashboard({
             </div>
           </motion.div>
 
-          {/* Physique Profile */}
-          {classification && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              className={`col-span-2 ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} hover:bg-white/[0.04] hover:border-white/10 transition-all duration-500 relative group`}
-            >
-              <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-indigo-500/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-              <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10 mb-4`}>
-                <Sliders className="w-4 h-4 text-white" />
-                <span className={TYPE.label}>Physique Profile</span>
-              </div>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-2 relative z-10">
-                <div className="space-y-1">
-                  <span className={`block ${TYPE.label}`}>Classification</span>
-                  <h3 className={`text-xl md:text-2xl font-bold tracking-tight ${TEXT.primary}`}>
-                    {getQuadrantLabel(classification.quadrant)}
-                  </h3>
-                  <div className="mt-1">
-                    <span className={`inline-flex items-center text-[10px] px-2 py-0.5 ${RADIUS.full} font-medium ${
-                      getConfidenceLabel(classification.confidence) === "High" ? "bg-emerald-400/10 text-emerald-400 border border-emerald-400/20" :
-                      getConfidenceLabel(classification.confidence) === "Medium" ? "bg-amber-400/10 text-amber-400 border border-amber-400/20" :
-                      "bg-zinc-400/10 text-zinc-400 border border-zinc-400/20"
-                    }`}>
-                      {getConfidenceLabel(classification.confidence)} Confidence
-                    </span>
-                  </div>
-                </div>
-                <div className="flex gap-6 sm:gap-8 shrink-0">
-                  <div className="space-y-0.5">
-                    <span className={`block ${TYPE.label}`}>FFMI</span>
-                    <span className={`text-2xl md:text-3xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}>
-                      <AnimatedCounter value={classification.axes.muscularity.value} isDecimal />
-                    </span>
-                  </div>
-                  <div className="space-y-0.5">
-                    <span className={`block ${TYPE.label}`}>Body Fat</span>
-                    <span className={`text-2xl md:text-3xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}>
-                      <AnimatedCounter value={classification.axes.adiposity.value} />%
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
+
 
         </div>
 
@@ -761,31 +703,40 @@ export default function ResultsDashboard({
         {/* PHYSIQUE INTELLIGENCE BRIEFING (CARDS) */}
         <div className="space-y-4">
           <div className="flex justify-between items-end">
-            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
+            <span className={`inline-flex items-center ${RADIUS.full} border border-white/20 bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] text-white shadow-[0_0_20px_rgba(255,255,255,0.1)]`}>
               Physique Intelligence Briefing
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 relative z-20">
+          <div className="flex flex-col gap-2 relative z-20">
             {intelligenceCards.map((card, index) => (
               <motion.button
                 key={card.id}
-                initial={{ opacity: 0, y: 15 }}
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.6 + index * 0.1, ease: [0.16, 1, 0.3, 1] }}
+                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.6 + index * 0.07 }}
                 onClick={() => setSelectedAnalysisItem(card.id)}
-                className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} hover:bg-white/[0.04] hover:border-white/20 transition-all text-left flex items-start gap-4 active:scale-[0.98] cursor-pointer`}
+                className={`flex items-center gap-4 w-full ${SURFACE.default} hover:bg-white/5 border ${BORDER.default} hover:border-white/20 ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-all duration-150 relative group`}
               >
-                <div className={`p-2 ${RADIUS.sm} bg-white/5 ${TEXT.tertiary} shrink-0`}>
-                  {card.icon}
+                <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-r from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none`} />
+                
+                {/* Icon badge */}
+                <div className={`w-10 h-10 ${RADIUS.md} bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0 text-white relative z-10`}>
+                  {React.cloneElement(card.icon as React.ReactElement<any>, { className: "w-5 h-5 text-white" })}
                 </div>
-                <div>
-                  <h4 className={`${TYPE.label} mb-1`}>{card.title}</h4>
-                  <p className={`${TYPE.body.secondary} leading-relaxed`}>{card.summary}</p>
-                  <span className={`${TYPE.label} mt-2 flex gap-1 items-center`}>
-                    Tap to Analyze <ArrowRight className="w-3 h-3" />
+
+                {/* Text */}
+                <div className="flex flex-col gap-0.5 flex-1 min-w-0 relative z-10">
+                  <span className={`text-sm font-semibold ${TEXT.primary} leading-snug tracking-wide`}>
+                    {card.title}
+                  </span>
+                  <span className={`text-xs ${TEXT.tertiary} leading-snug`}>
+                    {card.summary}
                   </span>
                 </div>
+
+                {/* Arrow */}
+                <ArrowRight className={`w-4 h-4 ${TEXT.tertiary} shrink-0 relative z-10 group-hover:translate-x-0.5 transition-transform duration-150`} />
               </motion.button>
             ))}
           </div>

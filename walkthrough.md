@@ -279,4 +279,36 @@ Successfully surfaced the existing Physique Classification Engine on the Dashboa
 | `npm run build` (`vite build`) | ✅ PASS (8.55s) |
 | Business Logic Preserved | ✅ Verified (no calculations modified) |
 
+---
+
+# Phase 12: Refactor Physique Intelligence Briefing
+
+**Change Status:** ✅ Build PASS | ✅ tsc PASS
+
+## What Was Done
+
+Refactored the Physique Intelligence Briefing into a synchronized 3-card system matching the Nutrition Hub visual style and removed duplicate physique information.
+
+### Specific Changes Made:
+*   **ResultsDashboard.tsx**:
+    *   Completely removed the duplicate `col-span-2` Bento card.
+    *   Renamed "Body Analysis" briefing card to "Physique Profile".
+    *   Updated "Physique Profile" content to omit the executive summary paragraph and surface the mapped classification quadrant title at the top of the content.
+    *   Removed the "Recovery & Stress" briefing card, reducing the total card count to exactly 3.
+    *   Redesigned the cards layout to stack vertically in a single-column container (`flex flex-col gap-2`).
+    *   Migrated briefing cards style to match the Nutrition Hub: `flex items-center gap-4 w-full p-4` buttons.
+    *   Set a white accent theme: white icon containers (`bg-white/[0.06] border-white/10`), a white heading pill, and a white hover glow.
+    *   Preserved the tap-to-analyze modal behavior.
+
+---
+
+## Validation Results
+
+| Check | Result |
+| :--- | :--- |
+| `npm run lint` (`tsc --noEmit`) | ✅ PASS (0 errors) |
+| `npm run build` (`vite build`) | ✅ PASS (10.23s) |
+| Business Logic Preserved | ✅ Verified (no physiology calculations changed) |
+
+
 
