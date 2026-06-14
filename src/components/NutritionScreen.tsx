@@ -103,8 +103,8 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
             <p className={`text-sm font-semibold ${TEXT.primary} tracking-wide leading-snug`}>
               Nutrition Hub
             </p>
-            <p className={`text-xs ${TEXT.tertiary} leading-relaxed`}>
-              Your central location for tracking dietary intake. Log meals using advanced barcode scanning, save frequent targets as custom templates, and unlock Nutritional Intelligence. All logged data automatically feeds Progress analytics and contributes to dashboard insights and recommendations.
+            <p className={`text-sm ${TEXT.primary} leading-relaxed`}>
+              All logged nutrition data automatically powers Progress analytics, Recovery intelligence, and Dashboard recommendations.
             </p>
           </div>
         </motion.div>

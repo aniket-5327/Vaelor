@@ -138,7 +138,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             ? sleepIssueType === 'consistency'
               ? `Sleep varied by ~${(Math.round(sleepVariance * 10) / 10).toFixed(1)} hrs between nights this week. Variable bedtimes prevent the slow-wave and REM phases that drive muscle repair and CNS recovery.${sleepAdvice}`
               : `Averaging ${avgSleepHours.toFixed(1)} hrs — ${(7 - avgSleepHours).toFixed(1)} hrs below the recovery threshold. Each hour under 7 hrs compounds fatigue and blunts training adaptation over time.${sleepAdvice}`
-            : `Readiness is moderate. Primary limiting factors: ${causeText}.${sleepAdvice} Focus on consistency over the next 7 days to lift your score.`;
+            : `Readiness is moderate.${sleepAdvice} Focus on consistency over the next 7 days to lift your score.`;
           cnsColor = "text-white font-bold";
           iconColor = "text-indigo-500";
         } else if (finalScore >= 40) {
@@ -152,7 +152,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             ? sleepIssueType === 'consistency'
               ? `High sleep variability (~${(Math.round(sleepVariance * 10) / 10).toFixed(1)} hrs swing this week) is disrupting hormonal recovery cycles. The body adapts better to consistently short sleep than to a chaotic schedule.${sleepAdvice}`
               : `At ${avgSleepHours.toFixed(1)} hrs avg, recovery is running at reduced capacity. Aim for 7 hrs minimum for 3 consecutive nights — even partial recovery compounds.${sleepAdvice}`
-            : `Readiness is low. Critical factors: ${causeText}.${sleepAdvice} Reduce training intensity and prioritise sleep and nutrition repair.`;
+            : `Readiness is low.${sleepAdvice} Reduce training intensity and prioritise sleep and nutrition repair.`;
           cnsColor = "text-amber-400 font-bold";
           iconColor = "text-amber-500";
         } else {
@@ -162,7 +162,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             : `System recovery severely impaired by ${causeText}.`;
           cnsExpanded = sleepScore < 75
             ? `At ${avgSleepHours.toFixed(1)} hrs, recovery systems are critically under-resourced. CNS repair, muscle protein synthesis, and hormonal balance all require sustained 7+ hr sleep windows.${sleepAdvice}`
-            : `Readiness is critical. Severe deficits in: ${causeText}.${sleepAdvice} Suspend high-intensity training and focus entirely on sleep and recovery until score improves.`;
+            : `Readiness is critical.${sleepAdvice} Suspend high-intensity training and focus entirely on sleep and recovery until score improves.`;
           cnsColor = "text-red-400 font-bold";
           iconColor = "text-red-500";
         }
@@ -438,14 +438,17 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               onClick={() => setIsCnsExpanded(!isCnsExpanded)}
               className="p-5 flex flex-col w-full text-left relative z-10 transition-colors hover:bg-white/[0.02]"
             >
-              <div className="flex items-center gap-3 mb-2 w-full">
-                <Activity className={`w-4 h-4 ${recoveryData.iconColor}`} />
-                <span className={TYPE.label}>Recovery Readiness</span>
-                <div className="flex-1" />
-                <span className={`${FONT.body} text-sm ${recoveryData.cnsColor}`}>{recoveryData.cnsStatus}</span>
-                <ChevronDown className={`w-4 h-4 ${TEXT.disabled} transition-transform duration-200 ml-1 ${isCnsExpanded ? 'rotate-180' : ''}`} />
+              <div className="flex items-center gap-3 mb-3 w-full">
+                <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
+                  <Activity className={`w-5 h-5 ${COLOR.intelligence.text}`} />
+                </div>
+                <div className="flex flex-col min-w-0 flex-1">
+                  <span className={TYPE.label}>Recovery Readiness</span>
+                  <span className={`${FONT.body} text-base ${recoveryData.cnsColor} leading-snug mt-0.5`}>{recoveryData.cnsStatus}</span>
+                </div>
+                <ChevronDown className={`w-4 h-4 ${TEXT.disabled} transition-transform duration-200 ml-1 shrink-0 ${isCnsExpanded ? 'rotate-180' : ''}`} />
               </div>
-              <p className={`${FONT.body} text-sm ${TEXT.secondary} leading-relaxed max-w-[90%] mt-1`}>
+              <p className={`${FONT.body} text-sm ${TEXT.secondary} leading-relaxed mt-1`}>
                 {recoveryData.cnsSub}
               </p>
             </button>
@@ -458,7 +461,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                   transition={{ duration: 0.2 }}
                   className="overflow-hidden relative z-10"
                 >
-                  <div className={`px-5 pb-5 pt-1 border-t ${BORDER.hairline}`}>
+                  <div className={`px-5 pb-5 pt-3 border-t ${COLOR.intelligence.border}`}>
                     <p className={`${TYPE.body.secondary} leading-relaxed`}>
                       {recoveryData.cnsExpanded}
                     </p>

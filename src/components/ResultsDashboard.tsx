@@ -376,18 +376,18 @@ export default function ResultsDashboard({
               </h1>
             </div>
 
-            <div className={`grid grid-cols-2 gap-4 border-t ${BORDER.hairline} pt-4`}>
-              <div>
-                <span className={TYPE.label}>Weekly Scale Target</span>
-                <span className={`${TYPE.body.secondary} block mt-1`}>
-                  {metrics.recommendedStrategy === "Cut" ? "Lose 0.5% – 1% bodyweight" :
-                   metrics.recommendedStrategy === "Lean Bulk" ? "Gain 0.25% bodyweight max" :
-                   "Maintain ± 0.5 lbs"}
+            <div className={`grid grid-cols-2 gap-4 border-t ${BORDER.hairline} pt-3`}>
+              <div className="min-w-0">
+                <span className={`${TYPE.label} whitespace-nowrap`}>Weekly Scale</span>
+                <span className={`${FONT.display} text-xl font-semibold tracking-tight ${TEXT.primary} block mt-1 truncate`}>
+                  {metrics.recommendedStrategy === "Cut" ? "Lose 0.5–1%" :
+                   metrics.recommendedStrategy === "Lean Bulk" ? "Gain ≤0.25%" :
+                   "Maintain ±0.5 lbs"}
                 </span>
               </div>
-              <div>
-                <span className={TYPE.label}>Estimated Timeline</span>
-                <span className={`${TYPE.body.secondary} block mt-1`}>
+              <div className="min-w-0">
+                <span className={`${TYPE.label} whitespace-nowrap`}>Estimated Timeline</span>
+                <span className={`${FONT.display} text-xl font-semibold tracking-tight ${TEXT.primary} block mt-1 truncate`}>
                   {initialAnswers.targetTimeline || "12 Weeks"}
                 </span>
               </div>
