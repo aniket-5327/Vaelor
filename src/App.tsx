@@ -18,11 +18,13 @@ import { BACKGROUND, TEXT, COLOR } from "./styles/colors";
 import { RADIUS } from "./styles/radii";
 import { FONT } from "./styles/typography";
 import { calculatePhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
-import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog } from "./types";
+import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WeeklySnapshot } from "./types";
 import { mockAnswers } from "./utils/mockData";
-import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, mergeLogs, addToDeletedLogs } from "./utils/storageSync";
+import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, mergeLogs, addToDeletedLogs, loadWeeklySnapshots, saveWeeklySnapshots } from "./utils/storageSync";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
+import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
+import { getAdherenceDateStr } from "./utils/timeTracker";
 import { 
   db,
   auth, 
@@ -56,6 +58,7 @@ interface StandardAppScreenProps {
   foodLogs: FoodLog[];
   sleepLogs: SleepLog[];
   weightLogs: WeightLog[];
+  snapshots: WeeklySnapshot[];
   onAddFoodLog: (log: FoodLog) => void;
   onAddSleepLog: (log: SleepLog) => void;
   onAddWeightLog: (log: WeightLog) => void;
@@ -79,6 +82,7 @@ function StandardAppScreen({
   foodLogs,
   sleepLogs,
   weightLogs,
+  snapshots,
   onAddFoodLog,
   onAddSleepLog,
   onAddWeightLog,
@@ -162,6 +166,7 @@ function StandardAppScreen({
         foodLogs={foodLogs}
         sleepLogs={sleepLogs}
         weightLogs={weightLogs}
+        snapshots={snapshots}
         onAddFoodLog={onAddFoodLog}
         onAddSleepLog={onAddSleepLog}
         onAddWeightLog={onAddWeightLog}
@@ -332,6 +337,7 @@ function AppInner() {
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>(() => loadFoodLogs());
   const [sleepLogs, setSleepLogs] = useState<SleepLog[]>(() => loadSleepLogs());
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>(() => loadWeightLogs());
+  const [weeklySnapshots, setWeeklySnapshots] = useState<WeeklySnapshot[]>(() => loadWeeklySnapshots());
   
   const [syncStatus, setSyncStatus] = useState({
     auth: "PENDING",       // PENDING, OK, FAIL, NO_ACTIVE_USER
@@ -522,6 +528,7 @@ function AppInner() {
             setFoodLogs([]);
             setSleepLogs([]);
             setWeightLogs([]);
+            setWeeklySnapshots([]);
             
             // Clear stale onboarding and log caches
             localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
@@ -529,6 +536,8 @@ function AppInner() {
             localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
+            localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
+            localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
             localStorage.removeItem("vaelor_cache_owner_uid");
             localStorage.removeItem("vaelor_cache_owner_email");
             localStorage.removeItem("hasSeenIntro");
@@ -555,6 +564,13 @@ function AppInner() {
             () => setSyncStatus(prev => ({ ...prev, firestore: "TIMEOUT", profile: "DOMESTIC_BACKUP" }))
           );
           
+          if (docData.createdAt && !localStorage.getItem(LOCAL_STORAGE_KEYS.JOURNEY_START)) {
+            const parsedTs = Date.parse(docData.createdAt);
+            if (!isNaN(parsedTs)) {
+              localStorage.setItem(LOCAL_STORAGE_KEYS.JOURNEY_START, parsedTs.toString());
+            }
+          }
+
           setSyncStatus(prev => ({ 
             ...prev, 
             profile: "OK",
@@ -709,11 +725,14 @@ function AppInner() {
               setFoodLogs([]);
               setSleepLogs([]);
               setWeightLogs([]);
+              setWeeklySnapshots([]);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
+              localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
+              localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
               localStorage.removeItem("vaelor_cache_owner_uid");
               localStorage.removeItem("vaelor_cache_owner_email");
               localStorage.removeItem("hasSeenIntro");
@@ -855,6 +874,7 @@ function AppInner() {
     console.log("[Vaelor Diagnostic] onboarding complete");
     localStorage.setItem("hasSeenIntro", "true");
     localStorage.setItem("hasCompletedOnboarding", "true");
+    localStorage.setItem(LOCAL_STORAGE_KEYS.JOURNEY_START, Date.now().toString());
     setAnswers(answersData);
     setIsAnalyzing(true);
     navigate("/analyzing");
@@ -936,11 +956,14 @@ function AppInner() {
     setFoodLogs([]);
     setSleepLogs([]);
     setWeightLogs([]);
+    setWeeklySnapshots([]);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
     localStorage.removeItem("vaelor_session_active");
     navigate('/');
   };
@@ -959,12 +982,15 @@ function AppInner() {
     setFoodLogs([]);
     setSleepLogs([]);
     setWeightLogs([]);
+    setWeeklySnapshots([]);
 
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
 
     localStorage.removeItem("hasSeenIntro");
     localStorage.removeItem("hasCompletedOnboarding");
@@ -982,6 +1008,7 @@ function AppInner() {
     setFoodLogs([]);
     setSleepLogs([]);
     setWeightLogs([]);
+    setWeeklySnapshots([]);
 
     // Force clear user-specific cache on logout to avoid residual bleed across accounts
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
@@ -989,6 +1016,8 @@ function AppInner() {
     localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
     localStorage.removeItem("vaelor_cache_owner_uid");
     localStorage.removeItem("vaelor_cache_owner_email");
     localStorage.removeItem("hasSeenIntro");
@@ -1070,6 +1099,367 @@ function AppInner() {
       }
     }
   };
+
+  // Retroactive Weekly Snapshot Generation Engine
+  useEffect(() => {
+    if (!answers || !aiAnalysis) return;
+
+    // Resolve permanent journey start timestamp
+    let journeyStart = localStorage.getItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
+    let journeyStartTs: number;
+    if (journeyStart) {
+      const parsed = parseInt(journeyStart, 10);
+      journeyStartTs = isNaN(parsed) ? Date.now() : parsed;
+    } else {
+      let earliest = Infinity;
+      for (const f of foodLogs) if (f.timestamp < earliest) earliest = f.timestamp;
+      for (const s of sleepLogs) if (s.timestamp < earliest) earliest = s.timestamp;
+      for (const w of weightLogs) if (w.timestamp < earliest) earliest = w.timestamp;
+      
+      if (earliest === Infinity) {
+        journeyStartTs = Date.now();
+      } else {
+        journeyStartTs = earliest;
+      }
+      localStorage.setItem(LOCAL_STORAGE_KEYS.JOURNEY_START, journeyStartTs.toString());
+    }
+
+    const msPerDay = 24 * 60 * 60 * 1000;
+    const adherenceOffsetMs = 4.5 * 60 * 60 * 1000;
+    const now = Date.now();
+
+    const startDay = new Date(journeyStartTs);
+    startDay.setHours(0, 0, 0, 0);
+    const todayDay = new Date(now);
+    todayDay.setHours(0, 0, 0, 0);
+
+    const daysSinceStart = Math.max(
+      1,
+      Math.round((todayDay.getTime() - startDay.getTime()) / msPerDay) + 1
+    );
+    const currentActiveWeek = Math.ceil(daysSinceStart / 7);
+
+    // Latest completed week
+    const latestCompletedWeek = currentActiveWeek - 1;
+    if (latestCompletedWeek < 1) return;
+
+    let updatedSnapshots = [...weeklySnapshots];
+    let hasNewSnapshots = false;
+
+    // Load helper functions dynamically from recoveryEngine
+    const biomechanics = calculatePhysiqueCore(
+      answers.weight,
+      answers.height,
+      answers.age,
+      answers.gender,
+      answers.activityLevel,
+      answers.bodyFatPercentage,
+      answers.goal,
+      answers.trainingExperience,
+      answers.desiredPhysiqueStyle,
+      answers.targetWeight,
+      answers.targetTimeline
+    );
+
+    const targetCals = biomechanics.targetCalories;
+    const targetPro = biomechanics.macros.protein.grams;
+    const targetCarbs = biomechanics.macros.carbs.grams;
+    const targetFats = biomechanics.macros.fats.grams;
+    const strategy = biomechanics.recommendedStrategy;
+
+    for (let wNum = 1; wNum <= latestCompletedWeek; wNum++) {
+      const alreadyHas = updatedSnapshots.some(s => s.weekNumber === wNum);
+      if (alreadyHas) continue;
+
+      // Calculate timestamps for this completed week
+      const weekStartDayNum = (wNum - 1) * 7 + 1;
+      const weekEndDayNum = wNum * 7;
+      const weekStartTime = startDay.getTime() + (weekStartDayNum - 1) * msPerDay + adherenceOffsetMs;
+      const weekEndTimeExclusive = startDay.getTime() + weekEndDayNum * msPerDay + adherenceOffsetMs;
+
+      // Filter logs for this specific week
+      const weekFood = foodLogs.filter(f => f.timestamp >= weekStartTime && f.timestamp < weekEndTimeExclusive);
+      const weekSleep = sleepLogs.filter(s => s.timestamp >= weekStartTime && s.timestamp < weekEndTimeExclusive);
+      const weekWeight = weightLogs.filter(w => w.timestamp >= weekStartTime && w.timestamp < weekEndTimeExclusive);
+
+      // Compute recovery parameters
+      const recoveryData = computeRecoveryData({
+        foodLogs: weekFood,
+        sleepLogs: weekSleep,
+        weightLogs: weekWeight,
+        currentTime: weekEndTimeExclusive - 1000,
+        targetCals,
+        targetPro,
+        targetCarbs,
+        targetFats,
+        strategy,
+        bodyweightFallback: answers.weight
+      });
+
+      // Compute warnings & top action
+      const review = computeAdaptiveTargetReview(recoveryData, strategy, targetCals);
+      
+      const facts = computeTopActionFacts({ recoveryData, targetCals, targetPro, strategy });
+      const actions = facts.map(factToAction);
+
+      // Weekly Report specific derived confidence
+      const sleepDates = new Set(weekSleep.map(s => getAdherenceDateStr(s.timestamp)));
+      const foodDates = new Set(weekFood.map(f => getAdherenceDateStr(f.timestamp)));
+      let fullyLoggedDays = 0;
+      for (let dayNum = weekStartDayNum; dayNum <= weekEndDayNum; dayNum++) {
+        const dayStr = new Date(startDay.getTime() + (dayNum - 1) * msPerDay).toDateString();
+        if (sleepDates.has(dayStr) && foodDates.has(dayStr)) fullyLoggedDays++;
+      }
+      const dataConfidencePct = Math.min(100, Math.round((fullyLoggedDays / 7) * 100));
+
+      let calAdherenceDays = 0;
+      recoveryData.calsByDay.forEach(cals => {
+        if (Math.abs(cals - targetCals) / targetCals <= 0.10) calAdherenceDays++;
+      });
+
+      let proAdherenceDays = 0;
+      recoveryData.proByDay.forEach(pro => {
+        if (pro >= targetPro - 15) proAdherenceDays++;
+      });
+
+      const calDelta = Math.round(recoveryData.avgDailyCals - targetCals);
+      const proDelta = Math.round(recoveryData.avgDailyPro - targetPro);
+
+      // Generate narratives
+      let oneSentence = "No data recorded this week.";
+      if (recoveryData.isLocked) {
+        oneSentence = "Not enough data yet — keep tracking to generate your weekly report.";
+      } else if (recoveryData.finalScore >= 80) {
+        if (proAdherenceDays >= 5 && calAdherenceDays >= 5) {
+          oneSentence = "Strong week. Recovery remained high and protein adherence stayed consistent.";
+        } else if (recoveryData.sleepScore >= 75 && recoveryData.nutritionScore >= 75) {
+          oneSentence = "Strong week with high readiness across all recovery factors.";
+        } else if (recoveryData.sleepScore < 75 && recoveryData.avgSleepHours > 0) {
+          oneSentence = `Strong week overall. Sleep averaged ${recoveryData.avgSleepHours.toFixed(1)} hrs but recovery held up through solid nutrition.`;
+        } else {
+          oneSentence = "Strong week with high readiness across most recovery factors.";
+        }
+      } else if (recoveryData.finalScore >= 60) {
+        if (recoveryData.sleepScore < 75 && recoveryData.avgSleepHours > 0 && recoveryData.avgSleepHours < 7) {
+          oneSentence = recoveryData.nutritionScore >= 70
+            ? "Sleep consistency limited recovery despite solid nutrition execution."
+            : `Sleep averaged ${recoveryData.avgSleepHours.toFixed(1)} hrs this week — below the recovery threshold.`;
+        } else if (recoveryData.nutritionScore < 75) {
+          oneSentence = proAdherenceDays < 4 && weekFood.length > 0
+            ? "Protein adherence was the primary bottleneck this week."
+            : "Nutrition consistency fell short of target, limiting recovery potential this week.";
+        } else if (recoveryData.consistencyScore < 75) {
+          oneSentence = "Incomplete tracking days made it harder to measure recovery accurately this week.";
+        } else {
+          oneSentence = "Moderate week — one or more recovery factors fell short of target.";
+        }
+      } else {
+        if (recoveryData.sleepScore < 75) {
+          oneSentence = `Sleep was significantly below threshold this week, limiting recovery to ${Math.round(recoveryData.finalScore)}/100.`;
+        } else if (recoveryData.nutritionScore < 75) {
+          oneSentence = `Nutrition adherence broke down across multiple factors, limiting recovery to ${Math.round(recoveryData.finalScore)}/100.`;
+        } else {
+          oneSentence = `Recovery was significantly impaired this week, scoring ${Math.round(recoveryData.finalScore)}/100.`;
+        }
+      }
+
+      let coachParagraph = "";
+      if (!recoveryData.isLocked) {
+        const parts: string[] = [];
+        parts.push(`Your readiness scored ${Math.round(recoveryData.finalScore)}/100 this week on your ${strategy} strategy.`);
+
+        if (weekSleep.length > 0 && recoveryData.avgSleepHours > 0) {
+          const nights = weekSleep.length;
+          const nightLabel = `${nights} tracked night${nights !== 1 ? "s" : ""}`;
+          if (recoveryData.avgSleepHours >= 7.5) {
+            parts.push(`Sleep averaged ${recoveryData.avgSleepHours.toFixed(1)} hours across ${nightLabel}, well above the recovery threshold.`);
+          } else if (recoveryData.avgSleepHours >= 7) {
+            parts.push(`Sleep averaged ${recoveryData.avgSleepHours.toFixed(1)} hours across ${nightLabel}, clearing the 7-hour minimum.`);
+          } else {
+            parts.push(`Sleep averaged ${recoveryData.avgSleepHours.toFixed(1)} hours across ${nightLabel} — ${(7 - recoveryData.avgSleepHours).toFixed(1)} hours short of the recovery minimum.`);
+          }
+        }
+
+        if (weekFood.length > 0 && recoveryData.avgDailyCals > 0) {
+          const td = weekFood.length;
+          const actualProGap = Math.abs(Math.round(recoveryData.avgDailyPro - targetPro));
+          if (proAdherenceDays >= 5) {
+            parts.push(`Protein target was hit on ${proAdherenceDays} of ${td} tracked days, keeping muscle support consistent.`);
+          } else if (proAdherenceDays > 0) {
+            parts.push(`Protein target was hit on ${proAdherenceDays} of ${td} tracked days — an average shortfall of ${actualProGap > 0 ? `${actualProGap}g daily` : "less than 15g daily"}.`);
+          } else {
+            parts.push(`Protein target was missed on all ${td} tracked days, with an average daily shortfall of ${actualProGap}g.`);
+          }
+
+          if (Math.abs(calDelta) <= 100) {
+            parts.push(`Calorie intake stayed within ${Math.abs(calDelta)} kcal of target on average.`);
+          } else if (calDelta < 0) {
+            parts.push(`Calories averaged ${Math.abs(calDelta)} kcal below target across tracked days.`);
+          } else {
+            parts.push(`Calories averaged ${calDelta} kcal above target across tracked days.`);
+          }
+        }
+
+        if (recoveryData.weeklyWeightDelta !== 0 && weekWeight.length > 0) {
+          const dir = recoveryData.weeklyWeightDelta > 0 ? "+" : "";
+          let weightCtx = "";
+          if (strategy === "Cut") {
+            if (recoveryData.weeklyWeightDelta >= -0.7 && recoveryData.weeklyWeightDelta <= -0.2) weightCtx = ", on track for your Cut strategy";
+            else if (recoveryData.weeklyWeightDelta > -0.2) weightCtx = ", above the target Cut rate";
+            else weightCtx = ", below the safe Cut floor";
+          } else if (strategy === "Lean Bulk") {
+            if (recoveryData.weeklyWeightDelta >= 0.1 && recoveryData.weeklyWeightDelta <= 0.4) weightCtx = ", on track for your Lean Bulk";
+            else if (recoveryData.weeklyWeightDelta < 0.1) weightCtx = ", below the target Bulk rate";
+            else weightCtx = ", above the safe Bulk ceiling";
+          }
+          parts.push(`Weight moved ${dir}${recoveryData.weeklyWeightDelta.toFixed(1)} kg this week${weightCtx}.`);
+        }
+
+        if (weekFood.length > 0 || weekSleep.length > 0) {
+          if (dataConfidencePct >= 70) {
+            parts.push(`Data quality was high at ${dataConfidencePct}% weekly coverage.`);
+          } else if (dataConfidencePct >= 40) {
+            parts.push(`${dataConfidencePct}% of days had complete logs — more consistent tracking will sharpen these insights.`);
+          } else if (dataConfidencePct > 0) {
+            parts.push(`Only ${dataConfidencePct}% of days were fully logged, limiting the accuracy of this report.`);
+          }
+        }
+
+        if (review && (review.severity === "RED" || review.severity === "AMBER")) {
+          parts.push(review.reasonText);
+        }
+
+        coachParagraph = parts.join(" ");
+      }
+
+      const snapshot: WeeklySnapshot = {
+        weekNumber: wNum,
+        weekStartDay: weekStartDayNum,
+        weekEndDay: weekEndDayNum,
+        label: `Week ${wNum} Complete`,
+        dayRange: `Days ${weekStartDayNum}-${weekEndDayNum}`,
+        timestamp: Date.now(),
+        finalScore: Math.round(recoveryData.finalScore),
+        oneSentence,
+        coachParagraph,
+        dataConfidencePct,
+        sleepScore: Math.round(recoveryData.sleepScore),
+        nutritionScore: Math.round(recoveryData.nutritionScore),
+        consistencyScore: Math.round(recoveryData.consistencyScore),
+        weightTrendScore: Math.round(recoveryData.weightTrendScore),
+        avgDailyCals: recoveryData.avgDailyCals,
+        targetCals,
+        calDelta,
+        calAdherenceDays,
+        avgDailyPro: recoveryData.avgDailyPro,
+        targetPro,
+        proDelta,
+        proAdherenceDays,
+        avgDailyCarbs: recoveryData.avgDailyCarbs,
+        targetCarbs,
+        avgDailyFats: recoveryData.avgDailyFats,
+        targetFats,
+        avgSleepHours: recoveryData.avgSleepHours,
+        weeklyWeightDelta: recoveryData.weeklyWeightDelta,
+        recentWeight: weekWeight,
+        strategy,
+        cnsStatus: recoveryData.finalScore >= 80 ? "High Readiness" : recoveryData.finalScore >= 60 ? "Moderate Readiness" : recoveryData.finalScore >= 40 ? "Low Readiness" : "Critical Fatigue",
+        cnsSub: review ? review.reasonText : "",
+        cnsColor: recoveryData.finalScore >= 80 ? "text-emerald-400" : recoveryData.finalScore >= 60 ? "text-white" : recoveryData.finalScore >= 40 ? "text-amber-400" : "text-red-400",
+        warnings: recoveryData.warnings,
+        topActions: actions
+      };
+
+      updatedSnapshots.push(snapshot);
+      hasNewSnapshots = true;
+    }
+
+    if (hasNewSnapshots) {
+      updatedSnapshots.sort((a, b) => a.weekNumber - b.weekNumber);
+      setWeeklySnapshots(updatedSnapshots);
+      saveWeeklySnapshots(updatedSnapshots);
+    }
+  }, [foodLogs, sleepLogs, weightLogs, answers, aiAnalysis]);
+
+  // Fact to Action helper inside App component scope
+  function factToAction(fact: any): any {
+    const foodHint = fact.foodHint;
+    let title = "", context = "", action = "";
+    if (fact.type === 'protein') {
+      if (fact.pattern === 'lowIntake') {
+        title = "Protein Drops on Lower-Intake Days";
+        context = `Protein fell short on ${fact.lowProDaysCount} of ${fact.trackedProDays} tracked days — mostly on days when total calories were also low. When eating volume drops, protein tends to fall furthest.`;
+        action = foodHint
+          ? `On any lighter day, log ${foodHint} first. Anchoring protein before other foods prevents the gap from compounding silently.`
+          : `On lighter eating days, prioritise your highest-protein meal first to lock in protein before calories fill elsewhere.`;
+      } else if (fact.pattern === 'weekendDrop') {
+        title = "Weekend Protein Dropoff";
+        context = `Protein averages ~${Math.round(fact.wkdayProAvg)}g on weekdays but drops to ~${Math.round(fact.wkendProAvg)}g on weekends — a ${Math.round(fact.wkdayProAvg - fact.wkendProAvg)}g gap compounding your weekly shortfall.`;
+        action = foodHint
+          ? `This weekend, plan one meal around ${foodHint}. It alone would close most of the weekend gap before it carries into the recovery score.`
+          : `Plan one structured protein meal this weekend. Unstructured days are where protein targets slip most.`;
+      } else {
+        title = "Consistent Protein Shortfall";
+        context = `Averaging ${Math.round(fact.avgDailyPro)}g daily against a ${Math.round(fact.targetPro)}g target — a ${Math.round(fact.deficit)}g gap across all ${fact.trackedProDays} tracked days this week.`;
+        action = foodHint
+          ? `Add a serving of ${foodHint} to one meal today. Based on your recent logs, this single addition would close most of today's protein gap.`
+          : `Prioritise a protein-first meal approach today. Daily gaps of this size are the hardest to recover from across a week.`;
+      }
+    } else if (fact.type === 'calorieDeficit') {
+      if (fact.pattern === 'weekdayHeavy') {
+        title = "Calorie Gap on Weekdays";
+        context = `Calories average ${Math.round(fact.wkdayCalAvg)} kcal on weekdays vs ${Math.round(fact.wkendCalAvg)} kcal on weekends. The ${Math.round(fact.calDiff)} kcal shortfall is concentrated in the weekday pattern.`;
+        action = `Add a consistent mid-morning or afternoon snack on work days. A small, repeatable addition closes the gap without disrupting meal structure.`;
+      } else if (fact.pattern === 'weekendHeavy') {
+        title = "Calorie Drop on weekends";
+        context = `Weekend intake averages ${Math.round(fact.wkendCalAvg)} kcal — ${Math.round(fact.targetCals - fact.wkendCalAvg)} kcal below target. Weekdays are closer to plan at ${Math.round(fact.wkdayCalAvg)} kcal.`;
+        action = `Plan one additional structured meal on weekend days. Logging meals in advance on weekends prevents the pattern from repeating.`;
+      } else {
+        title = `${Math.round(fact.calDiff)} kcal Daily Shortfall`;
+        context = `Averaging ${Math.round(fact.avgDailyCals)} kcal against a ${Math.round(fact.targetCals)} kcal target across ${fact.trackedCalDays} tracked days.`;
+        action = `Slightly increase portions at your most frequent logged meal. A ${Math.round(fact.calDiff / 2)}–${Math.round(fact.calDiff)} kcal addition distributed across two meals is the cleanest fix.`;
+      }
+    } else if (fact.type === 'calorieSurplus') {
+      title = `${Math.round(fact.surplus)} kcal Daily Surplus`;
+      context = `Averaging ${Math.round(fact.avgDailyCals)} kcal against a ${Math.round(fact.targetCals)} kcal target — a ${Math.round(fact.surplus)} kcal surplus across tracked days.`;
+      action = `Review the portion size at your most calorie-dense logged meal. A reduction of ${Math.round(fact.surplus * 0.6)}–${Math.round(fact.surplus)} kcal at one sitting is usually enough to realign.`;
+    } else if (fact.type === 'sleep') {
+      const avgHrsFmt = `${Math.floor(fact.avgSleepHours)}h ${Math.round((fact.avgSleepHours % 1) * 60)}m`;
+      if (fact.pattern === 'consistency') {
+        title = "Inconsistent Sleep Schedule";
+        context = `Sleep duration swings ~${(Math.round(fact.sleepVariance * 10) / 10).toFixed(1)} hrs between nights this week. Variable bedtimes disrupt the slow-wave and REM cycles that drive muscle repair and CNS recovery.`;
+        action = `Set one fixed wake-up time and hold it for 7 days regardless of bedtime. Consistent wake times reset circadian rhythm faster than any other single sleep intervention.`;
+      } else {
+        title = "Sleep Below Recovery Threshold";
+        context = `Averaging ${avgHrsFmt} nightly — ${Math.floor(fact.sleepDeficit)}h ${Math.round((fact.sleepDeficit % 1) * 60)}m below the 7-hour recovery minimum. Sleep is the highest-weighted factor in the recovery score at 35%.`;
+        action = `Move bedtime ${Math.round(fact.sleepDeficit * 60)} minutes earlier tonight and maintain it for 3 consecutive nights. Brief, consistent extensions compound faster than a single long recovery night.`;
+      }
+    } else if (fact.type === 'weightTrend') {
+      const wd = fact.weeklyWeightDelta;
+      if (fact.pattern === 'cutGain') {
+        title = "Weight Trending Up on a Cut";
+        context = `Weight moved +${wd.toFixed(1)} kg this week against a Cut target of −0.2 to −0.7 kg/wk.`;
+        action = `Audit the largest calorie meal in your recent logs. Reducing one high-calorie addition today is usually enough to flip the weekly balance back to deficit.`;
+      } else if (fact.pattern === 'cutLossFast') {
+        title = "Dropping Weight Too Fast";
+        context = `Losing ${Math.abs(wd).toFixed(1)} kg/wk on a Cut — above the −0.7 kg safe ceiling.`;
+        action = `Add 200–250 kcal to today's intake distributed across two meals. Slowing the rate protects lean tissue.`;
+      } else if (fact.pattern === 'bulkLoss') {
+        title = "Weight Dropping on a Bulk";
+        context = `Weight trended −${Math.abs(wd).toFixed(1)} kg this week while targeting a +0.1 to +0.4 kg/wk Lean Bulk.`;
+        action = `Add 200–300 kcal to the meal closest to training today. Closing the energy gap is the highest-priority recovery action this week.`;
+      } else {
+        title = "Gaining Faster Than Planned";
+        context = `+${wd.toFixed(1)} kg this week exceeds the +0.4 kg/wk Lean Bulk ceiling.`;
+        action = `Reduce your highest-calorie logged meal by 150–200 kcal for the next 3–4 days and re-evaluate the trend before making larger adjustments.`;
+      }
+    } else if (fact.type === 'consistency') {
+      title = "Recovery Data Gaps";
+      context = `${fact.missingDays} of the last 7 days ${fact.missingDays === 1 ? "has" : "have"} missing sleep or food logs${fact.missingDayNames.length > 0 ? ` (${fact.missingDayNames.slice(0, 3).join(", ")})` : ""}. Incomplete days lower the score directly via the 20% consistency weighting.`;
+      action = `Log tonight's sleep and today's meals, even if approximate. Partial entries are meaningfully better than no data for calibrating your readiness score.`;
+    }
+    return { title, context, action, impact: fact.impact };
+  }
 
   const handleAddFoodLog = async (log: FoodLog) => {
     // Local-first: state and localStorage are updated before the cloud write.
@@ -1298,20 +1688,20 @@ function AppInner() {
             } />
 
             {/* Standard Dashboard, Submenu Settings, Data and Custom Sub-Tabs Routes */}
-            <Route path="/dashboard" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/nutrition" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/progress" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/recovery" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/weekly-report" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/profile" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/settings" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/account" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/about" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/profile/edit" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/profile/logout_confirm" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/profile/settings" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/profile/account" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
-            <Route path="/profile/about" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/dashboard" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/nutrition" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/progress" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/recovery" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/weekly-report" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/profile" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/settings" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/account" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/about" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/profile/edit" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/profile/logout_confirm" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/profile/settings" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/profile/account" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/profile/about" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
 
             {/* Preview-Based Simulated Ecosystem Routes */}
             <Route path="/preview-dashboard" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} onEraseAllData={handleEraseAllData} />} />

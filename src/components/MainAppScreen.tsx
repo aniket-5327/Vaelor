@@ -10,7 +10,7 @@ import { RecoveryScreen } from "./RecoveryScreen";
 import { TopNavigation } from "./TopNavigation";
 import ScreenErrorBoundary from "./ScreenErrorBoundary";
 import { ProfileDrawer } from "./Profile/ProfileDrawer";
-import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
+import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WeeklySnapshot } from "../types";
 import { User as FirebaseUser } from "firebase/auth";
 import { calculatePhysiqueCore } from "../utils/bioCalculators";
 
@@ -24,6 +24,7 @@ interface MainAppScreenProps {
   foodLogs: FoodLog[];
   sleepLogs: SleepLog[];
   weightLogs: WeightLog[];
+  snapshots?: WeeklySnapshot[];
   onAddFoodLog: (log: FoodLog) => void;
   onAddSleepLog: (log: SleepLog) => void;
   onAddWeightLog: (log: WeightLog) => void;
@@ -42,6 +43,7 @@ export function MainAppScreen({
   foodLogs,
   sleepLogs,
   weightLogs,
+  snapshots = [],
   onAddFoodLog,
   onAddSleepLog,
   onAddWeightLog,
@@ -281,11 +283,7 @@ export function MainAppScreen({
             >
               <ScreenErrorBoundary screenName="weekly-report">
                 <WeeklyReportScreen
-                  answers={answers}
-                  foodLogs={foodLogs}
-                  sleepLogs={sleepLogs}
-                  weightLogs={weightLogs}
-                  biomechanics={biomechanics}
+                  snapshots={snapshots}
                   onScroll={handleScroll}
                 />
               </ScreenErrorBoundary>

@@ -74,3 +74,56 @@ export interface WeightLog {
   timestamp: number;
 }
 
+export interface WeeklySnapshot {
+  weekNumber: number;
+  weekStartDay: number;
+  weekEndDay: number;
+  label: string;
+  dayRange: string;
+  timestamp: number;
+  
+  finalScore: number;
+  oneSentence: string;
+  coachParagraph: string;
+  dataConfidencePct: number;
+  
+  sleepScore: number;
+  nutritionScore: number;
+  consistencyScore: number;
+  weightTrendScore: number;
+  
+  avgDailyCals: number;
+  targetCals: number;
+  calDelta: number;
+  calAdherenceDays: number;
+  
+  avgDailyPro: number;
+  targetPro: number;
+  proDelta: number;
+  proAdherenceDays: number;
+  
+  avgDailyCarbs: number;
+  targetCarbs: number;
+  avgDailyFats: number;
+  targetFats: number;
+  
+  avgSleepHours: number;
+  
+  weeklyWeightDelta: number;
+  recentWeight: WeightLog[];
+  strategy: string;
+  
+  cnsStatus: string;
+  cnsSub: string;
+  cnsColor: string;
+  
+  warnings: Array<{ message: string; severity: 'critical' | 'moderate' }>;
+  topActions: Array<{
+    title: string;
+    context: string;
+    action: string;
+    impact: number;
+  }>;
+}
+
+

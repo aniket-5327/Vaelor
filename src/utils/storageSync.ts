@@ -1,4 +1,4 @@
-import { FoodLog, SleepLog, WeightLog } from "../types";
+import { FoodLog, SleepLog, WeightLog, WeeklySnapshot } from "../types";
 
 export const LOCAL_STORAGE_KEYS = {
   FOOD_LOGS: "vaelor_food_logs",
@@ -7,8 +7,12 @@ export const LOCAL_STORAGE_KEYS = {
   LAST_ACTIVE: "vaelor_last_active_date",
   ONBOARDING_ANSWERS: "vaelor_onboarding_answers",
   ONBOARDING_ANALYSIS: "vaelor_onboarding_analysis",
-  DELETED_LOG_IDS: "vaelor_deleted_log_ids"
+  DELETED_LOG_IDS: "vaelor_deleted_log_ids",
+  WEEKLY_SNAPSHOTS: "vaelor_weekly_snapshots",
+  JOURNEY_START: "vaelor_journey_start"
 };
+
+
 
 export function cleanFoodLogs(logs: any[]): FoodLog[] {
   if (!Array.isArray(logs)) return [];
@@ -149,6 +153,8 @@ export function clearPersistentData() {
   localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
   localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
   localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
+  localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
+  localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
 }
 
 // Tombstone helpers (Issue 3.1 - offline deletion resurrection fix)
@@ -173,3 +179,31 @@ export function addToDeletedLogs(id: string): void {
     // Non-fatal
   }
 }
+
+export function cleanWeeklySnapshots(snapshots: any[]): WeeklySnapshot[] {
+  if (!Array.isArray(snapshots)) return [];
+  return snapshots.filter((snap) => {
+    if (!snap || typeof snap !== "object") return false;
+    if (typeof snap.weekNumber !== "number") return false;
+    if (typeof snap.finalScore !== "number") return false;
+    if (typeof snap.oneSentence !== "string") return false;
+    if (typeof snap.coachParagraph !== "string") return false;
+    return true;
+  });
+}
+
+export function loadWeeklySnapshots(): WeeklySnapshot[] {
+  try {
+    const local = localStorage.getItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
+    if (!local) return [];
+    return cleanWeeklySnapshots(JSON.parse(local));
+  } catch {
+    return [];
+  }
+}
+
+export function saveWeeklySnapshots(snapshots: WeeklySnapshot[]) {
+  const cleanSnaps = cleanWeeklySnapshots(snapshots);
+  localStorage.setItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS, JSON.stringify(cleanSnaps));
+}
+
