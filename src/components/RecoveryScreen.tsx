@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Moon, Activity, ShieldCheck, ChevronDown, FileText, ChevronRight, X } from "lucide-react";
+import { Moon, Activity, ShieldCheck, ChevronDown, FileText, ChevronRight, X, Brain, Target } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDateStr } from "../utils/timeTracker";
@@ -32,6 +32,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [isCnsExpanded, setIsCnsExpanded] = useState(false);
   const [showTargetReviewModal, setShowTargetReviewModal] = useState(false);
+  const [showIntelligenceModal, setShowIntelligenceModal] = useState(false);
 
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(Date.now()), 60000); // UI updates every min automatically
@@ -171,21 +172,6 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       }
     }
 
-    let insight = "Track your sleep and nutrition to unlock recovery insights.";
-    if (!isLocked) {
-      if (finalScore >= 80) {
-        insight = "All recovery systems are performing well. Maintain current habits.";
-      } else if (sleepScore < nutritionScore && sleepScore < consistencyScore) {
-        insight = "Sleep inconsistency is the primary factor limiting your recovery.";
-      } else if (nutritionScore < sleepScore && nutritionScore < consistencyScore) {
-        insight = "Calorie and macro consistency is the key to improving your recovery score.";
-      } else if (consistencyScore < sleepScore && consistencyScore < nutritionScore) {
-        insight = "Inconsistent tracking creates blind spots in your recovery data.";
-      } else {
-        insight = "Recovery is moderate. Focus on your weakest factor for the best improvement.";
-      }
-    }
-
     let nightsAbove7 = 0;
     recentSleep.forEach(s => { if (s.totalMinutes >= 420) nightsAbove7++; });
 
@@ -223,7 +209,6 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       weightTrendScore: Math.round(weightTrendScore),
       finalScore,
       cnsStatus, cnsSub, cnsExpanded, cnsColor, iconColor,
-      insight,
       nightsAbove7,
       hasData: loggedDays.size > 0,
       isLocked,
@@ -554,165 +539,39 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             ))}
           </div>
 
-          {/* Progress Explanation Card */}
+          {/* Recovery Intelligence — single entry point for Progress Explanation (5A) + Calorie↔Weight Diagnosis (5B) */}
           {!recoveryData.isLocked && (
-            <div className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-2 relative overflow-hidden`}>
-              <div className="flex items-center justify-between gap-2">
-                <span className={TYPE.label}>
-                  {progressExplanation.primaryDriver === 'Strong Momentum' ? 'Current Momentum' : 'Current Bottleneck'}
-                </span>
-                <span className={badge(progressConfidenceBadge)}>{progressExplanation.confidence} Confidence</span>
+            <button
+              onClick={() => setShowIntelligenceModal(true)}
+              className={`w-full ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${SURFACE.subtle} ${BORDER.hairline} transition-all duration-300 flex items-center gap-4 text-left hover:border-white/10 hover:bg-white/[0.04] active:scale-[0.99]`}
+            >
+              <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
+                <Brain className={`w-5 h-5 ${COLOR.intelligence.text}`} />
               </div>
-              <span className={`${FONT.body} text-sm font-semibold ${TEXT.primary}`}>
-                {progressExplanation.primaryDriver}
-              </span>
-              <p className={`${TYPE.body.secondary} leading-relaxed`}>
-                {progressExplanation.explanation}
-              </p>
+              <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+                <span className={`${FONT.body} text-sm ${TEXT.primary}`}>Recovery Intelligence</span>
+                <span className={TYPE.body.secondary}>Primary limiter &amp; calorie–weight diagnosis</span>
+              </div>
+              <ChevronRight className={`w-4 h-4 ${TEXT.disabled} shrink-0`} />
+            </button>
+          )}
+
+          {/* Adaptive Target — opens the existing Adaptive Target Review modal (logic unchanged) */}
+          <button
+            onClick={() => setShowTargetReviewModal(true)}
+            className={`w-full ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${SURFACE.subtle} ${BORDER.hairline} transition-all duration-300 flex items-center gap-4 text-left hover:border-white/10 hover:bg-white/[0.04] active:scale-[0.99]`}
+          >
+            <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
+              <Target className={`w-5 h-5 ${COLOR.intelligence.text}`} />
             </div>
-          )}
-
-          {/* Calorie Log vs Weight Trend Diagnosis Card */}
-          {!recoveryData.isLocked && (
-            <div className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-2 relative overflow-hidden`}>
-              <div className="flex items-center justify-between gap-2">
-                <span className={TYPE.label}>Calorie ↔ Weight Check</span>
-                <span className={badge(diagnosisConfidenceBadge)}>{progressDiagnosis.confidence} Confidence</span>
-              </div>
-              <span className={`${FONT.body} text-sm font-semibold ${TEXT.primary}`}>
-                {progressDiagnosis.diagnosis}
-              </span>
-              <p className={`${TYPE.body.secondary} leading-relaxed`}>
-                {progressDiagnosis.what}
-              </p>
-              <p className={`${TYPE.body.secondary} leading-relaxed`}>
-                {progressDiagnosis.why}
-              </p>
-              <div className={`mt-1 pt-2 border-t ${BORDER.hairline}`}>
-                <span className={`${FONT.body} text-xs ${TEXT.tertiary} leading-relaxed`}>
-                  {progressDiagnosis.signal}
-                </span>
-              </div>
+            <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+              <span className={`${FONT.body} text-sm ${TEXT.primary}`}>Adaptive Target</span>
+              <span className={TYPE.body.secondary}>{severityLabel}</span>
             </div>
-          )}
-
-          {/* Adaptive Target Review Card */}
-          {review.severity === 'GREEN' ? (
-            /* Minimized Optimal Calorie Target Row */
-            <button
-              onClick={() => setShowTargetReviewModal(true)}
-              className={`w-full flex items-center justify-between py-2 px-4 ${RADIUS.md} border ${COLOR.success.border} ${COLOR.success.tint} hover:bg-emerald-500/[0.06] transition-all duration-300 ${FONT.body} active:scale-[0.99]`}
-            >
-              <div className="flex items-center gap-2">
-                <div className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.success.solid} shadow-[0_0_6px_rgba(16,185,129,0.5)] shrink-0`} />
-                <span className={`text-xs ${TEXT.secondary}`}>
-                  Calorie target is optimal <span className={`font-semibold ${TEXT.primary}`}>({review.currentCalories} kcal)</span>.
-                </span>
-              </div>
-              <div className={`flex items-center gap-0.5 text-xs uppercase tracking-[0.08em] ${COLOR.success.text} font-semibold shrink-0`}>
-                <span>Analysis</span>
-                <ChevronRight className="w-3 h-3" />
-              </div>
-            </button>
-          ) : review.severity === 'GRAY' ? (
-            /* Progress Tracker toward Calibration */
-            <button
-              onClick={() => setShowTargetReviewModal(true)}
-              className={`w-full text-left ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-white/[0.04] hover:border-white/10 transition-all duration-300 flex flex-col gap-3 relative group overflow-hidden ${FONT.body} active:scale-[0.99]`}
-            >
-              <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-white/[0.01] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-
-              <div className="flex justify-between items-center w-full relative z-10">
-                <div className="flex items-center gap-2">
-                  <div className={`w-5 h-5 ${RADIUS.full} bg-zinc-500/10 border border-zinc-500/20 flex items-center justify-center shrink-0`}>
-                    <Activity className={`w-3 h-3 ${TEXT.tertiary}`} />
-                  </div>
-                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>Calibration Progress</span>
-                </div>
-                <span className={`text-xs uppercase tracking-[0.08em] ${TEXT.disabled} font-medium`}>
-                  {recoveryData.calsByDay.size >= 4 ? 'Weight data needed' : `${recoveryData.calsByDay.size}/4 Days Logged`}
-                </span>
-              </div>
-
-              <div className="flex items-end justify-between w-full relative z-10">
-                <div className="flex flex-col gap-1 w-full max-w-[80%]">
-                  <span className={`text-sm font-semibold ${TEXT.secondary} leading-tight`}>Adaptive calibration in progress</span>
-
-                  {/* Progress Bar */}
-                  <div className={`w-full bg-zinc-800/50 ${RADIUS.full} h-1.5 mt-1 relative overflow-hidden border ${BORDER.hairline}`}>
-                    <div
-                      className={`${COLOR.intelligence.solid} h-full ${RADIUS.full} transition-all duration-500`}
-                      style={{ width: `${Math.min(100, (recoveryData.calsByDay.size / 4) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-                <div className={`flex items-center gap-0.5 text-xs ${TEXT.disabled} group-hover:text-zinc-400 transition-colors shrink-0`}>
-                  <span>Details</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </div>
-              </div>
-            </button>
-          ) : (
-            /* Full Action Recommended Card (RED or AMBER) */
-            <button
-              onClick={() => setShowTargetReviewModal(true)}
-              className={`w-full text-left ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-white/[0.04] hover:border-white/10 transition-all duration-300 flex flex-col gap-3 relative group overflow-hidden ${FONT.body} active:scale-[0.99]`}
-            >
-              <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-white/[0.01] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-
-              <div className="flex justify-between items-center w-full relative z-10">
-                <div className="flex items-center gap-2">
-                  <div className={`w-5 h-5 ${RADIUS.full} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
-                    <Activity className={`w-3 h-3 ${COLOR.intelligence.text}`} />
-                  </div>
-                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>Adaptive Target Review</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className={`w-1.5 h-1.5 ${RADIUS.full} ${
-                    review.severity === 'AMBER' ? `${COLOR.warning.solid} shadow-[0_0_6px_rgba(245,158,11,0.5)]` :
-                    `${COLOR.danger.solid} shadow-[0_0_6px_rgba(239,68,68,0.5)]`
-                  }`} />
-                  <span className={`text-xs uppercase tracking-[0.08em] ${TEXT.disabled} font-medium`}>
-                    Review suggested
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-end justify-between w-full relative z-10">
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2 leading-none mb-0.5">
-                    <span className={`text-sm ${TEXT.disabled} line-through`}>{review.currentCalories}</span>
-                    <span className={`${TEXT.disabled} text-xs`}>➔</span>
-                    <span className={`text-base font-bold ${COLOR.success.text}`}>{review.recommendedCalories} kcal</span>
-                  </div>
-                  <span className={`text-xs ${TEXT.tertiary} max-w-[280px]`}>
-                    {review.verdict}
-                  </span>
-                </div>
-                <div className={`flex items-center gap-0.5 text-xs ${COLOR.intelligence.text} group-hover:text-indigo-300 transition-colors shrink-0 pb-0.5`}>
-                  <span>View Analysis</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </div>
-              </div>
-            </button>
-          )}
+            <ChevronRight className={`w-4 h-4 ${TEXT.disabled} shrink-0`} />
+          </button>
         </motion.div>
 
-
-        {/* SECTION 5: RECOVERY INSIGHT CARD & STREAK */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.5 }}
-          className="flex flex-col gap-3"
-        >
-          <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} border ${COLOR.intelligence.border} ${COLOR.intelligence.tint}`}>
-            <p className={`${TYPE.body.base} leading-relaxed`}>
-              {recoveryData.insight}
-            </p>
-          </div>
-
-        </motion.div>
 
         {/* Weekly Report CTA */}
         <motion.div
@@ -731,8 +590,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 : `${SURFACE.subtle} ${BORDER.hairline} hover:border-white/10 hover:bg-white/[0.04] active:scale-[0.99]`
             }`}
           >
-            <div className={`w-10 h-10 ${RADIUS.full} bg-white/[0.03] border ${BORDER.hairline} flex items-center justify-center shrink-0`}>
-              <FileText className={`w-5 h-5 ${recoveryData.isLocked ? TEXT.disabled : TEXT.primary}`} />
+            <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
+              <FileText className={`w-5 h-5 ${recoveryData.isLocked ? TEXT.disabled : COLOR.intelligence.text}`} />
             </div>
             <div className="flex flex-col gap-0.5 flex-1">
               <span className={`${FONT.body} text-sm ${TEXT.primary}`}>View This Week's Report</span>
@@ -745,6 +604,98 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
         </motion.div>
 
       </div>
+
+      {/* Recovery Intelligence Modal — Section 1 (Phase 5A) + Section 2 (Phase 5B) */}
+      <AnimatePresence>
+        {showIntelligenceModal && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              onClick={() => setShowIntelligenceModal(false)}
+              className="fixed inset-0 bg-black/85 backdrop-blur-sm z-[900]"
+            />
+
+            {/* Bottom-Sheet Panel */}
+            <motion.div
+              initial={{ opacity: 0, y: 50, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 40, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className={`fixed z-[1000] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
+            >
+              {/* Header */}
+              <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
+                <div className="flex items-center gap-2">
+                  <div className={`w-5 h-5 ${RADIUS.full} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center`}>
+                    <Brain className={`w-3 h-3 ${COLOR.intelligence.text}`} />
+                  </div>
+                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
+                    Recovery Intelligence
+                  </span>
+                </div>
+                <button
+                  onClick={() => setShowIntelligenceModal(false)}
+                  className={`p-2 ${RADIUS.full} bg-white/5 hover:bg-white/10 ${TEXT.tertiary} hover:text-white transition-colors`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Scrollable Content */}
+              <div className="p-5 flex-1 overflow-y-auto space-y-6 no-scrollbar">
+
+                {/* Section 1 — Primary Limiter (Phase 5A) */}
+                <div className="space-y-2">
+                  <h3 className={TYPE.label}>Primary Limiter</h3>
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className={`${TYPE.heading.section} leading-snug`}>{progressExplanation.primaryDriver}</h2>
+                    <span className={badge(progressConfidenceBadge)}>{progressExplanation.confidence}</span>
+                  </div>
+                  <p className={`${TYPE.body.secondary} leading-relaxed`}>{progressExplanation.explanation}</p>
+                </div>
+
+                {/* Section 2 — Calorie ↔ Weight Analysis (Phase 5B) */}
+                <div className={`space-y-3 border-t ${BORDER.hairline} pt-5`}>
+                  <h3 className={TYPE.label}>Calorie ↔ Weight Analysis</h3>
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className={`${TYPE.heading.section} leading-snug`}>{progressDiagnosis.diagnosis}</h2>
+                    <span className={badge(diagnosisConfidenceBadge)}>{progressDiagnosis.confidence}</span>
+                  </div>
+                  <div className="space-y-3">
+                    <div className="flex flex-col gap-0.5">
+                      <span className={TYPE.label}>What</span>
+                      <p className={`${TYPE.body.secondary} leading-relaxed`}>{progressDiagnosis.what}</p>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <span className={TYPE.label}>Why</span>
+                      <p className={`${TYPE.body.secondary} leading-relaxed`}>{progressDiagnosis.why}</p>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <span className={TYPE.label}>Signal</span>
+                      <p className={`${TYPE.body.secondary} leading-relaxed`}>{progressDiagnosis.signal}</p>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Action Button at bottom of modal */}
+              <div className={`p-4 shrink-0 ${BACKGROUND.surface} border-t ${BORDER.hairline} flex gap-3`}>
+                <button
+                  onClick={() => setShowIntelligenceModal(false)}
+                  className={`${button('secondary')} w-full`}
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {showTargetReviewModal && (
