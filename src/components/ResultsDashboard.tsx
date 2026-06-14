@@ -75,6 +75,24 @@ export default function ResultsDashboard({
     }
   };
 
+  // Composition-only guidance for the Performance Plan modal. Describes the
+  // current physique quadrant without referencing goal, strategy, timeline,
+  // experience, or frustration.
+  const getCompositionGuidance = (quadrant: string) => {
+    switch (quadrant) {
+      case "LowMuscleLowFat":
+        return "Your current body composition is relatively lean, but muscular development remains below the athletic range. Building additional muscle mass will likely provide the greatest visual and performance improvements.";
+      case "LowMuscleHighFat":
+        return "Body fat levels currently exceed population averages while muscular development remains below the athletic range. Improving body composition through fat reduction and consistent resistance training should provide the largest overall improvement.";
+      case "HighMuscleLowFat":
+        return "You already possess an athletic body composition with above-average muscularity and relatively low body fat. Future progress will likely come from refining and extending your current foundation.";
+      case "HighMuscleHighFat":
+        return "You possess above-average muscularity alongside elevated body fat levels. Preserving muscle while gradually improving body composition is likely to produce the most noticeable physique changes.";
+      default:
+        return "";
+    }
+  };
+
 
 
   const [showSandbox, setShowSandbox] = useState(false);
@@ -313,7 +331,9 @@ export default function ResultsDashboard({
       title: "Performance Plan",
       summary: "Your current starting point and potential.",
       icon: <Scale className="w-4 h-4" />,
-      content: briefing.biologicalContext,
+      content: classification
+        ? `${briefing.biologicalContext}\n\n${getCompositionGuidance(classification.quadrant)}`
+        : briefing.biologicalContext,
     },
     {
       id: "strategy",
