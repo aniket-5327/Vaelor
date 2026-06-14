@@ -5,6 +5,7 @@ import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDateStr } from "../utils/timeTracker";
 import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
+import { computeProgressExplanation } from "../utils/progressExplanationEngine";
 import { formatPercentage, formatScore } from "../utils/formatters";
 import { TYPE, FONT } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
@@ -196,6 +197,15 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
     const review = computeAdaptiveTargetReview(r, strategy, targetCals);
 
+    const progressExplanation = computeProgressExplanation({
+      recoveryData: r,
+      adaptiveTargetReview: review,
+      recommendedStrategy: strategy,
+      targetCalories: targetCals,
+      targetProteinGrams: targetPro,
+      classification: metrics.classification,
+    });
+
     return {
       sleepScore: Math.round(sleepScore),
       nutritionScore: Math.round(nutritionScore),
@@ -225,11 +235,12 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       proByDay,
       sleepVariance,
       sleepIssueType,
-      review
+      review,
+      progressExplanation
     };
   }, [sleepLogs, foodLogs, weightLogs, targetCals, targetPro, targetCarbs, targetFats, strategy, currentTime, answers.weight]);
 
-  const { review } = recoveryData;
+  const { review, progressExplanation } = recoveryData;
 
   // Adaptive-review severity -> DS v2 semantic badge variant (single source of truth).
   const severityBadge =
@@ -241,6 +252,11 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     review.severity === 'AMBER' ? 'Small adjustment recommended' :
     review.severity === 'RED' ? 'Strong adjustment recommended' :
     'Insufficient data';
+
+  // Progress explanation confidence -> DS v2 semantic badge variant.
+  const progressConfidenceBadge =
+    progressExplanation.confidence === 'High' ? 'success' :
+    progressExplanation.confidence === 'Medium' ? 'warning' : 'neutral';
 
   return (
     <div onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} text-zinc-100 no-scrollbar relative overflow-y-auto w-full ${LAYOUT.screenGutter}`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
@@ -521,6 +537,24 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               </div>
             ))}
           </div>
+
+          {/* Progress Explanation Card */}
+          {!recoveryData.isLocked && (
+            <div className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-2 relative overflow-hidden`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className={TYPE.label}>
+                  {progressExplanation.primaryDriver === 'Strong Momentum' ? 'Current Momentum' : 'Current Bottleneck'}
+                </span>
+                <span className={badge(progressConfidenceBadge)}>{progressExplanation.confidence} Confidence</span>
+              </div>
+              <span className={`${FONT.body} text-sm font-semibold ${TEXT.primary}`}>
+                {progressExplanation.primaryDriver}
+              </span>
+              <p className={`${TYPE.body.secondary} leading-relaxed`}>
+                {progressExplanation.explanation}
+              </p>
+            </div>
+          )}
 
           {/* Adaptive Target Review Card */}
           {review.severity === 'GREEN' ? (
