@@ -14,7 +14,7 @@ import { motion } from "motion/react";
 import { FileText, Copy, Check } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { getAdherenceDate, getAdherenceDateStr } from "../utils/timeTracker";
-import { computeRecoveryData, computeCalibration, computeTopActionFacts, TopActionFact } from "../utils/recoveryEngine";
+import { computeRecoveryData, computeCalibration, computeTopActionFacts, TopActionFact, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
 import { TYPE, FONT } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
@@ -255,7 +255,7 @@ export function WeeklyReportScreen({
     // delegated to the shared engine (single source of truth — see
     // src/utils/recoveryEngine.ts). WeeklyReportScreen layers its own
     // (intentionally simpler) status copy on top, exactly as before.
-    const r = computeRecoveryData({
+    const recoveryData = computeRecoveryData({
       // Analytics window = exactly the current journey week's logs (pre-filtered
       // above), not a rolling 7-day window or a fake future "currentTime".
       foodLogs: journeyFoodLogs, sleepLogs: journeySleepLogs, weightLogs: journeyWeightLogs,
@@ -263,6 +263,12 @@ export function WeeklyReportScreen({
       targetCals, targetPro, targetCarbs, targetFats, strategy,
       bodyweightFallback: answers.weight,
     });
+
+    const review = computeAdaptiveTargetReview(
+      recoveryData,
+      strategy,
+      targetCals
+    );
 
     // Calibration is a full-history, real-time concept (single source of truth —
     // see recoveryEngine.computeCalibration) and must NOT be derived from the
@@ -274,10 +280,10 @@ export function WeeklyReportScreen({
     const calibrationRequiredDays = calibration.calibrationRequiredDays;
 
     // Unrounded scores preserve the original `< 75` copy thresholds exactly.
-    const sleepScore = r.sleepScoreRaw;
-    const nutritionScore = r.nutritionScoreRaw;
-    const consistencyScore = r.consistencyScoreRaw;
-    const weightTrendScore = r.weightTrendScoreRaw;
+    const sleepScore = recoveryData.sleepScoreRaw;
+    const nutritionScore = recoveryData.nutritionScoreRaw;
+    const consistencyScore = recoveryData.consistencyScoreRaw;
+    const weightTrendScore = recoveryData.weightTrendScoreRaw;
     const {
       finalScore, warnings,
       recentSleep, recentFood, recentWeight,
@@ -286,14 +292,14 @@ export function WeeklyReportScreen({
       avgSleepHours, avgDailyCals, avgDailyPro, avgDailyCarbs, avgDailyFats,
       calsByDay, proByDay, carbsByDay, fatsByDay, sleepByDay,
       sleepVariance, sleepIssueType,
-    } = r;
+    } = recoveryData;
 
     // Status copy (retained for cnsStatus/cnsSub — used in score breakdown)
     let cnsStatus = "Calculating...";
     let cnsSub = "Need more tracking data.";
     let cnsColor = "text-zinc-400";
 
-    const loggedDays = r.loggedDays;
+    const loggedDays = recoveryData.loggedDays;
 
     if (loggedDays.size > 0) {
       if (finalScore >= 80) {
@@ -348,6 +354,7 @@ export function WeeklyReportScreen({
       avgSleepHours, avgDailyCals, avgDailyPro, avgDailyCarbs, avgDailyFats,
       calsByDay, proByDay, carbsByDay, fatsByDay,
       sleepByDay, sleepVariance, sleepIssueType,
+      review,
     };
   }, [journeyFoodLogs, journeySleepLogs, journeyWeightLogs, foodLogs, sleepLogs, currentTime, journey.weekEndTimeExclusive, targetCals, targetPro, targetCarbs, targetFats, strategy, answers.weight]);
 
@@ -401,7 +408,7 @@ export function WeeklyReportScreen({
     const {
       finalScore, sleepScore, nutritionScore, consistencyScore,
       avgSleepHours, hasSleepData, hasFoodData, weeklyWeightDelta,
-      sleepByDay, calsByDay, recentWeight, isLocked,
+      sleepByDay, calsByDay, recentWeight, isLocked, review,
     } = recoveryData;
 
     // ── One-sentence headline ──
@@ -515,6 +522,10 @@ export function WeeklyReportScreen({
         } else if (dataConfidencePct > 0) {
           parts.push(`Only ${dataConfidencePct}% of days were fully logged, limiting the accuracy of this report.`);
         }
+      }
+
+      if (review && (review.severity === "RED" || review.severity === "AMBER")) {
+        parts.push(review.reasonText);
       }
 
       coachParagraph = parts.join(" ");
