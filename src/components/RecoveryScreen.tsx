@@ -239,8 +239,9 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
   const { review, progressExplanation, progressDiagnosis } = recoveryData;
 
   // Adaptive-review severity -> DS v2 semantic badge variant (single source of truth).
+  // GREEN uses the Recovery Intelligence accent rather than a "success" green.
   const severityBadge =
-    review.severity === 'GREEN' ? 'success' :
+    review.severity === 'GREEN' ? 'intelligence' :
     review.severity === 'AMBER' ? 'warning' :
     review.severity === 'RED' ? 'danger' : 'neutral';
   const severityLabel =
@@ -248,16 +249,6 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     review.severity === 'AMBER' ? 'Small adjustment recommended' :
     review.severity === 'RED' ? 'Strong adjustment recommended' :
     'Insufficient data';
-
-  // Progress explanation confidence -> DS v2 semantic badge variant.
-  const progressConfidenceBadge =
-    progressExplanation.confidence === 'High' ? 'success' :
-    progressExplanation.confidence === 'Medium' ? 'warning' : 'neutral';
-
-  // Progress diagnosis confidence -> DS v2 semantic badge variant.
-  const diagnosisConfidenceBadge =
-    progressDiagnosis.confidence === 'High' ? 'success' :
-    progressDiagnosis.confidence === 'Medium' ? 'warning' : 'neutral';
 
   return (
     <div onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} text-zinc-100 no-scrollbar relative overflow-y-auto w-full ${LAYOUT.screenGutter}`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
@@ -651,32 +642,26 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 {/* Section 1 — Primary Limiter (Phase 5A) */}
                 <div className="space-y-2">
                   <h3 className={TYPE.label}>Primary Limiter</h3>
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className={`${TYPE.heading.section} leading-snug`}>{progressExplanation.primaryDriver}</h2>
-                    <span className={badge(progressConfidenceBadge)}>{progressExplanation.confidence}</span>
-                  </div>
+                  <h2 className={`${TYPE.heading.section} leading-snug`}>{progressExplanation.primaryDriver}</h2>
                   <p className={`${TYPE.body.secondary} leading-relaxed`}>{progressExplanation.explanation}</p>
                 </div>
 
                 {/* Section 2 — Calorie ↔ Weight Analysis (Phase 5B) */}
                 <div className={`space-y-3 border-t ${BORDER.hairline} pt-5`}>
                   <h3 className={TYPE.label}>Calorie ↔ Weight Analysis</h3>
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className={`${TYPE.heading.section} leading-snug`}>{progressDiagnosis.diagnosis}</h2>
-                    <span className={badge(diagnosisConfidenceBadge)}>{progressDiagnosis.confidence}</span>
-                  </div>
+                  <h2 className={`${TYPE.heading.section} leading-snug`}>{progressDiagnosis.diagnosis}</h2>
                   <div className="space-y-3">
                     <div className="flex flex-col gap-0.5">
                       <span className={TYPE.label}>What</span>
-                      <p className={`${TYPE.body.secondary} leading-relaxed`}>{progressDiagnosis.what}</p>
+                      <p className={`${FONT.body} font-normal text-xs leading-[1.5] ${TEXT.primary}`}>{progressDiagnosis.what}</p>
                     </div>
                     <div className="flex flex-col gap-0.5">
                       <span className={TYPE.label}>Why</span>
-                      <p className={`${TYPE.body.secondary} leading-relaxed`}>{progressDiagnosis.why}</p>
+                      <p className={`${FONT.body} font-normal text-xs leading-[1.5] ${TEXT.primary}`}>{progressDiagnosis.why}</p>
                     </div>
                     <div className="flex flex-col gap-0.5">
                       <span className={TYPE.label}>Signal</span>
-                      <p className={`${TYPE.body.secondary} leading-relaxed`}>{progressDiagnosis.signal}</p>
+                      <p className={`${FONT.body} font-normal text-xs leading-[1.5] ${TEXT.primary}`}>{progressDiagnosis.signal}</p>
                     </div>
                   </div>
                 </div>
@@ -754,19 +739,19 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                   </h3>
                   <div className={`${BACKGROUND.raised} border ${BORDER.hairline} ${RADIUS.md} ${LAYOUT.cardPaddingCompact} space-y-2`}>
                     <div className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
-                      <span className={`${COLOR.success.text} font-medium`}>✓</span>
+                      <span className={`${COLOR.intelligence.text} font-medium`}>✓</span>
                       <span>{review.evidenceWeightTrend}</span>
                     </div>
                     <div className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
-                      <span className={`${COLOR.success.text} font-medium`}>✓</span>
+                      <span className={`${COLOR.intelligence.text} font-medium`}>✓</span>
                       <span>{review.evidenceCalorieAdherence}</span>
                     </div>
                     <div className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
-                      <span className={`${COLOR.success.text} font-medium`}>✓</span>
+                      <span className={`${COLOR.intelligence.text} font-medium`}>✓</span>
                       <span>{review.evidenceRecoveryScore}</span>
                     </div>
                     <div className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
-                      <span className={`${COLOR.success.text} font-medium`}>✓</span>
+                      <span className={`${COLOR.intelligence.text} font-medium`}>✓</span>
                       <span>{review.evidenceLoggedDays}</span>
                     </div>
                   </div>
