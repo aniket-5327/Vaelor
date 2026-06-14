@@ -3,6 +3,8 @@
  * Implements clinical formulas for TDEE, FFMI, BMI, and nutritional energy distribution.
  */
 
+import { classifyPhysique } from './physiqueClassification';
+
 export function calculatePhysiqueCore(
   weight: number, // in kg
   height: number, // in cm
@@ -65,6 +67,9 @@ export function calculatePhysiqueCore(
     else if (adjustedFfmi < 25) ffmiCategory = "Advanced";
     else ffmiCategory = "Elite";
   }
+
+  // 2b. Physique Classification (goal/strategy/timeline-independent; output-only)
+  const classification = classifyPhysique(adjustedFfmi, safeBodyFat, gender);
 
   // 3. Basal Metabolic Rate (Katch-McArdle when body fat is known, fallback to Mifflin-St Jeor)
   let bmr = 0;
@@ -392,6 +397,7 @@ export function calculatePhysiqueCore(
     ffmi,
     ffmiCategory,
     adjustedFfmi,
+    classification,
     tdee,
     targetCalories: finalTargetCalories,
     proteinRecommendation: proteinGrams,
