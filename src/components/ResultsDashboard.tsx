@@ -75,37 +75,20 @@ export default function ResultsDashboard({
     }
   };
 
-  // Composition-only guidance for the Performance Plan modal. Describes the
-  // current physique quadrant without referencing goal, strategy, timeline,
-  // experience, or frustration.
-  const getCompositionGuidance = (quadrant: string) => {
+  // Quadrant-driven closing note for the "Why This Plan" section of the
+  // Performance Plan modal. Describes which side of the plan the user is
+  // most likely to notice — does not reference answers.goal,
+  // recommendedStrategy, targetCalories, timeline, experience, or frustration.
+  const getPlanFocusNote = (quadrant: string) => {
     switch (quadrant) {
       case "LowMuscleLowFat":
-        return "Your current body composition is relatively lean, but muscular development remains below the athletic range. Building additional muscle mass will likely provide the greatest visual and performance improvements.";
+        return "Given your current composition, the muscle-building side of this plan is where you're likely to see the most change.";
       case "LowMuscleHighFat":
-        return "Body fat levels currently exceed population averages while muscular development remains below the athletic range. Improving body composition through fat reduction and consistent resistance training should provide the largest overall improvement.";
+        return "Given your current composition, both the fat-loss and muscle-building sides of this plan are likely to be relevant as you progress.";
       case "HighMuscleLowFat":
-        return "You already possess an athletic body composition with above-average muscularity and relatively low body fat. Future progress will likely come from refining and extending your current foundation.";
+        return "Given your current composition, this plan is likely to feel more like refinement than a major shift in either direction.";
       case "HighMuscleHighFat":
-        return "You possess above-average muscularity alongside elevated body fat levels. Preserving muscle while gradually improving body composition is likely to produce the most noticeable physique changes.";
-      default:
-        return "";
-    }
-  };
-
-  // Goal-independent composition priority for the Performance Plan modal.
-  // Derived solely from classification.quadrant — does not reference
-  // answers.goal, recommendedStrategy, timeline, experience, or frustration.
-  const getCompositionPriority = (quadrant: string) => {
-    switch (quadrant) {
-      case "LowMuscleLowFat":
-        return "Current Composition Priority\n\nMuscle Building Priority\n\nBased on your current composition, muscle-building currently offers the most room for improvement. Body fat is already favorable, so most available progress sits on the muscularity side.";
-      case "LowMuscleHighFat":
-        return "Current Composition Priority\n\nDual Composition Priority\n\nBased on your current composition, both muscle-building and fat reduction are currently relevant. Your measurements show room for improvement on both fronts.";
-      case "HighMuscleLowFat":
-        return "Current Composition Priority\n\nRefinement Priority\n\nBased on your current composition, neither muscularity nor body fat stands out as a major priority axis. Progress from here is likely to come from refinement rather than a large corrective shift.";
-      case "HighMuscleHighFat":
-        return "Current Composition Priority\n\nFat Reduction Priority\n\nBased on your current composition, fat reduction currently offers the most room for improvement. Muscularity is already favorable, so most available progress sits on the body-fat side.";
+        return "Given your current composition, the fat-loss side of this plan is where you're likely to see the most change.";
       default:
         return "";
     }
@@ -349,7 +332,7 @@ export default function ResultsDashboard({
       summary: "Your current starting point and potential.",
       icon: <Scale className="w-4 h-4" />,
       content: classification
-        ? `${briefing.biologicalContext}\n\n${getCompositionGuidance(classification.quadrant)}\n\n${getCompositionPriority(classification.quadrant)}`
+        ? `Your Goal\n\nYou're currently working toward ${initialAnswers.goal}.\n\nYour Current Composition\n\n${describePhysiqueQuadrant(classification)}\n\nWhy This Plan\n\nBecause you're working toward ${initialAnswers.goal}, your plan is set to ${colors.label} at ${metrics.targetCalories} kcal/day. ${getPlanFocusNote(classification.quadrant)}`
         : briefing.biologicalContext,
     },
     {
@@ -400,7 +383,7 @@ export default function ResultsDashboard({
           <div className={`${LAYOUT.screenGutter} relative z-10 space-y-4`}>
 
             <div className="flex justify-between items-start">
-              <span className={`${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary}`}>Vaelor Recommended Protocol</span>
+              <span className={`${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary}`}>Current Protocol</span>
               <span className={`${FONT.body} text-[9px] uppercase tracking-[0.08em] px-1.5 py-[1px] ${RADIUS.full} ${colors.bg} ${colors.glow} border ${colors.border}`}>
                 {colors.label}
               </span>
