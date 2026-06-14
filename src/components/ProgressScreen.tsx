@@ -1337,6 +1337,7 @@ export function ProgressScreen({
           </div>
         </motion.div>
 
+        <div className="flex flex-col gap-2">
         {/* SECTION 3: Food Log Preview */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -1422,7 +1423,7 @@ export function ProgressScreen({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.7 }}
-          className="flex flex-col gap-4 mt-2!"
+          className="flex flex-col gap-4"
         >
           <div ref={sleepLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
             <button
@@ -1572,7 +1573,7 @@ export function ProgressScreen({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.6 }}
-          className="flex flex-col gap-4 mt-2!"
+          className="flex flex-col gap-4"
         >
           <div ref={weightLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
             <button
@@ -1688,6 +1689,7 @@ export function ProgressScreen({
             </AnimatePresence>
           </div>
         </motion.div>
+        </div>
 
       </div>
   ), [
