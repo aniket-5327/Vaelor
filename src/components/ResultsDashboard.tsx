@@ -332,7 +332,7 @@ export default function ResultsDashboard({
       summary: "Your current starting point and potential.",
       icon: <Scale className="w-4 h-4" />,
       content: classification
-        ? `Your Goal\n\nYou're currently working toward ${initialAnswers.goal}.\n\nYour Current Composition\n\n${describePhysiqueQuadrant(classification)}\n\nWhy This Plan\n\nBecause you're working toward ${initialAnswers.goal}, your plan is set to ${colors.label} at ${metrics.targetCalories} kcal/day. ${getPlanFocusNote(classification.quadrant)}`
+        ? `${initialAnswers.goal}\n\n${describePhysiqueQuadrant(classification)}\n\nWhy This Plan\n\nBecause you're working toward ${initialAnswers.goal}, your plan is set to ${colors.label} at ${metrics.targetCalories} kcal/day. ${getPlanFocusNote(classification.quadrant)}`
         : briefing.biologicalContext,
     },
     {
@@ -809,7 +809,8 @@ export default function ResultsDashboard({
                   <div className={`${TYPE.body.base} space-y-4`}>
                      <div className="opacity-100 relative z-20">
                         {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.content.split('\n').map((paragraph: string, idx: number) => {
-                            if (selectedAnalysisItem === "body-analysis" && idx === 0) {
+                            if ((selectedAnalysisItem === "body-analysis" && idx === 0) ||
+                                (selectedAnalysisItem === "blueprint" && (idx === 0 || paragraph === "Why This Plan"))) {
                               return (
                                 <h2 key={idx} className="text-xl md:text-2xl font-bold text-white mb-6 tracking-tight block">
                                   {paragraph}
@@ -870,11 +871,21 @@ export default function ResultsDashboard({
                 <div className="p-5 flex-1 overflow-y-auto no-scrollbar relative z-20">
                   <div className={`${TYPE.body.base} space-y-4`}>
                      <div className="opacity-100 relative z-20">
-                        {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.content.split('\n').map((paragraph: string, idx: number) => (
-                            <p key={idx} className={`${TYPE.body.base} mb-4`}>
-                              {paragraph}
-                            </p>
-                        ))}
+                        {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.content.split('\n').map((paragraph: string, idx: number) => {
+                            if ((selectedAnalysisItem === "body-analysis" && idx === 0) ||
+                                (selectedAnalysisItem === "blueprint" && (idx === 0 || paragraph === "Why This Plan"))) {
+                              return (
+                                <h2 key={idx} className="text-xl md:text-2xl font-bold text-white mb-6 tracking-tight block">
+                                  {paragraph}
+                                </h2>
+                              );
+                            }
+                            return (
+                              <p key={idx} className={`${TYPE.body.base} mb-4`}>
+                                {paragraph}
+                              </p>
+                            );
+                        })}
                      </div>
                   </div>
                 </div>
