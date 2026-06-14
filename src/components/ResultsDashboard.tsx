@@ -2,10 +2,10 @@ import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, animate, AnimatePresence, useMotionValue, useTransform } from "motion/react";
 import {
-  Dumbbell, Activity, Flame, Scale,
+  Dumbbell, Activity, Flame, Scale, Target,
   Sliders, ChevronDown, CheckCircle, X, ArrowRight
 } from "lucide-react";
-import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
+import { OnboardingAnswers } from "../types";
 import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
 import { describePhysiqueQuadrant } from "../utils/physiqueNarratives";
 import { formatWeight, formatPercentage } from "../utils/formatters";
@@ -13,8 +13,6 @@ import { TYPE, FONT } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { LAYOUT } from "../styles/spacing";
-import { getAdherenceDateStr } from "../utils/timeTracker";
-import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
 
 const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecimal?: boolean }) => {
   const motionValue = useMotionValue(0);
@@ -39,9 +37,6 @@ interface ResultsDashboardProps {
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   onUpdateAnswers: (updates: Partial<OnboardingAnswers>) => void;
   biomechanics: any;
-  foodLogs: FoodLog[];
-  sleepLogs: SleepLog[];
-  weightLogs: WeightLog[];
 }
 
 export default function ResultsDashboard({
@@ -50,9 +45,6 @@ export default function ResultsDashboard({
   onScroll,
   onUpdateAnswers,
   biomechanics,
-  foodLogs,
-  sleepLogs,
-  weightLogs,
 }: ResultsDashboardProps) {
   const targetWeight = initialAnswers.targetWeight || initialAnswers.weight;
 
@@ -109,6 +101,7 @@ export default function ResultsDashboard({
   }, []);
 
   const [selectedAnalysisItem, setSelectedAnalysisItem] = useState<string | null>(null);
+  const [showBfRangeModal, setShowBfRangeModal] = useState(false);
 
   if (!metrics) {
     return (
@@ -135,188 +128,23 @@ export default function ResultsDashboard({
 
   const colors = getStrategyColors(metrics.recommendedStrategy);
 
+  // Target BF Range — derived directly from existing calculatePhysiqueCore()
+  // output (idealBodyFatRange) and onboarding answers. No new calculations.
+  const idealBodyFatRange = metrics.idealBodyFatRange;
+  const currentBodyFat = initialAnswers.bodyFatPercentage;
+  const bfDifferenceText =
+    currentBodyFat > idealBodyFatRange.max
+      ? `${currentBodyFat - idealBodyFatRange.max}% above target range`
+      : currentBodyFat < idealBodyFatRange.min
+      ? `${idealBodyFatRange.min - currentBodyFat}% below target range`
+      : "Within target range";
+
   const dynamicBriefing = React.useMemo(() => {
     const simulatedAnswers = { ...initialAnswers, weight: targetWeight };
     return generatePhysiqueReportFallback(simulatedAnswers, metrics);
   }, [initialAnswers, targetWeight, metrics]);
 
   const briefing = dynamicBriefing;
-
-  // ============================================================
-  // DASHBOARD SIGNAL ENGINE — single-primary-signal, priority cascade
-  // This is a signal layer only. Per-day nutrition aggregation, the
-  // weekly weight-trend delta, and target-recalibration intelligence
-  // are sourced from the shared recoveryEngine (computeRecoveryData /
-  // computeAdaptiveTargetReview) — no physiology is recomputed here.
-  // ============================================================
-  const dashboardSignal = React.useMemo(() => {
-    const now = Date.now();
-    const msPerDay = 24 * 60 * 60 * 1000;
-    const sevenDaysAgo = now - 7 * msPerDay;
-
-    // Rolling 7-day window (sleep-day coverage for the data-confidence calc)
-    const recentSleep = sleepLogs.filter(s => s.timestamp > sevenDaysAgo);
-
-    const targetCals: number = metrics.targetCalories;
-    const targetPro: number = metrics.macros.protein.grams;
-    const strategy: string = metrics.recommendedStrategy;
-
-    // Shared recovery/adherence engine — single source of truth for
-    // per-day nutrition aggregation and the weekly weight-trend delta.
-    const recoveryData = computeRecoveryData({
-      foodLogs,
-      sleepLogs,
-      weightLogs,
-      currentTime: now,
-      targetCals,
-      targetPro,
-      targetCarbs: metrics.macros.carbs.grams,
-      targetFats: metrics.macros.fats.grams,
-      strategy,
-      bodyweightFallback: initialAnswers.weight,
-    });
-
-    const { calsByDay, proByDay, weeklyWeightDelta } = recoveryData;
-
-    const sleepDays = new Set(recentSleep.map(s => getAdherenceDateStr(s.timestamp)));
-    const foodDays = new Set(calsByDay.keys());
-    const allLoggedDays = new Set([...sleepDays, ...foodDays]);
-
-    // Data confidence is a SEPARATE data-coverage indicator (proportion of the
-    // last 7 days with BOTH sleep and nutrition logged) shown on the "Data
-    // Signal" card. It is intentionally NOT used for calibration gating.
-    const fullyLoggedDays = Array.from(sleepDays).filter(d => foodDays.has(d)).length;
-    const dataConfidencePct = Math.min(100, Math.round((fullyLoggedDays / 7) * 100));
-
-    type ColorKey = 'zinc' | 'amber' | 'red' | 'indigo' | 'emerald';
-    type SignalKey = 'nodata' | 'protein' | 'calories' | 'weight' | 'consistency' | 'momentum';
-    const makeSignal = (
-      signal: SignalKey, headline: string, body: string,
-      urgent: boolean, colorKey: ColorKey
-    ) => ({ signal, headline, body, urgent, colorKey, dataConfidencePct });
-
-    // ── P0: No data ──────────────────────────────────────────
-    if (allLoggedDays.size === 0) {
-      return makeSignal(
-        'nodata',
-        'Start logging to unlock live insights',
-        'Log your first meal or sleep entry and the dashboard will start surfacing personalised signals.',
-        false, 'zinc'
-      );
-    }
-
-    // ── P2: Protein — threshold from RecoveryScreen warning engine ───
-    // Fires when protein < targetPro − 30 g on ≥ 3 days (same threshold as RecoveryScreen)
-    const proKeys = Array.from(proByDay.keys());
-    const lowProteinDays = proKeys.filter(d => (proByDay.get(d) || 0) < targetPro - 30).length;
-    if (lowProteinDays >= 3) {
-      const avgPro = proKeys.length > 0
-        ? proKeys.reduce((s, d) => s + (proByDay.get(d) || 0), 0) / proKeys.length : 0;
-      return makeSignal(
-        'protein',
-        `Protein ~${Math.round(targetPro - avgPro)}g below target on ${lowProteinDays} of 7 days`,
-        `Protein deficit exceeds 30 g on ${lowProteinDays} days this week. Closing this gap is the highest-return body composition action available.`,
-        true, 'indigo'
-      );
-    }
-
-    // ── P3: Calories — threshold from RecoveryScreen warning engine ──
-    // Fires when |cals − target| > 150 kcal on ≥ 3 days, directional
-    const calKeys = Array.from(calsByDay.keys());
-    if (calKeys.length >= 3) {
-      const overDays  = calKeys.filter(d => (calsByDay.get(d) || 0) - targetCals > 150);
-      const underDays = calKeys.filter(d => targetCals - (calsByDay.get(d) || 0) > 150);
-      if (strategy === 'Cut' && overDays.length >= 3) {
-        const avgOver = Math.round(overDays.reduce((s, d) => s + (calsByDay.get(d) || 0) - targetCals, 0) / overDays.length);
-        return makeSignal(
-          'calories',
-          `Averaging ~${avgOver} kcal over cut target`,
-          `Calorie intake exceeded your Cut target by 150+ kcal on ${overDays.length} days this week. Audit the highest-calorie meal in your recent logs.`,
-          true, 'amber'
-        );
-      }
-      if (strategy === 'Lean Bulk' && underDays.length >= 3) {
-        const avgUnder = Math.round(underDays.reduce((s, d) => s + targetCals - (calsByDay.get(d) || 0), 0) / underDays.length);
-        return makeSignal(
-          'calories',
-          `Averaging ~${avgUnder} kcal under bulk target`,
-          `Calorie intake fell 150+ kcal below your Lean Bulk target on ${underDays.length} days this week. An energy gap at this phase directly limits hypertrophy.`,
-          true, 'amber'
-        );
-      }
-    }
-
-    // ── P4: Weight Trend — verbatim thresholds from RecoveryScreen ───
-    // Warning engine lines 377–385: Cut >0.1, Cut <-0.8, LeanBulk <-0.1, LeanBulk >0.5
-    if (strategy === 'Cut' && weeklyWeightDelta > 0.1) {
-      return makeSignal('weight',
-        `Weight up +${weeklyWeightDelta.toFixed(1)} kg/wk on a Cut`,
-        'A positive weekly trend indicates calorie balance is in surplus. Audit your largest logged meal and reduce by 200–300 kcal.',
-        true, 'red');
-    }
-    if (strategy === 'Cut' && weeklyWeightDelta < -0.8) {
-      return makeSignal('weight',
-        `Losing ${Math.abs(weeklyWeightDelta).toFixed(1)} kg/wk — above safe ceiling`,
-        'Aggressive loss rate exceeds the −0.7 kg/wk safe ceiling on a Cut. Add 200–250 kcal to today\'s intake to protect lean tissue.',
-        true, 'red');
-    }
-    if (strategy === 'Lean Bulk' && weeklyWeightDelta < -0.1) {
-      return makeSignal('weight',
-        `Weight down −${Math.abs(weeklyWeightDelta).toFixed(1)} kg/wk on a Bulk`,
-        'Negative weight trend while targeting lean gains. Add 200–300 kcal to the meal closest to training today.',
-        true, 'amber');
-    }
-    if (strategy === 'Lean Bulk' && weeklyWeightDelta > 0.5) {
-      return makeSignal('weight',
-        `Gaining +${weeklyWeightDelta.toFixed(1)} kg/wk — above bulk ceiling`,
-        'Rate exceeds the +0.4 kg/wk Lean Bulk ceiling. Reduce your highest-calorie meal by 150–200 kcal for the next 3–4 days.',
-        true, 'amber');
-    }
-
-    // ── P4.5: Adaptive Target Review — calorie/weight-trend target
-    // recalibration (recoveryEngine.computeAdaptiveTargetReview). Covers
-    // cases P4 does not: fat loss stalled despite high adherence, or bulk
-    // progress slower than expected. P4 always wins priority — if P4
-    // returned above, this is never reached. GREEN/GRAY are no-ops so
-    // P0/P5 retain ownership of "all clear" and low-data messaging.
-    const review = computeAdaptiveTargetReview(recoveryData, strategy, targetCals);
-    if (review.severity === 'RED' || review.severity === 'AMBER') {
-      return makeSignal(
-        'calories',
-        review.verdict,
-        review.reasonText,
-        true,
-        review.severity === 'RED' ? 'red' : 'amber'
-      );
-    }
-
-    // ── P5: Consistency ──────────────────────────────────────
-    if (allLoggedDays.size < 5) {
-      const missing = 7 - allLoggedDays.size;
-      return makeSignal(
-        'consistency',
-        `${missing} unlogged day${missing !== 1 ? 's' : ''} in the past 7 days`,
-        'Consistent data is the foundation of accurate analysis. Even approximate entries on missed days are better than gaps.',
-        false, 'zinc'
-      );
-    }
-
-    // ── P6: Positive momentum ────────────────────────────────
-    const momentumByStrategy: Record<string, string> = {
-      Cut: 'All fat loss signals are aligned. Maintain your current deficit and sleep consistency.',
-      'Lean Bulk': 'Lean bulk is on track — weight, protein, and calorie balance are all within target range.',
-      Recomp: 'Recomposition is progressing. Protein and calorie targets are being hit consistently.',
-      Maintain: 'Maintenance phase is dialled in. All tracked metrics are within range.',
-    };
-    return makeSignal(
-      'momentum',
-      'All signals clear',
-      momentumByStrategy[strategy] ?? 'All tracked signals are within target range. Keep going.',
-      false, 'emerald'
-    );
-  }, [foodLogs, sleepLogs, weightLogs, metrics, initialAnswers.weight]);
-
-
 
   const intelligenceCards = [
     {
@@ -350,6 +178,73 @@ export default function ResultsDashboard({
     if (hour >= 12 && hour < 17) return "Good afternoon";
     return "Good evening";
   };
+
+  // Target Body Fat Range modal — structured label/value sections, defined once
+  // and reused across the portal / fallback render targets below.
+  const bfRangeModalContent = (
+    <AnimatePresence>
+      {showBfRangeModal && (
+        <motion.div
+          key="bf-modal-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25, ease: "easeOut" }}
+          onClick={() => setShowBfRangeModal(false)}
+          className="fixed inset-0 z-[100] bg-black/80 transition-opacity"
+          style={{ pointerEvents: "auto" }}
+        />
+      )}
+      {showBfRangeModal && (
+        <motion.div
+          key="bf-modal-content"
+          initial={{ opacity: 0, y: 30, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 20, scale: 0.98 }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} shadow-2xl flex flex-col pt-2`}
+          style={{ pointerEvents: "auto" }}
+        >
+          <div className={`absolute inset-0 bg-gradient-to-t from-zinc-800/[0.05] to-transparent pointer-events-none ${CARD_RADIUS}`} />
+          <div className={`shrink-0 ${BACKGROUND.surface} pt-3 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
+            <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
+              <Target className="w-4 h-4" />
+              <h3 className={`${FONT.body} text-sm uppercase tracking-[0.08em] font-semibold ${TEXT.primary}`}>
+                Target Body Fat Range
+              </h3>
+            </div>
+            <button
+              onClick={() => setShowBfRangeModal(false)}
+              className={`p-1.5 ${RADIUS.full} bg-white/5 hover:bg-white/10 ${TEXT.tertiary} transition-colors`}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-5 flex-1 overflow-y-auto no-scrollbar relative z-20">
+            <div className="grid grid-cols-2 gap-3">
+              <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+                <span className={TYPE.label}>Current Body Fat</span>
+                <span className={`block mt-1 text-2xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}>{currentBodyFat}%</span>
+              </div>
+              <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+                <span className={TYPE.label}>Target Range</span>
+                <span className={`block mt-1 text-2xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}>{idealBodyFatRange.min}-{idealBodyFatRange.max}%</span>
+              </div>
+              <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+                <span className={TYPE.label}>Difference</span>
+                <span className={`block mt-1 ${TYPE.body.emphasis}`}>{bfDifferenceText}</span>
+              </div>
+              <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+                <span className={TYPE.label}>Physique Style</span>
+                <span className={`block mt-1 ${TYPE.body.emphasis}`}>{initialAnswers.desiredPhysiqueStyle}</span>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
 
   return (
     <div id="results-dashboard-container" onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} text-zinc-100 no-scrollbar ${FONT.body} relative overflow-y-auto`}>
@@ -479,30 +374,27 @@ export default function ResultsDashboard({
             </div>
           </motion.div>
 
-          {/* Recovery Readiness Capacity */}
-          <motion.div
+          {/* Target BF Range */}
+          <motion.button
+            type="button"
+            onClick={() => setShowBfRangeModal(true)}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col justify-between aspect-square hover:bg-white/[0.04] hover:border-white/10 transition-all duration-500 relative group`}>
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col justify-between aspect-square hover:bg-white/[0.04] hover:border-white/10 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tl from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10`}>
-              <Activity className="w-4 h-4 text-white" />
-              <span className={TYPE.label}>Data Signal</span>
+              <Target className="w-4 h-4 text-white" />
+              <span className={TYPE.label}>Target BF Range</span>
             </div>
             <div className="space-y-1 mt-2">
-              <span className={`block ${TYPE.label}`}>Confidence</span>
-              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}><AnimatedCounter value={dashboardSignal.dataConfidencePct} />%</span>
-              <div className={`w-full bg-white/5 h-1.5 ${RADIUS.full} overflow-hidden mt-1.5`}>
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${dashboardSignal.dataConfidencePct}%` }}
-                  transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }}
-                  className={`h-full bg-white ${RADIUS.full}`}
-                />
-              </div>
+              <span className={`block ${TYPE.label}`}>Ideal Range</span>
+              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}>
+                {idealBodyFatRange.min}-{idealBodyFatRange.max}%
+              </span>
+              <span className={`${TYPE.body.secondary} block`}>Based on your selected physique style</span>
             </div>
-          </motion.div>
+          </motion.button>
 
 
 
@@ -893,6 +785,11 @@ export default function ResultsDashboard({
           )}
         </AnimatePresence>
       )}
+
+      {/* Target Body Fat Range Modal */}
+      {document.getElementById("vaelor-modal-root")
+        ? createPortal(bfRangeModalContent, document.getElementById("vaelor-modal-root")!)
+        : bfRangeModalContent}
     </div>
   );
 }
