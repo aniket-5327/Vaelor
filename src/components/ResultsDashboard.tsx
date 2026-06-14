@@ -385,14 +385,16 @@ export default function ResultsDashboard({
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tl from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10`}>
               <Target className="w-4 h-4 text-white" />
-              <span className={TYPE.label}>Target BF Range</span>
+              <span className={TYPE.label}>Body Fat Range</span>
             </div>
             <div className="space-y-1 mt-2">
-              <span className={`block ${TYPE.label}`}>Ideal Range</span>
+              <span className={`block ${TYPE.label}`}>Target</span>
               <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}>
                 {idealBodyFatRange.min}-{idealBodyFatRange.max}%
               </span>
-              <span className={`${TYPE.body.secondary} block`}>Based on your selected physique style</span>
+              <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
+                Current: {currentBodyFat}%
+              </span>
             </div>
           </motion.button>
 
