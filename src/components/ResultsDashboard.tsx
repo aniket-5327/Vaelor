@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
+import { describePhysiqueQuadrant } from "../utils/physiqueNarratives";
 import { formatWeight, formatPercentage } from "../utils/formatters";
 import { TYPE, FONT } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
@@ -293,7 +294,7 @@ export default function ResultsDashboard({
       title: "Body Analysis",
       summary: "Overview of your current physique.",
       icon: <Activity className="w-4 h-4" />,
-      content: briefing.executiveSummary,
+      content: `${briefing.executiveSummary}\n\n${describePhysiqueQuadrant(metrics.classification)}`,
     },
     {
       id: "blueprint",
