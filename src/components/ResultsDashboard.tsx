@@ -93,6 +93,23 @@ export default function ResultsDashboard({
     }
   };
 
+  // Goal-independent composition priority for the Performance Plan modal.
+  // Derived solely from classification.quadrant — does not reference
+  // answers.goal, recommendedStrategy, timeline, experience, or frustration.
+  const getCompositionPriority = (quadrant: string) => {
+    switch (quadrant) {
+      case "LowMuscleLowFat":
+        return "Current Composition Priority\n\nMuscle Building Priority\n\nBased on your current composition, muscle-building currently offers the most room for improvement. Body fat is already favorable, so most available progress sits on the muscularity side.";
+      case "LowMuscleHighFat":
+        return "Current Composition Priority\n\nDual Composition Priority\n\nBased on your current composition, both muscle-building and fat reduction are currently relevant. Your measurements show room for improvement on both fronts.";
+      case "HighMuscleLowFat":
+        return "Current Composition Priority\n\nRefinement Priority\n\nBased on your current composition, neither muscularity nor body fat stands out as a major priority axis. Progress from here is likely to come from refinement rather than a large corrective shift.";
+      case "HighMuscleHighFat":
+        return "Current Composition Priority\n\nFat Reduction Priority\n\nBased on your current composition, fat reduction currently offers the most room for improvement. Muscularity is already favorable, so most available progress sits on the body-fat side.";
+      default:
+        return "";
+    }
+  };
 
 
   const [showSandbox, setShowSandbox] = useState(false);
@@ -332,7 +349,7 @@ export default function ResultsDashboard({
       summary: "Your current starting point and potential.",
       icon: <Scale className="w-4 h-4" />,
       content: classification
-        ? `${briefing.biologicalContext}\n\n${getCompositionGuidance(classification.quadrant)}`
+        ? `${briefing.biologicalContext}\n\n${getCompositionGuidance(classification.quadrant)}\n\n${getCompositionPriority(classification.quadrant)}`
         : briefing.biologicalContext,
     },
     {
