@@ -716,7 +716,7 @@ export default function ResultsDashboard({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.6 + index * 0.07 }}
                 onClick={() => setSelectedAnalysisItem(card.id)}
-                className={`flex items-center gap-4 w-full ${SURFACE.default} hover:bg-white/5 border ${BORDER.default} hover:border-white/20 ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-all duration-150 relative group`}
+                className={`flex items-center gap-4 w-full h-20 ${SURFACE.default} hover:bg-white/5 border ${BORDER.default} hover:border-white/20 ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-all duration-150 relative group`}
               >
                 <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-r from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none`} />
                 
@@ -788,11 +788,20 @@ export default function ResultsDashboard({
                 <div className="p-5 flex-1 overflow-y-auto no-scrollbar relative z-20">
                   <div className={`${TYPE.body.base} space-y-4`}>
                      <div className="opacity-100 relative z-20">
-                        {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.content.split('\n').map((paragraph: string, idx: number) => (
-                            <p key={idx} className={`${TYPE.body.base} mb-4`}>
-                              {paragraph}
-                            </p>
-                        ))}
+                        {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.content.split('\n').map((paragraph: string, idx: number) => {
+                            if (selectedAnalysisItem === "body-analysis" && idx === 0) {
+                              return (
+                                <h2 key={idx} className="text-xl md:text-2xl font-bold text-white mb-6 tracking-tight block">
+                                  {paragraph}
+                                </h2>
+                              );
+                            }
+                            return (
+                              <p key={idx} className={`${TYPE.body.base} mb-4`}>
+                                {paragraph}
+                              </p>
+                            );
+                        })}
                      </div>
                   </div>
                 </div>

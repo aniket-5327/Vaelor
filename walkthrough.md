@@ -310,5 +310,33 @@ Refactored the Physique Intelligence Briefing into a synchronized 3-card system 
 | `npm run build` (`vite build`) | ✅ PASS (10.23s) |
 | Business Logic Preserved | ✅ Verified (no physiology calculations changed) |
 
+---
+
+# Phase 13: Visual Polish of Briefing Cards
+
+**Change Status:** ✅ Build PASS | ✅ tsc PASS
+
+## What Was Done
+
+Polished card heights and modal typography structure for the Physique Intelligence Briefing cards.
+
+### Specific Changes Made:
+*   **ResultsDashboard.tsx**:
+    *   Set uniform height class `h-20` (80px) on the briefing buttons. This aligns their height with Nutrition Hub action cards and prevents height variations due to summary text wrapping.
+    *   Refactored popup modal rendering loop to conditionally catch the first paragraph inside the Physique Profile modal (`selectedAnalysisItem === 'body-analysis' && idx === 0`).
+    *   Styled the classification title paragraph with an `<h2>` element having a larger, bolder, and more spaced styling (`text-xl md:text-2xl font-bold text-white mb-6`).
+
+---
+
+## Validation Results
+
+| Check | Result |
+| :--- | :--- |
+| `npm run lint` (`tsc --noEmit`) | ✅ PASS (0 errors) |
+| `npm run build` (`vite build`) | ✅ PASS (8.09s) |
+| Height Uniformity | ✅ Confirmed (all 3 cards are h-20) |
+| Visual Hierarchy | ✅ Confirmed (heading in modal is stylized as h2) |
+
+
 
 
