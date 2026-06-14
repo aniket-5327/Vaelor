@@ -14,6 +14,7 @@ import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { LAYOUT } from "../styles/spacing";
 import { getAdherenceDateStr } from "../utils/timeTracker";
+import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
 
 const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecimal?: boolean }) => {
   const motionValue = useMotionValue(0);
@@ -107,28 +108,39 @@ export default function ResultsDashboard({
 
   // ============================================================
   // DASHBOARD SIGNAL ENGINE — single-primary-signal, priority cascade
-  // This is a signal layer only. No physiology calculations are
-  // duplicated here. Weight-trend thresholds are verbatim from
-  // RecoveryScreen's warning engine (lines 377–385).
+  // This is a signal layer only. Per-day nutrition aggregation, the
+  // weekly weight-trend delta, and target-recalibration intelligence
+  // are sourced from the shared recoveryEngine (computeRecoveryData /
+  // computeAdaptiveTargetReview) — no physiology is recomputed here.
   // ============================================================
   const dashboardSignal = React.useMemo(() => {
     const now = Date.now();
     const msPerDay = 24 * 60 * 60 * 1000;
     const sevenDaysAgo = now - 7 * msPerDay;
 
-    // Rolling 7-day window
-    const recentFood = foodLogs.filter(f => f.timestamp > sevenDaysAgo);
+    // Rolling 7-day window (sleep-day coverage for the data-confidence calc)
     const recentSleep = sleepLogs.filter(s => s.timestamp > sevenDaysAgo);
-    const recentWeight = weightLogs.filter(w => w.timestamp > sevenDaysAgo);
 
-    // Per-day nutrition aggregation
-    const calsByDay = new Map<string, number>();
-    const proByDay = new Map<string, number>();
-    recentFood.forEach(f => {
-      const d = getAdherenceDateStr(f.timestamp);
-      calsByDay.set(d, (calsByDay.get(d) || 0) + f.calories);
-      proByDay.set(d, (proByDay.get(d) || 0) + f.protein);
+    const targetCals: number = metrics.targetCalories;
+    const targetPro: number = metrics.macros.protein.grams;
+    const strategy: string = metrics.recommendedStrategy;
+
+    // Shared recovery/adherence engine — single source of truth for
+    // per-day nutrition aggregation and the weekly weight-trend delta.
+    const recoveryData = computeRecoveryData({
+      foodLogs,
+      sleepLogs,
+      weightLogs,
+      currentTime: now,
+      targetCals,
+      targetPro,
+      targetCarbs: metrics.macros.carbs.grams,
+      targetFats: metrics.macros.fats.grams,
+      strategy,
+      bodyweightFallback: initialAnswers.weight,
     });
+
+    const { calsByDay, proByDay, weeklyWeightDelta } = recoveryData;
 
     const sleepDays = new Set(recentSleep.map(s => getAdherenceDateStr(s.timestamp)));
     const foodDays = new Set(calsByDay.keys());
@@ -139,39 +151,6 @@ export default function ResultsDashboard({
     // Signal" card. It is intentionally NOT used for calibration gating.
     const fullyLoggedDays = Array.from(sleepDays).filter(d => foodDays.has(d)).length;
     const dataConfidencePct = Math.min(100, Math.round((fullyLoggedDays / 7) * 100));
-
-    const targetCals: number = metrics.targetCalories;
-    const targetPro: number = metrics.macros.protein.grams;
-    const strategy: string = metrics.recommendedStrategy;
-
-    // Weekly weight delta — per-day averaging + 7-day rate normalization
-    // (arithmetic replication of RecoveryScreen lines 270–294; no physiology)
-    let weeklyWeightDelta: number | null = null;
-    if (recentWeight.length > 0) {
-      const weightByDay = new Map<string, { total: number; count: number; timestamp: number }>();
-      recentWeight.forEach(w => {
-        const d = getAdherenceDateStr(w.timestamp);
-        const existing = weightByDay.get(d);
-        if (existing) {
-          existing.total += w.weight;
-          existing.count += 1;
-          existing.timestamp = Math.max(existing.timestamp, w.timestamp);
-        } else {
-          weightByDay.set(d, { total: w.weight, count: 1, timestamp: w.timestamp });
-        }
-      });
-      const uniqueDayWeights = Array.from(weightByDay.values())
-        .map(e => ({ weight: e.total / e.count, timestamp: e.timestamp }));
-      if (uniqueDayWeights.length >= 2) {
-        const sorted = [...uniqueDayWeights].sort((a, b) => a.timestamp - b.timestamp);
-        const earliest = sorted[0];
-        const latest = sorted[sorted.length - 1];
-        const daysBetween = Math.max(1, (latest.timestamp - earliest.timestamp) / msPerDay);
-        weeklyWeightDelta = ((latest.weight - earliest.weight) / daysBetween) * 7;
-      } else if (uniqueDayWeights.length === 1 && initialAnswers.weight) {
-        weeklyWeightDelta = uniqueDayWeights[0].weight - initialAnswers.weight;
-      }
-    }
 
     type ColorKey = 'zinc' | 'amber' | 'red' | 'indigo' | 'emerald';
     type SignalKey = 'nodata' | 'protein' | 'calories' | 'weight' | 'consistency' | 'momentum';
@@ -233,31 +212,46 @@ export default function ResultsDashboard({
 
     // ── P4: Weight Trend — verbatim thresholds from RecoveryScreen ───
     // Warning engine lines 377–385: Cut >0.1, Cut <-0.8, LeanBulk <-0.1, LeanBulk >0.5
-    if (weeklyWeightDelta !== null) {
-      if (strategy === 'Cut' && weeklyWeightDelta > 0.1) {
-        return makeSignal('weight',
-          `Weight up +${weeklyWeightDelta.toFixed(1)} kg/wk on a Cut`,
-          'A positive weekly trend indicates calorie balance is in surplus. Audit your largest logged meal and reduce by 200–300 kcal.',
-          true, 'red');
-      }
-      if (strategy === 'Cut' && weeklyWeightDelta < -0.8) {
-        return makeSignal('weight',
-          `Losing ${Math.abs(weeklyWeightDelta).toFixed(1)} kg/wk — above safe ceiling`,
-          'Aggressive loss rate exceeds the −0.7 kg/wk safe ceiling on a Cut. Add 200–250 kcal to today\'s intake to protect lean tissue.',
-          true, 'red');
-      }
-      if (strategy === 'Lean Bulk' && weeklyWeightDelta < -0.1) {
-        return makeSignal('weight',
-          `Weight down −${Math.abs(weeklyWeightDelta).toFixed(1)} kg/wk on a Bulk`,
-          'Negative weight trend while targeting lean gains. Add 200–300 kcal to the meal closest to training today.',
-          true, 'amber');
-      }
-      if (strategy === 'Lean Bulk' && weeklyWeightDelta > 0.5) {
-        return makeSignal('weight',
-          `Gaining +${weeklyWeightDelta.toFixed(1)} kg/wk — above bulk ceiling`,
-          'Rate exceeds the +0.4 kg/wk Lean Bulk ceiling. Reduce your highest-calorie meal by 150–200 kcal for the next 3–4 days.',
-          true, 'amber');
-      }
+    if (strategy === 'Cut' && weeklyWeightDelta > 0.1) {
+      return makeSignal('weight',
+        `Weight up +${weeklyWeightDelta.toFixed(1)} kg/wk on a Cut`,
+        'A positive weekly trend indicates calorie balance is in surplus. Audit your largest logged meal and reduce by 200–300 kcal.',
+        true, 'red');
+    }
+    if (strategy === 'Cut' && weeklyWeightDelta < -0.8) {
+      return makeSignal('weight',
+        `Losing ${Math.abs(weeklyWeightDelta).toFixed(1)} kg/wk — above safe ceiling`,
+        'Aggressive loss rate exceeds the −0.7 kg/wk safe ceiling on a Cut. Add 200–250 kcal to today\'s intake to protect lean tissue.',
+        true, 'red');
+    }
+    if (strategy === 'Lean Bulk' && weeklyWeightDelta < -0.1) {
+      return makeSignal('weight',
+        `Weight down −${Math.abs(weeklyWeightDelta).toFixed(1)} kg/wk on a Bulk`,
+        'Negative weight trend while targeting lean gains. Add 200–300 kcal to the meal closest to training today.',
+        true, 'amber');
+    }
+    if (strategy === 'Lean Bulk' && weeklyWeightDelta > 0.5) {
+      return makeSignal('weight',
+        `Gaining +${weeklyWeightDelta.toFixed(1)} kg/wk — above bulk ceiling`,
+        'Rate exceeds the +0.4 kg/wk Lean Bulk ceiling. Reduce your highest-calorie meal by 150–200 kcal for the next 3–4 days.',
+        true, 'amber');
+    }
+
+    // ── P4.5: Adaptive Target Review — calorie/weight-trend target
+    // recalibration (recoveryEngine.computeAdaptiveTargetReview). Covers
+    // cases P4 does not: fat loss stalled despite high adherence, or bulk
+    // progress slower than expected. P4 always wins priority — if P4
+    // returned above, this is never reached. GREEN/GRAY are no-ops so
+    // P0/P5 retain ownership of "all clear" and low-data messaging.
+    const review = computeAdaptiveTargetReview(recoveryData, strategy, targetCals);
+    if (review.severity === 'RED' || review.severity === 'AMBER') {
+      return makeSignal(
+        'calories',
+        review.verdict,
+        review.reasonText,
+        true,
+        review.severity === 'RED' ? 'red' : 'amber'
+      );
     }
 
     // ── P5: Consistency ──────────────────────────────────────
