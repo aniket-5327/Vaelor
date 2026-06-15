@@ -364,6 +364,7 @@ export function computeRecoveryData({
   let weightTrendScore = 50; // neutral default when no data
   let weightTrendDirection: 'up' | 'down' | 'stable' | 'none' = 'none';
   let weeklyWeightDelta = 0;
+  let currentWeight = 0;
 
   // Group weight logs by calendar adherence day to prevent intraday fluctuation distortion
   const weightByDay = new Map<string, { total: number; count: number; timestamp: number }>();
@@ -390,6 +391,7 @@ export function computeRecoveryData({
     const latest = sorted[sorted.length - 1];
     const daysBetween = Math.max(1, (latest.timestamp - earliest.timestamp) / msPerDay);
     weeklyWeightDelta = ((latest.weight - earliest.weight) / daysBetween) * 7;
+    currentWeight = latest.weight;
 
     // Expected weekly change ranges by strategy
     let expMin = -0.2, expMax = 0.2;
@@ -408,6 +410,7 @@ export function computeRecoveryData({
     }
   } else if (uniqueDayWeights.length === 1 && bodyweightFallback) {
     weeklyWeightDelta = uniqueDayWeights[0].weight - bodyweightFallback;
+    currentWeight = uniqueDayWeights[0].weight;
     let expMin = -0.2, expMax = 0.2;
     if (strategy === 'Cut') { expMin = -0.7; expMax = -0.2; }
     else if (strategy === 'Lean Bulk') { expMin = 0.1; expMax = 0.4; }
@@ -468,18 +471,21 @@ export function computeRecoveryData({
     warnings.push({ message: `Fat intake off target by 20 g+ on ${fatsDeviateDays} days this week.`, severity: 'moderate' });
   }
   if (calorieDeviateDays >= 3) {
-    warnings.push({ message: `Sustained calorie drift: intake off target by > 150 kcal on ${calorieDeviateDays} days.`, severity: 'critical' });
+    const calorieDriftMagnitude = Math.abs(avgDailyCals - targetCals);
+    const severity: RecoveryWarning['severity'] = calorieDriftMagnitude >= 300 ? 'critical' : 'moderate';
+    warnings.push({ message: `Sustained calorie drift: intake off target by > 150 kcal on ${calorieDeviateDays} days.`, severity });
   }
 
-  if (uniqueDayWeights.length >= 2 || (uniqueDayWeights.length === 1 && bodyweightFallback)) {
-    if (strategy === 'Cut' && weeklyWeightDelta > 0.1) {
-      warnings.push({ message: `Excessive weight gain (+${weeklyWeightDelta.toFixed(1)} kg/wk) on a Cut strategy.`, severity: 'critical' });
-    } else if (strategy === 'Cut' && weeklyWeightDelta < -0.8) {
-      warnings.push({ message: `Excessive weight loss (${weeklyWeightDelta.toFixed(1)} kg/wk) on a Cut strategy.`, severity: 'critical' });
-    } else if (strategy === 'Lean Bulk' && weeklyWeightDelta < -0.1) {
-      warnings.push({ message: `Excessive weight loss (${weeklyWeightDelta.toFixed(1)} kg/wk) on a Lean Bulk strategy.`, severity: 'critical' });
-    } else if (strategy === 'Lean Bulk' && weeklyWeightDelta > 0.5) {
-      warnings.push({ message: `Excessive weight gain (+${weeklyWeightDelta.toFixed(1)} kg/wk) on a Lean Bulk strategy.`, severity: 'critical' });
+  if ((uniqueDayWeights.length >= 2 || (uniqueDayWeights.length === 1 && bodyweightFallback)) && currentWeight > 0) {
+    const weeklyWeightRatePct = (Math.abs(weeklyWeightDelta) / currentWeight) * 100;
+    if (weeklyWeightRatePct >= 0.8) {
+      const severity: RecoveryWarning['severity'] = weeklyWeightRatePct > 1.2 ? 'critical' : 'moderate';
+      const kgStr = `${weeklyWeightDelta > 0 ? '+' : ''}${weeklyWeightDelta.toFixed(1)} kg/week`;
+      const pctStr = `${weeklyWeightRatePct.toFixed(1)}% bodyweight/week`;
+      const message = severity === 'critical'
+        ? `Weight is changing at an excessive rate (${kgStr}, ${pctStr}).`
+        : `Weight is changing at an elevated rate (${kgStr}, ${pctStr}).`;
+      warnings.push({ message, severity });
     }
   }
 

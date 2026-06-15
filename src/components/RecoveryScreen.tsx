@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Moon, Activity, ShieldCheck, ChevronDown, FileText, ChevronRight, X, Brain, Target } from "lucide-react";
+import { Moon, Activity, ShieldCheck, FileText, ChevronRight, X, Brain, Target } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDateStr } from "../utils/timeTracker";
@@ -30,7 +30,6 @@ interface RecoveryScreenProps {
 
 export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScroll, biomechanics, onOpenWeeklyReport }: RecoveryScreenProps) {
   const [currentTime, setCurrentTime] = useState(Date.now());
-  const [isCnsExpanded, setIsCnsExpanded] = useState(false);
   const [showTargetReviewModal, setShowTargetReviewModal] = useState(false);
   const [showIntelligenceModal, setShowIntelligenceModal] = useState(false);
 
@@ -78,102 +77,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       oneWeekAgoTs, calsByDay, proByDay, sleepVariance, sleepIssueType,
     } = r;
 
-    // ===== DYNAMIC STATUS CARD DESCRIPTION =====
-    let cnsStatus = "Calculating...";
-    let cnsSub = "Need more tracking data.";
-    let cnsExpanded = "Please track your sleep and nutrition to receive detailed readiness insights.";
-    let cnsColor = "text-zinc-400";
-    let iconColor = "text-zinc-600";
-
     const loggedDays = r.loggedDays;
-
-    if (loggedDays.size > 0) {
-      if (finalScore >= 80) {
-        cnsStatus = "High Readiness";
-        cnsSub = "Recovery optimal. Body and nervous system primed for training.";
-        cnsExpanded = "All recovery factors are performing well. Sleep duration, nutrition adherence, and tracking consistency are supporting peak performance.";
-        cnsColor = "text-emerald-400 font-bold";
-        iconColor = "text-emerald-500";
-      } else {
-        const causes: string[] = [];
-        if (sleepScore < 75) {
-          causes.push(`sleep averaging ${avgSleepHours.toFixed(1)} hrs nightly (target: 7+ hrs)`);
-        }
-        if (nutritionScore < 75) {
-          const nutCauses: string[] = [];
-          if (avgDailyCals > 0 && Math.abs(avgDailyCals - targetCals) > 150) {
-            nutCauses.push(`calories off target by ${Math.round(Math.abs(avgDailyCals - targetCals))} kcal`);
-          }
-          if (nutCauses.length > 0) {
-            causes.push(nutCauses.join(" and "));
-          } else {
-            causes.push("macro target deviations");
-          }
-        }
-        if (consistencyScore < 75) {
-          causes.push(`tracking consistency at ${Math.round(consistencyScore)}%`);
-        }
-        if (weightTrendScore < 75 && weeklyWeightDelta !== 0) {
-          if (strategy === 'Cut' && weeklyWeightDelta > 0) {
-            causes.push(`weight trending up (+${weeklyWeightDelta.toFixed(1)} kg/wk) on a Cut`);
-          } else if (strategy === 'Lean Bulk' && weeklyWeightDelta < 0) {
-            causes.push(`weight trending down (${weeklyWeightDelta.toFixed(1)} kg/wk) on a Bulk`);
-          } else if (Math.abs(weeklyWeightDelta) > 0.8) {
-            causes.push(`excessive weight change rate (${weeklyWeightDelta.toFixed(1)} kg/wk)`);
-          }
-        }
-
-        const causeText = causes.length > 0 ? causes.join(", ") : "minor recovery deviations";
-        const sleepAdvice = sleepScore < 75
-          ? sleepIssueType === 'consistency'
-            ? ` Fix: commit to a consistent wake time daily and let bedtime shift back naturally over the week.`
-            : ` Fix: move bedtime ${Math.round((7 - avgSleepHours) * 60)} minutes earlier and hold it for 3 consecutive nights.`
-          : '';
-
-        if (finalScore >= 60) {
-          cnsStatus = "Moderate Readiness";
-          cnsSub = sleepScore < 75
-            ? sleepIssueType === 'consistency'
-              ? `Sleep schedule is inconsistent — nightly duration variation is reducing recovery quality more than raw duration.`
-              : `Sleep is the primary recovery limiter — averaging ${avgSleepHours.toFixed(1)} hrs nightly (target: 7+ hrs).`
-            : `Recovery limited by ${causeText}.`;
-          cnsExpanded = sleepScore < 75
-            ? sleepIssueType === 'consistency'
-              ? `Sleep varied by ~${(Math.round(sleepVariance * 10) / 10).toFixed(1)} hrs between nights this week. Variable bedtimes prevent the slow-wave and REM phases that drive muscle repair and CNS recovery.${sleepAdvice}`
-              : `Averaging ${avgSleepHours.toFixed(1)} hrs — ${(7 - avgSleepHours).toFixed(1)} hrs below the recovery threshold. Each hour under 7 hrs compounds fatigue and blunts training adaptation over time.${sleepAdvice}`
-            : `Readiness is moderate.${sleepAdvice} Focus on consistency over the next 7 days to lift your score.`;
-          cnsColor = "text-white font-bold";
-          iconColor = "text-indigo-500";
-        } else if (finalScore >= 40) {
-          cnsStatus = "Low Readiness";
-          cnsSub = sleepScore < 75
-            ? sleepIssueType === 'consistency'
-              ? `Inconsistent sleep is significantly limiting recovery — variability is harder to recover from than a consistent short night.`
-              : `Sleep deficit is reducing recovery capacity — averaging ${avgSleepHours.toFixed(1)} hrs when 7+ are required.`
-            : `Recovery compromised due to ${causeText}.`;
-          cnsExpanded = sleepScore < 75
-            ? sleepIssueType === 'consistency'
-              ? `High sleep variability (~${(Math.round(sleepVariance * 10) / 10).toFixed(1)} hrs swing this week) is disrupting hormonal recovery cycles. The body adapts better to consistently short sleep than to a chaotic schedule.${sleepAdvice}`
-              : `At ${avgSleepHours.toFixed(1)} hrs avg, recovery is running at reduced capacity. Aim for 7 hrs minimum for 3 consecutive nights — even partial recovery compounds.${sleepAdvice}`
-            : `Readiness is low.${sleepAdvice} Reduce training intensity and prioritise sleep and nutrition repair.`;
-          cnsColor = "text-amber-400 font-bold";
-          iconColor = "text-amber-500";
-        } else {
-          cnsStatus = "Critical fatigue";
-          cnsSub = sleepScore < 75
-            ? `Severe sleep deficit — ${avgSleepHours.toFixed(1)} hrs avg. Training at this readiness level risks injury and long-term adaptation loss.`
-            : `System recovery severely impaired by ${causeText}.`;
-          cnsExpanded = sleepScore < 75
-            ? `At ${avgSleepHours.toFixed(1)} hrs, recovery systems are critically under-resourced. CNS repair, muscle protein synthesis, and hormonal balance all require sustained 7+ hr sleep windows.${sleepAdvice}`
-            : `Readiness is critical.${sleepAdvice} Suspend high-intensity training and focus entirely on sleep and recovery until score improves.`;
-          cnsColor = "text-red-400 font-bold";
-          iconColor = "text-red-500";
-        }
-      }
-    }
-
-    let nightsAbove7 = 0;
-    recentSleep.forEach(s => { if (s.totalMinutes >= 420) nightsAbove7++; });
 
     const factors = [
       { name: 'sleep', score: sleepScore, label: 'sleep duration' },
@@ -208,8 +112,6 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       consistencyScore: Math.round(consistencyScore),
       weightTrendScore: Math.round(weightTrendScore),
       finalScore,
-      cnsStatus, cnsSub, cnsExpanded, cnsColor, iconColor,
-      nightsAbove7,
       hasData: loggedDays.size > 0,
       isLocked,
       recentSleep, recentFood, recentWeight, loggedDays,
@@ -430,53 +332,6 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 7 days of combined sleep and nutrition logs are required to generate your first Recovery Readiness score. Keep tracking — insights improve with every entry.
               </p>
             </div>
-          </motion.div>
-        )}
-
-        {/* SECTION 3: CNS READINESS CARD */}
-        {!recoveryData.isLocked && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-            className={`flex flex-col border ${BORDER.hairline} ${BACKGROUND.surface} ${CARD_RADIUS} relative overflow-hidden`}
-          >
-            <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/[0.03] to-indigo-500/[0.02] pointer-events-none" />
-            <button
-              onClick={() => setIsCnsExpanded(!isCnsExpanded)}
-              className="p-5 flex flex-col w-full text-left relative z-10 transition-colors hover:bg-white/[0.02]"
-            >
-              <div className="flex items-center gap-3 mb-3 w-full">
-                <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
-                  <Activity className={`w-5 h-5 ${COLOR.intelligence.text}`} />
-                </div>
-                <div className="flex flex-col min-w-0 flex-1">
-                  <span className={TYPE.label}>Recovery Readiness</span>
-                  <span className={`${FONT.body} text-base ${recoveryData.cnsColor} leading-snug mt-0.5`}>{recoveryData.cnsStatus}</span>
-                </div>
-                <ChevronDown className={`w-4 h-4 ${TEXT.disabled} transition-transform duration-200 ml-1 shrink-0 ${isCnsExpanded ? 'rotate-180' : ''}`} />
-              </div>
-              <p className={`${FONT.body} text-sm ${TEXT.secondary} leading-relaxed mt-1`}>
-                {recoveryData.cnsSub}
-              </p>
-            </button>
-            <AnimatePresence>
-              {isCnsExpanded && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="overflow-hidden relative z-10"
-                >
-                  <div className={`px-5 pb-5 pt-3 border-t ${COLOR.intelligence.border}`}>
-                    <p className={`${TYPE.body.secondary} leading-relaxed`}>
-                      {recoveryData.cnsExpanded}
-                    </p>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
           </motion.div>
         )}
 
