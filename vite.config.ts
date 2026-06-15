@@ -18,8 +18,8 @@ export default defineConfig(() => {
         // Registration is performed explicitly in src/main.tsx via virtual:pwa-register,
         // so disable the plugin's automatic injection to avoid double registration.
         injectRegister: false,
-        // Precache the existing logo assets so the installed app shell works offline.
-        includeAssets: ['v-logo.png', 'v-logo-1.png'],
+        // Precache the icon assets so the installed app shell works offline.
+        includeAssets: ['v-logo.png', 'v-logo-1.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'],
         manifest: {
           name: 'Vaelor',
           short_name: 'Vaelor',
@@ -31,13 +31,14 @@ export default defineConfig(() => {
           start_url: '/',
           scope: '/',
           icons: [
-            // Sourced from the existing /public logos (no new files invented):
-            //   v-logo-1.png is 500x500, v-logo.png is 1024x1024.
-            // Declared at the standard install sizes; the browser downscales the
-            // larger masters cleanly for home-screen (192) and splash (512) use.
-            {src: '/v-logo-1.png', sizes: '192x192', type: 'image/png', purpose: 'any'},
-            {src: '/v-logo.png', sizes: '512x512', type: 'image/png', purpose: 'any'},
-            {src: '/v-logo.png', sizes: '1024x1024', type: 'image/png', purpose: 'any'},
+            // Generated from the existing V logo (public/v-logo.png), re-cropped
+            // and re-centered onto a pure #000000 1024x1024 canvas so the V sits
+            // dead-center both horizontally and vertically. icon-192/512 are
+            // downscaled "any" icons; icon-maskable adds extra safe-zone padding
+            // for Android adaptive icon masking.
+            {src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any'},
+            {src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any'},
+            {src: '/icon-maskable.png', sizes: '1024x1024', type: 'image/png', purpose: 'maskable'},
           ],
         },
         workbox: {

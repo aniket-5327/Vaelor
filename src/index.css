@@ -9,7 +9,7 @@
 
 /* Base resets & luxury visual additions */
 html, body, #root {
-  height: 100%;
+  height: 100dvh;
   margin: 0;
   padding: 0;
   touch-action: pan-x pan-y;
