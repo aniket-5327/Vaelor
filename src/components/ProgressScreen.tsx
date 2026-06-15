@@ -6,7 +6,7 @@ import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood } from "../type
 import { calcNI } from "../utils/niHelpers";
 import { RecentFoodEntry, loadRecentFoods, saveRecentFood } from "../utils/recentFoods";
 import { NISearchBox } from "./NISearchBox";
-import { loadTemplates, saveTemplate, deleteTemplate, MealTemplate } from "../utils/templates";
+import { loadTemplates, saveTemplate, deleteTemplate, MealTemplate, MEAL_TEMPLATES_MAX } from "../utils/templates";
 import { TemplateBuilderOverlay } from "./TemplateBuilder";
 
 import { getAdherenceDate, getAdherenceDateStr, isSameAdherenceDay } from "../utils/timeTracker";
@@ -274,16 +274,12 @@ export function ProgressScreen({
   const [templates, setTemplates] = useState<MealTemplate[]>(() => loadTemplates());
   const [activeTemplate, setActiveTemplate] = useState<MealTemplate | null>(null);
   const [templatePreviewVisible, setTemplatePreviewVisible] = useState(false);
+  const [showTemplatesManager, setShowTemplatesManager] = useState(false);
   const [showTemplateBuilder, setShowTemplateBuilder] = useState(false);
   const [chipMenuTemplate, setChipMenuTemplate] = useState<MealTemplate | null>(null);
   const [templateToastVisible, setTemplateToastVisible] = useState(false);
   const [loggingTemplate, setLoggingTemplate] = useState(false);
   const templateToastTimerRef = useReactRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Read unused template variables to bypass TS6133
-  if (false as boolean) {
-    console.log(templates, chipMenuTemplate, deleteTemplate);
-  }
 
   // Cleanup toast timer on unmount to prevent setState after unmount
   useEffect(() => {
@@ -310,7 +306,7 @@ export function ProgressScreen({
       setIsScanning(true);
       flowLaunchedRef.current = true;
     } else if (initialFlow === "templates") {
-      setShowTemplateBuilder(true);
+      setShowTemplatesManager(true);
       flowLaunchedRef.current = true;
     }
   // initialFlow is intentionally the only dep â€” we act once on mount delivery
@@ -427,6 +423,7 @@ export function ProgressScreen({
     setTemplatePreviewVisible(false);
     setActiveTemplate(null);
     setChipMenuTemplate(null);
+    setShowTemplatesManager(false);
     if (flowLaunchedRef.current) {
       flowLaunchedRef.current = false;
       onFlowClosed?.();
@@ -442,13 +439,19 @@ export function ProgressScreen({
     }
   };
 
-  /** Close the TemplateBuilder (optionally saving first); navigate back to /nutrition if launched from there. */
+  /** Close the TemplateBuilder (optionally saving first); returns to the Templates Manager underneath. */
   const closeTemplateBuilderOverlay = (templateToSave?: Parameters<typeof saveTemplate>[0]) => {
     if (templateToSave) {
       const updated = saveTemplate(templateToSave);
       setTemplates(updated);
     }
     setShowTemplateBuilder(false);
+  };
+
+  /** Close the Templates Manager; navigate back to /nutrition if launched from there. */
+  const closeTemplatesManager = () => {
+    setShowTemplatesManager(false);
+    setChipMenuTemplate(null);
     if (flowLaunchedRef.current) {
       flowLaunchedRef.current = false;
       onFlowClosed?.();
@@ -1985,97 +1988,6 @@ export function ProgressScreen({
 
               </div>{/* end scrollable body */}
 
-              {/* â”€â”€ TEMPLATE PREVIEW OVERLAY â€” absolute inset-0 z-50, same pattern as niSuccessVisible â”€â”€ */}
-              <AnimatePresence>
-                {templatePreviewVisible && activeTemplate && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 12 }}
-                    transition={{ duration: 0.22, ease: "easeOut" }}
-                    style={{ willChange: "transform, opacity" }}
-                    className="absolute inset-0 z-50 flex flex-col bg-[#0C0C0C] rounded-3xl overflow-hidden"
-                  >
-                    {/* Preview header */}
-                    <div className={`flex justify-between items-center px-6 pt-6 pb-4 border-b ${BORDER.hairline} shrink-0`}>
-                      <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-zinc-900 to-amber-900/20 border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 self-start shadow-[0_0_15px_rgba(245,158,11,0.1)]`}>
-                        <Zap className={`w-3.5 h-3.5 ${COLOR.warning.text}`} />
-                        <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]`}>Meal Template</span>
-                      </div>
-                      <button
-                        onClick={() => { setTemplatePreviewVisible(false); setActiveTemplate(null); }}
-                        className={`${TEXT.disabled} hover:text-white transition-colors p-2 -m-2 shrink-0`}
-                      >
-                        <X className="w-5 h-5" />
-                      </button>
-                    </div>
-
-                    {/* Items list */}
-                    <div className="overflow-y-auto flex-1 px-6 py-4 flex flex-col gap-2">
-                      {activeTemplate.items.map((item, i) => {
-                        const ni = calcNI(item.food, item.qty, item.unit);
-                        return (
-                          <div key={i} className={`flex items-center justify-between px-3.5 py-2.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.default}`}>
-                            <div className="flex flex-col gap-0.5 min-w-0 flex-1">
-                              <span className={`text-xs ${TEXT.primary} font-light truncate`}>{item.food.name}</span>
-                              <span className={`text-[11px] ${TEXT.disabled} ${FONT.body}`}>{item.qty}{item.unit}</span>
-                            </div>
-                            <div className="flex items-center gap-3 ml-3 shrink-0">
-                              <span className={`text-[11px] ${TEXT.tertiary} ${FONT.body}`}>{ni.calories} kcal</span>
-                              <span className={`text-[11px] ${COLOR.success.text} ${FONT.body}`}>{ni.protein}g P</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Macro totals */}
-                    {(() => {
-                      const totals = activeTemplate.items.reduce(
-                        (acc, item) => {
-                          const ni = calcNI(item.food, item.qty, item.unit);
-                          return {
-                            cal: acc.cal + ni.calories,
-                            pro: acc.pro + ni.protein,
-                            carb: acc.carb + ni.carbs,
-                            fat: acc.fat + ni.fat,
-                          };
-                        },
-                        { cal: 0, pro: 0, carb: 0, fat: 0 }
-                      );
-                      return (
-                        <div className={`px-6 py-3 border-t ${BORDER.hairline} shrink-0`}>
-                          <div className="grid grid-cols-4 gap-2">
-                            {[
-                              { label: "Cal", value: Math.round(totals.cal), color: TEXT.primary },
-                              { label: "Protein", value: `${Math.round(totals.pro)}g`, color: COLOR.success.text },
-                              { label: "Carbs", value: `${Math.round(totals.carb)}g`, color: COLOR.intelligence.text },
-                              { label: "Fat", value: `${Math.round(totals.fat)}g`, color: COLOR.warning.text },
-                            ].map((m) => (
-                              <div key={m.label} className={`flex flex-col items-center gap-0.5 bg-black/30 ${RADIUS.md} py-2 px-1`}>
-                                <span className={`text-sm font-light leading-none ${m.color}`}>{m.value}</span>
-                                <span className={`text-[11px] ${TEXT.disabled} ${FONT.body} uppercase`}>{m.label}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                    {/* Log Meal CTA */}
-                    <div className="px-6 pb-6 pt-3 shrink-0">
-                      <button
-                        onClick={() => handleLogTemplate(activeTemplate)}
-                        disabled={loggingTemplate}
-                        className={`w-full py-3.5 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-500/90 hover:from-amber-500/90 hover:to-amber-400/90 text-white text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border ${COLOR.warning.border} shadow-[0_0_20px_rgba(245,158,11,0.15)] disabled:opacity-50 disabled:cursor-not-allowed`}
-                      >
-                        Log Meal Â· {activeTemplate.items.length} {activeTemplate.items.length === 1 ? "item" : "items"}
-                      </button>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
               <AnimatePresence>
                 {niSuccessVisible && (
                   <motion.div
@@ -2630,7 +2542,217 @@ export function ProgressScreen({
         )}
       </AnimatePresence>
 
-      {/* â”€â”€ TEMPLATE BUILDER â€” fixed inset-0 z-[60], above food modal â”€â”€ */}
+      {/* -- MEAL TEMPLATES MANAGER -- fixed inset-0 z-[110], management screen for saved templates -- */}
+      <AnimatePresence>
+        {showTemplatesManager && (
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              style={{ willChange: "opacity, backdrop-filter" }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={closeTemplatesManager}
+            />
+            <motion.div
+              initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 15 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              style={{ willChange: "transform, opacity" }}
+              className={`relative w-full max-w-sm bg-[#0C0C0C] border ${BORDER.default} rounded-3xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh]`}
+            >
+              {/* Header */}
+              <div className={`flex justify-between items-center px-6 pt-6 pb-4 border-b ${BORDER.hairline} shrink-0`}>
+                <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-zinc-900 to-amber-900/20 border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 self-start shadow-[0_0_15px_rgba(245,158,11,0.1)]`}>
+                  <Zap className={`w-3.5 h-3.5 ${COLOR.warning.text}`} />
+                  <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]`}>Meal Templates</span>
+                </div>
+                <button onClick={closeTemplatesManager} className={`${TEXT.disabled} hover:text-white transition-colors p-2 -m-2`}>
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Scrollable body */}
+              <div
+                className="overflow-y-auto flex-1 px-6 py-5 flex flex-col gap-4"
+                style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}
+              >
+                {/* Create New Template CTA */}
+                <button
+                  onClick={() => setShowTemplateBuilder(true)}
+                  className={`flex items-center justify-center gap-2 w-full py-3.5 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-700/90 hover:from-amber-500/90 hover:to-amber-600/90 ${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border ${COLOR.warning.border} shadow-[0_0_20px_rgba(245,158,11,0.15)]`}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Create New Template
+                </button>
+
+                {/* Saved Templates */}
+                <div className="flex flex-col gap-1.5">
+                  <label className={`text-xs uppercase font-sans tracking-[0.15em] ${TEXT.disabled}`}>
+                    Saved Templates · {templates.length}/{MEAL_TEMPLATES_MAX}
+                  </label>
+
+                  {templates.length === 0 ? (
+                    <div className={`flex items-center justify-center py-10 text-center text-sm ${FONT.body} ${TEXT.disabled}`}>
+                      No saved templates yet
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      {templates.map((t) => {
+                        const totalCal = t.items.reduce((sum, item) => sum + calcNI(item.food, item.qty, item.unit).calories, 0);
+                        const isMenuOpen = chipMenuTemplate?.id === t.id;
+                        return (
+                          <div key={t.id} className={`flex flex-col ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.default} overflow-hidden`}>
+                            <div className="flex items-center gap-3 px-3.5 py-3">
+                              <button
+                                onClick={() => { setActiveTemplate(t); setTemplatePreviewVisible(true); }}
+                                className="flex flex-col gap-0.5 flex-1 min-w-0 text-left"
+                              >
+                                <span className={`text-sm font-medium ${TEXT.primary} truncate`}>{t.name}</span>
+                                <span className={`text-[11px] ${TEXT.tertiary} ${FONT.body}`}>
+                                  {t.items.length} {t.items.length === 1 ? "item" : "items"} · {Math.round(totalCal)} kcal · Updated {new Date(t.updatedAt).toLocaleDateString()}
+                                </span>
+                              </button>
+                              <button
+                                onClick={() => setChipMenuTemplate(isMenuOpen ? null : t)}
+                                className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-1.5 -m-1.5 shrink-0`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            {isMenuOpen && (
+                              <div className={`flex items-center justify-between gap-3 px-3.5 py-2.5 border-t ${BORDER.hairline} ${COLOR.danger.tint}`}>
+                                <span className={`text-xs ${FONT.body} ${COLOR.danger.text}`}>Delete "{t.name}"?</span>
+                                <div className="flex items-center gap-3 shrink-0">
+                                  <button
+                                    onClick={() => setChipMenuTemplate(null)}
+                                    className={`text-xs ${FONT.body} uppercase tracking-wide ${TEXT.disabled} hover:${TEXT.primary} transition-colors`}
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      const updated = deleteTemplate(t.id);
+                                      setTemplates(updated);
+                                      setChipMenuTemplate(null);
+                                    }}
+                                    className={`text-xs ${FONT.body} uppercase tracking-wide font-semibold ${COLOR.danger.text} hover:text-red-300 transition-colors`}
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* -- MEAL TEMPLATE PREVIEW -- fixed inset-0 z-[115], opened from the Templates Manager -- */}
+      <AnimatePresence>
+        {templatePreviewVisible && activeTemplate && (
+          <div className="fixed inset-0 z-[115] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              style={{ willChange: "opacity, backdrop-filter" }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => { setTemplatePreviewVisible(false); setActiveTemplate(null); }}
+            />
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              style={{ willChange: "transform, opacity" }}
+              className={`relative w-full max-w-sm bg-[#0C0C0C] border ${BORDER.default} rounded-3xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh]`}
+            >
+              {/* Preview header */}
+              <div className={`flex justify-between items-center px-6 pt-6 pb-4 border-b ${BORDER.hairline} shrink-0`}>
+                <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-zinc-900 to-amber-900/20 border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 self-start shadow-[0_0_15px_rgba(245,158,11,0.1)]`}>
+                  <Zap className={`w-3.5 h-3.5 ${COLOR.warning.text}`} />
+                  <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]`}>Meal Template</span>
+                </div>
+                <button
+                  onClick={() => { setTemplatePreviewVisible(false); setActiveTemplate(null); }}
+                  className={`${TEXT.disabled} hover:text-white transition-colors p-2 -m-2 shrink-0`}
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Items list */}
+              <div className="overflow-y-auto flex-1 px-6 py-4 flex flex-col gap-2">
+                {activeTemplate.items.map((item, i) => {
+                  const ni = calcNI(item.food, item.qty, item.unit);
+                  return (
+                    <div key={i} className={`flex items-center justify-between px-3.5 py-2.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.default}`}>
+                      <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                        <span className={`text-xs ${TEXT.primary} font-light truncate`}>{item.food.name}</span>
+                        <span className={`text-[11px] ${TEXT.disabled} ${FONT.body}`}>{item.qty}{item.unit}</span>
+                      </div>
+                      <div className="flex items-center gap-3 ml-3 shrink-0">
+                        <span className={`text-[11px] ${TEXT.tertiary} ${FONT.body}`}>{ni.calories} kcal</span>
+                        <span className={`text-[11px] ${COLOR.success.text} ${FONT.body}`}>{ni.protein}g P</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Macro totals */}
+              {(() => {
+                const totals = activeTemplate.items.reduce(
+                  (acc, item) => {
+                    const ni = calcNI(item.food, item.qty, item.unit);
+                    return {
+                      cal: acc.cal + ni.calories,
+                      pro: acc.pro + ni.protein,
+                      carb: acc.carb + ni.carbs,
+                      fat: acc.fat + ni.fat,
+                    };
+                  },
+                  { cal: 0, pro: 0, carb: 0, fat: 0 }
+                );
+                return (
+                  <div className={`px-6 py-3 border-t ${BORDER.hairline} shrink-0`}>
+                    <div className="grid grid-cols-4 gap-2">
+                      {[
+                        { label: "Cal", value: Math.round(totals.cal), color: TEXT.primary },
+                        { label: "Protein", value: `${Math.round(totals.pro)}g`, color: COLOR.success.text },
+                        { label: "Carbs", value: `${Math.round(totals.carb)}g`, color: COLOR.intelligence.text },
+                        { label: "Fat", value: `${Math.round(totals.fat)}g`, color: COLOR.warning.text },
+                      ].map((m) => (
+                        <div key={m.label} className={`flex flex-col items-center gap-0.5 bg-black/30 ${RADIUS.md} py-2 px-1`}>
+                          <span className={`text-sm font-light leading-none ${m.color}`}>{m.value}</span>
+                          <span className={`text-[11px] ${TEXT.disabled} ${FONT.body} uppercase`}>{m.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Log Meal CTA */}
+              <div className="px-6 pb-6 pt-3 shrink-0">
+                <button
+                  onClick={() => handleLogTemplate(activeTemplate)}
+                  disabled={loggingTemplate}
+                  className={`w-full py-3.5 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-500/90 hover:from-amber-500/90 hover:to-amber-400/90 text-white text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border ${COLOR.warning.border} shadow-[0_0_20px_rgba(245,158,11,0.15)] disabled:opacity-50 disabled:cursor-not-allowed`}
+                >
+                  Log Meal · {activeTemplate.items.length} {activeTemplate.items.length === 1 ? "item" : "items"}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       <AnimatePresence>
         {showTemplateBuilder && (
           <TemplateBuilderOverlay
