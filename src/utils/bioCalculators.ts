@@ -4,6 +4,7 @@
  */
 
 import { classifyPhysique } from './physiqueClassification';
+import { OnboardingAnswers } from '../types';
 
 export function calculatePhysiqueCore(
   weight: number, // in kg
@@ -409,6 +410,30 @@ export function calculatePhysiqueCore(
       fats: { grams: lipidGrams, calories: lipidCalories, percentage: realLipidPct }
     }
   };
+}
+
+/**
+ * Thin wrapper around calculatePhysiqueCore that maps an OnboardingAnswers
+ * object onto the positional signature. Behavior-identical to calling
+ * calculatePhysiqueCore directly with the same fields in the same order — it
+ * exists only to collapse repeated 11-argument call sites into one place so a
+ * future signature change is a single edit. No calculations, formulas, or
+ * outputs are altered.
+ */
+export function runPhysiqueCore(answers: OnboardingAnswers) {
+  return calculatePhysiqueCore(
+    answers.weight,
+    answers.height,
+    answers.age,
+    answers.gender,
+    answers.activityLevel,
+    answers.bodyFatPercentage,
+    answers.goal,
+    answers.trainingExperience,
+    answers.desiredPhysiqueStyle,
+    answers.targetWeight,
+    answers.targetTimeline
+  );
 }
 
 export function generatePhysiqueReportFallback(answers: any, biomechanics: any) {

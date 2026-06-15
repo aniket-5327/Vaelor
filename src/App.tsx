@@ -18,7 +18,7 @@ import { DebugConsole } from "./components/DebugConsole";
 import { BACKGROUND, TEXT, COLOR } from "./styles/colors";
 import { RADIUS } from "./styles/radii";
 import { FONT } from "./styles/typography";
-import { calculatePhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
+import { calculatePhysiqueCore, runPhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
 import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WeeklySnapshot } from "./types";
 import { mockAnswers } from "./utils/mockData";
 import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, mergeLogs, addToDeletedLogs, loadWeeklySnapshots, saveWeeklySnapshots } from "./utils/storageSync";
@@ -392,19 +392,7 @@ function AppInner() {
   useEffect(() => {
     if (answers && !aiAnalysis && !isAnalyzing) {
       console.log("[Vaelor Watchdog] Stable state with answers but missing AI analysis. Regenerating baseline intelligence model automatically.");
-      const biomechanicsResult = calculatePhysiqueCore(
-        answers.weight,
-        answers.height,
-        answers.age,
-        answers.gender,
-        answers.activityLevel,
-        answers.bodyFatPercentage,
-        answers.goal,
-        answers.trainingExperience,
-        answers.desiredPhysiqueStyle,
-        answers.targetWeight,
-        answers.targetTimeline
-      );
+      const biomechanicsResult = runPhysiqueCore(answers);
       const fallbackAnalysis = generatePhysiqueReportFallback(answers, biomechanicsResult);
       setAiAnalysis(fallbackAnalysis);
       localStorage.setItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS, JSON.stringify(fallbackAnalysis));
@@ -880,19 +868,7 @@ function AppInner() {
     setIsAnalyzing(true);
     navigate("/analyzing");
 
-    const biomechanicsResult = calculatePhysiqueCore(
-      answersData.weight,
-      answersData.height,
-      answersData.age,
-      answersData.gender,
-      answersData.activityLevel,
-      answersData.bodyFatPercentage,
-      answersData.goal,
-      answersData.trainingExperience,
-      answersData.desiredPhysiqueStyle,
-      answersData.targetWeight,
-      answersData.targetTimeline
-    );
+    const biomechanicsResult = runPhysiqueCore(answersData);
 
     const finalAnalysis = generatePhysiqueReportFallback(answersData, biomechanicsResult);
 
@@ -1071,19 +1047,7 @@ function AppInner() {
     if (hasMaterialChange) {
       console.log("[Vaelor] Material profile change detected. Regenerating analysis.");
 
-      const biomechanicsResult = calculatePhysiqueCore(
-        updated.weight,
-        updated.height,
-        updated.age,
-        updated.gender,
-        updated.activityLevel,
-        updated.bodyFatPercentage,
-        updated.goal,
-        updated.trainingExperience,
-        updated.desiredPhysiqueStyle,
-        updated.targetWeight,
-        updated.targetTimeline
-      );
+      const biomechanicsResult = runPhysiqueCore(updated);
 
       finalAnalysis = generatePhysiqueReportFallback(updated, biomechanicsResult);
       setAiAnalysis(finalAnalysis);
@@ -1741,19 +1705,7 @@ function AppInner() {
           renderCount={appRenderCount.current} 
           globalCalorieTarget={
             answers 
-              ? calculatePhysiqueCore(
-                  answers.weight,
-                  answers.height,
-                  answers.age,
-                  answers.gender,
-                  answers.activityLevel,
-                  answers.bodyFatPercentage,
-                  answers.goal,
-                  answers.trainingExperience,
-                  answers.desiredPhysiqueStyle,
-                  answers.targetWeight,
-                  answers.targetTimeline
-                ).targetCalories
+              ? runPhysiqueCore(answers).targetCalories
               : 0
           }
           authState={user ? `AUTHENTICATED (${user.email || user.uid})` : (CLOUD_SYNC_ENABLED ? "NOT_AUTHENTICATED (Cloud Sync Active)" : "AUTHENTICATED (Offline Mode)")}

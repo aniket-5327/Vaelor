@@ -12,7 +12,7 @@ import ScreenErrorBoundary from "./ScreenErrorBoundary";
 import { ProfileDrawer } from "./Profile/ProfileDrawer";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WeeklySnapshot } from "../types";
 import { User as FirebaseUser } from "firebase/auth";
-import { calculatePhysiqueCore } from "../utils/bioCalculators";
+import { runPhysiqueCore } from "../utils/bioCalculators";
 
 export const LOCAL_STORAGE_RESET_KEY = "vaelor_last_reset_date";
 
@@ -159,19 +159,7 @@ export function MainAppScreen({
   };
 
   const biomechanics = React.useMemo(() => {
-    return calculatePhysiqueCore(
-      answers.weight,
-      answers.height,
-      answers.age,
-      answers.gender,
-      answers.activityLevel,
-      answers.bodyFatPercentage,
-      answers.goal,
-      answers.trainingExperience,
-      answers.desiredPhysiqueStyle,
-      answers.targetWeight,
-      answers.targetTimeline
-    );
+    return runPhysiqueCore(answers);
   }, [answers]);
 
   // ── NutritionScreen → ProgressScreen flow bridge ─────────────────────────
