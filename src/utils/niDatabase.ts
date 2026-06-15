@@ -132,7 +132,6 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Sarson da Saag (cooked)",     cal: 90,  pro: 4,    carb: 8,    fat: 4.5, category: "Indian",  gramsPerServing: 200 },
   { name: "Makki di Roti",               cal: 200, pro: 4,    carb: 35,   fat: 6,   category: "Indian",  gramsPerPiece: 60,  gramsPerServing: 60 },
   { name: "Rasam (cooked)",              cal: 30,  pro: 1.5,  carb: 5,    fat: 0.8, category: "Indian",  gramsPerServing: 200 },
-  { name: "Sambhar (classic, cooked)",   cal: 40,  pro: 2.5,  carb: 6,    fat: 1,   category: "Indian",  gramsPerServing: 200 },
   { name: "Kootu (cooked)",              cal: 110, pro: 4,    carb: 12,   fat: 5,   category: "Indian",  gramsPerServing: 150 },
   // ─── Indian Breakfast & Street Food (audited) ───────────────────────────
   // AUDIT NOTE — Idli (40g piece): ~54 kcal actual → 135 kcal/100g
@@ -148,9 +147,8 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Aloo Paratha (with butter, cooked)", cal: 320, pro: 6,    carb: 38,   fat: 15,  category: "Indian",  gramsPerPiece: 120, gramsPerServing: 120 },
   { name: "Pongal (cooked)",             cal: 140, pro: 4,    carb: 24,   fat: 4,   category: "Indian",  gramsPerServing: 200 },
   { name: "Vada (Medu Vada)",            cal: 210, pro: 6,    carb: 22,   fat: 11,  category: "Indian",  gramsPerPiece: 45,  gramsPerServing: 45 },
-  { name: "Sambar (per bowl, cooked)",   cal: 80,  pro: 4.5,  carb: 12,   fat: 2,   category: "Indian",  gramsPerServing: 250 },
   { name: "Coconut Chutney",             cal: 170, pro: 2,    carb: 8,    fat: 15,  category: "Indian",  gramsPerServing: 30 },
-  { name: "Sambhar Vada (cooked)",       cal: 290, pro: 10,   carb: 34,   fat: 13,  category: "Indian",  gramsPerServing: 200 },
+  { name: "Sambar Vada (cooked)",       cal: 290, pro: 10,   carb: 34,   fat: 13,  category: "Indian",  gramsPerServing: 200 },
   { name: "Pav Bhaji (cooked)",          cal: 280, pro: 8,    carb: 45,   fat: 9,   category: "Indian",  gramsPerServing: 300 },
   { name: "Vada Pav",                    cal: 300, pro: 7,    carb: 45,   fat: 11,  category: "Indian",  gramsPerPiece: 110, gramsPerServing: 110 },
   { name: "Samosa",                      cal: 310, pro: 5.0, carb: 32.0, fat: 18.0, category: "Indian",  gramsPerPiece: 60,  gramsPerServing: 60 },
@@ -349,7 +347,6 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Tomato Soup",                 cal: 30,  pro: 0.8,  carb: 6.5,  fat: 0.2, category: "Vegetables", gramsPerServing: 245 },
   // ── Drinks ─────────────────────────────────────────────────────────────────
   { name: "Amul High Protein Milk",          cal: 63,  pro: 7.5,  carb: 4.9,  fat: 1.5,  category: "Drinks",     gramsPerServing: 200 },
-  { name: "Yakult",                          cal: 77,  pro: 1.2,  carb: 18.0, fat: 0.1,  category: "Drinks",     gramsPerPiece: 65,  gramsPerServing: 65 },
   { name: "Sattu Drink",                     cal: 36,  pro: 2.2,  carb: 5.8,  fat: 0.5,  category: "Drinks",     gramsPerServing: 250 },
   { name: "Ragi Malt",                       cal: 86,  pro: 3.0,  carb: 15.0, fat: 1.5,  category: "Drinks",     gramsPerServing: 250 },
   { name: "Oats Smoothie",                   cal: 98,  pro: 3.5,  carb: 17.0, fat: 1.8,  category: "Drinks",     gramsPerServing: 300 },
@@ -429,7 +426,7 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Chicken Pulao (cooked)", cal: 165, pro: 12.0, carb: 22.0, fat: 3.2, category: "Indian", gramsPerServing: 250 },
   { name: "Egg Pulao (cooked)", cal: 154, pro: 7.8, carb: 21.0, fat: 4.3, category: "Indian", gramsPerServing: 250 },
   { name: "Soya Pulao (cooked)", cal: 148, pro: 9.5, carb: 22.0, fat: 2.4, category: "Indian", gramsPerServing: 250 },
-  { name: "Sambhar (cooked)", cal: 55, pro: 2.2, carb: 9.0, fat: 1.1, category: "Indian", gramsPerServing: 200 },
+  { name: "Sambar (cooked)", cal: 55, pro: 2.2, carb: 9.0, fat: 1.1, category: "Indian", gramsPerServing: 200 },
   { name: "Kadhi Pakora (cooked)", cal: 118, pro: 4.0, carb: 12.5, fat: 5.8, category: "Indian", gramsPerServing: 200 },
   { name: "Palak Corn (cooked)", cal: 88, pro: 3.0, carb: 10.0, fat: 4.0, category: "Indian", gramsPerServing: 200 },
   { name: "Curd Rice (cooked)", cal: 121, pro: 3.8, carb: 21.0, fat: 2.4, category: "Indian", gramsPerServing: 200 },
@@ -566,7 +563,6 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Soya Chaap Tikka (grilled)", cal: 147, pro: 17.5, carb: 9.2, fat: 4.5, category: "Protein", gramsPerServing: 150 },
   { name: "Soy Milk (chocolate flavored)", cal: 60, pro: 3, carb: 8, fat: 1.8, category: "Dairy", gramsPerServing: 240 },
   { name: "Tahini (sesame paste)", cal: 629, pro: 17, carb: 21, fat: 53, category: "Fats", gramsPerServing: 15 },
-  { name: "Kombucha (plain)", cal: 12, pro: 0, carb: 3, fat: 0, category: "Drinks", gramsPerServing: 250 },
   { name: "Skyr (plain/Icelandic yogurt)", cal: 60, pro: 11, carb: 3.5, fat: 0.2, category: "Dairy", gramsPerServing: 150 },
   { name: "Makhana (roasted with ghee)", cal: 429, pro: 8.5, carb: 65, fat: 15, category: "Snacks", gramsPerServing: 25 },
   { name: "Coconut Milk (fresh/pure)", cal: 197, pro: 2, carb: 2.8, fat: 19.8, category: "Dairy", gramsPerServing: 240 },
@@ -575,7 +571,6 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Whey Protein Concentrate (generic)", cal: 390, pro: 80.0, carb: 6.0, fat: 5.0, category: "Protein", gramsPerServing: 30 },
   { name: "Egg White Omelette (low oil)", cal: 85, pro: 11.0, carb: 1.0, fat: 4.0, category: "Protein", gramsPerServing: 120 },
   { name: "Masala Oats (prepared)", cal: 85, pro: 2.5, carb: 14.0, fat: 2.0, category: "Carbs", gramsPerServing: 200 },
-  { name: "Buttermilk (chaas, plain)", cal: 20, pro: 1.8, carb: 2.5, fat: 0.5, category: "Drinks", gramsPerServing: 240 },
   { name: "Sweet Corn Salad", cal: 90, pro: 3.0, carb: 18.0, fat: 1.0, category: "Vegetables", gramsPerServing: 150 },
 
   // ─── Phase 2 Indian Gym Expansion (50 new foods) ───────────────────────────
@@ -679,5 +674,22 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Chicken 65 Biryani (cooked)", cal: 216, pro: 14.5, carb: 26.0, fat: 6.0, category: "Indian", gramsPerServing: 350 },
   { name: "Cucumber Raita", cal: 54, pro: 2.5, carb: 5.5, fat: 2.5, category: "Indian", gramsPerServing: 150 },
   { name: "Boondi Raita", cal: 68, pro: 3.0, carb: 8.5, fat: 2.5, category: "Indian", gramsPerServing: 150 },
+
+  // Phase 4 Expansion — High-demand Indian snacks, street food, sweets & drinks
+  { name: "Sabudana Khichdi", cal: 320, pro: 3.5, carb: 65.0, fat: 5.5, category: "Indian", gramsPerServing: 200 },
+  { name: "Semiya Upma", cal: 160, pro: 3.5, carb: 30.0, fat: 3.0, category: "Indian", gramsPerServing: 150 },
+  { name: "Set Dosa", cal: 190, pro: 4.0, carb: 38.0, fat: 2.5, category: "Indian", gramsPerPiece: 60, gramsPerServing: 120 },
+  { name: "Masala Corn", cal: 120, pro: 3.0, carb: 20.0, fat: 4.5, category: "Snacks", gramsPerServing: 120 },
+  { name: "Chana Chaat", cal: 140, pro: 5.5, carb: 22.0, fat: 3.5, category: "Snacks", gramsPerServing: 150 },
+  { name: "Fruit Chaat", cal: 65, pro: 0.8, carb: 15.0, fat: 0.3, category: "Snacks", gramsPerServing: 150 },
+  { name: "Litti Chokha", cal: 230, pro: 6.5, carb: 40.0, fat: 5.0, category: "Indian", gramsPerPiece: 80, gramsPerServing: 240 },
+  { name: "Khakhra", cal: 410, pro: 9.0, carb: 68.0, fat: 12.0, category: "Snacks", gramsPerPiece: 15, gramsPerServing: 30 },
+  { name: "Rasmalai", cal: 180, pro: 5.5, carb: 22.0, fat: 8.0, category: "Indian", gramsPerPiece: 60, gramsPerServing: 120 },
+  { name: "Kaju Katli", cal: 480, pro: 9.5, carb: 58.0, fat: 24.0, category: "Indian", gramsPerPiece: 15, gramsPerServing: 30 },
+  { name: "Vanilla Ice Cream", cal: 207, pro: 3.5, carb: 24.0, fat: 11.0, category: "Snacks", gramsPerServing: 100 },
+  { name: "Soan Papdi", cal: 510, pro: 6.0, carb: 60.0, fat: 27.0, category: "Indian", gramsPerPiece: 20, gramsPerServing: 40 },
+  { name: "Sol Kadhi", cal: 85, pro: 1.0, carb: 5.0, fat: 7.0, category: "Drinks", gramsPerServing: 150 },
+  { name: "Rooh Afza Sharbat", cal: 50, pro: 0.1, carb: 12.5, fat: 0.0, category: "Drinks", gramsPerServing: 250 },
+  { name: "Grilled Paneer (plain)", cal: 290, pro: 19.5, carb: 3.5, fat: 22.0, category: "Protein", gramsPerServing: 100 },
 
 ];

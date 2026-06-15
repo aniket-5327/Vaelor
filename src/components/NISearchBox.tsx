@@ -35,7 +35,26 @@ const SYNONYM_MAP: Record<string, string[]> = {
   "hakka": ["chowmein"],
   "roll": ["frankie"],
   "frankie": ["roll"],
-  "kathi roll": ["roll"]
+  "kathi roll": ["roll"],
+  "anda": ["egg"],
+  "chhole": ["chole"],
+  "chana": ["chole"],
+  "aloo": ["potato"],
+  "alu": ["potato"],
+  "chawal": ["rice"],
+  "murgh": ["chicken"],
+  "machli": ["fish"],
+  "macher": ["fish"],
+  "sambhar": ["sambar"],
+  "raita": ["yogurt"],
+  "protein shake": ["whey"],
+  "salmon": ["fish"],
+  "cod": ["fish"],
+  "tilapia": ["fish"],
+  "tuna": ["fish"],
+  "shrimp": ["fish"],
+  "prawns": ["fish"],
+  "fish": ["salmon", "cod", "tilapia", "tuna", "shrimp", "prawns"]
 };
 
 // Helper for Levenshtein distance
@@ -208,16 +227,23 @@ export const NISearchBox = React.memo(({
       let score = 0;
 
       let matchesExact = false;
+      let matchesSynonymExact = false;
       let matchesStartsWith = false;
       let matchesWordBoundary = false;
       let matchesWordPrefix = false;
 
       for (const variant of allQueryVariants) {
         const escaped = escapeRegExp(variant);
+        const isDirect = (variant === q || variant === qSingular);
+
         if (cleanName === variant || cleanNameSingular === variant) {
-          matchesExact = true;
+          if (isDirect) {
+            matchesExact = true;
+          } else {
+            matchesSynonymExact = true;
+          }
         }
-        if (cleanName.startsWith(variant)) {
+        if (cleanName.startsWith(variant) || cleanName.endsWith(variant) || cleanNameSingular.endsWith(variant)) {
           matchesStartsWith = true;
         }
         if (safeTestRegex(`\\b${escaped}\\b`, nameLower)) {
@@ -230,6 +256,8 @@ export const NISearchBox = React.memo(({
 
       if (matchesExact) {
         score += 100;
+      } else if (matchesSynonymExact) {
+        score += 60;
       } else if (matchesStartsWith) {
         score += 60;
       } else if (matchesWordBoundary) {
@@ -260,40 +288,36 @@ export const NISearchBox = React.memo(({
         score -= 40;
       }
 
-      // Intent-aware boosting
-      let hasProteinIntent = false;
-      let hasCarbIntent = false;
-      let hasNoBoostIntent = false;
+      score -= cleanName.length * 0.01;
 
-      for (const token of queryTokens) {
-        const syns = [token];
-        if (SYNONYM_MAP[token]) {
-          syns.push(...SYNONYM_MAP[token]);
-        }
-        for (const s of syns) {
-          const sSing = s.endsWith("s") && s.length > 3 ? s.slice(0, -1) : s;
-          if (["egg", "chicken", "paneer", "whey", "soya", "fish", "mutton", "protein"].includes(s) || ["egg", "chicken", "paneer", "whey", "soya", "fish", "mutton", "protein"].includes(sSing)) {
-            hasProteinIntent = true;
-          }
-          if (["rice", "bread", "roti", "oats", "pasta"].includes(s) || ["rice", "bread", "roti", "oats", "pasta"].includes(sSing)) {
-            hasCarbIntent = true;
-          }
-          if (["roll", "frankie", "sandwich", "biryani", "momo", "chowmein", "noodles"].includes(s) || ["roll", "frankie", "sandwich", "biryani", "momo", "chowmein", "noodles"].includes(sSing)) {
-            hasNoBoostIntent = true;
-          }
-        }
+      // 1. Gym Meal penalty: demote entries starting with "Gym Meal:" during generic foundational searches
+      const GENERIC_INGREDIENTS = ["rice", "paneer", "chicken", "oats", "milk", "bread", "egg", "eggs", "fish"];
+      const isGenericFoundationalQuery = queryTokens.some(token => GENERIC_INGREDIENTS.includes(token));
+      if (isGenericFoundationalQuery && nameLower.startsWith("gym meal:")) {
+        score -= 15;
       }
 
-      if (!hasNoBoostIntent) {
-        if (hasProteinIntent && (f.category === "Protein" || f.category === "Dairy")) {
-          score += 5;
-        }
-        if (hasCarbIntent && f.category === "Carbs") {
-          score += 5;
-        }
+      // 4. Tiny curated foundational-food list boost (+6 maximum)
+      const FOUNDATIONAL_FOODS = ["egg", "chicken breast", "white rice", "brown rice", "whole wheat bread", "white bread", "paneer", "milk", "oats", "whey"];
+      const isFoundationalFood = FOUNDATIONAL_FOODS.some(food => {
+        return cleanName === food || cleanNameSingular === food || cleanName.includes(food);
+      });
+      if (isFoundationalFood) {
+        score += 6;
       }
 
-      score -= nameLower.length * 0.01;
+      // Simplicity bonus: small boost for generic simple preparations
+      const COMPOSITE_KEYWORDS = ["maggi", "pulao", "biryani", "rice", "sandwich", "roll", "frankie", "burger", "pizza", "noodles", "chowmein", "pasta", "momo", "fries", "chikka", "chikki", "chocolate", "cookie", "bar"];
+      const isSimple = cleanName.split(/\s+/).length <= 3 && !COMPOSITE_KEYWORDS.some(kw => cleanName.includes(kw));
+      if (isSimple) {
+        score += 4;
+      }
+
+      // Tiny processed exceptions list
+      const PROCESSED_EXCEPTIONS = ["chicken breast ham"];
+      if (PROCESSED_EXCEPTIONS.includes(cleanName)) {
+        score -= 12;
+      }
 
       // Canonical-food boost: for the bare "rice" query, prioritize staple
       // rice preparations over incidental matches like "Rice Cakes".

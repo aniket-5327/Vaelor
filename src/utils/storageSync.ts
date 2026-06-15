@@ -89,19 +89,39 @@ export function loadWeightLogs(): WeightLog[] {
   }
 }
 
+/**
+ * Defensive localStorage writer. Never throws — protects user actions from
+ * QuotaExceededError, fully-unavailable storage (SSR / disabled cookies), and
+ * Safari Private Mode (where setItem throws on every call). A failed persist is
+ * non-fatal: React state remains the source of truth for the session, and the
+ * cloud sync layer still attempts its own write independently.
+ *
+ * @returns true if the write succeeded, false if it was safely swallowed.
+ */
+function safeSetItem(key: string, value: string): boolean {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch (e) {
+    const name = e instanceof Error ? e.name : "UnknownError";
+    console.warn(`[Vaelor Storage] Persist failed for "${key}" (${name}). Continuing with in-memory state.`, e);
+    return false;
+  }
+}
+
 export function saveFoodLogs(logs: FoodLog[]) {
   const cleanLogs = cleanFoodLogs(logs);
-  localStorage.setItem(LOCAL_STORAGE_KEYS.FOOD_LOGS, JSON.stringify(cleanLogs));
+  safeSetItem(LOCAL_STORAGE_KEYS.FOOD_LOGS, JSON.stringify(cleanLogs));
 }
 
 export function saveSleepLogs(logs: SleepLog[]) {
   const cleanLogs = cleanSleepLogs(logs);
-  localStorage.setItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS, JSON.stringify(cleanLogs));
+  safeSetItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS, JSON.stringify(cleanLogs));
 }
 
 export function saveWeightLogs(logs: WeightLog[]) {
   const cleanLogs = cleanWeightLogs(logs);
-  localStorage.setItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS, JSON.stringify(cleanLogs));
+  safeSetItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS, JSON.stringify(cleanLogs));
 }
 
 /**
@@ -204,6 +224,6 @@ export function loadWeeklySnapshots(): WeeklySnapshot[] {
 
 export function saveWeeklySnapshots(snapshots: WeeklySnapshot[]) {
   const cleanSnaps = cleanWeeklySnapshots(snapshots);
-  localStorage.setItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS, JSON.stringify(cleanSnaps));
+  safeSetItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS, JSON.stringify(cleanSnaps));
 }
 

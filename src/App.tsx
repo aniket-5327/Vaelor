@@ -12,6 +12,7 @@ import IntroSequenceScreen from "./components/IntroSequenceScreen";
 import OnboardingFlow from "./components/OnboardingFlow";
 import AnalysisScreen from "./components/AnalysisScreen";
 import { MainAppScreen } from "./components/MainAppScreen";
+import ScreenErrorBoundary from "./components/ScreenErrorBoundary";
 import { DevToggle } from "./components/DevToggle";
 import { DebugConsole } from "./components/DebugConsole";
 import { BACKGROUND, TEXT, COLOR } from "./styles/colors";
@@ -1611,7 +1612,8 @@ function AppInner() {
             {/* Core Onboarding Sequence Routes */}
             <Route path="/" element={
               <motion.div key="welcome" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
-                <WelcomeScreen 
+               <ScreenErrorBoundary screenName="welcome">
+                <WelcomeScreen
                   onStart={() => {
                     // Start fresh: wipe temporary credentials and reset React memory state to onboarding cleanly
                     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
@@ -1637,53 +1639,62 @@ function AppInner() {
                   onClearError={() => setAuthError(null)}
                   onLogout={handleLogout}
                 />
+               </ScreenErrorBoundary>
               </motion.div>
             } />
             <Route path="/intro" element={
               <motion.div key="intro" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
-                <IntroSequenceScreen 
+               <ScreenErrorBoundary screenName="intro">
+                <IntroSequenceScreen
                   onComplete={() => {
                     localStorage.setItem("hasSeenIntro", "true");
                     navigate('/onboarding');
-                  }} 
+                  }}
                   onSkip={() => {
                     localStorage.setItem("hasSeenIntro", "true");
                     navigate('/onboarding');
-                  }} 
+                  }}
                 />
+               </ScreenErrorBoundary>
               </motion.div>
             } />
             <Route path="/onboarding" element={
               <motion.div key="onboarding" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
+               <ScreenErrorBoundary screenName="onboarding">
                 <OnboardingFlow onComplete={handleOnboardingComplete} onBackToWelcome={() => navigate('/')} />
+               </ScreenErrorBoundary>
               </motion.div>
             } />
-            
+
             <Route path="/analyzing" element={
               <motion.div key="analyzing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
-                <AnalysisScreen 
+               <ScreenErrorBoundary screenName="analyzing">
+                <AnalysisScreen
                   onComplete={() => {
                     localStorage.setItem("hasSeenIntro", "true");
                     localStorage.setItem("hasCompletedOnboarding", "true");
                     localStorage.setItem("hasCreatedProfile", "true");
                     navigate('/dashboard');
-                  }} 
-                  isReady={!isAnalyzing && aiAnalysis !== null} 
+                  }}
+                  isReady={!isAnalyzing && aiAnalysis !== null}
                 />
+               </ScreenErrorBoundary>
               </motion.div>
             } />
 
             <Route path="/profile-setup" element={
               <motion.div key="profile-setup" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
-                <AnalysisScreen 
+               <ScreenErrorBoundary screenName="profile-setup">
+                <AnalysisScreen
                   onComplete={() => {
                     localStorage.setItem("hasSeenIntro", "true");
                     localStorage.setItem("hasCompletedOnboarding", "true");
                     localStorage.setItem("hasCreatedProfile", "true");
                     navigate('/dashboard');
-                  }} 
-                  isReady={!isAnalyzing && aiAnalysis !== null} 
+                  }}
+                  isReady={!isAnalyzing && aiAnalysis !== null}
                 />
+               </ScreenErrorBoundary>
               </motion.div>
             } />
 

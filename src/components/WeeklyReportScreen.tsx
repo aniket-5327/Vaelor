@@ -49,6 +49,7 @@ export function WeeklyReportScreen({
 
   // Share Report state
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   function generateReportText(): string {
     if (!latestSnapshot) return "";
@@ -89,11 +90,57 @@ export function WeeklyReportScreen({
     return lines.join("\n");
   }
 
+  function markCopied() {
+    setCopyFailed(false);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  function markCopyFailed() {
+    setCopied(false);
+    setCopyFailed(true);
+    setTimeout(() => setCopyFailed(false), 3000);
+  }
+
+  // Legacy fallback for browsers without the async Clipboard API (older Safari,
+  // insecure/non-HTTPS contexts). Uses a throwaway off-screen textarea +
+  // execCommand. Returns true on success.
+  function legacyCopy(text: string): boolean {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
   function handleCopy() {
-    navigator.clipboard.writeText(generateReportText()).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
+    const text = generateReportText();
+
+    // Modern path — guard for clipboard existence (undefined in insecure contexts).
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text)
+        .then(markCopied)
+        .catch(() => {
+          // Permission denied or transient failure — try the legacy path before giving up.
+          if (legacyCopy(text)) markCopied();
+          else markCopyFailed();
+        });
+      return;
+    }
+
+    // No async Clipboard API available at all — go straight to the fallback.
+    if (legacyCopy(text)) markCopied();
+    else markCopyFailed();
   }
 
   if (!latestSnapshot) {
@@ -436,8 +483,8 @@ export function WeeklyReportScreen({
               }
             </div>
             <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-              <span className={`${FONT.body} text-sm leading-snug transition-colors duration-200 ${copied ? COLOR.success.text : TEXT.primary}`}>
-                {copied ? "Copied to clipboard" : "Copy Report"}
+              <span className={`${FONT.body} text-sm leading-snug transition-colors duration-200 ${copied ? COLOR.success.text : copyFailed ? COLOR.warning.text : TEXT.primary}`}>
+                {copied ? "Copied to clipboard" : copyFailed ? "Couldn't copy — select & copy manually" : "Copy Report"}
               </span>
               <span className={TYPE.body.secondary}>
                 Plain text — paste into a message to your coach

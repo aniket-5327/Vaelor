@@ -205,7 +205,9 @@ export function MainAppScreen({
 
   return (
     <MainAppLayout showDock={showDock}>
-      <TopNavigation onOpenProfile={handleOpenProfile} />
+      <ScreenErrorBoundary screenName="top-navigation">
+        <TopNavigation onOpenProfile={handleOpenProfile} />
+      </ScreenErrorBoundary>
       
       <div className="absolute top-[68px] bottom-0 left-0 right-0">
         <AnimatePresence mode="sync">
@@ -312,22 +314,24 @@ export function MainAppScreen({
         </AnimatePresence>
       </div>
 
-      <ProfileDrawer 
-        isOpen={isProfileOpen} 
-        onClose={handleCloseProfile} 
-        user={user}
-        answers={answers} 
-        foodLogs={foodLogs}
-        sleepLogs={sleepLogs}
-        weightLogs={weightLogs}
-        onUpdateAnswers={onUpdateAnswers} 
-        onLogout={onReset} 
-        onEraseAllData={onEraseAllData}
-        activeSection={activeSection}
-        onSectionChange={handleSectionChange}
-        onGoogleSignIn={onGoogleSignIn}
-        biomechanics={biomechanics}
-      />
+      <ScreenErrorBoundary screenName="profile-drawer">
+        <ProfileDrawer
+          isOpen={isProfileOpen}
+          onClose={handleCloseProfile}
+          user={user}
+          answers={answers}
+          foodLogs={foodLogs}
+          sleepLogs={sleepLogs}
+          weightLogs={weightLogs}
+          onUpdateAnswers={onUpdateAnswers}
+          onLogout={onReset}
+          onEraseAllData={onEraseAllData}
+          activeSection={activeSection}
+          onSectionChange={handleSectionChange}
+          onGoogleSignIn={onGoogleSignIn}
+          biomechanics={biomechanics}
+        />
+      </ScreenErrorBoundary>
     </MainAppLayout>
   );
 }
