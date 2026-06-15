@@ -196,6 +196,13 @@ export function MainAppScreen({
     navigate(`${basePath}weekly-report`);
   };
 
+  // Weekly Report always returns to Recovery (never the dock's last tab).
+  const handleBackFromWeeklyReport = () => {
+    setLastValidTab('recovery');
+    const basePath = isPreview ? "/preview-" : "/";
+    navigate(`${basePath}recovery`);
+  };
+
   return (
     <MainAppLayout showDock={showDock}>
       <TopNavigation onOpenProfile={handleOpenProfile} />
@@ -282,6 +289,7 @@ export function MainAppScreen({
                 <WeeklyReportScreen
                   snapshots={snapshots}
                   onScroll={handleScroll}
+                  onBack={handleBackFromWeeklyReport}
                 />
               </ScreenErrorBoundary>
             </motion.div>

@@ -7,7 +7,7 @@
 
 import React, { useState } from "react";
 import { motion } from "motion/react";
-import { FileText, Copy, Check } from "lucide-react";
+import { FileText, Copy, Check, ArrowLeft } from "lucide-react";
 import { WeeklySnapshot } from "../types";
 import { FONT } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
@@ -19,13 +19,30 @@ import { TYPE } from "../styles/typography";
 interface WeeklyReportScreenProps {
   snapshots: WeeklySnapshot[];
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
+  /** Always returns the user to the Recovery screen. */
+  onBack?: () => void;
 }
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
+/** Small circular back affordance — always navigates back to Recovery. */
+function BackButton({ onBack }: { onBack?: () => void }) {
+  if (!onBack) return null;
+  return (
+    <button
+      onClick={onBack}
+      aria-label="Back to Recovery"
+      className={`w-9 h-9 ${RADIUS.full} ${SURFACE.default} border ${BORDER.hairline} flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:text-white hover:border-white/10 active:scale-95 transition-all`}
+    >
+      <ArrowLeft className="w-4 h-4" />
+    </button>
+  );
+}
+
 export function WeeklyReportScreen({
   snapshots,
   onScroll,
+  onBack,
 }: WeeklyReportScreenProps) {
   // Always render the latest completed week snapshot (the last element in our chronological array)
   const latestSnapshot = snapshots.length > 0 ? snapshots[snapshots.length - 1] : null;
@@ -87,8 +104,9 @@ export function WeeklyReportScreen({
         style={{ paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" }}
       >
         <div className="px-5 flex flex-col gap-5 max-w-lg mx-auto w-full text-center">
-          <div style={{ paddingTop: "max(1.5rem, env(safe-area-inset-top))" }} className="mb-4">
-            <h1 className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary} mb-2`}>
+          <div style={{ paddingTop: "max(1.5rem, env(safe-area-inset-top))" }} className="mb-4 flex items-center justify-center gap-3">
+            <BackButton onBack={onBack} />
+            <h1 className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary}`}>
               Weekly Report
             </h1>
           </div>
@@ -151,14 +169,17 @@ export function WeeklyReportScreen({
 
         {/* ── SECTION 1: Week Header ── */}
         <div style={{ paddingTop: "max(1.5rem, env(safe-area-inset-top))" }}>
-          <motion.h1
+          <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: EASE }}
-            className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary} mb-2`}
+            className="flex items-center gap-3 mb-2"
           >
-            Weekly Report
-          </motion.h1>
+            <BackButton onBack={onBack} />
+            <h1 className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary}`}>
+              Weekly Report
+            </h1>
+          </motion.div>
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
