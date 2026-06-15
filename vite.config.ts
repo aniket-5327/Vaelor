@@ -2,10 +2,59 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig} from 'vite';
+import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      VitePWA({
+        // Conservative updates: a new service worker WAITS instead of auto-activating.
+        // The app is notified via onNeedRefresh (src/main.tsx) and the new version only
+        // takes over after all tabs are closed — required for onNeedRefresh to fire and
+        // safer given Vaelor's frequent deploys.
+        registerType: 'prompt',
+        // Registration is performed explicitly in src/main.tsx via virtual:pwa-register,
+        // so disable the plugin's automatic injection to avoid double registration.
+        injectRegister: false,
+        // Precache the existing logo assets so the installed app shell works offline.
+        includeAssets: ['v-logo.png', 'v-logo-1.png'],
+        manifest: {
+          name: 'Vaelor',
+          short_name: 'Vaelor',
+          description: 'AI Physique Intelligence Platform',
+          theme_color: '#000000',
+          background_color: '#000000',
+          display: 'standalone',
+          orientation: 'portrait',
+          start_url: '/',
+          scope: '/',
+          icons: [
+            // Sourced from the existing /public logos (no new files invented):
+            //   v-logo-1.png is 500x500, v-logo.png is 1024x1024.
+            // Declared at the standard install sizes; the browser downscales the
+            // larger masters cleanly for home-screen (192) and splash (512) use.
+            {src: '/v-logo-1.png', sizes: '192x192', type: 'image/png', purpose: 'any'},
+            {src: '/v-logo.png', sizes: '512x512', type: 'image/png', purpose: 'any'},
+            {src: '/v-logo.png', sizes: '1024x1024', type: 'image/png', purpose: 'any'},
+          ],
+        },
+        workbox: {
+          // App-shell fallback so BrowserRouter client-side routes resolve when the
+          // installed PWA is opened offline. Mirrors the Vercel SPA rewrite.
+          navigateFallback: '/index.html',
+          // Never hijack Firebase auth handler routes or any API-style path with the
+          // SPA fallback. Cross-origin Firebase/Google requests are not cached at all
+          // (no runtime caching is configured), so authentication is untouched.
+          navigateFallbackDenylist: [/^\/__\//, /^\/api\//],
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          // Allow the large vendor chunk to be precached for full offline shell.
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        },
+      }),
+    ],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
