@@ -37,6 +37,18 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
     <div className={`w-full h-full relative overflow-hidden ${BACKGROUND.canvas}`}>
       {children}
 
+      {/* Safe-area filler — collapses to zero height on Android 3-button / desktop
+          (env(safe-area-inset-bottom) = 0). On gesture-nav / iPhone home-indicator
+          it fills the inset region with the same frosted surface as the pill above,
+          so no app background strip is visible below the dock. Rendered in sync with
+          showDock so it appears and disappears with the pill. */}
+      {showDock && (
+        <div
+          className={`absolute bottom-0 inset-x-0 z-[49] pointer-events-none ${BACKGROUND.raisedBlur} backdrop-blur-2xl`}
+          style={{ height: 'env(safe-area-inset-bottom)' }}
+        />
+      )}
+
       {/* Floating Navigation Dock — DS v2 reference (raised-blur surface, tokenized
           border/radius/type). 11px label = navigation-chrome tier (same sanctioned
           sub-12px exception as badges), kept to preserve the dock's compact layout. */}
@@ -47,19 +59,12 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute bottom-0 inset-x-0 z-50 pointer-events-auto"
+            className="absolute left-1/2 -translate-x-1/2 z-50 pointer-events-auto"
+            style={{ bottom: 'env(safe-area-inset-bottom)' }}
           >
-            {/* Edge-anchored frosted dock bar. Anchored flush at bottom:0 and pads
-                its own content up by the safe-area inset, so the blurred surface
-                bleeds down through the home-indicator / gesture region — zero app
-                background shows below the dock on any navigation mode. The 0.375rem
-                base preserves the original py-1.5 bottom breathing room. */}
-            <div
-              className={`flex items-center justify-center gap-1 px-1.5 pt-1.5 rounded-t-2xl ${BACKGROUND.raisedBlur} backdrop-blur-2xl border-t ${BORDER.default} shadow-[0_-8px_32px_rgba(0,0,0,0.6),0_0_0_1px_rgba(255,255,255,0.02)_inset] relative group`}
-              style={{ paddingBottom: 'calc(0.375rem + env(safe-area-inset-bottom))' }}
-            >
-              <div className={`absolute inset-0 rounded-t-2xl border-t ${BORDER.hairline} pointer-events-none`} />
-              <div className={`absolute inset-0 rounded-t-2xl bg-gradient-to-b from-white/10 to-transparent opacity-0 group-hover:opacity-[0.03] transition-opacity duration-500 pointer-events-none`} />
+            <div className={`flex items-center gap-1 px-1.5 py-1.5 ${RADIUS.full} ${BACKGROUND.raisedBlur} backdrop-blur-2xl border ${BORDER.default} shadow-[0_8px_32px_rgba(0,0,0,0.6),0_0_0_1px_rgba(255,255,255,0.02)_inset] relative group`}>
+              <div className={`absolute inset-0 ${RADIUS.full} border ${BORDER.hairline} pointer-events-none`} />
+              <div className={`absolute inset-0 ${RADIUS.full} bg-gradient-to-b from-white/10 to-transparent opacity-0 group-hover:opacity-[0.03] transition-opacity duration-500 pointer-events-none`} />
 
               {tabs.map(tab => {
                 const isActive = activeTab === tab.id;
