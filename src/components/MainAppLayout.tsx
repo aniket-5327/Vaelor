@@ -37,18 +37,6 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
     <div className={`w-full h-full relative overflow-hidden ${BACKGROUND.canvas}`}>
       {children}
 
-      {/* Safe-area filler — collapses to zero height on Android 3-button / desktop
-          (env(safe-area-inset-bottom) = 0). On gesture-nav / iPhone home-indicator
-          it fills the inset region with the same frosted surface as the pill above,
-          so no app background strip is visible below the dock. Rendered in sync with
-          showDock so it appears and disappears with the pill. */}
-      {showDock && (
-        <div
-          className={`absolute bottom-0 inset-x-0 z-[49] pointer-events-none ${BACKGROUND.raisedBlur} backdrop-blur-2xl`}
-          style={{ height: 'env(safe-area-inset-bottom)' }}
-        />
-      )}
-
       {/* Floating Navigation Dock — DS v2 reference (raised-blur surface, tokenized
           border/radius/type). 11px label = navigation-chrome tier (same sanctioned
           sub-12px exception as badges), kept to preserve the dock's compact layout. */}
@@ -59,8 +47,8 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute left-1/2 -translate-x-1/2 z-50 pointer-events-auto"
-            style={{ bottom: 'env(safe-area-inset-bottom)' }}
+            className="absolute bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-auto"
+            style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
           >
             <div className={`flex items-center gap-1 px-1.5 py-1.5 ${RADIUS.full} ${BACKGROUND.raisedBlur} backdrop-blur-2xl border ${BORDER.default} shadow-[0_8px_32px_rgba(0,0,0,0.6),0_0_0_1px_rgba(255,255,255,0.02)_inset] relative group`}>
               <div className={`absolute inset-0 ${RADIUS.full} border ${BORDER.hairline} pointer-events-none`} />

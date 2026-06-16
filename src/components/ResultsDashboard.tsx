@@ -128,14 +128,6 @@ export default function ResultsDashboard({
 
   const colors = getStrategyColors(metrics.recommendedStrategy);
 
-  // Ambient gradient applied to all four bento metric tiles — mirrors the hero
-  // "Current Protocol" card's bg-gradient-to-br from-zinc-900 via-zinc-950 to-black
-  // treatment but replaces zinc-900 with indigo-950/30, giving a faint cool
-  // blue-purple anchor at the top-left while keeping the tile predominantly black.
-  // Held at /30 (authorized ceiling /35) so tiles gain depth without competing
-  // with the hero card, whose opaque zinc-900 start stays the dominant anchor.
-  const TILE_AMBIENT_GRADIENT = 'bg-gradient-to-br from-indigo-950/30 via-zinc-950 to-black';
-
   // Target BF Range — derived directly from existing calculatePhysiqueCore()
   // output (idealBodyFatRange) and onboarding answers. No new calculations.
   const idealBodyFatRange = metrics.idealBodyFatRange;
@@ -327,7 +319,6 @@ export default function ResultsDashboard({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col justify-between aspect-square hover:bg-white/[0.04] hover:border-white/10 transition-all duration-500 relative group`}>
-            <div className={`absolute inset-0 ${CARD_RADIUS} ${TILE_AMBIENT_GRADIENT} pointer-events-none`} />
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10`}>
               <Flame className="w-4 h-4 text-white" />
@@ -346,7 +337,6 @@ export default function ResultsDashboard({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
             className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col justify-between aspect-square hover:bg-white/[0.04] hover:border-white/10 transition-all duration-500 relative group`}>
-            <div className={`absolute inset-0 ${CARD_RADIUS} ${TILE_AMBIENT_GRADIENT} pointer-events-none`} />
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-indigo-500/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10`}>
               <Dumbbell className="w-4 h-4 text-white" />
@@ -370,7 +360,6 @@ export default function ResultsDashboard({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
             className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col justify-between aspect-square hover:bg-white/[0.04] hover:border-white/10 transition-all duration-500 relative group`}>
-            <div className={`absolute inset-0 ${CARD_RADIUS} ${TILE_AMBIENT_GRADIENT} pointer-events-none`} />
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-bl from-indigo-500/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10`}>
               <Scale className="w-4 h-4 text-white" />
@@ -393,7 +382,6 @@ export default function ResultsDashboard({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col justify-between aspect-square hover:bg-white/[0.04] hover:border-white/10 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
-            <div className={`absolute inset-0 ${CARD_RADIUS} ${TILE_AMBIENT_GRADIENT} pointer-events-none`} />
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tl from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10`}>
               <Target className="w-4 h-4 text-white" />
