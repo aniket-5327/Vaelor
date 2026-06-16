@@ -47,8 +47,8 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-auto"
-            style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+            className="absolute left-1/2 -translate-x-1/2 z-50 pointer-events-auto"
+            style={{ bottom: 'env(safe-area-inset-bottom)' }}
           >
             <div className={`flex items-center gap-1 px-1.5 py-1.5 ${RADIUS.full} ${BACKGROUND.raisedBlur} backdrop-blur-2xl border ${BORDER.default} shadow-[0_8px_32px_rgba(0,0,0,0.6),0_0_0_1px_rgba(255,255,255,0.02)_inset] relative group`}>
               <div className={`absolute inset-0 ${RADIUS.full} border ${BORDER.hairline} pointer-events-none`} />
