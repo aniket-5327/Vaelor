@@ -130,9 +130,11 @@ export default function ResultsDashboard({
 
   // Ambient gradient applied to all four bento metric tiles — mirrors the hero
   // "Current Protocol" card's bg-gradient-to-br from-zinc-900 via-zinc-950 to-black
-  // treatment but replaces zinc-900 with indigo-950/50, giving an imperceptibly
-  // cool blue-purple anchor at the top-left while keeping the tile predominantly black.
-  const TILE_AMBIENT_GRADIENT = 'bg-gradient-to-br from-indigo-950/25 via-zinc-950 to-black';
+  // treatment but replaces zinc-900 with indigo-950/30, giving a faint cool
+  // blue-purple anchor at the top-left while keeping the tile predominantly black.
+  // Held at /30 (authorized ceiling /35) so tiles gain depth without competing
+  // with the hero card, whose opaque zinc-900 start stays the dominant anchor.
+  const TILE_AMBIENT_GRADIENT = 'bg-gradient-to-br from-indigo-950/30 via-zinc-950 to-black';
 
   // Target BF Range — derived directly from existing calculatePhysiqueCore()
   // output (idealBodyFatRange) and onboarding answers. No new calculations.
