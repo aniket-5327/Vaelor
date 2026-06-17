@@ -318,7 +318,7 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col justify-between aspect-square hover:bg-white/[0.04] hover:border-white/10 transition-all duration-500 relative group`}>
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10`}>
               <Flame className="w-4 h-4 text-white" />
@@ -336,7 +336,7 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col justify-between aspect-square hover:bg-white/[0.04] hover:border-white/10 transition-all duration-500 relative group`}>
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-indigo-500/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10`}>
               <Dumbbell className="w-4 h-4 text-white" />
@@ -359,7 +359,7 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col justify-between aspect-square hover:bg-white/[0.04] hover:border-white/10 transition-all duration-500 relative group`}>
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-bl from-indigo-500/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10`}>
               <Scale className="w-4 h-4 text-white" />
@@ -381,7 +381,7 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col justify-between aspect-square hover:bg-white/[0.04] hover:border-white/10 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tl from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10`}>
               <Target className="w-4 h-4 text-white" />
