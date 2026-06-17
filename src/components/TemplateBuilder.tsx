@@ -124,7 +124,9 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
         exit={{ opacity: 0, scale: 0.96, y: 12 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         style={{ willChange: "transform, opacity", maxHeight: "min(90vh, 640px)" }}
-        className={`relative w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden shadow-2xl`}
+        className={`relative w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden shadow-2xl ${
+          addingFood && !builderSelected ? 'min-h-[450px]' : ''
+        }`}
       >
       {/* ── Header ── */}
       <div className={`flex items-center justify-between px-6 pt-5 pb-4 border-b ${BORDER.hairline} shrink-0`}>
@@ -217,6 +219,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                 niSelected={builderSelected}
                 onSearchActiveChange={() => {}}
                 niSearchRef={builderSearchRef}
+                autoFocus
               />
             </div>
 
@@ -303,7 +306,14 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
         ) : builderItems.length < ITEMS_MAX ? (
           <button
             onClick={() => setAddingFood(true)}
-            className={`flex items-center justify-center gap-2 w-full py-3 ${RADIUS.md} border border-dashed ${BORDER.default} ${TEXT.disabled} hover:${TEXT.primary} hover:border-white/20 transition-all text-xs font-sans uppercase tracking-widest`}
+            disabled={builderName.trim().length === 0}
+            className={`flex items-center justify-center gap-2 w-full py-3 ${RADIUS.md} border transition-all text-xs font-sans uppercase tracking-widest ${
+              builderName.trim().length === 0
+                ? `border-dashed ${BORDER.default} ${TEXT.disabled} opacity-50 cursor-not-allowed`        // State A: empty name
+                : builderItems.length > 0
+                ? `border-solid ${COLOR.warning.border} ${COLOR.warning.tint} ${COLOR.warning.text} shadow-[0_0_15px_rgba(245,158,11,0.1)] hover:border-amber-500/40` // State C: ≥1 food → glow
+                : `border-solid ${COLOR.warning.border} ${COLOR.warning.tint} ${COLOR.warning.text} hover:border-amber-500/40`                                          // State B: named, no glow
+            }`}
           >
             <Plus className="w-3.5 h-3.5" />
             Add Food

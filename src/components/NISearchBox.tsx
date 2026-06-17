@@ -87,20 +87,38 @@ export const NISearchBox = React.memo(({
   onSelect,
   niSelected,
   onSearchActiveChange,
-  niSearchRef
+  niSearchRef,
+  autoFocus = false
 }: {
   onSelect: (food: NIFood | null) => void;
   niSelected: NIFood | null;
   onSearchActiveChange: (active: boolean) => void;
   niSearchRef: React.RefObject<HTMLDivElement | null>;
+  /** When true, focus the search input on mount (opens the mobile keyboard
+   *  without a second tap). Used by the Meal Template builder's Add-Food step;
+   *  NI's main modal omits it to keep its existing tap-to-focus behavior. */
+  autoFocus?: boolean;
 }) => {
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
+  // Internal ref to the search <input> so the component can focus itself on
+  // mount when autoFocus is requested.
+  const inputRef = useRef<HTMLInputElement>(null);
+
   // Tracks whether search_abandon has already been logged for the current query,
   // so blur/clear/click-outside don't double-fire it.
   const abandonFiredRef = useRef(false);
+
+  // Auto-focus on mount when requested. The component only mounts when its
+  // parent flow opens, so this fires exactly when the search becomes visible —
+  // within the tap-initiated render, which is what lets mobile open the keyboard.
+  useEffect(() => {
+    if (autoFocus) {
+      inputRef.current?.focus();
+    }
+  }, [autoFocus]);
 
   // Sync query with external selection
   useEffect(() => {
@@ -369,6 +387,7 @@ export const NISearchBox = React.memo(({
       <div className="relative flex items-center">
         <Search className={`absolute left-3 w-3.5 h-3.5 ${TEXT.tertiary} pointer-events-none`} />
         <input
+          ref={inputRef}
           type="text"
           value={query}
           placeholder="Search food (e.g. Chicken Breast)"
