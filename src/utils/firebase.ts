@@ -28,6 +28,9 @@ import {
 } from "firebase/firestore";
 import firebaseConfigImport from "../../firebase-applet-config.json";
 import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog } from "../types";
+import { MealTemplate } from "./templates";
+
+export const TEMPLATE_SYNC_VERSION = 1;
 
 // Detect if there are user-configured Vite environment variables to override the placeholder config
 export const firebaseConfig = {
@@ -439,11 +442,58 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
         await deleteDoc(doc(db, colName, d.id));
       }
     }
+
+    // Purge the mealTemplates subcollection
+    const templatesSnap = await getDocs(collection(db, "users", userId, "mealTemplates"));
+    for (const d of templatesSnap.docs) {
+      await deleteDoc(doc(db, "users", userId, "mealTemplates", d.id));
+    }
+
     if (import.meta.env.DEV) {
       console.log(`[Vaelor Cloud Purge] Successfully erased all Firestore data for user ${userId}`);
     }
   } catch (err) {
     console.error("Failed to erase user cloud data:", err);
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+// MEAL TEMPLATE OPERATIONS
+
+export async function fetchUserTemplates(uid: string): Promise<MealTemplate[]> {
+  if (!CLOUD_SYNC_ENABLED) return [];
+
+  const path = `users/${uid}/mealTemplates`;
+  try {
+    const snap = await getDocs(collection(db, "users", uid, "mealTemplates"));
+    return snap.docs.map((d) => d.data() as MealTemplate);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+    return [];
+  }
+}
+
+export async function saveUserTemplate(uid: string, template: MealTemplate): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+
+  const path = `users/${uid}/mealTemplates/${template.id}`;
+  try {
+    await setDoc(doc(db, "users", uid, "mealTemplates", template.id), {
+      ...template,
+      syncVersion: TEMPLATE_SYNC_VERSION,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteUserTemplate(uid: string, templateId: string): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+
+  const path = `users/${uid}/mealTemplates/${templateId}`;
+  try {
+    await deleteDoc(doc(db, "users", uid, "mealTemplates", templateId));
+  } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
   }
 }

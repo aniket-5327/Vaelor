@@ -11,6 +11,7 @@ import { TopNavigation } from "./TopNavigation";
 import ScreenErrorBoundary from "./ScreenErrorBoundary";
 import { ProfileDrawer } from "./Profile/ProfileDrawer";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WeeklySnapshot } from "../types";
+import { MealTemplate } from "../utils/templates";
 import { User as FirebaseUser } from "firebase/auth";
 import { runPhysiqueCore } from "../utils/bioCalculators";
 
@@ -33,6 +34,9 @@ interface MainAppScreenProps {
   onDeleteFoodLog: (id: string) => void;
   onEraseAllData?: () => Promise<void>;
   onGoogleSignIn?: () => Promise<void>;
+  templates: MealTemplate[];
+  onAddTemplate: (template: MealTemplate) => void;
+  onDeleteTemplate: (id: string) => void;
 }
 
 export function MainAppScreen({
@@ -51,7 +55,10 @@ export function MainAppScreen({
   onDeleteSleepLog,
   onDeleteFoodLog,
   onEraseAllData,
-  onGoogleSignIn
+  onGoogleSignIn,
+  templates,
+  onAddTemplate,
+  onDeleteTemplate
 }: MainAppScreenProps) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -261,6 +268,9 @@ export function MainAppScreen({
                   initialFlow={pendingFlow}
                   onFlowConsumed={() => setPendingFlow(null)}
                   onFlowClosed={handleFlowClosed}
+                  templates={templates}
+                  onAddTemplate={onAddTemplate}
+                  onDeleteTemplate={onDeleteTemplate}
                 />
               </ScreenErrorBoundary>
             </motion.div>

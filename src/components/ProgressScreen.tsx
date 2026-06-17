@@ -6,7 +6,7 @@ import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood } from "../type
 import { calcNI } from "../utils/niHelpers";
 import { RecentFoodEntry, loadRecentFoods, saveRecentFood } from "../utils/recentFoods";
 import { NISearchBox } from "./NISearchBox";
-import { loadTemplates, saveTemplate, deleteTemplate, MealTemplate, MEAL_TEMPLATES_MAX } from "../utils/templates";
+import { MealTemplate, MEAL_TEMPLATES_MAX } from "../utils/templates";
 import { TemplateBuilderOverlay } from "./TemplateBuilder";
 
 import { getAdherenceDate, getAdherenceDateStr, isSameAdherenceDay } from "../utils/timeTracker";
@@ -220,6 +220,10 @@ interface ProgressScreenProps {
   onFlowConsumed?: () => void;
   /** Called when a flow-launched modal closes â€” parent navigates back to /nutrition. */
   onFlowClosed?: () => void;
+  /** Meal templates — owned and synced by App.tsx; this screen is UI-only. */
+  templates: MealTemplate[];
+  onAddTemplate: (template: MealTemplate) => void;
+  onDeleteTemplate: (id: string) => void;
 }
 
 export function ProgressScreen({
@@ -238,6 +242,9 @@ export function ProgressScreen({
   initialFlow,
   onFlowConsumed,
   onFlowClosed,
+  templates,
+  onAddTemplate,
+  onDeleteTemplate,
 }: ProgressScreenProps) {
   const [showModal, setShowModal] = useState(false);
   // true when the food modal was opened via the "Manual Logging" card â€” hides the NI section
@@ -271,7 +278,9 @@ export function ProgressScreen({
   const [recentFoods, setRecentFoods] = useState<RecentFoodEntry[]>(() => loadRecentFoods());
 
   // â”€â”€ Meal Templates state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const [templates, setTemplates] = useState<MealTemplate[]>(() => loadTemplates());
+  // `templates` is owned by App.tsx (state + Firestore sync + migration) and
+  // passed in as a prop. This screen only reads it and calls onAddTemplate /
+  // onDeleteTemplate to mutate.
   const [activeTemplate, setActiveTemplate] = useState<MealTemplate | null>(null);
   const [templatePreviewVisible, setTemplatePreviewVisible] = useState(false);
   const [showTemplatesManager, setShowTemplatesManager] = useState(false);
@@ -440,10 +449,9 @@ export function ProgressScreen({
   };
 
   /** Close the TemplateBuilder (optionally saving first); returns to the Templates Manager underneath. */
-  const closeTemplateBuilderOverlay = (templateToSave?: Parameters<typeof saveTemplate>[0]) => {
+  const closeTemplateBuilderOverlay = (templateToSave?: MealTemplate) => {
     if (templateToSave) {
-      const updated = saveTemplate(templateToSave);
-      setTemplates(updated);
+      onAddTemplate(templateToSave);  // App.tsx handles localStorage + Firestore sync
     }
     setShowTemplateBuilder(false);
   };
@@ -2630,8 +2638,7 @@ export function ProgressScreen({
                                   </button>
                                   <button
                                     onClick={() => {
-                                      const updated = deleteTemplate(t.id);
-                                      setTemplates(updated);
+                                      onDeleteTemplate(t.id);  // App.tsx handles tombstone + Firestore sync
                                       setChipMenuTemplate(null);
                                     }}
                                     className={`text-xs ${FONT.body} uppercase tracking-wide font-semibold ${COLOR.danger.text} hover:text-red-300 transition-colors`}
