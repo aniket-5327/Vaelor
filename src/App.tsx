@@ -1541,20 +1541,16 @@ function AppInner() {
   }
 
   const handleAddFoodLog = async (log: FoodLog) => {
-    // Local-first: state and localStorage are updated before the cloud write.
-    // A cloud write failure shows the banner but never rolls back local data.
-    //
-    // Functional updater: when several foods are logged in the same synchronous
-    // tick (e.g. a meal template logs 6 items via forEach), each call must build
-    // on the latest array — not the `foodLogs` value captured by this render's
-    // closure, which would make every call clobber the previous one and persist
-    // only the final item. localStorage is written from inside the updater so it
-    // stays in lockstep with React state for every entry, not just the last.
-    setFoodLogs((prev) => {
-      const updated = [...prev, log];
-      saveFoodLogs(updated);
-      return updated;
-    });
+    // Local-first, and fully decoupled from React's batched render cycle. The
+    // AUTHORITATIVE local write is a synchronous localStorage read-modify-write:
+    // when several foods are logged in the same tick (a meal template logs N
+    // items via forEach), each call re-reads the freshly-persisted array and
+    // appends to it, so every entry survives — not just the final one. React
+    // state is then set to that same complete array for the UI. The cloud write
+    // stays best-effort and never rolls back local data on failure.
+    const next = [...loadFoodLogs(), log];
+    saveFoodLogs(next);
+    setFoodLogs(next);
     if (auth.currentUser) {
       try {
         await saveUserFoodLog(auth.currentUser.uid, log);

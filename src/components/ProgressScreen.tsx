@@ -26,6 +26,38 @@ import { FONT, TYPE } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
 import { badge } from "../styles/badges";
 
+/**
+ * Shared success overlay — the single source of the green-tick "logged"
+ * confirmation animation. Reused by both the Nutritional Intelligence flow
+ * ("Food logged", with Add Another / Done actions passed as children) and the
+ * Meal Template flow ("Meal logged", auto-dismissed, no children). Rendered as an
+ * absolute-inset layer inside whichever modal is open; callers own the
+ * <AnimatePresence> wrapper and the visibility gate.
+ */
+function SuccessOverlay({ label, children }: { label: string; children?: React.ReactNode }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 10 }}
+      transition={{ duration: 0.22, ease: "easeOut" }}
+      style={{ willChange: "transform, opacity" }}
+      className="absolute inset-0 z-50 flex items-center justify-center bg-[#0C0C0C]/95"
+    >
+      <div className="flex flex-col items-center justify-center gap-6 px-8 w-full">
+        <div className={`w-16 h-16 ${RADIUS.full} ${COLOR.success.tint} flex items-center justify-center border ${COLOR.success.border} shadow-[0_0_30px_rgba(16,185,129,0.3)]`}>
+          <Check className={`w-8 h-8 ${COLOR.success.text}`} />
+        </div>
+        <span className={`${TEXT.primary} ${FONT.body} text-sm tracking-wide font-medium`}>{label}</span>
+        {children}
+      </div>
+    </motion.div>
+  );
+}
+
+/** How long the meal-template success tick is held before the modal auto-closes (ms). */
+const MEAL_TEMPLATE_SUCCESS_MS = 900;
+
 interface OFFProduct {
   name: string;
   calories: number;
@@ -293,6 +325,9 @@ export function ProgressScreen({
   // invocation that arrives before React commits is still rejected. The state
   // above is retained purely to drive the button's `disabled` styling.
   const isLoggingTemplateRef = useReactRef(false);
+  // Drives the reused NI-style green-tick success overlay shown after a template
+  // is logged (same animation as the Nutritional Intelligence "Food logged" tick).
+  const [templateLoggedVisible, setTemplateLoggedVisible] = useState(false);
   const templateToastTimerRef = useReactRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Cleanup toast timer on unmount to prevent setState after unmount
@@ -417,17 +452,20 @@ export function ProgressScreen({
         saveRecentFood(item.food, item.qty, item.unit);
       });
       setRecentFoods(loadRecentFoods());
+      // Reuse the NI success animation: show the green tick confirmation.
+      setTemplateLoggedVisible(true);
     } finally {
-      // Modal close + toast stay immediate for snappy UX. The lock, however, is
-      // held for 500ms past the handler so a delayed ghost-click or browser
-      // synthetic click lands inside the guarded window and is rejected by the
-      // re-entry check above — closing the residual async double-fire gap.
-      closeModal();
-      showTemplateToast();
+      // Hold the green tick briefly (the app's 0.22s motion language plus a short
+      // confirmation beat), THEN close the modal — mirroring the NI "Food logged"
+      // flow of tick-first, dismiss-after. The re-entry lock stays held for the
+      // whole confirmation window, so a delayed ghost-click is still rejected.
       setTimeout(() => {
+        setTemplateLoggedVisible(false);
+        closeModal();
+        showTemplateToast();
         isLoggingTemplateRef.current = false;
         setLoggingTemplate(false);
-      }, 500);
+      }, MEAL_TEMPLATE_SUCCESS_MS);
     }
   };
 
@@ -2016,35 +2054,22 @@ export function ProgressScreen({
 
               <AnimatePresence>
                 {niSuccessVisible && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 10 }}
-                    transition={{ duration: 0.22, ease: "easeOut" }}
-                    style={{ willChange: "transform, opacity" }}
-                    className="absolute inset-0 z-50 flex items-center justify-center bg-[#0C0C0C]/95"
-                  >
-                    <div className="flex flex-col items-center justify-center gap-6 px-8 w-full">
-                      <div className={`w-16 h-16 ${RADIUS.full} ${COLOR.success.tint} flex items-center justify-center border ${COLOR.success.border} shadow-[0_0_30px_rgba(16,185,129,0.3)]`}>
-                        <Check className={`w-8 h-8 ${COLOR.success.text}`} />
-                      </div>
-                      <span className={`${TEXT.primary} ${FONT.body} text-sm tracking-wide font-medium`}>Food logged</span>
-                      <div className="flex flex-col gap-2 w-full max-w-[220px]">
-                        <button
-                          onClick={() => { setNiSuccessVisible(false); resetNiState(); }}
-                          className={`w-full py-3 ${RADIUS.md} bg-white/[0.08] hover:bg-white/[0.13] text-white text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border ${BORDER.default}`}
-                        >
-                          Add Another
-                        </button>
-                        <button
-                          onClick={() => { setNiSuccessVisible(false); closeModal(); }}
-                          className={`w-full py-3 ${RADIUS.md} bg-emerald-600/80 hover:bg-emerald-500/80 text-white text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border border-emerald-500/50`}
-                        >
-                          Done
-                        </button>
-                      </div>
+                  <SuccessOverlay label="Food logged">
+                    <div className="flex flex-col gap-2 w-full max-w-[220px]">
+                      <button
+                        onClick={() => { setNiSuccessVisible(false); resetNiState(); }}
+                        className={`w-full py-3 ${RADIUS.md} bg-white/[0.08] hover:bg-white/[0.13] text-white text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border ${BORDER.default}`}
+                      >
+                        Add Another
+                      </button>
+                      <button
+                        onClick={() => { setNiSuccessVisible(false); closeModal(); }}
+                        className={`w-full py-3 ${RADIUS.md} bg-emerald-600/80 hover:bg-emerald-500/80 text-white text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border border-emerald-500/50`}
+                      >
+                        Done
+                      </button>
                     </div>
-                  </motion.div>
+                  </SuccessOverlay>
                 )}
               </AnimatePresence>
             </motion.div>
@@ -2773,6 +2798,11 @@ export function ProgressScreen({
                   Log Meal · {activeTemplate.items.length} {activeTemplate.items.length === 1 ? "item" : "items"}
                 </button>
               </div>
+
+              {/* Reuses the shared SuccessOverlay — same green-tick animation as NI. */}
+              <AnimatePresence>
+                {templateLoggedVisible && <SuccessOverlay label="Meal logged" />}
+              </AnimatePresence>
             </motion.div>
           </div>
         )}
