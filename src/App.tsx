@@ -763,6 +763,18 @@ function AppInner() {
                   const mergedTpl = mergeTemplates(firestoreTemplates, localCached);
                   setTemplates(mergedTpl);
                   saveTemplates(mergedTpl);
+
+                  if (isStillActiveUser()) {
+                    const firestoreIds = new Set(firestoreTemplates.map((t) => t.id));
+                    const missingLocalTemplates = mergedTpl.filter((t) => !firestoreIds.has(t.id));
+
+                    if (missingLocalTemplates.length > 0) {
+                      console.log(`[Templates] Reconciling ${missingLocalTemplates.length} local-only template(s) to Firestore.`);
+                      await Promise.allSettled(
+                        missingLocalTemplates.map((t) => saveUserTemplate(firebaseUser.uid, t))
+                      );
+                    }
+                  }
                 }
 
                 // Reconcile offline deletions: push tombstones still present in Firestore.
@@ -1568,9 +1580,10 @@ function AppInner() {
     const updated = saveTemplate(template);  // localStorage (enforces cap + tombstone preservation)
     setTemplates(updated);
     if (CLOUD_SYNC_ENABLED && auth.currentUser?.uid) {
-      saveUserTemplate(auth.currentUser.uid, template).catch((e) =>
-        console.warn("[Templates] Failed to sync new template to Firestore:", e)
-      );
+      saveUserTemplate(auth.currentUser.uid, template).catch((e) => {
+        console.error("[Templates] Failed to sync new template to Firestore:", e);
+        showSyncError("Meal template saved locally but could not sync to cloud. It will upload automatically on next login.");
+      });
     }
   };
 
