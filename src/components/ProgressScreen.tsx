@@ -288,6 +288,11 @@ export function ProgressScreen({
   const [chipMenuTemplate, setChipMenuTemplate] = useState<MealTemplate | null>(null);
   const [templateToastVisible, setTemplateToastVisible] = useState(false);
   const [loggingTemplate, setLoggingTemplate] = useState(false);
+  // Synchronous re-entry lock. A ref flips immediately, unlike `loggingTemplate`
+  // state which only reflects the new value after a re-render — so a second
+  // invocation that arrives before React commits is still rejected. The state
+  // above is retained purely to drive the button's `disabled` styling.
+  const isLoggingTemplateRef = useReactRef(false);
   const templateToastTimerRef = useReactRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Cleanup toast timer on unmount to prevent setState after unmount
@@ -389,28 +394,41 @@ export function ProgressScreen({
   };
 
   const handleLogTemplate = (template: MealTemplate) => {
-    // Double-submit guard: first tap wins, second tap is a no-op
-    if (loggingTemplate || niSuccessVisible) return;
+    // Double-submit guard: first tap wins, any re-entrant tap is an immediate
+    // no-op. The ref is checked/set synchronously so it holds even before React
+    // re-renders; the `loggingTemplate` state only mirrors it for button styling.
+    if (isLoggingTemplateRef.current || niSuccessVisible) return;
+    isLoggingTemplateRef.current = true;
     setLoggingTemplate(true);
-    const sharedTs = Date.now();
-    template.items.forEach((item, idx) => {
-      const ni = calcNI(item.food, item.qty, item.unit);
-      const label = `${item.food.name} (${item.qty}${item.unit})`;
-      onAddFoodLog({
-        id: `${sharedTs}_${idx}`,
-        name: label,
-        calories: ni.calories,
-        protein: ni.protein,
-        carbs: ni.carbs,
-        fats: ni.fat,
-        timestamp: sharedTs + idx,
+    try {
+      const sharedTs = Date.now();
+      template.items.forEach((item, idx) => {
+        const ni = calcNI(item.food, item.qty, item.unit);
+        const label = `${item.food.name} (${item.qty}${item.unit})`;
+        onAddFoodLog({
+          id: `${sharedTs}_${idx}`,
+          name: label,
+          calories: ni.calories,
+          protein: ni.protein,
+          carbs: ni.carbs,
+          fats: ni.fat,
+          timestamp: sharedTs + idx,
+        });
+        saveRecentFood(item.food, item.qty, item.unit);
       });
-      saveRecentFood(item.food, item.qty, item.unit);
-    });
-    setRecentFoods(loadRecentFoods());
-    setLoggingTemplate(false);
-    closeModal();
-    showTemplateToast();
+      setRecentFoods(loadRecentFoods());
+    } finally {
+      // Modal close + toast stay immediate for snappy UX. The lock, however, is
+      // held for 500ms past the handler so a delayed ghost-click or browser
+      // synthetic click lands inside the guarded window and is rejected by the
+      // re-entry check above — closing the residual async double-fire gap.
+      closeModal();
+      showTemplateToast();
+      setTimeout(() => {
+        isLoggingTemplateRef.current = false;
+        setLoggingTemplate(false);
+      }, 500);
+    }
   };
 
   const resetNiState = () => {
