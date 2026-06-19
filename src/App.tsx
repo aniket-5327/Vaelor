@@ -1193,7 +1193,7 @@ function AppInner() {
 
   // Retroactive Weekly Snapshot Generation Engine
   useEffect(() => {
-    if (!answers || !aiAnalysis) return;
+    if (!answers || !aiAnalysis || !firebaseChecked) return;
 
     // Resolve permanent journey start timestamp
     let journeyStart = localStorage.getItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
@@ -1470,7 +1470,7 @@ function AppInner() {
       setWeeklySnapshots(updatedSnapshots);
       saveWeeklySnapshots(updatedSnapshots);
     }
-  }, [foodLogs, sleepLogs, weightLogs, answers, aiAnalysis]);
+  }, [foodLogs, sleepLogs, weightLogs, answers, aiAnalysis, firebaseChecked]);
 
   // Fact to Action helper inside App component scope
   function factToAction(fact: any): any {
