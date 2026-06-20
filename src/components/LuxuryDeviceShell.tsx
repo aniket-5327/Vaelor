@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { Wifi, Battery, Signal } from "lucide-react";
-import DesktopShell from "./DesktopShell";
 
 interface LuxuryDeviceShellProps {
   children: React.ReactNode;
@@ -29,11 +28,6 @@ export default function LuxuryDeviceShell({ children }: LuxuryDeviceShellProps) 
       
       {/* Luxury theatrical background lighting */}
       <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-zinc-400/[0.01] rounded-full blur-[120px] pointer-events-none" />
-
-      {/* Desktop-only navigation rail (lg+) in the empty space beside the
-          centered phone. Self-gating and fully additive — renders nothing on
-          mobile/tablet and nothing on non-app routes. */}
-      <DesktopShell />
 
       {/* Main Chassis Frame: Constrains to a premium phone on desktop, remains fluid on true mobile.
           lg clip fix (adaptive, no hardcoded gutter): the wrapper is pinned to the viewport height
