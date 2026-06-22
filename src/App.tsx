@@ -119,7 +119,7 @@ function StandardAppScreen({
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-emerald-500/10 to-transparent animate-pulse" />
         <div className="absolute -top-[10%] left-1/2 -translate-x-1/2 w-64 h-64 bg-emerald-500/[0.01] rounded-full blur-3xl opacity-50" />
         <div className="h-16 w-16 mb-4 flex flex-col items-center justify-center relative select-none">
-          <img src="/v-logo-1.png" alt="Vaelor" className="w-12 h-12 object-contain animate-pulse opacity-50" />
+          <img src="/vaelor-logo.png" alt="Vaelor" className="w-12 h-12 object-contain animate-pulse opacity-50" />
         </div>
         <div className={`text-xs font-sans tracking-[0.4em] ${TEXT.disabled} uppercase mb-1`}>
           Synchronizing Profile
@@ -263,25 +263,11 @@ function AppInner() {
   const [isVisualLoadingComplete, setIsVisualLoadingComplete] = useState(false);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
 
+  // Boot loader is driven by the real readiness signal only — no artificial
+  // duration floor. As soon as Firebase auth/hydration resolves, the bar fills
+  // and the loader fades. On a local-first cold start this is near-instant.
   useEffect(() => {
-    const duration = 2000; // 2 seconds target
-    const intervalTime = 20;
-    const step = 100 / (duration / intervalTime);
-    
-    const timer = setInterval(() => {
-      setLoadingProgress(prev => {
-        if (prev >= 99) {
-          if (firebaseChecked) {
-            clearInterval(timer);
-            return 100;
-          }
-          return 99;
-        }
-        return Math.min(99, prev + step);
-      });
-    }, intervalTime);
-    
-    return () => clearInterval(timer);
+    if (firebaseChecked) setLoadingProgress(100);
   }, [firebaseChecked]);
 
   useEffect(() => {
@@ -292,14 +278,6 @@ function AppInner() {
       return () => clearTimeout(t);
     }
   }, [loadingProgress]);
-
-  const getLoadingStatusText = (progress: number) => {
-    if (progress < 20) return "Initializing telemetry...";
-    if (progress < 40) return "Syncing recovery data...";
-    if (progress < 60) return "Loading nutrition records...";
-    if (progress < 80) return "Preparing dashboard...";
-    return "System ready...";
-  };
   const [authError, setAuthError] = useState<string | null>(null);
 
   // Non-null when a Firestore write has failed. Rendered as a dismissible banner
@@ -1711,13 +1689,6 @@ function AppInner() {
             className="h-full bg-amber-500 transition-all duration-150 ease-out" 
             style={{ width: `${loadingProgress}%` }}
           />
-        </div>
-
-        {/* Small status text underneath */}
-        <div className="h-4">
-          <span className={`text-xs font-sans tracking-[0.25em] ${TEXT.disabled} uppercase`}>
-            {getLoadingStatusText(loadingProgress)}
-          </span>
         </div>
       </div>
     );

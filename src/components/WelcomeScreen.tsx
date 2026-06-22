@@ -52,7 +52,7 @@ export default function WelcomeScreen({
         <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.02] border border-white/5 text-[11px] font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:bg-white/[0.04] transition-colors cursor-default`}>
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent skew-x-[-20deg] animate-shine pointer-events-none" />
           <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 relative z-10 shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
-          <span className={`relative z-10 text-white/90 font-medium ${FONT.body}`}>Biometric Sync</span>
+          <span className={`relative z-10 text-white/90 font-medium ${FONT.body}`}>Cloud Sync</span>
         </div>
 
         {/* v1.2 version badge in top-right with shimmer/glow */}
@@ -93,43 +93,50 @@ export default function WelcomeScreen({
 
       {/* Center Cinematic Branding */}
       <div className="flex-1 flex flex-col justify-center items-center text-center px-4 z-10 w-full mt-2 pb-10">
+        {/* VAE Symbol */}
         <motion.div
            initial={{ opacity: 0, scale: 0.95 }}
            animate={{ opacity: 1, scale: 1 }}
            transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-           className="relative mb-8"
+           style={{ marginBottom: '28px' }}
         >
-          {/* Custom V Emblem Logo Image */}
-          <div className="h-32 w-32 mx-auto flex items-center justify-center relative">
-            <img 
-              src="/v-logo-1.png" 
-              alt="Vaelor Logo" 
-              className="w-full h-full object-contain relative z-10 drop-shadow-[0_4px_12px_rgba(0,0,0,0.4)]"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-                if (e.currentTarget.nextElementSibling) {
-                  e.currentTarget.nextElementSibling.classList.remove('hidden');
-                }
-              }}
-            />
-            
-            {/* Fallback placeholder until user uploads the file */}
-            <div className="hidden flex-col items-center justify-center text-center absolute inset-0 z-20">
-              <span className="text-[11px] uppercase text-zinc-600 tracking-widest border border-dashed border-zinc-800 p-2 rounded-lg bg-black/50 backdrop-blur-sm">
-                Awaiting<br/>Logo
-              </span>
-            </div>
-          </div>
+          <img
+            src="/vaelor-logo.png"
+            aria-hidden="true"
+            alt=""
+            style={{
+              display: 'block',
+              width: '288px',
+              maxWidth: '90vw',
+              height: '72px',
+              objectFit: 'cover',
+              objectPosition: 'center 42%',
+              margin: '0 auto',
+            }}
+          />
         </motion.div>
 
-        <motion.h1 
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1.2, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="text-[32px] font-light tracking-[0.35em] uppercase text-white/90 mb-1.5"
+        {/* VAELOR Wordmark — 11% larger scale than symbol */}
+        <motion.div
+           initial={{ opacity: 0, y: 8 }}
+           animate={{ opacity: 1, y: 0 }}
+           transition={{ duration: 1.2, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+           style={{ marginBottom: '52px' }}
         >
-          VAELOR
-        </motion.h1>
+          <img
+            src="/vaelor-logo.png"
+            alt="Vaelor"
+            style={{
+              display: 'block',
+              width: '320px',
+              maxWidth: '90vw',
+              height: '24px',
+              objectFit: 'cover',
+              objectPosition: 'center 65%',
+              margin: '0 auto',
+            }}
+          />
+        </motion.div>
 
         <motion.div
           initial={{ opacity: 0, y: 5 }}
@@ -258,7 +265,7 @@ export default function WelcomeScreen({
             className="w-full active:scale-[0.98] transition-all duration-300 relative group bg-white text-zinc-950 font-normal py-4 px-6 rounded-2xl font-sans text-[11px] tracking-[0.2em] uppercase shadow-[0_4px_24px_rgba(255,255,255,0.15)] overflow-hidden flex items-center justify-center gap-2.5 disabled:opacity-50"
           >
             {isAuthLoading ? (
-              <span className={`animate-pulse tracking-widest ${FONT.body} text-[11px] text-zinc-700`}>Calibrating Cloud Sync...</span>
+              <span className={`animate-pulse tracking-widest ${FONT.body} text-[11px] text-zinc-700`}>Connecting...</span>
             ) : (
               <>
                 <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">

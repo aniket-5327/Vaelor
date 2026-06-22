@@ -298,7 +298,7 @@ export function ProfileDrawer({
                     </div>
                     
                     <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
-                       <span className={`block mb-1 ${TYPE.label}`}>Telemetry & Pings</span>
+                       <span className={`block mb-1 ${TYPE.label}`}>Analytics & Notifications</span>
                        <span className={`block text-xs ${TEXT.secondary}`}>Disabled For Privacy</span>
                     </div>
 
@@ -400,7 +400,7 @@ export function ProfileDrawer({
                     </div>
                     <h3 className={`text-base font-semibold ${TEXT.primary}`}>Log out of active session?</h3>
                     <p className={`${TEXT.secondary} text-xs font-light max-w-[220px]`}>
-                      Your clinical physique logs remain fully backed up on this device. Your telemetry statistics will clear.
+                      Your clinical physique logs remain fully backed up on this device. Your usage statistics will clear.
                     </p>
                     
                     <div className="flex gap-4 mt-6 w-full">

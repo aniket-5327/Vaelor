@@ -12,9 +12,12 @@ interface TopNavigationProps {
 export function TopNavigation({ onOpenProfile }: TopNavigationProps) {
   return (
     <div className={`absolute top-0 left-0 right-0 px-6 pt-6 pb-2 border-b ${BORDER.hairline} flex justify-between items-center ${BACKGROUND.canvasBlur} backdrop-blur-md z-[100]`}>
-      <div className="flex items-center gap-2">
-        <div className="h-5 w-5 rounded-full border-2 border-white/80 shrink-0 shadow-[0_0_10px_rgba(255,255,255,0.1)]" />
-        <span className={`${FONT.body} ${TEXT.primary} text-sm font-medium uppercase tracking-[0.08em]`}>VAELOR</span>
+      <div style={{ height: '28px', overflow: 'hidden' }}>
+        <img
+          src="/vaelor-logo.png"
+          alt="Vaelor"
+          style={{ height: '129px', width: 'auto', marginTop: '-43px', display: 'block' }}
+        />
       </div>
 
       <button

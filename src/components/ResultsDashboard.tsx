@@ -106,7 +106,7 @@ export default function ResultsDashboard({
   if (!metrics) {
     return (
       <div className={`flex h-full items-center justify-center ${BACKGROUND.canvas} ${FONT.body}`}>
-        <span className={`${TYPE.label} animate-pulse`}>Assembling core diagnostics...</span>
+        <span className={`${TYPE.label} animate-pulse`}>Preparing your dashboard</span>
       </div>
     );
   }

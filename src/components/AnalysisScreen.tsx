@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Activity, ShieldCheck, Cpu, Terminal, CheckCircle } from "lucide-react";
+import { Activity, Cpu, CheckCircle } from "lucide-react";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../styles/colors";
 import { CARD_RADIUS } from "../styles/radii";
 import { FONT } from "../styles/typography";
@@ -19,35 +19,9 @@ const ONBOARDING_STAGES = [
   "Launching Dashboard"
 ];
 
-const SCIENTIFIC_PHASES = [
-  "Deconstructing somatic parameters...",
-  "Calibrating biological constants (Mifflin-St Jeor)...",
-  "Solving muscular skeletal leverage coefficients...",
-  "Calculating Fat Free Mass Index (FFMI) ceiling...",
-  "Running adaptive neural recovery simulations...",
-  "Interfacing with server-side AI physical summarizer...",
-  "Structuring custom elite macronutrient distributions..."
-];
-
 export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenProps) {
-  const [phaseIndex, setPhaseIndex] = useState(0);
   const [currentStage, setCurrentStage] = useState(0);
   const [showSuccess, setShowSuccess] = useState(false);
-
-  // Phase text rotater (technical detail console reading)
-  useEffect(() => {
-    if (showSuccess) return;
-    const textInterval = setInterval(() => {
-      setPhaseIndex(prev => {
-        if (prev < SCIENTIFIC_PHASES.length - 1) {
-          return prev + 1;
-        }
-        return prev;
-      });
-    }, 800);
-
-    return () => clearInterval(textInterval);
-  }, [showSuccess]);
 
   // Handle stage increments smoothly (Simulating active system status calibration)
   useEffect(() => {
@@ -114,8 +88,8 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
 
       {/* Brand Watermark top */}
       <div className="pt-4 z-10 transition-opacity duration-500" style={{ opacity: showSuccess ? 0 : 1 }}>
-        <span className={`text-xs font-sans tracking-[0.3em] ${TEXT.disabled} block`}>VAELOR LABORATORY</span>
-        <span className={`text-xs font-sans ${TEXT.disabled} block mt-1 uppercase tracking-wider`}>SOMA-PROFILER STATUS: {currentStage === 4 ? "COMPLETE" : "RUNNING"}</span>
+        <span className={`text-xs font-sans tracking-[0.3em] ${TEXT.disabled} block`}>Physique Analysis</span>
+        <span className={`text-xs font-sans ${TEXT.disabled} block mt-1 uppercase tracking-wider`}>{currentStage === 4 ? "Complete" : "Analyzing"}</span>
       </div>
 
       {/* Main scanner core visual */}
@@ -199,11 +173,7 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
                 className="w-full"
               >
                 <div className={`${TEXT.secondary} font-sans text-xs tracking-wider uppercase mb-1`}>
-                  {SCIENTIFIC_PHASES[phaseIndex]}
-                </div>
-                <div className={`flex items-center justify-center gap-1.5 text-xs ${TEXT.disabled} font-sans uppercase`}>
-                  <Terminal className={`w-3.5 h-3.5 ${TEXT.disabled}`} />
-                  <span>Calibrating elite bio-model parameters...</span>
+                  Building your physique profile
                 </div>
               </motion.div>
             ) : (
@@ -230,16 +200,12 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
 
       </div>
 
-      {/* Cybernetic details footer */}
+      {/* Engine attribution footer */}
       <div className={`w-full max-w-xs z-10 border-t ${BORDER.hairline} pt-6 transition-opacity duration-500`} style={{ opacity: showSuccess ? 0 : 1 }}>
-        <div className={`flex justify-between items-center text-xs font-sans ${TEXT.disabled}`}>
+        <div className={`flex justify-center items-center text-xs font-sans ${TEXT.disabled}`}>
           <div className="flex items-center gap-1">
             <Cpu className={`w-3 h-3 ${TEXT.tertiary}`} />
-            <span>ALGORITHM_v4.2</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <ShieldCheck className={`w-3.5 h-3.5 ${TEXT.tertiary}`} />
-            <span>SECURE CHANNEL</span>
+            <span>Physique Engine</span>
           </div>
         </div>
       </div>
