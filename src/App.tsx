@@ -1675,7 +1675,7 @@ function AppInner() {
           transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
           className="h-16 w-16 mb-8 flex items-center justify-center"
         >
-          <img src="/v-logo-1.png" alt="Vaelor" className="w-12 h-12 object-contain" />
+          <img src="/vaelor-logo.png" alt="Vaelor" className="w-12 h-12 object-contain" />
         </motion.div>
         
         {/* Loading percentage counter */}
