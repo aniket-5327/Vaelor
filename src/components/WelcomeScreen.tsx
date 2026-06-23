@@ -16,7 +16,24 @@ interface WelcomeScreenProps {
   onLogout: () => void;
 }
 
-export default function WelcomeScreen({ 
+/**
+ * Welcome hero vertical rhythm, in px. Locked during the brand visual-lock pass
+ * and centralized here so the composition is tuned in one place instead of via
+ * scattered inline pixels.
+ *
+ * Intentionally NOT folded into a flex `gap`: the gaps are non-uniform
+ * (symbol→wordmark ≠ wordmark→tagline ≠ tagline→features) and `symbolDrop` sits
+ * inside a `justify-center` column, so it only shifts the mark down by ~half its
+ * value — seating it just below true optical center. A single `gap` cannot
+ * reproduce this without moving the locked layout.
+ */
+const HERO_RHYTHM = {
+  symbolDrop: 40,        // space above the VAE symbol
+  symbolToWordmark: 44,  // VAE symbol → VAELOR wordmark
+  wordmarkToTagline: 40, // VAELOR wordmark → tagline
+} as const;
+
+export default function WelcomeScreen({
   onStart, 
   onRestore, 
   hasSavedProfile,
@@ -92,7 +109,7 @@ export default function WelcomeScreen({
            initial={{ opacity: 0, scale: 0.95 }}
            animate={{ opacity: 1, scale: 1 }}
            transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-           style={{ marginBottom: '44px' }}
+           style={{ marginTop: HERO_RHYTHM.symbolDrop, marginBottom: HERO_RHYTHM.symbolToWordmark }}
         >
           <img
             src="/vaelor-logo.png"
@@ -110,31 +127,28 @@ export default function WelcomeScreen({
           />
         </motion.div>
 
-        {/* VAELOR Wordmark — live text for true letter-spacing + premium width.
-            paddingLeft equals letterSpacing to cancel the trailing track and keep
-            the wordmark optically centered under the VAE symbol. */}
+        {/* VAELOR Wordmark — the logo's own typography, cropped from the brand PNG.
+            Slightly expanded (was 320×24) for presence; objectFit:cover keeps the
+            exact lettering with no distortion. */}
         <motion.div
            initial={{ opacity: 0, y: 8 }}
            animate={{ opacity: 1, y: 0 }}
            transition={{ duration: 1.2, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-           style={{ marginBottom: '40px' }}
+           style={{ marginBottom: HERO_RHYTHM.wordmarkToTagline }}
         >
-          <div
-            className={FONT.display}
-            aria-label="Vaelor"
+          <img
+            src="/vaelor-logo.png"
+            alt="Vaelor"
             style={{
-              fontSize: '24px',
-              fontWeight: 300,
-              letterSpacing: '0.5em',
-              paddingLeft: '0.5em',
-              lineHeight: 1,
-              color: '#fafafa',
-              textAlign: 'center',
-              textTransform: 'uppercase',
+              display: 'block',
+              width: '352px',
+              maxWidth: '90vw',
+              height: '26px',
+              objectFit: 'cover',
+              objectPosition: 'center 65%',
+              margin: '0 auto',
             }}
-          >
-            Vaelor
-          </div>
+          />
         </motion.div>
 
         {isAuthed && autherName ? (
@@ -151,7 +165,7 @@ export default function WelcomeScreen({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 1.4, delay: 0.4 }}
-            className="text-[11px] font-light tracking-[0.2em] text-zinc-500/90 max-w-[280px] uppercase"
+            className={`text-[11px] ${TEXT.primary} font-sans font-medium tracking-[0.4em] uppercase text-center ml-[0.4em] max-w-[280px]`}
           >
             Precision Physique Intelligence
           </motion.p>
