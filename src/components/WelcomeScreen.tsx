@@ -1,7 +1,5 @@
-import { useState } from "react";
-import { motion, AnimatePresence } from "motion/react";
-import { Heart, Brain, Shield, Terminal, CheckCircle2, AlertTriangle, Cpu } from "lucide-react";
-import { firebaseConfig, CLOUD_SYNC_ENABLED, db } from "../utils/firebase";
+import { motion } from "motion/react";
+import { Heart, Brain, Shield } from "lucide-react";
 import { FONT, TYPE } from "../styles/typography";
 import { COLOR, TEXT } from "../styles/colors";
 
@@ -30,10 +28,6 @@ export default function WelcomeScreen({
   onClearError,
   onLogout
 }: WelcomeScreenProps) {
-  const [showDiagnostics, setShowDiagnostics] = useState(false);
-
-  const isInitialized = db !== null;
-  const currentHostname = window.location.hostname;
   return (
     <div id="welcome-screen" className="flex flex-col justify-between h-full p-8 relative overflow-hidden bg-[#050505] font-sans pb-12">
       {/* Background ambient luxury glow and dimensional gradients */}
@@ -98,7 +92,7 @@ export default function WelcomeScreen({
            initial={{ opacity: 0, scale: 0.95 }}
            animate={{ opacity: 1, scale: 1 }}
            transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-           style={{ marginBottom: '28px' }}
+           style={{ marginBottom: '44px' }}
         >
           <img
             src="/vaelor-logo.png"
@@ -116,35 +110,31 @@ export default function WelcomeScreen({
           />
         </motion.div>
 
-        {/* VAELOR Wordmark — 11% larger scale than symbol */}
+        {/* VAELOR Wordmark — live text for true letter-spacing + premium width.
+            paddingLeft equals letterSpacing to cancel the trailing track and keep
+            the wordmark optically centered under the VAE symbol. */}
         <motion.div
            initial={{ opacity: 0, y: 8 }}
            animate={{ opacity: 1, y: 0 }}
            transition={{ duration: 1.2, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-           style={{ marginBottom: '52px' }}
+           style={{ marginBottom: '40px' }}
         >
-          <img
-            src="/vaelor-logo.png"
-            alt="Vaelor"
+          <div
+            className={FONT.display}
+            aria-label="Vaelor"
             style={{
-              display: 'block',
-              width: '320px',
-              maxWidth: '90vw',
-              height: '24px',
-              objectFit: 'cover',
-              objectPosition: 'center 65%',
-              margin: '0 auto',
+              fontSize: '24px',
+              fontWeight: 300,
+              letterSpacing: '0.5em',
+              paddingLeft: '0.5em',
+              lineHeight: 1,
+              color: '#fafafa',
+              textAlign: 'center',
+              textTransform: 'uppercase',
             }}
-          />
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 5 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1.2, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          className={`text-[11px] font-sans ${TEXT.disabled} uppercase tracking-[0.2em] mb-4`}
-        >
-          Built for disciplined self-improvement.
+          >
+            Vaelor
+          </div>
         </motion.div>
 
         {isAuthed && autherName ? (
@@ -350,122 +340,8 @@ export default function WelcomeScreen({
               <div className="flex-1 bg-[#138808] shadow-[0_0_6px_#138808]"></div>
             </motion.div>
           </div>
-
-          {/* System Diagnostics Trigger */}
-          <button
-            type="button"
-            onClick={() => setShowDiagnostics(!showDiagnostics)}
-            className={`mt-4 px-2.5 py-1 rounded border border-white/5 bg-white/[0.01] text-[11px] ${FONT.body} tracking-widest ${TEXT.disabled} hover:text-zinc-300 hover:border-white/10 uppercase transition-all duration-200 flex items-center gap-1.5 cursor-pointer focus:outline-none`}
-          >
-            <Terminal className="w-2.5 h-2.5 text-zinc-500" />
-            {showDiagnostics ? "Hide Panel" : "Show Diagnostics"}
-          </button>
         </div>
       </motion.div>
-
-      {/* Diagnostics Panel Modal/Drawer overlay */}
-      <AnimatePresence>
-        {showDiagnostics && (
-          <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 15 }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute bottom-6 inset-x-6 z-50 p-5 rounded-2xl border border-white/10 bg-zinc-950/95 backdrop-blur-xl shadow-[0_24px_50px_rgba(0,0,0,0.9)] max-h-[85vh] overflow-y-auto"
-          >
-            <div className="flex justify-between items-center border-b border-white/5 pb-3 mb-4">
-              <div className="flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-zinc-400" />
-                <span className={`text-[11px] font-sans tracking-[0.2em] ${TEXT.primary} uppercase font-bold`}>
-                  VAELOR CORE INTERFACE
-                </span>
-              </div>
-              <button 
-                onClick={() => setShowDiagnostics(false)}
-                className={`text-[11px] ${FONT.mono} tracking-widest ${TEXT.tertiary} hover:text-white uppercase transition-colors`}
-              >
-                Close [esc]
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-3">
-                <div className="border border-white/5 rounded-xl p-3 bg-white/[0.01]">
-                  <span className={`block text-[11px] ${FONT.mono} tracking-widest ${TEXT.disabled} uppercase mb-1`}>PROJECT CONFIGURATION</span>
-                  <div className="space-y-1.5">
-                    <div className={`flex justify-between text-[11px] ${FONT.mono} text-zinc-400`}>
-                      <span>PROJECT_ID:</span>
-                      <span className="text-white select-all">{firebaseConfig.projectId || "MISSING"}</span>
-                    </div>
-                    <div className={`flex justify-between text-[11px] ${FONT.mono} text-zinc-400`}>
-                      <span>AUTH_DOMAIN:</span>
-                      <span className="text-white select-all">{firebaseConfig.authDomain || "MISSING"}</span>
-                    </div>
-                    <div className={`flex justify-between text-[11px] ${FONT.mono} text-zinc-400`}>
-                      <span>HOSTNAME:</span>
-                      <span className="text-white select-all">{currentHostname}</span>
-                    </div>
-                    <div className={`flex justify-between text-[11px] ${FONT.mono} text-zinc-400`}>
-                      <span>SYNC ENGINE:</span>
-                      <span className={CLOUD_SYNC_ENABLED ? "text-emerald-400 font-bold" : "text-amber-500 font-bold"}>
-                        {CLOUD_SYNC_ENABLED ? "CLOUD_SYNC_ACTIVE" : "STANDBY_OFFLINE_ONLY"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="border border-white/5 rounded-xl p-3 bg-white/[0.01]">
-                  <span className={`block text-[11px] ${FONT.mono} tracking-widest ${TEXT.disabled} uppercase mb-1`}>FIREBASE CORE SERVICE</span>
-                  <div className="space-y-1.5">
-                    <div className={`flex justify-between items-center text-[11px] ${FONT.mono} text-zinc-400`}>
-                      <span>INIT_STATUS:</span>
-                      <span className="flex items-center gap-1">
-                        {isInitialized ? (
-                          <>
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                            <span className="text-emerald-400 font-bold">INITIALIZATION_SUCCESS</span>
-                          </>
-                        ) : (
-                          <>
-                            <AlertTriangle className={`w-3.5 h-3.5 ${COLOR.danger.text}`} />
-                            <span className={`${COLOR.danger.text} font-bold`}>UNINITIALIZED</span>
-                          </>
-                        )}
-                      </span>
-                    </div>
-                    <div className={`flex justify-between text-[11px] ${FONT.mono} text-zinc-400`}>
-                      <span>FIRESTORE CACHE:</span>
-                      <span className="text-emerald-400">IN_MEMORY_CACHE</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <div className="border border-white/5 rounded-xl p-3 bg-white/[0.01] h-full flex flex-col justify-between">
-                  <div>
-                    <span className={`block text-[11px] ${FONT.mono} tracking-widest ${TEXT.disabled} uppercase mb-2`}>DOMAIN AUTHORIZATION MANUAL</span>
-                    <p className={`${TYPE.body.secondary} space-y-2`}>
-                      Authentication popups will report <code className={COLOR.danger.text}>auth/unauthorized-domain</code> if your console project settings are outdated.
-                    </p>
-                    <ul className={`${TYPE.body.secondary} space-y-1.5 mt-2 list-decimal list-inside`}>
-                      <li>Open the <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer" className="text-white underline hover:text-zinc-300">Firebase Console</a></li>
-                      <li>Go to <strong className="text-white">Authentication</strong> &gt; <strong className="text-white">Settings</strong> &gt; <strong className="text-white">Authorized domains</strong></li>
-                      <li>Double check that the exact host <code className={`text-emerald-400 select-all ${FONT.mono} italic`}>{currentHostname}</code> page is listed</li>
-                      <li>Confirm that the Secrets variables (<code className="text-zinc-300">VITE_FIREBASE_API_KEY</code>, <code className="text-zinc-300">VITE_FIREBASE_AUTH_DOMAIN</code> etc.) are inputted correctly with no trailing whitespaces.</li>
-                    </ul>
-                  </div>
-                  <div className="border-t border-white/5 pt-2 mt-2">
-                    <p className={`text-[11px] ${FONT.mono} ${TEXT.disabled} leading-normal`}>
-                      A rebuild is NOT needed after domain changes. Host additions are immediately applied on Firebase's authentication servers.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

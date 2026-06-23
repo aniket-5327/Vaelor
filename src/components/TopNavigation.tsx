@@ -11,12 +11,12 @@ interface TopNavigationProps {
 // label treatment (Inter, uppercase, 0.08em) at >=12px — no 0.3em / 10px holdovers.
 export function TopNavigation({ onOpenProfile }: TopNavigationProps) {
   return (
-    <div className={`absolute top-0 left-0 right-0 px-6 pt-6 pb-2 border-b ${BORDER.hairline} flex justify-between items-center ${BACKGROUND.canvasBlur} backdrop-blur-md z-[100]`}>
-      <div style={{ height: '28px', overflow: 'hidden' }}>
+    <div className={`absolute top-0 left-0 right-0 pl-4 pr-6 pt-6 pb-2 border-b ${BORDER.hairline} flex justify-between items-center ${BACKGROUND.canvasBlur} backdrop-blur-md z-[100]`}>
+      <div style={{ height: '25px', overflow: 'hidden' }}>
         <img
           src="/vaelor-logo.png"
           alt="Vaelor"
-          style={{ height: '129px', width: 'auto', marginTop: '-43px', display: 'block' }}
+          style={{ height: '116px', width: 'auto', marginTop: '-39px', display: 'block' }}
         />
       </div>
 

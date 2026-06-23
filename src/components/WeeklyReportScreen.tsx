@@ -148,7 +148,7 @@ export function WeeklyReportScreen({
       <div
         className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body} flex items-center justify-center`}
         onScroll={onScroll}
-        style={{ paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" }}
+        style={{ paddingBottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
       >
         <div className="px-5 flex flex-col gap-5 max-w-lg mx-auto w-full text-center">
           <div style={{ paddingTop: "max(1.5rem, env(safe-area-inset-top))" }} className="mb-4 flex items-center justify-center gap-3">
@@ -210,7 +210,7 @@ export function WeeklyReportScreen({
     <div
       className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body}`}
       onScroll={onScroll}
-      style={{ paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" }}
+      style={{ paddingBottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
     >
       <div className="px-5 flex flex-col gap-5 max-w-lg mx-auto">
 

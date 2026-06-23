@@ -61,7 +61,7 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
     <div
       className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body}`}
       onScroll={onScroll}
-      style={{ paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" }}
+      style={{ paddingBottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
     >
       {/* ── Header ── */}
       <div
