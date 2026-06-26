@@ -27,7 +27,8 @@ import {
   Firestore
 } from "firebase/firestore";
 import firebaseConfigImport from "../../firebase-applet-config.json";
-import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog } from "../types";
+import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, SubscriptionTier, EntitlementSource } from "../types";
+import { DEFAULT_TIER } from "./subscription";
 import { MealTemplate } from "./templates";
 
 export const TEMPLATE_SYNC_VERSION = 1;
@@ -148,7 +149,11 @@ export interface VaelorUserDoc {
   profileCompleted: boolean;
   onboardingAnswers: OnboardingAnswers | null;
   onboardingAnalysis?: GeminiAnalysisPayload | null;
-  subscriptionTier?: string;
+  // --- Subscription entitlement (v1: always `free`; populated by future billing) ---
+  subscriptionTier?: SubscriptionTier;
+  trialStartedAt?: string | null;
+  trialEndsAt?: string | null;
+  entitlementSource?: EntitlementSource;
 }
 
 /**
@@ -168,7 +173,7 @@ export async function syncUserOnLogin(
       profileCompleted: onboardingAnswersBackup !== null,
       onboardingAnswers: onboardingAnswersBackup,
       onboardingAnalysis: onboardingAnalysisBackup || null,
-      subscriptionTier: "pro"
+      subscriptionTier: DEFAULT_TIER
     };
   }
 
@@ -189,7 +194,7 @@ export async function syncUserOnLogin(
         profileCompleted: onboardingAnswersBackup !== null,
         onboardingAnswers: onboardingAnswersBackup,
         onboardingAnalysis: onboardingAnalysisBackup || null,
-        subscriptionTier: "pro"
+        subscriptionTier: DEFAULT_TIER
       };
       await setDoc(userRef, newDoc);
       return newDoc;
@@ -224,7 +229,7 @@ export async function syncUserOnLogin(
         profileCompleted: answers !== null,
         onboardingAnswers: answers,
         onboardingAnalysis: analysis,
-        subscriptionTier: "pro"
+        subscriptionTier: DEFAULT_TIER
       };
     }
 
@@ -250,7 +255,7 @@ export async function syncUserOnLogin(
       profileCompleted: answers !== null,
       onboardingAnswers: answers,
       onboardingAnalysis: analysis,
-      subscriptionTier: "pro"
+      subscriptionTier: DEFAULT_TIER
     };
   }
 }
@@ -420,6 +425,25 @@ export async function deleteUserWeightLog(_userId: string, logId: string): Promi
   }
 }
 
+/**
+ * Every top-level collection that stores documents keyed to a `userId`. This is the
+ * single source of truth for account-data erasure: when a new user-owned collection
+ * is added, append it here and the erase pass covers it automatically.
+ *
+ * `searchAnalytics` is intentionally absent — it is anonymous (no userId) and so has
+ * nothing to erase. `barcodeCache` is shared, non-personal data and must NEVER be
+ * purged on erasure.
+ */
+export const USER_OWNED_LOG_COLLECTIONS = ["foodLogs", "sleepLogs", "weightLogs"] as const;
+
+/**
+ * Erase a user's tracked content. This is a CONTENT RESET, not account deletion:
+ * the account stays active (the in-app modal states this), so the user document is
+ * reset to an empty profile rather than deleted, and the email is retained for the
+ * still-active login. It removes every user-linked log + the mealTemplates
+ * subcollection, leaving no orphaned tracking data. Full account+email deletion is
+ * handled out-of-band via the Grievance Officer request flow (see docs/legal).
+ */
 export async function eraseUserCloudData(userId: string): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
@@ -434,8 +458,7 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
       onboardingAnalysis: null
     }, { merge: true });
 
-    const collectionsToPurge = ["foodLogs", "sleepLogs", "weightLogs", "recoveryMetrics"];
-    for (const colName of collectionsToPurge) {
+    for (const colName of USER_OWNED_LOG_COLLECTIONS) {
       const q = query(collection(db, colName), where("userId", "==", userId));
       const snap = await getDocs(q);
       for (const d of snap.docs) {
@@ -638,6 +661,13 @@ export type SearchAnalyticsEvent =
 // Skips silently if cloud sync is disabled, the user is signed out, or the
 // client is offline (this project uses getFirestore without persistent cache,
 // so offline writes would fail outright rather than queue).
+//
+// PRIVACY: these events are ANONYMOUS. We require a signed-in session to write
+// (abuse control, enforced by the firestore.rules `auth != null` check) but we
+// deliberately do NOT store the uid or any identifier. With no user link there is
+// nothing for account erasure to clean up — the orphan is removed by design, not
+// by a delete pass. Do not re-introduce `userId` here without a matching erasure
+// path and a Privacy Policy update.
 export function logSearchEvent(payload: SearchAnalyticsEvent): void {
   if (!CLOUD_SYNC_ENABLED) return;
   if (!auth.currentUser) return;
@@ -645,7 +675,6 @@ export function logSearchEvent(payload: SearchAnalyticsEvent): void {
 
   addDoc(collection(db, "searchAnalytics"), {
     ...payload,
-    userId: auth.currentUser.uid,
     timestamp: serverTimestamp()
   }).catch(() => {
     // Analytics failures must never surface to the user.

@@ -1,0 +1,129 @@
+# Vaelor — Privacy Policy
+
+**Status: DRAFT for review by qualified counsel before publication.**
+**Effective date:** [EFFECTIVE_DATE] · **Version:** 1.0
+
+This document describes the data practices of the Vaelor application ("Vaelor",
+"we", "us") as implemented in its first public release. It is written to match the
+app's actual behavior. Replace every `[BRACKET]` value before publishing.
+
+---
+
+## 1. Who we are
+
+Vaelor is operated by [LEGAL_ENTITY_NAME], [ENTITY_TYPE, e.g. a company incorporated
+in India], [REGISTERED_ADDRESS]. For privacy questions, contact our Grievance Officer
+(Section 12).
+
+## 2. Scope
+
+This policy applies to the Vaelor mobile/web application distributed via Google Play.
+Vaelor is a physique, nutrition, and recovery **tracking and analytics** tool.
+
+## 3. What we collect
+
+We collect only what the app needs to function:
+
+**a. Account information (via Google Sign-In).** When you sign in with Google, we
+receive your **name, email address, and a Google account identifier (uid)**. We do
+not receive your Google password.
+
+**b. Profile and onboarding details you enter.** First name, goal, gender, age,
+height, weight, body-fat percentage, activity level, training experience, selected
+frustrations, and desired physique style. These are used to compute your estimates.
+
+**c. Tracking data you log.** Food/nutrition entries (name and calories/protein/
+carbs/fats), sleep entries (duration and a quality rating), bodyweight entries, and
+meal templates you create — each with a timestamp.
+
+**d. Derived analytics.** Estimates we calculate **on your device** from the above
+(e.g. TDEE, FFMI, recovery and adherence scores). These calculations are
+**deterministic formulas — Vaelor does not use artificial intelligence**.
+
+**e. Anonymous usage telemetry.** When you search the food database, we may record
+the search text and result count to improve the database. **These records contain no
+identifier and are not linked to your account.**
+
+**f. Barcode lookups.** When you scan a product barcode, the **barcode number** is
+sent to Open Food Facts (Section 7) to retrieve nutrition information.
+
+**We do not collect:** precise or background location, contacts, photos or media
+files, microphone audio, or any health-sensor/wearable data.
+
+## 4. Camera
+
+Vaelor requests **camera access only** to scan product barcodes. The camera feed is
+used on your device to read the barcode in real time. **No image or video is captured,
+stored, or transmitted.**
+
+## 5. How we use your data
+
+- To provide the service: store your profile and logs and sync them across your sessions.
+- To compute your on-device estimates and tracking insights.
+- To maintain and improve the food database (using anonymous search telemetry only).
+- To secure the service and respond to your requests.
+
+We do **not** sell your data, use it for advertising, or use it to train any model.
+
+## 6. Where your data is stored
+
+Account and tracking data are stored in **Google Firebase (Authentication and Cloud
+Firestore)** and cached on your device's local storage for offline use. Firebase may
+process data on Google infrastructure located [REGION — confirm in Firebase Console],
+which may be outside India. By using Vaelor you consent to this transfer where consent
+is the applicable basis.
+
+## 7. Third parties we share data with
+
+| Provider | Purpose | Data shared |
+|---|---|---|
+| Google Firebase (Auth, Firestore) | Authentication and database | Account + tracking data |
+| Google Sign-In | Login | Google account authentication |
+| Open Food Facts | Nutrition lookup | Barcode number only |
+| Google Fonts | Fonts | Standard network info (IP, user-agent) |
+| [HOSTING_PROVIDER, e.g. Vercel] | App hosting | Standard request logs (IP) |
+
+These providers act as our processors/sub-processors or as independent services for
+the limited purposes above. We have no other data-sharing arrangements.
+
+## 8. How long we keep data
+
+We keep your account and tracking data for as long as your account exists. You can
+erase all your tracking data at any time in-app (Section 9). Anonymous search
+telemetry and the shared barcode cache contain no personal data and are retained to
+operate the service.
+
+## 9. Your choices and rights
+
+- **Erase your data:** In the app, **Profile ▸ Erase All Data** permanently deletes
+  your logs, meal templates, and profile details. Your login remains active so you can
+  start fresh.
+- **Delete your account entirely** (including your email): contact our Grievance
+  Officer (Section 12) and we will delete your account record within [30] days.
+- **Access / correct:** you can view and edit your profile in-app, or request a copy
+  by contacting us.
+- Depending on your location (e.g. India's DPDP Act, or the EU/UK GDPR), you may have
+  additional rights to access, correction, erasure, portability, and to withdraw
+  consent. To exercise them, contact the Grievance Officer.
+
+## 10. Children
+
+Vaelor is not directed to children under [MINIMUM_AGE]. Do not use Vaelor if you are
+under that age. If you believe a child has provided us data, contact us for deletion.
+
+## 11. Security
+
+We use industry-standard measures including encrypted transport (TLS) and access
+rules that restrict each user's data to their own account. No method of transmission
+or storage is perfectly secure.
+
+## 12. Grievance Officer / contact
+
+In accordance with applicable Indian law, our Grievance Officer is:
+**[GRIEVANCE_OFFICER_NAME]**, email **[GRIEVANCE_EMAIL]**, address
+[ADDRESS]. We aim to acknowledge and resolve complaints within [30] days.
+
+## 13. Changes
+
+We may update this policy. Material changes will be notified in-app or by updating the
+effective date and version above. Continued use after an update constitutes acceptance.

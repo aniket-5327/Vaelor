@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { User, Edit3, Settings, Shield, LogOut, ArrowLeft } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../../types";
+import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, SubscriptionTier } from "../../types";
 import { EditProfileMenu } from "./EditProfileMenu";
 import { User as FirebaseUser } from "firebase/auth";
 import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED } from "../../utils/firebase";
+import { DEFAULT_TIER } from "../../utils/subscription";
 import { mockAnswers, mockAiAnalysis } from "../../utils/mockData";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../../styles/radii";
@@ -27,6 +28,12 @@ interface ProfileDrawerProps {
   onSectionChange: (section: string | null) => void;
   onGoogleSignIn?: () => Promise<void>;
   biomechanics: any;
+  /**
+   * Resolved entitlement tier. v1 has no billing, so callers may omit this and it
+   * defaults to `free`. When Play Billing / RevenueCat is integrated, thread the
+   * real tier (via resolveEffectiveTier) down from app state.
+   */
+  subscriptionTier?: SubscriptionTier;
 }
 
 export function ProfileDrawer({ 
@@ -43,11 +50,16 @@ export function ProfileDrawer({
   activeSection,
   onSectionChange,
   onGoogleSignIn,
-  biomechanics: _biomechanics
+  biomechanics: _biomechanics,
+  subscriptionTier = DEFAULT_TIER
 }: ProfileDrawerProps) {
-  
+
   // Local state for erase confirmation modal
   const [showEraseConfirm, setShowEraseConfirm] = useState(false);
+
+  // v1: every account resolves to `free`, so this card shows the free state.
+  // It flips automatically once a real tier is threaded in (see prop docs).
+  const isPremiumActive = subscriptionTier === "premium" || subscriptionTier === "trial";
 
   const handleBack = () => {
     onSectionChange(null); // return to main Profile
@@ -226,7 +238,7 @@ export function ProfileDrawer({
                           <div className={`p-4 ${RADIUS.md} border ${COLOR.warning.border} ${COLOR.warning.tint} space-y-2`}>
                             <span className={`text-xs font-semibold uppercase tracking-wider ${COLOR.warning.text}`}>Provisioning Pending</span>
                             <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
-                              Connect with Google is running offline because automatic database setup is waiting for terms approval in AI Studio. Define credentials inside `VITE_FIREBASE_*` to activate.
+                              Google sign-in is running offline because cloud sync is not configured. Define your Firebase credentials (`VITE_FIREBASE_*`) to activate.
                             </p>
                             <button 
                               disabled 
@@ -270,12 +282,14 @@ export function ProfileDrawer({
                         <span className={`text-xs font-semibold ${TEXT.primary}`}>
                           Vaelor <span className={`font-semibold ${COLOR.warning.text}`}>Plus</span>
                         </span>
-                        <span className={badge("premium")}>
-                          Active
+                        <span className={isPremiumActive ? badge("premium") : badge("neutral")}>
+                          {isPremiumActive ? "Active" : "Free Plan"}
                         </span>
                       </div>
                       <p className={`text-xs ${TEXT.tertiary} mt-2 font-light leading-relaxed`}>
-                        Premium biometric analytics & clinical-grade intelligence active.
+                        {isPremiumActive
+                          ? "All Vaelor analytics and tracking features are unlocked."
+                          : "You're on the Free plan with full access to tracking and analytics. Vaelor Plus is coming soon."}
                       </p>
                     </div>
                   </div>
@@ -298,8 +312,8 @@ export function ProfileDrawer({
                     </div>
                     
                     <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
-                       <span className={`block mb-1 ${TYPE.label}`}>Analytics & Notifications</span>
-                       <span className={`block text-xs ${TEXT.secondary}`}>Disabled For Privacy</span>
+                       <span className={`block mb-1 ${TYPE.label}`}>Ads & Tracking</span>
+                       <span className={`block text-xs ${TEXT.secondary}`}>No ads, no push notifications, no third-party analytics.</span>
                     </div>
 
                     <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>

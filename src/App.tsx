@@ -306,7 +306,7 @@ function AppInner() {
 
   useEffect(() => {
     if (isFirebaseSetupPlaceholder) {
-      setAuthError("Vaelor Sync Warning: Firebase is currently running in robust offline cache mode because automatic provisioning is pending Terms of Service acceptance in the AI Studio UI. To sync your data globally with Google Auth, please accept the Firebase setup prompt, or define custom environment variables.");
+      setAuthError("Vaelor is running in offline mode — cloud sync is not configured. Your data is saved on this device. To enable Google sign-in and cloud sync, configure your Firebase credentials (VITE_FIREBASE_* environment variables).");
     }
   }, []);
 
@@ -556,7 +556,7 @@ function AppInner() {
               profileCompleted: backupAnswers !== null,
               onboardingAnswers: backupAnswers,
               onboardingAnalysis: backupAnalysis || null,
-              subscriptionTier: "pro"
+              subscriptionTier: "free"
             },
             () => setSyncStatus(prev => ({ ...prev, firestore: "TIMEOUT", profile: "DOMESTIC_BACKUP" }))
           );
@@ -1011,7 +1011,7 @@ function AppInner() {
       console.error("Vaelor Google auth trigger failure: ", err);
       const errMsg = err instanceof Error ? err.message : String(err);
       if (errMsg.includes("api-key-not-valid") || errMsg.includes("invalid-api-key") || errMsg.includes("invalid api-key")) {
-        setAuthError("Configuration Pending: Firebase automatic provisioning is currently waiting for you to accept the Terms of Service in the AI Studio UI workspace prompt, or you can paste your custom Firebase keys in the Settings/Secrets tab inside variables VITE_FIREBASE_*.");
+        setAuthError("Sign-in is unavailable because cloud sync is not configured. Your data remains saved on this device. To enable Google sign-in, configure your Firebase credentials (VITE_FIREBASE_* environment variables).");
       } else if (errMsg.includes("unauthorized-domain") || errMsg.includes("auth/unauthorized-domain")) {
         setAuthError(`Firebase Unauthorized Domain: The current domain '${window.location.hostname}' is not authorized in your Firebase Project under Authentication > Settings > Authorized domains. To resolve this: 1) Go to your Firebase Console. 2) Go to Authentication > Settings > Authorized domains. 3) Add '${window.location.hostname}' as an authorized domain. 4) Refresh and retry.`);
       } else {

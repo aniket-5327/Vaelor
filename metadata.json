@@ -1,6 +1,6 @@
 {
   "name": "Vaelor",
-  "description": "Scientific mobile-first body intelligence and physique analytics offering clinical estimations for TDEE, FFMI, and AI-powered strategy summaries.",
+  "description": "Mobile-first physique and nutrition analytics. Estimates TDEE, FFMI, and recovery/strategy summaries locally using a deterministic biomechanics engine. No external AI and no server-side processing.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

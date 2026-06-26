@@ -2,97 +2,120 @@
   "entities": {
     "User": {
       "title": "User",
-      "description": "User profile data for Vaelor",
+      "description": "User profile + entitlement data for Vaelor",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "description": "The firebase auth uid" },
-        "name": { "type": "string", "description": "User display name" },
-        "email": { "type": "string", "description": "User email address" },
-        "createdAt": { "type": "string", "description": "Date ISO string of profile registration" },
-        "profileCompleted": { "type": "boolean", "description": "Check if user has finished onboarding" },
-        "onboardingAnswers": { "type": "object", "description": "Physiological questions payload" }
+        "uid": { "type": "string", "description": "The Firebase Auth uid" },
+        "name": { "type": "string", "description": "User display name (from Google)" },
+        "email": { "type": "string", "description": "User email address (from Google)" },
+        "createdAt": { "type": "string", "description": "ISO string of profile registration" },
+        "profileCompleted": { "type": "boolean", "description": "Whether onboarding is finished" },
+        "onboardingAnswers": { "type": "object", "description": "Onboarding answers payload (see OnboardingAnswers in src/types.ts)" },
+        "onboardingAnalysis": { "type": "object", "description": "Deterministic analysis payload (NOT AI-generated)" },
+        "subscriptionTier": { "type": "string", "description": "Entitlement tier: free | trial | premium (v1: always free)" },
+        "trialStartedAt": { "type": "string", "description": "ISO string; set only by a future billing layer" },
+        "trialEndsAt": { "type": "string", "description": "ISO string; set only by a future billing layer" },
+        "entitlementSource": { "type": "string", "description": "none | play_billing | revenuecat | promo (v1: none)" }
       },
       "required": ["uid", "email"]
     },
     "FoodLog": {
       "title": "FoodLog",
-      "description": "Individual nutritional registration",
+      "description": "Individual nutrition entry",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
         "userId": { "type": "string" },
-        "timestamp": { "type": "number" },
+        "name": { "type": "string" },
+        "calories": { "type": "number" },
+        "protein": { "type": "number" },
+        "carbs": { "type": "number" },
+        "fats": { "type": "number" },
+        "timestamp": { "type": "number" }
+      },
+      "required": ["id", "userId", "calories", "timestamp"]
+    },
+    "SleepLog": {
+      "title": "SleepLog",
+      "description": "Sleep entry (duration + qualitative rating only)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "totalMinutes": { "type": "number" },
+        "quality": { "type": "string", "description": "Poor | Fair | Good | Optimal" },
+        "timestamp": { "type": "number" }
+      },
+      "required": ["id", "userId", "totalMinutes", "timestamp"]
+    },
+    "WeightLog": {
+      "title": "WeightLog",
+      "description": "Bodyweight check-in (weight only)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "weight": { "type": "number" },
+        "timestamp": { "type": "number" }
+      },
+      "required": ["id", "userId", "weight", "timestamp"]
+    },
+    "MealTemplate": {
+      "title": "MealTemplate",
+      "description": "User-defined meal template (users/{uid}/mealTemplates subcollection)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" },
+        "items": { "type": "array", "description": "TemplateItem[]: { food, qty, unit }" },
+        "schemaVersion": { "type": "number" },
+        "syncVersion": { "type": "number" }
+      },
+      "required": ["id", "name", "items"]
+    },
+    "SearchAnalyticsEvent": {
+      "title": "SearchAnalyticsEvent",
+      "description": "ANONYMOUS, write-only nutrition-search telemetry. Carries no userId.",
+      "type": "object",
+      "properties": {
+        "event": { "type": "string", "description": "search_query | search_select | search_no_result | search_abandon" },
+        "query": { "type": "string" },
+        "resultCount": { "type": "number" },
+        "selectedFood": { "type": "string" },
+        "selectedCategory": { "type": "string" },
+        "selectedRank": { "type": "number" },
+        "timestamp": { "type": "string", "description": "serverTimestamp" }
+      },
+      "required": ["event", "timestamp"]
+    },
+    "BarcodeCacheEntry": {
+      "title": "BarcodeCacheEntry",
+      "description": "Shared, cross-user barcode -> nutrition cache. Non-personal. Doc id is the barcode.",
+      "type": "object",
+      "properties": {
+        "barcode": { "type": "string" },
+        "name": { "type": "string" },
         "calories": { "type": "number" },
         "protein": { "type": "number" },
         "carbs": { "type": "number" },
         "fat": { "type": "number" },
-        "mealName": { "type": "string" }
+        "servingSizeGrams": { "type": "number" },
+        "servingSizeDisplay": { "type": "string" },
+        "schemaVersion": { "type": "number" },
+        "source": { "type": "string", "description": "off | user_correction" }
       },
-      "required": ["id", "userId", "calories"]
-    },
-    "SleepLog": {
-      "title": "SleepLog",
-      "description": "Sleep analytics registration",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "userId": { "type": "string" },
-        "timestamp": { "type": "number" },
-        "totalMinutes": { "type": "number" },
-        "deepMinutes": { "type": "number" },
-        "remMinutes": { "type": "number" },
-        "lightMinutes": { "type": "number" },
-        "sleepScore": { "type": "number" }
-      },
-      "required": ["id", "userId", "totalMinutes"]
-    },
-    "WeightLog": {
-      "title": "WeightLog",
-      "description": "Bodyweight status checked relative to goals",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "userId": { "type": "string" },
-        "timestamp": { "type": "number" },
-        "weight": { "type": "number" },
-        "bodyFat": { "type": "number" }
-      },
-      "required": ["id", "userId", "weight"]
-    },
-    "RecoveryMetric": {
-      "title": "RecoveryMetric",
-      "description": "Recovery indicator tracker registration",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "userId": { "type": "string" },
-        "timestamp": { "type": "number" },
-        "recoveryScore": { "type": "number" },
-        "notes": { "type": "string" }
-      },
-      "required": ["id", "userId", "recoveryScore"]
+      "required": ["barcode", "schemaVersion"]
     }
   },
   "firestore": {
-    "/users/{userId}": {
-      "schema": "User",
-      "description": "Vaelor user accounts"
-    },
-    "/foodLogs/{logId}": {
-      "schema": "FoodLog",
-      "description": "Nutrition entries"
-    },
-    "/sleepLogs/{logId}": {
-      "schema": "SleepLog",
-      "description": "Sleep entries"
-    },
-    "/weightLogs/{logId}": {
-      "schema": "WeightLog",
-      "description": "Weight check-ins"
-    },
-    "/recoveryMetrics/{metricId}": {
-      "schema": "RecoveryMetric",
-      "description": "Recovery entries"
-    }
+    "/users/{userId}": { "schema": "User", "description": "Vaelor user accounts (owner-only)" },
+    "/users/{userId}/mealTemplates/{templateId}": { "schema": "MealTemplate", "description": "Meal templates (owner-only)" },
+    "/foodLogs/{logId}": { "schema": "FoodLog", "description": "Nutrition entries (owner-only via userId)" },
+    "/sleepLogs/{logId}": { "schema": "SleepLog", "description": "Sleep entries (owner-only via userId)" },
+    "/weightLogs/{logId}": { "schema": "WeightLog", "description": "Weight check-ins (owner-only via userId)" },
+    "/searchAnalytics/{eventId}": { "schema": "SearchAnalyticsEvent", "description": "Anonymous write-only search telemetry" },
+    "/barcodeCache/{barcode}": { "schema": "BarcodeCacheEntry", "description": "Shared non-personal nutrition cache" }
   }
 }
