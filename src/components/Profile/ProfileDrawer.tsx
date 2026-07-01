@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { User, Edit3, Settings, Shield, LogOut, ArrowLeft } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { User, Edit3, Settings, Shield, LogOut, ArrowLeft, FileText, Mail, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, SubscriptionTier } from "../../types";
 import { EditProfileMenu } from "./EditProfileMenu";
@@ -12,6 +13,7 @@ import { RADIUS, CARD_RADIUS } from "../../styles/radii";
 import { TYPE } from "../../styles/typography";
 import { badge, statusDot } from "../../styles/badges";
 import { button } from "../../styles/buttons";
+import { SUPPORT_EMAIL, LEGAL_ROUTES } from "../../config/legal";
 
 interface ProfileDrawerProps {
   isOpen: boolean;
@@ -53,6 +55,8 @@ export function ProfileDrawer({
   biomechanics: _biomechanics,
   subscriptionTier = DEFAULT_TIER
 }: ProfileDrawerProps) {
+
+  const navigate = useNavigate();
 
   // Local state for erase confirmation modal
   const [showEraseConfirm, setShowEraseConfirm] = useState(false);
@@ -145,6 +149,10 @@ export function ProfileDrawer({
                   <button onClick={() => onSectionChange("about")} className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
                     <Shield className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
                     <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>About Vaelor</span>
+                  </button>
+                  <button onClick={() => onSectionChange("legal")} className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
+                    <FileText className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
+                    <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Legal & Support</span>
                   </button>
                 </div>
                 
@@ -399,7 +407,70 @@ export function ProfileDrawer({
                 </div>
              )}
 
-              {activeSection === "logout_confirm" && (
+              {activeSection === "legal" && (
+                <div className={`flex flex-col h-full ${BACKGROUND.raised} font-sans`}>
+                  <div className={`p-4 border-b ${BORDER.hairline} flex items-center justify-between`}>
+                    <button onClick={handleBack} className={`text-xs uppercase tracking-wider ${TEXT.disabled} hover:${TEXT.primary} transition-colors flex items-center gap-1`}>
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      Back
+                    </button>
+                    <span className={`text-sm font-semibold ${TEXT.primary}`}>Legal & Support</span>
+                  </div>
+
+                  <div className="p-6 flex flex-col gap-4 flex-grow overflow-y-auto">
+                    <div className="space-y-1">
+                      <button
+                        onClick={() => navigate(LEGAL_ROUTES.privacy)}
+                        className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-white/5 transition-colors group`}
+                      >
+                        <FileText className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
+                        <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Privacy Policy</span>
+                      </button>
+
+                      <button
+                        onClick={() => navigate(LEGAL_ROUTES.terms)}
+                        className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-white/5 transition-colors group`}
+                      >
+                        <FileText className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
+                        <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Terms & Conditions</span>
+                      </button>
+
+                      <a
+                        href={`mailto:${SUPPORT_EMAIL}`}
+                        className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-white/5 transition-colors group`}
+                      >
+                        <Mail className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
+                        <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Contact Support</span>
+                      </a>
+                    </div>
+
+                    {/* Delete Account — placeholder action only. No account/data deletion
+                        logic runs here; it opens a pre-addressed email per the documented
+                        manual process (docs/legal/contact-grievance-policy.md §4). */}
+                    <div className={`pt-4 border-t ${BORDER.hairline} space-y-2`}>
+                      <span className={TYPE.label}>Danger Zone</span>
+                      <p className={`text-xs ${TEXT.tertiary} leading-relaxed`}>
+                        Account deletion is handled manually for now. Requesting deletion emails our support inbox with your account details pre-filled.
+                      </p>
+                      <a
+                        href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Account Deletion")}${user?.email ? `&body=${encodeURIComponent(`Please delete my Vaelor account associated with: ${user.email}`)}` : ""}`}
+                        className={`w-full ${button("danger", "md")} text-xs uppercase tracking-wider flex items-center justify-center gap-2`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        Delete Account
+                      </a>
+                    </div>
+
+                    {/* App Version */}
+                    <div className={`mt-auto space-y-1 ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} px-4 py-3`}>
+                      <span className={`block ${TYPE.label}`}>App Version</span>
+                      <span className={`block text-xs ${TEXT.primary}`}>{__APP_VERSION__}</span>
+                    </div>
+                  </div>
+                </div>
+             )}
+
+             {activeSection === "logout_confirm" && (
                 <div className={`flex flex-col h-full ${BACKGROUND.raised} font-sans`}>
                   <div className={`p-4 border-b ${BORDER.hairline} flex items-center justify-between`}>
                     <button onClick={handleBack} className={`text-xs uppercase tracking-wider ${TEXT.disabled} hover:${TEXT.primary} transition-colors flex items-center gap-1`}>

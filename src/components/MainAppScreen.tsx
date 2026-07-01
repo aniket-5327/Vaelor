@@ -93,14 +93,15 @@ export function MainAppScreen({
 
   // Detect if profile routes are active
   const profilePaths = [
-    'profile', 
-    'profile/edit', 
+    'profile',
+    'profile/edit',
     'profile/logout_confirm',
-    'profile/settings', 
-    'profile/account', 
-    'profile/about', 
-    'settings', 
-    'account', 
+    'profile/settings',
+    'profile/account',
+    'profile/about',
+    'profile/legal',
+    'settings',
+    'account',
     'about'
   ];
   const isProfileOpen = profilePaths.includes(cleanPath);

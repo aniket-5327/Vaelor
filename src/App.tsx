@@ -12,6 +12,7 @@ import IntroSequenceScreen from "./components/IntroSequenceScreen";
 import OnboardingFlow from "./components/OnboardingFlow";
 import AnalysisScreen from "./components/AnalysisScreen";
 import { MainAppScreen } from "./components/MainAppScreen";
+import { LegalPage } from "./components/Legal/LegalPage";
 import ScreenErrorBoundary from "./components/ScreenErrorBoundary";
 import { DevToggle } from "./components/DevToggle";
 import { DebugConsole } from "./components/DebugConsole";
@@ -854,6 +855,10 @@ function AppInner() {
     // Skip redirection on simulated preview routes
     if (location.pathname.startsWith("/preview-")) return;
 
+    // Legal pages are public (Play Store / compliance require an unauthenticated
+    // URL). Never redirect them through the auth/onboarding gate.
+    if (location.pathname.startsWith("/legal")) return;
+
     // Prevent routing checks until Firestore profile data is fully resolved (success, fallback, or fail)
     if (CLOUD_SYNC_ENABLED && user) {
       if (syncStatus.profile === "PENDING" || syncStatus.profile === "FETCHING") {
@@ -895,7 +900,7 @@ function AppInner() {
       "/dashboard", "/nutrition", "/progress", "/recovery", "/weekly-report",
       "/profile", "/settings", "/account", "/about",
       "/profile/edit", "/profile/logout_confirm",
-      "/profile/settings", "/profile/account", "/profile/about"
+      "/profile/settings", "/profile/account", "/profile/about", "/profile/legal"
     ];
 
     const isSecureRoute = secureRoutes.includes(location.pathname);
@@ -1656,6 +1661,21 @@ function AppInner() {
     return firstSeg || "/";
   }, [location.pathname]);
 
+  // Public hosted legal pages (sourced from docs/legal/*.md). Rendered as a
+  // standalone branch — outside the auth/loader gate and the app's
+  // AnimatePresence screen-transition system — so they load instantly for
+  // anyone (Play Store / compliance require a public, unauthenticated URL).
+  if (location.pathname === "/legal/privacy" || location.pathname === "/legal/terms") {
+    const doc = location.pathname === "/legal/terms" ? "terms" : "privacy";
+    return (
+      <div className={`w-full h-full relative overflow-hidden ${BACKGROUND.canvas} ${FONT.body}`}>
+        <ScreenErrorBoundary screenName={`legal-${doc}`}>
+          <LegalPage doc={doc} />
+        </ScreenErrorBoundary>
+      </div>
+    );
+  }
+
   if (!isVisualLoadingComplete) {
     return (
       <div className={`w-full h-full flex flex-col justify-center items-center ${BACKGROUND.canvas} text-center p-8 relative overflow-hidden ${FONT.body} select-none animate-none`}>
@@ -1814,6 +1834,7 @@ function AppInner() {
             <Route path="/profile/settings" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
             <Route path="/profile/account" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
             <Route path="/profile/about" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
+            <Route path="/profile/legal" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} />} />
 
             {/* Preview-Based Simulated Ecosystem Routes */}
             <Route path="/preview-dashboard" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
@@ -1831,6 +1852,7 @@ function AppInner() {
             <Route path="/preview-profile/settings" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
             <Route path="/preview-profile/account" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
             <Route path="/preview-profile/about" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-profile/legal" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
