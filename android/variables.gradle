@@ -13,4 +13,8 @@ ext {
     androidxJunitVersion = '1.3.0'
     androidxEspressoCoreVersion = '3.7.0'
     cordovaAndroidVersion = '14.0.1'
+    // Bundle the Google Sign-In runtime deps (play-services-auth, credentials,
+    // googleid) for @capacitor-firebase/authentication. Defaults to false in the
+    // plugin (compileOnly), which would crash native Google Sign-In at runtime.
+    rgcfaIncludeGoogle = true
 }

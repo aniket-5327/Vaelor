@@ -160,6 +160,11 @@
     "@babel/helper-string-parser" "^7.29.7"
     "@babel/helper-validator-identifier" "^7.29.7"
 
+"@capacitor-firebase/authentication@^8.3.0":
+  version "8.3.0"
+  resolved "https://registry.npmjs.org/@capacitor-firebase/authentication/-/authentication-8.3.0.tgz"
+  integrity sha512-ecbZxyzNVDOE6tE0iaAD9fZZh5GuoKPq//b+Zkx4k51/P6NNksst2IpbdlZHHAOF5jGWVPrgXec8ujz3CiRd9Q==
+
 "@capacitor/android@^8.4.1":
   version "8.4.1"
   resolved "https://registry.npmjs.org/@capacitor/android/-/android-8.4.1.tgz"
@@ -188,7 +193,7 @@
     tslib "^2.8.1"
     xml2js "^0.6.2"
 
-"@capacitor/core@^8.4.0", "@capacitor/core@^8.4.1":
+"@capacitor/core@^8.4.0", "@capacitor/core@^8.4.1", "@capacitor/core@>=8.0.0":
   version "8.4.1"
   resolved "https://registry.npmjs.org/@capacitor/core/-/core-8.4.1.tgz"
   integrity sha512-xqhOGLbTAYeOWK+IDUNSjQJAPapQjRHrIcgk9PYp52or9zFTaaMko31uNi16N6W+CRJ8VrRram6fOYILkBG2Hg==
@@ -1370,7 +1375,7 @@ fdir@^6.4.4, fdir@^6.5.0:
   resolved "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz"
   integrity sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==
 
-firebase@^12.14.0:
+firebase@^12.14.0, firebase@^12.6.0:
   version "12.14.0"
   resolved "https://registry.npmjs.org/firebase/-/firebase-12.14.0.tgz"
   integrity sha512-aEZ/lniDR1hOCYpx/x/V8Nrrqq9pepKDNkqP/4WGZFC69gTv6F59Z4/54W/SUP4L/hFlrRNmWj35aweQq+IHow==

@@ -18,6 +18,15 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https',
   },
+  plugins: {
+    FirebaseAuthentication: {
+      // skipNativeAuth: the plugin only brokers native Google account selection
+      // and returns an idToken; the Firebase JS SDK remains the single source of
+      // auth truth (so onAuthStateChanged + Firestore web SDK behave as on web).
+      skipNativeAuth: true,
+      providers: ['google.com'],
+    },
+  },
 };
 
 export default config;

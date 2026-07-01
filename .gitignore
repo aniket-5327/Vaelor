@@ -1,6 +1,12 @@
 node_modules
 dist
 
+# IDE project metadata (local to each developer's machine)
+.idea/
+
+# Firebase Android config — per-developer/per-environment, not committed
+android/app/google-services.json
+
 # Local working scratch / one-off data dumps (not part of the app)
 scratch/
 all_names.txt

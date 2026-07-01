@@ -1,8 +1,9 @@
 import { initializeApp, FirebaseApp } from "firebase/app";
-import { 
-  getAuth, 
-  GoogleAuthProvider, 
-  signInWithPopup, 
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithCredential,
   signOut,
   setPersistence,
   inMemoryPersistence,
@@ -10,6 +11,8 @@ import {
   User as FirebaseUser,
   Auth
 } from "firebase/auth";
+import { Capacitor } from "@capacitor/core";
+import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import {
   getFirestore,
   doc,
@@ -526,9 +529,25 @@ export async function loginWithGoogle(): Promise<void> {
   if (!CLOUD_SYNC_ENABLED || !googleProvider) return;
 
   try {
-    await signInWithPopup(auth, googleProvider);
+    if (Capacitor.isNativePlatform()) {
+      // Native (Android): signInWithPopup cannot complete inside a WebView, so
+      // use native Google Sign-In to obtain an idToken, then exchange it for a
+      // Firebase credential. With plugins.FirebaseAuthentication.skipNativeAuth
+      // = true, the plugin only brokers the Google account selection; the JS SDK
+      // performs the actual sign-in, so onAuthStateChanged fires exactly as on web.
+      const result = await FirebaseAuthentication.signInWithGoogle();
+      const idToken = result.credential?.idToken;
+      if (!idToken) {
+        throw new Error("Native Google Sign-In returned no idToken");
+      }
+      const credential = GoogleAuthProvider.credential(idToken);
+      await signInWithCredential(auth, credential);
+    } else {
+      // Web: unchanged popup flow.
+      await signInWithPopup(auth, googleProvider);
+    }
   } catch (err) {
-    console.error("Authentication popup failed: ", err);
+    console.error("Authentication failed: ", err);
     throw err;
   }
 }
