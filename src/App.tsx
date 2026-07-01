@@ -259,25 +259,21 @@ function PreviewAppScreen({
 function AppInner() {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [firebaseChecked, setFirebaseChecked] = useState(false);
-  const [loadingProgress, setLoadingProgress] = useState(0);
   const [isVisualLoadingComplete, setIsVisualLoadingComplete] = useState(false);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
 
   // Boot loader is driven by the real readiness signal only — no artificial
-  // duration floor. As soon as Firebase auth/hydration resolves, the bar fills
-  // and the loader fades. On a local-first cold start this is near-instant.
+  // duration floor and no fake percentage. Auth + Firestore sync duration
+  // varies with network conditions, so a numeric counter would misrepresent
+  // actual progress; the loader fades as soon as Firebase auth/hydration resolves.
   useEffect(() => {
-    if (firebaseChecked) setLoadingProgress(100);
-  }, [firebaseChecked]);
-
-  useEffect(() => {
-    if (loadingProgress === 100) {
+    if (firebaseChecked) {
       const t = setTimeout(() => {
         setIsVisualLoadingComplete(true);
       }, 300);
       return () => clearTimeout(t);
     }
-  }, [loadingProgress]);
+  }, [firebaseChecked]);
   const [authError, setAuthError] = useState<string | null>(null);
 
   // Non-null when a Firestore write has failed. Rendered as a dismissible banner
@@ -1663,33 +1659,48 @@ function AppInner() {
   if (!isVisualLoadingComplete) {
     return (
       <div className={`w-full h-full flex flex-col justify-center items-center ${BACKGROUND.canvas} text-center p-8 relative overflow-hidden ${FONT.body} select-none animate-none`}>
-        {/* Amber accent line at the top */}
-        <div className="absolute top-0 left-0 right-0 h-[2px] bg-amber-500/20" />
-        
+        {/* Brand accent line at the top */}
+        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-500/20 to-transparent" />
+
         {/* Subtle grid background */}
         <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.005)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.005)_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none" />
 
-        {/* Vaelor Logo with smooth pulse */}
+        {/* Vaelor Symbol + Wordmark — same cropped-sprite technique as WelcomeScreen
+            (single vaelor-logo.png, cropped via objectPosition). No numeric readout:
+            auth/sync duration varies with network conditions, so a percentage counter
+            would misrepresent actual progress and read as "stuck" to the user. */}
         <motion.div
-          animate={{ scale: [0.98, 1.02, 0.98], opacity: [0.8, 1, 0.8] }}
+          animate={{ opacity: [0.6, 1, 0.6] }}
           transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-          className="h-16 w-16 mb-8 flex items-center justify-center"
         >
-          <img src="/vaelor-logo.png" alt="Vaelor" className="w-12 h-12 object-contain" />
-        </motion.div>
-        
-        {/* Loading percentage counter */}
-        <div className={`text-3xl font-sans font-extrabold ${TEXT.primary} tracking-tight mb-4`}>
-          {Math.round(loadingProgress)}<span className={`${COLOR.warning.text} text-lg`}>%</span>
-        </div>
-
-        {/* Smooth progress bar */}
-        <div className={`w-48 h-1 bg-white/10 ${RADIUS.full} overflow-hidden mb-3`}>
-          <div 
-            className="h-full bg-amber-500 transition-all duration-150 ease-out" 
-            style={{ width: `${loadingProgress}%` }}
+          <img
+            src="/vaelor-logo.png"
+            aria-hidden="true"
+            alt=""
+            style={{
+              display: 'block',
+              width: '176px',
+              maxWidth: '70vw',
+              height: '44px',
+              objectFit: 'cover',
+              objectPosition: 'center 42%',
+              margin: '0 auto 12px',
+            }}
           />
-        </div>
+          <img
+            src="/vaelor-logo.png"
+            alt="Vaelor"
+            style={{
+              display: 'block',
+              width: '208px',
+              maxWidth: '75vw',
+              height: '16px',
+              objectFit: 'cover',
+              objectPosition: 'center 65%',
+              margin: '0 auto',
+            }}
+          />
+        </motion.div>
       </div>
     );
   }
