@@ -38,4 +38,10 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Barcode scanning (html5-qrcode getUserMedia in the WebView, see
+         ProgressScreen.tsx). Camera is optional: required="false" so devices
+         without a camera can still install; the scanner degrades gracefully. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>
