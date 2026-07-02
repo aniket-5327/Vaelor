@@ -7,6 +7,11 @@ dist
 # Firebase Android config — per-developer/per-environment, not committed
 android/app/google-services.json
 
+# Android release signing — NEVER commit the keystore or its credentials
+android/keystore.properties
+*.jks
+*.keystore
+
 # Local working scratch / one-off data dumps (not part of the app)
 scratch/
 all_names.txt
