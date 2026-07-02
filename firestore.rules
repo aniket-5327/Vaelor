@@ -3,6 +3,14 @@ service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // Meal templates live in a subcollection. The /users match above does NOT
+      // cascade into subcollections, so it needs its own rule. Without this,
+      // cloud template create/sync/delete silently fail AND Delete Account throws
+      // permission-denied on the mealTemplates read (deleteUserAccountData step 2).
+      match /mealTemplates/{templateId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
     }
 
     match /foodLogs/{logId} {
