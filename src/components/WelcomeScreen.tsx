@@ -1,7 +1,10 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
-import { Heart, Brain, Shield } from "lucide-react";
+import { Heart, Brain, Shield, Check } from "lucide-react";
 import { FONT, TYPE } from "../styles/typography";
 import { COLOR, TEXT } from "../styles/colors";
+import { LEGAL_ROUTES } from "../config/legal";
 
 interface WelcomeScreenProps {
   onStart: () => void;
@@ -45,6 +48,9 @@ export default function WelcomeScreen({
   onClearError,
   onLogout
 }: WelcomeScreenProps) {
+  const navigate = useNavigate();
+  // Gate Google Sign-In behind an explicit legal-agreement tick.
+  const [agreedToLegal, setAgreedToLegal] = useState(false);
   return (
     <div id="welcome-screen" className="flex flex-col justify-between h-full p-8 relative overflow-hidden bg-[#050505] font-sans pb-12">
       {/* Background ambient luxury glow and dimensional gradients */}
@@ -263,22 +269,64 @@ export default function WelcomeScreen({
         className="flex flex-col items-center gap-3 z-10 w-full max-w-[280px] mx-auto pb-4 mt-2"
       >
         {!isAuthed ? (
-          <button
-            onClick={onGoogleSignIn}
-            disabled={isAuthLoading}
-            className="w-full active:scale-[0.98] transition-all duration-300 relative group bg-white text-zinc-950 font-normal py-4 px-6 rounded-2xl font-sans text-[11px] tracking-[0.2em] uppercase shadow-[0_4px_24px_rgba(255,255,255,0.15)] overflow-hidden flex items-center justify-center gap-2.5 disabled:opacity-50"
-          >
-            {isAuthLoading ? (
-              <span className={`animate-pulse tracking-widest ${FONT.body} text-[11px] text-zinc-700`}>Connecting...</span>
-            ) : (
-              <>
-                <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                  <path d="M12.24 10.285V13.4h6.86c-.277 1.56-1.602 4.585-6.86 4.585-4.54 0-8.24-3.765-8.24-8.4s3.7-8.4 8.24-8.4c2.58 0 4.307 1.095 5.298 2.045l2.465-2.37C18.435 1.21 15.62 0 12.24 0 5.58 0 0 5.37 0 12s5.58 12 12.24 12c6.96 0 11.57-4.89 11.57-11.79 0-.795-.085-1.4-.195-1.925H12.24z"/>
-                </svg>
-                Sign In with Google
-              </>
-            )}
-          </button>
+          <>
+            <button
+              onClick={onGoogleSignIn}
+              disabled={isAuthLoading || !agreedToLegal}
+              className={`w-full active:scale-[0.98] transition-all duration-300 relative group font-normal py-4 px-6 rounded-2xl font-sans text-[11px] tracking-[0.2em] uppercase overflow-hidden flex items-center justify-center gap-2.5 ${
+                agreedToLegal
+                  ? "bg-white text-zinc-950 shadow-[0_4px_24px_rgba(255,255,255,0.15)]"
+                  : "bg-white/10 text-white/30 cursor-not-allowed"
+              }`}
+            >
+              {isAuthLoading ? (
+                <span className={`animate-pulse tracking-widest ${FONT.body} text-[11px] text-zinc-700`}>Connecting...</span>
+              ) : (
+                <>
+                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                    <path d="M12.24 10.285V13.4h6.86c-.277 1.56-1.602 4.585-6.86 4.585-4.54 0-8.24-3.765-8.24-8.4s3.7-8.4 8.24-8.4c2.58 0 4.307 1.095 5.298 2.045l2.465-2.37C18.435 1.21 15.62 0 12.24 0 5.58 0 0 5.37 0 12s5.58 12 12.24 12c6.96 0 11.57-4.89 11.57-11.79 0-.795-.085-1.4-.195-1.925H12.24z"/>
+                  </svg>
+                  Sign In with Google
+                </>
+              )}
+            </button>
+
+            {/* Legal agreement gate — the single tick must be checked before the
+                Google Sign-In button above is enabled. */}
+            <div className="flex items-start gap-2.5 w-full px-1">
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={agreedToLegal}
+                aria-label="I have read and agree to the Privacy Policy and Terms"
+                onClick={() => setAgreedToLegal((v) => !v)}
+                className={`mt-px shrink-0 w-4 h-4 rounded-[5px] border flex items-center justify-center transition-colors ${
+                  agreedToLegal ? "bg-white border-white" : "bg-white/[0.03] border-white/20 hover:border-white/40"
+                }`}
+              >
+                {agreedToLegal && <Check className="w-3 h-3 text-zinc-950" strokeWidth={3} />}
+              </button>
+              <p className={`text-[10px] leading-relaxed ${TEXT.tertiary} text-left`}>
+                I have read and agree to the{" "}
+                <button
+                  type="button"
+                  onClick={() => navigate(LEGAL_ROUTES.privacy)}
+                  className="text-white/80 underline underline-offset-2 hover:text-white transition-colors"
+                >
+                  Privacy Policy
+                </button>{" "}
+                and{" "}
+                <button
+                  type="button"
+                  onClick={() => navigate(LEGAL_ROUTES.terms)}
+                  className="text-white/80 underline underline-offset-2 hover:text-white transition-colors"
+                >
+                  Terms
+                </button>
+                .
+              </p>
+            </div>
+          </>
         ) : (
           <>
             {hasSavedProfile ? (
