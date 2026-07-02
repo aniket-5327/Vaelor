@@ -33,6 +33,7 @@ interface MainAppScreenProps {
   onDeleteSleepLog: (id: string) => void;
   onDeleteFoodLog: (id: string) => void;
   onEraseAllData?: () => Promise<void>;
+  onDeleteAccount?: () => Promise<void>;
   onGoogleSignIn?: () => Promise<void>;
   templates: MealTemplate[];
   onAddTemplate: (template: MealTemplate) => void;
@@ -55,6 +56,7 @@ export function MainAppScreen({
   onDeleteSleepLog,
   onDeleteFoodLog,
   onEraseAllData,
+  onDeleteAccount,
   onGoogleSignIn,
   templates,
   onAddTemplate,
@@ -325,6 +327,7 @@ export function MainAppScreen({
           onUpdateAnswers={onUpdateAnswers}
           onLogout={onReset}
           onEraseAllData={onEraseAllData}
+          onDeleteAccount={onDeleteAccount}
           activeSection={activeSection}
           onSectionChange={handleSectionChange}
           onGoogleSignIn={onGoogleSignIn}

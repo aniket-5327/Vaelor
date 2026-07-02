@@ -5,6 +5,9 @@ import {
   signInWithPopup,
   signInWithCredential,
   signOut,
+  deleteUser,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
   setPersistence,
   inMemoryPersistence,
   browserLocalPersistence,
@@ -481,6 +484,86 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
   } catch (err) {
     console.error("Failed to erase user cloud data:", err);
     handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+// ─── ACCOUNT DELETION ────────────────────────────────────────────────────────
+// Distinct from eraseUserCloudData (which resets but KEEPS users/{uid}). These
+// functions permanently remove all Firestore data INCLUDING the user document,
+// then the Firebase Auth identity. Unlike the erase path, they intentionally
+// throw on failure so the caller can abort before removing the Auth user — the
+// Auth identity is never deleted while owned data may still remain.
+
+/**
+ * Permanently deletes every Firestore document owned by the user, including the
+ * users/{uid} document itself. Ordered so the parent user doc is removed LAST,
+ * so a mid-run failure leaves it behind as a signal that deletion is incomplete
+ * (a retry is safe — all deletes are idempotent). Throws on failure.
+ *
+ * Must be called while the user is still authenticated: security rules authorize
+ * these deletes via request.auth.uid, so this runs BEFORE the Auth user is removed.
+ */
+export async function deleteUserAccountData(userId: string): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+
+  // 1. Owned log collections (foodLogs, sleepLogs, weightLogs).
+  for (const colName of USER_OWNED_LOG_COLLECTIONS) {
+    const snap = await getDocs(query(collection(db, colName), where("userId", "==", userId)));
+    for (const d of snap.docs) {
+      await deleteDoc(doc(db, colName, d.id));
+    }
+  }
+
+  // 2. mealTemplates subcollection.
+  const templatesSnap = await getDocs(collection(db, "users", userId, "mealTemplates"));
+  for (const d of templatesSnap.docs) {
+    await deleteDoc(doc(db, "users", userId, "mealTemplates", d.id));
+  }
+
+  // 3. The user document itself — removed last.
+  await deleteDoc(doc(db, "users", userId));
+}
+
+/**
+ * Re-authenticates the current user with Google to obtain a fresh session.
+ * Required before deleteUser (Firebase demands a recent login for destructive
+ * identity ops). Native uses the plugin's Google Sign-In (skipNativeAuth keeps
+ * the JS SDK authoritative); web uses a reauth popup. Throws if cancelled.
+ */
+export async function reauthenticateWithGoogle(): Promise<void> {
+  const current = auth.currentUser;
+  if (!current) throw new Error("No authenticated user to re-authenticate");
+
+  if (Capacitor.isNativePlatform()) {
+    const result = await FirebaseAuthentication.signInWithGoogle();
+    const idToken = result.credential?.idToken;
+    if (!idToken) throw new Error("Re-authentication returned no idToken");
+    await reauthenticateWithCredential(current, GoogleAuthProvider.credential(idToken));
+  } else {
+    if (!googleProvider) throw new Error("Google provider unavailable");
+    await reauthenticateWithPopup(current, googleProvider);
+  }
+}
+
+/**
+ * Deletes the current user's Firebase Auth identity. Call ONLY after
+ * deleteUserAccountData has succeeded (data-first ordering). Falls back to a
+ * re-auth + retry if the session went stale (auth/requires-recent-login).
+ */
+export async function deleteCurrentAuthUser(): Promise<void> {
+  const current = auth.currentUser;
+  if (!current) throw new Error("No authenticated user to delete");
+  try {
+    await deleteUser(current);
+  } catch (err) {
+    if ((err as { code?: string })?.code === "auth/requires-recent-login") {
+      await reauthenticateWithGoogle();
+      const refreshed = auth.currentUser;
+      if (!refreshed) throw new Error("Session lost during re-authentication");
+      await deleteUser(refreshed);
+    } else {
+      throw err;
+    }
   }
 }
 

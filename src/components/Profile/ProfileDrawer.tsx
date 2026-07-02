@@ -26,6 +26,7 @@ interface ProfileDrawerProps {
   onUpdateAnswers: (updates: Partial<OnboardingAnswers>) => void;
   onLogout: () => void;
   onEraseAllData?: () => Promise<void>;
+  onDeleteAccount?: () => Promise<void>;
   activeSection: string | null;
   onSectionChange: (section: string | null) => void;
   onGoogleSignIn?: () => Promise<void>;
@@ -47,8 +48,9 @@ export function ProfileDrawer({
   sleepLogs: _sleepLogs,
   weightLogs: _weightLogs,
   onUpdateAnswers, 
-  onLogout, 
+  onLogout,
   onEraseAllData,
+  onDeleteAccount,
   activeSection,
   onSectionChange,
   onGoogleSignIn,
@@ -60,6 +62,53 @@ export function ProfileDrawer({
 
   // Local state for erase confirmation modal
   const [showEraseConfirm, setShowEraseConfirm] = useState(false);
+
+  // Delete Account flow state. Distinct from erase: escalated (typed DELETE),
+  // re-authenticates, and removes the account entirely.
+  const [deletePhase, setDeletePhase] = useState<"idle" | "confirm" | "deleting" | "error">("idle");
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const DELETE_KEYWORD = "DELETE";
+
+  const closeDeleteFlow = () => {
+    setDeletePhase("idle");
+    setDeleteConfirmText("");
+    setDeleteError(null);
+  };
+
+  const runDeleteAccount = async () => {
+    if (!onDeleteAccount) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setDeletePhase("error");
+      setDeleteError("You're offline. Deleting your account requires an internet connection.");
+      return;
+    }
+    setDeletePhase("deleting");
+    setDeleteError(null);
+    try {
+      // On success the app resets to the Welcome screen and this drawer unmounts,
+      // so no post-success state update is needed here.
+      await onDeleteAccount();
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      const message = err instanceof Error ? err.message : String(err);
+      setDeletePhase("error");
+      if (message === "offline") {
+        setDeleteError("You're offline. Deleting your account requires an internet connection.");
+      } else if (
+        code === "auth/popup-closed-by-user" ||
+        code === "auth/cancelled-popup-request" ||
+        /cancel/i.test(message)
+      ) {
+        setDeleteError("Re-authentication was cancelled. No changes were made — your account is safe.");
+      } else if (code === "auth/user-mismatch") {
+        setDeleteError("Please re-authenticate with the same Google account you're signed in with.");
+      } else {
+        setDeleteError("Account deletion couldn't be completed. Some data may already be removed — please try again.");
+      }
+    }
+  };
 
   // v1: every account resolves to `free`, so this card shows the free state.
   // It flips automatically once a real tier is threaded in (see prop docs).
@@ -444,21 +493,31 @@ export function ProfileDrawer({
                       </a>
                     </div>
 
-                    {/* Delete Account — placeholder action only. No account/data deletion
-                        logic runs here; it opens a pre-addressed email per the documented
-                        manual process (docs/legal/contact-grievance-policy.md §4). */}
+                    {/* Delete Account — permanently removes the account (all data +
+                        the users/{uid} doc + the Google/Firebase login). Distinct from
+                        Erase All Data, which keeps the account. */}
                     <div className={`pt-4 border-t ${BORDER.hairline} space-y-2`}>
                       <span className={TYPE.label}>Danger Zone</span>
                       <p className={`text-xs ${TEXT.tertiary} leading-relaxed`}>
-                        Account deletion is handled manually for now. Requesting deletion emails our support inbox with your account details pre-filled.
+                        Permanently deletes your account and all data, and removes your sign-in. Unlike Erase All Data, this cannot be undone and you can't sign back in.
                       </p>
-                      <a
-                        href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Account Deletion")}${user?.email ? `&body=${encodeURIComponent(`Please delete my Vaelor account associated with: ${user.email}`)}` : ""}`}
-                        className={`w-full ${button("danger", "md")} text-xs uppercase tracking-wider flex items-center justify-center gap-2`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        Delete Account
-                      </a>
+                      {onDeleteAccount ? (
+                        <button
+                          onClick={() => setDeletePhase("confirm")}
+                          className={`w-full ${button("danger", "md")} text-xs uppercase tracking-wider flex items-center justify-center gap-2`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Delete Account
+                        </button>
+                      ) : (
+                        <a
+                          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Account Deletion")}${user?.email ? `&body=${encodeURIComponent(`Please delete my Vaelor account associated with: ${user.email}`)}` : ""}`}
+                          className={`w-full ${button("danger", "md")} text-xs uppercase tracking-wider flex items-center justify-center gap-2`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Delete Account
+                        </a>
+                      )}
                     </div>
 
                     {/* App Version */}
@@ -547,6 +606,77 @@ export function ProfileDrawer({
                       className={`flex-1 ${button("danger", "md")} text-xs uppercase tracking-wider font-bold`}
                     >
                       Erase Everything
+                    </button>
+                  </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>
+
+          {/* Delete Account Modal — escalated: typed DELETE + Google re-auth.
+              Distinct from Erase All Data; removes the account entirely. */}
+          <AnimatePresence>
+            {deletePhase !== "idle" && (
+              <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-[1100] flex items-center justify-center p-4">
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  transition={{ duration: 0.2 }}
+                  className={`w-full max-w-xs ${BACKGROUND.raised} border ${COLOR.danger.border} ${CARD_RADIUS} p-6 shadow-2xl space-y-4`}
+                >
+                  <div className="space-y-3">
+                    <h3 className={`text-base font-semibold ${TEXT.primary} text-center`}>
+                      Delete Account?
+                    </h3>
+                    <div className={`text-xs ${TEXT.tertiary} leading-relaxed space-y-2`}>
+                      <p>
+                        This permanently deletes your account, your sign-in, and <span className={`font-semibold ${TEXT.secondary}`}>all</span> your data across every device — food, sleep, weight, templates, and profile.
+                      </p>
+                      <p>
+                        You'll be signed out and won't be able to sign back in. This is different from Erase All Data, which keeps your account.
+                      </p>
+                      <p className={`font-semibold ${TEXT.secondary}`}>
+                        This cannot be undone.
+                      </p>
+                    </div>
+                  </div>
+
+                  {deletePhase === "error" && deleteError && (
+                    <div className={`text-xs ${COLOR.danger.text} ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} px-3 py-2 leading-relaxed`}>
+                      {deleteError}
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <label className={TYPE.label}>Type {DELETE_KEYWORD} to confirm</label>
+                    <input
+                      type="text"
+                      value={deleteConfirmText}
+                      onChange={(e) => setDeleteConfirmText(e.target.value)}
+                      disabled={deletePhase === "deleting"}
+                      autoCapitalize="characters"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      placeholder={DELETE_KEYWORD}
+                      className={`w-full ${SURFACE.default} border ${BORDER.default} focus:${BORDER.strong} ${RADIUS.md} px-3 py-2.5 text-xs ${TEXT.primary} placeholder:${TEXT.disabled} focus:outline-none disabled:opacity-50`}
+                    />
+                  </div>
+
+                  <div className="flex gap-3 pt-1">
+                    <button
+                      onClick={closeDeleteFlow}
+                      disabled={deletePhase === "deleting"}
+                      className={`flex-1 ${button("secondary", "md")} text-xs uppercase tracking-wider font-semibold disabled:opacity-50`}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={runDeleteAccount}
+                      disabled={deletePhase === "deleting" || deleteConfirmText.trim().toUpperCase() !== DELETE_KEYWORD}
+                      className={`flex-1 ${button("danger", "md")} text-xs uppercase tracking-wider font-bold`}
+                    >
+                      {deletePhase === "deleting" ? "Deleting…" : deletePhase === "error" ? "Try Again" : "Delete Account"}
                     </button>
                   </div>
                 </motion.div>
