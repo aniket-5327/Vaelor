@@ -9,7 +9,8 @@ export const LOCAL_STORAGE_KEYS = {
   ONBOARDING_ANALYSIS: "vaelor_onboarding_analysis",
   DELETED_LOG_IDS: "vaelor_deleted_log_ids",
   WEEKLY_SNAPSHOTS: "vaelor_weekly_snapshots",
-  JOURNEY_START: "vaelor_journey_start"
+  JOURNEY_START: "vaelor_journey_start",
+  SUBSCRIPTION_STATE: "vaelor_subscription_state"
 };
 
 

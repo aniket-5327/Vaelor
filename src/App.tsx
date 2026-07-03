@@ -20,7 +20,7 @@ import { BACKGROUND, TEXT, COLOR } from "./styles/colors";
 import { RADIUS } from "./styles/radii";
 import { FONT } from "./styles/typography";
 import { calculatePhysiqueCore, runPhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
-import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WeeklySnapshot } from "./types";
+import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WeeklySnapshot, SubscriptionState } from "./types";
 import { mockAnswers } from "./utils/mockData";
 import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, mergeLogs, addToDeletedLogs, loadWeeklySnapshots, saveWeeklySnapshots } from "./utils/storageSync";
 import {
@@ -54,9 +54,12 @@ import {
   fetchUserTemplates,
   saveUserTemplate,
   deleteUserTemplate,
+  updateSubscriptionState,
   isFirebaseSetupPlaceholder,
   CLOUD_SYNC_ENABLED
 } from "./utils/firebase";
+import { startVaelorPlusTrial } from "./utils/subscription";
+import TrialActivationScreen from "./components/TrialActivationScreen";
 
 
 interface StandardAppScreenProps {
@@ -263,6 +266,35 @@ function PreviewAppScreen({
   );
 }
 
+interface TrialActivationRouteProps {
+  onStartTrial: () => Promise<void>;
+  onContinue: () => void;
+}
+
+/**
+ * Self-gating wrapper: grants the trial and shows the reveal exactly once per
+ * account (hasSeenTrialActivation). A re-visit (e.g. back-button, or reaching
+ * this route via "New Core Assessment" re-analysis) skips straight through —
+ * the trial reveal never shows twice.
+ */
+function TrialActivationRoute({ onStartTrial, onContinue }: TrialActivationRouteProps) {
+  const alreadySeen = localStorage.getItem("hasSeenTrialActivation") === "true";
+
+  useEffect(() => {
+    if (alreadySeen) {
+      onContinue();
+      return;
+    }
+    localStorage.setItem("hasSeenTrialActivation", "true");
+    onStartTrial();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (alreadySeen) return null;
+
+  return <TrialActivationScreen onContinue={onContinue} />;
+}
+
 function AppInner() {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [firebaseChecked, setFirebaseChecked] = useState(false);
@@ -340,6 +372,30 @@ function AppInner() {
       return null;
     }
   });
+
+  // Vaelor Plus entitlement — cached locally so the app doesn't flash "free" for
+  // a real Plus user while Firestore is still loading. Always reconciled against
+  // the user doc on login (see docData.subscriptionTier below); resolveEffectiveTier
+  // (subscription.ts) is the only place that should ever interpret this value.
+  const [subscriptionState, setSubscriptionState] = useState<SubscriptionState | null>(() => {
+    const local = localStorage.getItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
+    if (!local) return null;
+    try {
+      return JSON.parse(local);
+    } catch {
+      localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
+      return null;
+    }
+  });
+
+  /** Updates subscriptionState in React state + localStorage cache together. */
+  const applySubscriptionState = (patch: Partial<SubscriptionState>) => {
+    setSubscriptionState(prev => {
+      const next = { ...prev, ...patch };
+      localStorage.setItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE, JSON.stringify(next));
+      return next;
+    });
+  };
 
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>(() => loadFoodLogs());
   const [sleepLogs, setSleepLogs] = useState<SleepLog[]>(() => loadSleepLogs());
@@ -594,6 +650,15 @@ function AppInner() {
               localStorage.setItem("vaelor_cache_owner_email", firebaseUser.email);
             }
           }
+
+          applySubscriptionState({
+            subscriptionTier: docData.subscriptionTier,
+            trialStartedAt: docData.trialStartedAt,
+            trialEndsAt: docData.trialEndsAt,
+            entitlementSource: docData.entitlementSource,
+            hasUsedTrial: docData.hasUsedTrial,
+            hasSeenTrialExpiry: docData.hasSeenTrialExpiry,
+          });
 
           // Secure immediate sync of active flow parameters to prevent mismatch splits
           const hasFullyCalibratedSystem = !!docData.onboardingAnswers && !!docData.onboardingAnalysis;
@@ -904,9 +969,10 @@ function AppInner() {
 
     const secureRoutes = [
       "/dashboard", "/nutrition", "/progress", "/recovery", "/weekly-report",
-      "/profile", "/settings", "/account", "/about",
+      "/profile", "/settings", "/account", "/about", "/trial-activation",
       "/profile/edit", "/profile/logout_confirm",
-      "/profile/settings", "/profile/account", "/profile/about", "/profile/legal"
+      "/profile/settings", "/profile/account", "/profile/about", "/profile/legal",
+      "/profile/premium"
     ];
 
     const isSecureRoute = secureRoutes.includes(location.pathname);
@@ -1003,6 +1069,26 @@ function AppInner() {
       }
     } else {
       console.log("[Vaelor Diagnostic] firestore save complete (bypassed/cached guest session active)");
+    }
+  };
+
+  // Grants the one-time, app-side 45-day Vaelor Plus trial. Called once, from
+  // TrialActivationScreen, immediately after onboarding completion. No-ops if
+  // this account has already had a trial (idempotent against double-invocation).
+  const handleStartVaelorPlusTrial = async () => {
+    if (subscriptionState?.hasUsedTrial) return;
+
+    const patch = startVaelorPlusTrial();
+    applySubscriptionState(patch);
+
+    if (auth.currentUser) {
+      try {
+        await updateSubscriptionState(auth.currentUser.uid, patch);
+      } catch (err) {
+        console.error("[Vaelor Plus] Trial grant cloud sync failed:", err);
+        // Local state already reflects the trial — cloud write retries implicitly
+        // on next login sync (docData read will simply not yet show it until then).
+      }
     }
   };
 
@@ -1849,9 +1935,20 @@ function AppInner() {
                     localStorage.setItem("hasSeenIntro", "true");
                     localStorage.setItem("hasCompletedOnboarding", "true");
                     localStorage.setItem("hasCreatedProfile", "true");
-                    navigate('/dashboard');
+                    navigate('/trial-activation');
                   }}
                   isReady={!isAnalyzing && aiAnalysis !== null}
+                />
+               </ScreenErrorBoundary>
+              </motion.div>
+            } />
+
+            <Route path="/trial-activation" element={
+              <motion.div key="trial-activation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
+               <ScreenErrorBoundary screenName="trial-activation">
+                <TrialActivationRoute
+                  onStartTrial={handleStartVaelorPlusTrial}
+                  onContinue={() => navigate('/dashboard')}
                 />
                </ScreenErrorBoundary>
               </motion.div>

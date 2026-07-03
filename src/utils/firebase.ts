@@ -155,11 +155,13 @@ export interface VaelorUserDoc {
   profileCompleted: boolean;
   onboardingAnswers: OnboardingAnswers | null;
   onboardingAnalysis?: GeminiAnalysisPayload | null;
-  // --- Subscription entitlement (v1: always `free`; populated by future billing) ---
+  // --- Vaelor Plus entitlement (see subscription.ts for the resolver) ---
   subscriptionTier?: SubscriptionTier;
   trialStartedAt?: string | null;
   trialEndsAt?: string | null;
   entitlementSource?: EntitlementSource;
+  hasUsedTrial?: boolean;
+  hasSeenTrialExpiry?: boolean;
 }
 
 /**
