@@ -945,6 +945,18 @@
     redux-thunk "^3.1.0"
     reselect "^5.1.0"
 
+"@revenuecat/purchases-capacitor@^13.2.1":
+  version "13.2.1"
+  resolved "https://registry.npmjs.org/@revenuecat/purchases-capacitor/-/purchases-capacitor-13.2.1.tgz"
+  integrity sha512-NruMHWdDjt4lxteHumHU0h+H1v33/5esl6BQeb3Gd20dLyrvwCltnwNWh4eNymdBjfV5IwYmBJ7o8jPOBljTrA==
+  dependencies:
+    "@revenuecat/purchases-typescript-internal-esm" "18.18.0"
+
+"@revenuecat/purchases-typescript-internal-esm@18.18.0":
+  version "18.18.0"
+  resolved "https://registry.npmjs.org/@revenuecat/purchases-typescript-internal-esm/-/purchases-typescript-internal-esm-18.18.0.tgz"
+  integrity sha512-MmjlKtFESIMpb3TGt2xGyQKVBwIII3GQ5jA5Zh3AAF5oSebQ4DR84ds2y4YMV8TsoCgCZvHP4wJN+oHp3I09Iw==
+
 "@rolldown/pluginutils@1.0.0-rc.3":
   version "1.0.0-rc.3"
   resolved "https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.0.0-rc.3.tgz"

@@ -12,6 +12,11 @@ android/keystore.properties
 *.jks
 *.keystore
 
+# Local env overrides (Firebase/RevenueCat API keys etc.) — never commit real secrets
+.env
+.env.local
+.env.*.local
+
 # Local working scratch / one-off data dumps (not part of the app)
 scratch/
 all_names.txt

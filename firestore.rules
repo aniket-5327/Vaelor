@@ -11,6 +11,14 @@ service cloud.firestore {
       match /mealTemplates/{templateId} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
+
+      // Free-tier daily usage counters (food log / barcode scan caps). Same
+      // subcollection-needs-its-own-rule requirement as mealTemplates above —
+      // added up front this time instead of discovered via a permission-denied
+      // failure at the feature-gating call site.
+      match /dailyUsage/{date} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
     }
 
     match /foodLogs/{logId} {

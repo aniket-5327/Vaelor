@@ -33,7 +33,7 @@ import {
   Firestore
 } from "firebase/firestore";
 import firebaseConfigImport from "../../firebase-applet-config.json";
-import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, SubscriptionTier, EntitlementSource } from "../types";
+import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, SubscriptionTier, EntitlementSource, SubscriptionState } from "../types";
 import { DEFAULT_TIER } from "./subscription";
 import { MealTemplate } from "./templates";
 
@@ -310,6 +310,28 @@ export async function updateOnboardingProfile(
   }
 }
 
+// SUBSCRIPTION / VAELOR PLUS OPERATIONS
+
+/**
+ * Merges a Vaelor Plus subscription-state patch onto users/{uid}. Used for both
+ * the app-granted trial (startVaelorPlusTrial) and RevenueCat customer-info
+ * updates (mapCustomerInfoToSubscriptionState) — the only two writers of these
+ * fields, both funneled through this one function.
+ */
+export async function updateSubscriptionState(
+  userId: string,
+  patch: Partial<SubscriptionState>
+): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+
+  const path = `users/${userId}`;
+  try {
+    await setDoc(doc(db, "users", userId), patch, { merge: true });
+  } catch (err) {
+    console.error("[Vaelor Plus] Failed to write subscription state:", err);
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
 
 // FOOD LOG OPERATIONS
 export async function fetchUserFoodLogs(userId: string): Promise<FoodLog[]> {

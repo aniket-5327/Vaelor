@@ -28,31 +28,58 @@ export type ActivityLevel = 'Sedentary' | 'Lightly Active' | 'Moderately Active'
 export type TrainingExperience = '0–1 Years' | '1–2 Years' | '2–4 Years' | '4+ Years';
 
 /**
- * Subscription entitlement model.
+ * Vaelor Plus entitlement model.
  *
- * v1 ships NO billing — every account resolves to `free`. These types exist so a
- * future Google Play Billing / RevenueCat integration can populate the user doc
- * without a schema change. `trial` is a supported state but is never auto-granted
- * in v1 (nothing converts a trial to paid yet, and nothing enforces its expiry on
- * the server), so assigning it would misrepresent a paid relationship that does
- * not exist. See src/utils/subscription.ts for the single resolver.
+ * `trial` is auto-granted once, at onboarding completion (see
+ * startVaelorPlusTrial in src/utils/subscription.ts), for TRIAL_DURATION_DAYS.
+ * `premium` is a paid Vaelor Plus subscription via RevenueCat/Play Billing.
+ * Resolution (including trial-expiry fail-closed behavior) always goes through
+ * the single resolver in src/utils/subscription.ts — never branch on these
+ * fields directly in UI code.
  */
 export type SubscriptionTier = 'free' | 'trial' | 'premium';
 
-/**
- * Source of a paid/trial entitlement. v1 only ever stores `none`. Reserved for the
- * future billing layer so the origin of an entitlement is auditable.
- */
+/** Source of a paid/trial entitlement, for auditability. */
 export type EntitlementSource = 'none' | 'play_billing' | 'revenuecat' | 'promo';
 
-/** Subscription fields stored on the user document. All optional in v1. */
+/** Subscription fields stored on the user document. All optional for back-compat with pre-Plus accounts. */
 export interface SubscriptionState {
   subscriptionTier?: SubscriptionTier;
-  /** ISO string — set only when a real trial is granted by the billing layer. */
+  /** ISO string — set when the Vaelor Plus trial is granted. */
   trialStartedAt?: string | null;
-  /** ISO string — set only when a real trial is granted by the billing layer. */
+  /** ISO string — set when the Vaelor Plus trial is granted. */
   trialEndsAt?: string | null;
   entitlementSource?: EntitlementSource;
+  /**
+   * True once a trial has ever been granted to this account. Distinct from
+   * "currently in trial" — used to decide CTA copy ("Start free trial" vs
+   * "Subscribe") so a lapsed-trial user is never offered a second trial.
+   */
+  hasUsedTrial?: boolean;
+  /** True after the one-time trial-expiry screen has been shown. */
+  hasSeenTrialExpiry?: boolean;
+}
+
+/** Vaelor Plus-gated feature surfaces. Centralised so gating checks can't typo a feature name. */
+export type VaelorPlusFeature =
+  | 'recoveryScore'
+  | 'weeklyReport'
+  | 'mealTemplates'
+  | 'adaptiveTargets'
+  | 'advancedAnalytics';
+
+/** Free-tier daily caps. Plus is unlimited for both. */
+export type MeteredFeature = 'foodLog' | 'barcodeScan';
+
+/**
+ * Per-day usage counters, stored at users/{uid}/dailyUsage/{YYYY-MM-DD}
+ * (local device date, not UTC — see usageLimits.ts). Firestore-backed so a
+ * localStorage clear alone can't reset the count for a signed-in user.
+ */
+export interface DailyUsage {
+  date: string; // YYYY-MM-DD, local device date — doc ID mirrors this field
+  foodLogCount: number;
+  barcodeScanCount: number;
 }
 
 export interface GeminiAnalysisPayload {
