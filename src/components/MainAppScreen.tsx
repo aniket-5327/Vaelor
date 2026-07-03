@@ -13,6 +13,7 @@ import ScreenErrorBoundary from "./ScreenErrorBoundary";
 import { ProfileDrawer } from "./Profile/ProfileDrawer";
 import { LockedFeatureSheet } from "./LockedFeatureSheet";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WeeklySnapshot, SubscriptionState } from "../types";
+import type { CustomerInfo } from "@revenuecat/purchases-capacitor";
 import { MealTemplate } from "../utils/templates";
 import { User as FirebaseUser } from "firebase/auth";
 import { runPhysiqueCore } from "../utils/bioCalculators";
@@ -45,6 +46,7 @@ interface MainAppScreenProps {
   onAddTemplate: (template: MealTemplate) => void;
   onDeleteTemplate: (id: string) => void;
   subscriptionState?: SubscriptionState | null;
+  onEntitlementChange?: (info: CustomerInfo) => void | Promise<void>;
 }
 
 export function MainAppScreen({
@@ -68,7 +70,8 @@ export function MainAppScreen({
   templates,
   onAddTemplate,
   onDeleteTemplate,
-  subscriptionState
+  subscriptionState,
+  onEntitlementChange
 }: MainAppScreenProps) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -372,6 +375,7 @@ export function MainAppScreen({
           onGoogleSignIn={onGoogleSignIn}
           biomechanics={biomechanics}
           subscriptionState={subscriptionState}
+          onEntitlementChange={onEntitlementChange}
         />
       </ScreenErrorBoundary>
     </MainAppLayout>

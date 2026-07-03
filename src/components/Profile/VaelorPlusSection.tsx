@@ -19,11 +19,13 @@ import {
   purchaseVaelorPlus,
   restoreVaelorPlusPurchases,
 } from "../../utils/revenuecat";
-import type { PurchasesPackage } from "@revenuecat/purchases-capacitor";
+import type { PurchasesPackage, CustomerInfo } from "@revenuecat/purchases-capacitor";
 
 interface VaelorPlusSectionProps {
   onBack: () => void;
   subscriptionState?: SubscriptionState | null;
+  /** Persists a RevenueCat entitlement into app + Firestore state (App.applyCustomerInfo). */
+  onEntitlementChange?: (info: CustomerInfo) => void | Promise<void>;
 }
 
 const BENEFITS = [
@@ -40,7 +42,7 @@ const YEARLY_SAVINGS_PCT = Math.round(
   (1 - VAELOR_PLUS_YEARLY_PRICE_INR / (VAELOR_PLUS_MONTHLY_PRICE_INR * 12)) * 100
 );
 
-export function VaelorPlusSection({ onBack, subscriptionState }: VaelorPlusSectionProps) {
+export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChange }: VaelorPlusSectionProps) {
   const [selectedPlan, setSelectedPlan] = useState<"yearly" | "monthly">("yearly");
   const [busy, setBusy] = useState<"purchase" | "restore" | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "error" | "success"; message: string } | null>(null);
@@ -71,6 +73,10 @@ export function VaelorPlusSection({ onBack, subscriptionState }: VaelorPlusSecti
       }
       const result = await purchaseVaelorPlus(pkg);
       if (result.status === "success") {
+        // Persist FIRST so the tier flips and gates unlock immediately — before
+        // the success message, so there's no window where the user is told
+        // "Welcome to Vaelor Plus" but still gated as free.
+        await onEntitlementChange?.(result.customerInfo);
         setFeedback({ kind: "success", message: "Welcome to Vaelor Plus." });
       } else if (result.status === "error") {
         setFeedback({ kind: "error", message: result.message });
@@ -87,6 +93,9 @@ export function VaelorPlusSection({ onBack, subscriptionState }: VaelorPlusSecti
     try {
       const result = await restoreVaelorPlusPurchases();
       if (result.status === "success") {
+        // Persist FIRST (same reason as purchase) — a restore that finds an
+        // active entitlement must flip the tier before we confirm success.
+        await onEntitlementChange?.(result.customerInfo);
         setFeedback({ kind: "success", message: "Purchases restored." });
       } else {
         setFeedback({ kind: "error", message: result.message });

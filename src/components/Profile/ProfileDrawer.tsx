@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { User, Edit3, Settings, Shield, LogOut, ArrowLeft, FileText, Mail, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, SubscriptionState } from "../../types";
+import type { CustomerInfo } from "@revenuecat/purchases-capacitor";
 import { EditProfileMenu } from "./EditProfileMenu";
 import { VaelorPlusSection } from "./VaelorPlusSection";
 import { User as FirebaseUser } from "firebase/auth";
@@ -33,6 +34,7 @@ interface ProfileDrawerProps {
   onGoogleSignIn?: () => Promise<void>;
   biomechanics: any;
   subscriptionState?: SubscriptionState | null;
+  onEntitlementChange?: (info: CustomerInfo) => void | Promise<void>;
 }
 
 export function ProfileDrawer({ 
@@ -51,7 +53,8 @@ export function ProfileDrawer({
   onSectionChange,
   onGoogleSignIn,
   biomechanics: _biomechanics,
-  subscriptionState
+  subscriptionState,
+  onEntitlementChange
 }: ProfileDrawerProps) {
 
   const navigate = useNavigate();
@@ -530,7 +533,7 @@ export function ProfileDrawer({
              )}
 
              {activeSection === "premium" && (
-               <VaelorPlusSection onBack={handleBack} subscriptionState={subscriptionState} />
+               <VaelorPlusSection onBack={handleBack} subscriptionState={subscriptionState} onEntitlementChange={onEntitlementChange} />
              )}
 
              {activeSection === "logout_confirm" && (
