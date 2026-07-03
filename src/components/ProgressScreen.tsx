@@ -9,7 +9,9 @@ import { NISearchBox } from "./NISearchBox";
 import { MealTemplate, MEAL_TEMPLATES_MAX } from "../utils/templates";
 import { TemplateBuilderOverlay } from "./TemplateBuilder";
 import { LockedFeatureSheet } from "./LockedFeatureSheet";
+import { UsageLimitSheet } from "./UsageLimitSheet";
 import { isPremiumAccess } from "../utils/subscription";
+import { tryConsumeUsage } from "../utils/usageLimits";
 
 import { getAdherenceDate, getAdherenceDateStr, isSameAdherenceDay } from "../utils/timeTracker";
 import { formatScore, formatWeight } from "../utils/formatters";
@@ -286,6 +288,7 @@ export function ProgressScreen({
 }: ProgressScreenProps) {
   const isVaelorPlus = isPremiumAccess(subscriptionState);
   const [showTemplatesLockedSheet, setShowTemplatesLockedSheet] = useState(false);
+  const [showBarcodeLimitSheet, setShowBarcodeLimitSheet] = useState(false);
   const [showModal, setShowModal] = useState(false);
   // true when the food modal was opened via the "Manual Logging" card â€” hides the NI section
   const [showManualMode, setShowManualMode] = useState(false);
@@ -357,11 +360,24 @@ export function ProgressScreen({
       setShowManualMode(true);
       flowLaunchedRef.current = true;
     } else if (initialFlow === "barcode") {
-      // Start every scanner session from a clean state so a previous session's
-      // error (permission denial / chunk-load failure) can't brick the reopen.
-      setCameraError(null);
-      setIsScanning(true);
       flowLaunchedRef.current = true;
+      // Free-tier daily cap (5/day; Plus/trial unlimited). Gated at scanner-open
+      // (not scan-success) — the single choke point every entry route already
+      // funnels through here, and the simpler, more conservative interpretation
+      // of "5 scans/day" given the time budget for this pass.
+      if (isVaelorPlus) {
+        setCameraError(null);
+        setIsScanning(true);
+      } else {
+        tryConsumeUsage("barcodeScan").then(({ allowed }) => {
+          if (allowed) {
+            setCameraError(null);
+            setIsScanning(true);
+          } else {
+            setShowBarcodeLimitSheet(true);
+          }
+        });
+      }
     } else if (initialFlow === "templates") {
       if (isVaelorPlus) {
         setShowTemplatesManager(true);
@@ -2838,6 +2854,19 @@ export function ProgressScreen({
         }}
         onUnlock={() => {
           setShowTemplatesLockedSheet(false);
+          onNavigateToVaelorPlus?.();
+        }}
+      />
+
+      <UsageLimitSheet
+        feature="barcodeScan"
+        isOpen={showBarcodeLimitSheet}
+        onDismiss={() => {
+          setShowBarcodeLimitSheet(false);
+          onFlowClosed?.();
+        }}
+        onUnlock={() => {
+          setShowBarcodeLimitSheet(false);
           onNavigateToVaelorPlus?.();
         }}
       />
