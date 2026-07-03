@@ -58,9 +58,10 @@ import {
   isFirebaseSetupPlaceholder,
   CLOUD_SYNC_ENABLED
 } from "./utils/firebase";
-import { startVaelorPlusTrial, isPremiumAccess } from "./utils/subscription";
+import { startVaelorPlusTrial, isPremiumAccess, shouldShowTrialExpiryScreen } from "./utils/subscription";
 import { tryConsumeUsage } from "./utils/usageLimits";
 import TrialActivationScreen from "./components/TrialActivationScreen";
+import TrialExpiryScreen from "./components/TrialExpiryScreen";
 import { UsageLimitSheet } from "./components/UsageLimitSheet";
 
 
@@ -315,6 +316,45 @@ function TrialActivationRoute({ onStartTrial, onContinue }: TrialActivationRoute
   if (alreadySeen) return null;
 
   return <TrialActivationScreen onContinue={onContinue} />;
+}
+
+interface TrialExpiryRouteProps {
+  subscriptionState: SubscriptionState | null;
+  onDismiss: () => Promise<void>;
+  onGoToDashboard: () => void;
+  onGoToVaelorPlus: () => void;
+}
+
+/**
+ * Self-gating like TrialActivationRoute, but the "seen" flag lives in
+ * SubscriptionState.hasSeenTrialExpiry (Firestore-backed), not localStorage —
+ * this screen's condition depends on trialEndsAt vs. now, which a bare local
+ * flag can't express. If the condition is no longer true (e.g. dismissed on
+ * another device, or the account was never on a lapsed trial), skip straight
+ * through — never shown to a long-time free user who never trialed.
+ */
+function TrialExpiryRoute({ subscriptionState, onDismiss, onGoToDashboard, onGoToVaelorPlus }: TrialExpiryRouteProps) {
+  const shouldShow = shouldShowTrialExpiryScreen(subscriptionState);
+
+  useEffect(() => {
+    if (!shouldShow) onGoToDashboard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldShow]);
+
+  if (!shouldShow) return null;
+
+  return (
+    <TrialExpiryScreen
+      onSubscribe={async () => {
+        await onDismiss();
+        onGoToVaelorPlus();
+      }}
+      onContinueFree={async () => {
+        await onDismiss();
+        onGoToDashboard();
+      }}
+    />
+  );
 }
 
 function AppInner() {
@@ -997,7 +1037,7 @@ function AppInner() {
 
     const secureRoutes = [
       "/dashboard", "/nutrition", "/progress", "/recovery", "/weekly-report",
-      "/profile", "/settings", "/account", "/about", "/trial-activation",
+      "/profile", "/settings", "/account", "/about", "/trial-activation", "/trial-expired",
       "/profile/edit", "/profile/logout_confirm",
       "/profile/settings", "/profile/account", "/profile/about", "/profile/legal",
       "/profile/premium"
@@ -1032,6 +1072,20 @@ function AppInner() {
       }
     }
   }, [user, answers, aiAnalysis, location.pathname, navigate, firebaseChecked, syncStatus.profile]);
+
+  // Trial-expiry detection: separate from the route-security effect above —
+  // this one only ever ADDS a redirect to /trial-expired, never removes access.
+  // Skipped on preview/onboarding/the expiry route itself (avoids a redirect
+  // loop) and while still on the trial-activation reveal (never interrupt that).
+  useEffect(() => {
+    if (!firebaseChecked) return;
+    if (location.pathname.startsWith("/preview-")) return;
+    const exempt = ["/", "/trial-expired", "/trial-activation", "/intro", "/onboarding", "/analyzing", "/profile-setup"];
+    if (exempt.includes(location.pathname)) return;
+    if (shouldShowTrialExpiryScreen(subscriptionState)) {
+      navigate("/trial-expired");
+    }
+  }, [subscriptionState, location.pathname, firebaseChecked, navigate]);
 
   useEffect(() => {
     const today = new Date().toDateString();
@@ -1116,6 +1170,20 @@ function AppInner() {
         console.error("[Vaelor Plus] Trial grant cloud sync failed:", err);
         // Local state already reflects the trial — cloud write retries implicitly
         // on next login sync (docData read will simply not yet show it until then).
+      }
+    }
+  };
+
+  // Marks the one-time trial-expiry screen as seen. Idempotent — safe to call
+  // even if already marked (e.g. the user dismisses it more than once
+  // somehow); it just re-writes the same value.
+  const handleDismissTrialExpiry = async () => {
+    applySubscriptionState({ hasSeenTrialExpiry: true });
+    if (auth.currentUser) {
+      try {
+        await updateSubscriptionState(auth.currentUser.uid, { hasSeenTrialExpiry: true });
+      } catch (err) {
+        console.error("[Vaelor Plus] hasSeenTrialExpiry cloud sync failed:", err);
       }
     }
   };
@@ -1989,6 +2057,19 @@ function AppInner() {
                 <TrialActivationRoute
                   onStartTrial={handleStartVaelorPlusTrial}
                   onContinue={() => navigate('/dashboard')}
+                />
+               </ScreenErrorBoundary>
+              </motion.div>
+            } />
+
+            <Route path="/trial-expired" element={
+              <motion.div key="trial-expired" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
+               <ScreenErrorBoundary screenName="trial-expired">
+                <TrialExpiryRoute
+                  subscriptionState={subscriptionState}
+                  onDismiss={handleDismissTrialExpiry}
+                  onGoToDashboard={() => navigate('/dashboard')}
+                  onGoToVaelorPlus={() => navigate('/profile/premium')}
                 />
                </ScreenErrorBoundary>
               </motion.div>
