@@ -116,6 +116,7 @@ export function MainAppScreen({
     'profile/account',
     'profile/about',
     'profile/legal',
+    'profile/premium',
     'settings',
     'account',
     'about'
@@ -370,6 +371,7 @@ export function MainAppScreen({
           onSectionChange={handleSectionChange}
           onGoogleSignIn={onGoogleSignIn}
           biomechanics={biomechanics}
+          subscriptionState={subscriptionState}
         />
       </ScreenErrorBoundary>
     </MainAppLayout>

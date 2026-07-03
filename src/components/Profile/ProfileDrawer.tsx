@@ -2,11 +2,12 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { User, Edit3, Settings, Shield, LogOut, ArrowLeft, FileText, Mail, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, SubscriptionTier } from "../../types";
+import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, SubscriptionState } from "../../types";
 import { EditProfileMenu } from "./EditProfileMenu";
+import { VaelorPlusSection } from "./VaelorPlusSection";
 import { User as FirebaseUser } from "firebase/auth";
 import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED } from "../../utils/firebase";
-import { DEFAULT_TIER } from "../../utils/subscription";
+import { resolveEffectiveTier, trialDaysRemaining } from "../../utils/subscription";
 import { mockAnswers, mockAiAnalysis } from "../../utils/mockData";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../../styles/radii";
@@ -31,12 +32,7 @@ interface ProfileDrawerProps {
   onSectionChange: (section: string | null) => void;
   onGoogleSignIn?: () => Promise<void>;
   biomechanics: any;
-  /**
-   * Resolved entitlement tier. v1 has no billing, so callers may omit this and it
-   * defaults to `free`. When Play Billing / RevenueCat is integrated, thread the
-   * real tier (via resolveEffectiveTier) down from app state.
-   */
-  subscriptionTier?: SubscriptionTier;
+  subscriptionState?: SubscriptionState | null;
 }
 
 export function ProfileDrawer({ 
@@ -55,7 +51,7 @@ export function ProfileDrawer({
   onSectionChange,
   onGoogleSignIn,
   biomechanics: _biomechanics,
-  subscriptionTier = DEFAULT_TIER
+  subscriptionState
 }: ProfileDrawerProps) {
 
   const navigate = useNavigate();
@@ -110,9 +106,8 @@ export function ProfileDrawer({
     }
   };
 
-  // v1: every account resolves to `free`, so this card shows the free state.
-  // It flips automatically once a real tier is threaded in (see prop docs).
-  const isPremiumActive = subscriptionTier === "premium" || subscriptionTier === "trial";
+  const effectiveTier = resolveEffectiveTier(subscriptionState);
+  const daysLeftInTrial = trialDaysRemaining(subscriptionState);
 
   const handleBack = () => {
     onSectionChange(null); // return to main Profile
@@ -332,23 +327,28 @@ export function ProfileDrawer({
                       </button>
                     </div>
 
-                    {/* Subscription Tier Card (VAELOR PLUS) */}
-                    <div className={`p-4 ${RADIUS.md} border ${COLOR.warning.border} hover:border-amber-500/30 ${BACKGROUND.surface} transition-all duration-300 relative overflow-hidden group mt-auto`}>
-                      <div className={`absolute top-0 right-0 w-16 h-16 bg-amber-500/[0.01] ${RADIUS.full} blur-xl pointer-events-none`} />
+                    {/* Vaelor Plus status card — tap to open the full plan/upgrade section. */}
+                    <button
+                      onClick={() => onSectionChange("premium")}
+                      className={`w-full text-left p-4 ${RADIUS.md} border ${COLOR.premium.border} hover:border-[#F0C97A]/50 ${BACKGROUND.surface} transition-all duration-300 relative overflow-hidden group mt-auto`}
+                    >
+                      <div className={`absolute top-0 right-0 w-16 h-16 bg-[#E6B450]/[0.02] ${RADIUS.full} blur-xl pointer-events-none`} />
                       <div className="flex items-center justify-between">
                         <span className={`text-xs font-semibold ${TEXT.primary}`}>
-                          Vaelor <span className={`font-semibold ${COLOR.warning.text}`}>Plus</span>
+                          Vaelor <span className={`font-semibold ${COLOR.premium.text}`}>Plus</span>
                         </span>
-                        <span className={isPremiumActive ? badge("premium") : badge("neutral")}>
-                          {isPremiumActive ? "Active" : "Free Plan"}
+                        <span className={effectiveTier === "free" ? badge("neutral") : badge("premium")}>
+                          {effectiveTier === "premium" ? "Active" : effectiveTier === "trial" ? `Trial · ${daysLeftInTrial}d left` : "Free Plan"}
                         </span>
                       </div>
                       <p className={`text-xs ${TEXT.tertiary} mt-2 font-light leading-relaxed`}>
-                        {isPremiumActive
-                          ? "All Vaelor analytics and tracking features are unlocked."
-                          : "You're on the Free plan with full access to tracking and analytics. Vaelor Plus is coming soon."}
+                        {effectiveTier === "premium"
+                          ? "All Vaelor Plus intelligence features are unlocked."
+                          : effectiveTier === "trial"
+                            ? "You're exploring Vaelor Plus. Subscribe anytime to keep it after your trial ends."
+                            : "Upgrade to unlock Recovery Score, Weekly Reports, Adaptive Targets and more."}
                       </p>
-                    </div>
+                    </button>
                   </div>
                 </div>
              )}
@@ -527,6 +527,10 @@ export function ProfileDrawer({
                     </div>
                   </div>
                 </div>
+             )}
+
+             {activeSection === "premium" && (
+               <VaelorPlusSection onBack={handleBack} subscriptionState={subscriptionState} />
              )}
 
              {activeSection === "logout_confirm" && (
