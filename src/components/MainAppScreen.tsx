@@ -8,12 +8,18 @@ import { ProgressScreen } from "./ProgressScreen";
 import { WeeklyReportScreen } from "./WeeklyReportScreen";
 import { RecoveryScreen } from "./RecoveryScreen";
 import { TopNavigation } from "./TopNavigation";
+import { Lock } from "lucide-react";
 import ScreenErrorBoundary from "./ScreenErrorBoundary";
 import { ProfileDrawer } from "./Profile/ProfileDrawer";
-import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WeeklySnapshot } from "../types";
+import { LockedFeatureSheet } from "./LockedFeatureSheet";
+import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WeeklySnapshot, SubscriptionState } from "../types";
 import { MealTemplate } from "../utils/templates";
 import { User as FirebaseUser } from "firebase/auth";
 import { runPhysiqueCore } from "../utils/bioCalculators";
+import { isPremiumAccess } from "../utils/subscription";
+import { BACKGROUND, TEXT, COLOR } from "../styles/colors";
+import { RADIUS } from "../styles/radii";
+import { FONT } from "../styles/typography";
 
 export const LOCAL_STORAGE_RESET_KEY = "vaelor_last_reset_date";
 
@@ -38,6 +44,7 @@ interface MainAppScreenProps {
   templates: MealTemplate[];
   onAddTemplate: (template: MealTemplate) => void;
   onDeleteTemplate: (id: string) => void;
+  subscriptionState?: SubscriptionState | null;
 }
 
 export function MainAppScreen({
@@ -60,15 +67,22 @@ export function MainAppScreen({
   onGoogleSignIn,
   templates,
   onAddTemplate,
-  onDeleteTemplate
+  onDeleteTemplate,
+  subscriptionState
 }: MainAppScreenProps) {
   const location = useLocation();
   const navigate = useNavigate();
+  const isVaelorPlus = isPremiumAccess(subscriptionState);
 
   // Extract clean path and preview status
   const isPreview = location.pathname.startsWith('/preview-');
   const pathWithoutPreview = isPreview ? location.pathname.substring(9) : location.pathname;
   const cleanPath = pathWithoutPreview.startsWith('/') ? pathWithoutPreview.substring(1) : pathWithoutPreview;
+
+  const goToVaelorPlus = () => navigate(isPreview ? '/preview-profile/premium' : '/profile/premium');
+  // Bottom sheet re-arms whenever the user re-enters a locked tab (dismissing
+  // it just leaves the static teaser visible until they navigate away and back).
+  const [lockedSheetOpen, setLockedSheetOpen] = useState(true);
 
   // Determine active tab while preserving state when drawer is opened
   const [lastValidTab, setLastValidTab] = useState<'dashboard' | 'nutrition' | 'progress' | 'recovery' | 'weekly-report'>(() => {
@@ -274,6 +288,8 @@ export function MainAppScreen({
                   templates={templates}
                   onAddTemplate={onAddTemplate}
                   onDeleteTemplate={onDeleteTemplate}
+                  subscriptionState={subscriptionState}
+                  onNavigateToVaelorPlus={goToVaelorPlus}
                 />
               </ScreenErrorBoundary>
             </motion.div>
@@ -289,11 +305,22 @@ export function MainAppScreen({
               className="w-full h-full absolute inset-0"
             >
               <ScreenErrorBoundary screenName="weekly-report">
-                <WeeklyReportScreen
-                  snapshots={snapshots}
-                  onScroll={handleScroll}
-                  onBack={handleBackFromWeeklyReport}
-                />
+                {isVaelorPlus ? (
+                  <WeeklyReportScreen
+                    snapshots={snapshots}
+                    onScroll={handleScroll}
+                    onBack={handleBackFromWeeklyReport}
+                  />
+                ) : (
+                  <LockedTabTeaser feature="weeklyReport" onBack={handleBackFromWeeklyReport}>
+                    <LockedFeatureSheet
+                      feature="weeklyReport"
+                      isOpen={lockedSheetOpen}
+                      onDismiss={() => setLockedSheetOpen(false)}
+                      onUnlock={goToVaelorPlus}
+                    />
+                  </LockedTabTeaser>
+                )}
               </ScreenErrorBoundary>
             </motion.div>
           )}
@@ -308,7 +335,18 @@ export function MainAppScreen({
               className="w-full h-full absolute inset-0"
             >
               <ScreenErrorBoundary screenName="recovery">
-                <RecoveryScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onScroll={handleScroll} biomechanics={biomechanics} onOpenWeeklyReport={handleOpenWeeklyReport} />
+                {isVaelorPlus ? (
+                  <RecoveryScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onScroll={handleScroll} biomechanics={biomechanics} onOpenWeeklyReport={handleOpenWeeklyReport} />
+                ) : (
+                  <LockedTabTeaser feature="recoveryScore">
+                    <LockedFeatureSheet
+                      feature="recoveryScore"
+                      isOpen={lockedSheetOpen}
+                      onDismiss={() => setLockedSheetOpen(false)}
+                      onUnlock={goToVaelorPlus}
+                    />
+                  </LockedTabTeaser>
+                )}
               </ScreenErrorBoundary>
             </motion.div>
           )}
@@ -335,5 +373,36 @@ export function MainAppScreen({
         />
       </ScreenErrorBoundary>
     </MainAppLayout>
+  );
+}
+
+interface LockedTabTeaserProps {
+  feature: "recoveryScore" | "weeklyReport";
+  onBack?: () => void;
+  children: React.ReactNode;
+}
+
+/**
+ * Static backdrop shown behind LockedFeatureSheet when a whole tab (Recovery,
+ * Weekly Report) is Vaelor Plus-only. Deliberately simple — a branded lock
+ * teaser, not a blurred render of the real screen (which would mean running
+ * that screen's data computation just to hide it). The sheet itself carries
+ * the actual upgrade copy; this is just what remains visible once dismissed.
+ */
+function LockedTabTeaser({ feature, onBack, children }: LockedTabTeaserProps) {
+  const label = feature === "recoveryScore" ? "Recovery Score" : "Weekly Intelligence Report";
+  return (
+    <div className={`w-full h-full flex flex-col items-center justify-center gap-4 ${BACKGROUND.canvas} ${FONT.body} px-8 text-center relative`}>
+      {onBack && (
+        <button onClick={onBack} className={`absolute top-4 left-4 text-xs uppercase tracking-wider ${TEXT.disabled} hover:${TEXT.primary} transition-colors`}>
+          Back
+        </button>
+      )}
+      <div className={`w-12 h-12 ${RADIUS.full} ${COLOR.premium.tint} border ${COLOR.premium.border} flex items-center justify-center`}>
+        <Lock className={`w-5 h-5 ${COLOR.premium.text}`} />
+      </div>
+      <p className={`text-xs ${TEXT.tertiary}`}>{label} is a Vaelor Plus feature.</p>
+      {children}
+    </div>
   );
 }

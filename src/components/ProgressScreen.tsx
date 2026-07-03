@@ -2,12 +2,14 @@
 import { motion, AnimatePresence } from "motion/react";
 import { Plus, Check, Flame, Apple, X, ChevronDown, Moon, Scale, Trash2, Zap } from "lucide-react";
 import type { Html5Qrcode } from "html5-qrcode";
-import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood } from "../types";
+import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood, SubscriptionState } from "../types";
 import { calcNI } from "../utils/niHelpers";
 import { RecentFoodEntry, loadRecentFoods, saveRecentFood } from "../utils/recentFoods";
 import { NISearchBox } from "./NISearchBox";
 import { MealTemplate, MEAL_TEMPLATES_MAX } from "../utils/templates";
 import { TemplateBuilderOverlay } from "./TemplateBuilder";
+import { LockedFeatureSheet } from "./LockedFeatureSheet";
+import { isPremiumAccess } from "../utils/subscription";
 
 import { getAdherenceDate, getAdherenceDateStr, isSameAdherenceDay } from "../utils/timeTracker";
 import { formatScore, formatWeight } from "../utils/formatters";
@@ -256,6 +258,8 @@ interface ProgressScreenProps {
   templates: MealTemplate[];
   onAddTemplate: (template: MealTemplate) => void;
   onDeleteTemplate: (id: string) => void;
+  subscriptionState?: SubscriptionState | null;
+  onNavigateToVaelorPlus?: () => void;
 }
 
 export function ProgressScreen({
@@ -277,7 +281,11 @@ export function ProgressScreen({
   templates,
   onAddTemplate,
   onDeleteTemplate,
+  subscriptionState,
+  onNavigateToVaelorPlus,
 }: ProgressScreenProps) {
+  const isVaelorPlus = isPremiumAccess(subscriptionState);
+  const [showTemplatesLockedSheet, setShowTemplatesLockedSheet] = useState(false);
   const [showModal, setShowModal] = useState(false);
   // true when the food modal was opened via the "Manual Logging" card â€” hides the NI section
   const [showManualMode, setShowManualMode] = useState(false);
@@ -355,7 +363,11 @@ export function ProgressScreen({
       setIsScanning(true);
       flowLaunchedRef.current = true;
     } else if (initialFlow === "templates") {
-      setShowTemplatesManager(true);
+      if (isVaelorPlus) {
+        setShowTemplatesManager(true);
+      } else {
+        setShowTemplatesLockedSheet(true);
+      }
       flowLaunchedRef.current = true;
     }
   // initialFlow is intentionally the only dep â€” we act once on mount delivery
@@ -2816,6 +2828,19 @@ export function ProgressScreen({
           />
         )}
       </AnimatePresence>
+
+      <LockedFeatureSheet
+        feature="mealTemplates"
+        isOpen={showTemplatesLockedSheet}
+        onDismiss={() => {
+          setShowTemplatesLockedSheet(false);
+          onFlowClosed?.();
+        }}
+        onUnlock={() => {
+          setShowTemplatesLockedSheet(false);
+          onNavigateToVaelorPlus?.();
+        }}
+      />
 
       {/* â”€â”€ MEAL LOGGED TOAST â”€â”€ */}
       <AnimatePresence>
