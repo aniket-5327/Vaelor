@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { motion, animate, AnimatePresence, useMotionValue, useTransform } from "motion/react";
 import {
   Dumbbell, Activity, Flame, Scale, Target,
-  Sliders, ChevronDown, CheckCircle, X, ArrowRight
+  Sliders, ChevronDown, CheckCircle, X, ArrowRight, Info
 } from "lucide-react";
 import { OnboardingAnswers } from "../types";
 import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
@@ -101,7 +101,17 @@ export default function ResultsDashboard({
   }, []);
 
   const [selectedAnalysisItem, setSelectedAnalysisItem] = useState<string | null>(null);
-  const [showBfRangeModal, setShowBfRangeModal] = useState(false);
+
+  // Shared expand/info system for the four diagnostic cards (TDEE, Muscle, Mass
+  // Index, Body Fat Range). Extends the Body Fat Range modal that already existed
+  // instead of forking a new pattern per card.
+  type MetricKey = "tdee" | "muscle" | "massIndex" | "bodyFat";
+  const [expandedMetric, setExpandedMetric] = useState<MetricKey | null>(null);
+  const [infoMetric, setInfoMetric] = useState<MetricKey | null>(null);
+  const openInfo = (key: MetricKey, e: React.MouseEvent | React.KeyboardEvent) => {
+    e.stopPropagation();
+    setInfoMetric(key);
+  };
 
   if (!metrics) {
     return (
@@ -138,6 +148,71 @@ export default function ResultsDashboard({
       : currentBodyFat < idealBodyFatRange.min
       ? `${idealBodyFatRange.min - currentBodyFat}% below target range`
       : "Within target range";
+
+  // Daily Adjustment — derived from existing tdee/targetCalories outputs, same
+  // "difference" pattern as bfDifferenceText above. No new calculations.
+  const tdeeDelta = Math.round(metrics.targetCalories - metrics.tdee);
+  const tdeeAdjustmentText =
+    tdeeDelta === 0 ? "None (Maintenance)" : tdeeDelta > 0 ? `+${tdeeDelta} kcal (Surplus)` : `${tdeeDelta} kcal (Deficit)`;
+
+  const METRIC_LABELS: Record<MetricKey, string> = {
+    tdee: "TDEE Score",
+    muscle: "Muscle Score",
+    massIndex: "Mass Index",
+    bodyFat: "Body Fat Range",
+  };
+
+  // Plain-English explanations for the info buttons. First-time-user copy —
+  // no jargon, no bullets, one short sentence each.
+  const METRIC_INFO: Record<MetricKey, string> = {
+    tdee: "This is the number of calories your body needs each day to maintain your current weight.",
+    muscle: "This score estimates how much muscle you carry relative to your height and body size.",
+    massIndex: "This is a general measure of body weight relative to height.",
+    bodyFat: "This shows your estimated body fat level and the range recommended for your current goal.",
+  };
+
+  const metricDetails: Record<MetricKey, { title: string; icon: React.ReactNode; rows: { label: string; value: string; size?: "lg" }[] }> = {
+    tdee: {
+      title: "TDEE Breakdown",
+      icon: <Flame className="w-4 h-4" />,
+      rows: [
+        { label: "Maintenance (TDEE)", value: `${Math.round(metrics.tdee)} kcal` },
+        { label: "Daily Target", value: `${Math.round(metrics.targetCalories)} kcal` },
+        { label: "Daily Adjustment", value: tdeeAdjustmentText },
+        { label: "Activity Level", value: initialAnswers.activityLevel || "—" },
+      ],
+    },
+    muscle: {
+      title: "Muscle Score Detail",
+      icon: <Dumbbell className="w-4 h-4" />,
+      rows: [
+        { label: "FFMI", value: metrics.ffmi.toFixed(1) },
+        { label: "Adjusted FFMI", value: metrics.adjustedFfmi.toFixed(1) },
+        { label: "Category", value: metrics.ffmiCategory },
+        { label: "Physique Type", value: classification ? getQuadrantLabel(classification.quadrant) : "—" },
+      ],
+    },
+    massIndex: {
+      title: "Mass Index Detail",
+      icon: <Scale className="w-4 h-4" />,
+      rows: [
+        { label: "BMI", value: metrics.bmi.toFixed(1) },
+        { label: "Category", value: metrics.bmiCategory },
+        { label: "Healthy Range", value: "18.5 – 24.9" },
+        { label: "Current Weight", value: formatWeight(initialAnswers.weight) },
+      ],
+    },
+    bodyFat: {
+      title: "Target Body Fat Range",
+      icon: <Target className="w-4 h-4" />,
+      rows: [
+        { label: "Current Body Fat", value: `${currentBodyFat}%`, size: "lg" },
+        { label: "Target Range", value: `${idealBodyFatRange.min}-${idealBodyFatRange.max}%`, size: "lg" },
+        { label: "Difference", value: bfDifferenceText },
+        { label: "Physique Style", value: initialAnswers.desiredPhysiqueStyle },
+      ],
+    },
+  };
 
   const dynamicBriefing = React.useMemo(() => {
     const simulatedAnswers = { ...initialAnswers, weight: targetWeight };
@@ -179,25 +254,25 @@ export default function ResultsDashboard({
     return "Good evening";
   };
 
-  // Target Body Fat Range modal — structured label/value sections, defined once
-  // and reused across the portal / fallback render targets below.
-  const bfRangeModalContent = (
+  // Metric detail modal — structured label/value sections, generalized from the
+  // Body Fat Range modal so TDEE, Muscle, and Mass Index reuse the same system.
+  const metricDetailModalContent = (
     <AnimatePresence>
-      {showBfRangeModal && (
+      {expandedMetric && (
         <motion.div
-          key="bf-modal-backdrop"
+          key="metric-modal-backdrop"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25, ease: "easeOut" }}
-          onClick={() => setShowBfRangeModal(false)}
+          onClick={() => setExpandedMetric(null)}
           className="fixed inset-0 z-[100] bg-black/80 transition-opacity"
           style={{ pointerEvents: "auto" }}
         />
       )}
-      {showBfRangeModal && (
+      {expandedMetric && (
         <motion.div
-          key="bf-modal-content"
+          key="metric-modal-content"
           initial={{ opacity: 0, y: 30, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.98 }}
@@ -208,13 +283,13 @@ export default function ResultsDashboard({
           <div className={`absolute inset-0 bg-gradient-to-t from-zinc-800/[0.05] to-transparent pointer-events-none ${CARD_RADIUS}`} />
           <div className={`shrink-0 ${BACKGROUND.surface} pt-3 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
             <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
-              <Target className="w-4 h-4" />
+              {metricDetails[expandedMetric].icon}
               <h3 className={`${FONT.body} text-sm uppercase tracking-[0.08em] font-semibold ${TEXT.primary}`}>
-                Target Body Fat Range
+                {metricDetails[expandedMetric].title}
               </h3>
             </div>
             <button
-              onClick={() => setShowBfRangeModal(false)}
+              onClick={() => setExpandedMetric(null)}
               className={`p-1.5 ${RADIUS.full} bg-white/5 hover:bg-white/10 ${TEXT.tertiary} transition-colors`}
             >
               <X className="w-4 h-4" />
@@ -223,23 +298,65 @@ export default function ResultsDashboard({
 
           <div className="p-5 flex-1 overflow-y-auto no-scrollbar relative z-20">
             <div className="grid grid-cols-2 gap-3">
-              <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
-                <span className={TYPE.label}>Current Body Fat</span>
-                <span className={`block mt-1 text-2xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}>{currentBodyFat}%</span>
-              </div>
-              <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
-                <span className={TYPE.label}>Target Range</span>
-                <span className={`block mt-1 text-2xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}>{idealBodyFatRange.min}-{idealBodyFatRange.max}%</span>
-              </div>
-              <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
-                <span className={TYPE.label}>Difference</span>
-                <span className={`block mt-1 ${TYPE.body.emphasis}`}>{bfDifferenceText}</span>
-              </div>
-              <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
-                <span className={TYPE.label}>Physique Style</span>
-                <span className={`block mt-1 ${TYPE.body.emphasis}`}>{initialAnswers.desiredPhysiqueStyle}</span>
-              </div>
+              {metricDetails[expandedMetric].rows.map((row) => (
+                <div key={row.label} className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+                  <span className={TYPE.label}>{row.label}</span>
+                  <span className={`block mt-1 ${row.size === "lg" ? `text-2xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}` : TYPE.body.emphasis}`}>
+                    {row.value}
+                  </span>
+                </div>
+              ))}
             </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+
+  // Info modal — plain-English explanation sheet shared by all four diagnostic
+  // cards. Same bottom-sheet shell as the detail modal above, single paragraph.
+  const metricInfoModalContent = (
+    <AnimatePresence>
+      {infoMetric && (
+        <motion.div
+          key="info-modal-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25, ease: "easeOut" }}
+          onClick={() => setInfoMetric(null)}
+          className="fixed inset-0 z-[100] bg-black/80 transition-opacity"
+          style={{ pointerEvents: "auto" }}
+        />
+      )}
+      {infoMetric && (
+        <motion.div
+          key="info-modal-content"
+          initial={{ opacity: 0, y: 30, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 20, scale: 0.98 }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className={`fixed z-[110] bottom-0 left-0 right-0 m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} shadow-2xl flex flex-col pt-2`}
+          style={{ pointerEvents: "auto" }}
+        >
+          <div className={`absolute inset-0 bg-gradient-to-t from-zinc-800/[0.05] to-transparent pointer-events-none ${CARD_RADIUS}`} />
+          <div className={`shrink-0 ${BACKGROUND.surface} pt-3 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
+            <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
+              {metricDetails[infoMetric].icon}
+              <h3 className={`${FONT.body} text-sm uppercase tracking-[0.08em] font-semibold ${TEXT.primary}`}>
+                {METRIC_LABELS[infoMetric]}
+              </h3>
+            </div>
+            <button
+              onClick={() => setInfoMetric(null)}
+              className={`p-1.5 ${RADIUS.full} bg-white/5 hover:bg-white/10 ${TEXT.tertiary} transition-colors`}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-5 relative z-20">
+            <p className={TYPE.body.base}>{METRIC_INFO[infoMetric]}</p>
           </div>
         </motion.div>
       )}
@@ -274,7 +391,7 @@ export default function ResultsDashboard({
 
 
         {/* HERO BLOCK: CORE PHY-STRATEGY */}
-        <div className={`${CARD_RADIUS} bg-gradient-to-br from-zinc-900 via-zinc-950 to-black border ${BORDER.default} overflow-hidden relative edge-illumination`}>
+        <div className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} overflow-hidden relative`}>
           <div className={`${LAYOUT.screenGutter} relative z-10 space-y-4`}>
 
             <div className="flex justify-between items-start">
@@ -294,15 +411,15 @@ export default function ResultsDashboard({
             <div className={`grid grid-cols-2 gap-4 border-t ${BORDER.hairline} pt-3`}>
               <div className="min-w-0">
                 <span className={`${TYPE.label} whitespace-nowrap`}>Weekly Scale</span>
-                <span className={`${FONT.display} text-xl font-semibold tracking-tight ${TEXT.primary} block mt-1 truncate`}>
+                <span className={`${TYPE.body.emphasis} block mt-1`}>
                   {metrics.recommendedStrategy === "Cut" ? "Lose 0.5–1%" :
                    metrics.recommendedStrategy === "Lean Bulk" ? "Gain ≤0.25%" :
                    "Maintain ±0.5 lbs"}
                 </span>
               </div>
               <div className="min-w-0">
-                <span className={`${TYPE.label} whitespace-nowrap`}>Estimated Timeline</span>
-                <span className={`${FONT.display} text-xl font-semibold tracking-tight ${TEXT.primary} block mt-1 truncate`}>
+                <span className={`${TYPE.label} whitespace-nowrap`}>Target Timeline</span>
+                <span className={`${TYPE.body.emphasis} block mt-1`}>
                   {initialAnswers.targetTimeline || "12 Weeks"}
                 </span>
               </div>
@@ -314,33 +431,61 @@ export default function ResultsDashboard({
         <div className="grid grid-cols-2 gap-3">
 
           {/* TDEE */}
-          <motion.div
+          <motion.button
+            type="button"
+            onClick={() => setExpandedMetric("tdee")}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group`}>
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-            <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10`}>
-              <Flame className="w-4 h-4 text-white" />
-              <span className={TYPE.label}>TDEE Score</span>
+            <div className={`relative z-10 space-y-2 ${TEXT.tertiary}`}>
+              <div className="flex justify-between items-center">
+                <Flame className="w-4 h-4 text-white shrink-0" />
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label="What is TDEE Score?"
+                  onClick={(e) => openInfo("tdee", e)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("tdee", e); }}
+                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
+                >
+                  <Info className="w-3 h-3" />
+                </span>
+              </div>
+              <span className={`${TYPE.label} whitespace-nowrap block`}>TDEE Score</span>
             </div>
             <div className="space-y-1">
               <span className={`block ${TYPE.label}`}>Maintain Base</span>
               <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}><AnimatedCounter value={metrics.tdee} /></span>
               <span className={`${TYPE.body.secondary} block`}>Kcal required daily</span>
             </div>
-          </motion.div>
+          </motion.button>
 
           {/* FFMI Level */}
-          <motion.div
+          <motion.button
+            type="button"
+            onClick={() => setExpandedMetric("muscle")}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group`}>
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-indigo-500/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-            <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10`}>
-              <Dumbbell className="w-4 h-4 text-white" />
-              <span className={TYPE.label}>Muscle Score</span>
+            <div className={`relative z-10 space-y-2 ${TEXT.tertiary}`}>
+              <div className="flex justify-between items-center">
+                <Dumbbell className="w-4 h-4 text-white shrink-0" />
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label="What is Muscle Score?"
+                  onClick={(e) => openInfo("muscle", e)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("muscle", e); }}
+                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
+                >
+                  <Info className="w-3 h-3" />
+                </span>
+              </div>
+              <span className={`${TYPE.label} whitespace-nowrap block`}>Muscle Score</span>
             </div>
             <div className="space-y-1 mt-2">
               <span className={`block ${TYPE.label}`}>FFMI Level</span>
@@ -352,18 +497,32 @@ export default function ResultsDashboard({
                 {metrics.ffmiCategory}
               </span>
             </div>
-          </motion.div>
+          </motion.button>
 
           {/* BMI Diagnostic */}
-          <motion.div
+          <motion.button
+            type="button"
+            onClick={() => setExpandedMetric("massIndex")}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group`}>
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-bl from-indigo-500/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-            <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10`}>
-              <Scale className="w-4 h-4 text-white" />
-              <span className={TYPE.label}>Mass Index</span>
+            <div className={`relative z-10 space-y-2 ${TEXT.tertiary}`}>
+              <div className="flex justify-between items-center">
+                <Scale className="w-4 h-4 text-white shrink-0" />
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label="What is Mass Index?"
+                  onClick={(e) => openInfo("massIndex", e)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("massIndex", e); }}
+                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
+                >
+                  <Info className="w-3 h-3" />
+                </span>
+              </div>
+              <span className={`${TYPE.label} whitespace-nowrap block`}>Mass Index</span>
             </div>
             <div className="space-y-1 mt-2">
               <span className={`block ${TYPE.label}`}>BMI Reading</span>
@@ -372,20 +531,32 @@ export default function ResultsDashboard({
                 {metrics.bmiCategory}
               </span>
             </div>
-          </motion.div>
+          </motion.button>
 
           {/* Target BF Range */}
           <motion.button
             type="button"
-            onClick={() => setShowBfRangeModal(true)}
+            onClick={() => setExpandedMetric("bodyFat")}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tl from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-            <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10`}>
-              <Target className="w-4 h-4 text-white" />
-              <span className={TYPE.label}>Body Fat Range</span>
+            <div className={`relative z-10 space-y-2 ${TEXT.tertiary}`}>
+              <div className="flex justify-between items-center">
+                <Target className="w-4 h-4 text-white shrink-0" />
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label="What is Body Fat Range?"
+                  onClick={(e) => openInfo("bodyFat", e)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("bodyFat", e); }}
+                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
+                >
+                  <Info className="w-3 h-3" />
+                </span>
+              </div>
+              <span className={`${TYPE.label} whitespace-nowrap block`}>Body Fat Range</span>
             </div>
             <div className="space-y-1 mt-2">
               <span className={`block ${TYPE.label}`}>Target</span>
@@ -478,19 +649,18 @@ export default function ResultsDashboard({
 
         {/* SANDBOX SECTION: THE INTERACTIVE TUNING PANEL */}
         <div ref={sandboxRef} className={`border ${BORDER.hairline} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[inset_0_1px_rgba(255,255,255,0.02)] relative group`}>
-          <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/[0.08] to-indigo-500/[0.04] pointer-events-none" />
           <button
             onClick={() => setShowSandbox(!showSandbox)}
-            className={`w-full flex justify-between items-center ${LAYOUT.cardPaddingCompact} text-left ${SURFACE.default} hover:bg-white/[0.08] transition-colors duration-200 relative z-10`}
+            className="w-full flex justify-between items-center p-4 text-left bg-white hover:bg-zinc-100 transition-colors duration-200 relative z-10"
           >
             <div className="flex items-center gap-2">
-              <Sliders className={`w-4 h-4 ${COLOR.intelligence.text}`} />
+              <Sliders className="w-4 h-4 text-black" />
               <div className="space-y-1">
-                <span className={`${FONT.body} text-xs uppercase font-semibold tracking-[0.08em] ${TEXT.primary}`}>Biomechanical Sandbox</span>
-                <p className={TYPE.body.secondary}>Tune variables to simulate target physiques</p>
+                <span className={`${FONT.body} text-xs uppercase font-semibold tracking-[0.08em] text-black`}>Biomechanical Sandbox</span>
+                <p className={`${FONT.body} text-xs text-black/60`}>Tune variables to simulate target physiques</p>
               </div>
             </div>
-            <ChevronDown className={`w-4 h-4 ${TEXT.tertiary} transition-transform duration-200 ${showSandbox ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-4 h-4 text-black transition-transform duration-200 ${showSandbox ? 'rotate-180' : ''}`} />
           </button>
 
           <AnimatePresence>
@@ -502,7 +672,7 @@ export default function ResultsDashboard({
               transition={{ duration: 0.2, ease: "easeInOut" }}
               className="overflow-hidden"
             >
-              <div className={`${LAYOUT.cardPaddingCompact} border-t ${BORDER.hairline} space-y-5 bg-black/40 relative z-10`}>
+              <div className={`${LAYOUT.cardPaddingCompact} border-t ${BORDER.hairline} space-y-5 bg-gradient-to-b from-zinc-800/30 to-black/40 relative z-10`}>
 
               {/* Sandbox Body Fat */}
               <div className="space-y-2">
@@ -538,7 +708,7 @@ export default function ResultsDashboard({
                     const newTargetWeight = parseInt(e.target.value);
                     onUpdateAnswers({ targetWeight: newTargetWeight });
                   }}
-                  className="w-full accent-white bg-emerald-500/20 border border-white/5 h-1 rounded-lg outline-none appearance-none"
+                  className="w-full accent-white bg-white/5 border border-white/5 h-1 rounded-lg outline-none appearance-none"
                 />
               </div>
 
@@ -788,10 +958,13 @@ export default function ResultsDashboard({
         </AnimatePresence>
       )}
 
-      {/* Target Body Fat Range Modal */}
+      {/* Metric Detail + Info Modals */}
       {document.getElementById("vaelor-modal-root")
-        ? createPortal(bfRangeModalContent, document.getElementById("vaelor-modal-root")!)
-        : bfRangeModalContent}
+        ? createPortal(metricDetailModalContent, document.getElementById("vaelor-modal-root")!)
+        : metricDetailModalContent}
+      {document.getElementById("vaelor-modal-root")
+        ? createPortal(metricInfoModalContent, document.getElementById("vaelor-modal-root")!)
+        : metricInfoModalContent}
     </div>
   );
 }

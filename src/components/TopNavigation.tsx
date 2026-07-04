@@ -12,7 +12,7 @@ interface TopNavigationProps {
 export function TopNavigation({ onOpenProfile }: TopNavigationProps) {
   return (
     <div className={`absolute top-0 left-0 right-0 pl-4 pr-6 pt-6 pb-2 border-b ${BORDER.hairline} flex justify-between items-center ${BACKGROUND.canvasBlur} backdrop-blur-md z-[100]`}>
-      <div style={{ height: '25px', overflow: 'hidden' }}>
+      <div className="-ml-1" style={{ height: '25px', overflow: 'hidden' }}>
         <img
           src="/vaelor-logo.png"
           alt="Vaelor"

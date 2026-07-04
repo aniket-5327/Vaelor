@@ -181,25 +181,25 @@ export function ProfileDrawer({
                 
                 <div className="space-y-1">
 
-                  <button onClick={() => onSectionChange("edit")} className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
-                    <Edit3 className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
-                    <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Edit Profile</span>
+                  <button onClick={() => onSectionChange("edit")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
+                    <Edit3 className="w-5 h-5 text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.25)] transition-colors" />
+                    <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Edit Profile</span>
                   </button>
-                  <button onClick={() => onSectionChange("account")} className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
-                    <User className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
-                    <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Account Management</span>
+                  <button onClick={() => onSectionChange("account")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
+                    <User className="w-5 h-5 text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.25)] transition-colors" />
+                    <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Account Management</span>
                   </button>
-                  <button onClick={() => onSectionChange("settings")} className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
-                    <Settings className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
-                    <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>App Settings</span>
+                  <button onClick={() => onSectionChange("settings")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
+                    <Settings className="w-5 h-5 text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.25)] transition-colors" />
+                    <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>App Settings</span>
                   </button>
-                  <button onClick={() => onSectionChange("about")} className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
-                    <Shield className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
-                    <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>About Vaelor</span>
+                  <button onClick={() => onSectionChange("about")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
+                    <Shield className="w-5 h-5 text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.25)] transition-colors" />
+                    <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>About Vaelor</span>
                   </button>
-                  <button onClick={() => onSectionChange("legal")} className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
-                    <FileText className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
-                    <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Legal & Support</span>
+                  <button onClick={() => onSectionChange("legal")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
+                    <FileText className="w-5 h-5 text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.25)] transition-colors" />
+                    <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Legal & Support</span>
                   </button>
                 </div>
                 
@@ -322,12 +322,40 @@ export function ProfileDrawer({
 
                     {/* Critical Action: Erase All Data */}
                     <div className={`pt-4 border-t ${BORDER.hairline}`}>
-                      <button 
+                      <button
                         onClick={() => setShowEraseConfirm(true)}
                         className={`w-full ${button("danger", "md")} text-xs uppercase tracking-wider`}
                       >
                         Erase All Data
                       </button>
+                    </div>
+
+                    {/* Delete Account — permanently removes the account (all data +
+                        the users/{uid} doc + the Google/Firebase login). Distinct from
+                        Erase All Data, which keeps the account. Lives here rather than
+                        Legal & Support since it's an account-management action. */}
+                    <div className={`pt-4 border-t ${BORDER.hairline} space-y-2`}>
+                      <span className={TYPE.label}>Danger Zone</span>
+                      <p className={`text-xs ${TEXT.tertiary} leading-relaxed`}>
+                        Permanently deletes your account and all data, and removes your sign-in. Unlike Erase All Data, this cannot be undone and you can't sign back in.
+                      </p>
+                      {onDeleteAccount ? (
+                        <button
+                          onClick={() => setDeletePhase("confirm")}
+                          className={`w-full ${button("danger", "md")} text-xs uppercase tracking-wider flex items-center justify-center gap-2`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Delete Account
+                        </button>
+                      ) : (
+                        <a
+                          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Account Deletion")}${user?.email ? `&body=${encodeURIComponent(`Please delete my Vaelor account associated with: ${user.email}`)}` : ""}`}
+                          className={`w-full ${button("danger", "md")} text-xs uppercase tracking-wider flex items-center justify-center gap-2`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Delete Account
+                        </a>
+                      )}
                     </div>
 
                     {/* Vaelor Plus status card — tap to open the full plan/upgrade section. */}
@@ -494,33 +522,6 @@ export function ProfileDrawer({
                         <Mail className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
                         <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Contact Support</span>
                       </a>
-                    </div>
-
-                    {/* Delete Account — permanently removes the account (all data +
-                        the users/{uid} doc + the Google/Firebase login). Distinct from
-                        Erase All Data, which keeps the account. */}
-                    <div className={`pt-4 border-t ${BORDER.hairline} space-y-2`}>
-                      <span className={TYPE.label}>Danger Zone</span>
-                      <p className={`text-xs ${TEXT.tertiary} leading-relaxed`}>
-                        Permanently deletes your account and all data, and removes your sign-in. Unlike Erase All Data, this cannot be undone and you can't sign back in.
-                      </p>
-                      {onDeleteAccount ? (
-                        <button
-                          onClick={() => setDeletePhase("confirm")}
-                          className={`w-full ${button("danger", "md")} text-xs uppercase tracking-wider flex items-center justify-center gap-2`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                          Delete Account
-                        </button>
-                      ) : (
-                        <a
-                          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Account Deletion")}${user?.email ? `&body=${encodeURIComponent(`Please delete my Vaelor account associated with: ${user.email}`)}` : ""}`}
-                          className={`w-full ${button("danger", "md")} text-xs uppercase tracking-wider flex items-center justify-center gap-2`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                          Delete Account
-                        </a>
-                      )}
                     </div>
 
                     {/* App Version */}
