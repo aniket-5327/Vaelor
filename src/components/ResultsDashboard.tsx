@@ -155,20 +155,45 @@ export default function ResultsDashboard({
   const tdeeAdjustmentText =
     tdeeDelta === 0 ? "None (Maintenance)" : tdeeDelta > 0 ? `+${tdeeDelta} kcal (Surplus)` : `${tdeeDelta} kcal (Deficit)`;
 
-  const METRIC_LABELS: Record<MetricKey, string> = {
-    tdee: "TDEE Score",
-    muscle: "Muscle Score",
-    massIndex: "Mass Index",
-    bodyFat: "Body Fat Range",
-  };
-
   // Plain-English explanations for the info buttons. First-time-user copy —
-  // no jargon, no bullets, one short sentence each.
-  const METRIC_INFO: Record<MetricKey, string> = {
-    tdee: "This is the number of calories your body needs each day to maintain your current weight.",
-    muscle: "This score estimates how much muscle you carry relative to your height and body size.",
-    massIndex: "This is a general measure of body weight relative to height.",
-    bodyFat: "This shows your estimated body fat level and the range recommended for your current goal.",
+  // no jargon, short bullet points.
+  const METRIC_INFO: Record<MetricKey, { title: string; points: string[] }> = {
+    tdee: {
+      title: "What is TDEE Score?",
+      points: [
+        "This is the number of calories your body needs each day.",
+        "It includes calories burned while resting, moving, and exercising.",
+        "Vaelor uses this number to build your calorie target.",
+        "Understanding this number helps you manage weight gain, fat loss, or maintenance.",
+      ],
+    },
+    muscle: {
+      title: "What is Muscle Score?",
+      points: [
+        "This score estimates how much muscle you carry relative to your body size.",
+        "Higher values generally indicate more lean muscle mass.",
+        "Muscle levels influence strength, performance, and physique development.",
+        "Tracking this score helps you understand long-term progress.",
+      ],
+    },
+    massIndex: {
+      title: "What is Mass Index?",
+      points: [
+        "This compares your body weight with your height.",
+        "It helps identify whether your weight is within a healthy range.",
+        "This number does not directly measure muscle or body fat.",
+        "It should be viewed together with your other body metrics.",
+      ],
+    },
+    bodyFat: {
+      title: "What is Body Fat Range?",
+      points: [
+        "This shows your estimated body fat percentage.",
+        "Vaelor compares your current level with your goal range.",
+        "Different goals require different body fat ranges.",
+        "Tracking this metric helps measure physique progress over time.",
+      ],
+    },
   };
 
   const metricDetails: Record<MetricKey, { title: string; icon: React.ReactNode; rows: { label: string; value: string; size?: "lg" }[] }> = {
@@ -344,7 +369,7 @@ export default function ResultsDashboard({
             <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
               {metricDetails[infoMetric].icon}
               <h3 className={`${FONT.body} text-sm uppercase tracking-[0.08em] font-semibold ${TEXT.primary}`}>
-                {METRIC_LABELS[infoMetric]}
+                {METRIC_INFO[infoMetric].title}
               </h3>
             </div>
             <button
@@ -356,7 +381,14 @@ export default function ResultsDashboard({
           </div>
 
           <div className="p-5 relative z-20">
-            <p className={TYPE.body.base}>{METRIC_INFO[infoMetric]}</p>
+            <ul className="space-y-2.5">
+              {METRIC_INFO[infoMetric].points.map((point, idx) => (
+                <li key={idx} className={`flex gap-2.5 ${TYPE.body.base}`}>
+                  <span className={`shrink-0 ${TEXT.tertiary}`}>•</span>
+                  <span>{point}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </motion.div>
       )}
@@ -450,7 +482,7 @@ export default function ResultsDashboard({
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("tdee", e); }}
                   className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
                 >
-                  <Info className="w-3 h-3" />
+                  <Info className="w-6 h-6 shrink-0" />
                 </span>
               </div>
               <span className={`${TYPE.label} whitespace-nowrap block`}>TDEE Score</span>
@@ -482,7 +514,7 @@ export default function ResultsDashboard({
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("muscle", e); }}
                   className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
                 >
-                  <Info className="w-3 h-3" />
+                  <Info className="w-6 h-6 shrink-0" />
                 </span>
               </div>
               <span className={`${TYPE.label} whitespace-nowrap block`}>Muscle Score</span>
@@ -519,7 +551,7 @@ export default function ResultsDashboard({
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("massIndex", e); }}
                   className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
                 >
-                  <Info className="w-3 h-3" />
+                  <Info className="w-6 h-6 shrink-0" />
                 </span>
               </div>
               <span className={`${TYPE.label} whitespace-nowrap block`}>Mass Index</span>
@@ -553,7 +585,7 @@ export default function ResultsDashboard({
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("bodyFat", e); }}
                   className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
                 >
-                  <Info className="w-3 h-3" />
+                  <Info className="w-6 h-6 shrink-0" />
                 </span>
               </div>
               <span className={`${TYPE.label} whitespace-nowrap block`}>Body Fat Range</span>
@@ -571,80 +603,6 @@ export default function ResultsDashboard({
 
 
 
-        </div>
-
-        {/* NUTRITION PLAN */}
-        <div className="space-y-4">
-          <div className="flex justify-between items-end">
-            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
-              Nutrition Plan
-            </span>
-          </div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 5 }}
-            animate={{ opacity: 1, y: 0 }}
-            className={`${LAYOUT.cardPadding} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} space-y-4 edge-illumination relative group`}
-          >
-            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-indigo-500/[0.02] to-indigo-500/[0.04] opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none`} />
-            <div className="flex justify-between items-center relative z-10">
-              <span className={TYPE.subheading}>Daily Macronutrients</span>
-              <span className={TYPE.body.secondary}>Target Protein: {metrics.proteinRecommendation}g</span>
-            </div>
-
-            {/* Stacked Macronutrient Percentage Indicator Bar */}
-            <div className={`h-3 w-full bg-white/5 ${RADIUS.full} overflow-hidden flex`}>
-              <div
-                className="bg-zinc-200 h-full transition-all duration-300"
-                style={{ width: `${metrics.macros.protein.percentage}%` }}
-                title={`Protein: ${metrics.macros.protein.percentage}%`}
-              />
-              <div
-                className="bg-indigo-500/50 h-full transition-all duration-300"
-                style={{ width: `${metrics.macros.carbs.percentage}%` }}
-                title={`Carbohydrates: ${metrics.macros.carbs.percentage}%`}
-              />
-              <div
-                className="bg-indigo-500/25 h-full transition-all duration-300"
-                style={{ width: `${metrics.macros.fats.percentage}%` }}
-                title={`Fats: ${metrics.macros.fats.percentage}%`}
-              />
-            </div>
-
-            {/* Detailed Breakdown Legend */}
-            <div className="grid grid-cols-3 gap-2 mt-2">
-
-              {/* Protein */}
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <div className={`w-2 h-2 ${RADIUS.full} bg-zinc-200`} />
-                  <span className={TYPE.label}>Protein</span>
-                </div>
-                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.protein.grams} />g</div>
-                <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.protein.percentage} />% • <AnimatedCounter value={metrics.macros.protein.calories} /> kcal</div>
-              </div>
-
-              {/* Carbs */}
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <div className={`w-2 h-2 ${RADIUS.full} bg-indigo-500/50`} />
-                  <span className={TYPE.label}>Carbs</span>
-                </div>
-                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.carbs.grams} />g</div>
-                <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.carbs.percentage} />% • <AnimatedCounter value={metrics.macros.carbs.calories} /> kcal</div>
-              </div>
-
-              {/* Fats */}
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <div className={`w-2 h-2 ${RADIUS.full} bg-indigo-500/25`} />
-                  <span className={TYPE.label}>Fats</span>
-                </div>
-                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.fats.grams} />g</div>
-                <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.fats.percentage} />% • <AnimatedCounter value={metrics.macros.fats.calories} /> kcal</div>
-              </div>
-            </div>
-          </motion.div>
         </div>
 
         {/* SANDBOX SECTION: THE INTERACTIVE TUNING PANEL */}
@@ -782,6 +740,80 @@ export default function ResultsDashboard({
             </motion.div>
           )}
           </AnimatePresence>
+        </div>
+
+        {/* NUTRITION PLAN */}
+        <div className="space-y-4">
+          <div className="flex justify-between items-end">
+            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
+              Nutrition Plan
+            </span>
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 5 }}
+            animate={{ opacity: 1, y: 0 }}
+            className={`${LAYOUT.cardPadding} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} space-y-4 edge-illumination relative group`}
+          >
+            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-indigo-500/[0.02] to-indigo-500/[0.04] opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none`} />
+            <div className="flex justify-between items-center relative z-10">
+              <span className={TYPE.subheading}>Daily Macronutrients</span>
+              <span className={TYPE.body.secondary}>Target Protein: {metrics.proteinRecommendation}g</span>
+            </div>
+
+            {/* Stacked Macronutrient Percentage Indicator Bar */}
+            <div className={`h-3 w-full bg-white/5 ${RADIUS.full} overflow-hidden flex`}>
+              <div
+                className="bg-zinc-200 h-full transition-all duration-300"
+                style={{ width: `${metrics.macros.protein.percentage}%` }}
+                title={`Protein: ${metrics.macros.protein.percentage}%`}
+              />
+              <div
+                className="bg-indigo-500/50 h-full transition-all duration-300"
+                style={{ width: `${metrics.macros.carbs.percentage}%` }}
+                title={`Carbohydrates: ${metrics.macros.carbs.percentage}%`}
+              />
+              <div
+                className="bg-indigo-500/25 h-full transition-all duration-300"
+                style={{ width: `${metrics.macros.fats.percentage}%` }}
+                title={`Fats: ${metrics.macros.fats.percentage}%`}
+              />
+            </div>
+
+            {/* Detailed Breakdown Legend */}
+            <div className="grid grid-cols-3 gap-2 mt-2">
+
+              {/* Protein */}
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <div className={`w-2 h-2 ${RADIUS.full} bg-zinc-200`} />
+                  <span className={TYPE.label}>Protein</span>
+                </div>
+                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.protein.grams} />g</div>
+                <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.protein.percentage} />% • <AnimatedCounter value={metrics.macros.protein.calories} /> kcal</div>
+              </div>
+
+              {/* Carbs */}
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <div className={`w-2 h-2 ${RADIUS.full} bg-indigo-500/50`} />
+                  <span className={TYPE.label}>Carbs</span>
+                </div>
+                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.carbs.grams} />g</div>
+                <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.carbs.percentage} />% • <AnimatedCounter value={metrics.macros.carbs.calories} /> kcal</div>
+              </div>
+
+              {/* Fats */}
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <div className={`w-2 h-2 ${RADIUS.full} bg-indigo-500/25`} />
+                  <span className={TYPE.label}>Fats</span>
+                </div>
+                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.fats.grams} />g</div>
+                <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.fats.percentage} />% • <AnimatedCounter value={metrics.macros.fats.calories} /> kcal</div>
+              </div>
+            </div>
+          </motion.div>
         </div>
 
         {/* PHYSIQUE INTELLIGENCE BRIEFING (CARDS) */}
