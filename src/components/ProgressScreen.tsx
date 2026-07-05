@@ -1,6 +1,6 @@
 ﻿import React, { useState, useEffect, useRef as useReactRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Check, Flame, Apple, X, ChevronDown, Moon, Scale, Trash2, Zap } from "lucide-react";
+import { Plus, Check, Flame, Apple, X, ChevronDown, Moon, Scale, Trash2, Zap, TrendingUp } from "lucide-react";
 import type { Html5Qrcode } from "html5-qrcode";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood, SubscriptionState } from "../types";
 import { calcNI } from "../utils/niHelpers";
@@ -287,11 +287,17 @@ export function ProgressScreen({
   onNavigateToVaelorPlus,
 }: ProgressScreenProps) {
   const isVaelorPlus = isPremiumAccess(subscriptionState);
-  const [showTemplatesLockedSheet, setShowTemplatesLockedSheet] = useState(false);
+  // Resolve initialFlow synchronously via lazy state initializers so a
+  // Nutrition-requested modal/scanner is present in ProgressScreen's very
+  // first paint instead of appearing a render later via an effect (which
+  // caused a visible flash of the bare dashboard before the flow opened).
+  // Only the free-tier usage-limit check is inherently async and stays
+  // effect-driven below.
+  const [showTemplatesLockedSheet, setShowTemplatesLockedSheet] = useState(() => initialFlow === "templates" && !isVaelorPlus);
   const [showBarcodeLimitSheet, setShowBarcodeLimitSheet] = useState(false);
-  const [showModal, setShowModal] = useState(false);
+  const [showModal, setShowModal] = useState(() => initialFlow === "modal" || initialFlow === "manual");
   // true when the food modal was opened via the "Manual Logging" card â€” hides the NI section
-  const [showManualMode, setShowManualMode] = useState(false);
+  const [showManualMode, setShowManualMode] = useState(() => initialFlow === "manual");
   const [showSleepModal, setShowSleepModal] = useState(false);
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [showFoodLog, setShowFoodLog] = useState(false);
@@ -326,7 +332,7 @@ export function ProgressScreen({
   // onDeleteTemplate to mutate.
   const [activeTemplate, setActiveTemplate] = useState<MealTemplate | null>(null);
   const [templatePreviewVisible, setTemplatePreviewVisible] = useState(false);
-  const [showTemplatesManager, setShowTemplatesManager] = useState(false);
+  const [showTemplatesManager, setShowTemplatesManager] = useState(() => initialFlow === "templates" && isVaelorPlus);
   const [showTemplateBuilder, setShowTemplateBuilder] = useState(false);
   const [chipMenuTemplate, setChipMenuTemplate] = useState<MealTemplate | null>(null);
   const [templateToastVisible, setTemplateToastVisible] = useState(false);
@@ -348,43 +354,27 @@ export function ProgressScreen({
     };
   }, []);
 
-  // â”€â”€ NutritionScreen deep-link: open the requested flow on mount â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // â”€â”€ NutritionScreen deep-link: notify the parent + handle the one branch
+  // that's genuinely async (free-tier barcode usage-limit check). Every other
+  // branch (modal/manual/templates-plus/barcode-plus) is already resolved
+  // synchronously above via lazy state initializers â€” no flash, no effect.
   useEffect(() => {
     if (!initialFlow) return;
     onFlowConsumed?.();
-    if (initialFlow === "modal") {
-      setShowModal(true);
-      flowLaunchedRef.current = true;
-    } else if (initialFlow === "manual") {
-      setShowModal(true);
-      setShowManualMode(true);
-      flowLaunchedRef.current = true;
-    } else if (initialFlow === "barcode") {
-      flowLaunchedRef.current = true;
+    if (initialFlow === "barcode" && !isVaelorPlus) {
       // Free-tier daily cap (5/day; Plus/trial unlimited). Gated at scanner-open
       // (not scan-success) — the single choke point every entry route already
       // funnels through here, and the simpler, more conservative interpretation
       // of "5 scans/day" given the time budget for this pass.
-      if (isVaelorPlus) {
-        setCameraError(null);
-        setIsScanning(true);
-      } else {
-        tryConsumeUsage("barcodeScan").then(({ allowed }) => {
-          if (allowed) {
-            setCameraError(null);
-            setIsScanning(true);
-          } else {
-            setShowBarcodeLimitSheet(true);
-          }
-        });
-      }
-    } else if (initialFlow === "templates") {
-      if (isVaelorPlus) {
-        setShowTemplatesManager(true);
-      } else {
-        setShowTemplatesLockedSheet(true);
-      }
-      flowLaunchedRef.current = true;
+      tryConsumeUsage("barcodeScan").then(({ allowed }) => {
+        if (allowed) {
+          setCameraError(null);
+          setIsScanning(true);
+          flowLaunchedRef.current = true;
+        } else {
+          setShowBarcodeLimitSheet(true);
+        }
+      });
     }
   // initialFlow is intentionally the only dep â€” we act once on mount delivery
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -394,8 +384,16 @@ export function ProgressScreen({
   // auto-reset effects that would otherwise overwrite qty/unit.
   const loadingFromRecentRef = useReactRef(false);
   // Tracks whether the current food modal was launched via a NutritionScreen flow.
-  // Consumed in closeModal() to navigate back to /nutrition.
-  const flowLaunchedRef = useReactRef(false);
+  // Consumed in closeModal()/closeBarcodeScanner()/closeTemplatesManager() to
+  // navigate back to /nutrition. Seeded synchronously for every flow branch
+  // that resolves in the lazy state initializers above; the async free-tier
+  // barcode branch sets it itself once its usage check allows the scan.
+  const flowLaunchedRef = useReactRef(
+    initialFlow === "modal" ||
+    initialFlow === "manual" ||
+    (initialFlow === "templates" && isVaelorPlus) ||
+    (initialFlow === "barcode" && isVaelorPlus)
+  );
 
   // Automatically reset quantity when unit changes
   useEffect(() => {
@@ -566,7 +564,7 @@ export function ProgressScreen({
   const [weightValue, setWeightValue] = useState<number | "">(Math.round(answers.weight) || 75);
 
   // â”€â”€ Barcode Scanner state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const [isScanning, setIsScanning] = useState(false);
+  const [isScanning, setIsScanning] = useState(() => initialFlow === "barcode" && isVaelorPlus);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [scannedProduct, setScannedProduct] = useState<OFFProduct | null>(null);
   const [isLookingUp, setIsLookingUp] = useState(false);
@@ -806,8 +804,13 @@ export function ProgressScreen({
 
   const [currentTime, setCurrentTime] = useState(Date.now());
 
+  // 5-minute tick — only exists to catch the 4:30 AM adherence-day rollover
+  // while the screen is left open. The memoized dashboard body recomputes on
+  // every tick, so 60s (the previous interval) was needlessly re-rendering
+  // this screen's entire JSX tree 60x/hour for a boundary that moves once a
+  // day; nothing user-visible depends on minute-level freshness here.
   useEffect(() => {
-    const interval = setInterval(() => setCurrentTime(Date.now()), 60000);
+    const interval = setInterval(() => setCurrentTime(Date.now()), 300000);
     return () => clearInterval(interval);
   }, []);
 
@@ -902,9 +905,34 @@ export function ProgressScreen({
   const fatPercent = Math.min(100, Math.round((consumedFats / targetFats) * 100));
 
   const isOverCals = remainingCals < 0;
-  const proteinBarColor = consumedPro > targetPro + 10 ? COLOR.danger.solid : consumedPro > targetPro ? COLOR.warning.solid : 'bg-white';
-  const carbBarColor = consumedCarbs > targetCarbs + 10 ? COLOR.danger.solid : consumedCarbs > targetCarbs ? COLOR.warning.solid : COLOR.intelligence.solid;
-  const fatBarColor = consumedFats > targetFats + 10 ? COLOR.danger.solid : consumedFats > targetFats ? COLOR.warning.solid : COLOR.intelligence.solid;
+
+  // Macro compliance color logic. diff = consumed - target: negative = under,
+  // 0 = at, positive = over. Protein excess is never penalized (always green);
+  // carbs have no "under target" red tier (only white/yellow); fat and protein
+  // both redden past a 30g deficit, and fat additionally reddens past a 20g excess.
+  const proDiff = consumedPro - targetPro;
+  const proteinBarColor =
+    proDiff < -30 ? COLOR.danger.solid :
+    proDiff < -20 ? COLOR.warning.solid :
+    proDiff < 0   ? 'bg-white' :
+    COLOR.success.solid;
+
+  const carbDiff = consumedCarbs - targetCarbs;
+  const carbBarColor =
+    carbDiff < -20 ? COLOR.warning.solid :
+    carbDiff < 0   ? 'bg-white' :
+    carbDiff === 0 ? COLOR.success.solid :
+    carbDiff <= 20 ? COLOR.warning.solid :
+    COLOR.danger.solid;
+
+  const fatDiff = consumedFats - targetFats;
+  const fatBarColor =
+    fatDiff < -30 ? COLOR.danger.solid :
+    fatDiff < -20 ? COLOR.warning.solid :
+    fatDiff < 0   ? 'bg-white' :
+    fatDiff === 0 ? COLOR.success.solid :
+    fatDiff <= 20 ? COLOR.warning.solid :
+    COLOR.danger.solid;
 
   const formatSleepTime = (mins: number) => {
     if (typeof mins !== 'number' || isNaN(mins)) return "0h 00m";
@@ -1210,7 +1238,7 @@ export function ProgressScreen({
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
             className={`${TYPE.heading.title} sm:text-3xl mb-2`}
           >
-            Progress & Macros
+            Daily Progress
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 10 }}
@@ -1222,84 +1250,102 @@ export function ProgressScreen({
           </motion.p>
         </div>
 
-        {/* NEW SECTION: Goal Pace Indicator */}
-        <motion.div 
+        {/* Biological Trajectory â€” green premium card, same family as Nutrition Hub */}
+        <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.15 }}
-          className={`flex flex-col border ${BORDER.hairline} ${BACKGROUND.surface} ${LAYOUT.cardPadding} ${CARD_RADIUS} relative overflow-hidden`}
+          className={`${CARD_RADIUS} border ${COLOR.success.border} ${COLOR.success.tint} ${LAYOUT.cardPadding} flex items-start gap-4 relative overflow-hidden`}
         >
-          <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/[0.02] to-indigo-500/[0.02] pointer-events-none" />
-          <div className="flex items-center justify-between mb-2">
-            <span className={TYPE.label}>Biological Trajectory</span>
-            <span className={`${FONT.body} text-xs font-medium uppercase tracking-[0.08em] ${adherence.paceColor}`}>{adherence.pace}</span>
+          <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/[0.03] to-transparent pointer-events-none" />
+          <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-emerald-500/15 to-emerald-600/5 border ${COLOR.success.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(16,185,129,0.12)] relative z-10`}>
+            <TrendingUp className={`w-5 h-5 ${COLOR.success.text}`} />
           </div>
-          <p className={`${TYPE.body.base} ${TEXT.secondary} max-w-[90%]`}>
-            {adherence.paceSub}
-          </p>
+          <div className="flex flex-col gap-2 min-w-0 pt-0.5 relative z-10 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] text-emerald-400/90 font-bold drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]`}>
+                Biological Trajectory
+              </span>
+              <span className={`${FONT.body} text-xs font-medium uppercase tracking-[0.08em] ${adherence.paceColor} shrink-0`}>{adherence.pace}</span>
+            </div>
+            <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
+              {adherence.paceSub}
+            </p>
+          </div>
         </motion.div>
 
-        {/* NEW SECTION: Habit Completion Row */}
-        <motion.div 
+        {/* Daily Performance â€” unified Energy Balance + Daily Execution */}
+        <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
-          className="flex flex-col gap-3"
+          className={`relative ${CARD_RADIUS} border ${BORDER.default} ${BACKGROUND.surface} ${LAYOUT.cardPadding} overflow-hidden flex flex-col items-center gap-6`}
         >
-          <span className={TYPE.label}>Daily Execution</span>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            {[
-              { label: "Logged Meals", hit: adherence.loggedMeals },
-              { label: "Logged Sleep", hit: adherence.loggedSleep },
-              { label: "Protein Goal", hit: adherence.hitProtein },
-              { label: "Calorie Target", hit: adherence.hitCalories }
-            ].map((habit, i) => (
-              <div key={i} className={`flex items-center gap-2 p-3 ${RADIUS.md} border ${habit.hit ? `${BORDER.default} bg-white/5 ${TEXT.primary}` : `${BORDER.hairline} ${BACKGROUND.surface} ${TEXT.disabled}`}`}>
-                <div className={`w-4 h-4 ${RADIUS.full} flex items-center justify-center shrink-0 border ${habit.hit ? `${COLOR.success.tint} border-emerald-500/50` : 'bg-transparent border-zinc-700'}`}>
-                  {habit.hit && <Check className={`w-2.5 h-2.5 ${COLOR.success.text}`} />}
-                </div>
-                <span className={`${FONT.body} text-xs tracking-wide truncate`}>{habit.label}</span>
-              </div>
-            ))}
-          </div>
-        </motion.div>
+          <div className={`absolute top-0 right-0 w-64 h-64 bg-emerald-500/5 blur-[80px] ${RADIUS.full} pointer-events-none`} />
 
-        {/* SECTION 1: Daily Energy Status */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.3 }}
-          className={`relative ${CARD_RADIUS} border ${BORDER.default} ${BACKGROUND.surface} p-8 overflow-hidden flex flex-col items-center text-center group`}
-        >
-          <div className={`absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 blur-[80px] ${RADIUS.full} pointer-events-none`} />
-          <div className="absolute inset-x-0 bottom-0 h-1 bg-white/5">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${calPercent}%` }}
-              transition={{ duration: 1.5, ease: "easeOut" }}
-              className={`h-full ${isOverCals ? `${COLOR.danger.solid} shadow-[0_0_10px_rgba(239,68,68,0.5)]` : `${COLOR.intelligence.solid} shadow-[0_0_10px_rgba(99,102,241,0.5)]`}`}
-            />
-          </div>
-
-          <span className={`${TYPE.label} mb-6 flex items-center gap-1.5`}>
+          <span className={`${TYPE.label} self-start flex items-center gap-1.5 relative z-10`}>
             <Flame className="w-3 h-3" />
-            Energy Balance
+            Daily Performance
           </span>
 
-          <div className="flex flex-col items-center justify-center mb-6 relative">
-            <div className={`${FONT.display} text-5xl font-light tracking-tighter ${TEXT.primary} flex items-baseline gap-1`}>
-              {consumedCals}
-              <span className={`text-lg ${TEXT.disabled}`}>/ {targetCals}</span>
+          <div className="relative w-40 h-40 flex items-center justify-center">
+            <div className="absolute inset-3 rounded-full bg-gradient-to-b from-white/[0.01] to-transparent blur-md pointer-events-none" />
+            <svg width="160" height="160" viewBox="0 0 160 160" className="transform -rotate-90">
+              <circle cx="80" cy="80" r="68" fill="none" stroke="rgba(255,255,255,0.02)" strokeWidth="1" />
+              <circle cx="80" cy="80" r="60" fill="none" stroke="#0d0d11" strokeWidth="8" />
+              <motion.circle
+                cx="80" cy="80" r="60"
+                fill="none"
+                stroke={isOverCals ? "url(#energyOverGradient)" : "url(#energyGradient)"}
+                strokeWidth="8"
+                strokeLinecap="round"
+                strokeDasharray={377}
+                initial={{ strokeDashoffset: 377 }}
+                animate={{ strokeDashoffset: 377 - (calPercent / 100) * 377 }}
+                transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
+                style={{ filter: isOverCals ? "drop-shadow(0px 0px 10px rgba(239,68,68,0.35))" : "drop-shadow(0px 0px 10px rgba(16,185,129,0.35))" }}
+              />
+              <circle cx="80" cy="80" r="52" fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth="1" />
+              <defs>
+                <linearGradient id="energyGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#34D399" />
+                  <stop offset="50%" stopColor="#10B981" />
+                  <stop offset="100%" stopColor="#059669" />
+                </linearGradient>
+                <linearGradient id="energyOverGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#F87171" />
+                  <stop offset="50%" stopColor="#EF4444" />
+                  <stop offset="100%" stopColor="#DC2626" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className={`${FONT.display} text-3xl font-bold tracking-tight ${TEXT.primary}`}>{consumedCals}</span>
+              <span className={`${FONT.body} text-[11px] ${TEXT.disabled} tracking-wide mt-0.5`}>/ {targetCals} KCAL</span>
             </div>
-            <span className={`${FONT.body} text-xs ${TEXT.disabled} mt-2 tracking-wide`}>KCAL CONSUMED</span>
           </div>
 
-          <div className={`${badge(isOverCals ? 'danger' : 'success')} backdrop-blur-sm`}>
+          <div className={`${badge(isOverCals ? 'danger' : 'success')} backdrop-blur-sm relative z-10`}>
             {isOverCals ? (
               <>OVER TARGET BY {Math.abs(remainingCals)} KCAL</>
             ) : (
               <>{remainingCals} KCAL REMAINING</>
             )}
+          </div>
+
+          <div className={`w-full grid grid-cols-3 gap-2 pt-5 border-t ${BORDER.hairline} relative z-10`}>
+            {[
+              { label: "Logged Meals", hit: adherence.loggedMeals },
+              { label: "Logged Sleep", hit: adherence.loggedSleep },
+              { label: "Calorie Target", hit: adherence.hitCalories }
+            ].map((habit, i) => (
+              <div key={i} className="flex flex-col items-center gap-1.5">
+                <div className={`w-6 h-6 ${RADIUS.full} flex items-center justify-center border ${habit.hit ? `${COLOR.success.tint} border-emerald-500/50` : 'bg-transparent border-zinc-700'}`}>
+                  {habit.hit && <Check className={`w-3 h-3 ${COLOR.success.text}`} />}
+                </div>
+                <span className={`${FONT.body} text-[10px] uppercase tracking-wide text-center ${habit.hit ? TEXT.secondary : TEXT.disabled}`}>{habit.label}</span>
+              </div>
+            ))}
           </div>
         </motion.div>
 
