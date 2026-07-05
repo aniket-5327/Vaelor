@@ -96,14 +96,14 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
           transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
           className={`${CARD_RADIUS} border ${COLOR.warning.border} ${COLOR.warning.tint} ${LAYOUT.cardPadding} flex items-start gap-4`}
         >
-          <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center shrink-0 mt-0.5`}>
+          <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-amber-500/15 to-amber-600/5 border ${COLOR.warning.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(245,158,11,0.12)]`}>
             <Utensils className={`w-5 h-5 ${COLOR.warning.text}`} />
           </div>
-          <div className="flex flex-col gap-1 min-w-0">
-            <p className={`text-sm font-semibold ${TEXT.primary} tracking-wide leading-snug`}>
+          <div className="flex flex-col gap-2 min-w-0 pt-0.5">
+            <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]`}>
               Nutrition Hub
-            </p>
-            <p className={`text-sm ${TEXT.primary} leading-relaxed`}>
+            </span>
+            <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
               All logged nutrition data automatically powers Progress analytics, Recovery intelligence, and Dashboard recommendations.
             </p>
           </div>
@@ -112,9 +112,12 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
         {/* ── Action cards ── */}
         <div className="flex flex-col gap-2">
           <div className="flex justify-between items-end mb-2">
-            <span className={`inline-flex items-center ${RADIUS.full} border border-white/10 bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
-              Log food
-            </span>
+            <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-zinc-900 to-amber-900/20 border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 shadow-[0_0_15px_rgba(245,158,11,0.1)]`}>
+              <Zap className={`w-3.5 h-3.5 ${COLOR.warning.text}`} />
+              <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]`}>
+                Log Food
+              </span>
+            </div>
           </div>
 
           {ACTIONS.map((action, i) => (

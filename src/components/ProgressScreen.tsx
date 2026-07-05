@@ -1835,9 +1835,12 @@ export function ProgressScreen({
             >
               {/* Modal Header */}
               <div className={`flex justify-between items-center px-6 pt-6 pb-4 border-b ${BORDER.hairline} shrink-0`}>
-                <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
-                  Log Food
-                </span>
+                <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-zinc-900 to-amber-900/20 border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 shadow-[0_0_15px_rgba(245,158,11,0.1)]`}>
+                  <Zap className={`w-3.5 h-3.5 ${COLOR.warning.text}`} />
+                  <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]`}>
+                    {showManualMode ? "Manual Entry" : "Nutritional Intelligence"}
+                  </span>
+                </div>
                 <button onClick={closeModal} className={`${TEXT.disabled} hover:text-white transition-colors p-2 -m-2`}>
                   <X className="w-5 h-5" />
                 </button>
@@ -1849,12 +1852,6 @@ export function ProgressScreen({
                 {/* â”€â”€ NUTRITIONAL INTELLIGENCE SECTION â€” hidden in manual mode â”€â”€ */}
                 {!showManualMode && (
                 <div className="px-6 pt-5 pb-4 flex flex-col gap-4">
-                  {/* Section label */}
-                  <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-zinc-900 to-amber-900/20 border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 self-start shadow-[0_0_15px_rgba(245,158,11,0.1)]`}>
-                    <Zap className={`w-3.5 h-3.5 ${COLOR.warning.text}`} />
-                    <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]`}>Nutritional Intelligence</span>
-                  </div>
-
                   {/* Search */}
                   <NISearchBox
                     onSelect={setNiSelected}
@@ -2002,7 +1999,7 @@ export function ProgressScreen({
                       className="overflow-visible"
                     >
                       {/* â”€â”€ MANUAL ENTRY SECTION (preserved) â”€â”€ */}
-                      <div className="px-6 pb-6 flex flex-col gap-4">
+                      <div className="px-6 pt-5 pb-6 flex flex-col gap-4">
                   <label className={`text-xs ${TEXT.tertiary} ${FONT.body} uppercase tracking-widest`}>Food Name</label>
                   <input
                     type="text"
@@ -2014,7 +2011,7 @@ export function ProgressScreen({
 
                   <div className="grid grid-cols-2 gap-4">
                      <div>
-                       <label className={`text-xs ${TEXT.tertiary} ${FONT.body} uppercase tracking-widest`}>Calories</label>
+                       <label className={`text-xs ${COLOR.warning.text} ${FONT.body} uppercase tracking-widest`}>Calories</label>
                        <NumericInput 
                          min="0"
                          value={calories}
@@ -2024,7 +2021,7 @@ export function ProgressScreen({
                        />
                      </div>
                      <div>
-                       <label className={`text-xs ${COLOR.success.text} ${FONT.body} uppercase tracking-widest`}>Protein (g)</label>
+                       <label className={`text-xs ${COLOR.warning.text} ${FONT.body} uppercase tracking-widest`}>Protein (g)</label>
                        <NumericInput 
                          min="0"
                           allowDecimals={true}
@@ -2035,7 +2032,7 @@ export function ProgressScreen({
                        />
                      </div>
                      <div>
-                       <label className={`text-xs ${COLOR.intelligence.text} ${FONT.body} uppercase tracking-widest`}>Carbs (g)</label>
+                       <label className={`text-xs ${COLOR.warning.text} ${FONT.body} uppercase tracking-widest`}>Carbs (g)</label>
                        <NumericInput 
                          min="0"
                           allowDecimals={true}
@@ -2058,9 +2055,9 @@ export function ProgressScreen({
                      </div>
                   </div>
 
-                  <button 
+                  <button
                     onClick={handleSave}
-                    className={`w-full py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
+                    className={`w-full py-3.5 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-700/90 hover:from-amber-500/90 hover:to-amber-600/90 ${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border ${COLOR.warning.border} shadow-[0_0_20px_rgba(245,158,11,0.15)]`}
                   >
                     Save Changes
                   </button>
