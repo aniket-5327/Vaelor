@@ -1,6 +1,6 @@
 ﻿import React, { useState, useEffect, useRef as useReactRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Check, Flame, Apple, X, ChevronDown, Moon, Scale, Trash2, Zap, TrendingUp } from "lucide-react";
+import { Plus, Check, Apple, X, ChevronDown, Moon, Scale, Trash2, Zap, TrendingUp } from "lucide-react";
 import type { Html5Qrcode } from "html5-qrcode";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood, SubscriptionState } from "../types";
 import { calcNI } from "../utils/niHelpers";
@@ -28,7 +28,6 @@ import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../styles/radii";
 import { FONT, TYPE } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
-import { badge } from "../styles/badges";
 
 /**
  * Shared success overlay — the single source of the green-tick "logged"
@@ -1262,11 +1261,11 @@ export function ProgressScreen({
             <TrendingUp className={`w-5 h-5 ${COLOR.success.text}`} />
           </div>
           <div className="flex flex-col gap-2 min-w-0 pt-0.5 relative z-10 flex-1">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between flex-wrap gap-x-2 gap-y-1">
               <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] text-emerald-400/90 font-bold drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]`}>
                 Biological Trajectory
               </span>
-              <span className={`${FONT.body} text-xs font-medium uppercase tracking-[0.08em] ${adherence.paceColor} shrink-0`}>{adherence.pace}</span>
+              <span className={`${FONT.body} text-xs font-medium uppercase tracking-[0.08em] ${adherence.paceColor}`}>{adherence.pace}</span>
             </div>
             <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
               {adherence.paceSub}
@@ -1274,78 +1273,75 @@ export function ProgressScreen({
           </div>
         </motion.div>
 
-        {/* Daily Performance â€” unified Energy Balance + Daily Execution */}
+        {/* Daily Performance â€” heading matches sibling section headers exactly */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
-          className={`relative ${CARD_RADIUS} border ${BORDER.default} ${BACKGROUND.surface} ${LAYOUT.cardPadding} overflow-hidden flex flex-col items-center gap-6`}
+          className="flex flex-col gap-4"
         >
-          <div className={`absolute top-0 right-0 w-64 h-64 bg-emerald-500/5 blur-[80px] ${RADIUS.full} pointer-events-none`} />
-
-          <span className={`${TYPE.label} self-start flex items-center gap-1.5 relative z-10`}>
-            <Flame className="w-3 h-3" />
-            Daily Performance
-          </span>
-
-          <div className="relative w-40 h-40 flex items-center justify-center">
-            <div className="absolute inset-3 rounded-full bg-gradient-to-b from-white/[0.01] to-transparent blur-md pointer-events-none" />
-            <svg width="160" height="160" viewBox="0 0 160 160" className="transform -rotate-90">
-              <circle cx="80" cy="80" r="68" fill="none" stroke="rgba(255,255,255,0.02)" strokeWidth="1" />
-              <circle cx="80" cy="80" r="60" fill="none" stroke="#0d0d11" strokeWidth="8" />
-              <motion.circle
-                cx="80" cy="80" r="60"
-                fill="none"
-                stroke={isOverCals ? "url(#energyOverGradient)" : "url(#energyGradient)"}
-                strokeWidth="8"
-                strokeLinecap="round"
-                strokeDasharray={377}
-                initial={{ strokeDashoffset: 377 }}
-                animate={{ strokeDashoffset: 377 - (calPercent / 100) * 377 }}
-                transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
-                style={{ filter: isOverCals ? "drop-shadow(0px 0px 10px rgba(239,68,68,0.35))" : "drop-shadow(0px 0px 10px rgba(16,185,129,0.35))" }}
-              />
-              <circle cx="80" cy="80" r="52" fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth="1" />
-              <defs>
-                <linearGradient id="energyGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#34D399" />
-                  <stop offset="50%" stopColor="#10B981" />
-                  <stop offset="100%" stopColor="#059669" />
-                </linearGradient>
-                <linearGradient id="energyOverGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#F87171" />
-                  <stop offset="50%" stopColor="#EF4444" />
-                  <stop offset="100%" stopColor="#DC2626" />
-                </linearGradient>
-              </defs>
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className={`${FONT.display} text-3xl font-bold tracking-tight ${TEXT.primary}`}>{consumedCals}</span>
-              <span className={`${FONT.body} text-[11px] ${TEXT.disabled} tracking-wide mt-0.5`}>/ {targetCals} KCAL</span>
-            </div>
+          <div className="flex justify-between items-end">
+            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
+              Daily Performance
+            </span>
           </div>
 
-          <div className={`${badge(isOverCals ? 'danger' : 'success')} backdrop-blur-sm relative z-10`}>
-            {isOverCals ? (
-              <>OVER TARGET BY {Math.abs(remainingCals)} KCAL</>
-            ) : (
-              <>{remainingCals} KCAL REMAINING</>
-            )}
-          </div>
-
-          <div className={`w-full grid grid-cols-3 gap-2 pt-5 border-t ${BORDER.hairline} relative z-10`}>
-            {[
-              { label: "Logged Meals", hit: adherence.loggedMeals },
-              { label: "Logged Sleep", hit: adherence.loggedSleep },
-              { label: "Calorie Target", hit: adherence.hitCalories }
-            ].map((habit, i) => (
-              <div key={i} className="flex flex-col items-center gap-1.5">
-                <div className={`w-6 h-6 ${RADIUS.full} flex items-center justify-center border ${habit.hit ? `${COLOR.success.tint} border-emerald-500/50` : 'bg-transparent border-zinc-700'}`}>
-                  {habit.hit && <Check className={`w-3 h-3 ${COLOR.success.text}`} />}
-                </div>
-                <span className={`${FONT.body} text-[10px] uppercase tracking-wide text-center ${habit.hit ? TEXT.secondary : TEXT.disabled}`}>{habit.label}</span>
+          {/* No card chrome â€” big ring + small execution points sit directly on the page */}
+          <div className="flex items-center gap-5">
+            <div className="relative shrink-0" style={{ width: 176, height: 176 }}>
+              <div className="absolute inset-4 rounded-full bg-gradient-to-b from-white/[0.01] to-transparent blur-md pointer-events-none" />
+              <svg width="176" height="176" viewBox="0 0 176 176" className="transform -rotate-90">
+                <circle cx="88" cy="88" r="84" fill="none" stroke="rgba(255,255,255,0.02)" strokeWidth="1" />
+                <circle cx="88" cy="88" r="76" fill="none" stroke="#0d0d11" strokeWidth="8" />
+                <motion.circle
+                  cx="88" cy="88" r="76"
+                  fill="none"
+                  stroke={isOverCals ? "url(#energyOverGradient)" : "url(#energyGradient)"}
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                  strokeDasharray={477}
+                  initial={{ strokeDashoffset: 477 }}
+                  animate={{ strokeDashoffset: 477 - (calPercent / 100) * 477 }}
+                  transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
+                  style={{ filter: isOverCals ? "drop-shadow(0px 0px 10px rgba(239,68,68,0.35))" : "drop-shadow(0px 0px 10px rgba(16,185,129,0.35))" }}
+                />
+                <circle cx="88" cy="88" r="68" fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth="1" />
+                <defs>
+                  <linearGradient id="energyGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#34D399" />
+                    <stop offset="50%" stopColor="#10B981" />
+                    <stop offset="100%" stopColor="#059669" />
+                  </linearGradient>
+                  <linearGradient id="energyOverGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#F87171" />
+                    <stop offset="50%" stopColor="#EF4444" />
+                    <stop offset="100%" stopColor="#DC2626" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className={`${FONT.display} text-3xl font-bold tracking-tight ${TEXT.primary}`}>{consumedCals}</span>
+                <span className={`${FONT.body} text-[11px] ${TEXT.disabled} tracking-wide mt-0.5`}>/ {targetCals} KCAL</span>
+                <span className={`${FONT.body} text-[9px] font-semibold uppercase tracking-wide mt-1.5 ${isOverCals ? COLOR.danger.text : COLOR.success.text}`}>
+                  {isOverCals ? `+${Math.abs(remainingCals)} over` : `${remainingCals} left`}
+                </span>
               </div>
-            ))}
+            </div>
+
+            <div className="flex flex-col gap-3 flex-1 min-w-0">
+              {[
+                { label: "Logged Meals", hit: adherence.loggedMeals },
+                { label: "Logged Sleep", hit: adherence.loggedSleep },
+                { label: "Calorie Target", hit: adherence.hitCalories }
+              ].map((habit, i) => (
+                <div key={i} className="flex items-center gap-2 min-w-0">
+                  <div className={`w-5 h-5 ${RADIUS.full} flex items-center justify-center shrink-0 border ${habit.hit ? `${COLOR.success.tint} border-emerald-500/50` : 'bg-transparent border-zinc-700'}`}>
+                    {habit.hit && <Check className={`w-2.5 h-2.5 ${COLOR.success.text}`} />}
+                  </div>
+                  <span className={`${FONT.body} text-[11px] uppercase tracking-wide leading-tight ${habit.hit ? TEXT.secondary : TEXT.disabled}`}>{habit.label}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </motion.div>
 
