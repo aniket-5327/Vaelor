@@ -1517,7 +1517,7 @@ export function ProgressScreen({
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.7 }}
+          transition={{ duration: 0.6, delay: 0.6 }}
           className="flex flex-col gap-4"
         >
           <div ref={sleepLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
@@ -1667,7 +1667,7 @@ export function ProgressScreen({
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.6 }}
+          transition={{ duration: 0.6, delay: 0.7 }}
           className="flex flex-col gap-4"
         >
           <div ref={weightLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
@@ -2001,15 +2001,6 @@ export function ProgressScreen({
                       style={{ willChange: "transform, opacity" }}
                       className="overflow-visible"
                     >
-                      {/* Divider â€” hidden in manual mode (no NI section above to separate from) */}
-                      {!showManualMode && (
-                      <div className="flex items-center gap-4 px-6 py-4">
-                        <div className="flex-1 h-[2px] bg-gradient-to-r from-transparent to-white/10" />
-                        <span className={`text-xs font-bold uppercase ${FONT.body} tracking-[0.25em] ${TEXT.primary} drop-shadow-[0_0_8px_rgba(255,255,255,0.4)]`}>or manual entry</span>
-                        <div className="flex-1 h-[2px] bg-gradient-to-l from-transparent to-white/10" />
-                      </div>
-                      )}
-
                       {/* â”€â”€ MANUAL ENTRY SECTION (preserved) â”€â”€ */}
                       <div className="px-6 pb-6 flex flex-col gap-4">
                   <label className={`text-xs ${TEXT.tertiary} ${FONT.body} uppercase tracking-widest`}>Food Name</label>
