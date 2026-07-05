@@ -108,3 +108,23 @@ body {
   scrollbar-width: none;
 }
 
+/* ── Animation lifecycle (battery / GPU) ─────────────────────────────────────
+ * Pause the always-on ambient/shine loops when the app is backgrounded
+ * (data-app-hidden is toggled from main.tsx on visibilitychange), so a hidden
+ * WebView isn't compositing an animated 50vw blur. */
+html[data-app-hidden="true"] .animate-shine,
+html[data-app-hidden="true"] .ambient-blob-1,
+html[data-app-hidden="true"] .animate-subtle-fade {
+  animation-play-state: paused;
+}
+
+/* Respect the OS reduced-motion / battery-saver preference: drop the infinite
+ * ambient animations entirely for users who opt out of motion. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-shine,
+  .ambient-blob-1,
+  .animate-subtle-fade {
+    animation: none !important;
+  }
+}
+

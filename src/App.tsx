@@ -1457,6 +1457,10 @@ function AppInner() {
   useEffect(() => {
     if (!answers || !aiAnalysis || !firebaseChecked) return;
 
+    // Harden the weekly-snapshot backfill: a single malformed week/log must not
+    // throw out of this effect (which would hit the error boundary). On failure
+    // we skip this pass and log in dev; snapshots simply update on the next run.
+    try {
     // Resolve permanent journey start timestamp
     let journeyStart = localStorage.getItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
     let journeyStartTs: number;
@@ -1731,6 +1735,9 @@ function AppInner() {
       updatedSnapshots.sort((a, b) => a.weekNumber - b.weekNumber);
       setWeeklySnapshots(updatedSnapshots);
       saveWeeklySnapshots(updatedSnapshots);
+    }
+    } catch (err) {
+      console.error("[Vaelor] Weekly snapshot generation failed; skipping this pass:", err);
     }
   }, [foodLogs, sleepLogs, weightLogs, answers, aiAnalysis, firebaseChecked]);
 
