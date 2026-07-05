@@ -446,7 +446,7 @@ export default function ResultsDashboard({
                 <span className={`${TYPE.body.emphasis} block mt-1`}>
                   {metrics.recommendedStrategy === "Cut" ? "Lose 0.5–1%" :
                    metrics.recommendedStrategy === "Lean Bulk" ? "Gain ≤0.25%" :
-                   "Maintain ±0.5 lbs"}
+                   "Maintain ±0.25 kg"}
                 </span>
               </div>
               <div className="min-w-0">

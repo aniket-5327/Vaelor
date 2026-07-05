@@ -6,12 +6,18 @@ import {defineConfig} from 'vite';
 
 const pkg = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'));
 
-export default defineConfig(() => {
+export default defineConfig(({ command }) => {
+  const isProdBuild = command === 'build';
   return {
     plugins: [
       react(),
       tailwindcss(),
     ],
+    // Strip all console output + debugger from production bundles only.
+    // Dev/preview (command === 'serve') keep logs for debugging.
+    esbuild: {
+      drop: isProdBuild ? ['console', 'debugger'] : [],
+    },
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
     },

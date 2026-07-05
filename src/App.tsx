@@ -511,9 +511,12 @@ function AppInner() {
     lastWrite: ""
   });
 
-  // Diagnostic fetcher
+  // Diagnostic fetcher — dev/preview only. Gated behind !PROD so production
+  // never issues the 5s Firestore diagnostics poll (the DebugConsole it feeds
+  // is itself dev-only). import.meta.env.PROD is a compile-time constant, so in
+  // production builds this entire effect body is dead-code-eliminated.
   useEffect(() => {
-    if (user && CLOUD_SYNC_ENABLED) {
+    if (user && CLOUD_SYNC_ENABLED && !import.meta.env.PROD) {
       const fetchDiagnostics = async () => {
         try {
           const userRef = doc(db, "users", user.uid);
