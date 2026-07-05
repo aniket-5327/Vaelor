@@ -21,6 +21,20 @@ export default defineConfig(({ command }) => {
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
     },
+    build: {
+      rollupOptions: {
+        output: {
+          // Split large, rarely-changing vendors into their own cacheable
+          // chunks so app-code updates don't invalidate them. Firebase and
+          // motion are in the startup path; markdown rides its lazy legal chunk.
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) return;
+            if (id.includes('firebase') || id.includes('@firebase')) return 'firebase';
+            if (id.includes('/motion/') || id.includes('framer-motion')) return 'motion';
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

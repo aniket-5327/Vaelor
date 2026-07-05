@@ -1,12 +1,16 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, lazy, Suspense } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { MainAppLayout } from "./MainAppLayout";
 import ResultsDashboard from "./ResultsDashboard";
-import { NutritionScreen, FoodFlow } from "./NutritionScreen";
-import { ProgressScreen } from "./ProgressScreen";
-import { WeeklyReportScreen } from "./WeeklyReportScreen";
-import { RecoveryScreen } from "./RecoveryScreen";
+import { ScreenFallback } from "./ScreenFallback";
+import type { FoodFlow } from "./NutritionScreen";
+// Non-default tabs are code-split: only the Dashboard ships in the initial
+// chunk; Nutrition/Progress/Weekly/Recovery load on first tab activation.
+const NutritionScreen = lazy(() => import("./NutritionScreen").then(m => ({ default: m.NutritionScreen })));
+const ProgressScreen = lazy(() => import("./ProgressScreen").then(m => ({ default: m.ProgressScreen })));
+const WeeklyReportScreen = lazy(() => import("./WeeklyReportScreen").then(m => ({ default: m.WeeklyReportScreen })));
+const RecoveryScreen = lazy(() => import("./RecoveryScreen").then(m => ({ default: m.RecoveryScreen })));
 import { TopNavigation } from "./TopNavigation";
 import { Lock } from "lucide-react";
 import ScreenErrorBoundary from "./ScreenErrorBoundary";
@@ -258,7 +262,9 @@ export function MainAppScreen({
               className="w-full h-full absolute inset-0"
             >
               <ScreenErrorBoundary screenName="nutrition">
-                <NutritionScreen onScroll={handleScroll} onOpenFlow={handleOpenFlow} />
+                <Suspense fallback={<ScreenFallback />}>
+                  <NutritionScreen onScroll={handleScroll} onOpenFlow={handleOpenFlow} />
+                </Suspense>
               </ScreenErrorBoundary>
             </motion.div>
           )}
@@ -273,6 +279,7 @@ export function MainAppScreen({
               className="w-full h-full absolute inset-0"
             >
               <ScreenErrorBoundary screenName="progress">
+                <Suspense fallback={<ScreenFallback />}>
                 <ProgressScreen
                   answers={answers}
                   foodLogs={foodLogs}
@@ -295,10 +302,11 @@ export function MainAppScreen({
                   subscriptionState={subscriptionState}
                   onNavigateToVaelorPlus={goToVaelorPlus}
                 />
+                </Suspense>
               </ScreenErrorBoundary>
             </motion.div>
           )}
-          
+
           {activeTab === 'weekly-report' && (
             <motion.div
               key="weekly-report"
@@ -309,6 +317,7 @@ export function MainAppScreen({
               className="w-full h-full absolute inset-0"
             >
               <ScreenErrorBoundary screenName="weekly-report">
+                <Suspense fallback={<ScreenFallback />}>
                 {isVaelorPlus ? (
                   <WeeklyReportScreen
                     snapshots={snapshots}
@@ -325,6 +334,7 @@ export function MainAppScreen({
                     />
                   </LockedTabTeaser>
                 )}
+                </Suspense>
               </ScreenErrorBoundary>
             </motion.div>
           )}
@@ -339,6 +349,7 @@ export function MainAppScreen({
               className="w-full h-full absolute inset-0"
             >
               <ScreenErrorBoundary screenName="recovery">
+                <Suspense fallback={<ScreenFallback />}>
                 {isVaelorPlus ? (
                   <RecoveryScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onScroll={handleScroll} biomechanics={biomechanics} onOpenWeeklyReport={handleOpenWeeklyReport} />
                 ) : (
@@ -351,6 +362,7 @@ export function MainAppScreen({
                     />
                   </LockedTabTeaser>
                 )}
+                </Suspense>
               </ScreenErrorBoundary>
             </motion.div>
           )}

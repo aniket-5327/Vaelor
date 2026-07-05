@@ -3,17 +3,20 @@
  * Entry React application orchestrator with robust navigation and routing.
  */
 
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import LuxuryDeviceShell from "./components/LuxuryDeviceShell";
 import WelcomeScreen from "./components/WelcomeScreen";
-import IntroSequenceScreen from "./components/IntroSequenceScreen";
-import OnboardingFlow from "./components/OnboardingFlow";
-import AnalysisScreen from "./components/AnalysisScreen";
 import { MainAppScreen } from "./components/MainAppScreen";
-import { LegalPage } from "./components/Legal/LegalPage";
+import { ScreenFallback } from "./components/ScreenFallback";
 import ScreenErrorBoundary from "./components/ScreenErrorBoundary";
+// First-run-only + public flows are code-split out of the initial chunk.
+// Returning users go straight to the dashboard and never fetch these.
+const IntroSequenceScreen = lazy(() => import("./components/IntroSequenceScreen"));
+const OnboardingFlow = lazy(() => import("./components/OnboardingFlow"));
+const AnalysisScreen = lazy(() => import("./components/AnalysisScreen"));
+const LegalPage = lazy(() => import("./components/Legal/LegalPage").then(m => ({ default: m.LegalPage })));
 import { DevToggle } from "./components/DevToggle";
 import { DebugConsole } from "./components/DebugConsole";
 import { BACKGROUND, TEXT, COLOR } from "./styles/colors";
@@ -1962,7 +1965,9 @@ function AppInner() {
     return (
       <div className={`w-full h-full relative overflow-hidden ${BACKGROUND.canvas} ${FONT.body}`}>
         <ScreenErrorBoundary screenName={`legal-${doc}`}>
-          <LegalPage doc={doc} />
+          <Suspense fallback={<ScreenFallback />}>
+            <LegalPage doc={doc} />
+          </Suspense>
         </ScreenErrorBoundary>
       </div>
     );
@@ -2058,6 +2063,7 @@ function AppInner() {
             <Route path="/intro" element={
               <motion.div key="intro" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
                <ScreenErrorBoundary screenName="intro">
+                <Suspense fallback={<ScreenFallback />}>
                 <IntroSequenceScreen
                   onComplete={() => {
                     localStorage.setItem("hasSeenIntro", "true");
@@ -2068,13 +2074,16 @@ function AppInner() {
                     navigate('/onboarding');
                   }}
                 />
+                </Suspense>
                </ScreenErrorBoundary>
               </motion.div>
             } />
             <Route path="/onboarding" element={
               <motion.div key="onboarding" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
                <ScreenErrorBoundary screenName="onboarding">
+                <Suspense fallback={<ScreenFallback />}>
                 <OnboardingFlow onComplete={handleOnboardingComplete} onBackToWelcome={() => navigate('/')} />
+                </Suspense>
                </ScreenErrorBoundary>
               </motion.div>
             } />
@@ -2082,6 +2091,7 @@ function AppInner() {
             <Route path="/analyzing" element={
               <motion.div key="analyzing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
                <ScreenErrorBoundary screenName="analyzing">
+                <Suspense fallback={<ScreenFallback />}>
                 <AnalysisScreen
                   onComplete={() => {
                     localStorage.setItem("hasSeenIntro", "true");
@@ -2091,6 +2101,7 @@ function AppInner() {
                   }}
                   isReady={!isAnalyzing && aiAnalysis !== null}
                 />
+                </Suspense>
                </ScreenErrorBoundary>
               </motion.div>
             } />
@@ -2122,6 +2133,7 @@ function AppInner() {
             <Route path="/profile-setup" element={
               <motion.div key="profile-setup" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
                <ScreenErrorBoundary screenName="profile-setup">
+                <Suspense fallback={<ScreenFallback />}>
                 <AnalysisScreen
                   onComplete={() => {
                     localStorage.setItem("hasSeenIntro", "true");
@@ -2131,6 +2143,7 @@ function AppInner() {
                   }}
                   isReady={!isAnalyzing && aiAnalysis !== null}
                 />
+                </Suspense>
                </ScreenErrorBoundary>
               </motion.div>
             } />
