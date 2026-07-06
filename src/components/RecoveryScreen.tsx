@@ -222,7 +222,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
   return (
     <div onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} text-zinc-100 no-scrollbar relative overflow-y-auto w-full ${LAYOUT.screenGutter}`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
-      <div className="relative z-10 flex flex-col space-y-8 max-w-lg mx-auto w-full pt-4">
+      <div className="relative z-10 flex flex-col space-y-8 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full pt-4">
 
         {/* Header */}
         <div className="space-y-1">
@@ -264,6 +264,9 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             </p>
           </div>
         </motion.div>
+
+        {/* Recovery Score + Warnings/Calibration: stacked on mobile, side-by-side from tablet up */}
+        <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-6 items-start">
 
         {/* SECTION 1: Recovery Score Hero */}
         <motion.div
@@ -312,6 +315,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             </span>
           </div>
         </motion.div>
+
+        <div className="flex flex-col gap-6">
 
         {/* SECTION 2: Calibration State (shown while locked) — warning tokens */}
         {recoveryData.isLocked && (
@@ -457,6 +462,10 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             </div>
           </motion.div>
         )}
+
+        </div>
+
+        </div>
 
         {/* SECTION 3: RECOVERY FACTORS (2x2 GRID + FULL WIDTH ACTION BUTTON) */}
         <motion.div

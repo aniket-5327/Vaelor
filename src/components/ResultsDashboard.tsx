@@ -422,8 +422,11 @@ export default function ResultsDashboard({
 
 
 
+        {/* Protocol + Diagnostics: stacked on mobile, side-by-side from tablet up */}
+        <div className="grid grid-cols-1 @[768px]:grid-cols-2 @[1280px]:grid-cols-5 gap-6">
+
         {/* HERO BLOCK: CORE PHY-STRATEGY */}
-        <div className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} overflow-hidden relative`}>
+        <div className={`@[1280px]:col-span-2 ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} overflow-hidden relative`}>
           <div className={`${LAYOUT.screenGutter} relative z-10 space-y-4`}>
 
             <div className="flex justify-between items-start">
@@ -460,7 +463,7 @@ export default function ResultsDashboard({
         </div>
 
         {/* BENTO GRID: DIAGNOSTICS */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="@[1280px]:col-span-3 grid grid-cols-2 @[1280px]:grid-cols-4 gap-3">
 
           {/* TDEE */}
           <motion.button
@@ -601,7 +604,7 @@ export default function ResultsDashboard({
             </div>
           </motion.button>
 
-
+        </div>
 
         </div>
 

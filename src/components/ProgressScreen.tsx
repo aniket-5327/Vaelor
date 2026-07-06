@@ -1227,7 +1227,7 @@ export function ProgressScreen({
   }, [sleepLogs, currentTime]);
 
   const dashboardBody = React.useMemo(() => (
-    <div className="relative z-10 flex flex-col space-y-8 max-w-lg mx-auto w-full pt-4">
+    <div className="relative z-10 flex flex-col space-y-8 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full pt-4">
 
         {/* Header */}
         <div className="flex flex-col items-start gap-1">
@@ -1272,6 +1272,9 @@ export function ProgressScreen({
             </p>
           </div>
         </motion.div>
+
+        {/* Daily Performance + 7-Day Adherence: stacked on mobile, side-by-side from tablet up */}
+        <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-6">
 
         {/* Daily Performance â€” heading matches sibling section headers exactly */}
         <motion.div
@@ -1404,8 +1407,13 @@ export function ProgressScreen({
           </div>
         </motion.div>
 
+        </div>
+
+        {/* Macro Compliance + Logs: stacked on mobile, side-by-side from tablet up */}
+        <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-6 items-start">
+
         {/* SECTION 2: Daily Macro Tracker */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.4 }}
@@ -1826,6 +1834,8 @@ export function ProgressScreen({
             </AnimatePresence>
           </div>
         </motion.div>
+        </div>
+
         </div>
 
       </div>

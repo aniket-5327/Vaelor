@@ -205,7 +205,7 @@ export function WeeklyReportScreen({
       onScroll={onScroll}
       style={{ paddingBottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
     >
-      <div className="px-5 flex flex-col gap-5 max-w-lg mx-auto">
+      <div className="px-5 flex flex-col gap-5 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto">
 
         {/* ── SECTION 1: Week Header ── */}
         <div style={{ paddingTop: "max(1.5rem, env(safe-area-inset-top))" }}>
@@ -235,6 +235,9 @@ export function WeeklyReportScreen({
             </span>
           </motion.div>
         </div>
+
+        {/* Week In Review + Weekly Story: stacked on mobile, side-by-side from tablet up */}
+        <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-6 items-start">
 
         {/* ── SECTION 2: Week In Review — one-sentence hero ── */}
         <motion.div
@@ -269,6 +272,11 @@ export function WeeklyReportScreen({
             </div>
           </motion.div>
         )}
+
+        </div>
+
+        {/* Nutrition Summary + Issues This Week: stacked on mobile, side-by-side from tablet up */}
+        <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-6 items-start">
 
         {/* ── SECTION 4: Nutrition Summary ── */}
         {latestSnapshot.avgDailyCals > 0 && (
@@ -384,6 +392,8 @@ export function WeeklyReportScreen({
           </motion.div>
         )}
 
+        </div>
+
         {/* ── SECTION 6: Why This Week Scored What It Did (demoted 4-factor grid) ── */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
@@ -399,7 +409,7 @@ export function WeeklyReportScreen({
               {latestSnapshot.finalScore}/100
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 @[1280px]:grid-cols-4 gap-2">
             {factors.map(factor => {
               const isHigh = factor.score >= 90;
               const textColor = isHigh ? COLOR.intelligence.text : TEXT.primary;
