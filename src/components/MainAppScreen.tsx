@@ -1,16 +1,17 @@
-import React, { useState, useRef, useEffect, lazy, Suspense } from "react";
+import React, { useState, useRef, useEffect, Suspense } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { MainAppLayout } from "./MainAppLayout";
 import ResultsDashboard from "./ResultsDashboard";
 import { ScreenFallback } from "./ScreenFallback";
 import type { FoodFlow } from "./NutritionScreen";
+import { lazyWithRetry } from "../utils/lazyWithRetry";
 // Non-default tabs are code-split: only the Dashboard ships in the initial
 // chunk; Nutrition/Progress/Weekly/Recovery load on first tab activation.
-const NutritionScreen = lazy(() => import("./NutritionScreen").then(m => ({ default: m.NutritionScreen })));
-const ProgressScreen = lazy(() => import("./ProgressScreen").then(m => ({ default: m.ProgressScreen })));
-const WeeklyReportScreen = lazy(() => import("./WeeklyReportScreen").then(m => ({ default: m.WeeklyReportScreen })));
-const RecoveryScreen = lazy(() => import("./RecoveryScreen").then(m => ({ default: m.RecoveryScreen })));
+const NutritionScreen = lazyWithRetry(() => import("./NutritionScreen").then(m => ({ default: m.NutritionScreen })));
+const ProgressScreen = lazyWithRetry(() => import("./ProgressScreen").then(m => ({ default: m.ProgressScreen })));
+const WeeklyReportScreen = lazyWithRetry(() => import("./WeeklyReportScreen").then(m => ({ default: m.WeeklyReportScreen })));
+const RecoveryScreen = lazyWithRetry(() => import("./RecoveryScreen").then(m => ({ default: m.RecoveryScreen })));
 import { TopNavigation } from "./TopNavigation";
 import { Lock } from "lucide-react";
 import ScreenErrorBoundary from "./ScreenErrorBoundary";

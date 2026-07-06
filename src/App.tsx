@@ -3,7 +3,7 @@
  * Entry React application orchestrator with robust navigation and routing.
  */
 
-import { useState, useMemo, useRef, useEffect, lazy, Suspense } from "react";
+import { useState, useMemo, useRef, useEffect, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import LuxuryDeviceShell from "./components/LuxuryDeviceShell";
@@ -11,12 +11,13 @@ import WelcomeScreen from "./components/WelcomeScreen";
 import { MainAppScreen } from "./components/MainAppScreen";
 import { ScreenFallback } from "./components/ScreenFallback";
 import ScreenErrorBoundary from "./components/ScreenErrorBoundary";
+import { lazyWithRetry } from "./utils/lazyWithRetry";
 // First-run-only + public flows are code-split out of the initial chunk.
 // Returning users go straight to the dashboard and never fetch these.
-const IntroSequenceScreen = lazy(() => import("./components/IntroSequenceScreen"));
-const OnboardingFlow = lazy(() => import("./components/OnboardingFlow"));
-const AnalysisScreen = lazy(() => import("./components/AnalysisScreen"));
-const LegalPage = lazy(() => import("./components/Legal/LegalPage").then(m => ({ default: m.LegalPage })));
+const IntroSequenceScreen = lazyWithRetry(() => import("./components/IntroSequenceScreen"));
+const OnboardingFlow = lazyWithRetry(() => import("./components/OnboardingFlow"));
+const AnalysisScreen = lazyWithRetry(() => import("./components/AnalysisScreen"));
+const LegalPage = lazyWithRetry(() => import("./components/Legal/LegalPage").then(m => ({ default: m.LegalPage })));
 import { DevToggle } from "./components/DevToggle";
 import { DebugConsole } from "./components/DebugConsole";
 import { BACKGROUND, TEXT, COLOR } from "./styles/colors";
@@ -252,11 +253,13 @@ interface PreviewAppScreenProps {
   templates: MealTemplate[];
   onAddTemplate: (template: MealTemplate) => void;
   onDeleteTemplate: (id: string) => void;
+  snapshots?: WeeklySnapshot[];
 }
 
 function PreviewAppScreen({
   onLogout,
   onReset: _onReset,
+  snapshots,
   onEraseAllData,
   foodLogs,
   sleepLogs,
@@ -291,6 +294,7 @@ function PreviewAppScreen({
         templates={templates}
         onAddTemplate={onAddTemplate}
         onDeleteTemplate={onDeleteTemplate}
+        snapshots={snapshots}
         subscriptionState={{ subscriptionTier: "premium", entitlementSource: "promo" }}
       />
     </motion.div>
@@ -2188,7 +2192,7 @@ function AppInner() {
             <Route path="/preview-nutrition" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
             <Route path="/preview-progress" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
             <Route path="/preview-recovery" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-weekly-report" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-weekly-report" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} snapshots={weeklySnapshots} />} />
             <Route path="/preview-profile" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
             <Route path="/preview-settings" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
             <Route path="/preview-account" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
