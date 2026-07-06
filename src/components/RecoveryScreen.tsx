@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Moon, Activity, ShieldCheck, FileText, ChevronRight, X, Brain, Target } from "lucide-react";
+import { Moon, Activity, ShieldCheck, FileText, ChevronRight, X, Brain, Target, Info } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { getAdherenceDateStr } from "../utils/timeTracker";
@@ -32,6 +32,18 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [showTargetReviewModal, setShowTargetReviewModal] = useState(false);
   const [showIntelligenceModal, setShowIntelligenceModal] = useState(false);
+  const [showWarningsInfoModal, setShowWarningsInfoModal] = useState(false);
+  // Dashboard-style expand/info system for the Sleep Engine + Consistency cards.
+  // Extends the same pattern already used on ResultsDashboard's metric cards
+  // (card tap → detail modal; small info icon → plain-English explanation)
+  // rather than inventing a new interaction model.
+  type FactorKey = "sleep" | "consistency";
+  const [expandedFactor, setExpandedFactor] = useState<FactorKey | null>(null);
+  const [infoFactor, setInfoFactor] = useState<FactorKey | null>(null);
+  const openFactorInfo = (key: FactorKey, e: React.MouseEvent | React.KeyboardEvent) => {
+    e.stopPropagation();
+    setInfoFactor(key);
+  };
 
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(Date.now()), 60000); // UI updates every min automatically
@@ -74,7 +86,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       hasSleepData, hasFoodData, hasWeightData,
       weeklyWeightDelta, weightTrendDirection,
       avgSleepHours, avgDailyCals, avgDailyPro, avgDailyCarbs, avgDailyFats,
-      oneWeekAgoTs, calsByDay, proByDay, sleepVariance, sleepIssueType,
+      oneWeekAgoTs, calsByDay, proByDay, sleepVariance, sleepIssueType, nightsAbove7,
     } = r;
 
     const loggedDays = r.loggedDays;
@@ -132,6 +144,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       proByDay,
       sleepVariance,
       sleepIssueType,
+      nightsAbove7,
       review,
       progressExplanation,
       progressDiagnosis
@@ -139,6 +152,61 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
   }, [sleepLogs, foodLogs, weightLogs, targetCals, targetPro, targetCarbs, targetFats, strategy, currentTime, answers.weight]);
 
   const { review, progressExplanation, progressDiagnosis } = recoveryData;
+
+  // Dashboard-style detail/info content for the Sleep Engine + Consistency cards.
+  // Every value below reads directly from recoveryEngine output — no invented fields.
+  const FACTOR_DETAILS: Record<FactorKey, { title: string; icon: React.ReactNode; rows: { label: string; value: string }[] }> = {
+    sleep: {
+      title: "Sleep Engine Detail",
+      icon: <Moon className="w-4 h-4" />,
+      rows: [
+        { label: "Status Level", value: !recoveryData.isLocked ? formatPercentage(recoveryData.sleepScore) : "--" },
+        { label: "Avg Sleep", value: recoveryData.avgSleepHours > 0 ? `${recoveryData.avgSleepHours.toFixed(1)} hrs` : "No data" },
+        { label: "Nights ≥ 7 hrs", value: `${recoveryData.nightsAbove7}/7` },
+        { label: "Primary Factor", value: recoveryData.sleepIssueType === "consistency" ? "Schedule consistency" : recoveryData.sleepIssueType === "duration" ? "Sleep duration" : "On target" },
+      ],
+    },
+    consistency: {
+      title: "Consistency Detail",
+      icon: <ShieldCheck className="w-4 h-4" />,
+      rows: [
+        { label: "Status Level", value: !recoveryData.isLocked ? formatPercentage(recoveryData.consistencyScore) : "--" },
+        { label: "Logged Days", value: `${recoveryData.loggedDays.size}/7` },
+        { label: "Sleep Logs", value: recoveryData.hasSleepData ? "Present this week" : "Missing" },
+        { label: "Nutrition Logs", value: recoveryData.hasFoodData ? "Present this week" : "Missing" },
+      ],
+    },
+  };
+
+  const FACTOR_INFO: Record<FactorKey, { title: string; points: string[] }> = {
+    sleep: {
+      title: "What is Sleep Engine?",
+      points: [
+        "Scores your average nightly sleep duration over the last 7 days.",
+        "8+ hours scores highest; each tier below that reduces the score.",
+        "Unlogged nights count as zero hours, so consistent logging matters as much as sleep itself.",
+        "Sleep carries the single largest weight (35%) in your overall Recovery Score.",
+      ],
+    },
+    consistency: {
+      title: "What is Consistency?",
+      points: [
+        "Measures how many of the last 7 days have both a sleep log and a food log.",
+        "Every fully-logged day raises the score; missing days lower it.",
+        "High consistency gives Vaelor enough data to trust your other recovery scores.",
+        "Consistency contributes 20% of your overall Recovery Score.",
+      ],
+    },
+  };
+
+  // Warning info modal copy — reflects the engine's real, verified behavior
+  // (continuous rolling 7-day recompute), not a fictional refresh cycle.
+  const WARNING_DATA_SOURCES = [
+    "Sleep logs — nightly duration over the last 7 days",
+    "Nutrition logs — daily calories, protein, carbs, and fats vs. your targets",
+    "Weight logs — week-over-week rate of change",
+    "Logging consistency — how many of the last 7 days have any data at all",
+  ];
 
   // Adaptive-review severity -> DS v2 semantic badge variant (single source of truth).
   // GREEN uses the Recovery Intelligence accent rather than a "success" green.
@@ -175,6 +243,27 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             Track recovery, sleep, and training readiness.
           </motion.p>
         </div>
+
+        {/* Recovery Intelligence intro — purple-tinted premium card, same family as Nutrition Hub / Biological Trajectory */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.15 }}
+          className={`${CARD_RADIUS} border ${COLOR.intelligence.border} ${COLOR.intelligence.tint} ${LAYOUT.cardPadding} flex items-start gap-4 relative overflow-hidden`}
+        >
+          <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/[0.03] to-transparent pointer-events-none" />
+          <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-indigo-500/15 to-indigo-600/5 border ${COLOR.intelligence.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(99,102,241,0.12)] relative z-10`}>
+            <Activity className={`w-5 h-5 ${COLOR.intelligence.text}`} />
+          </div>
+          <div className="flex flex-col gap-2 min-w-0 pt-0.5 relative z-10">
+            <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] ${TEXT.primary} font-bold drop-shadow-[0_0_8px_rgba(255,255,255,0.25)]`}>
+              Recovery Intelligence
+            </span>
+            <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
+              Combines your sleep quality, nutritional adherence, logging consistency, and physiological trends into a single readiness signal — so you always know whether to push or recover.
+            </p>
+          </div>
+        </motion.div>
 
         {/* SECTION 1: Recovery Score Hero */}
         <motion.div
@@ -215,11 +304,9 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             </div>
           </div>
           <div className="mt-4 flex flex-col items-center gap-3 max-w-xs mx-auto text-center">
-            <div className={`inline-flex items-center px-4 py-1 ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.default} shadow-[0_0_12px_rgba(255,255,255,0.02)] backdrop-blur-md`}>
-              <span className={`${FONT.body} text-xs font-semibold ${TEXT.primary} tracking-[0.08em] uppercase`}>
-                System Readiness Score
-              </span>
-            </div>
+            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
+              Recovery Score
+            </span>
             <span className={`${TYPE.body.secondary} text-center`}>
               Measures recovery quality, nutritional adherence, consistency, and physiological preparedness.
             </span>
@@ -335,24 +422,39 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           </motion.div>
         )}
 
-        {/* SECTION: Warning Alerts — danger semantic alert */}
+        {/* SECTION: Active Physiological Warnings — recovery-theme, heading outside the card */}
         {!recoveryData.isLocked && recoveryData.warnings.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.25 }}
-            className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} border ${COLOR.danger.border} ${COLOR.danger.tint} flex flex-col gap-2`}
+            className="flex flex-col gap-3"
           >
-            <div className="flex items-center gap-2 mb-1">
-              <span className={TYPE.label}>Active Physiological Warnings</span>
+            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)] self-start`}>
+              Active Physiological Warnings
+            </span>
+            <div className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${COLOR.intelligence.border} ${COLOR.intelligence.tint} flex flex-col gap-3 relative overflow-hidden`}>
+              <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/[0.03] to-transparent pointer-events-none" />
+              <ul className={`list-disc list-inside ${FONT.body} text-xs ${TEXT.tertiary} space-y-2 relative z-10`}>
+                {recoveryData.warnings.map((w, idx) => (
+                  <li key={idx} className="leading-relaxed">
+                    <span className={w.severity === 'critical' ? COLOR.danger.text : COLOR.warning.text}>{w.message}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex justify-start relative z-10">
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label="What data powers these warnings?"
+                  onClick={() => setShowWarningsInfoModal(true)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setShowWarningsInfoModal(true); }}
+                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
+                >
+                  <Info className="w-6 h-6 shrink-0" />
+                </span>
+              </div>
             </div>
-            <ul className={`list-disc list-inside ${FONT.body} text-xs ${TEXT.tertiary} space-y-2`}>
-              {recoveryData.warnings.map((w, idx) => (
-                <li key={idx} className="leading-relaxed">
-                  <span className={w.severity === 'critical' ? COLOR.danger.text : COLOR.warning.text}>{w.message}</span>
-                </li>
-              ))}
-            </ul>
           </motion.div>
         )}
 
@@ -363,17 +465,34 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           transition={{ duration: 0.6, delay: 0.3 }}
           className="flex flex-col gap-3"
         >
-          {/* 2x2 Grid of factors */}
+          {/* 2x2 Grid of factors — Dashboard card family: icon+info row, label, status value, tap to expand */}
           <div className="grid grid-cols-2 gap-3">
-            {[
-              { label: "Sleep Engine", score: recoveryData.sleepScore, icon: <Moon className="w-4 h-4 text-white" /> },
-              { label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className="w-4 h-4 text-white" /> }
-            ].map((factor, i) => (
-              <div key={i} className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group`}>
+            {([
+              { key: "sleep" as FactorKey, label: "Sleep Engine", score: recoveryData.sleepScore, icon: <Moon className="w-4 h-4 text-white shrink-0" /> },
+              { key: "consistency" as FactorKey, label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className="w-4 h-4 text-white shrink-0" /> }
+            ]).map((factor) => (
+              <button
+                key={factor.key}
+                type="button"
+                onClick={() => setExpandedFactor(factor.key)}
+                className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}
+              >
                 <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-                <div className={`flex justify-between items-center ${TEXT.tertiary} relative z-10 w-full`}>
-                  {factor.icon}
-                  <span className={`${TYPE.label} text-right max-w-[80%] leading-tight`}>{factor.label}</span>
+                <div className={`relative z-10 space-y-2 ${TEXT.tertiary} w-full`}>
+                  <div className="flex justify-between items-center">
+                    {factor.icon}
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`What is ${factor.label}?`}
+                      onClick={(e) => openFactorInfo(factor.key, e)}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo(factor.key, e); }}
+                      className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
+                    >
+                      <Info className="w-6 h-6 shrink-0" />
+                    </span>
+                  </div>
+                  <span className={`${TYPE.label} whitespace-nowrap block`}>{factor.label}</span>
                 </div>
                 <div className="space-y-1 mt-auto pt-4 flex flex-col z-10 relative">
                   <span className={`block ${TYPE.label}`}>Status Level</span>
@@ -381,11 +500,16 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                     {!recoveryData.isLocked ? formatPercentage(factor.score) : '--'}
                   </span>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
 
-          {/* Recovery Intelligence — single entry point for Progress Explanation (5A) + Calorie↔Weight Diagnosis (5B) */}
+          {/* Recovery Insights — unified heading for Primary Limiter, Adaptive Target, Weekly Report */}
+          <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)] self-start mt-2`}>
+            Recovery Insights
+          </span>
+
+          {/* Primary Limiter — single entry point for Progress Explanation (5A) + Calorie↔Weight Diagnosis (5B) */}
           {!recoveryData.isLocked && (
             <button
               onClick={() => setShowIntelligenceModal(true)}
@@ -395,8 +519,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 <Brain className={`w-5 h-5 ${COLOR.intelligence.text}`} />
               </div>
               <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                <span className={`${FONT.body} text-sm ${TEXT.primary}`}>Recovery Intelligence</span>
-                <span className={TYPE.body.secondary}>Primary limiter &amp; calorie–weight diagnosis</span>
+                <span className={`${FONT.body} text-sm ${TEXT.primary}`}>Primary Limiter</span>
+                <span className={TYPE.body.secondary}>Calorie–weight diagnosis &amp; coaching insight</span>
               </div>
               <ChevronRight className={`w-4 h-4 ${TEXT.disabled} shrink-0`} />
             </button>
@@ -416,17 +540,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             </div>
             <ChevronRight className={`w-4 h-4 ${TEXT.disabled} shrink-0`} />
           </button>
-        </motion.div>
 
-
-        {/* Weekly Report CTA */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.55 }}
-          className="flex flex-col gap-2"
-        >
-          <span className={TYPE.label}>Weekly Report</span>
+          {/* Weekly Report — merged into the same Recovery Insights section (logic unchanged) */}
           <button
             disabled={recoveryData.isLocked}
             onClick={() => onOpenWeeklyReport?.()}
@@ -440,7 +555,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               <FileText className={`w-5 h-5 ${recoveryData.isLocked ? TEXT.disabled : COLOR.intelligence.text}`} />
             </div>
             <div className="flex flex-col gap-0.5 flex-1">
-              <span className={`${FONT.body} text-sm ${TEXT.primary}`}>View This Week's Report</span>
+              <span className={`${FONT.body} text-sm ${TEXT.primary}`}>Weekly Report</span>
               <span className={TYPE.body.secondary}>
                 {recoveryData.isLocked ? "Unlocks after 7 days of tracking" : "Coach-style retrospective summary"}
               </span>
@@ -656,6 +771,192 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                   className={`${button('secondary')} w-full`}
                 >
                   Close Review
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Active Physiological Warnings — info modal (Part 3) */}
+      <AnimatePresence>
+        {showWarningsInfoModal && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              onClick={() => setShowWarningsInfoModal(false)}
+              className="fixed inset-0 bg-black/85 backdrop-blur-sm z-[900]"
+            />
+            <motion.div
+              initial={{ opacity: 0, y: 50, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 40, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className={`fixed z-[1000] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
+            >
+              <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
+                <div className="flex items-center gap-2">
+                  <div className={`w-5 h-5 ${RADIUS.full} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center`}>
+                    <Info className={`w-3 h-3 ${COLOR.intelligence.text}`} />
+                  </div>
+                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
+                    Active Physiological Warnings
+                  </span>
+                </div>
+                <button
+                  onClick={() => setShowWarningsInfoModal(false)}
+                  className={`p-2 ${RADIUS.full} bg-white/5 hover:bg-white/10 ${TEXT.tertiary} hover:text-white transition-colors`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 flex-1 overflow-y-auto space-y-6 no-scrollbar">
+                <div className="space-y-2">
+                  <h3 className={TYPE.label}>What data is used</h3>
+                  <ul className="space-y-2.5">
+                    {WARNING_DATA_SOURCES.map((source, idx) => (
+                      <li key={idx} className={`flex gap-2.5 ${TYPE.body.base}`}>
+                        <span className={`shrink-0 ${TEXT.tertiary}`}>•</span>
+                        <span>{source}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className={`space-y-2 border-t ${BORDER.hairline} pt-5`}>
+                  <h3 className={TYPE.label}>Refresh schedule</h3>
+                  <p className={`${TYPE.body.base} leading-relaxed`}>
+                    Warnings recompute continuously from your last 7 days of logs — refreshing automatically the moment you add a new entry, and at least once a minute while the app is open. There's nothing to reset manually; a warning clears itself as soon as the underlying data no longer supports it.
+                  </p>
+                </div>
+              </div>
+
+              <div className={`p-4 shrink-0 ${BACKGROUND.surface} border-t ${BORDER.hairline} flex gap-3`}>
+                <button
+                  onClick={() => setShowWarningsInfoModal(false)}
+                  className={`${button('secondary')} w-full`}
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Sleep Engine / Consistency — detail modal (Part 5, Dashboard-style expand) */}
+      <AnimatePresence>
+        {expandedFactor && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              onClick={() => setExpandedFactor(null)}
+              className="fixed inset-0 bg-black/85 backdrop-blur-sm z-[900]"
+            />
+            <motion.div
+              initial={{ opacity: 0, y: 50, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 40, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className={`fixed z-[1000] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
+            >
+              <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
+                <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
+                  {FACTOR_DETAILS[expandedFactor].icon}
+                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
+                    {FACTOR_DETAILS[expandedFactor].title}
+                  </span>
+                </div>
+                <button
+                  onClick={() => setExpandedFactor(null)}
+                  className={`p-2 ${RADIUS.full} bg-white/5 hover:bg-white/10 ${TEXT.tertiary} hover:text-white transition-colors`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 flex-1 overflow-y-auto no-scrollbar">
+                <div className="grid grid-cols-2 gap-3">
+                  {FACTOR_DETAILS[expandedFactor].rows.map((row) => (
+                    <div key={row.label} className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+                      <span className={TYPE.label}>{row.label}</span>
+                      <span className={`block mt-1 ${TYPE.body.emphasis}`}>{row.value}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className={`p-4 shrink-0 ${BACKGROUND.surface} border-t ${BORDER.hairline} flex gap-3`}>
+                <button
+                  onClick={() => setExpandedFactor(null)}
+                  className={`${button('secondary')} w-full`}
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Sleep Engine / Consistency — info modal (Part 5, Dashboard-style info) */}
+      <AnimatePresence>
+        {infoFactor && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              onClick={() => setInfoFactor(null)}
+              className="fixed inset-0 bg-black/85 backdrop-blur-sm z-[900]"
+            />
+            <motion.div
+              initial={{ opacity: 0, y: 50, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 40, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className={`fixed z-[1000] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
+            >
+              <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
+                <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
+                  {FACTOR_DETAILS[infoFactor].icon}
+                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
+                    {FACTOR_INFO[infoFactor].title}
+                  </span>
+                </div>
+                <button
+                  onClick={() => setInfoFactor(null)}
+                  className={`p-2 ${RADIUS.full} bg-white/5 hover:bg-white/10 ${TEXT.tertiary} hover:text-white transition-colors`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 relative z-20">
+                <ul className="space-y-2.5">
+                  {FACTOR_INFO[infoFactor].points.map((point, idx) => (
+                    <li key={idx} className={`flex gap-2.5 ${TYPE.body.base}`}>
+                      <span className={`shrink-0 ${TEXT.tertiary}`}>•</span>
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className={`p-4 shrink-0 ${BACKGROUND.surface} border-t ${BORDER.hairline} flex gap-3`}>
+                <button
+                  onClick={() => setInfoFactor(null)}
+                  className={`${button('secondary')} w-full`}
+                >
+                  Close
                 </button>
               </div>
             </motion.div>

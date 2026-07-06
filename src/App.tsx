@@ -1453,6 +1453,16 @@ function AppInner() {
     }
   };
 
+  // Periodic tick so week-completion detection isn't purely write-triggered.
+  // Without this, a user who doesn't log anything for several days can be left
+  // looking at a stale Weekly Report long after a new week should have completed,
+  // since the snapshot effect below previously only re-ran on log/profile writes.
+  const [snapshotRefreshTick, setSnapshotRefreshTick] = useState(0);
+  useEffect(() => {
+    const interval = setInterval(() => setSnapshotRefreshTick(t => t + 1), 60 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, []);
+
   // Retroactive Weekly Snapshot Generation Engine
   useEffect(() => {
     if (!answers || !aiAnalysis || !firebaseChecked) return;
@@ -1739,7 +1749,7 @@ function AppInner() {
     } catch (err) {
       console.error("[Vaelor] Weekly snapshot generation failed; skipping this pass:", err);
     }
-  }, [foodLogs, sleepLogs, weightLogs, answers, aiAnalysis, firebaseChecked]);
+  }, [foodLogs, sleepLogs, weightLogs, answers, aiAnalysis, firebaseChecked, snapshotRefreshTick]);
 
   // Fact to Action helper inside App component scope
   function factToAction(fact: any): any {

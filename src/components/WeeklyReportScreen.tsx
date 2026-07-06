@@ -173,36 +173,29 @@ export function WeeklyReportScreen({
     );
   }
 
+  // Score Breakdown — color is no longer per-category. A factor at or above 90%
+  // of its 0-100 max is highlighted in the intelligence (purple) accent; anything
+  // below reads as plain white. Applied uniformly to all four factors below.
   const factors = [
     {
       label: "Sleep",
       score: latestSnapshot.sleepScore,
       sub: latestSnapshot.avgSleepHours > 0 ? `${latestSnapshot.avgSleepHours.toFixed(1)} hrs avg` : "No data",
-      barColor: "bg-indigo-500/60",
-      textColor: "text-indigo-400",
     },
     {
       label: "Nutrition",
       score: latestSnapshot.nutritionScore,
       sub: latestSnapshot.avgDailyCals > 0 ? `${Math.round(latestSnapshot.avgDailyCals)} kcal avg` : "No data",
-      barColor: "bg-amber-500/60",
-      textColor: "text-amber-400",
     },
     {
       label: "Consistency",
       score: latestSnapshot.consistencyScore,
       sub: `${latestSnapshot.calAdherenceDays}/7 days logged`,
-      barColor: "bg-emerald-500/60",
-      textColor: "text-emerald-400",
     },
     {
-      label: "Weight Trend",
-      score: latestSnapshot.weightTrendScore,
-      sub: latestSnapshot.weeklyWeightDelta !== 0
-        ? `${latestSnapshot.weeklyWeightDelta > 0 ? "+" : ""}${latestSnapshot.weeklyWeightDelta.toFixed(1)} kg/wk`
-        : "No data",
-      barColor: "bg-zinc-500/60",
-      textColor: "text-zinc-400",
+      label: "Recovery Score",
+      score: latestSnapshot.finalScore,
+      sub: `${Math.round(latestSnapshot.finalScore)}/100 overall`,
     },
   ];
 
@@ -371,11 +364,7 @@ export function WeeklyReportScreen({
               {latestSnapshot.warnings.map((w, i) => (
                 <div
                   key={i}
-                  className={`${RADIUS.md} border px-4 py-3 flex items-start gap-3 ${
-                    w.severity === "critical"
-                      ? `${COLOR.danger.border} ${COLOR.danger.tint}`
-                      : `${COLOR.warning.border} ${COLOR.warning.tint}`
-                  }`}
+                  className={`${RADIUS.md} border ${COLOR.intelligence.border} ${COLOR.intelligence.tint} px-4 py-3 flex items-start gap-3`}
                 >
                   <div
                     className={`w-1 h-1 ${RADIUS.full} shrink-0 mt-1 ${
@@ -411,28 +400,33 @@ export function WeeklyReportScreen({
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            {factors.map(factor => (
-              <div
-                key={factor.label}
-                className={`${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} px-4 py-3 flex flex-col gap-2`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className={TYPE.label}>
-                    {factor.label}
-                  </span>
-                  <span className={`${FONT.body} text-sm ${factor.textColor}`}>
-                    {Math.round(factor.score)}
-                  </span>
+            {factors.map(factor => {
+              const isHigh = factor.score >= 90;
+              const textColor = isHigh ? COLOR.intelligence.text : TEXT.primary;
+              const barColor = isHigh ? COLOR.intelligence.solid : "bg-white";
+              return (
+                <div
+                  key={factor.label}
+                  className={`${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} px-4 py-3 flex flex-col gap-2`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className={TYPE.label}>
+                      {factor.label}
+                    </span>
+                    <span className={`${FONT.body} text-base font-semibold ${textColor}`}>
+                      {Math.round(factor.score)}
+                    </span>
+                  </div>
+                  <div className={`h-2 w-full ${RADIUS.full} bg-white/[0.06] overflow-hidden`}>
+                    <div
+                      className={`h-full ${RADIUS.full} ${barColor}`}
+                      style={{ width: `${factor.score}%` }}
+                    />
+                  </div>
+                  <span className={TYPE.body.secondary}>{factor.sub}</span>
                 </div>
-                <div className={`h-px w-full ${RADIUS.full} bg-white/[0.04] overflow-hidden`}>
-                  <div
-                    className={`h-full ${RADIUS.full} ${factor.barColor}`}
-                    style={{ width: `${factor.score}%` }}
-                  />
-                </div>
-                <span className={TYPE.body.secondary}>{factor.sub}</span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </motion.div>
 
