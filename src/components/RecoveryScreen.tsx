@@ -463,56 +463,59 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           </motion.div>
         )}
 
+        {/* Sleep Engine + Consistency — dashboard-card-sized, sits beside the
+            circle (this column) instead of stretching full-width below;
+            capped from tablet up so cards stay compact instead of scaling
+            with the much wider desktop column. */}
+        <div className="grid grid-cols-2 gap-3 @[768px]:max-w-xs">
+          {([
+            { key: "sleep" as FactorKey, label: "Sleep Engine", score: recoveryData.sleepScore, icon: <Moon className="w-4 h-4 text-white shrink-0" /> },
+            { key: "consistency" as FactorKey, label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className="w-4 h-4 text-white shrink-0" /> }
+          ]).map((factor) => (
+            <button
+              key={factor.key}
+              type="button"
+              onClick={() => setExpandedFactor(factor.key)}
+              className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}
+            >
+              <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
+              <div className={`relative z-10 space-y-2 ${TEXT.tertiary} w-full`}>
+                <div className="flex justify-between items-center">
+                  {factor.icon}
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`What is ${factor.label}?`}
+                    onClick={(e) => openFactorInfo(factor.key, e)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo(factor.key, e); }}
+                    className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
+                  >
+                    <Info className="w-6 h-6 shrink-0" />
+                  </span>
+                </div>
+                <span className={`${TYPE.label} whitespace-nowrap block`}>{factor.label}</span>
+              </div>
+              <div className="space-y-1 mt-auto pt-4 flex flex-col z-10 relative">
+                <span className={`block ${TYPE.label}`}>Status Level</span>
+                <span className={`text-3xl md:text-4xl font-semibold tracking-tight ${FONT.display} ${TEXT.primary}`}>
+                  {!recoveryData.isLocked ? formatPercentage(factor.score) : '--'}
+                </span>
+              </div>
+            </button>
+          ))}
         </div>
 
         </div>
 
-        {/* SECTION 3: RECOVERY FACTORS (2x2 GRID + FULL WIDTH ACTION BUTTON) */}
+        </div>
+
+        {/* SECTION 3: RECOVERY INSIGHTS (FULL WIDTH ACTION BUTTONS) */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.3 }}
           className="flex flex-col gap-3"
         >
-          {/* 2x2 Grid of factors — Dashboard card family: icon+info row, label, status value, tap to expand */}
-          <div className="grid grid-cols-2 gap-3">
-            {([
-              { key: "sleep" as FactorKey, label: "Sleep Engine", score: recoveryData.sleepScore, icon: <Moon className="w-4 h-4 text-white shrink-0" /> },
-              { key: "consistency" as FactorKey, label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className="w-4 h-4 text-white shrink-0" /> }
-            ]).map((factor) => (
-              <button
-                key={factor.key}
-                type="button"
-                onClick={() => setExpandedFactor(factor.key)}
-                className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}
-              >
-                <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-                <div className={`relative z-10 space-y-2 ${TEXT.tertiary} w-full`}>
-                  <div className="flex justify-between items-center">
-                    {factor.icon}
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`What is ${factor.label}?`}
-                      onClick={(e) => openFactorInfo(factor.key, e)}
-                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo(factor.key, e); }}
-                      className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
-                    >
-                      <Info className="w-6 h-6 shrink-0" />
-                    </span>
-                  </div>
-                  <span className={`${TYPE.label} whitespace-nowrap block`}>{factor.label}</span>
-                </div>
-                <div className="space-y-1 mt-auto pt-4 flex flex-col z-10 relative">
-                  <span className={`block ${TYPE.label}`}>Status Level</span>
-                  <span className={`text-3xl md:text-4xl font-semibold tracking-tight ${FONT.display} ${TEXT.primary}`}>
-                    {!recoveryData.isLocked ? formatPercentage(factor.score) : '--'}
-                  </span>
-                </div>
-              </button>
-            ))}
-          </div>
-
           {/* Recovery Insights — unified heading for Primary Limiter, Adaptive Target, Weekly Report */}
           <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)] self-start mt-2`}>
             Recovery Insights
