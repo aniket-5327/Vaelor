@@ -387,3 +387,83 @@ by any of rule 16's four conditions, this was just new information arriving), on
 already-loaded `ROADMAP.md`/`KNOWN_BUGS.md`/`RELEASE_CHECKLIST.md` were updated, and the
 one genuine repo-vs-claim disagreement was resolved in the repo's favor and logged here
 per rule 19.
+
+---
+
+### Session 5 — 2026-07-07 — Verify and roadmap Vaelor Plus payment activation
+
+#### User Request
+"Set up payment, because the payment button only exists, not the function behind it,
+make a roadmap." Framed as if the purchase handler were missing/stubbed.
+
+#### Work Completed
+1. Did not accept the premise at face value — traced the actual code path per CLAUDE.md's
+   Investigation Rules ("identify root cause before proposing fixes"): read
+   `VaelorPlusSection.tsx` in full (`handlePurchase`/`handleRestore`), `revenuecat.ts` in
+   full, `subscription.ts` in full, then grepped for `onEntitlementChange`/
+   `applyCustomerInfo`/`updateSubscriptionState` to confirm the prop actually threads
+   through `ProfileDrawer` → `MainAppScreen` → `App.tsx`, and read the `applyCustomerInfo`
+   implementation (`App.tsx:479`) plus its `initRevenueCat`/listener wiring (`App.tsx:639-646`).
+2. **Finding: the premise was incorrect.** The purchase button, its handler, the
+   RevenueCat wrapper functions, and Firestore entitlement persistence are all fully
+   implemented with no stubs, no TODOs, no dead wiring. The button currently no-ops
+   because `REVENUECAT_CONFIGURED` is `false` (`VITE_REVENUECAT_API_KEY_ANDROID` unset)
+   — a Console/config gap, not a missing-code gap — and because `initRevenueCat` only
+   runs on native, so it's inherently untestable in a browser preview.
+3. Also checked `LockedFeatureSheet.tsx`/`UsageLimitSheet.tsx` (the other "Unlock with
+   Vaelor Plus" buttons users might have meant) — these correctly just navigate to the
+   `VaelorPlusSection` purchase page via `onUnlock`, not a separate purchase path; no
+   issue found there either.
+4. Corrected the record rather than silently building unnecessary code: reported the
+   finding to the user directly (matches Session 4's precedent — verify an external
+   claim against the repo before acting on it, per skill rule 19), then produced the
+   5-phase roadmap that was actually asked for (dashboard setup → key wiring → native
+   testing → entitlement trust-boundary decision → legal versioning).
+5. Persisted the roadmap into `RELEASE_CHECKLIST.md` Stage 4 (expanded from 4 terse
+   bullets into the full phased breakdown with a code-finding callout at the top) and
+   corrected `KNOWN_BUGS.md` B2's root cause from "unverified, per a commit message" to
+   "confirmed complete by direct trace; blocked on Console config only." Updated
+   `ROADMAP.md` Track A to point at the expanded checklist instead of duplicating it.
+
+#### Files Modified
+- `docs/project/RELEASE_CHECKLIST.md` (edited — Stage 4 rewritten)
+- `docs/project/KNOWN_BUGS.md` (edited — B2 root cause corrected)
+- `docs/project/ROADMAP.md` (edited — Track A item 3 now points to RELEASE_CHECKLIST Stage 4)
+- `docs/project/CLAUDE_MEMORY.md` (this entry)
+- No `src/` files touched — investigation found no code defect to fix.
+
+#### Validation
+N/A — no application code changed (the investigation concluded no code change was
+needed). Did not run build/lint since nothing in `src/` was edited.
+
+#### Commits
+None — not requested this session (last session's "commit and push" covered only the
+work done through Session 4).
+
+#### Decisions
+Explicitly declined to build the RevenueCat-webhook/Cloud-Function entitlement
+trust-boundary fix (Phase 4 of the new roadmap) even though it's a well-understood,
+buildable piece of work — flagged it as requiring the founder's explicit choice first
+(accept client-trust risk at launch scale vs. build the webhook now), per
+[DECISIONS.md](DECISIONS.md) D5's existing framing of this as a deferred architectural
+decision, not something to resolve unilaterally while "just" building a roadmap.
+
+#### Bugs Found
+None new. B2 was re-characterized (same underlying issue, more precise root cause), not
+newly discovered.
+
+#### Bugs Fixed
+None — nothing was broken in code.
+
+#### Remaining Work
+The 5-phase roadmap itself (RELEASE_CHECKLIST.md Stage 4) is the remaining work,
+unchanged in substance from what Session 4 already had partially covered under Track A
+— this session made it concrete and phased rather than a single checklist line.
+
+#### Notes
+Worth remembering for future sessions: when a user reports "X doesn't work" or "X is
+missing" about a feature that `docs/project/*` already describes as implemented, the
+correct move demonstrated here is to re-verify against the actual code before acting —
+not to assume the docs are wrong, and not to assume the user is wrong, but to trace it.
+Twice now (keystore.properties in Session 4, this payment claim in Session 5) the code
+told a more precise story than the claim in front of me.

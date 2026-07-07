@@ -114,7 +114,7 @@ launch (see [DECISIONS.md](DECISIONS.md) D7).
 Concrete next steps, all Console/OPS work, not engineering:
 1. Create the app in Play Console (package `com.vaelor.app`, category Health & Fitness).
 2. Register both the upload-key SHA-1 **and** the Play App Signing SHA-1 on the Firebase Android app, then re-download `google-services.json` — without this, Play-distributed builds fail native Google Sign-In with `DEVELOPER_ERROR` (see [KNOWN_BUGS.md](KNOWN_BUGS.md) B1).
-3. Configure the RevenueCat dashboard: set `VITE_REVENUECAT_API_KEY_ANDROID`, create `vaelor_plus_monthly`/`vaelor_plus_yearly` products in Play Console, attach to a RevenueCat offering, link the `vaelor_plus` entitlement (see [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) Stage 4).
+3. Configure the RevenueCat dashboard and wire the API key in — **full 5-phase roadmap (dashboard setup → key wiring → native device testing → entitlement trust-boundary decision → legal versioning) is in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) Stage 4**, expanded 2026-07-07 after confirming by direct code trace that the purchase button/handler/persistence chain has no engineering gap — the block is 100% Console configuration + native testing.
 
 This is what's needed to get a build into **Closed Testing** — it does not by itself clear the bar for public Production.
 

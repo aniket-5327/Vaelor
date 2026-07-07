@@ -54,10 +54,26 @@
 
 ## Stage 4 — Monetization go-live (only if shipping Vaelor Plus purchases at launch)
 
-- [ ] [OPS — **confirmed not done**, founder-reported 2026-07-04: "RevenueCat dashboard not configured"] Set `VITE_REVENUECAT_API_KEY_ANDROID`; create `vaelor_plus_monthly`/`vaelor_plus_yearly` products in Play Console, attach to a RevenueCat offering, link the `vaelor_plus` entitlement. **Current sprint's active task.**
-- [ ] [ENG/OPS] Smoke-test a real sandbox purchase end-to-end (explicitly flagged unverified by the implementing commit — see [KNOWN_BUGS.md](KNOWN_BUGS.md) B2)
-- [ ] [LEGAL] Version the Subscription Policy and Refund Policy from `0.1 (reserved)` to `1.0` and publish, with in-purchase auto-renewal disclosure
-- [ ] [ENG] Lock entitlement writes to a trusted RevenueCat webhook (Cloud Function) before trusting `subscriptionTier: 'premium'` for anything revenue-bearing — currently client-writable (see [DECISIONS.md](DECISIONS.md) D5)
+> **Code-level finding (2026-07-07, verified by direct trace, not inferred):** the purchase
+> button, its handler, the RevenueCat wrapper, and Firestore entitlement persistence are
+> all fully implemented and correctly wired end-to-end (`VaelorPlusSection.tsx` →
+> `revenuecat.ts` → `App.tsx applyCustomerInfo` → `firebase.ts updateSubscriptionState`).
+> **Nothing below this line is an engineering task except item 4.** The button currently
+> no-ops because `REVENUECAT_CONFIGURED` is false (no API key) — see [KNOWN_BUGS.md](KNOWN_BUGS.md) B2.
+
+- [ ] [OPS — **confirmed not done**, founder-reported 2026-07-04: "RevenueCat dashboard not configured"] **Phase 1 — RevenueCat + Play Console dashboard setup. Current sprint's active task:**
+  1. Create a RevenueCat project, link it to the Play Console app (needs a Google Play service-account credential so RevenueCat can verify purchases server-side)
+  2. Create two Play Console in-app products with **exact IDs** `vaelor_plus_monthly` (₹29/mo) and `vaelor_plus_yearly` (₹299/yr) — hardcoded in `src/utils/subscription.ts`, must match exactly
+  3. In RevenueCat: attach both products to an Offering (monthly + annual package), create entitlement `vaelor_plus`, link both products to it
+  4. Copy the RevenueCat public Android SDK key (Project Settings → API keys)
+- [ ] [ENG] **Phase 2 — Wire the key in:** set `VITE_REVENUECAT_API_KEY_ANDROID` as a build-time secret for the Android release build (no CI pipeline exists yet, per `docs/android/capacitor-migration-plan.md` M11 — this is currently a manual local-build step). No other code change needed; `REVENUECAT_CONFIGURED` flips true automatically once the key is present at build time.
+- [ ] [QA] **Phase 3 — Native device testing (cannot be done in a browser preview — `initRevenueCat` is gated on `Capacitor.isNativePlatform()`):**
+  1. Build + install on a real Android device (or Play-Store-enabled emulator) with a licensed Play Console tester account
+  2. Verify offerings load (not null), purchase sheet opens, a test purchase completes, tier flips to premium **in-app and in Firestore** without a restart, and gated features (Recovery, Weekly Report, Meal Templates) unlock immediately
+  3. Test restore-purchases on a second device/reinstall
+  4. Test both conversion paths: mid-trial upgrade, and post-trial-expiry purchase
+- [ ] [ENG — decision required, not to be built silently] **Phase 4 — Trust boundary:** entitlement writes are currently client-triggered (`updateSubscriptionState` called directly after the RevenueCat SDK response) with no server-side re-verification. Acceptable for sandbox testing; a real risk at scale for actual revenue. Fixing it means a RevenueCat webhook → Cloud Function — the one deliberately-deferred exception to this app's "no backend" rule (see [DECISIONS.md](DECISIONS.md) D5). **Ask the founder whether to accept client-trust risk at launch scale or build the webhook first — do not implement without that decision.**
+- [ ] [LEGAL] **Phase 5:** once sandbox-verified, version the Subscription Policy and Refund Policy from `0.1 (reserved)` to `1.0` and publish, with in-purchase auto-renewal disclosure
 - *(If launching without paid purchases live, skip this stage — the 45-day app-granted trial and free tier work fully without it, per [DECISIONS.md](DECISIONS.md) D8.)*
 
 ## Stage 5 — Pre-submission QA
