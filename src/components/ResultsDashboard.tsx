@@ -168,7 +168,7 @@ export default function ResultsDashboard({
       ],
     },
     muscle: {
-      title: "What is Muscle Score?",
+      title: "What is FFMI Level?",
       points: [
         "This score estimates how much muscle you carry relative to your body size.",
         "Higher values generally indicate more lean muscle mass.",
@@ -177,7 +177,7 @@ export default function ResultsDashboard({
       ],
     },
     massIndex: {
-      title: "What is Mass Index?",
+      title: "What is BMI Reading?",
       points: [
         "This compares your body weight with your height.",
         "It helps identify whether your weight is within a healthy range.",
@@ -208,7 +208,7 @@ export default function ResultsDashboard({
       ],
     },
     muscle: {
-      title: "Muscle Score Detail",
+      title: "FFMI Level Detail",
       icon: <Dumbbell className="w-4 h-4" />,
       rows: [
         { label: "FFMI", value: metrics.ffmi.toFixed(1) },
@@ -218,7 +218,7 @@ export default function ResultsDashboard({
       ],
     },
     massIndex: {
-      title: "Mass Index Detail",
+      title: "BMI Reading Detail",
       icon: <Scale className="w-4 h-4" />,
       rows: [
         { label: "BMI", value: metrics.bmi.toFixed(1) },
@@ -491,7 +491,6 @@ export default function ResultsDashboard({
               <span className={`${TYPE.label} whitespace-nowrap block`}>TDEE Score</span>
             </div>
             <div className="space-y-1">
-              <span className={`block ${TYPE.label}`}>Maintain Base</span>
               <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}><AnimatedCounter value={metrics.tdee} /></span>
               <span className={`${TYPE.body.secondary} block`}>Kcal required daily</span>
             </div>
@@ -512,7 +511,7 @@ export default function ResultsDashboard({
                 <span
                   role="button"
                   tabIndex={0}
-                  aria-label="What is Muscle Score?"
+                  aria-label="What is FFMI Level?"
                   onClick={(e) => openInfo("muscle", e)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("muscle", e); }}
                   className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
@@ -520,10 +519,9 @@ export default function ResultsDashboard({
                   <Info className="w-6 h-6 shrink-0" />
                 </span>
               </div>
-              <span className={`${TYPE.label} whitespace-nowrap block`}>Muscle Score</span>
+              <span className={`${TYPE.label} whitespace-nowrap block`}>FFMI Level</span>
             </div>
             <div className="space-y-1 mt-2">
-              <span className={`block ${TYPE.label}`}>FFMI Level</span>
               <div className="flex items-baseline gap-1">
                 <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}><AnimatedCounter value={metrics.ffmi} isDecimal /></span>
                 <span className={`${TYPE.body.secondary}`}>Adj: <AnimatedCounter value={metrics.adjustedFfmi} isDecimal /></span>
@@ -549,7 +547,7 @@ export default function ResultsDashboard({
                 <span
                   role="button"
                   tabIndex={0}
-                  aria-label="What is Mass Index?"
+                  aria-label="What is BMI Reading?"
                   onClick={(e) => openInfo("massIndex", e)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("massIndex", e); }}
                   className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
@@ -557,10 +555,9 @@ export default function ResultsDashboard({
                   <Info className="w-6 h-6 shrink-0" />
                 </span>
               </div>
-              <span className={`${TYPE.label} whitespace-nowrap block`}>Mass Index</span>
+              <span className={`${TYPE.label} whitespace-nowrap block`}>BMI Reading</span>
             </div>
             <div className="space-y-1 mt-2">
-              <span className={`block ${TYPE.label}`}>BMI Reading</span>
               <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}><AnimatedCounter value={metrics.bmi} isDecimal /></span>
               <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${COLOR.intelligence.text} block truncate`}>
                 {metrics.bmiCategory}
@@ -594,7 +591,6 @@ export default function ResultsDashboard({
               <span className={`${TYPE.label} whitespace-nowrap block`}>Body Fat Range</span>
             </div>
             <div className="space-y-1 mt-2">
-              <span className={`block ${TYPE.label}`}>Target</span>
               <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}>
                 {idealBodyFatRange.min}-{idealBodyFatRange.max}%
               </span>

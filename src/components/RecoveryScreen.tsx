@@ -157,7 +157,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
   // Every value below reads directly from recoveryEngine output — no invented fields.
   const FACTOR_DETAILS: Record<FactorKey, { title: string; icon: React.ReactNode; rows: { label: string; value: string }[] }> = {
     sleep: {
-      title: "Sleep Engine Detail",
+      title: "Sleep Detail",
       icon: <Moon className="w-4 h-4" />,
       rows: [
         { label: "Status Level", value: !recoveryData.isLocked ? formatPercentage(recoveryData.sleepScore) : "--" },
@@ -180,7 +180,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
 
   const FACTOR_INFO: Record<FactorKey, { title: string; points: string[] }> = {
     sleep: {
-      title: "What is Sleep Engine?",
+      title: "What is Sleep?",
       points: [
         "Scores your average nightly sleep duration over the last 7 days.",
         "8+ hours scores highest; each tier below that reduces the score.",
@@ -469,7 +469,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             with the much wider desktop column. */}
         <div className="grid grid-cols-2 gap-3 @[768px]:max-w-xs">
           {([
-            { key: "sleep" as FactorKey, label: "Sleep Engine", score: recoveryData.sleepScore, icon: <Moon className="w-4 h-4 text-white shrink-0" /> },
+            { key: "sleep" as FactorKey, label: "Sleep", score: recoveryData.sleepScore, icon: <Moon className="w-4 h-4 text-white shrink-0" /> },
             { key: "consistency" as FactorKey, label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className="w-4 h-4 text-white shrink-0" /> }
           ]).map((factor) => (
             <button
@@ -496,7 +496,6 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 <span className={`${TYPE.label} whitespace-nowrap block`}>{factor.label}</span>
               </div>
               <div className="space-y-1 mt-auto pt-4 flex flex-col z-10 relative">
-                <span className={`block ${TYPE.label}`}>Status Level</span>
                 <span className={`text-3xl md:text-4xl font-semibold tracking-tight ${FONT.display} ${TEXT.primary}`}>
                   {!recoveryData.isLocked ? formatPercentage(factor.score) : '--'}
                 </span>
