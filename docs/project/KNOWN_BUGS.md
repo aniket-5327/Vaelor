@@ -1,0 +1,56 @@
+# Vaelor — Known Bugs
+
+> Living list. Add newly discovered bugs with root cause; remove entries once fixed
+> (the fix + date moves to [CHANGELOG.md](CHANGELOG.md), not left here). Reconstructed
+> retroactively on 2026-07-07 from git history + direct code inspection — see method
+> note at the bottom.
+
+## Open
+
+### B1 — Android release build may fail native Google Sign-In (`DEVELOPER_ERROR`, code 10)
+**Root cause:** Native Google Sign-In authenticates by package name + app-signing SHA-1 certificate fingerprint registered on the Firebase Android app. Play App Signing re-signs the app with a *different* key than the local upload key, so **two** SHA-1 fingerprints must both be registered in Firebase, and `google-services.json` must be re-downloaded after adding them. Per `docs/android/release-signing.md`: "The existing `google-services.json` currently only carries the debug SHA-1." A local `google-services.json` is present in the working tree (gitignored) but its fingerprint contents cannot be verified from the repository.
+**Impact:** Testers on a Play-distributed build (Internal/Closed testing or later) get `DEVELOPER_ERROR` at sign-in and cannot log in, even though sign-in works on a local debug build.
+**Status:** Confirmed unresolved (founder-reported 2026-07-04: "Firebase release SHA not registered") — Console-side fix required (Firebase Console fingerprint registration), not a code change. This is the current sprint's active blocker — see [ROADMAP.md](ROADMAP.md) "Highest-priority next task," Track A.
+
+### B2 — Live RevenueCat purchase flow unverified end-to-end
+**Root cause:** Not a code bug — the Vaelor Plus purchase/restore architecture (`src/utils/revenuecat.ts`, wired 2026-07-03) is complete, but the implementing commit itself (`c3921f3`) states: "a real end-to-end store purchase still requires the RevenueCat/Play Console dashboard setup... and should be smoke-tested on a sandbox track."
+**Impact:** Unknown whether a real purchase correctly unlocks `subscriptionTier: 'premium'` in production until this is smoke-tested against a live Play/RevenueCat sandbox.
+**Status:** Open. Requires a manual sandbox purchase test once `VITE_REVENUECAT_API_KEY_ANDROID` and the RevenueCat/Play Console product config are live — see [DECISIONS.md](DECISIONS.md) D8.
+
+### B3 — Legal documents (Privacy Policy, Terms of Service) contain unfilled placeholders
+**Root cause:** `docs/legal/*.md` is rendered verbatim, live, to end users at `/legal/privacy` and `/legal/terms` (see [ARCHITECTURE.md](ARCHITECTURE.md) §10) — it is not just internal documentation. The files still carry a "**Status: DRAFT for review by qualified counsel before publication**" banner and unfilled `[BRACKET]` placeholders (`[LEGAL_ENTITY_NAME]`, `[GRIEVANCE_OFFICER_NAME]`, `[GRIEVANCE_EMAIL]`, `[EFFECTIVE_DATE]`, `[MINIMUM_AGE]`, etc.) — confirmed by the commit that hosted them (`e711e0e`): "Infrastructure only — legal document content is intentionally left verbatim... pending a dedicated legal pass. Only the `[CONTACT_EMAIL]`/`[GRIEVANCE_EMAIL]` placeholders are substituted at render time with the support inbox."
+**Impact:** Real users can currently view a Privacy Policy / Terms of Service that says "DRAFT" and contains literal bracket placeholders. This blocks any public Play Store track.
+**Status:** Open. Not an engineering task — needs counsel review + real entity/officer/address/jurisdiction values filled in `docs/legal/*.md` (all six documents, not just Privacy/Terms). See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+
+### B4 — `foodLogs` / `sleepLogs` / `weightLogs` have no server-side field validation
+**Root cause:** Firestore rules for these three collections only check ownership (`auth.uid == resource.data.userId`); unlike `barcodeCache`, there are no `is number`/range checks on the log fields themselves. Confirmed directly in `firestore.rules`.
+**Impact:** A compromised or buggy client could write malformed data (wrong types, out-of-range values) to a user's own logs — bounded blast radius (can only corrupt the attacker's own account) but no defense-in-depth.
+**Status:** Open, low urgency (tracked as M4 in `docs/release/post-launch-roadmap.md`).
+
+### B5 — Food database has no enforced category taxonomy
+**Root cause:** `NIFood.category` in `src/utils/niDatabase.ts` is a free-form `string`, not an enum. 664 entries currently use 11 observed category strings with no compile-time protection against typos or near-duplicate names.
+**Impact:** Directly blocks CLAUDE.md priority #2 ("audit food database quality and remove duplicates/useless entries") — duplicate/near-duplicate detection is currently a manual, textual exercise. Some entries already carry inline `// AUDIT NOTE` comments from a prior partial pass.
+**Status:** Open — repository priority, not yet scheduled.
+
+### B6 — `firestore.rules` fix for `mealTemplates`/`dailyUsage` subcollections: prod deployment unverified
+**Root cause:** Not a code bug in the rules file itself (the fix is present and correct in `firestore.rules`) — but the fixing commit (`b99c965`, "grant owner access to users/{uid}/mealTemplates subcollection") explicitly notes the fix requires a **manual** `firebase deploy --only firestore:rules` to take effect, which cannot be confirmed from the repository.
+**Impact:** If undeployed, cloud meal-template create/sync/delete and the Delete Account flow would still fail with `permission-denied` in production, even though the source file is correct.
+**Status:** Open pending verification — **ask the user to confirm in the Firebase Console** that the live rules match the current `firestore.rules`, per this project's Firebase Rules policy.
+
+## Repo hygiene (not bugs, flagged during this audit)
+
+- **Two dead directories at repo root**: `components/` (empty except an empty `Profile/`) and `utils/` (empty), distinct from `src/components`/`src/utils`. Plus `app/applet/` — three Puppeteer scripts not referenced by `src/`. No code imports any of these; candidates for deletion pending confirmation they aren't in-progress work. See [ARCHITECTURE.md](ARCHITECTURE.md) §11.
+- **`GeminiAnalysisPayload` type name** persists in `types.ts`/`App.tsx`/`firebase.ts`/`mockData.ts` as a naming leftover from the removed Gemini backend (see [DECISIONS.md](DECISIONS.md) D1). Functionally inert; cosmetic rename backlog item (L1 in the old `post-launch-roadmap.md`).
+
+## Recently Fixed (for pattern reference — see CHANGELOG.md for the full list)
+
+These are noted here only because they reveal recurring problem areas worth watching for regressions, not because they're still open:
+
+- **Stale-chunk crash on lazy-loaded routes** (`dfdf136`, 2026-07-06) — an already-open tab held content-hashed lazy-chunk references from the previous deploy; once a new Vercel deploy replaced those files, `React.lazy`'s dynamic import rejected and the screen's error boundary caught it permanently. Fixed with `src/utils/lazyWithRetry.ts` (one auto-reload, session-guarded). **Watch for regressions** on any future change to lazy-loading or the build's chunk-naming strategy.
+- **Meal Templates duplicate/delayed logging** — a 3-commit chain (`bb4ecf1`, `5e95b05`, `38ee352`, all 2026-06-18) to fully resolve a multi-item template logging every item locally except the last, causing cloud-merge "resurrection" on reopen. **Watch for regressions** if the template logging write path is touched again.
+- **Nutrition tab first migration attempt reverted same-day** (`211c4af` → `e6a8f7a`, 2026-06-08) — an architecture approach was tried, found broken, and reverted within hours, then rebuilt differently as the current "launcher hub" pattern (`174a82b`). Documents that the current `NutritionScreen.tsx` → `ProgressScreen.tsx` handoff design is the *second* attempt, not the first.
+- **RevenueCat purchase left users gated** (`c3921f3`, 2026-07-03) — a successful purchase showed "Welcome to Vaelor Plus" but left the user gated as free, because the SDK was never configured and no success path updated subscription state. Fixed by wiring init/listener/persistence together.
+
+## Method Note
+
+This file was reconstructed from git history and direct repository inspection on 2026-07-07, not from a live bug tracker (none exists in this repository). The "Open" section above reflects genuine gaps found by cross-referencing `docs/legal/`, `docs/release/`, `docs/security/`, `docs/android/` against the current code and Firestore rules — it is not exhaustive, since it excludes anything requiring runtime/device testing (per CLAUDE.md, "verify whether an issue is production-only or local-only" — none of the above have been runtime-verified in this pass). Firebase/Play/RevenueCat **Console** state is explicitly marked "cannot be verified from code" wherever it applies, per project policy — do not treat those as confirmed broken, only as unconfirmed.

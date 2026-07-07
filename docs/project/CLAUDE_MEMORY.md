@@ -1,0 +1,389 @@
+# Vaelor — Claude Engineering Memory
+
+> Persistent, append-only session log for the Vaelor project. Every Claude session
+> working on this repo should read this file (plus [ROADMAP.md](ROADMAP.md) and
+> [KNOWN_BUGS.md](KNOWN_BUGS.md)) before starting work, and append a new dated session
+> entry after completing work. **Never overwrite or delete a previous entry.** If this
+> file grows too large, archive older sessions to `CLAUDE_MEMORY_ARCHIVE_1.md` and leave
+> a pointer here.
+
+---
+
+## ⚠️ Reconstructed Baseline (read this before the session log below)
+
+No memory system existed for this project before 2026-07-07. The session below marks
+the actual start of live, per-session memory. Everything above it in the project's
+history — 245 commits from 2026-05-31 to 2026-07-06 — has been **reconstructed
+retroactively from git history**, not from live session transcripts. That means:
+
+- There are no real "user request" or "decisions made in conversation" records for
+  that period — only what commit messages and diffs evidence.
+- Individual commits could not be reliably grouped into discrete past *sessions*
+  (no session boundaries exist in git history), so the reconstruction is organized as
+  **development phases** instead. See [CHANGELOG.md](CHANGELOG.md) for the full
+  phase-by-phase breakdown (Phase 0 → Phase 12) with dates and representative commits.
+- Architectural decisions that had evidenced rationale (commit bodies, `docs/android/*`
+  design docs) were extracted into [DECISIONS.md](DECISIONS.md) instead of duplicated here.
+
+**Reconstructed summary, for quick orientation:**
+
+Vaelor is a solo-developer (`aniket-5327`, `ray.mailbox121@gmail.com`) React 19 + Vite +
+TypeScript SPA — physique/nutrition/recovery tracking with a fully deterministic
+(no-AI) analysis engine, Firebase Auth + Firestore, and no backend server. Development
+ran in 12 identifiable phases: initial upload with an early Gemini backend (Phase 0) →
+food logging + onboarding redesign (Phase 1) → nutrition database growth (Phase 2) →
+Recovery Engine v2 (Phase 3) → barcode scanning + **Gemini backend removed, replaced
+with the deterministic engine** (Phase 4) → Meal Templates + Nutrition tab (Phase 5) →
+scoring-engine consolidation (Phase 6) → Design System v2 migration, formally signed
+off (Phase 7) → physique classification/intelligence layer (Phase 8) → Meal Templates
+cloud migration, brand refresh, a PWA built then fully removed (Phase 9) → legal
+architecture + Capacitor/Android packaging (Phase 10) → Vaelor Plus/RevenueCat
+monetization built in one day (Phase 11) → launch polish, performance, responsive
+layout (Phase 12, most recent — HEAD `a6cd739`, 2026-07-06).
+
+As of 2026-07-07: **Android packaging is code-complete, monetization is code-complete
+but store-unverified, and the main remaining gate to public launch is legal-document
+content (not engineering)** — see [ROADMAP.md](ROADMAP.md) "Highest-priority next task."
+
+---
+
+## Session Log
+
+### Session 1 — 2026-07-07 — Vaelor Engineering Memory system initialization
+
+**User request:** Two-part request. (1) Prove the `vaelor-engineering-workflow` skill
+is active by reading `docs/project/CLAUDE_MEMORY.md`/`ROADMAP.md`/`KNOWN_BUGS.md`/
+`DECISIONS.md` and reporting project state — read-only, no fabrication if files are
+missing. (2) After confirming those files did not exist, initialize the full memory
+system: create `docs/project/` with `CLAUDE_MEMORY.md`, `ROADMAP.md`, `KNOWN_BUGS.md`,
+`DECISIONS.md`, `RELEASE_CHECKLIST.md`, `ARCHITECTURE.md`, `CHANGELOG.md`, populated by
+reconstructing engineering history from the entire repository (git history, all
+`docs/*` subdirectories, `package.json`, Android/Firebase/RevenueCat config, legal
+docs) — no empty placeholders, explicit "Unknown" marking for anything not verifiable
+from code (especially Firebase/Play/RevenueCat Console state).
+
+**Work completed:**
+1. Verified `docs/project/` did not exist anywhere in the repo (glob search, zero
+   matches for any of the four originally-requested filenames) — reported this
+   accurately rather than inventing project state.
+2. Read all 21 files under `docs/legal/`, `docs/release/`, `docs/security/`,
+   `docs/android/`, plus `package.json`, `capacitor.config.ts`, `firebase.json`,
+   `firestore.rules`, `.env.example`, `android/app/build.gradle`,
+   `android/app/src/main/AndroidManifest.xml`, `android/variables.gradle`,
+   `implementation_plan.md`, `task.md`, `README.md`.
+3. Ran two background research agents in parallel: one reconstructed a full
+   chronological milestone history from all 245 commits (author, dates, phase
+   groupings, recurring-fix patterns, most recent commit); one mapped the `src/`
+   architecture in detail (routing, state management, Firebase data model, the
+   deterministic engine, the Design System v2 token API, the food database, and the
+   Capacitor/RevenueCat integration points).
+4. Cross-checked the dated `docs/release/*` and `docs/legal/*` documents (written
+   ~2026-06-26) against current code and discovered significant drift: several items
+   those documents list as "MISSING"/"BLOCKED" (Android packaging, age gate,
+   legal-agreement gate, bundle code-splitting, console-log stripping) have since
+   shipped in code, verified directly (not just via commit messages) by reading
+   `android/app/build.gradle`, `firestore.rules`, `vite.config.ts`, and grepping for
+   specific symbols (`REVENUECAT_CONFIGURED`, `GeminiAnalysisPayload`, etc.).
+5. Verified `1e08ac3` (the "production-readiness cleanup" commit the old
+   `release-readiness.md` claimed was unmerged) is in fact an ancestor of `main`.
+6. Verified `*.jks`/`keystore.properties` are correctly gitignored and not tracked
+   (no real secret is committed), while the Firebase web API key in
+   `firebase-applet-config.json` is committed by design (non-secret, public client
+   key) — confirmed this matches `docs/security/firebase-security.md`'s stated
+   threat model rather than assuming it's a leak.
+7. Wrote all seven files to `docs/project/`, cross-linking them and marking every
+   Firebase/Play Console/RevenueCat-dashboard fact as "Unknown — Console/manual"
+   rather than asserting it.
+
+**Files modified (all new):**
+- `docs/project/CLAUDE_MEMORY.md` (this file)
+- `docs/project/ROADMAP.md`
+- `docs/project/KNOWN_BUGS.md`
+- `docs/project/DECISIONS.md`
+- `docs/project/RELEASE_CHECKLIST.md`
+- `docs/project/ARCHITECTURE.md`
+- `docs/project/CHANGELOG.md`
+
+**Decisions made:**
+- Treated `docs/release/*.md` and `docs/legal/data-inventory.md` as **historical**,
+  not current-state — did not delete or edit them, but explicitly flagged them as
+  stale in the new files rather than propagating outdated "MISSING"/"BLOCKED" claims.
+- Put evidenced architectural rationale (Capacitor-vs-alternatives, Gemini removal,
+  PWA removal, Design System v2, Firestore trust boundary, API-key handling,
+  versioning scheme, trial/RevenueCat split) in `DECISIONS.md`; put un-evidenced
+  structural *observations* (no global state library, `App.tsx`/`ProgressScreen.tsx`
+  size) in `ARCHITECTURE.md` §11 instead, since no commit or doc records those as a
+  deliberate choice.
+- Did not delete the two dead root-level directories (`components/`, `utils/`) or the
+  `app/applet/` Puppeteer scripts found during the architecture research — flagged
+  them in `KNOWN_BUGS.md`/`ROADMAP.md` as cleanup candidates pending user confirmation
+  they aren't in-progress work, per this project's rule to investigate before deleting
+  unfamiliar files.
+
+**Bugs found (newly documented, not newly introduced):**
+- B1: Android release builds likely to fail native Google Sign-In until both upload-key
+  and Play App Signing SHA-1 fingerprints are registered in Firebase (`google-services.json`
+  currently only carries the debug SHA-1 per `docs/android/release-signing.md`).
+- B2: RevenueCat live purchase flow is code-complete but explicitly flagged unverified
+  end-to-end by its own implementing commit (`c3921f3`).
+- B3: Live in-app Privacy Policy/Terms of Service pages still contain "DRAFT" banners
+  and unfilled `[BRACKET]` placeholders — this is user-facing, not just internal.
+- B4: No server-side field/range validation on `foodLogs`/`sleepLogs`/`weightLogs`
+  Firestore rules (unlike `barcodeCache`, which has bounds).
+- B5: Food database (`niDatabase.ts`, 664 entries) has no enum/structured category
+  taxonomy, blocking systematic duplicate auditing.
+- B6: The `mealTemplates`/`dailyUsage` Firestore rules fix (`b99c965`) requires a
+  manual `firebase deploy --only firestore:rules` whose production deployment status
+  cannot be confirmed from the repository.
+
+Full detail in [KNOWN_BUGS.md](KNOWN_BUGS.md).
+
+**Bugs fixed:** None — this was a read-only research and documentation session; no
+application code was modified.
+
+**Validation performed:** N/A for this session — no code changes were made, so
+`npm run build`/`npm run lint` were not required (per this project's workflow, these
+gates apply to code changes; a pure-documentation session under `docs/project/` has no
+build/type-check surface). This should not be treated as a precedent for skipping
+validation on future sessions that touch `src/`.
+
+**Commits:** None. Per the skill's rule 10 ("never commit, push, or deploy unless
+explicitly asked") and this project's git safety policy, these seven files were
+created but **not committed**. The user has not yet requested a commit.
+
+**Remaining work:**
+1. **Highest priority** (per `ROADMAP.md`): fill `docs/legal/*.md` placeholders with
+   real values (legal entity name, Grievance Officer, effective date, minimum age) and
+   get counsel review — this is content work for the user/founder, not something a
+   future session should fabricate.
+2. Ask the user to confirm, in the Firebase/Play Console (cannot be verified from
+   code): App Check status, API key restrictions, Firestore region, whether
+   `firestore.rules` currently deployed to production matches the repo copy, and
+   whether both signing-key SHA-1 fingerprints are registered.
+3. Refresh `docs/legal/data-inventory.md` against the current schema (it predates the
+   2026-07-03 `dailyUsage`/RevenueCat work) before it's used to fill the Play Data
+   Safety form.
+4. Decide whether to delete the two dead root-level directories and the orphaned
+   Puppeteer scripts identified during this audit, or confirm they're intentionally
+   kept.
+5. This CLAUDE_MEMORY.md file, and the six files alongside it, were not committed —
+   confirm with the user whether/when to commit them.
+
+---
+
+### Session 2 — 2026-07-07 — Skill refinement: index-first reads + doc-freshness rules
+
+**User request:** After reviewing the memory-system initialization above, the user asked
+for two follow-ups: (1) add rules 16–20 to the `vaelor-engineering-workflow` skill —
+treat documentation as primary source of truth and only re-audit the repo under specific
+trigger conditions (missing docs, docs explicitly marked outdated, explicit audit
+request, or an undocumented major feature); update docs before reporting completion;
+never duplicate information across docs, reference instead; when docs and repo disagree,
+trust the repo and record the discrepancy here; and treat "code + docs + roadmap + bugs
++ changelog + release checklist + memory all updated" as the definition of "done." (2)
+Create `docs/project/00_INDEX.md` so future sessions read one short index and then open
+only the documents relevant to the request, instead of opening all seven every time.
+
+**Work completed:**
+1. Located the actual skill definition file (not part of this git repo — it lives in
+   the Claude Code skills-plugin cache at
+   `...\skills-plugin\11c33c78-.../99c598c2-.../skills\vaelor-engineering-workflow\SKILL.md`)
+   by using the base-directory path surfaced when the skill was first invoked earlier
+   in this session, then confirmed no project-local (`.claude/skills/`) or user-level
+   (`~/.claude/skills/`) copy exists — this plugin-cache path is the only editable copy.
+2. Updated rule 1 of `SKILL.md` to read `docs/project/00_INDEX.md` first and open only
+   the documents relevant to the request, rather than unconditionally reading
+   CLAUDE_MEMORY/ROADMAP/KNOWN_BUGS/DECISIONS on every session.
+3. Appended rules 16–20 verbatim (as specified by the user) after the existing rule 15.
+4. Created `docs/project/00_INDEX.md` with a one-line "when to read this" description
+   per document, plus a "Last full repository audit: 2026-07-07" marker so future
+   sessions can judge doc freshness against skill rule 16 without re-scanning.
+
+**Files modified:**
+- `SKILL.md` (skills-plugin cache path above — outside this git repo, not tracked by
+  `git status`)
+- `docs/project/00_INDEX.md` (new)
+- `docs/project/CLAUDE_MEMORY.md` (this entry)
+
+**Decisions made:**
+- Did not touch the substance of rules 1–15 beyond rule 1's reading-order change — the
+  user's additions were additive (16–20), not a replacement of the existing enforcement
+  rules (validation, no-fabrication, commit/push boundaries, etc).
+- Kept `00_INDEX.md` deliberately short (one line per doc) rather than duplicating each
+  document's content, consistent with the new rule 18 ("never create duplicate
+  documentation").
+
+**Bugs found:** None.
+
+**Bugs fixed:** None.
+
+**Validation performed:** N/A — this session edited a skill-instruction file (outside
+the app repo, no build/type-check surface) and one new markdown index file. No `src/`
+code was touched.
+
+**Commits:** None — not requested.
+
+**Remaining work:**
+1. The skill's rule 16 audit triggers ("documentation explicitly marked outdated,"
+   "major feature implemented but undocumented") depend on future sessions actually
+   checking those conditions before skipping a re-scan — worth revisiting after a few
+   real sessions to see if the trigger conditions are catching drift in practice, or if
+   `docs/project/*` starts silently lagging behind `src/` again.
+2. No discrepancies between documentation and repository were found *in this session*
+   (per rule 19) — the discrepancies found during the original initialization audit
+   (stale `docs/release/*`, `docs/legal/*`) are already recorded in ROADMAP.md and
+   KNOWN_BUGS.md, not duplicated here.
+
+---
+
+### Session 3 — 2026-07-07 — Add SESSION_TEMPLATE.md
+
+#### User Request
+Add `docs/project/SESSION_TEMPLATE.md` as a fixed template Claude copies every time it
+appends a new session to `CLAUDE_MEMORY.md`, so the log stays structurally consistent
+across dozens or hundreds of sessions instead of relying on the model to recall the
+field list from the skill text.
+
+#### Work Completed
+1. Created `docs/project/SESSION_TEMPLATE.md` with the ten sections the user specified
+   (User Request, Work Completed, Files Modified, Validation, Commits, Decisions, Bugs
+   Found, Bugs Fixed, Remaining Work, Notes), each with a one-line hint on what belongs
+   there, plus cross-reference guidance (e.g. "if a bug is still open, add it to
+   KNOWN_BUGS.md and reference it here" rather than duplicating).
+2. Updated `SKILL.md` rule 4 to say "copy the structure from
+   docs/project/SESSION_TEMPLATE.md exactly," replacing the inline field list that
+   used to live in the skill text — this removes a duplication the skill's own new
+   rule 18 (added last session) argues against.
+3. Added a pointer to `SESSION_TEMPLATE.md` under `00_INDEX.md`'s "Memory" section.
+4. Renumbered the two prior session headings ("Session —" → "Session 1 —" / "Session
+   2 —") so session count is identifiable going forward; did not otherwise reformat
+   their internal field order or content.
+5. Logged this session using the new template itself, as a working example of the
+   format for future sessions to pattern-match against.
+
+#### Files Modified
+- `docs/project/SESSION_TEMPLATE.md` (new)
+- `SKILL.md` (skills-plugin cache path, outside this git repo — see Session 2, Notes)
+- `docs/project/00_INDEX.md` (edited — added SESSION_TEMPLATE.md pointer)
+- `docs/project/CLAUDE_MEMORY.md` (this entry, plus renumbering Sessions 1–2 headings)
+
+#### Validation
+N/A — no `src/` code changed; only documentation/template/skill files.
+
+#### Commits
+None — not requested.
+
+#### Decisions
+Kept the template's heading level as `###` (not `##`) to nest correctly under this
+file's existing `## Session Log` section, and noted that adaptation directly in
+`SESSION_TEMPLATE.md` itself rather than silently deviating from what the user specified.
+
+#### Bugs Found
+None.
+
+#### Bugs Fixed
+None.
+
+#### Remaining Work
+None new. Existing remaining work is unchanged — see Session 1 and [ROADMAP.md](ROADMAP.md).
+
+#### Notes
+Did not retrofit Sessions 1–2's internal section order/names to match the new
+template (only their headings were renumbered) — they predate the template and
+rewriting them would be pure churn with no informational gain. All sessions from here
+forward should use the template's exact section names and order.
+
+---
+
+### Session 4 — 2026-07-07 — Reconcile founder status snapshot; resolve Console unknowns
+
+#### User Request
+The user (founder) pasted a project-status snapshot dated 2026-07-04 — branch, version,
+release stage ("Preparing Closed Testing"), current sprint ("Play Store Preparation"),
+current highest priority ("Configure Play Console + RevenueCat Dashboard"), a blocker
+list (keystore configured; Play Console app not created; RevenueCat dashboard not
+configured; Firebase release SHA not registered), last-completed/next feature, and a
+last-updated date. No explicit instruction text accompanied it.
+
+#### Work Completed
+1. Recognized this as exactly the kind of founder-reported Console/OPS state this
+   project's Firebase Rules policy and skill rule 8/9 require asking for — the founder
+   answered proactively, so treated the answers as confirmed rather than re-asking.
+2. Cross-checked every claim against the repo before accepting it (per skill rule 19,
+   repo is authoritative on anything checkable):
+   - Play Console app / RevenueCat dashboard / Firebase release SHA: not independently
+     checkable from code — accepted the founder's direct report, moved these from
+     "Unknown — Console/manual" to confirmed-open in `KNOWN_BUGS.md` B1 and
+     `RELEASE_CHECKLIST.md`.
+   - "Upload keystore configured ✅": **checked directly** (`ls android/keystore.properties`)
+     and found it does **not** exist in this checkout — only `keystore.properties.example`.
+     `vaelor-upload.jks` does exist (dated 2026-07-04, consistent with "the key was
+     generated" that day). Did not silently accept the founder's "✅" — recorded the
+     precise nuance instead: the upload key exists, but the credentials file that wires
+     it into the actual Gradle release build is absent from this checkout, so a release
+     build run here right now would silently fall back to debug signing.
+3. Added a "Status Snapshot" quick-glance table to the top of `ROADMAP.md` (mirroring
+   the founder's pasted format) so this stays a persisted, updatable artifact rather
+   than a one-off paste.
+4. Restructured `ROADMAP.md`'s "Highest-priority next task" into two explicit parallel
+   tracks: Track A (Play Console + RevenueCat + Firebase SHA — the founder's stated
+   active sprint task, needed for Closed Testing) and Track B (legal document
+   finalization — still open, gates public Production, does not block Track A and isn't
+   superseded by it). Made explicit that Track A does not replace Track B.
+5. Updated `KNOWN_BUGS.md` B1 and `RELEASE_CHECKLIST.md`'s Play Console/RevenueCat/SHA
+   checklist items from "Unknown — Console/manual" to confirmed-not-done, and added the
+   new keystore.properties discrepancy as its own checklist line.
+
+#### Files Modified
+- `docs/project/ROADMAP.md` (edited — Status Snapshot added, release-stage prose
+  updated, "Highest-priority next task" restructured into two tracks, C7 status updated)
+- `docs/project/KNOWN_BUGS.md` (edited — B1 status updated from "ask the user" to confirmed)
+- `docs/project/RELEASE_CHECKLIST.md` (edited — Stage 0 keystore item split into
+  config-wired [x] vs. credentials-file-absent [ ]; Stage 2 SHA item and Stage 3/4
+  Play Console/RevenueCat items updated to confirmed-not-done)
+- `docs/project/CLAUDE_MEMORY.md` (this entry)
+
+#### Validation
+N/A — no `src/` or Android/Gradle files changed, only documentation.
+
+#### Commits
+None — not requested.
+
+#### Decisions
+Treated the founder's direct Console report as authoritative for anything I have no
+way to verify myself (Play Console/RevenueCat dashboard state), consistent with skill
+rule 8/9 — but did **not** extend that same trust to the one claim ("keystore
+configured") that was independently checkable in the repository itself, where I found
+a more precise (and more cautious) answer. This is the intended behavior of rule 19,
+applied for the first time this project: repo beats an external status claim wherever
+they can both speak to the same fact.
+
+#### Bugs Found
+The `keystore.properties`-absent-from-checkout nuance is new information, not a new
+bug per se — it sharpens B1's existing "Firebase release SHA not registered" finding
+by adding a second, distinct release-signing gap. Recorded inline in
+`RELEASE_CHECKLIST.md` rather than as a new KNOWN_BUGS entry, since it's really a
+sub-detail of "release signing isn't fully wired for an actual upload yet," not a
+standalone defect.
+
+#### Bugs Fixed
+None.
+
+#### Remaining Work
+1. Ask the user to confirm where `keystore.properties` actually lives (a different
+   machine? never copied to this checkout? needs regenerating from the backed-up
+   password?) before assuming a release build is signable today.
+2. Track A (Play Console app creation, RevenueCat dashboard config, Firebase SHA
+   registration) is now the documented active sprint — next session working on Vaelor
+   should default to this unless told otherwise, per skill rule 15 ("when asked
+   'what's next,' answer from ROADMAP.md... before performing a new audit").
+3. Track B (legal document content) remains untouched and still fully open — see
+   Session 1's original finding, unchanged.
+
+#### Notes
+This session is a direct example of the skill's rules 16–19 (added Session 2) working
+as intended: no repository re-audit was performed (not triggered — docs weren't stale
+by any of rule 16's four conditions, this was just new information arriving), only the
+already-loaded `ROADMAP.md`/`KNOWN_BUGS.md`/`RELEASE_CHECKLIST.md` were updated, and the
+one genuine repo-vs-claim disagreement was resolved in the repo's favor and logged here
+per rule 19.
