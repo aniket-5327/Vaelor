@@ -1391,7 +1391,7 @@ export function ProgressScreen({
                         ) : (
                            <div className={`w-[12px] h-[2px] ${SURFACE.default} ${RADIUS.full}`} />
                         )}
-                        <span className="absolute top-full mt-2 text-[9px] font-sans text-zinc-500 uppercase">{day.displayDate}</span>
+                        <span className="absolute top-full mt-2 text-[9px] font-sans text-[var(--text-tertiary)] uppercase">{day.displayDate}</span>
                      </div>
                    )
                 })}
@@ -1536,7 +1536,7 @@ export function ProgressScreen({
                          </p>
                        </div>
                     ) : todayLogs.map((log) => (
-                      <div key={log.id} className={`p-3 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.default} flex items-center justify-between gap-2 hover:bg-white/[0.04] transition-colors relative overflow-hidden group`}>
+                      <div key={log.id} className={`p-3 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.default} flex items-center justify-between gap-2 hover:bg-[var(--surface-default)] transition-colors relative overflow-hidden group`}>
                         <div className="flex items-center min-w-0 flex-1">
                           <span className={`text-sm ${TEXT.primary} font-medium leading-tight break-words`}>{log.name}</span>
                         </div>
@@ -1654,7 +1654,7 @@ export function ProgressScreen({
                       <div className="flex justify-center pb-2">
                         <button 
                           onClick={() => setShowSleepList(!showSleepList)}
-                          className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.disabled} hover:text-zinc-300 transition-colors py-1 px-3 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
+                          className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.disabled} hover:text-[var(--text-secondary)] transition-colors py-1 px-3 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
                         >
                           <span>{showSleepList ? "Hide Sleep History" : "Show Sleep History"}</span>
                           <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showSleepList ? 'rotate-180' : ''}`} />
@@ -1859,7 +1859,7 @@ export function ProgressScreen({
   ]);
 
   return (
-    <div onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} text-zinc-100 no-scrollbar ${FONT.body} relative overflow-y-auto w-full ${LAYOUT.screenGutter}`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
+    <div onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative overflow-y-auto w-full ${LAYOUT.screenGutter}`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
       {dashboardBody}
 
       {/* Modal */}
@@ -2314,7 +2314,7 @@ export function ProgressScreen({
 
               <button
                 onClick={closeBarcodeScanner}
-                className={`w-full py-3 bg-zinc-900 hover:bg-zinc-800 ${TEXT.tertiary} hover:text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.hairline}`}
+                className={`w-full py-3 bg-[var(--btn-neutral-bg)] hover:bg-[var(--btn-neutral-hover)] ${TEXT.tertiary} hover:${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.hairline}`}
               >
                 Cancel
               </button>
@@ -2532,7 +2532,7 @@ export function ProgressScreen({
                         className={`px-2.5 py-2 ${RADIUS.sm} text-[11px] ${FONT.body} uppercase tracking-wide border transition-all ${
                           scannedUnit === u
                             ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
-                            : `bg-[var(--surface-default)] ${BORDER.default} ${TEXT.disabled} hover:${BORDER.strong} hover:text-zinc-300`
+                            : `bg-[var(--surface-default)] ${BORDER.default} ${TEXT.disabled} hover:${BORDER.strong} hover:text-[var(--text-secondary)]`
                         }`}
                       >
                         {u}
@@ -2583,7 +2583,7 @@ export function ProgressScreen({
                   }}
                   className={`w-full py-3.5 text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold ${
                     scannedProduct.nutritionUnavailable
-                      ? `bg-zinc-800 ${TEXT.disabled} cursor-not-allowed border ${BORDER.hairline}`
+                      ? `${COLOR.neutral.solid} ${TEXT.disabled} cursor-not-allowed border ${BORDER.hairline}`
                       : `${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white`
                   }`}
                 >

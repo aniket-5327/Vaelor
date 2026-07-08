@@ -39,8 +39,11 @@ const mdComponents: Components = {
     </div>
   ),
   thead: ({ children }) => <thead className={SURFACE.subtle}>{children}</thead>,
+  // th: label typography but primary-colored (not TYPE.label's tertiary) — inlined so the
+  // color is unambiguous rather than depending on which arbitrary text-color utility Tailwind
+  // sorts later; keeps table headers at full-emphasis primary in both themes.
   th: ({ children }) => (
-    <th className={`${TYPE.label} ${TEXT.primary} px-3 py-2 border ${BORDER.hairline}`}>{children}</th>
+    <th className={`font-sans font-medium uppercase text-[var(--text-primary)] text-xs tracking-[0.08em] leading-[1.2] px-3 py-2 border ${BORDER.hairline}`}>{children}</th>
   ),
   td: ({ children }) => (
     <td className={`${TYPE.body.secondary} px-3 py-2 border ${BORDER.hairline} align-top`}>{children}</td>

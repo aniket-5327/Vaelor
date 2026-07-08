@@ -100,7 +100,7 @@ export default function WelcomeScreen({
               {onClearError && (
                 <button 
                   onClick={onClearError}
-                  className={`text-[11px] font-sans tracking-widest ${TEXT.disabled} hover:text-zinc-200 transition-colors uppercase font-light`}
+                  className={`text-[11px] font-sans tracking-widest ${TEXT.disabled} hover:${TEXT.secondary} transition-colors uppercase font-light`}
                 >
                   dismiss
                 </button>

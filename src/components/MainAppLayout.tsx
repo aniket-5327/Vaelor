@@ -50,7 +50,7 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
             className="absolute bottom-2 left-1/2 -translate-x-1/2 z-50 pointer-events-auto"
             style={{ bottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}
           >
-            <div className={`flex items-center gap-1 px-1.5 py-1.5 ${RADIUS.full} ${BACKGROUND.raisedBlur} backdrop-blur-2xl border ${BORDER.default} shadow-[0_8px_32px_rgba(0,0,0,0.6),0_0_0_1px_rgba(255,255,255,0.02)_inset] relative group`}>
+            <div className={`flex items-center gap-1 px-1.5 py-1.5 ${RADIUS.full} ${BACKGROUND.raisedBlur} backdrop-blur-2xl border ${BORDER.default} shadow-[var(--nav-dock-shadow)] relative group`}>
               <div className={`absolute inset-0 ${RADIUS.full} border ${BORDER.hairline} pointer-events-none`} />
               <div className={`absolute inset-0 ${RADIUS.full} bg-gradient-to-b from-white/10 to-transparent opacity-0 group-hover:opacity-[0.03] transition-opacity duration-500 pointer-events-none`} />
 
@@ -62,14 +62,14 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
                     onClick={() => handleTabChange(tab.id)}
                     className={`relative w-[3.75rem] h-11 ${RADIUS.full} flex flex-col items-center justify-center gap-[3px] transition-all duration-400 ${
                       isActive
-                        ? 'text-zinc-100'
-                        : `${TEXT.disabled} hover:text-zinc-300`
+                        ? TEXT.primary
+                        : `${TEXT.disabled} hover:${TEXT.secondary}`
                     }`}
                   >
                     {isActive && (
                       <motion.div
                         layoutId="activeDockTab"
-                        className={`absolute inset-0 bg-white/[0.08] ${RADIUS.full} shadow-[0_0_15px_rgba(255,255,255,0.03)_inset]`}
+                        className={`absolute inset-0 bg-[var(--nav-active-pill)] ${RADIUS.full} shadow-[0_0_15px_rgba(255,255,255,0.03)_inset]`}
                         transition={{ type: "spring", bounce: 0, duration: 0.5 }}
                       />
                     )}

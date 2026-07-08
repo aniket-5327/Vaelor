@@ -44,27 +44,34 @@ export const FONT = {
 /**
  * Four text roles. Sizes: 44 / 24 / 20 / 16 / 14 / 12 (minimum 12px).
  * Weights: 400 / 500 / 600 / 700. Tracking: tight (Outfit), 0 (Inter), 0.08em (labels).
+ *
+ * Color is theme-aware: every role emits a CSS-variable-backed class (resolved in
+ * src/index.css — `:root` = dark, `:root[data-theme="light"]` = light) instead of a
+ * literal Tailwind color. Dark-mode values are byte-identical to the prior literals
+ * (--text-primary #FFFFFF ← text-white, --text-tertiary #A1A1AA ← text-zinc-400,
+ * --text-body #E4E4E7 ← text-zinc-200); light-mode values flip to dark ink so headings,
+ * card titles, hero metrics, and body copy stay legible on the light canvas.
  */
 export const TYPE = {
   heading: {
     // Hero metrics — recovery score, calorie totals (big numbers only).
-    display: "font-heading font-bold text-white tracking-tight text-[44px] leading-none",
+    display: "font-heading font-bold text-[var(--text-primary)] tracking-tight text-[44px] leading-none",
     // Screen titles + major section titles.
-    title:   "font-heading font-semibold text-white tracking-tight text-2xl leading-[1.1]",
+    title:   "font-heading font-semibold text-[var(--text-primary)] tracking-tight text-2xl leading-[1.1]",
     // Minor section headers.
-    section: "font-heading font-semibold text-white tracking-tight text-xl leading-[1.15]",
+    section: "font-heading font-semibold text-[var(--text-primary)] tracking-tight text-xl leading-[1.15]",
   },
   // Card titles, insight titles, recovery-section titles.
-  subheading: "font-sans font-semibold text-white text-base leading-[1.3]",
+  subheading: "font-sans font-semibold text-[var(--text-primary)] text-base leading-[1.3]",
   body: {
     // Explanations, narratives, reports — anything >10 words.
-    base:      "font-sans font-normal text-zinc-200 text-sm leading-[1.55]",
-    emphasis:  "font-sans font-medium text-white text-sm leading-[1.55]",
+    base:      "font-sans font-normal text-[var(--text-body)] text-sm leading-[1.55]",
+    emphasis:  "font-sans font-medium text-[var(--text-primary)] text-sm leading-[1.55]",
     // Captions, meta, supporting text.
-    secondary: "font-sans font-normal text-zinc-400 text-xs leading-[1.5]",
+    secondary: "font-sans font-normal text-[var(--text-tertiary)] text-xs leading-[1.5]",
   },
   // Eyebrows, category markers, status labels, form labels.
-  label: "font-sans font-medium uppercase text-zinc-400 text-xs tracking-[0.08em] leading-[1.2]",
+  label: "font-sans font-medium uppercase text-[var(--text-tertiary)] text-xs tracking-[0.08em] leading-[1.2]",
 } as const;
 
 export type HeadingToken = keyof typeof TYPE.heading;

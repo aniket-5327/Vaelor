@@ -252,20 +252,20 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
   // Classify body fat based on gender (standard clinical brackets)
   const getBodyFatStatus = (bf: number, gen: string) => {
     if (gen === "male") {
-      if (bf < 6) return { label: "Extremely Low", color: "text-zinc-500", desc: "Potentially unhealthy" };
-      if (bf <= 12) return { label: "Shredded (Elite)", color: "text-zinc-200", desc: "Highly defined, visible abs" };
-      if (bf <= 16) return { label: "Lean (Athletic)", color: "text-zinc-300", desc: "Athletic with clean lines" };
-      if (bf <= 21) return { label: "Average (Healthy)", color: "text-zinc-400", desc: "Smooth definition, healthy" };
-      if (bf <= 28) return { label: "Above Average", color: "text-zinc-500", desc: "Soft structure" };
-      return { label: "High", color: "text-zinc-600", desc: "Focus on fat reduction" };
+      if (bf < 6) return { label: "Extremely Low", color: "text-[var(--text-tertiary)]", desc: "Potentially unhealthy" };
+      if (bf <= 12) return { label: "Shredded (Elite)", color: "text-[var(--text-primary)]", desc: "Highly defined, visible abs" };
+      if (bf <= 16) return { label: "Lean (Athletic)", color: "text-[var(--text-secondary)]", desc: "Athletic with clean lines" };
+      if (bf <= 21) return { label: "Average (Healthy)", color: "text-[var(--text-tertiary)]", desc: "Smooth definition, healthy" };
+      if (bf <= 28) return { label: "Above Average", color: "text-[var(--text-tertiary)]", desc: "Soft structure" };
+      return { label: "High", color: "text-[var(--text-disabled)]", desc: "Focus on fat reduction" };
     } else {
       // female / other
-      if (bf < 14) return { label: "Extremely Low", color: "text-zinc-500", desc: "Potentially unhealthy" };
-      if (bf <= 20) return { label: "Shredded (Elite)", color: "text-zinc-200", desc: "Highly defined, athletic" };
-      if (bf <= 24) return { label: "Lean (Athletic)", color: "text-zinc-300", desc: "Toned with visible definition" };
-      if (bf <= 30) return { label: "Average (Healthy)", color: "text-zinc-400", desc: "Healthy and fit appearance" };
-      if (bf <= 35) return { label: "Above Average", color: "text-zinc-500", desc: "Softer appearance" };
-      return { label: "High", color: "text-zinc-600", desc: "Focus on fat reduction" };
+      if (bf < 14) return { label: "Extremely Low", color: "text-[var(--text-tertiary)]", desc: "Potentially unhealthy" };
+      if (bf <= 20) return { label: "Shredded (Elite)", color: "text-[var(--text-primary)]", desc: "Highly defined, athletic" };
+      if (bf <= 24) return { label: "Lean (Athletic)", color: "text-[var(--text-secondary)]", desc: "Toned with visible definition" };
+      if (bf <= 30) return { label: "Average (Healthy)", color: "text-[var(--text-tertiary)]", desc: "Healthy and fit appearance" };
+      if (bf <= 35) return { label: "Above Average", color: "text-[var(--text-tertiary)]", desc: "Softer appearance" };
+      return { label: "High", color: "text-[var(--text-disabled)]", desc: "Focus on fat reduction" };
     }
   };
 
@@ -386,7 +386,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">
                     {firstName.trim() ? `What's your primary goal, ${firstName.trim()}?` : 'What is your primary physique goal?'}
                   </h2>
-                  <p className="text-xs text-zinc-500 leading-relaxed">Helps us define the core focus of your nutrition and training strategy.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Helps us define the core focus of your nutrition and training strategy.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-3">
                   {([
@@ -407,7 +407,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     >
                       <div className="space-y-0.5">
                         <span className="text-xs font-semibold tracking-wider">{g.name}</span>
-                        <p className={`text-[11px] ${goal === g.name ? "text-zinc-600" : "text-zinc-500"}`}>{g.sub}</p>
+                        <p className={`text-[11px] ${goal === g.name ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>{g.sub}</p>
                       </div>
                       <span className={`text-[11px] font-sans tracking-widest uppercase px-2 py-0.5 rounded-full ${
                         goal === g.name ? "bg-[var(--sandbox-ink-tint)] text-[var(--sandbox-header-ink)]" : "bg-[var(--surface-hover)] text-[var(--text-tertiary)]"
@@ -426,7 +426,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <div className="space-y-2 mb-6">
                   <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">03</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">What is your biological gender?</h2>
-                  <p className="text-xs text-zinc-500 leading-relaxed">Required to solve BMR variations and hormonal starting models.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Required to solve BMR variations and hormonal starting models.</p>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                   {([
@@ -448,7 +448,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   ))}
                 </div>
                 <div className="p-4 rounded-xl bg-[var(--surface-default)] border border-[var(--border-hairline)] flex gap-3 text-[11px] text-[var(--text-tertiary)] leading-relaxed">
-                  <HelpCircle className="w-4 h-4 text-zinc-500 shrink-0 mt-0.5" />
+                  <HelpCircle className="w-4 h-4 text-[var(--text-tertiary)] shrink-0 mt-0.5" />
                   <span>Vaelor respects identity. Biological gender is used purely to compute standard clinical metabolic rate constants (Mifflin-St Jeor).</span>
                 </div>
               </div>
@@ -460,12 +460,12 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <div className="space-y-2 mb-6">
                   <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">04</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">What is your current age?</h2>
-                  <p className="text-xs text-zinc-500 leading-relaxed">Adjusts cellular energy kinetics and potential natural recovery ceilings.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Adjusts cellular energy kinetics and potential natural recovery ceilings.</p>
                 </div>
                 
                 <div className="flex flex-col items-center justify-center py-10">
                   <div className="text-5xl font-heading font-extrabold tracking-tight text-[var(--text-primary)] mb-6">
-                    {age} <span className="text-sm font-light text-zinc-500 uppercase tracking-widest">years</span>
+                    {age} <span className="text-sm font-light text-[var(--text-tertiary)] uppercase tracking-widest">years</span>
                   </div>
                   <div className="w-full px-4">
                     <input
@@ -494,7 +494,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <div className="space-y-2 mb-6">
                   <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">05</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">What is your current height?</h2>
-                  <p className="text-xs text-zinc-500 leading-relaxed">Vital metric to calculate skeletal leverage scaling and FFMI potential.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Vital metric to calculate skeletal leverage scaling and FFMI potential.</p>
                 </div>
 
                 <div className="flex items-center justify-between bg-[var(--sandbox-chip-bg)] p-1.5 rounded-xl w-fit mx-auto border border-[var(--border-default)]">
@@ -525,11 +525,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   <div className="text-5xl font-heading font-extrabold tracking-tight text-[var(--text-primary)] mb-6 flex items-baseline gap-1">
                     {heightUnit === "cm" ? (
                       <>
-                        {height} <span className="text-xs uppercase tracking-widest font-sans text-zinc-500">cm</span>
+                        {height} <span className="text-xs uppercase tracking-widest font-sans text-[var(--text-tertiary)]">cm</span>
                       </>
                     ) : (
                       <>
-                        {cmToFtIn(height)} <span className="text-xs uppercase tracking-widest font-sans text-zinc-500">ft</span>
+                        {cmToFtIn(height)} <span className="text-xs uppercase tracking-widest font-sans text-[var(--text-tertiary)]">ft</span>
                       </>
                     )}
                   </div>
@@ -560,7 +560,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <div className="space-y-2 mb-6">
                   <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">06</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">What is your current body weight?</h2>
-                  <p className="text-xs text-zinc-500 leading-relaxed">Core variable adjusting daily cell energy load requirements.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Core variable adjusting daily cell energy load requirements.</p>
                 </div>
 
                 <div className="flex items-center justify-between bg-[var(--sandbox-chip-bg)] p-1.5 rounded-xl w-fit mx-auto border border-[var(--border-default)]">
@@ -594,7 +594,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
 
                 <div className="flex flex-col items-center justify-center py-6">
                   <div className="text-5xl font-heading font-extrabold tracking-tight text-[var(--text-primary)] mb-6 flex items-baseline gap-1">
-                    {weight} <span className="text-xs uppercase tracking-widest font-sans text-zinc-500">{weightUnit}</span>
+                    {weight} <span className="text-xs uppercase tracking-widest font-sans text-[var(--text-tertiary)]">{weightUnit}</span>
                   </div>
                   
                   <div className="w-full px-4">
@@ -623,7 +623,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <div className="space-y-2 mb-6">
                   <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">07</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">What is your estimated body fat percentage?</h2>
-                  <p className="text-xs text-zinc-500 leading-relaxed">This helps us accurately calculate your lean muscle mass and calorie targets.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">This helps us accurately calculate your lean muscle mass and calorie targets.</p>
                 </div>
 
                 <div className="flex flex-col items-center justify-center py-4">
@@ -655,7 +655,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   </div>
 
                   <div className="mt-6 flex flex-col items-center space-y-1.5 text-center">
-                    <span className="text-[11px] text-zinc-400 font-sans">Not sure about your body fat percentage?</span>
+                    <span className="text-[11px] text-[var(--text-tertiary)] font-sans">Not sure about your body fat percentage?</span>
                     <button
                       type="button"
                       onClick={openEstimator}
@@ -691,7 +691,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <div className="space-y-2 mb-6">
                   <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">08</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">How active is your current lifestyle?</h2>
-                  <p className="text-xs text-zinc-500 leading-relaxed">Helps us calculate your daily energy expenditure.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Helps us calculate your daily energy expenditure.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5">
                   {([
@@ -712,11 +712,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     >
                       <div className="flex justify-between items-center w-full">
                         <span className="text-xs font-semibold tracking-wider">{act.name}</span>
-                        <span className={`text-[11px] font-sans uppercase ${activityLevel === act.name ? "text-zinc-600" : "text-zinc-500"}`}>
+                        <span className={`text-[11px] font-sans uppercase ${activityLevel === act.name ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
                           {act.label}
                         </span>
                       </div>
-                      <p className={`text-[11px] leading-snug mt-1 ${activityLevel === act.name ? "text-zinc-700" : "text-zinc-500"}`}>
+                      <p className={`text-[11px] leading-snug mt-1 ${activityLevel === act.name ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
                         {act.sub}
                       </p>
                     </button>
@@ -731,7 +731,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <div className="space-y-2 mb-6">
                   <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">09</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">How would you describe your current training experience?</h2>
-                  <p className="text-xs text-zinc-500 leading-relaxed">Helps us scale your program perfectly to your current experience level.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Helps us scale your program perfectly to your current experience level.</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   {([
@@ -751,11 +751,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     >
                       <div className="flex flex-col items-center w-full">
                         <span className="text-xs font-semibold tracking-wider uppercase">{exp.label}</span>
-                        <span className={`text-[11px] font-sans block mt-1 ${trainingExperience === exp.id ? "text-zinc-600" : "text-zinc-500"}`}>
+                        <span className={`text-[11px] font-sans block mt-1 ${trainingExperience === exp.id ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
                           {exp.sub}
                         </span>
                       </div>
-                      <p className={`text-[11px] leading-relaxed block ${trainingExperience === exp.id ? "text-zinc-700" : "text-zinc-500"}`}>
+                      <p className={`text-[11px] leading-relaxed block ${trainingExperience === exp.id ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
                         {exp.cap}
                       </p>
                     </button>
@@ -770,7 +770,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <div className="space-y-2 mb-6">
                   <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">10</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">Which challenge slows your progress the most?</h2>
-                  <p className="text-xs text-zinc-500 leading-relaxed">Select all that apply to help us precisely calibrate your plan.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Select all that apply to help us precisely calibrate your plan.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-2">
                   {[
@@ -815,7 +815,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <div className="space-y-2 mb-6">
                   <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">11</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">Which physique style best matches your ideal body?</h2>
-                  <p className="text-xs text-zinc-500 leading-relaxed">Helps us understand your specific aesthetic preferences and target proportions.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Helps us understand your specific aesthetic preferences and target proportions.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5">
                   {[
@@ -835,7 +835,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       }`}
                     >
                       <span className="text-xs tracking-wide">{item.style}</span>
-                      <span className={`text-[11px] mt-0.5 ${desiredPhysiqueStyle === item.style ? "text-zinc-600" : "text-zinc-500"}`}>
+                      <span className={`text-[11px] mt-0.5 ${desiredPhysiqueStyle === item.style ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
                         {item.desc}
                       </span>
                     </button>
@@ -850,7 +850,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <div className="space-y-2 mb-6">
                   <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">01</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">What should we call you?</h2>
-                  <p className="text-xs text-zinc-500 leading-relaxed">We'll build your intelligence profile around you from the start.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">We'll build your intelligence profile around you from the start.</p>
                 </div>
                 <div className="flex flex-col mb-4">
                   <input

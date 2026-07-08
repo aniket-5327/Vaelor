@@ -28,6 +28,16 @@
   --text-secondary: #D4D4D8;
   --text-tertiary: #A1A1AA;
   --text-disabled: #71717A;
+  /* Long-form body copy (TYPE.body.base) — kept as zinc-200 in dark for pixel parity */
+  --text-body: #E4E4E7;
+
+  /* Neutral secondary button (Progress cancel/secondary actions) */
+  --btn-neutral-bg: #18181B;
+  --btn-neutral-hover: #27272A;
+
+  /* Bottom navigation dock */
+  --nav-active-pill: rgba(255, 255, 255, 0.08);
+  --nav-dock-shadow: 0 8px 32px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.02) inset;
 
   /* Translucent surfaces (cards layered over canvas) */
   --surface-subtle: rgba(255, 255, 255, 0.02);
@@ -191,6 +201,16 @@
   --text-secondary: #46464F;
   --text-tertiary: #74747F;
   --text-disabled: #A4A4AE;
+  /* Long-form body copy — strong contrast on the light canvas (~10:1) */
+  --text-body: #3F3F46;
+
+  /* Neutral secondary button — light-gray fill, distinct from white cards */
+  --btn-neutral-bg: #E8E8EC;
+  --btn-neutral-hover: #DCDCE1;
+
+  /* Bottom navigation dock — subtle dark wash + soft shadow on light */
+  --nav-active-pill: rgba(14, 14, 18, 0.08);
+  --nav-dock-shadow: 0 8px 32px rgba(15, 15, 20, 0.12), 0 0 0 1px rgba(14, 14, 18, 0.04) inset;
 
   /* These read as imperceptible at dark mode's opacity on a white ground —
      calibrated separately per the audit rather than reused verbatim. */

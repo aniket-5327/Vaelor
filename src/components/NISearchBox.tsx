@@ -425,7 +425,7 @@ export const NISearchBox = React.memo(({
               onSelect(null);
               setDropdownOpen(false);
             }}
-            className={`absolute right-3 ${TEXT.disabled} hover:text-white transition-colors`}
+            className={`absolute right-3 ${TEXT.disabled} hover:${TEXT.primary} transition-colors`}
           >
             <X className="w-3.5 h-3.5" />
           </button>
