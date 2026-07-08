@@ -14,8 +14,18 @@
  * see the light-mode design audit). `[data-theme]` is always explicitly set
  * (by the inline script in index.html, before first paint, and kept in sync by
  * ThemeContext), so no `prefers-color-scheme` CSS fallback is needed here —
- * that resolution already happens once, in JS, before any of this is read. */
-:root {
+ * that resolution already happens once, in JS, before any of this is read.
+ *
+ * Theme scoping: `:root, [data-theme="dark"]` carries the dark tokens so a nested
+ * container marked `data-theme="dark"` re-establishes dark inside an ancestor that
+ * is `data-theme="light"`. This lets the pre-auth funnel (welcome / intro slides /
+ * onboarding / analysis / trial screens) stay dark-only while the global preference
+ * is light — light applies only to the main app (dashboard / nutrition / progress /
+ * recovery and their sub-pages). `[data-theme="light"]` is a plain attribute
+ * selector (declared after this block) so it wins on the html element by source
+ * order, and never matches a nested `data-theme="dark"` container. */
+:root,
+[data-theme="dark"] {
   /* Backgrounds */
   --bg-canvas: #050505;
   --bg-surface: #0A0A0B;
@@ -190,7 +200,7 @@
   --recessed-chip: rgba(0, 0, 0, 0.3);
 }
 
-:root[data-theme="light"] {
+[data-theme="light"] {
   --bg-canvas: #F7F7F9;
   --bg-surface: #FFFFFF;
   --bg-raised: #FFFFFF;

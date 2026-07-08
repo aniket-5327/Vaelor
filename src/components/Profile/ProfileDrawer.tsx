@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { User, Edit3, Settings, Shield, LogOut, ArrowLeft, FileText, Mail, Trash2, Sun, Moon, Monitor } from "lucide-react";
+import { User, Edit3, Settings, Shield, LogOut, ArrowLeft, FileText, Mail, Trash2, Sun, Moon } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, SubscriptionState } from "../../types";
 import type { CustomerInfo } from "@revenuecat/purchases-capacitor";
@@ -10,7 +10,7 @@ import { User as FirebaseUser } from "firebase/auth";
 import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED } from "../../utils/firebase";
 import { resolveEffectiveTier, trialDaysRemaining } from "../../utils/subscription";
 import { mockAnswers, mockAiAnalysis } from "../../utils/mockData";
-import { useTheme, type ThemePreference } from "../../context/ThemeContext";
+import { useTheme } from "../../context/ThemeContext";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../../styles/colors";
 import { BACKDROP } from "../../styles/elevation";
 import { RADIUS, CARD_RADIUS } from "../../styles/radii";
@@ -60,7 +60,8 @@ export function ProfileDrawer({
 }: ProfileDrawerProps) {
 
   const navigate = useNavigate();
-  const { preference: themePreference, setPreference: setThemePreference } = useTheme();
+  const { resolvedTheme, setPreference: setThemePreference } = useTheme();
+  const isLight = resolvedTheme === "light";
 
   // Local state for erase confirmation modal
   const [showEraseConfirm, setShowEraseConfirm] = useState(false);
@@ -204,6 +205,26 @@ export function ProfileDrawer({
                     <FileText className="w-5 h-5 text-[var(--text-primary)] drop-shadow-[0_0_6px_var(--text-glow-white)] transition-colors" />
                     <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Legal & Support</span>
                   </button>
+
+                  {/* Appearance — binary dark/light toggle. Label states the action;
+                      only the main app (dashboard/nutrition/progress/recovery + sub-pages)
+                      responds — the onboarding funnel is dark-only. */}
+                  <button
+                    onClick={() => setThemePreference(isLight ? "dark" : "light")}
+                    role="switch"
+                    aria-checked={isLight}
+                    className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-[var(--surface-default)] transition-colors group`}
+                  >
+                    {isLight
+                      ? <Moon className="w-5 h-5 text-[var(--text-primary)] drop-shadow-[0_0_6px_var(--text-glow-white)] transition-colors" />
+                      : <Sun className="w-5 h-5 text-[var(--text-primary)] drop-shadow-[0_0_6px_var(--text-glow-white)] transition-colors" />}
+                    <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>
+                      {isLight ? "Switch to dark mode" : "Switch to white mode"}
+                    </span>
+                    <span className={`relative w-11 h-6 ${RADIUS.full} shrink-0 transition-colors ${isLight ? COLOR.intelligence.solid : "bg-[var(--surface-hover)]"}`}>
+                      <span className={`absolute top-0.5 left-0.5 w-5 h-5 ${RADIUS.full} bg-white shadow-sm transition-transform duration-200 ${isLight ? "translate-x-5" : "translate-x-0"}`} />
+                    </span>
+                  </button>
                 </div>
                 
                 <div className="mt-auto pt-8">
@@ -322,34 +343,6 @@ export function ProfileDrawer({
                         )}
                       </div>
                     )}
-
-                    {/* Appearance — theme preference */}
-                    <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} space-y-3`}>
-                      <span className={TYPE.label}>Appearance</span>
-                      <div className={`grid grid-cols-3 gap-2`}>
-                        {([
-                          { value: "dark", label: "Dark", Icon: Moon },
-                          { value: "light", label: "Light", Icon: Sun },
-                          { value: "system", label: "System", Icon: Monitor },
-                        ] as { value: ThemePreference; label: string; Icon: typeof Moon }[]).map(({ value, label, Icon }) => (
-                          <button
-                            key={value}
-                            onClick={() => setThemePreference(value)}
-                            className={`flex flex-col items-center gap-1.5 py-3 ${RADIUS.md} border transition-all ${
-                              themePreference === value
-                                ? `${COLOR.intelligence.tint} ${COLOR.intelligence.border} ${COLOR.intelligence.text}`
-                                : `bg-transparent ${BORDER.hairline} ${TEXT.tertiary} hover:${BORDER.default} hover:${TEXT.secondary}`
-                            }`}
-                          >
-                            <Icon className="w-4 h-4" />
-                            <span className="text-[11px] font-medium uppercase tracking-[0.06em]">{label}</span>
-                          </button>
-                        ))}
-                      </div>
-                      <p className={`text-xs ${TEXT.tertiary} leading-relaxed`}>
-                        System follows your device's light/dark setting automatically.
-                      </p>
-                    </div>
 
                     {/* Critical Action: Erase All Data */}
                     <div className={`pt-4 border-t ${BORDER.hairline}`}>

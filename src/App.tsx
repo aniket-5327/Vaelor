@@ -2050,7 +2050,7 @@ function AppInner() {
           <Routes location={location}>
             {/* Core Onboarding Sequence Routes */}
             <Route path="/" element={
-              <motion.div key="welcome" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
+              <motion.div key="welcome" data-theme="dark" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full bg-[var(--bg-canvas)]">
                <ScreenErrorBoundary screenName="welcome">
                 <WelcomeScreen
                   onStart={() => {
@@ -2082,7 +2082,7 @@ function AppInner() {
               </motion.div>
             } />
             <Route path="/intro" element={
-              <motion.div key="intro" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
+              <motion.div key="intro" data-theme="dark" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full bg-[var(--bg-canvas)]">
                <ScreenErrorBoundary screenName="intro">
                 <Suspense fallback={<ScreenFallback />}>
                 <IntroSequenceScreen
@@ -2100,7 +2100,7 @@ function AppInner() {
               </motion.div>
             } />
             <Route path="/onboarding" element={
-              <motion.div key="onboarding" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
+              <motion.div key="onboarding" data-theme="dark" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full bg-[var(--bg-canvas)]">
                <ScreenErrorBoundary screenName="onboarding">
                 <Suspense fallback={<ScreenFallback />}>
                 <OnboardingFlow onComplete={handleOnboardingComplete} onBackToWelcome={() => navigate('/')} />
@@ -2110,7 +2110,7 @@ function AppInner() {
             } />
 
             <Route path="/analyzing" element={
-              <motion.div key="analyzing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
+              <motion.div key="analyzing" data-theme="dark" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full bg-[var(--bg-canvas)]">
                <ScreenErrorBoundary screenName="analyzing">
                 <Suspense fallback={<ScreenFallback />}>
                 <AnalysisScreen
@@ -2128,7 +2128,7 @@ function AppInner() {
             } />
 
             <Route path="/trial-activation" element={
-              <motion.div key="trial-activation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
+              <motion.div key="trial-activation" data-theme="dark" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full bg-[var(--bg-canvas)]">
                <ScreenErrorBoundary screenName="trial-activation">
                 <TrialActivationRoute
                   onStartTrial={handleStartVaelorPlusTrial}
@@ -2139,7 +2139,7 @@ function AppInner() {
             } />
 
             <Route path="/trial-expired" element={
-              <motion.div key="trial-expired" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
+              <motion.div key="trial-expired" data-theme="dark" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full bg-[var(--bg-canvas)]">
                <ScreenErrorBoundary screenName="trial-expired">
                 <TrialExpiryRoute
                   subscriptionState={subscriptionState}
@@ -2152,7 +2152,7 @@ function AppInner() {
             } />
 
             <Route path="/profile-setup" element={
-              <motion.div key="profile-setup" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full">
+              <motion.div key="profile-setup" data-theme="dark" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full bg-[var(--bg-canvas)]">
                <ScreenErrorBoundary screenName="profile-setup">
                 <Suspense fallback={<ScreenFallback />}>
                 <AnalysisScreen
