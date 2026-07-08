@@ -3,7 +3,8 @@ import { motion, AnimatePresence } from "motion/react";
 import { ChevronRight, ChevronLeft, Sparkles, Check, HelpCircle, X } from "lucide-react";
 import { OnboardingAnswers, PhysiqueGoal, ActivityLevel, TrainingExperience } from "../types";
 import { TYPE } from "../styles/typography";
-import { TEXT } from "../styles/colors";
+import { TEXT, BORDER, BACKGROUND } from "../styles/colors";
+import { ELEVATION, BACKDROP } from "../styles/elevation";
 
 interface OnboardingFlowProps {
   onComplete: (answers: OnboardingAnswers) => void;
@@ -348,16 +349,16 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
       <div className="flex items-center justify-between mb-8 z-10">
         <button
           onClick={prevStep}
-          className="p-2 rounded-xl bg-zinc-900/30 border border-white/10 text-zinc-400 active:scale-95 transition-transform hover:border-white/25"
+          className="p-2 rounded-xl bg-[var(--sandbox-chip-bg)] border border-[var(--border-default)] text-[var(--text-tertiary)] active:scale-95 transition-transform hover:border-[var(--border-strong)]"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
         <span className={`text-[11px] font-sans tracking-[0.2em] ${TEXT.disabled}`}>
           STEP {step} OF 11
         </span>
-        <div className="w-16 h-[2px] bg-white/5 rounded-full relative overflow-hidden">
-          <div 
-            className="h-full bg-white transition-all duration-300 ease-out" 
+        <div className="w-16 h-[2px] bg-[var(--surface-default)] rounded-full relative overflow-hidden">
+          <div
+            className="h-full bg-[var(--text-primary)] transition-all duration-300 ease-out"
             style={{ width: `${(step / 11) * 100}%` }}
           />
         </div>
@@ -381,8 +382,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             {step === 2 && (
               <div id="step-goal" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">02</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">02</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">
                     {firstName.trim() ? `What's your primary goal, ${firstName.trim()}?` : 'What is your primary physique goal?'}
                   </h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Helps us define the core focus of your nutrition and training strategy.</p>
@@ -400,8 +401,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       onClick={() => setGoal(g.name)}
                       className={`flex justify-between items-center p-4 rounded-xl border text-left transition-all duration-200 active:scale-[0.99] ${
                         goal === g.name
-                          ? "bg-zinc-100 border-white text-black"
-                          : "bg-zinc-900/30 border-white/10 text-zinc-300 hover:border-white/20"
+                          ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)]"
+                          : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] text-[var(--sandbox-chip-text)] hover:border-[var(--border-strong)]"
                       }`}
                     >
                       <div className="space-y-0.5">
@@ -409,7 +410,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                         <p className={`text-[11px] ${goal === g.name ? "text-zinc-600" : "text-zinc-500"}`}>{g.sub}</p>
                       </div>
                       <span className={`text-[11px] font-sans tracking-widest uppercase px-2 py-0.5 rounded-full ${
-                        goal === g.name ? "bg-black/10 text-black" : "bg-white/10 text-zinc-400"
+                        goal === g.name ? "bg-[var(--sandbox-ink-tint)] text-[var(--sandbox-header-ink)]" : "bg-[var(--surface-hover)] text-[var(--text-tertiary)]"
                       }`}>
                         {g.context}
                       </span>
@@ -423,8 +424,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             {step === 3 && (
               <div id="step-gender" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">03</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your biological gender?</h2>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">03</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">What is your biological gender?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Required to solve BMR variations and hormonal starting models.</p>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
@@ -438,15 +439,15 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       onClick={() => setGender(g.id)}
                       className={`flex flex-col items-center justify-center py-6 rounded-xl border transition-all duration-200 active:scale-[0.98] ${
                         gender === g.id
-                          ? "bg-zinc-100 border-white text-black"
-                          : "bg-zinc-900/30 border-white/10 text-zinc-400 hover:border-white/20"
+                          ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)]"
+                          : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] text-[var(--text-tertiary)] hover:border-[var(--border-strong)]"
                       }`}
                     >
                       <span className="text-xs font-semibold uppercase tracking-widest">{g.label}</span>
                     </button>
                   ))}
                 </div>
-                <div className="p-4 rounded-xl bg-zinc-900/20 border border-white/5 flex gap-3 text-[11px] text-zinc-400 leading-relaxed">
+                <div className="p-4 rounded-xl bg-[var(--surface-default)] border border-[var(--border-hairline)] flex gap-3 text-[11px] text-[var(--text-tertiary)] leading-relaxed">
                   <HelpCircle className="w-4 h-4 text-zinc-500 shrink-0 mt-0.5" />
                   <span>Vaelor respects identity. Biological gender is used purely to compute standard clinical metabolic rate constants (Mifflin-St Jeor).</span>
                 </div>
@@ -457,13 +458,13 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             {step === 4 && (
               <div id="step-age" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">04</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your current age?</h2>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">04</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">What is your current age?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Adjusts cellular energy kinetics and potential natural recovery ceilings.</p>
                 </div>
                 
                 <div className="flex flex-col items-center justify-center py-10">
-                  <div className="text-5xl font-heading font-extrabold tracking-tight text-white mb-6">
+                  <div className="text-5xl font-heading font-extrabold tracking-tight text-[var(--text-primary)] mb-6">
                     {age} <span className="text-sm font-light text-zinc-500 uppercase tracking-widest">years</span>
                   </div>
                   <div className="w-full px-4">
@@ -473,7 +474,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       max="85"
                       value={age}
                       onChange={(e) => setAge(parseInt(e.target.value))}
-                      className="w-full accent-white bg-zinc-900 rounded-lg appearance-none h-1.5 focus:outline-none"
+                      className="w-full bg-[var(--surface-default)] rounded-lg appearance-none h-1.5 focus:outline-none"
+                      style={{ accentColor: "var(--slider-accent)" }}
                     />
                     <div className="flex justify-between text-[11px] font-sans text-zinc-600 mt-2">
                       <span>16</span>
@@ -490,19 +492,19 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             {step === 5 && (
               <div id="step-height" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">05</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your current height?</h2>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">05</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">What is your current height?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Vital metric to calculate skeletal leverage scaling and FFMI potential.</p>
                 </div>
 
-                <div className="flex items-center justify-between bg-zinc-900/30 p-1.5 rounded-xl w-fit mx-auto border border-white/10">
+                <div className="flex items-center justify-between bg-[var(--sandbox-chip-bg)] p-1.5 rounded-xl w-fit mx-auto border border-[var(--border-default)]">
                   <button 
                     onClick={() => {
                       setHeightUnit("cm");
                       // Standard equivalent if was ft
                     }}
                     className={`text-[11px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
-                      heightUnit === "cm" ? "bg-zinc-900 border border-white/5 text-white" : "text-zinc-500 hover:text-zinc-300"
+                      heightUnit === "cm" ? "bg-[var(--sandbox-header-bg)] border border-[var(--border-hairline)] text-[var(--sandbox-header-ink)]" : "text-[var(--text-disabled)] hover:text-[var(--text-secondary)]"
                     }`}
                   >
                     Metric (cm)
@@ -512,7 +514,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       setHeightUnit("ft");
                     }}
                     className={`text-[11px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
-                      heightUnit === "ft" ? "bg-zinc-900 border border-white/5 text-white" : "text-zinc-500 hover:text-zinc-300"
+                      heightUnit === "ft" ? "bg-[var(--sandbox-header-bg)] border border-[var(--border-hairline)] text-[var(--sandbox-header-ink)]" : "text-[var(--text-disabled)] hover:text-[var(--text-secondary)]"
                     }`}
                   >
                     Imperial (ft/in)
@@ -520,7 +522,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 </div>
 
                 <div className="flex flex-col items-center justify-center py-6">
-                  <div className="text-5xl font-heading font-extrabold tracking-tight text-white mb-6 flex items-baseline gap-1">
+                  <div className="text-5xl font-heading font-extrabold tracking-tight text-[var(--text-primary)] mb-6 flex items-baseline gap-1">
                     {heightUnit === "cm" ? (
                       <>
                         {height} <span className="text-xs uppercase tracking-widest font-sans text-zinc-500">cm</span>
@@ -539,7 +541,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       max="215"
                       value={height}
                       onChange={(e) => setHeight(parseInt(e.target.value))}
-                      className="w-full accent-white bg-zinc-900 rounded-lg appearance-none h-1.5 focus:outline-none"
+                      className="w-full bg-[var(--surface-default)] rounded-lg appearance-none h-1.5 focus:outline-none"
+                      style={{ accentColor: "var(--slider-accent)" }}
                     />
                     <div className="flex justify-between text-[11px] font-sans text-zinc-600 mt-2">
                       <span>{heightUnit === "ft" ? cmToFtIn(135) : "135 cm"}</span>
@@ -555,12 +558,12 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             {step === 6 && (
               <div id="step-weight" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">06</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your current body weight?</h2>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">06</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">What is your current body weight?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Core variable adjusting daily cell energy load requirements.</p>
                 </div>
 
-                <div className="flex items-center justify-between bg-zinc-900/30 p-1.5 rounded-xl w-fit mx-auto border border-white/10">
+                <div className="flex items-center justify-between bg-[var(--sandbox-chip-bg)] p-1.5 rounded-xl w-fit mx-auto border border-[var(--border-default)]">
                   <button 
                     onClick={() => {
                       if (weightUnit === "lbs") {
@@ -569,7 +572,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       }
                     }}
                     className={`text-[11px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
-                      weightUnit === "kg" ? "bg-zinc-900 border border-white/5 text-white" : "text-zinc-500 hover:text-zinc-300"
+                      weightUnit === "kg" ? "bg-[var(--sandbox-header-bg)] border border-[var(--border-hairline)] text-[var(--sandbox-header-ink)]" : "text-[var(--text-disabled)] hover:text-[var(--text-secondary)]"
                     }`}
                   >
                     Kg
@@ -582,7 +585,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       }
                     }}
                     className={`text-[11px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
-                      weightUnit === "lbs" ? "bg-zinc-900 border border-white/5 text-white" : "text-zinc-500 hover:text-zinc-300"
+                      weightUnit === "lbs" ? "bg-[var(--sandbox-header-bg)] border border-[var(--border-hairline)] text-[var(--sandbox-header-ink)]" : "text-[var(--text-disabled)] hover:text-[var(--text-secondary)]"
                     }`}
                   >
                     Lbs
@@ -590,7 +593,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 </div>
 
                 <div className="flex flex-col items-center justify-center py-6">
-                  <div className="text-5xl font-heading font-extrabold tracking-tight text-white mb-6 flex items-baseline gap-1">
+                  <div className="text-5xl font-heading font-extrabold tracking-tight text-[var(--text-primary)] mb-6 flex items-baseline gap-1">
                     {weight} <span className="text-xs uppercase tracking-widest font-sans text-zinc-500">{weightUnit}</span>
                   </div>
                   
@@ -601,7 +604,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       max={weightUnit === "kg" ? "150" : "330"}
                       value={weight}
                       onChange={(e) => setWeight(parseInt(e.target.value))}
-                      className="w-full accent-white bg-zinc-900 rounded-lg appearance-none h-1.5 focus:outline-none"
+                      className="w-full bg-[var(--surface-default)] rounded-lg appearance-none h-1.5 focus:outline-none"
+                      style={{ accentColor: "var(--slider-accent)" }}
                     />
                     <div className="flex justify-between text-[11px] font-sans text-zinc-600 mt-2">
                       <span>{weightUnit === "kg" ? "40 kg" : "90 lbs"}</span>
@@ -617,13 +621,13 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             {step === 7 && (
               <div id="step-body-fat" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">07</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What is your estimated body fat percentage?</h2>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">07</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">What is your estimated body fat percentage?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">This helps us accurately calculate your lean muscle mass and calorie targets.</p>
                 </div>
 
                 <div className="flex flex-col items-center justify-center py-4">
-                  <div className="text-5xl font-heading font-extrabold tracking-tight text-white mb-1">
+                  <div className="text-5xl font-heading font-extrabold tracking-tight text-[var(--text-primary)] mb-1">
                     {bodyFatPercentage}%
                   </div>
                   <div className={`text-xs font-sans uppercase tracking-widest ${bfStatus.color} font-medium mb-1`}>
@@ -640,7 +644,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       max="45"
                       value={bodyFatPercentage}
                       onChange={(e) => setBodyFatPercentage(parseInt(e.target.value))}
-                      className="w-full accent-white bg-zinc-900 rounded-lg appearance-none h-1.5 focus:outline-none"
+                      className="w-full bg-[var(--surface-default)] rounded-lg appearance-none h-1.5 focus:outline-none"
+                      style={{ accentColor: "var(--slider-accent)" }}
                     />
                     <div className="flex justify-between text-[11px] font-sans text-zinc-600 mt-2">
                       <span>5% (Extremely Shredded)</span>
@@ -654,7 +659,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     <button
                       type="button"
                       onClick={openEstimator}
-                      className="text-[11px] text-white hover:text-zinc-300 font-semibold tracking-wider uppercase border border-white/20 bg-zinc-900/30 hover:bg-zinc-900/60 px-4 py-2 rounded-xl transition-all active:scale-95 animate-none"
+                      className="text-[11px] text-[var(--text-primary)] hover:text-[var(--text-secondary)] font-semibold tracking-wider uppercase border border-[var(--border-strong)] bg-[var(--sandbox-chip-bg)] hover:bg-[var(--surface-hover)] px-4 py-2 rounded-xl transition-all active:scale-95 animate-none"
                     >
                       Measure Instead
                     </button>
@@ -669,8 +674,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       onClick={() => setBodyFatPercentage(val)}
                       className={`py-3 rounded-lg border text-center font-sans text-[11px] transition-all ${
                         bodyFatPercentage === val 
-                          ? "bg-zinc-900 border-white/40 text-white font-semibold"
-                          : "bg-zinc-900/20 border-white/10 text-zinc-500 hover:border-white/20"
+                          ? "bg-[var(--sandbox-header-bg)] border-[var(--border-strong)] text-[var(--sandbox-header-ink)] font-semibold"
+                          : "bg-[var(--surface-default)] border-[var(--border-default)] text-[var(--text-disabled)] hover:border-[var(--border-strong)]"
                       }`}
                     >
                       {val}% Silhouette
@@ -684,8 +689,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             {step === 8 && (
               <div id="step-activity" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">08</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">How active is your current lifestyle?</h2>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">08</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">How active is your current lifestyle?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Helps us calculate your daily energy expenditure.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5">
@@ -701,8 +706,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       onClick={() => setActivityLevel(act.name)}
                       className={`flex flex-col text-left p-4 rounded-xl border transition-all duration-200 active:scale-[0.99] ${
                         activityLevel === act.name
-                          ? "bg-zinc-100 border-white text-black"
-                          : "bg-zinc-900/30 border-white/10 text-zinc-300 hover:border-white/20"
+                          ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)]"
+                          : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] text-[var(--sandbox-chip-text)] hover:border-[var(--border-strong)]"
                       }`}
                     >
                       <div className="flex justify-between items-center w-full">
@@ -724,8 +729,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             {step === 9 && (
               <div id="step-experience" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">09</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">How would you describe your current training experience?</h2>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">09</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">How would you describe your current training experience?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Helps us scale your program perfectly to your current experience level.</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
@@ -740,8 +745,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       onClick={() => setTrainingExperience(exp.id)}
                       className={`flex flex-col items-center justify-between p-4 py-6 rounded-xl border text-center transition-all duration-200 aspect-[5/6] active:scale-[0.98] ${
                         trainingExperience === exp.id
-                          ? "bg-zinc-100 border-white text-black"
-                          : "bg-zinc-900/30 border-white/10 text-zinc-400 hover:border-white/20"
+                          ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)]"
+                          : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] text-[var(--text-tertiary)] hover:border-[var(--border-strong)]"
                       }`}
                     >
                       <div className="flex flex-col items-center w-full">
@@ -763,8 +768,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             {step === 10 && (
               <div id="step-frustration" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">10</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">Which challenge slows your progress the most?</h2>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">10</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">Which challenge slows your progress the most?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Select all that apply to help us precisely calibrate your plan.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-2">
@@ -791,8 +796,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                         }}
                         className={`flex justify-between items-center p-3.5 rounded-xl border text-left transition-all duration-150 active:scale-[0.99] ${
                           isSelected
-                            ? "bg-zinc-100 border-white text-black font-medium"
-                            : "bg-zinc-900/30 border-white/10 text-zinc-400 hover:border-white/20"
+                            ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] font-medium"
+                            : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] text-[var(--text-tertiary)] hover:border-[var(--border-strong)]"
                         }`}
                       >
                         <span className="text-xs">{frust}</span>
@@ -808,8 +813,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             {step === 11 && (
               <div id="step-style" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">11</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">Which physique style best matches your ideal body?</h2>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">11</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">Which physique style best matches your ideal body?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">Helps us understand your specific aesthetic preferences and target proportions.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5">
@@ -825,8 +830,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       onClick={() => setDesiredPhysiqueStyle(item.style)}
                       className={`flex flex-col text-left p-4 rounded-xl border transition-all duration-150 active:scale-[0.99] ${
                         desiredPhysiqueStyle === item.style
-                          ? "bg-zinc-100 border-white text-black font-semibold"
-                          : "bg-zinc-900/30 border-white/10 text-zinc-300 hover:border-white/20"
+                          ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] font-semibold"
+                          : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] text-[var(--sandbox-chip-text)] hover:border-[var(--border-strong)]"
                       }`}
                     >
                       <span className="text-xs tracking-wide">{item.style}</span>
@@ -843,8 +848,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             {step === 1 && (
               <div id="step-name" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-white block opacity-10 tracking-tighter">01</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-white tracking-tight">What should we call you?</h2>
+                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">01</span>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">What should we call you?</h2>
                   <p className="text-xs text-zinc-500 leading-relaxed">We'll build your intelligence profile around you from the start.</p>
                 </div>
                 <div className="flex flex-col mb-4">
@@ -853,7 +858,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                     placeholder="Enter your first name"
-                    className="w-full bg-zinc-900/40 border border-white/10 rounded-xl px-5 py-4 text-white text-sm focus:outline-none focus:border-white/30 focus:bg-zinc-900 transition-all font-sans"
+                    className="w-full bg-[var(--surface-default)] border border-[var(--border-default)] rounded-xl px-5 py-4 text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--focus-border)] focus:bg-[var(--surface-hover)] transition-all font-sans"
                     autoComplete="given-name"
                     required
                   />
@@ -874,7 +879,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
           id="btn-next-step"
           onClick={nextStep}
           disabled={step === 1 && !firstName.trim()}
-          className={`w-full active:scale-[0.98] transition-transform duration-100 border py-4 px-6 rounded-2xl font-sans font-light text-xs tracking-widest uppercase flex items-center justify-center gap-2 ${step === 1 && !firstName.trim() ? "bg-zinc-900/50 border-white/5 text-zinc-600 cursor-not-allowed" : "bg-zinc-900 border-white/10 hover:bg-zinc-800 text-white"}`}
+          className={`w-full active:scale-[0.98] transition-transform duration-100 border py-4 px-6 rounded-2xl font-sans font-light text-xs tracking-widest uppercase flex items-center justify-center gap-2 ${step === 1 && !firstName.trim() ? "bg-[var(--surface-default)] border-[var(--border-hairline)] text-[var(--text-disabled)] cursor-not-allowed" : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)]"}`}
         >
           <span>{step === 11 ? "Generate Intelligence Profile" : "Continue"}</span>
           <ChevronRight className="w-4 h-4" />
@@ -898,7 +903,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             className="absolute inset-0 bg-[#050505] z-50 flex items-center justify-center p-8 will-change-transform"
           >
             <motion.div className="text-center w-full max-w-sm">
-              <h2 className="text-3xl font-bold font-sans text-white tracking-wide leading-relaxed flex flex-wrap justify-center gap-x-2 gap-y-1">
+              <h2 className="text-3xl font-bold font-sans text-[var(--text-primary)] tracking-wide leading-relaxed flex flex-wrap justify-center gap-x-2 gap-y-1">
                 {getMotivatingQuote().split(" ").map((word, index) => (
                   <motion.span
                     key={index}
@@ -924,31 +929,31 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
-            className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+            className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-50 flex items-center justify-center p-4`}
           >
             <motion.div
               initial={{ scale: 0.95, y: 15, opacity: 0 }}
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.95, y: 15, opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
-              className="bg-black border border-white/20 rounded-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] shadow-2xl"
+              className={`${BACKGROUND.surface} border ${BORDER.strong} rounded-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] ${ELEVATION.raised}`}
             >
               {/* Header */}
-              <div className="flex items-center justify-between p-5 border-b border-white/10 bg-black">
-                <h3 className="text-sm font-bold tracking-[0.2em] uppercase text-white font-heading">
+              <div className={`flex items-center justify-between p-5 border-b ${BORDER.default} ${BACKGROUND.surface}`}>
+                <h3 className={`text-sm font-bold tracking-[0.2em] uppercase ${TEXT.primary} font-heading`}>
                   Body Fat Estimator
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowEstimator(false)}
-                  className="p-1 rounded-lg border border-white/10 hover:border-white/30 text-zinc-400 hover:text-white transition-colors"
+                  className={`p-1 rounded-lg border ${BORDER.default} hover:${BORDER.strong} ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               {/* Scrollable Form Body */}
-              <div className="flex-1 overflow-y-auto p-6 space-y-5 no-scrollbar bg-black text-white">
+              <div className={`flex-1 overflow-y-auto p-6 space-y-5 no-scrollbar ${BACKGROUND.surface} ${TEXT.primary}`}>
                 {/* Age */}
                 <div className="space-y-1.5">
                   <label className={`${TYPE.label} block`}>
@@ -961,7 +966,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     value={estAge}
                     onChange={(e) => setEstAge(e.target.value.replace(/[^0-9]/g, ''))}
                     onBlur={(e) => handleBlur("age", e.target.value)}
-                    className="w-full bg-black border border-white/20 rounded-xl px-4 py-3 text-white text-xs focus:outline-none focus:border-white/50 transition-all font-sans"
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans"
                     placeholder="Enter age (e.g. 28)"
                   />
                   {touched.age && errors.age && (
@@ -982,7 +987,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     value={estHeight}
                     onChange={(e) => setEstHeight(e.target.value.replace(/[^0-9.]/g, ''))}
                     onBlur={(e) => handleBlur("height", e.target.value)}
-                    className="w-full bg-black border border-white/20 rounded-xl px-4 py-3 text-white text-xs focus:outline-none focus:border-white/50 transition-all font-sans"
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans"
                     placeholder={heightUnit === "ft" ? "Enter height in inches (e.g. 70)" : "Enter height in cm (e.g. 178)"}
                   />
                   {touched.height && errors.height && (
@@ -1003,7 +1008,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     value={estWeight}
                     onChange={(e) => setEstWeight(e.target.value.replace(/[^0-9.]/g, ''))}
                     onBlur={(e) => handleBlur("weight", e.target.value)}
-                    className="w-full bg-black border border-white/20 rounded-xl px-4 py-3 text-white text-xs focus:outline-none focus:border-white/50 transition-all font-sans"
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans"
                     placeholder={`Enter weight in ${weightUnit}`}
                   />
                   {touched.weight && errors.weight && (
@@ -1024,7 +1029,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     value={estWaist}
                     onChange={(e) => setEstWaist(e.target.value.replace(/[^0-9.]/g, ''))}
                     onBlur={(e) => handleBlur("waist", e.target.value)}
-                    className="w-full bg-black border border-white/20 rounded-xl px-4 py-3 text-white text-xs focus:outline-none focus:border-white/50 transition-all font-sans"
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans"
                     placeholder={heightUnit === "ft" ? "Enter waist in inches" : "Enter waist in cm"}
                   />
                   {touched.waist && errors.waist && (
@@ -1045,7 +1050,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     value={estNeck}
                     onChange={(e) => setEstNeck(e.target.value.replace(/[^0-9.]/g, ''))}
                     onBlur={(e) => handleBlur("neck", e.target.value)}
-                    className="w-full bg-black border border-white/20 rounded-xl px-4 py-3 text-white text-xs focus:outline-none focus:border-white/50 transition-all font-sans"
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans"
                     placeholder={heightUnit === "ft" ? "Enter neck in inches" : "Enter neck in cm"}
                   />
                   {touched.neck && errors.neck && (
@@ -1067,7 +1072,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       value={estHip}
                       onChange={(e) => setEstHip(e.target.value.replace(/[^0-9.]/g, ''))}
                       onBlur={(e) => handleBlur("hip", e.target.value)}
-                      className="w-full bg-black border border-white/20 rounded-xl px-4 py-3 text-white text-xs focus:outline-none focus:border-white/50 transition-all font-sans"
+                      className="w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans"
                       placeholder={heightUnit === "ft" ? "Enter hip in inches" : "Enter hip in cm"}
                     />
                     {touched.hip && errors.hip && (
@@ -1080,11 +1085,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               </div>
 
               {/* Action Button Footer */}
-              <div className="p-5 border-t border-white/10 bg-black flex flex-col space-y-2">
+              <div className={`p-5 border-t ${BORDER.default} ${BACKGROUND.surface} flex flex-col space-y-2`}>
                 <button
                   type="button"
                   onClick={calculateBodyFat}
-                  className="w-full bg-white hover:bg-zinc-200 text-black border border-white py-3.5 px-6 rounded-xl font-sans font-semibold text-xs tracking-widest uppercase flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+                  className="w-full bg-[var(--sandbox-header-bg)] hover:bg-[var(--sandbox-header-bg-hover)] text-[var(--sandbox-header-ink)] border border-[var(--sandbox-header-bg)] py-3.5 px-6 rounded-xl font-sans font-semibold text-xs tracking-widest uppercase flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
                 >
                   Calculate
                 </button>
@@ -1105,11 +1110,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             transition={{ duration: 0.25, ease: "easeOut" }}
             className="fixed inset-0 flex items-center justify-center z-50 pointer-events-none"
           >
-            <div className="bg-black border border-white/20 px-8 py-6 rounded-2xl flex flex-col items-center space-y-3 shadow-2xl pointer-events-auto">
-              <div className="w-10 h-10 rounded-full border border-white flex items-center justify-center">
-                <Check className="w-5 h-5 text-white" />
+            <div className={`${BACKGROUND.surface} border ${BORDER.strong} px-8 py-6 rounded-2xl flex flex-col items-center space-y-3 ${ELEVATION.raised} pointer-events-auto`}>
+              <div className={`w-10 h-10 rounded-full border ${BORDER.strong} flex items-center justify-center`}>
+                <Check className={`w-5 h-5 ${TEXT.primary}`} />
               </div>
-              <span className="text-xs font-bold tracking-[0.2em] uppercase text-white font-heading text-center">
+              <span className={`text-xs font-bold tracking-[0.2em] uppercase ${TEXT.primary} font-heading text-center`}>
                 Body Fat Percentage Estimated
               </span>
             </div>

@@ -13,6 +13,7 @@ import { TYPE, FONT } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { LAYOUT } from "../styles/spacing";
+import { ELEVATION, BACKDROP } from "../styles/elevation";
 
 const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecimal?: boolean }) => {
   const motionValue = useMotionValue(0);
@@ -132,7 +133,7 @@ export default function ResultsDashboard({
       case "Recomp":
         return { bg: COLOR.intelligence.tint, border: COLOR.intelligence.border, glow: COLOR.intelligence.text, label: "Body Recomposition" };
       default:
-        return { bg: "bg-white/5", border: BORDER.default, glow: TEXT.tertiary, label: "Maintain Weight" };
+        return { bg: SURFACE.default, border: BORDER.default, glow: TEXT.tertiary, label: "Maintain Weight" };
     }
   };
 
@@ -291,7 +292,7 @@ export default function ResultsDashboard({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25, ease: "easeOut" }}
           onClick={() => setExpandedMetric(null)}
-          className="fixed inset-0 z-[100] bg-black/80 transition-opacity"
+          className={`fixed inset-0 z-[100] ${BACKDROP.scrim} transition-opacity`}
           style={{ pointerEvents: "auto" }}
         />
       )}
@@ -302,10 +303,10 @@ export default function ResultsDashboard({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.98 }}
           transition={{ duration: 0.3, ease: "easeOut" }}
-          className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} shadow-2xl flex flex-col pt-2`}
+          className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col pt-2`}
           style={{ pointerEvents: "auto" }}
         >
-          <div className={`absolute inset-0 bg-gradient-to-t from-zinc-800/[0.05] to-transparent pointer-events-none ${CARD_RADIUS}`} />
+          <div className={`absolute inset-0 bg-gradient-to-t from-[var(--modal-sheen)] to-transparent pointer-events-none ${CARD_RADIUS}`} />
           <div className={`shrink-0 ${BACKGROUND.surface} pt-3 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
             <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
               {metricDetails[expandedMetric].icon}
@@ -315,7 +316,7 @@ export default function ResultsDashboard({
             </div>
             <button
               onClick={() => setExpandedMetric(null)}
-              className={`p-1.5 ${RADIUS.full} bg-white/5 hover:bg-white/10 ${TEXT.tertiary} transition-colors`}
+              className={`p-1.5 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} transition-colors`}
             >
               <X className="w-4 h-4" />
             </button>
@@ -350,7 +351,7 @@ export default function ResultsDashboard({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25, ease: "easeOut" }}
           onClick={() => setInfoMetric(null)}
-          className="fixed inset-0 z-[100] bg-black/80 transition-opacity"
+          className={`fixed inset-0 z-[100] ${BACKDROP.scrim} transition-opacity`}
           style={{ pointerEvents: "auto" }}
         />
       )}
@@ -361,10 +362,10 @@ export default function ResultsDashboard({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.98 }}
           transition={{ duration: 0.3, ease: "easeOut" }}
-          className={`fixed z-[110] bottom-0 left-0 right-0 m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} shadow-2xl flex flex-col pt-2`}
+          className={`fixed z-[110] bottom-0 left-0 right-0 m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col pt-2`}
           style={{ pointerEvents: "auto" }}
         >
-          <div className={`absolute inset-0 bg-gradient-to-t from-zinc-800/[0.05] to-transparent pointer-events-none ${CARD_RADIUS}`} />
+          <div className={`absolute inset-0 bg-gradient-to-t from-[var(--modal-sheen)] to-transparent pointer-events-none ${CARD_RADIUS}`} />
           <div className={`shrink-0 ${BACKGROUND.surface} pt-3 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
             <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
               {metricDetails[infoMetric].icon}
@@ -374,7 +375,7 @@ export default function ResultsDashboard({
             </div>
             <button
               onClick={() => setInfoMetric(null)}
-              className={`p-1.5 ${RADIUS.full} bg-white/5 hover:bg-white/10 ${TEXT.tertiary} transition-colors`}
+              className={`p-1.5 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} transition-colors`}
             >
               <X className="w-4 h-4" />
             </button>
@@ -396,7 +397,7 @@ export default function ResultsDashboard({
   );
 
   return (
-    <div id="results-dashboard-container" onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} text-zinc-100 no-scrollbar ${FONT.body} relative overflow-y-auto`}>
+    <div id="results-dashboard-container" onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative overflow-y-auto`}>
 
       {/* Background Ambient Moving Gradients */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
@@ -472,18 +473,18 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
-            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
+            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`relative z-10 space-y-2 ${TEXT.tertiary}`}>
               <div className="flex justify-between items-center">
-                <Flame className="w-4 h-4 text-white shrink-0" />
+                <Flame className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
                 <span
                   role="button"
                   tabIndex={0}
                   aria-label="What is TDEE Score?"
                   onClick={(e) => openInfo("tdee", e)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("tdee", e); }}
-                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
+                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
                 >
                   <Info className="w-6 h-6 shrink-0" />
                 </span>
@@ -503,18 +504,18 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
-            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-indigo-500/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
+            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-[var(--card-sheen-accent)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`relative z-10 space-y-2 ${TEXT.tertiary}`}>
               <div className="flex justify-between items-center">
-                <Dumbbell className="w-4 h-4 text-white shrink-0" />
+                <Dumbbell className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
                 <span
                   role="button"
                   tabIndex={0}
                   aria-label="What is FFMI Level?"
                   onClick={(e) => openInfo("muscle", e)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("muscle", e); }}
-                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
+                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
                 >
                   <Info className="w-6 h-6 shrink-0" />
                 </span>
@@ -539,18 +540,18 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
-            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-bl from-indigo-500/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
+            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-bl from-[var(--card-sheen-accent)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`relative z-10 space-y-2 ${TEXT.tertiary}`}>
               <div className="flex justify-between items-center">
-                <Scale className="w-4 h-4 text-white shrink-0" />
+                <Scale className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
                 <span
                   role="button"
                   tabIndex={0}
                   aria-label="What is BMI Reading?"
                   onClick={(e) => openInfo("massIndex", e)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("massIndex", e); }}
-                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
+                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
                 >
                   <Info className="w-6 h-6 shrink-0" />
                 </span>
@@ -572,18 +573,18 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-white/[0.06] hover:border-white/20 transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
-            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tl from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
+            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tl from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`relative z-10 space-y-2 ${TEXT.tertiary}`}>
               <div className="flex justify-between items-center">
-                <Target className="w-4 h-4 text-white shrink-0" />
+                <Target className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
                 <span
                   role="button"
                   tabIndex={0}
                   aria-label="What is Body Fat Range?"
                   onClick={(e) => openInfo("bodyFat", e)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("bodyFat", e); }}
-                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:text-white hover:drop-shadow-[0_0_6px_rgba(255,255,255,0.4)] transition-all before:absolute before:-inset-4 before:content-['']`}
+                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
                 >
                   <Info className="w-6 h-6 shrink-0" />
                 </span>
@@ -605,19 +606,19 @@ export default function ResultsDashboard({
         </div>
 
         {/* SANDBOX SECTION: THE INTERACTIVE TUNING PANEL */}
-        <div ref={sandboxRef} className={`border ${BORDER.hairline} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[inset_0_1px_rgba(255,255,255,0.02)] relative group`}>
+        <div ref={sandboxRef} className={`border ${BORDER.hairline} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[inset_0_1px_var(--card-sheen)] relative group`}>
           <button
             onClick={() => setShowSandbox(!showSandbox)}
-            className="w-full flex justify-between items-center p-4 text-left bg-white hover:bg-zinc-100 transition-colors duration-200 relative z-10"
+            className="w-full flex justify-between items-center p-4 text-left bg-[var(--sandbox-header-bg)] hover:bg-[var(--sandbox-header-bg-hover)] transition-colors duration-200 relative z-10"
           >
             <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-black" />
+              <Sliders className="w-4 h-4 text-[var(--sandbox-header-ink)]" />
               <div className="space-y-1">
-                <span className={`${FONT.body} text-xs uppercase font-semibold tracking-[0.08em] text-black`}>Biomechanical Sandbox</span>
-                <p className={`${FONT.body} text-xs text-black/60`}>Tune variables to simulate target physiques</p>
+                <span className={`${FONT.body} text-xs uppercase font-semibold tracking-[0.08em] text-[var(--sandbox-header-ink)]`}>Biomechanical Sandbox</span>
+                <p className={`${FONT.body} text-xs text-[var(--sandbox-header-ink-muted)]`}>Tune variables to simulate target physiques</p>
               </div>
             </div>
-            <ChevronDown className={`w-4 h-4 text-black transition-transform duration-200 ${showSandbox ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-4 h-4 text-[var(--sandbox-header-ink)] transition-transform duration-200 ${showSandbox ? 'rotate-180' : ''}`} />
           </button>
 
           <AnimatePresence>
@@ -629,7 +630,7 @@ export default function ResultsDashboard({
               transition={{ duration: 0.2, ease: "easeInOut" }}
               className="overflow-hidden"
             >
-              <div className={`${LAYOUT.cardPaddingCompact} border-t ${BORDER.hairline} space-y-5 bg-gradient-to-b from-zinc-800/30 to-black/40 relative z-10`}>
+              <div className={`${LAYOUT.cardPaddingCompact} border-t ${BORDER.hairline} space-y-5 bg-gradient-to-b from-[var(--sandbox-panel-from)] to-[var(--sandbox-panel-to)] relative z-10`}>
 
               {/* Sandbox Body Fat */}
               <div className="space-y-2">
@@ -646,7 +647,8 @@ export default function ResultsDashboard({
                     const newBF = parseInt(e.target.value);
                     onUpdateAnswers({ bodyFatPercentage: newBF });
                   }}
-                  className="w-full accent-white bg-white/5 border border-white/5 h-1 rounded-lg outline-none appearance-none"
+                  className={`w-full h-1 rounded-lg outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline}`}
+                  style={{ accentColor: "var(--slider-accent)" }}
                 />
               </div>
 
@@ -665,7 +667,8 @@ export default function ResultsDashboard({
                     const newTargetWeight = parseInt(e.target.value);
                     onUpdateAnswers({ targetWeight: newTargetWeight });
                   }}
-                  className="w-full accent-white bg-white/5 border border-white/5 h-1 rounded-lg outline-none appearance-none"
+                  className={`w-full h-1 rounded-lg outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline}`}
+                  style={{ accentColor: "var(--slider-accent)" }}
                 />
               </div>
 
@@ -681,8 +684,8 @@ export default function ResultsDashboard({
                       }}
                       className={`p-2 ${RADIUS.md} border text-center transition-all ${
                         initialAnswers.activityLevel === act
-                          ? "bg-zinc-100 border-white text-black font-bold"
-                          : `bg-zinc-900/20 ${BORDER.strong} text-zinc-200 font-semibold hover:border-white/40 hover:text-white`
+                          ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] font-bold"
+                          : "bg-[var(--sandbox-chip-bg)] border-[var(--border-strong)] text-[var(--sandbox-chip-text)] font-semibold hover:border-[var(--sandbox-chip-hover-border)] hover:text-[var(--sandbox-chip-hover-text)]"
                       }`}
                     >
                       {act}
@@ -703,8 +706,8 @@ export default function ResultsDashboard({
                       }}
                       className={`p-2 ${RADIUS.md} border text-center transition-all ${
                         initialAnswers.goal === vl
-                          ? "bg-zinc-100 border-white text-black font-bold"
-                          : `bg-zinc-900/20 ${BORDER.strong} text-zinc-200 font-semibold hover:border-white/40 hover:text-white`
+                          ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] font-bold"
+                          : "bg-[var(--sandbox-chip-bg)] border-[var(--border-strong)] text-[var(--sandbox-chip-text)] font-semibold hover:border-[var(--sandbox-chip-hover-border)] hover:text-[var(--sandbox-chip-hover-text)]"
                       }`}
                     >
                       {vl}
@@ -725,8 +728,8 @@ export default function ResultsDashboard({
                       }}
                       className={`p-2 ${RADIUS.md} border text-center transition-all ${
                         initialAnswers.trainingExperience === exp
-                          ? "bg-zinc-100 border-white text-black font-bold"
-                          : `bg-zinc-900/20 ${BORDER.strong} text-zinc-200 font-semibold hover:border-white/40 hover:text-white`
+                          ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] font-bold"
+                          : "bg-[var(--sandbox-chip-bg)] border-[var(--border-strong)] text-[var(--sandbox-chip-text)] font-semibold hover:border-[var(--sandbox-chip-hover-border)] hover:text-[var(--sandbox-chip-hover-text)]"
                       }`}
                     >
                       {exp}
@@ -744,7 +747,7 @@ export default function ResultsDashboard({
         {/* NUTRITION PLAN */}
         <div className="space-y-4">
           <div className="flex justify-between items-end">
-            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_rgba(255,255,255,0.06)]`}>
+            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-[var(--surface-hover)] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_var(--badge-glow)]`}>
               Nutrition Plan
             </span>
           </div>
@@ -754,26 +757,26 @@ export default function ResultsDashboard({
             animate={{ opacity: 1, y: 0 }}
             className={`${LAYOUT.cardPadding} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} space-y-4 edge-illumination relative group`}
           >
-            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-indigo-500/[0.02] to-indigo-500/[0.04] opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none`} />
+            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-[var(--card-sheen-accent)] to-[var(--card-sheen-accent-strong)] opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none`} />
             <div className="flex justify-between items-center relative z-10">
               <span className={TYPE.subheading}>Daily Macronutrients</span>
               <span className={TYPE.body.secondary}>Target Protein: {metrics.proteinRecommendation}g</span>
             </div>
 
             {/* Stacked Macronutrient Percentage Indicator Bar */}
-            <div className={`h-3 w-full bg-white/5 ${RADIUS.full} overflow-hidden flex`}>
+            <div className={`h-3 w-full ${SURFACE.default} ${RADIUS.full} overflow-hidden flex`}>
               <div
-                className="bg-zinc-200 h-full transition-all duration-300"
+                className="bg-[var(--macro-protein)] h-full transition-all duration-300"
                 style={{ width: `${metrics.macros.protein.percentage}%` }}
                 title={`Protein: ${metrics.macros.protein.percentage}%`}
               />
               <div
-                className="bg-indigo-500/50 h-full transition-all duration-300"
+                className="bg-[var(--macro-carbs)] h-full transition-all duration-300"
                 style={{ width: `${metrics.macros.carbs.percentage}%` }}
                 title={`Carbohydrates: ${metrics.macros.carbs.percentage}%`}
               />
               <div
-                className="bg-indigo-500/25 h-full transition-all duration-300"
+                className="bg-[var(--macro-fats)] h-full transition-all duration-300"
                 style={{ width: `${metrics.macros.fats.percentage}%` }}
                 title={`Fats: ${metrics.macros.fats.percentage}%`}
               />
@@ -785,7 +788,7 @@ export default function ResultsDashboard({
               {/* Protein */}
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <div className={`w-2 h-2 ${RADIUS.full} bg-zinc-200`} />
+                  <div className={`w-2 h-2 ${RADIUS.full} bg-[var(--macro-protein)]`} />
                   <span className={TYPE.label}>Protein</span>
                 </div>
                 <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.protein.grams} />g</div>
@@ -795,7 +798,7 @@ export default function ResultsDashboard({
               {/* Carbs */}
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <div className={`w-2 h-2 ${RADIUS.full} bg-indigo-500/50`} />
+                  <div className={`w-2 h-2 ${RADIUS.full} bg-[var(--macro-carbs)]`} />
                   <span className={TYPE.label}>Carbs</span>
                 </div>
                 <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.carbs.grams} />g</div>
@@ -805,7 +808,7 @@ export default function ResultsDashboard({
               {/* Fats */}
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <div className={`w-2 h-2 ${RADIUS.full} bg-indigo-500/25`} />
+                  <div className={`w-2 h-2 ${RADIUS.full} bg-[var(--macro-fats)]`} />
                   <span className={TYPE.label}>Fats</span>
                 </div>
                 <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.fats.grams} />g</div>
@@ -818,7 +821,7 @@ export default function ResultsDashboard({
         {/* PHYSIQUE INTELLIGENCE BRIEFING (CARDS) */}
         <div className="space-y-4">
           <div className="flex justify-between items-end">
-            <span className={`inline-flex items-center ${RADIUS.full} border border-white/20 bg-white/[0.06] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] text-white shadow-[0_0_20px_rgba(255,255,255,0.1)]`}>
+            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.strong} bg-[var(--surface-hover)] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_var(--badge-glow-strong)]`}>
               Physique Intelligence Briefing
             </span>
           </div>
@@ -831,13 +834,13 @@ export default function ResultsDashboard({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.6 + index * 0.07 }}
                 onClick={() => setSelectedAnalysisItem(card.id)}
-                className={`flex items-center gap-4 w-full h-20 ${SURFACE.default} hover:bg-white/5 border ${BORDER.default} hover:border-white/20 ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-all duration-150 relative group`}
+                className={`flex items-center gap-4 w-full h-20 ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:${BORDER.strong} ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-all duration-150 relative group`}
               >
-                <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-r from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none`} />
-                
+                <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-r from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none`} />
+
                 {/* Icon badge */}
-                <div className={`w-10 h-10 ${RADIUS.md} bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0 text-white relative z-10`}>
-                  {React.cloneElement(card.icon as React.ReactElement<any>, { className: "w-5 h-5 text-white" })}
+                <div className={`w-10 h-10 ${RADIUS.md} bg-[var(--surface-hover)] border ${BORDER.default} flex items-center justify-center shrink-0 ${TEXT.primary} relative z-10`}>
+                  {React.cloneElement(card.icon as React.ReactElement<any>, { className: `w-5 h-5 ${TEXT.primary}` })}
                 </div>
 
                 {/* Text */}
@@ -870,7 +873,7 @@ export default function ResultsDashboard({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               onClick={() => setSelectedAnalysisItem(null)}
-              className="fixed inset-0 z-[100] bg-black/80 transition-opacity"
+              className={`fixed inset-0 z-[100] ${BACKDROP.scrim} transition-opacity`}
               style={{ pointerEvents: "auto" }}
             />
           )}
@@ -881,10 +884,10 @@ export default function ResultsDashboard({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 20, scale: 0.98 }}
               transition={{ duration: 0.3, ease: "easeOut" }}
-              className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} shadow-2xl flex flex-col pt-2`}
+              className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col pt-2`}
               style={{ pointerEvents: "auto" }}
             >
-                <div className={`absolute inset-0 bg-gradient-to-t from-zinc-800/[0.05] to-transparent pointer-events-none ${CARD_RADIUS}`} />
+                <div className={`absolute inset-0 bg-gradient-to-t from-[var(--modal-sheen)] to-transparent pointer-events-none ${CARD_RADIUS}`} />
                 <div className={`shrink-0 ${BACKGROUND.surface} pt-3 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
                   <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
                     {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.icon}
@@ -894,7 +897,7 @@ export default function ResultsDashboard({
                   </div>
                   <button
                     onClick={() => setSelectedAnalysisItem(null)}
-                    className={`p-1.5 ${RADIUS.full} bg-white/5 hover:bg-white/10 ${TEXT.tertiary} transition-colors`}
+                    className={`p-1.5 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} transition-colors`}
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -907,7 +910,7 @@ export default function ResultsDashboard({
                             if ((selectedAnalysisItem === "body-analysis" && idx === 0) ||
                                 (selectedAnalysisItem === "blueprint" && (idx === 0 || paragraph === "Why This Plan"))) {
                               return (
-                                <h2 key={idx} className="text-xl md:text-2xl font-bold text-white mb-6 tracking-tight block">
+                                <h2 key={idx} className={`text-xl md:text-2xl font-bold ${TEXT.primary} mb-6 tracking-tight block`}>
                                   {paragraph}
                                 </h2>
                               );
@@ -935,7 +938,7 @@ export default function ResultsDashboard({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               onClick={() => setSelectedAnalysisItem(null)}
-              className="fixed inset-0 z-[100] bg-black/80 transition-opacity"
+              className={`fixed inset-0 z-[100] ${BACKDROP.scrim} transition-opacity`}
             />
           )}
           {selectedAnalysisItem && (
@@ -945,9 +948,9 @@ export default function ResultsDashboard({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 20, scale: 0.98 }}
               transition={{ duration: 0.3, ease: "easeOut" }}
-              className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} shadow-2xl flex flex-col pt-2`}
+              className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col pt-2`}
             >
-                <div className={`absolute inset-0 bg-gradient-to-t from-zinc-800/[0.05] to-transparent pointer-events-none ${CARD_RADIUS}`} />
+                <div className={`absolute inset-0 bg-gradient-to-t from-[var(--modal-sheen)] to-transparent pointer-events-none ${CARD_RADIUS}`} />
                 <div className={`shrink-0 ${BACKGROUND.surface} pt-3 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
                   <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
                     {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.icon}
@@ -957,7 +960,7 @@ export default function ResultsDashboard({
                   </div>
                   <button
                     onClick={() => setSelectedAnalysisItem(null)}
-                    className={`p-1.5 ${RADIUS.full} bg-white/5 hover:bg-white/10 ${TEXT.tertiary} transition-colors`}
+                    className={`p-1.5 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} transition-colors`}
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -970,7 +973,7 @@ export default function ResultsDashboard({
                             if ((selectedAnalysisItem === "body-analysis" && idx === 0) ||
                                 (selectedAnalysisItem === "blueprint" && (idx === 0 || paragraph === "Why This Plan"))) {
                               return (
-                                <h2 key={idx} className="text-xl md:text-2xl font-bold text-white mb-6 tracking-tight block">
+                                <h2 key={idx} className={`text-xl md:text-2xl font-bold ${TEXT.primary} mb-6 tracking-tight block`}>
                                   {paragraph}
                                 </h2>
                               );

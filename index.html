@@ -6,6 +6,25 @@
     <meta name="theme-color" content="#000000" />
     <link rel="icon" type="image/png" href="/vaelor-logo.png" />
     <title>Vaelor — Physique Intelligence</title>
+    <script>
+      // Resolve and apply the theme synchronously, before first paint, to avoid
+      // a flash of the wrong theme. Resolution order mirrors
+      // src/context/ThemeContext.tsx — keep both in sync if this changes.
+      (function () {
+        try {
+          var stored = localStorage.getItem('vaelor_theme_preference');
+          var resolved = stored === 'light' || stored === 'dark'
+            ? stored
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+          var html = document.documentElement;
+          html.setAttribute('data-theme', resolved);
+          if (resolved === 'light') {
+            html.style.backgroundColor = '#F7F7F9';
+            html.style.colorScheme = 'light';
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="bg-zinc-950 text-zinc-100 antialiased selection:bg-zinc-800">
     <div id="root"></div>

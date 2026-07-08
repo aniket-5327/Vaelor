@@ -32,7 +32,7 @@ function BackButton({ onBack }: { onBack?: () => void }) {
     <button
       onClick={onBack}
       aria-label="Back to Recovery"
-      className={`w-9 h-9 ${RADIUS.full} ${SURFACE.default} border ${BORDER.hairline} flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:text-white hover:border-white/10 active:scale-95 transition-all`}
+      className={`w-9 h-9 ${RADIUS.full} ${SURFACE.default} border ${BORDER.hairline} flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:${BORDER.default} active:scale-95 transition-all`}
     >
       <ArrowLeft className="w-4 h-4" />
     </button>
@@ -310,7 +310,7 @@ export function WeeklyReportScreen({
                 </div>
               </div>
 
-              <div className="h-px bg-white/[0.04]" />
+              <div className={`h-px ${SURFACE.default}`} />
 
               {/* Protein row */}
               <div className="flex flex-col gap-2">
@@ -334,7 +334,7 @@ export function WeeklyReportScreen({
               {/* Carbs + Fats secondary */}
               {(latestSnapshot.avgDailyCarbs > 0 || latestSnapshot.avgDailyFats > 0) && (
                 <>
-                  <div className="h-px bg-white/[0.04]" />
+                  <div className={`h-px ${SURFACE.default}`} />
                   <div className="grid grid-cols-2 gap-4">
                     <div className="flex flex-col gap-1">
                       <span className={TYPE.body.secondary}>Avg Carbs</span>
@@ -413,7 +413,7 @@ export function WeeklyReportScreen({
             {factors.map(factor => {
               const isHigh = factor.score >= 90;
               const textColor = isHigh ? COLOR.intelligence.text : TEXT.primary;
-              const barColor = isHigh ? COLOR.intelligence.solid : "bg-white";
+              const barColor = isHigh ? COLOR.intelligence.solid : COLOR.neutral.solid;
               return (
                 <div
                   key={factor.label}
@@ -427,7 +427,7 @@ export function WeeklyReportScreen({
                       {Math.round(factor.score)}
                     </span>
                   </div>
-                  <div className={`h-2 w-full ${RADIUS.full} bg-white/[0.06] overflow-hidden`}>
+                  <div className={`h-2 w-full ${RADIUS.full} bg-[var(--surface-hover)] overflow-hidden`}>
                     <div
                       className={`h-full ${RADIUS.full} ${barColor}`}
                       style={{ width: `${factor.score}%` }}
@@ -458,7 +458,7 @@ export function WeeklyReportScreen({
               <span className={`${TYPE.body.secondary} leading-relaxed`}>
                 {latestSnapshot.topActions[0].context}
               </span>
-              <div className="h-px bg-white/[0.04]" />
+              <div className={`h-px ${SURFACE.default}`} />
               <span className={`${FONT.body} text-xs ${TEXT.secondary} leading-relaxed`}>
                 {latestSnapshot.topActions[0].action}
               </span>
@@ -478,7 +478,7 @@ export function WeeklyReportScreen({
           </p>
           <button
             onClick={handleCopy}
-            className={`w-full flex items-center gap-4 ${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-white/[0.04] hover:border-white/10 active:scale-[0.98] transition-all duration-150 px-5 py-4 text-left`}
+            className={`w-full flex items-center gap-4 ${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} hover:${SURFACE.default} hover:${BORDER.default} active:scale-[0.98] transition-all duration-150 px-5 py-4 text-left`}
           >
             <div className={`w-9 h-9 ${RADIUS.md} ${SURFACE.default} border ${BORDER.default} flex items-center justify-center shrink-0`}>
               {copied

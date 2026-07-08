@@ -2,8 +2,13 @@
  * Vaelor Design System v2 — Color Tokens
  *
  * Single source of truth for color. Screens consume these tokens; they must
- * never hard-code raw color literals. Values are Tailwind utility class strings
- * (for direct use in className) alongside raw hex (for reference / canvas / SVG).
+ * never hard-code raw color literals. Every value below resolves through a
+ * CSS custom property defined in src/index.css (`:root` = dark, `:root[data-theme="light"]`
+ * = light) so a single theme switch re-themes every consumer with zero
+ * component-level changes. Dark-mode values are byte-identical in rendered
+ * pixels to the pre-theme-system hardcoded tokens — this file only changed
+ * *how* the color is expressed (a CSS var instead of a literal), never what
+ * it resolves to for dark.
  *
  * Hue policy — 4 functional + 1 premium:
  *   emerald → success / brand / recovery-positive
@@ -14,12 +19,11 @@
  *
  * Every other hue (sky, blue, cyan, purple, violet, fuchsia, pink, orange,
  * rose, teal, yellow, lime) is NON-SYSTEM — map via LEGACY_COLOR_MAP.
- *
- * Phase 1: definitions only. No screen consumes these yet, so adding this file
- * changes no rendered output.
  */
 
 // ── Raw palette (reference values; e.g. SVG gradients, canvas, charts) ────────
+// Dark-mode reference only — light-mode equivalents live in styles/theme.ts's
+// per-screen SVG gradient helpers, since a plain hex can't carry theme state.
 export const PALETTE = {
   emerald: { base: "#10B981", bright: "#34D399" },
   indigo:  { base: "#6366F1", bright: "#818CF8" },
@@ -35,58 +39,72 @@ export const PALETTE = {
 
 // ── Background elevation (3 steps) ────────────────────────────────────────────
 export const BACKGROUND = {
-  canvas:  "bg-[#050505]", // app base
-  surface: "bg-[#0A0A0B]", // cards, panels
-  raised:  "bg-[#111113]", // modals, dock, popovers
-  // Translucent variants for blurred chrome (top bar, floating dock).
-  canvasBlur: "bg-[#050505]/80",
-  raisedBlur: "bg-[#111113]/80",
+  canvas:  "bg-[var(--bg-canvas)]",
+  surface: "bg-[var(--bg-surface)]",
+  raised:  "bg-[var(--bg-raised)]",
+  canvasBlur: "bg-[var(--bg-canvas-blur)]",
+  raisedBlur: "bg-[var(--bg-raised-blur)]",
 } as const;
 
 // ── Translucent surfaces (cards layered over a busy canvas) ───────────────────
+// Dark keeps the exact white-opacity steps; light gets its own calibration
+// (see audit — the same opacity read on white is imperceptible).
 export const SURFACE = {
-  subtle:  "bg-white/[0.02]",
-  default: "bg-white/[0.04]",
+  subtle:  "bg-[var(--surface-subtle)]",
+  default: "bg-[var(--surface-default)]",
+  /** Hover/active state for subtle/default surfaces — consolidates the
+   *  undeclared bg-white/10, /[0.06], /[0.08] literals found across every
+   *  screen in the light-mode audit into one calibrated step. */
+  hover:   "bg-[var(--surface-hover)]",
 } as const;
 
 // ── Borders ───────────────────────────────────────────────────────────────────
 export const BORDER = {
-  hairline: "border-white/5",  // ~spec 6%; nearest native step + matches dominant existing usage
-  default:  "border-white/10", // inputs, dividers, interactive edges
-  strong:   "border-white/20", // hover / active / focus
+  hairline: "border-[var(--border-hairline)]",
+  default:  "border-[var(--border-default)]",
+  strong:   "border-[var(--border-strong)]",
 } as const;
 
 // ── Text ────────────────────────────────────────────────────────────────────
 export const TEXT = {
-  primary:   "text-white",    // #FFFFFF — headings, key values
-  secondary: "text-zinc-300", // #D4D4D8 — subheadings
-  tertiary:  "text-zinc-400", // #A1A1AA — captions, labels
-  disabled:  "text-zinc-500", // #71717A — placeholders
+  primary:   "text-[var(--text-primary)]",
+  secondary: "text-[var(--text-secondary)]",
+  tertiary:  "text-[var(--text-tertiary)]",
+  disabled:  "text-[var(--text-disabled)]",
 } as const;
 
 // ── Semantic / accent colors ──────────────────────────────────────────────────
-// Each token exposes only the treatments a screen actually needs. All entries are
-// full Tailwind class literals so the scanner can statically detect them.
+// Each token exposes only the treatments a screen actually needs. tint/border/ring
+// are pre-composed color-mix() results (defined in index.css) rather than a
+// Tailwind opacity modifier over an arbitrary var() — guarantees an identical
+// alpha-blended pixel independent of Tailwind's JIT var-color detection.
 export const COLOR = {
   success: {
-    text: "text-emerald-400", solid: "bg-emerald-500", solidHover: "hover:bg-emerald-400",
-    tint: "bg-emerald-500/10", border: "border-emerald-500/20", ring: "ring-emerald-500/40", hex: PALETTE.emerald,
+    text: "text-[var(--color-success-text)]", solid: "bg-[var(--color-success)]", solidHover: "hover:bg-[var(--color-success-hover)]",
+    tint: "bg-[var(--color-success-tint)]", border: "border-[var(--color-success-border)]", ring: "ring-[var(--color-success-ring)]", hex: PALETTE.emerald,
   },
   warning: {
-    text: "text-amber-400", textMuted: "text-amber-400/70", solid: "bg-amber-500", solidHover: "hover:bg-amber-400",
-    tint: "bg-amber-500/10", border: "border-amber-500/20", ring: "ring-amber-500/40", hex: PALETTE.amber,
+    text: "text-[var(--color-warning-text)]", textMuted: "text-[var(--color-warning-text-muted)]", solid: "bg-[var(--color-warning)]", solidHover: "hover:bg-[var(--color-warning-hover)]",
+    tint: "bg-[var(--color-warning-tint)]", border: "border-[var(--color-warning-border)]", ring: "ring-[var(--color-warning-ring)]", hex: PALETTE.amber,
   },
   danger: {
-    text: "text-red-400", solid: "bg-red-500", solidHover: "hover:bg-red-400",
-    tint: "bg-red-500/10", border: "border-red-500/20", ring: "ring-red-500/40", hex: PALETTE.red,
+    text: "text-[var(--color-danger-text)]", solid: "bg-[var(--color-danger)]", solidHover: "hover:bg-[var(--color-danger-hover)]",
+    tint: "bg-[var(--color-danger-tint)]", border: "border-[var(--color-danger-border)]", ring: "ring-[var(--color-danger-ring)]", hex: PALETTE.red,
   },
   intelligence: {
-    text: "text-indigo-400", solid: "bg-indigo-500", solidHover: "hover:bg-indigo-400",
-    tint: "bg-indigo-500/10", border: "border-indigo-500/20", ring: "ring-indigo-500/40", hex: PALETTE.indigo,
+    text: "text-[var(--color-intelligence-text)]", solid: "bg-[var(--color-intelligence)]", solidHover: "hover:bg-[var(--color-intelligence-hover)]",
+    tint: "bg-[var(--color-intelligence-tint)]", border: "border-[var(--color-intelligence-border)]", ring: "ring-[var(--color-intelligence-ring)]", hex: PALETTE.indigo,
   },
   premium: {
-    text: "text-[#E6B450]", solid: "bg-[#E6B450]", solidHover: "hover:bg-[#F0C97A]",
-    tint: "bg-[#E6B450]/10", border: "border-[#E6B450]/20", ring: "ring-[#E6B450]/40", hex: PALETTE.gold,
+    text: "text-[var(--color-premium)]", solid: "bg-[var(--color-premium)]", solidHover: "hover:bg-[var(--color-premium-hover)]",
+    tint: "bg-[var(--color-premium-tint)]", border: "border-[var(--color-premium-border)]", ring: "ring-[var(--color-premium-ring)]", hex: PALETTE.gold,
+  },
+  /** The "on target" / calm neutral fill — NEVER literal white or black.
+   *  Added to fix the bg-white-on-white bug found in Progress's macro bars,
+   *  Progress's calorie-adherence bars, and Weekly Report's score bars. */
+  neutral: {
+    text: "text-[var(--text-secondary)]", solid: "bg-[var(--color-neutral-solid)]",
+    tint: "bg-[var(--border-default)]", border: "border-[var(--border-default)]",
   },
 } as const;
 

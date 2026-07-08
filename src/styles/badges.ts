@@ -8,15 +8,15 @@
  * spec (DS v2 §5), intentionally distinct from the 12px-min body rule and the
  * 4px layout grid. Badges are the single sanctioned sub-12px exception.
  */
-import { COLOR, type SemanticColor } from "./colors";
+import { COLOR, TEXT, type SemanticColor } from "./colors";
 import { RADIUS } from "./radii";
 
 export type BadgeVariant = SemanticColor | "neutral";
 
 const NEUTRAL = {
-  text: "text-zinc-400",
-  tint: "bg-white/5",
-  border: "border-zinc-700/40",
+  text: TEXT.tertiary,
+  tint: "bg-[var(--surface-default)]",
+  border: "border-[var(--badge-neutral-border)]",
 } as const;
 
 /** Shared pill shell. */

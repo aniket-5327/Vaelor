@@ -17,7 +17,7 @@
 - [x] [ENG] CAMERA permission declared in `AndroidManifest.xml`, justified for barcode scanning only
 - [x] [ENG] Native Google Sign-In wired (web `signInWithPopup` unchanged; native uses `@capacitor-firebase/authentication`)
 - [x] [ENG] Release signing **config** wired in `android/app/build.gradle` to read a gitignored `keystore.properties` (falls back to debug signing if absent)
-- [ ] [OPS] **`android/keystore.properties` itself is absent from this checkout** (only `keystore.properties.example` is present); `vaelor-upload.jks` exists locally (generated 2026-07-04). A release build run from this checkout right now would silently sign with debug, not the upload key. Confirm the credentials file exists wherever the actual release build runs, or recreate it from the example + the backed-up password (see [ROADMAP.md](ROADMAP.md) Status Snapshot discrepancy note)
+- [x] [ENG] `android/keystore.properties` recreated 2026-07-07 (was absent from this checkout — see [CLAUDE_MEMORY.md](CLAUDE_MEMORY.md) Session 6) using the founder-supplied password, and **verified two ways**: `keytool -list` against the real `.jks` succeeded, and a real `./gradlew :app:bundleRelease` was run and its output AAB's embedded certificate (serial `1b268ac0ff2f86e6`) matches the upload keystore exactly — not a debug-signed fallback. A real signable release build now works from this checkout.
 - [x] [ENG] `firestore.rules` grants owner access to `mealTemplates` and `dailyUsage` subcollections
 - [x] [ENG] Verbose `console.*` stripped from production builds (`vite.config.ts` esbuild `drop`)
 - [x] [ENG] JS bundle code-split (521→301 KB gzip initial load)

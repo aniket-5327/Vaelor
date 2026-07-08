@@ -21,7 +21,7 @@
 | Release stage | Preparing Closed Testing |
 | Current sprint | Play Store Preparation |
 | Current highest priority | Configure Play Console + RevenueCat Dashboard (see below — this is the **active sprint task**; it does not supersede the separate legal-content blocker, see "Highest-priority next task") |
-| Blockers | Play Console app not created · RevenueCat dashboard not configured · Firebase release SHA not registered (see [KNOWN_BUGS.md](KNOWN_BUGS.md) B1) · upload keystore generated ✅ **but see nuance below — `keystore.properties` itself is absent from this checkout** |
+| Blockers | Play Console app not created · RevenueCat dashboard not configured · Firebase release SHA not registered (see [KNOWN_BUGS.md](KNOWN_BUGS.md) B1) — **upload keystore + `keystore.properties` both confirmed working 2026-07-07** (recreated and verified against a real signed build, see Session 6), no longer a blocker |
 | Last completed feature | RevenueCat integration (Phase 11) — note: Phase 12 (dashboard polish, performance pass, responsive layout, Recovery/Weekly Report redesign) has since landed in code and is documented in [CHANGELOG.md](CHANGELOG.md); "last completed feature" for sprint-tracking purposes still refers to the founder-facing monetization milestone |
 | Next feature | Play Console configuration |
 | Last updated | 2026-07-07 (previous snapshot: 2026-07-04, provided by founder; reconciled against repo state this session) |
@@ -40,8 +40,8 @@ launch (see [DECISIONS.md](DECISIONS.md) D7).
 - Firebase release SHA (Play App Signing fingerprint): **not yet registered** — matches [KNOWN_BUGS.md](KNOWN_BUGS.md) B1, previously flagged as unverifiable from code.
 - Upload keystore: reported "configured ✅" — **partially contradicted by this checkout**, see nuance below.
 
-**Discrepancy found (repo checked 2026-07-07, per skill rule 19 — repo wins, documented here rather than silently overwritten):**
-`android/keystore.properties` does not exist in this working tree — only `android/keystore.properties.example` (the template) is present. `vaelor-upload.jks` does exist (file dated 2026-07-04, consistent with "keystore generated" on that date). So the **upload key itself was generated**, but the **credentials file that wires it into the Gradle release build was not carried into this checkout** (it's correctly gitignored, so this could simply mean it exists on a different machine, or was never copied here — not that it was lost). Per `android/app/build.gradle`'s documented fallback, `./gradlew :app:bundleRelease` run from this checkout right now would silently **sign with debug**, not the upload key — not uploadable to Play as-is. **Ask the user to confirm** whether `keystore.properties` exists on whichever machine will actually run the release build, or whether it needs to be recreated from `keystore.properties.example` + the backed-up password (per `docs/android/release-signing.md` §2).
+**Discrepancy found and resolved (repo checked 2026-07-07, per skill rule 19 — repo wins, documented here rather than silently overwritten):**
+`android/keystore.properties` did not exist in this working tree — only `android/keystore.properties.example` (the template) was present, despite `vaelor-upload.jks` existing (dated 2026-07-04). Searched two other local Vaelor checkouts on this machine (`C:\Users\anike\antigravity\Vaelor` — a disconnected, non-git snapshot frozen at the original 2026-05-31 bootstrap, predates `android/` entirely; and a OneDrive path referenced in `implementation_plan.md`, which doesn't exist on this machine) — neither held the file either. Most likely explanation: it was either never written after the `.jks` was generated, or was removed by an untracked-file-deleting operation (e.g. `git clean -fdx`) at some point, since it's correctly gitignored. **Resolved:** recreated from `keystore.properties.example` using the founder-supplied password, verified against the real keystore via `keytool -list` and a real `./gradlew :app:bundleRelease` (output AAB's certificate fingerprint matches the upload key exactly, not a debug fallback). See [CLAUDE_MEMORY.md](CLAUDE_MEMORY.md) Session 6 for the full investigation.
 
 ## Critical path to public launch (Play Store Production track)
 
@@ -111,10 +111,18 @@ launch (see [DECISIONS.md](DECISIONS.md) D7).
 **Two parallel-track priorities are active — neither supersedes the other, they gate different things:**
 
 ### Track A — Active sprint task (per founder, 2026-07-04): Configure Play Console + RevenueCat Dashboard
-Concrete next steps, all Console/OPS work, not engineering:
-1. Create the app in Play Console (package `com.vaelor.app`, category Health & Fitness).
-2. Register both the upload-key SHA-1 **and** the Play App Signing SHA-1 on the Firebase Android app, then re-download `google-services.json` — without this, Play-distributed builds fail native Google Sign-In with `DEVELOPER_ERROR` (see [KNOWN_BUGS.md](KNOWN_BUGS.md) B1).
-3. Configure the RevenueCat dashboard and wire the API key in — **full 5-phase roadmap (dashboard setup → key wiring → native device testing → entitlement trust-boundary decision → legal versioning) is in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) Stage 4**, expanded 2026-07-07 after confirming by direct code trace that the purchase button/handler/persistence chain has no engineering gap — the block is 100% Console configuration + native testing.
+**Concrete, ordered, ready-to-execute as of 2026-07-07** (Track A's build-signing
+sub-blocker is resolved — see Session 6 — so a real signable AAB is sitting at
+`android/app/build/outputs/bundle/release/app-release.aab`, ready to upload):
+
+1. Create the app in Play Console (package `com.vaelor.app`, category Health & Fitness) — skip if already done.
+2. Upload `android/app/build/outputs/bundle/release/app-release.aab` to the **Internal Testing** track.
+3. Add yourself (and any testers) by Google account email under Internal Testing → testers.
+4. Register **both** SHA-1 fingerprints on the Firebase Android app (`com.vaelor.app`), then re-download `google-services.json` — without this, Play-distributed builds fail native Google Sign-In with `DEVELOPER_ERROR` (see [KNOWN_BUGS.md](KNOWN_BUGS.md) B1):
+   - **Upload-key SHA-1** (already known): `11:88:C1:16:56:52:26:6D:ED:67:59:D1:7F:9B:7E:C9:EB:52:A2:18`
+   - **Play App Signing SHA-1** — only visible *after* step 2's upload completes: Play Console → app → Setup → App integrity → App signing.
+5. After both fingerprints are added, re-download `google-services.json`, replace `android/app/google-services.json`, `npx cap sync android`, and produce a fresh signed AAB (a Claude session can do this once you hand over the new file).
+6. Configure the RevenueCat dashboard and wire the API key in — **full 5-phase roadmap (dashboard setup → key wiring → native device testing → entitlement trust-boundary decision → legal versioning) is in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) Stage 4**, expanded 2026-07-07 after confirming by direct code trace that the purchase button/handler/persistence chain has no engineering gap — the block is 100% Console configuration + native testing. **This step is independent of steps 1–5 and can run in parallel.**
 
 This is what's needed to get a build into **Closed Testing** — it does not by itself clear the bar for public Production.
 

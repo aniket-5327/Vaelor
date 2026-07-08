@@ -96,11 +96,11 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
           transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
           className={`${CARD_RADIUS} border ${COLOR.warning.border} ${COLOR.warning.tint} ${LAYOUT.cardPadding} flex items-start gap-4`}
         >
-          <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-amber-500/15 to-amber-600/5 border ${COLOR.warning.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(245,158,11,0.12)]`}>
+          <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-[var(--color-warning-tint)] to-transparent border ${COLOR.warning.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_var(--icon-badge-glow-warning-soft)]`}>
             <Utensils className={`w-5 h-5 ${COLOR.warning.text}`} />
           </div>
           <div className="flex flex-col gap-2 min-w-0 pt-0.5">
-            <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]`}>
+            <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] ${COLOR.warning.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-warning)]`}>
               Nutrition Hub
             </span>
             <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
@@ -112,9 +112,9 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
         {/* ── Action cards ── */}
         <div className="flex flex-col gap-2">
           <div className="flex justify-between items-end mb-2">
-            <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-zinc-900 to-amber-900/20 border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 shadow-[0_0_15px_rgba(245,158,11,0.1)]`}>
+            <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-[var(--chip-gradient-from)] to-[var(--chip-gradient-to)] border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 shadow-[0_0_15px_var(--chip-glow-warning)]`}>
               <Zap className={`w-3.5 h-3.5 ${COLOR.warning.text}`} />
-              <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]`}>
+              <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] ${COLOR.warning.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-warning)]`}>
                 Log Food
               </span>
             </div>
@@ -127,7 +127,7 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, ease: EASE, delay: 0.22 + i * 0.07 }}
               onClick={() => onOpenFlow?.(action.flow)}
-              className={`flex items-center gap-4 w-full ${SURFACE.default} hover:bg-white/5 border ${BORDER.default} hover:border-white/20 ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-all duration-150`}
+              className={`flex items-center gap-4 w-full ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:${BORDER.strong} ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-all duration-150`}
             >
               {/* Icon badge */}
               <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center shrink-0`}>

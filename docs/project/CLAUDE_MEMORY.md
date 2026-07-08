@@ -467,3 +467,99 @@ correct move demonstrated here is to re-verify against the actual code before ac
 not to assume the docs are wrong, and not to assume the user is wrong, but to trace it.
 Twice now (keystore.properties in Session 4, this payment claim in Session 5) the code
 told a more precise story than the claim in front of me.
+
+---
+
+### Session 6 — 2026-07-07 — Recover `android/keystore.properties`; verify against a real signed build
+
+#### User Request
+User pushed back on Session 4/5's finding that `android/keystore.properties` was
+absent ("wait keystore properties should exist, we did that.."), then in a follow-up
+message supplied the password they remembered and asked "where did it go."
+
+#### Work Completed
+1. Did not just re-run the same check — searched for alternate local checkouts that
+   might hold the file, since the user's own memory notes flag a concurrent-session
+   risk. Found two: `C:\Users\anike\antigravity\Vaelor` (exists, but is a disconnected
+   non-git snapshot frozen at the 2026-05-31 bootstrap — no `android/` folder exists
+   there at all, so it structurally cannot hold the file) and a OneDrive path referenced
+   in `implementation_plan.md` (`C:\Users\anike\OneDrive\Documents\GitHub\Vaelor`),
+   which doesn't exist on this machine. Neither explains the gap.
+2. Concluded the file was genuinely absent from every locatable copy on this machine —
+   most likely removed by an untracked/ignored-file-deleting operation at some point
+   (it's correctly gitignored, so a `git clean -fdx` or similar would silently remove
+   it) rather than never created, though the exact cause is unrecoverable from
+   available evidence.
+3. User supplied a password in plaintext in chat. Did not echo it back in any response,
+   and wrote it only into the local gitignored `android/keystore.properties` file —
+   never into any `docs/project/*.md` file or commit message.
+4. Did not just trust the password — validated it two independent ways: (a)
+   `keytool -list -v` against the real `vaelor-upload.jks` succeeded (found `keytool`
+   via Android Studio's bundled JBR at
+   `C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe`, since it wasn't on
+   PATH); (b) ran a real `./gradlew :app:bundleRelease` (needed `JAVA_HOME` set to the
+   same JBR path) and confirmed the produced AAB's embedded signing certificate
+   (serial `1b268ac0ff2f86e6`, matching SHA1/SHA256) is identical to the upload
+   keystore's own certificate — i.e. a genuinely upload-key-signed release bundle, not
+   a stale/debug-signed artifact despite Gradle reporting some signing tasks
+   "UP-TO-DATE" (which could otherwise have been a false-positive success signal).
+5. Assumed `keyPassword` equals `storePassword` (the user only gave one password) —
+   this matches `keytool`'s interactive default when generating without an explicit
+   `-keypass`, and the successful real build confirms this assumption was correct.
+6. Updated `RELEASE_CHECKLIST.md` (Stage 0 keystore item flipped to `[x]`, with the
+   verification method recorded) and `ROADMAP.md` (Status Snapshot blocker list and
+   the Session-4 discrepancy note both updated to reflect resolution).
+
+#### Files Modified
+- `android/keystore.properties` (new — **contains a real credential, gitignored,
+  never to be committed; do not read this file's contents into any future
+  documentation, memory entry, or commit**)
+- `docs/project/RELEASE_CHECKLIST.md` (edited — Stage 0 keystore item resolved)
+- `docs/project/ROADMAP.md` (edited — Status Snapshot + discrepancy note resolved)
+- `docs/project/CLAUDE_MEMORY.md` (this entry)
+- Build artifacts produced under `android/app/build/outputs/bundle/release/` (gitignored,
+  not committed, purely a validation byproduct)
+
+#### Validation
+Ran `npm run build`-equivalent for Android: a full `./gradlew :app:bundleRelease`
+completed with `BUILD SUCCESSFUL`, and the output artifact's signing certificate was
+independently verified against the source keystore via `keytool -printcert -jarfile`.
+This is a stronger validation than the project's usual `npm run build`/`npm run lint`
+gate (which doesn't touch Android signing at all) — appropriate given the change
+being validated was specifically about release-signing credentials.
+
+#### Commits
+None — not requested this session. **Note for whoever commits next: `git status` will
+show `android/keystore.properties` as untracked only if `.gitignore` is somehow not
+matching it — confirmed in Session 4 that `.gitignore:11` correctly targets this exact
+path, so it should never appear in `git status` at all. If it ever does appear as
+addable, stop and double check before staging anything in `android/`.**
+
+#### Decisions
+Treated the user-supplied password as sensitive from the moment it appeared in chat,
+even though the user had already typed it themselves — didn't compound the exposure
+by echoing it into my own response text or into any persisted file other than the one
+gitignored properties file that's supposed to hold it.
+
+#### Bugs Found
+None new — this closes out the gap flagged in Session 4/5, it doesn't reveal a new one.
+
+#### Bugs Fixed
+The release-signing gap from Session 4 ("a release build run from this checkout would
+silently sign with debug") is now fixed and verified. Track A (per Session 4/5's
+roadmap) had two independent blockers — this closes the build-signing one; Play
+Console app creation, RevenueCat dashboard config, and Firebase SHA registration
+remain open.
+
+#### Remaining Work
+Unchanged from Session 5's roadmap otherwise — Play Console app, RevenueCat dashboard,
+Firebase release-SHA registration, and native device purchase testing are all still
+open. The one item this session removes from that list is "produce a real signable
+build," which is now unblocked.
+
+#### Notes
+The two other local checkouts found on this machine (`antigravity/Vaelor`, and the
+OneDrive path referenced only in a doc, not present on disk) are worth knowing about
+for future sessions but are not active/relevant to `C:\Dev\Vaelor` — the antigravity
+one in particular is stale enough (pre-`android/`, pre-`src/`, no `.git`) that it
+should not be treated as a second source of truth for anything.

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import { Heart, Brain, Shield, Check } from "lucide-react";
 import { FONT, TYPE } from "../styles/typography";
-import { COLOR, TEXT } from "../styles/colors";
+import { COLOR, TEXT, BORDER, SURFACE, BACKGROUND } from "../styles/colors";
 import { LEGAL_ROUTES } from "../config/legal";
 
 interface WelcomeScreenProps {
@@ -57,11 +57,11 @@ export default function WelcomeScreen({
   const [confirmedAge, setConfirmedAge] = useState(false);
   const canSignIn = agreedToLegal && confirmedAge;
   return (
-    <div id="welcome-screen" className="flex flex-col justify-between h-full p-8 relative overflow-hidden bg-[#050505] font-sans pb-12">
+    <div id="welcome-screen" className={`flex flex-col justify-between h-full p-8 relative overflow-hidden ${BACKGROUND.canvas} font-sans pb-12`}>
       {/* Background ambient luxury glow and dimensional gradients */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-zinc-800/10 via-[#050505] to-[#050505] pointer-events-none" />
-      <div className="absolute inset-x-0 top-0 h-[30vh] bg-gradient-to-b from-white/[0.02] to-transparent pointer-events-none" />
-      <div className="absolute top-[25%] left-1/2 -translate-x-1/2 w-96 h-96 bg-zinc-400/[0.02] rounded-full blur-[100px] pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[var(--card-sheen)] via-[var(--bg-canvas)] to-[var(--bg-canvas)] pointer-events-none" />
+      <div className="absolute inset-x-0 top-0 h-[30vh] bg-gradient-to-b from-[var(--card-sheen)] to-transparent pointer-events-none" />
+      <div className="absolute top-[25%] left-1/2 -translate-x-1/2 w-96 h-96 bg-[var(--card-sheen)] rounded-full blur-[100px] pointer-events-none" />
 
       {/* Top Brand Tag Subtlety */}
       <motion.div 
@@ -71,17 +71,17 @@ export default function WelcomeScreen({
         className="flex justify-between items-center z-10 w-full pb-4"
       >
         {/* Biometric Sync badge in top-left */}
-        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.02] border border-white/5 text-[11px] font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:bg-white/[0.04] transition-colors cursor-default`}>
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent skew-x-[-20deg] animate-shine pointer-events-none" />
-          <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 relative z-10 shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
-          <span className={`relative z-10 text-white/90 font-medium ${FONT.body}`}>Cloud Sync</span>
+        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full ${SURFACE.subtle} border ${BORDER.hairline} text-[11px] font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:${SURFACE.default} transition-colors cursor-default`}>
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--surface-hover)] to-transparent skew-x-[-20deg] animate-shine pointer-events-none" />
+          <span className={`w-1.5 h-1.5 rounded-full ${TEXT.disabled} bg-current relative z-10 shadow-[0_0_8px_var(--glow-white)]`} />
+          <span className={`relative z-10 ${TEXT.primary} font-medium ${FONT.body}`}>Cloud Sync</span>
         </div>
 
         {/* v1.2 version badge in top-right with shimmer/glow */}
-        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.02] border border-white/5 text-[11px] font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:bg-white/[0.04] transition-colors cursor-default`}>
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent skew-x-[-20deg] animate-shine pointer-events-none" />
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 relative z-10 shadow-[0_0_8px_rgba(245,158,11,0.8)] animate-pulse" />
-          <span className={`relative z-10 text-white/90 font-medium ${FONT.body}`}>v1.2</span>
+        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full ${SURFACE.subtle} border ${BORDER.hairline} text-[11px] font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:${SURFACE.default} transition-colors cursor-default`}>
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--surface-hover)] to-transparent skew-x-[-20deg] animate-shine pointer-events-none" />
+          <span className={`w-1.5 h-1.5 rounded-full ${COLOR.warning.solid} relative z-10 shadow-[0_0_8px_var(--icon-badge-glow-warning)] animate-pulse`} />
+          <span className={`relative z-10 ${TEXT.primary} font-medium ${FONT.body}`}>v1.2</span>
         </div>
       </motion.div>
 
@@ -90,7 +90,7 @@ export default function WelcomeScreen({
         <motion.div 
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="z-50 w-full max-w-sm mx-auto my-3 p-4 rounded-xl border border-white/5 bg-zinc-950/80 backdrop-blur-md shadow-[0_12px_40px_rgba(0,0,0,0.8)] relative"
+          className={`z-50 w-full max-w-sm mx-auto my-3 p-4 rounded-xl border ${BORDER.hairline} ${BACKGROUND.raisedBlur} backdrop-blur-md shadow-[var(--shadow-raised)] relative`}
         >
           <div className="flex flex-col gap-2">
             <div className="flex justify-between items-center">
@@ -167,9 +167,9 @@ export default function WelcomeScreen({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1.4, delay: 0.4 }}
-            className={`flex items-center justify-center px-4 py-2.5 rounded-xl bg-white/[0.02] border border-white/5 text-[11px] font-sans tracking-[0.2em] ${TEXT.disabled} uppercase backdrop-blur-md shadow-sm`}
+            className={`flex items-center justify-center px-4 py-2.5 rounded-xl ${SURFACE.subtle} border ${BORDER.hairline} text-[11px] font-sans tracking-[0.2em] ${TEXT.disabled} uppercase backdrop-blur-md shadow-sm`}
           >
-            ATHLETE ACCOUNT : <span className="text-white font-semibold ml-1.5">{autherName}</span>
+            ATHLETE ACCOUNT : <span className={`${TEXT.primary} font-semibold ml-1.5`}>{autherName}</span>
           </motion.div>
         ) : (
           <motion.p 
@@ -187,7 +187,7 @@ export default function WelcomeScreen({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1.2, delay: 0.5 }}
-          className="grid grid-cols-3 gap-3 w-full max-w-sm mt-8 border-t border-b border-white/[0.05] py-5 bg-gradient-to-r from-transparent via-white/[0.01] to-transparent"
+          className={`grid grid-cols-3 gap-3 w-full max-w-sm mt-8 border-t border-b ${BORDER.hairline} py-5 bg-gradient-to-r from-transparent via-[var(--card-sheen)] to-transparent`}
         >
           {/* Performance: Heart + Amber Glow */}
           <div className="flex flex-col items-center">
@@ -198,7 +198,7 @@ export default function WelcomeScreen({
               transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
               style={{ filter: "drop-shadow(0 0 4px rgba(245,158,11,0.5))" }}
             >
-              <Heart className="w-3.5 h-3.5 text-amber-500 mb-2" />
+              <Heart className={`w-3.5 h-3.5 ${COLOR.warning.text} mb-2`} />
             </motion.div>
             <span className={`text-[11px] uppercase font-sans tracking-widest ${TEXT.primary} font-medium`}>Performance</span>
             <motion.span 
@@ -215,7 +215,7 @@ export default function WelcomeScreen({
           </div>
 
           {/* Insights: Brain + Cyan Glow */}
-          <div className="flex flex-col items-center border-l border-r border-white/5 px-2">
+          <div className={`flex flex-col items-center border-l border-r ${BORDER.hairline} px-2`}>
             <motion.div
               animate={{
                 opacity: [0.6, 1, 0.6]
@@ -248,7 +248,7 @@ export default function WelcomeScreen({
               transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 1 }}
               style={{ filter: "drop-shadow(0 0 4px rgba(16,185,129,0.5))" }}
             >
-              <Shield className="w-3.5 h-3.5 text-emerald-400 mb-2" />
+              <Shield className={`w-3.5 h-3.5 ${COLOR.success.text} mb-2`} />
             </motion.div>
             <span className={`text-[11px] uppercase font-sans tracking-widest ${TEXT.primary} font-medium`}>Recovery</span>
             <motion.span 
@@ -280,12 +280,12 @@ export default function WelcomeScreen({
               disabled={isAuthLoading || !canSignIn}
               className={`w-full active:scale-[0.98] transition-all duration-300 relative group font-normal py-4 px-6 rounded-2xl font-sans text-[11px] tracking-[0.2em] uppercase overflow-hidden flex items-center justify-center gap-2.5 ${
                 canSignIn
-                  ? "bg-white text-zinc-950 shadow-[0_4px_24px_rgba(255,255,255,0.15)]"
-                  : "bg-white/10 text-white/30 cursor-not-allowed"
+                  ? "bg-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] shadow-[0_4px_24px_var(--glow-white)]"
+                  : `bg-[var(--surface-hover)] ${TEXT.disabled} cursor-not-allowed`
               }`}
             >
               {isAuthLoading ? (
-                <span className={`animate-pulse tracking-widest ${FONT.body} text-[11px] text-zinc-700`}>Connecting...</span>
+                <span className={`animate-pulse tracking-widest ${FONT.body} text-[11px] text-[var(--sandbox-header-ink-muted)]`}>Connecting...</span>
               ) : (
                 <>
                   <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
@@ -306,10 +306,10 @@ export default function WelcomeScreen({
                 aria-label="I confirm I am 18 years of age or older"
                 onClick={() => setConfirmedAge((v) => !v)}
                 className={`mt-px shrink-0 w-4 h-4 rounded-[5px] border flex items-center justify-center transition-colors ${
-                  confirmedAge ? "bg-white border-white" : "bg-white/[0.03] border-white/20 hover:border-white/40"
+                  confirmedAge ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]" : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
                 }`}
               >
-                {confirmedAge && <Check className="w-3 h-3 text-zinc-950" strokeWidth={3} />}
+                {confirmedAge && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
               </button>
               <p className={`text-[10px] leading-relaxed ${TEXT.tertiary} text-left`}>
                 I confirm I am 18 years of age or older.
@@ -326,17 +326,17 @@ export default function WelcomeScreen({
                 aria-label="I have read and agree to the Privacy Policy and Terms"
                 onClick={() => setAgreedToLegal((v) => !v)}
                 className={`mt-px shrink-0 w-4 h-4 rounded-[5px] border flex items-center justify-center transition-colors ${
-                  agreedToLegal ? "bg-white border-white" : "bg-white/[0.03] border-white/20 hover:border-white/40"
+                  agreedToLegal ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]" : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
                 }`}
               >
-                {agreedToLegal && <Check className="w-3 h-3 text-zinc-950" strokeWidth={3} />}
+                {agreedToLegal && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
               </button>
               <p className={`text-[10px] leading-relaxed ${TEXT.tertiary} text-left`}>
                 I have read and agree to the{" "}
                 <button
                   type="button"
                   onClick={() => navigate(LEGAL_ROUTES.privacy)}
-                  className="text-white/80 underline underline-offset-2 hover:text-white transition-colors"
+                  className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} transition-colors`}
                 >
                   Privacy Policy
                 </button>{" "}
@@ -344,7 +344,7 @@ export default function WelcomeScreen({
                 <button
                   type="button"
                   onClick={() => navigate(LEGAL_ROUTES.terms)}
-                  className="text-white/80 underline underline-offset-2 hover:text-white transition-colors"
+                  className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} transition-colors`}
                 >
                   Terms
                 </button>
@@ -358,7 +358,7 @@ export default function WelcomeScreen({
               <>
                 <button
                   onClick={onRestore}
-                  className="w-full active:scale-[0.98] transition-all duration-300 relative group bg-white text-zinc-950 font-normal py-4 px-6 rounded-2xl font-sans text-[11px] tracking-[0.2em] uppercase shadow-[0_4px_24px_rgba(255,255,255,0.15)] overflow-hidden"
+                  className="w-full active:scale-[0.98] transition-all duration-300 relative group bg-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] font-normal py-4 px-6 rounded-2xl font-sans text-[11px] tracking-[0.2em] uppercase shadow-[0_4px_24px_var(--glow-white)] overflow-hidden"
                 >
                   <span className="relative z-10 flex items-center justify-center gap-2">
                     Enter Dashboard
@@ -368,7 +368,7 @@ export default function WelcomeScreen({
                 <button
                   id="btn-start-analysis"
                   onClick={onStart}
-                  className="w-full active:scale-[0.98] transition-all duration-300 relative group bg-white/5 border border-white/10 text-white/50 hover:text-white/90 hover:bg-white/10 hover:border-white/20 py-3 px-6 rounded-2xl font-sans font-light text-[11px] tracking-[0.2em] uppercase overflow-hidden"
+                  className={`w-full active:scale-[0.98] transition-all duration-300 relative group ${SURFACE.default} border ${BORDER.default} ${TEXT.tertiary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] hover:${BORDER.strong} py-3 px-6 rounded-2xl font-sans font-light text-[11px] tracking-[0.2em] uppercase overflow-hidden`}
                 >
                   <span className="relative z-10 flex items-center justify-center gap-2">
                     New Core Assessment
@@ -380,9 +380,9 @@ export default function WelcomeScreen({
                 <button
                   id="btn-start-analysis"
                   onClick={onStart}
-                  className="w-full active:scale-[0.98] transition-all duration-300 relative group bg-white/5 border border-white/10 text-white/90 hover:bg-white/10 hover:border-white/20 py-4 px-6 rounded-2xl font-sans font-light text-[11px] tracking-[0.2em] uppercase shadow-[0_0_20px_rgba(255,255,255,0.03),inset_0_0_15px_rgba(255,255,255,0.02)] overflow-hidden"
+                  className={`w-full active:scale-[0.98] transition-all duration-300 relative group ${SURFACE.default} border ${BORDER.default} ${TEXT.primary} hover:bg-[var(--surface-hover)] hover:${BORDER.strong} py-4 px-6 rounded-2xl font-sans font-light text-[11px] tracking-[0.2em] uppercase shadow-[0_0_20px_var(--card-sheen),inset_0_0_15px_var(--card-sheen)] overflow-hidden`}
                 >
-                  <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/[0.05] to-white/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 ease-in-out" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--surface-hover)] to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 ease-in-out" />
                   
                   <span className="relative z-10 flex items-center justify-center gap-2">
                     Begin Onboarding UI
@@ -391,11 +391,11 @@ export default function WelcomeScreen({
 
                 <button
                   onClick={onLogout}
-                  className="w-full active:scale-[0.98] transition-all duration-300 relative group bg-white/5 border border-white/10 text-red-500 hover:text-red-400 hover:bg-white/10 hover:border-white/20 py-4 px-6 rounded-2xl font-sans font-light text-[11px] tracking-[0.2em] uppercase shadow-[0_0_20px_rgba(239,68,68,0.1),inset_0_0_15px_rgba(239,68,68,0.02)] overflow-hidden"
+                  className={`w-full active:scale-[0.98] transition-all duration-300 relative group ${SURFACE.default} border ${BORDER.default} ${COLOR.danger.text} hover:text-[var(--color-danger-hover)] hover:bg-[var(--surface-hover)] hover:${BORDER.strong} py-4 px-6 rounded-2xl font-sans font-light text-[11px] tracking-[0.2em] uppercase shadow-[0_0_20px_var(--color-danger-tint),inset_0_0_15px_var(--color-danger-tint)] overflow-hidden`}
                 >
-                  <div className="absolute inset-0 bg-gradient-to-r from-red-500/0 via-red-500/[0.05] to-red-500/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 ease-in-out" />
-                  
-                  <span className="relative z-10 flex items-center justify-center gap-2 [text-shadow:0_0_8px_rgba(239,68,68,0.5)] font-semibold">
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--color-danger-tint)] to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 ease-in-out" />
+
+                  <span className={`relative z-10 flex items-center justify-center gap-2 [text-shadow:0_0_8px_var(--color-danger-ring)] font-semibold`}>
                     Logout
                   </span>
                 </button>

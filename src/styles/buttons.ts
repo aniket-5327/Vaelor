@@ -1,16 +1,17 @@
 /**
  * Vaelor Design System v2 — Button Hierarchy
  *
- * Five tiers, four sizes. One Primary per view. Variant strings are written as
- * full class literals (so the Tailwind scanner detects every state, including
- * `hover:` and `focus-visible:`); the comments note which color token each
- * realizes. Phase 1: definitions only — no screen uses these yet.
+ * Five tiers, four sizes. One Primary per view. Composed from the same
+ * COLOR/TEXT/BACKGROUND/BORDER tokens every other surface uses (colors.ts),
+ * so a theme switch re-themes every button with zero changes here — dark
+ * mode's rendered values are unchanged from before the theme system existed.
  */
 import { RADIUS } from "./radii";
+import { COLOR, TEXT, BACKGROUND, BORDER } from "./colors";
 
 export const BUTTON_BASE =
   `inline-flex items-center justify-center font-semibold ${RADIUS.md} transition-all ` +
-  `active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20 ` +
+  `active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ` +
   `disabled:opacity-40 disabled:pointer-events-none`;
 
 export const BUTTON_SIZE = {
@@ -22,11 +23,17 @@ export const BUTTON_SIZE = {
 export type ButtonSize = keyof typeof BUTTON_SIZE;
 
 export const BUTTON_VARIANT = {
-  primary:   "bg-emerald-500 hover:bg-emerald-400 text-white",                         // color.success
-  secondary: "bg-[#0A0A0B] border border-white/10 hover:border-white/20 text-white",   // surface + border
-  ghost:     "bg-transparent text-zinc-300 hover:bg-white/5",                          // low-emphasis
-  danger:    "bg-transparent text-red-400 border border-red-500/20 hover:bg-red-500/10", // color.danger
-  premium:   "bg-[#E6B450] hover:bg-[#F0C97A] text-[#050505]",                         // color.premium
+  // On-color text: white reads correctly against the success fill in both
+  // themes (light mode's fill is a deepened emerald-700, still dark enough
+  // for white text), so this one stays a literal rather than a token.
+  primary:   `${COLOR.success.solid} ${COLOR.success.solidHover} text-white`,
+  secondary: `${BACKGROUND.surface} border ${BORDER.default} hover:${BORDER.strong} ${TEXT.primary}`,
+  ghost:     `bg-transparent ${TEXT.secondary} hover:bg-[var(--surface-default)]`,
+  danger:    `bg-transparent ${COLOR.danger.text} border ${COLOR.danger.border} hover:${COLOR.danger.tint}`,
+  // Premium's fill flips from light gold (dark mode) to deep bronze (light
+  // mode) — the on-color ink needs to flip with it, so it's a dedicated
+  // theme-aware var rather than a fixed literal.
+  premium:   `${COLOR.premium.solid} ${COLOR.premium.solidHover} text-[var(--color-premium-ink)]`,
 } as const;
 export type ButtonVariant = keyof typeof BUTTON_VARIANT;
 

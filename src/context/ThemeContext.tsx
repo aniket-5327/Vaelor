@@ -1,0 +1,79 @@
+import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from "react";
+
+export type ThemePreference = "dark" | "light" | "system";
+export type ResolvedTheme = "dark" | "light";
+
+const STORAGE_KEY = "vaelor_theme_preference";
+
+interface ThemeContextValue {
+  /** What the user chose (or "system" if they haven't). */
+  preference: ThemePreference;
+  /** What's actually applied right now — "system" is always resolved to dark/light. */
+  resolvedTheme: ResolvedTheme;
+  setPreference: (pref: ThemePreference) => void;
+}
+
+const ThemeContext = createContext<ThemeContextValue | null>(null);
+
+function getSystemTheme(): ResolvedTheme {
+  if (typeof window === "undefined" || !window.matchMedia) return "dark";
+  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+
+function readStoredPreference(): ThemePreference {
+  if (typeof window === "undefined") return "system";
+  const stored = window.localStorage.getItem(STORAGE_KEY);
+  return stored === "dark" || stored === "light" || stored === "system" ? stored : "system";
+}
+
+function applyTheme(theme: ResolvedTheme) {
+  const html = document.documentElement;
+  html.setAttribute("data-theme", theme);
+  html.style.backgroundColor = theme === "light" ? "#F7F7F9" : "#09090b";
+  html.style.colorScheme = theme;
+}
+
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  // Lazy initializers keep this in sync with the inline script in index.html —
+  // no flash, no redundant first-render mismatch.
+  const [preference, setPreferenceState] = useState<ThemePreference>(readStoredPreference);
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
+    preference === "system" ? getSystemTheme() : preference
+  );
+
+  useEffect(() => {
+    const resolved = preference === "system" ? getSystemTheme() : preference;
+    setResolvedTheme(resolved);
+    applyTheme(resolved);
+  }, [preference]);
+
+  // Live-update if the OS theme changes mid-session while on "system".
+  useEffect(() => {
+    if (preference !== "system" || typeof window === "undefined" || !window.matchMedia) return;
+    const mql = window.matchMedia("(prefers-color-scheme: light)");
+    const handleChange = () => {
+      const resolved = getSystemTheme();
+      setResolvedTheme(resolved);
+      applyTheme(resolved);
+    };
+    mql.addEventListener("change", handleChange);
+    return () => mql.removeEventListener("change", handleChange);
+  }, [preference]);
+
+  const setPreference = useCallback((pref: ThemePreference) => {
+    setPreferenceState(pref);
+    window.localStorage.setItem(STORAGE_KEY, pref);
+  }, []);
+
+  return (
+    <ThemeContext.Provider value={{ preference, resolvedTheme, setPreference }}>
+      {children}
+    </ThemeContext.Provider>
+  );
+}
+
+export function useTheme(): ThemeContextValue {
+  const ctx = useContext(ThemeContext);
+  if (!ctx) throw new Error("useTheme must be used within a ThemeProvider");
+  return ctx;
+}

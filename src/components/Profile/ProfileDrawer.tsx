@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { User, Edit3, Settings, Shield, LogOut, ArrowLeft, FileText, Mail, Trash2 } from "lucide-react";
+import { User, Edit3, Settings, Shield, LogOut, ArrowLeft, FileText, Mail, Trash2, Sun, Moon, Monitor } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, SubscriptionState } from "../../types";
 import type { CustomerInfo } from "@revenuecat/purchases-capacitor";
@@ -10,7 +10,9 @@ import { User as FirebaseUser } from "firebase/auth";
 import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED } from "../../utils/firebase";
 import { resolveEffectiveTier, trialDaysRemaining } from "../../utils/subscription";
 import { mockAnswers, mockAiAnalysis } from "../../utils/mockData";
+import { useTheme, type ThemePreference } from "../../context/ThemeContext";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../../styles/colors";
+import { BACKDROP } from "../../styles/elevation";
 import { RADIUS, CARD_RADIUS } from "../../styles/radii";
 import { TYPE } from "../../styles/typography";
 import { badge, statusDot } from "../../styles/badges";
@@ -58,6 +60,7 @@ export function ProfileDrawer({
 }: ProfileDrawerProps) {
 
   const navigate = useNavigate();
+  const { preference: themePreference, setPreference: setThemePreference } = useTheme();
 
   // Local state for erase confirmation modal
   const [showEraseConfirm, setShowEraseConfirm] = useState(false);
@@ -131,7 +134,7 @@ export function ProfileDrawer({
              exit={{ opacity: 0 }}
              transition={{ duration: 0.25, ease: "easeOut" }}
              onClick={handleClose}
-             className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[900]"
+             className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[900]`}
           />
           
           {/* Drawer Panel */}
@@ -174,31 +177,31 @@ export function ProfileDrawer({
               <div className="p-6 flex flex-col gap-6 overflow-y-auto flex-1 font-sans">
                 <div className="mb-2">
                   <span className={statusDot("success")}>
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+                    <span className={`w-1.5 h-1.5 rounded-full ${COLOR.success.solid} animate-pulse shadow-[0_0_8px_var(--status-dot-glow)]`} />
                     Profile Calibrated
                   </span>
                 </div>
                 
                 <div className="space-y-1">
 
-                  <button onClick={() => onSectionChange("edit")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
-                    <Edit3 className="w-5 h-5 text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.25)] transition-colors" />
+                  <button onClick={() => onSectionChange("edit")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-[var(--surface-default)] transition-colors group`}>
+                    <Edit3 className="w-5 h-5 text-[var(--text-primary)] drop-shadow-[0_0_6px_var(--text-glow-white)] transition-colors" />
                     <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Edit Profile</span>
                   </button>
-                  <button onClick={() => onSectionChange("account")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
-                    <User className="w-5 h-5 text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.25)] transition-colors" />
+                  <button onClick={() => onSectionChange("account")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-[var(--surface-default)] transition-colors group`}>
+                    <User className="w-5 h-5 text-[var(--text-primary)] drop-shadow-[0_0_6px_var(--text-glow-white)] transition-colors" />
                     <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Account Management</span>
                   </button>
-                  <button onClick={() => onSectionChange("settings")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
-                    <Settings className="w-5 h-5 text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.25)] transition-colors" />
+                  <button onClick={() => onSectionChange("settings")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-[var(--surface-default)] transition-colors group`}>
+                    <Settings className="w-5 h-5 text-[var(--text-primary)] drop-shadow-[0_0_6px_var(--text-glow-white)] transition-colors" />
                     <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>App Settings</span>
                   </button>
-                  <button onClick={() => onSectionChange("about")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
-                    <Shield className="w-5 h-5 text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.25)] transition-colors" />
+                  <button onClick={() => onSectionChange("about")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-[var(--surface-default)] transition-colors group`}>
+                    <Shield className="w-5 h-5 text-[var(--text-primary)] drop-shadow-[0_0_6px_var(--text-glow-white)] transition-colors" />
                     <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>About Vaelor</span>
                   </button>
-                  <button onClick={() => onSectionChange("legal")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-white/5 transition-colors group`}>
-                    <FileText className="w-5 h-5 text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.25)] transition-colors" />
+                  <button onClick={() => onSectionChange("legal")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-[var(--surface-default)] transition-colors group`}>
+                    <FileText className="w-5 h-5 text-[var(--text-primary)] drop-shadow-[0_0_6px_var(--text-glow-white)] transition-colors" />
                     <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Legal & Support</span>
                   </button>
                 </div>
@@ -239,7 +242,7 @@ export function ProfileDrawer({
                         <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
                           <span className={`block mb-1 ${TYPE.label}`}>Registration Status</span>
                           <span className={`inline-flex items-center gap-1.5 text-xs ${TEXT.primary}`}>
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+                            <span className={`w-1.5 h-1.5 rounded-full ${COLOR.success.solid} shadow-[0_0_8px_var(--status-dot-glow)]`} />
                             Cloud Synced Profile
                           </span>
                         </div>
@@ -320,6 +323,34 @@ export function ProfileDrawer({
                       </div>
                     )}
 
+                    {/* Appearance — theme preference */}
+                    <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} space-y-3`}>
+                      <span className={TYPE.label}>Appearance</span>
+                      <div className={`grid grid-cols-3 gap-2`}>
+                        {([
+                          { value: "dark", label: "Dark", Icon: Moon },
+                          { value: "light", label: "Light", Icon: Sun },
+                          { value: "system", label: "System", Icon: Monitor },
+                        ] as { value: ThemePreference; label: string; Icon: typeof Moon }[]).map(({ value, label, Icon }) => (
+                          <button
+                            key={value}
+                            onClick={() => setThemePreference(value)}
+                            className={`flex flex-col items-center gap-1.5 py-3 ${RADIUS.md} border transition-all ${
+                              themePreference === value
+                                ? `${COLOR.intelligence.tint} ${COLOR.intelligence.border} ${COLOR.intelligence.text}`
+                                : `bg-transparent ${BORDER.hairline} ${TEXT.tertiary} hover:${BORDER.default} hover:${TEXT.secondary}`
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" />
+                            <span className="text-[11px] font-medium uppercase tracking-[0.06em]">{label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <p className={`text-xs ${TEXT.tertiary} leading-relaxed`}>
+                        System follows your device's light/dark setting automatically.
+                      </p>
+                    </div>
+
                     {/* Critical Action: Erase All Data */}
                     <div className={`pt-4 border-t ${BORDER.hairline}`}>
                       <button
@@ -361,9 +392,9 @@ export function ProfileDrawer({
                     {/* Vaelor Plus status card — tap to open the full plan/upgrade section. */}
                     <button
                       onClick={() => onSectionChange("premium")}
-                      className={`w-full text-left p-4 ${RADIUS.md} border ${COLOR.premium.border} hover:border-[#F0C97A]/50 ${BACKGROUND.surface} transition-all duration-300 relative overflow-hidden group mt-auto`}
+                      className={`w-full text-left p-4 ${RADIUS.md} border ${COLOR.premium.border} hover:border-[var(--premium-border-hover)] ${BACKGROUND.surface} transition-all duration-300 relative overflow-hidden group mt-auto`}
                     >
-                      <div className={`absolute top-0 right-0 w-16 h-16 bg-[#E6B450]/[0.02] ${RADIUS.full} blur-xl pointer-events-none`} />
+                      <div className={`absolute top-0 right-0 w-16 h-16 bg-[var(--premium-corner-blur)] ${RADIUS.full} blur-xl pointer-events-none`} />
                       <div className="flex items-center justify-between">
                         <span className={`text-xs font-semibold ${TEXT.primary}`}>
                           Vaelor <span className={`font-semibold ${COLOR.premium.text}`}>Plus</span>
@@ -422,7 +453,7 @@ export function ProfileDrawer({
                              localStorage.removeItem("vaelor_onboarding_analysis");
                              window.location.href = "/";
                            }}
-                           className={`w-full text-left p-2.5 ${RADIUS.sm} border ${BORDER.hairline} ${SURFACE.default} hover:bg-white/5 transition-colors text-xs ${TEXT.secondary} font-sans cursor-pointer`}
+                           className={`w-full text-left p-2.5 ${RADIUS.sm} border ${BORDER.hairline} ${SURFACE.default} hover:bg-[var(--surface-default)] transition-colors text-xs ${TEXT.secondary} font-sans cursor-pointer`}
                          >
                            Go To Intro
                          </button>
@@ -435,7 +466,7 @@ export function ProfileDrawer({
                              localStorage.removeItem("vaelor_onboarding_analysis");
                              window.location.href = "/onboarding";
                            }}
-                           className={`w-full text-left p-2.5 ${RADIUS.sm} border ${BORDER.hairline} ${SURFACE.default} hover:bg-white/5 transition-colors text-xs ${TEXT.secondary} font-sans cursor-pointer`}
+                           className={`w-full text-left p-2.5 ${RADIUS.sm} border ${BORDER.hairline} ${SURFACE.default} hover:bg-[var(--surface-default)] transition-colors text-xs ${TEXT.secondary} font-sans cursor-pointer`}
                          >
                            Go To Onboarding
                          </button>
@@ -501,7 +532,7 @@ export function ProfileDrawer({
                     <div className="space-y-1">
                       <button
                         onClick={() => navigate(LEGAL_ROUTES.privacy)}
-                        className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-white/5 transition-colors group`}
+                        className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-[var(--surface-default)] transition-colors group`}
                       >
                         <FileText className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
                         <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Privacy Policy</span>
@@ -509,7 +540,7 @@ export function ProfileDrawer({
 
                       <button
                         onClick={() => navigate(LEGAL_ROUTES.terms)}
-                        className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-white/5 transition-colors group`}
+                        className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-[var(--surface-default)] transition-colors group`}
                       >
                         <FileText className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
                         <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Terms & Conditions</span>
@@ -517,7 +548,7 @@ export function ProfileDrawer({
 
                       <a
                         href={`mailto:${SUPPORT_EMAIL}`}
-                        className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-white/5 transition-colors group`}
+                        className={`w-full flex items-center gap-3 p-3 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-[var(--surface-default)] transition-colors group`}
                       >
                         <Mail className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
                         <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Contact Support</span>
@@ -572,7 +603,7 @@ export function ProfileDrawer({
           {/* Erase All Data Confirmation Modal */}
           <AnimatePresence>
             {showEraseConfirm && (
-              <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-[1100] flex items-center justify-center p-4">
+              <div className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-md z-[1100] flex items-center justify-center p-4`}>
                 <motion.div
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
@@ -625,7 +656,7 @@ export function ProfileDrawer({
               Distinct from Erase All Data; removes the account entirely. */}
           <AnimatePresence>
             {deletePhase !== "idle" && (
-              <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-[1100] flex items-center justify-center p-4">
+              <div className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-md z-[1100] flex items-center justify-center p-4`}>
                 <motion.div
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}

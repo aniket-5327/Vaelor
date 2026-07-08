@@ -1,5 +1,5 @@
 import { User } from "lucide-react";
-import { BACKGROUND, BORDER, TEXT } from "../styles/colors";
+import { BACKGROUND, BORDER, TEXT, SURFACE } from "../styles/colors";
 import { FONT } from "../styles/typography";
 import { RADIUS } from "../styles/radii";
 
@@ -16,16 +16,17 @@ export function TopNavigation({ onOpenProfile }: TopNavigationProps) {
         <img
           src="/vaelor-logo.png"
           alt="Vaelor"
+          className="theme-invertible-logo"
           style={{ height: '116px', width: 'auto', marginTop: '-39px', display: 'block' }}
         />
       </div>
 
       <button
         onClick={onOpenProfile}
-        className={`flex items-center gap-2 ${FONT.body} ${TEXT.primary} text-xs font-medium uppercase tracking-[0.08em] hover:text-zinc-200 active:scale-[0.98] transition-all group`}
+        className={`flex items-center gap-2 ${FONT.body} ${TEXT.primary} text-xs font-medium uppercase tracking-[0.08em] hover:${TEXT.secondary} active:scale-[0.98] transition-all group`}
       >
         <span>Profile</span>
-        <div className={`w-6 h-6 ${RADIUS.full} bg-white/5 border ${BORDER.default} flex items-center justify-center group-hover:bg-white/10 group-hover:shadow-[0_0_12px_rgba(255,255,255,0.15)] transition-all`}>
+        <div className={`w-6 h-6 ${RADIUS.full} ${SURFACE.default} border ${BORDER.default} flex items-center justify-center group-hover:bg-[var(--surface-hover)] group-hover:shadow-[0_0_12px_var(--glow-white)] transition-all`}>
           <User className="w-3 h-3" />
         </div>
       </button>
