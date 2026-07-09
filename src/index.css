@@ -158,11 +158,12 @@
   --slider-accent: #FFFFFF;
   --sandbox-ink-tint: rgba(5, 5, 5, 0.1);
 
-  /* Macro composition bar — protein is a bright neutral (pops against a dark
-     track); carbs/fats are indigo at two opacities. */
-  --macro-protein: #E4E4E7;
-  --macro-carbs: rgba(99, 102, 241, 0.5);
-  --macro-fats: rgba(99, 102, 241, 0.25);
+  /* Macro composition bar — semantic, product-consistent hues:
+     protein = primary (white on dark), carbs = Recovery indigo (--color-intelligence),
+     fats = Nutrition amber (--color-warning). */
+  --macro-protein: #FFFFFF;
+  --macro-carbs: #6366F1;
+  --macro-fats: #F59E0B;
   --card-sheen-accent-strong: rgba(99, 102, 241, 0.04);
 
   --icon-badge-glow-intelligence: rgba(99, 102, 241, 0.12);
@@ -316,9 +317,9 @@
   /* Protein needs a dark neutral here (a light gray would vanish on a light
      track); carbs/fats are bumped slightly more opaque than dark mode's
      since indigo reads softer against white than against black. */
-  --macro-protein: #3F3F46;
-  --macro-carbs: rgba(79, 70, 229, 0.55);
-  --macro-fats: rgba(79, 70, 229, 0.3);
+  --macro-protein: #0E0E12;
+  --macro-carbs: #4F46E5;
+  --macro-fats: #B45309;
   --card-sheen-accent-strong: rgba(79, 70, 229, 0.05);
 
   --icon-badge-glow-intelligence: rgba(79, 70, 229, 0.12);

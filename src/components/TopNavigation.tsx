@@ -12,14 +12,11 @@ interface TopNavigationProps {
 export function TopNavigation({ onOpenProfile }: TopNavigationProps) {
   return (
     <div className={`absolute top-0 left-0 right-0 pl-4 pr-6 pt-6 pb-2 border-b ${BORDER.hairline} flex justify-between items-center ${BACKGROUND.canvasBlur} backdrop-blur-md z-[100]`}>
-      <div className="-ml-3" style={{ height: '25px', overflow: 'hidden' }}>
-        <img
-          src="/vaelor-logo.png"
-          alt="Vaelor"
-          className="theme-invertible-logo"
-          style={{ height: '116px', width: 'auto', marginTop: '-39px', display: 'block' }}
-        />
-      </div>
+      {/* Minimal product wordmark — Outfit, small and elegant. Replaces the
+          bitmap logo; no oversized branding, no decorative effects. */}
+      <span className={`${FONT.display} text-lg font-semibold tracking-tight ${TEXT.primary} select-none leading-none`}>
+        Vaelor
+      </span>
 
       <button
         onClick={onOpenProfile}

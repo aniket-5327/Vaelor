@@ -899,11 +899,17 @@ function AppInner() {
             const isStillActiveUser = () => auth.currentUser?.uid === firebaseUser.uid;
             try {
               const rawTemplates = await withTimeout(
-                fetchUserTemplates(firebaseUser.uid), 2000, "fetchUserTemplates", [], timeoutHandler
+                fetchUserTemplates(firebaseUser.uid), 2000, "fetchUserTemplates", null, timeoutHandler
               );
 
               if (!isStillActiveUser()) {
                 console.warn("[Templates] Active user changed during fetch — aborting sync (no commit).");
+              } else if (rawTemplates === null) {
+                // Fetch failed or timed out. Do NOT treat this as an empty Firestore —
+                // that would wipe the local cache and the on-screen list. The local
+                // cache already backs the UI and reconciles on the next successful
+                // sync. (Root-cause fix for "meal templates occasionally disappear".)
+                console.warn("[Templates] Fetch failed/timed out — keeping local cache, skipping merge/commit.");
               } else {
                 const firestoreTemplates = validateTemplates(rawTemplates, "Firestore");
                 const localCached = loadCachedTemplates();

@@ -476,25 +476,23 @@ export default function ResultsDashboard({
             className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`relative z-10 space-y-2 ${TEXT.tertiary}`}>
-              <div className="flex justify-between items-center">
-                <Flame className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
-                <span
-                  role="button"
-                  tabIndex={0}
-                  aria-label="What is TDEE Score?"
-                  onClick={(e) => openInfo("tdee", e)}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("tdee", e); }}
-                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
-                >
-                  <Info className="w-6 h-6 shrink-0" />
-                </span>
-              </div>
+              <Flame className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
               <span className={`${TYPE.label} whitespace-nowrap block`}>TDEE Score</span>
             </div>
-            <div className="space-y-1">
-              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}><AnimatedCounter value={metrics.tdee} /></span>
-              <span className={`${TYPE.body.secondary} block`}>Kcal required daily</span>
+            <div className="relative z-10 space-y-1">
+              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={metrics.tdee} /></span>
+              <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>Maintenance</span>
             </div>
+            <span
+              role="button"
+              tabIndex={0}
+              aria-label="What is TDEE Score?"
+              onClick={(e) => openInfo("tdee", e)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("tdee", e); }}
+              className={`relative z-10 self-start inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
+            >
+              <Info className="w-6 h-6 shrink-0" />
+            </span>
           </motion.button>
 
           {/* FFMI Level */}
@@ -507,30 +505,25 @@ export default function ResultsDashboard({
             className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-[var(--card-sheen-accent)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`relative z-10 space-y-2 ${TEXT.tertiary}`}>
-              <div className="flex justify-between items-center">
-                <Dumbbell className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
-                <span
-                  role="button"
-                  tabIndex={0}
-                  aria-label="What is FFMI Level?"
-                  onClick={(e) => openInfo("muscle", e)}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("muscle", e); }}
-                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
-                >
-                  <Info className="w-6 h-6 shrink-0" />
-                </span>
-              </div>
+              <Dumbbell className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
               <span className={`${TYPE.label} whitespace-nowrap block`}>FFMI Level</span>
             </div>
-            <div className="space-y-1 mt-2">
-              <div className="flex items-baseline gap-1">
-                <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}><AnimatedCounter value={metrics.ffmi} isDecimal /></span>
-                <span className={`${TYPE.body.secondary}`}>Adj: <AnimatedCounter value={metrics.adjustedFfmi} isDecimal /></span>
-              </div>
-              <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${COLOR.success.text} block truncate`}>
+            <div className="relative z-10 space-y-1">
+              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={metrics.ffmi} isDecimal /></span>
+              <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
                 {metrics.ffmiCategory}
               </span>
             </div>
+            <span
+              role="button"
+              tabIndex={0}
+              aria-label="What is FFMI Level?"
+              onClick={(e) => openInfo("muscle", e)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("muscle", e); }}
+              className={`relative z-10 self-start inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
+            >
+              <Info className="w-6 h-6 shrink-0" />
+            </span>
           </motion.button>
 
           {/* BMI Diagnostic */}
@@ -543,27 +536,25 @@ export default function ResultsDashboard({
             className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-bl from-[var(--card-sheen-accent)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`relative z-10 space-y-2 ${TEXT.tertiary}`}>
-              <div className="flex justify-between items-center">
-                <Scale className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
-                <span
-                  role="button"
-                  tabIndex={0}
-                  aria-label="What is BMI Reading?"
-                  onClick={(e) => openInfo("massIndex", e)}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("massIndex", e); }}
-                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
-                >
-                  <Info className="w-6 h-6 shrink-0" />
-                </span>
-              </div>
+              <Scale className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
               <span className={`${TYPE.label} whitespace-nowrap block`}>BMI Reading</span>
             </div>
-            <div className="space-y-1 mt-2">
-              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}><AnimatedCounter value={metrics.bmi} isDecimal /></span>
-              <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${COLOR.intelligence.text} block truncate`}>
+            <div className="relative z-10 space-y-1">
+              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={metrics.bmi} isDecimal /></span>
+              <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
                 {metrics.bmiCategory}
               </span>
             </div>
+            <span
+              role="button"
+              tabIndex={0}
+              aria-label="What is BMI Reading?"
+              onClick={(e) => openInfo("massIndex", e)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("massIndex", e); }}
+              className={`relative z-10 self-start inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
+            >
+              <Info className="w-6 h-6 shrink-0" />
+            </span>
           </motion.button>
 
           {/* Target BF Range */}
@@ -576,29 +567,27 @@ export default function ResultsDashboard({
             className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tl from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className={`relative z-10 space-y-2 ${TEXT.tertiary}`}>
-              <div className="flex justify-between items-center">
-                <Target className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
-                <span
-                  role="button"
-                  tabIndex={0}
-                  aria-label="What is Body Fat Range?"
-                  onClick={(e) => openInfo("bodyFat", e)}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("bodyFat", e); }}
-                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
-                >
-                  <Info className="w-6 h-6 shrink-0" />
-                </span>
-              </div>
+              <Target className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
               <span className={`${TYPE.label} whitespace-nowrap block`}>Body Fat Range</span>
             </div>
-            <div className="space-y-1 mt-2">
-              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}`}>
-                {idealBodyFatRange.min}-{idealBodyFatRange.max}%
+            <div className="relative z-10 space-y-1">
+              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}>
+                {currentBodyFat}%
               </span>
               <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
-                Current: {currentBodyFat}%
+                Target {idealBodyFatRange.min}-{idealBodyFatRange.max}%
               </span>
             </div>
+            <span
+              role="button"
+              tabIndex={0}
+              aria-label="What is Body Fat Range?"
+              onClick={(e) => openInfo("bodyFat", e)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("bodyFat", e); }}
+              className={`relative z-10 self-start inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
+            >
+              <Info className="w-6 h-6 shrink-0" />
+            </span>
           </motion.button>
 
         </div>
@@ -755,7 +744,7 @@ export default function ResultsDashboard({
           <motion.div
             initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
-            className={`${LAYOUT.cardPadding} ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} space-y-4 edge-illumination relative group`}
+            className={`${LAYOUT.cardPadding} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} space-y-4 edge-illumination relative group`}
           >
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-[var(--card-sheen-accent)] to-[var(--card-sheen-accent-strong)] opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none`} />
             <div className="flex justify-between items-center relative z-10">

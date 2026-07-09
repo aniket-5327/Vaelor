@@ -593,7 +593,16 @@ export async function deleteCurrentAuthUser(): Promise<void> {
 
 // MEAL TEMPLATE OPERATIONS
 
-export async function fetchUserTemplates(uid: string): Promise<MealTemplate[]> {
+/**
+ * Fetches the user's meal templates from Firestore.
+ *
+ * Returns `null` on a read FAILURE (network/permission error, offline) so the
+ * caller can distinguish "the fetch failed" from "the user genuinely has no
+ * templates" (`[]`). This distinction is critical: treating a failed fetch as an
+ * empty result would let a transient error wipe the local template cache and the
+ * on-screen list. On success returns the array (possibly empty).
+ */
+export async function fetchUserTemplates(uid: string): Promise<MealTemplate[] | null> {
   if (!CLOUD_SYNC_ENABLED) return [];
 
   const path = `users/${uid}/mealTemplates`;
@@ -602,7 +611,7 @@ export async function fetchUserTemplates(uid: string): Promise<MealTemplate[]> {
     return snap.docs.map((d) => d.data() as MealTemplate);
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, path);
-    return [];
+    return null;
   }
 }
 
