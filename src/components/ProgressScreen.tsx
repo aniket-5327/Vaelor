@@ -11,7 +11,8 @@ import { TemplateBuilderOverlay } from "./TemplateBuilder";
 import { LockedFeatureSheet } from "./LockedFeatureSheet";
 import { UsageLimitSheet } from "./UsageLimitSheet";
 import { isPremiumAccess } from "../utils/subscription";
-import { tryConsumeUsage } from "../utils/usageLimits";
+import { tryConsumeUsage, getCachedUsage, isLimitReached } from "../utils/usageLimits";
+import { auth } from "../utils/firebase";
 
 import { getAdherenceDate, getAdherenceDateStr, isSameAdherenceDay } from "../utils/timeTracker";
 import { formatScore, formatWeight } from "../utils/formatters";
@@ -361,19 +362,18 @@ export function ProgressScreen({
     if (!initialFlow) return;
     onFlowConsumed?.();
     if (initialFlow === "barcode" && !isVaelorPlus) {
-      // Free-tier daily cap (5/day; Plus/trial unlimited). Gated at scanner-open
-      // (not scan-success) — the single choke point every entry route already
-      // funnels through here, and the simpler, more conservative interpretation
-      // of "5 scans/day" given the time budget for this pass.
-      tryConsumeUsage("barcodeScan").then(({ allowed }) => {
-        if (allowed) {
-          setCameraError(null);
-          setIsScanning(true);
-          flowLaunchedRef.current = true;
-        } else {
-          setShowBarcodeLimitSheet(true);
-        }
-      });
+      // Free-tier daily cap (5/day; Plus/trial unlimited). Read-only check at
+      // scanner-open — block if already at the cap, but do NOT consume here.
+      // Consumption happens only on a SUCCESSFUL resolution (see applyScannedProduct),
+      // so failed / timed-out / not-found scans no longer burn a daily credit.
+      const openUsage = getCachedUsage(auth.currentUser?.uid ?? "guest");
+      if (isLimitReached(openUsage, "barcodeScan")) {
+        setShowBarcodeLimitSheet(true);
+      } else {
+        setCameraError(null);
+        setIsScanning(true);
+        flowLaunchedRef.current = true;
+      }
     }
   // initialFlow is intentionally the only dep â€” we act once on mount delivery
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -722,6 +722,19 @@ export function ProgressScreen({
       setScannedQty(100);
     }
     setScannedProduct(product);
+
+    // Free-tier: consume one barcode-scan credit here — at the point a product is
+    // SUCCESSFULLY resolved and shown — rather than at scanner-open, so abandoned or
+    // failed scans cost nothing. If the cap was reached in a race between open and
+    // resolve, discard the result and surface the upsell instead.
+    if (!isVaelorPlus) {
+      tryConsumeUsage("barcodeScan").then(({ allowed }) => {
+        if (!allowed) {
+          setScannedProduct(null);
+          setShowBarcodeLimitSheet(true);
+        }
+      });
+    }
   };
 
   const handleBarcodeScanned = async (barcode: string) => {
@@ -1054,35 +1067,46 @@ export function ProgressScreen({
   }, [todayLogs, sleepLogs, consumedCals, consumedPro, targetCals, targetPro]);
 
   const weightGraphData = React.useMemo(() => {
+    // Rolling current 7-day cycle (mirrors calorieGraphData below) so the chart always
+    // reflects the user's most recent week of weigh-ins. The previous implementation took
+    // the first 7 unique days ever logged, which froze the chart on week 1 forever.
+    let firstLogTs = currentTime;
+    if (weightLogs.length > 0) {
+      firstLogTs = Math.min(...weightLogs.map(l => l.timestamp));
+    }
+    const startD = getAdherenceDate(firstLogTs);
+    startD.setHours(0, 0, 0, 0);
+    const currentD = getAdherenceDate(currentTime);
+    currentD.setHours(0, 0, 0, 0);
+    const msPerDay = 1000 * 60 * 60 * 24;
+    const totalDays = Math.round((currentD.getTime() - startD.getTime()) / msPerDay);
+    const cycleDayIndex = Math.max(0, totalDays) % 7;
+    const cycleStartD = new Date(currentD.getTime());
+    cycleStartD.setDate(cycleStartD.getDate() - cycleDayIndex);
+
     const arr: { weight: number; dayOfWeek: string }[] = [];
+    const dayStrs: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const dayD = new Date(cycleStartD.getTime());
+      dayD.setDate(cycleStartD.getDate() + i);
+      dayStrs.push(dayD.toDateString());
+      arr.push({ weight: 0, dayOfWeek: `Day ${i + 1}` });
+    }
+
+    // Bucket the latest weigh-in per adherence day into its slot in the current cycle.
+    [...weightLogs].sort((a, b) => a.timestamp - b.timestamp).forEach(log => {
+      if (log.weight > 0) {
+        const idx = dayStrs.indexOf(getAdherenceDateStr(log.timestamp));
+        if (idx >= 0) arr[idx].weight = log.weight;
+      }
+    });
+
     let minW = 999;
     let maxW = 0;
     let hasData = false;
-    
-    // Sort logs chronologically to map by entry index
-    const sortedLogs = [...weightLogs].sort((a, b) => a.timestamp - b.timestamp);
-    
-    // Deduplicate by calendar date using a Map â€” later entries overwrite earlier ones.
-    const uniqueWeightsMap = new Map<string, number>();
-    sortedLogs.forEach(log => {
-      if (log.weight > 0) {
-        uniqueWeightsMap.set(getAdherenceDateStr(log.timestamp), log.weight);
-      }
-    });
-    const uniqueWeights = Array.from(uniqueWeightsMap.values());
-    
-    for (let i = 0; i < 7; i++) {
-       const dayLabel = `Week ${i + 1}`;
-       if (i < uniqueWeights.length) {
-          arr.push({ weight: uniqueWeights[i], dayOfWeek: dayLabel });
-          hasData = true;
-       } else {
-          arr.push({ weight: 0, dayOfWeek: dayLabel });
-       }
-    }
-
     arr.forEach(d => {
        if (d.weight > 0) {
+           hasData = true;
            if (d.weight < minW) minW = d.weight;
            if (d.weight > maxW) maxW = d.weight;
        }
@@ -1094,17 +1118,17 @@ export function ProgressScreen({
     } else {
         let chartMin = Math.floor(minW) - 1;
         let chartMax = Math.ceil(maxW) + 1;
-        
+
         if (chartMax <= chartMin) {
             chartMax = chartMin + 2;
         }
-        
+
         minW = chartMin;
         maxW = chartMax;
     }
 
     const entriesThisCycle = arr.filter(a => a.weight > 0).length;
-    
+
     return { arr, minW, maxW, hasData, entriesThisCycle };
   }, [weightLogs, currentTime]);
 

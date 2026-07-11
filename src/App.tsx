@@ -34,7 +34,7 @@ import {
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
-import { getAdherenceDateStr } from "./utils/timeTracker";
+import { getAdherenceDateStr, getAdherenceDate } from "./utils/timeTracker";
 import { 
   db,
   auth, 
@@ -725,7 +725,11 @@ function AppInner() {
               uid: firebaseUser.uid,
               name: firebaseUser.displayName || "Elite Athlete",
               email: firebaseUser.email || "",
-              createdAt: new Date().toISOString(),
+              // Empty on the timeout-fallback path so it is NOT used to seed
+              // JOURNEY_START (see below). "now" here would restart the weekly-report
+              // cadence on a new device whenever the profile fetch times out; instead
+              // the journey start falls back to the earliest local log timestamp.
+              createdAt: "",
               profileCompleted: backupAnswers !== null,
               onboardingAnswers: backupAnswers,
               onboardingAnalysis: backupAnalysis || null,
@@ -1505,9 +1509,13 @@ function AppInner() {
     const adherenceOffsetMs = 4.5 * 60 * 60 * 1000;
     const now = Date.now();
 
-    const startDay = new Date(journeyStartTs);
+    // Adherence-aligned day boundaries (the 4:30am cutoff used everywhere else). Using
+    // getAdherenceDate here — rather than raw calendar midnight — ensures a founding log
+    // made between midnight and 4:30am is attributed to the correct adherence day and
+    // therefore falls inside Week 1's window (previously it was silently excluded).
+    const startDay = getAdherenceDate(journeyStartTs);
     startDay.setHours(0, 0, 0, 0);
-    const todayDay = new Date(now);
+    const todayDay = getAdherenceDate(now);
     todayDay.setHours(0, 0, 0, 0);
 
     const daysSinceStart = Math.max(
@@ -1559,6 +1567,12 @@ function AppInner() {
       const weekSleep = sleepLogs.filter(s => s.timestamp >= weekStartTime && s.timestamp < weekEndTimeExclusive);
       const weekWeight = weightLogs.filter(w => w.timestamp >= weekStartTime && w.timestamp < weekEndTimeExclusive);
 
+      // Do NOT backfill a snapshot for a completely empty week — only generate reports for
+      // weeks the user actually logged something in. (A week with zero data added no value
+      // and previously produced confusing 0%-confidence "Week Complete" cards.) If logs for
+      // this past week arrive later via cloud merge, the snapshot is generated on that pass.
+      if (weekFood.length === 0 && weekSleep.length === 0 && weekWeight.length === 0) continue;
+
       // Compute recovery parameters
       const recoveryData = computeRecoveryData({
         foodLogs: weekFood,
@@ -1582,6 +1596,11 @@ function AppInner() {
       // Weekly Report specific derived confidence
       const sleepDates = new Set(weekSleep.map(s => getAdherenceDateStr(s.timestamp)));
       const foodDates = new Set(weekFood.map(f => getAdherenceDateStr(f.timestamp)));
+      // Week-appropriate data-sufficiency signal for the narrative. Distinct days with a
+      // sleep OR food log (not the whole-history 7-consecutive-day calibration check, which
+      // was near-impossible to satisfy inside a single week and left strong weeks showing a
+      // generic "not enough data" line next to a real score).
+      const weekLoggedDayCount = new Set([...Array.from(sleepDates), ...Array.from(foodDates)]).size;
       let fullyLoggedDays = 0;
       for (let dayNum = weekStartDayNum; dayNum <= weekEndDayNum; dayNum++) {
         const dayStr = new Date(startDay.getTime() + (dayNum - 1) * msPerDay).toDateString();
@@ -1604,8 +1623,8 @@ function AppInner() {
 
       // Generate narratives
       let oneSentence = "No data recorded this week.";
-      if (recoveryData.isLocked) {
-        oneSentence = "Not enough data yet — keep tracking to generate your weekly report.";
+      if (weekLoggedDayCount < 3) {
+        oneSentence = "Limited data this week — log at least 3 days for a full breakdown.";
       } else if (recoveryData.finalScore >= 80) {
         if (proAdherenceDays >= 5 && calAdherenceDays >= 5) {
           oneSentence = "Strong week. Recovery remained high and protein adherence stayed consistent.";
@@ -1641,7 +1660,7 @@ function AppInner() {
       }
 
       let coachParagraph = "";
-      if (!recoveryData.isLocked) {
+      if (weekLoggedDayCount >= 3) {
         const parts: string[] = [];
         parts.push(`Your readiness scored ${Math.round(recoveryData.finalScore)}/100 this week on your ${strategy} strategy.`);
 
@@ -1677,7 +1696,7 @@ function AppInner() {
           }
         }
 
-        if (recoveryData.weeklyWeightDelta !== 0 && weekWeight.length > 0) {
+        if (recoveryData.hasReliableWeightTrend) {
           const dir = recoveryData.weeklyWeightDelta > 0 ? "+" : "";
           let weightCtx = "";
           if (strategy === "Cut") {

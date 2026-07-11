@@ -81,7 +81,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     const consistencyScore = r.consistencyScoreRaw;
     const weightTrendScore = r.weightTrendScoreRaw;
     const {
-      finalScore, isLocked, calibrationProgressDays, calibrationRequiredDays, warnings,
+      finalScore, isLocked, isStale, calibrationProgressDays, calibrationRequiredDays, warnings,
       recentSleep, recentFood, recentWeight,
       hasSleepData, hasFoodData, hasWeightData,
       weeklyWeightDelta, weightTrendDirection,
@@ -126,6 +126,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       finalScore,
       hasData: loggedDays.size > 0,
       isLocked,
+      isStale,
       recentSleep, recentFood, recentWeight, loggedDays,
       warnings,
       calibrationProgressDays,
@@ -288,7 +289,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 strokeLinecap="round"
                 strokeDasharray={477}
                 initial={{ strokeDashoffset: 477 }}
-                animate={{ strokeDashoffset: !recoveryData.isLocked ? 477 - ((recoveryData.finalScore / 100) * 477) : 477 }}
+                animate={{ strokeDashoffset: (!recoveryData.isLocked && !recoveryData.isStale) ? 477 - ((recoveryData.finalScore / 100) * 477) : 477 }}
                 transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
                 style={{ filter: "drop-shadow(0px 0px 10px var(--ring-glow-intelligence))" }}
               />
@@ -303,7 +304,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               </defs>
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className={`${FONT.display} text-5xl font-bold tracking-tight ${TEXT.primary}`}>{!recoveryData.isLocked ? formatScore(recoveryData.finalScore) : '--'}</span>
+              <span className={`${FONT.display} text-5xl font-bold tracking-tight ${TEXT.primary}`}>{(!recoveryData.isLocked && !recoveryData.isStale) ? formatScore(recoveryData.finalScore) : '--'}</span>
             </div>
           </div>
           <div className="mt-4 flex flex-col items-center gap-3 max-w-xs mx-auto text-center">
@@ -311,7 +312,9 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               Recovery Score
             </span>
             <span className={`${TYPE.body.secondary} text-center`}>
-              Measures recovery quality, nutritional adherence, consistency, and physiological preparedness.
+              {(!recoveryData.isLocked && recoveryData.isStale)
+                ? "Your logging has paused, so this score is on hold. Log sleep and meals again to refresh it."
+                : "Measures recovery quality, nutritional adherence, consistency, and physiological preparedness."}
             </span>
           </div>
         </motion.div>

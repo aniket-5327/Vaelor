@@ -6,7 +6,7 @@ import {
   Sliders, ChevronDown, CheckCircle, X, ArrowRight, Info
 } from "lucide-react";
 import { OnboardingAnswers } from "../types";
-import { generatePhysiqueReportFallback } from "../utils/bioCalculators";
+import { generatePhysiqueReportFallback, runPhysiqueCore } from "../utils/bioCalculators";
 import { describePhysiqueQuadrant } from "../utils/physiqueNarratives";
 import { formatWeight, formatPercentage } from "../utils/formatters";
 import { TYPE, FONT } from "../styles/typography";
@@ -89,6 +89,22 @@ export default function ResultsDashboard({
 
 
   const [showSandbox, setShowSandbox] = useState(false);
+  // Biomechanical Sandbox = a SIMULATION. Edits accumulate in a local draft and are
+  // NEVER written to the real profile until the user taps "Apply to My Plan". This
+  // replaces the previous behaviour where every slider tick silently committed to
+  // localStorage + Firestore and regenerated the AI report (a real data-loss hazard).
+  const [sandboxDraft, setSandboxDraft] = useState<Partial<OnboardingAnswers> | null>(null);
+  const draftAnswers: OnboardingAnswers = { ...initialAnswers, ...(sandboxDraft ?? {}) };
+  const draftMetrics = React.useMemo(
+    () => runPhysiqueCore({ ...initialAnswers, ...(sandboxDraft ?? {}) }),
+    [initialAnswers, sandboxDraft]
+  );
+  const draftTargetWeight = draftAnswers.targetWeight || draftAnswers.weight;
+  const hasSandboxChanges = sandboxDraft !== null && Object.keys(sandboxDraft).length > 0;
+  const setDraft = (patch: Partial<OnboardingAnswers>) =>
+    setSandboxDraft(prev => ({ ...(prev ?? {}), ...patch }));
+  const applySandbox = () => { if (sandboxDraft) onUpdateAnswers(sandboxDraft); setSandboxDraft(null); };
+  const resetSandbox = () => setSandboxDraft(null);
   const sandboxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -625,17 +641,14 @@ export default function ResultsDashboard({
               <div className="space-y-2">
                 <div className={`flex justify-between ${FONT.body} text-xs`}>
                   <span className={`${TEXT.secondary} font-medium`}>Estimated Body Fat</span>
-                  <span className={`${TEXT.primary} font-semibold`}>{formatPercentage(initialAnswers.bodyFatPercentage)}</span>
+                  <span className={`${TEXT.primary} font-semibold`}>{formatPercentage(draftAnswers.bodyFatPercentage)}</span>
                 </div>
                 <input
                   type="range"
                   min="5"
                   max="45"
-                  value={initialAnswers.bodyFatPercentage}
-                  onChange={(e) => {
-                    const newBF = parseInt(e.target.value);
-                    onUpdateAnswers({ bodyFatPercentage: newBF });
-                  }}
+                  value={draftAnswers.bodyFatPercentage}
+                  onChange={(e) => setDraft({ bodyFatPercentage: parseInt(e.target.value) })}
                   className={`w-full h-1 rounded-lg outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline}`}
                   style={{ accentColor: "var(--slider-accent)" }}
                 />
@@ -645,17 +658,14 @@ export default function ResultsDashboard({
               <div className="space-y-2">
                 <div className={`flex justify-between ${FONT.body} text-xs`}>
                   <span className={`${TEXT.secondary} font-medium`}>SYSTEMATIC MASS TARGET</span>
-                  <span className={`${TEXT.primary} font-semibold`}>{formatWeight(targetWeight)}</span>
+                  <span className={`${TEXT.primary} font-semibold`}>{formatWeight(draftTargetWeight)}</span>
                 </div>
                 <input
                   type="range"
                   min="40"
                   max="150"
-                  value={targetWeight}
-                  onChange={(e) => {
-                    const newTargetWeight = parseInt(e.target.value);
-                    onUpdateAnswers({ targetWeight: newTargetWeight });
-                  }}
+                  value={draftTargetWeight}
+                  onChange={(e) => setDraft({ targetWeight: parseInt(e.target.value) })}
                   className={`w-full h-1 rounded-lg outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline}`}
                   style={{ accentColor: "var(--slider-accent)" }}
                 />
@@ -668,11 +678,9 @@ export default function ResultsDashboard({
                   {["Sedentary", "Moderately Active", "Very Active", "Extra Active"].map((act) => (
                     <button
                       key={act}
-                      onClick={() => {
-                        onUpdateAnswers({ activityLevel: act as any });
-                      }}
+                      onClick={() => setDraft({ activityLevel: act as any })}
                       className={`p-2 ${RADIUS.md} border text-center transition-all ${
-                        initialAnswers.activityLevel === act
+                        draftAnswers.activityLevel === act
                           ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] font-bold"
                           : "bg-[var(--sandbox-chip-bg)] border-[var(--border-strong)] text-[var(--sandbox-chip-text)] font-semibold hover:border-[var(--sandbox-chip-hover-border)] hover:text-[var(--sandbox-chip-hover-text)]"
                       }`}
@@ -683,18 +691,16 @@ export default function ResultsDashboard({
                 </div>
               </div>
 
-              {/* Sandbox Goal */}
+              {/* Sandbox Goal — all five goals so the current selection is always visible */}
               <div className="space-y-1 pt-1">
                 <span className={`${TYPE.label} block mb-2`}>Biological Vector Focus</span>
-                <div className={`grid grid-cols-3 gap-2 ${FONT.body} text-xs`}>
-                  {["Fat Loss", "Muscle Gain", "Recomp"].map((vl) => (
+                <div className={`grid grid-cols-2 gap-2 ${FONT.body} text-xs`}>
+                  {["Fat Loss", "Muscle Gain", "Recomp", "Athletic Performance", "Aesthetic Physique"].map((vl) => (
                     <button
                       key={vl}
-                      onClick={() => {
-                        onUpdateAnswers({ goal: vl as any });
-                      }}
+                      onClick={() => setDraft({ goal: vl as any })}
                       className={`p-2 ${RADIUS.md} border text-center transition-all ${
-                        initialAnswers.goal === vl
+                        draftAnswers.goal === vl
                           ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] font-bold"
                           : "bg-[var(--sandbox-chip-bg)] border-[var(--border-strong)] text-[var(--sandbox-chip-text)] font-semibold hover:border-[var(--sandbox-chip-hover-border)] hover:text-[var(--sandbox-chip-hover-text)]"
                       }`}
@@ -712,11 +718,9 @@ export default function ResultsDashboard({
                   {["0–1 Years", "1–2 Years", "2–4 Years", "4+ Years"].map((exp) => (
                     <button
                       key={exp}
-                      onClick={() => {
-                        onUpdateAnswers({ trainingExperience: exp as any });
-                      }}
+                      onClick={() => setDraft({ trainingExperience: exp as any })}
                       className={`p-2 ${RADIUS.md} border text-center transition-all ${
-                        initialAnswers.trainingExperience === exp
+                        draftAnswers.trainingExperience === exp
                           ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] font-bold"
                           : "bg-[var(--sandbox-chip-bg)] border-[var(--border-strong)] text-[var(--sandbox-chip-text)] font-semibold hover:border-[var(--sandbox-chip-hover-border)] hover:text-[var(--sandbox-chip-hover-text)]"
                       }`}
@@ -725,6 +729,41 @@ export default function ResultsDashboard({
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* Simulated result + explicit commit. Nothing above touches the saved
+                  plan until "Apply to My Plan" is tapped. */}
+              <div className={`pt-4 border-t ${BORDER.hairline} space-y-3`}>
+                <div className="flex items-center justify-between">
+                  <span className={TYPE.label}>Simulated Target</span>
+                  <span className={`${FONT.display} text-lg font-semibold ${TEXT.primary} tracking-tight`}>{draftMetrics.targetCalories} kcal</span>
+                </div>
+                <div className={`grid grid-cols-3 gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
+                  <span>P {draftMetrics.macros.protein.grams}g</span>
+                  <span className="text-center">C {draftMetrics.macros.carbs.grams}g</span>
+                  <span className="text-right">F {draftMetrics.macros.fats.grams}g</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    onClick={resetSandbox}
+                    disabled={!hasSandboxChanges}
+                    className={`py-2.5 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} ${FONT.body} text-xs uppercase tracking-widest font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed enabled:hover:${TEXT.primary}`}
+                  >
+                    Reset
+                  </button>
+                  <button
+                    onClick={applySandbox}
+                    disabled={!hasSandboxChanges}
+                    className={`py-2.5 ${RADIUS.md} ${FONT.body} text-xs uppercase tracking-widest font-bold bg-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] hover:bg-[var(--sandbox-header-bg-hover)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed`}
+                  >
+                    Apply to My Plan
+                  </button>
+                </div>
+                {hasSandboxChanges && (
+                  <p className={`text-[11px] ${TEXT.tertiary} text-center leading-relaxed`}>
+                    Previewing changes — your saved plan stays the same until you apply.
+                  </p>
+                )}
               </div>
 
               </div>

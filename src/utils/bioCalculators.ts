@@ -24,6 +24,10 @@ export function calculatePhysiqueCore(
   const safeHeight = Math.max(100, Math.min(250, isNaN(height) || height <= 0 ? 170 : height));
   const safeAge = Math.max(13, Math.min(100, isNaN(age) || age <= 0 ? 25 : age));
   const safeBodyFat = Math.max(2, Math.min(60, isNaN(bodyFat) || bodyFat < 0 ? 15 : bodyFat));
+  // Whether the caller actually supplied a body-fat measurement. safeBodyFat is floored
+  // at 2, so it can never itself signal "unknown" — track it from the raw input so the
+  // BMR fallback (Mifflin-St Jeor, which needs no body fat) is actually reachable.
+  const hasBodyFatInput = !isNaN(bodyFat) && bodyFat > 0;
 
   const safeTargetWeight = targetWeight !== undefined && targetWeight !== null
     ? Math.max(30, Math.min(300, isNaN(targetWeight) || targetWeight <= 0 ? safeWeight : targetWeight))
@@ -72,18 +76,18 @@ export function calculatePhysiqueCore(
   // 2b. Physique Classification (goal/strategy/timeline-independent; output-only)
   const classification = classifyPhysique(adjustedFfmi, safeBodyFat, gender);
 
-  // 3. Basal Metabolic Rate (Katch-McArdle when body fat is known, fallback to Mifflin-St Jeor)
+  // 3. Basal Metabolic Rate — Katch-McArdle when body fat is known (uses CURRENT lean
+  // mass, never a hypothetical target-weight LBM, since BMR reflects the body's mass
+  // today), else Mifflin-St Jeor off current weight (needs no body-fat estimate).
   let bmr = 0;
-  if (safeBodyFat && safeBodyFat > 0) {
-    bmr = 370 + (21.6 * lbm);
+  if (hasBodyFatInput) {
+    bmr = 370 + (21.6 * currentLbm);
   } else {
-    let baseBmr = 0;
     if (gender === 'male' || gender === 'other') {
-      baseBmr = (10 * effectiveWeight) + (6.25 * safeHeight) - (5 * safeAge) + 5;
+      bmr = (10 * safeWeight) + (6.25 * safeHeight) - (5 * safeAge) + 5;
     } else {
-      baseBmr = (10 * effectiveWeight) + (6.25 * safeHeight) - (5 * safeAge) - 161;
+      bmr = (10 * safeWeight) + (6.25 * safeHeight) - (5 * safeAge) - 161;
     }
-    bmr = baseBmr;
   }
 
   // 4. Total Daily Energy Expenditure (TDEE) multiplier
@@ -193,11 +197,14 @@ export function calculatePhysiqueCore(
     targetCalories = tdee + surplus;
   } else if (goal === "Recomp") {
     recommendedStrategy = "Recomp";
-    // Shorter timeline requires a slight energy deficit to prioritize fat loss rate
-    targetCalories = tdee - Math.round(150 * (timelineMultiplier - 1.0));
+    // Recomposition runs at a slight energy deficit (favouring fat loss while high protein
+    // preserves/builds muscle). Baseline −100 kcal keeps it distinct from Athletic
+    // Performance (true maintenance); a shorter timeline deepens the deficit slightly.
+    targetCalories = tdee - 100 - Math.round(150 * (timelineMultiplier - 1.0));
   } else if (goal === "Athletic Performance") {
     recommendedStrategy = "Maintain";
-    // Shorter timeline adds slightly more energy buffer to support adaptation speed
+    // Performance runs at maintenance to fuel training/adaptation; a shorter timeline adds a
+    // small surplus buffer. Baseline = TDEE, distinct from Recomp's slight deficit.
     targetCalories = tdee + Math.round(100 * (timelineMultiplier - 1.0));
   } else {
     // Aesthetic Physique
@@ -368,7 +375,18 @@ export function calculatePhysiqueCore(
   }
 
   // Recalculate true target calories based on rounded/capped macros
-  const finalTargetCalories = pCalories + lipidCalories + (carbohydrateGrams * 4);
+  let finalTargetCalories = pCalories + lipidCalories + (carbohydrateGrams * 4);
+
+  // Re-enforce the [1200, 4500] safety cap on the RECONCILED total. Macro floors
+  // (especially the activity-scaled carb minimum) can push the summed total past the
+  // pre-macro cap, so it is applied again here on the value actually returned. The
+  // safety cap outranks the carb minimum, so carbs are trimmed to bring it into range.
+  if (finalTargetCalories > 4500) {
+    const overBy = finalTargetCalories - 4500;
+    carbohydrateGrams = Math.max(0, carbohydrateGrams - Math.round(overBy / 4));
+    finalTargetCalories = pCalories + lipidCalories + (carbohydrateGrams * 4);
+  }
+  if (finalTargetCalories < 1200) finalTargetCalories = 1200;
 
   // Re-verify exact percentage values summing to ~100 for tracking purposes
   const realProteinPct = Math.round((pCalories / finalTargetCalories) * 100);

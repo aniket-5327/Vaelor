@@ -134,37 +134,42 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
       return;
     }
 
-    // Convert values to Metric (cm) for calculation
-    let wCm = parsedWaist;
-    let nCm = parsedNeck;
-    let hCm = parsedHeight;
-    let hipCm = parsedHip;
+    // The U.S. Navy (Hodgdon-Beckett) coefficients below are calibrated for INCH
+    // measurements, so normalize every circumference to inches. In "ft" mode the user
+    // already enters inches; in "cm" mode we convert cm → inches (× 0.393701).
+    // (Previously these were converted to cm and fed straight into the inch-calibrated
+    // formula, which systematically overestimated body fat by ~6 percentage points.)
+    const CM_TO_IN = 0.393701;
+    let wIn = parsedWaist;
+    let nIn = parsedNeck;
+    let hIn = parsedHeight;
+    let hipIn = parsedHip;
 
-    if (heightUnit === "ft") {
-      wCm = parsedWaist * 2.54;
-      nCm = parsedNeck * 2.54;
-      hCm = parsedHeight * 2.54;
-      hipCm = parsedHip * 2.54;
+    if (heightUnit === "cm") {
+      wIn = parsedWaist * CM_TO_IN;
+      nIn = parsedNeck * CM_TO_IN;
+      hIn = parsedHeight * CM_TO_IN;
+      hipIn = parsedHip * CM_TO_IN;
     }
 
     // Validate relationships
-    if (wCm <= nCm) {
+    if (wIn <= nIn) {
       newErrors.waist = "Waist must be larger than neck.";
       setErrors(newErrors);
       return;
     }
-    if (gender === "female" && (wCm + hipCm <= nCm)) {
+    if (gender === "female" && (wIn + hipIn <= nIn)) {
       newErrors.hip = "Waist + hip must be larger than neck.";
       setErrors(newErrors);
       return;
     }
 
-    // Navy formula BFP estimation
+    // Navy formula BFP estimation (inch-calibrated inputs)
     let bfpVal = 0;
     if (gender === "female") {
-      bfpVal = 495 / (1.29579 - 0.35004 * Math.log10(wCm + hipCm - nCm) + 0.22100 * Math.log10(hCm)) - 450;
+      bfpVal = 495 / (1.29579 - 0.35004 * Math.log10(wIn + hipIn - nIn) + 0.22100 * Math.log10(hIn)) - 450;
     } else {
-      bfpVal = 495 / (1.0324 - 0.19077 * Math.log10(wCm - nCm) + 0.15456 * Math.log10(hCm)) - 450;
+      bfpVal = 495 / (1.0324 - 0.19077 * Math.log10(wIn - nIn) + 0.15456 * Math.log10(hIn)) - 450;
     }
 
     const finalBFP = Math.max(5, Math.min(50, Math.round(bfpVal)));
@@ -174,7 +179,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
     setAge(Math.round(parsedAge));
     
     if (heightUnit === "ft") {
-      setHeight(Math.round(hCm));
+      setHeight(Math.round(parsedHeight * 2.54)); // stored profile height is always cm
     } else {
       setHeight(Math.round(parsedHeight));
     }

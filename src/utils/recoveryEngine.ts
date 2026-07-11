@@ -70,6 +70,13 @@ export interface RecoveryData {
   warnings: RecoveryWarning[];
   weeklyWeightDelta: number;
   weightTrendDirection: 'up' | 'down' | 'stable' | 'none';
+  /** True only when a trend was computed from >= 3 distinct days spanning >= 4 days.
+   *  When false, weeklyWeightDelta / weightTrendDirection must NOT be presented as a
+   *  real trend, and no recommendation may be driven from them. */
+  hasReliableWeightTrend: boolean;
+  /** True when nothing has been logged (any type) for > 14 days, so the score reflects
+   *  stale data and should be surfaced as "insufficient recent data". */
+  isStale: boolean;
   avgSleepHours: number;
   avgDailyCals: number;
   avgDailyPro: number;
@@ -201,7 +208,6 @@ export function computeRecoveryData({
   targetCarbs,
   targetFats,
   strategy,
-  bodyweightFallback,
 }: RecoveryDataInputs): RecoveryData {
   // Filter out future-dated logs to prevent epoch hijacking and scoring distortions
   const validSleepLogs = sleepLogs.filter(s => s.timestamp <= currentTime);
@@ -233,6 +239,19 @@ export function computeRecoveryData({
   const hasSleepData = validSleepLogs.some(s => s.timestamp > oneWeekAgoTs);
   const hasFoodData = validFoodLogs.some(f => f.timestamp > oneWeekAgoTs);
   const hasWeightData = validWeightLogs.some(w => w.timestamp > oneWeekAgoTs);
+
+  // Staleness: days since the most recent log of ANY type. Once logging lapses for
+  // > 14 days the trailing-7-day window is empty and the score is computed off
+  // near-zero data, so callers should present it as "insufficient recent data" rather
+  // than a confident (usually alarmingly low) number — even though calibration, once
+  // earned, stays unlocked until the 28-day epoch reset.
+  const mostRecentLogTs = Math.max(
+    0,
+    ...validSleepLogs.map(s => s.timestamp),
+    ...validFoodLogs.map(f => f.timestamp),
+    ...validWeightLogs.map(w => w.timestamp)
+  );
+  const isStale = mostRecentLogTs > 0 ? (currentTime - mostRecentLogTs) / msPerDay > 14 : true;
 
   // Group by adherence day
   const sleepByDay = new Map<string, number>();
@@ -380,50 +399,63 @@ export function computeRecoveryData({
     }
   });
 
-  const uniqueDayWeights = Array.from(weightByDay.values()).map(data => ({
-    weight: data.total / data.count,
-    timestamp: data.timestamp
-  }));
+  const uniqueDayWeights = Array.from(weightByDay.values())
+    .map(data => ({ weight: data.total / data.count, timestamp: data.timestamp }))
+    .sort((a, b) => a.timestamp - b.timestamp);
 
-  if (uniqueDayWeights.length >= 2) {
-    const sorted = [...uniqueDayWeights].sort((a, b) => a.timestamp - b.timestamp);
-    const earliest = sorted[0];
-    const latest = sorted[sorted.length - 1];
-    const daysBetween = Math.max(1, (latest.timestamp - earliest.timestamp) / msPerDay);
-    weeklyWeightDelta = ((latest.weight - earliest.weight) / daysBetween) * 7;
-    currentWeight = latest.weight;
+  // Latest weigh-in — used for display / warning reference regardless of trend reliability.
+  if (uniqueDayWeights.length > 0) {
+    currentWeight = uniqueDayWeights[uniqueDayWeights.length - 1].weight;
+  }
 
-    // Expected weekly change ranges by strategy
-    let expMin = -0.2, expMax = 0.2;
-    if (strategy === 'Cut') { expMin = -0.7; expMax = -0.2; }
-    else if (strategy === 'Lean Bulk') { expMin = 0.1; expMax = 0.4; }
+  let hasReliableWeightTrend = false;
 
-    if (weeklyWeightDelta >= expMin && weeklyWeightDelta <= expMax) {
-      weightTrendScore = 100;
-      weightTrendDirection = 'stable';
-    } else {
-      const dist = weeklyWeightDelta < expMin
-        ? Math.abs(weeklyWeightDelta - expMin)
-        : Math.abs(weeklyWeightDelta - expMax);
-      weightTrendScore = dist <= 0.3 ? 70 : 40;
-      weightTrendDirection = weeklyWeightDelta > 0 ? 'up' : 'down';
-    }
-  } else if (uniqueDayWeights.length === 1 && bodyweightFallback) {
-    weeklyWeightDelta = uniqueDayWeights[0].weight - bodyweightFallback;
-    currentWeight = uniqueDayWeights[0].weight;
-    let expMin = -0.2, expMax = 0.2;
-    if (strategy === 'Cut') { expMin = -0.7; expMax = -0.2; }
-    else if (strategy === 'Lean Bulk') { expMin = 0.1; expMax = 0.4; }
+  // A trend is computed ONLY from >= 3 distinct logged days spanning >= 4 calendar days.
+  // Fewer points, or a shorter span, cannot separate a real trend from normal daily
+  // water/glycogen noise (±1–2 kg), so we report no trend rather than a false-precision
+  // one. The previous single-weigh-in-vs-onboarding-weight shortcut is intentionally
+  // removed: the onboarding weight is undated and often weeks/months stale, so it can't
+  // serve as a "this week" endpoint (it produced wildly wrong kg/week figures).
+  const MIN_TREND_POINTS = 3;
+  const MIN_TREND_SPAN_DAYS = 4;
+  if (uniqueDayWeights.length >= MIN_TREND_POINTS) {
+    const first = uniqueDayWeights[0];
+    const last = uniqueDayWeights[uniqueDayWeights.length - 1];
+    const spanDays = (last.timestamp - first.timestamp) / msPerDay;
 
-    if (weeklyWeightDelta >= expMin && weeklyWeightDelta <= expMax) {
-      weightTrendScore = 100;
-      weightTrendDirection = 'stable';
-    } else {
-      const dist = weeklyWeightDelta < expMin
-        ? Math.abs(weeklyWeightDelta - expMin)
-        : Math.abs(weeklyWeightDelta - expMax);
-      weightTrendScore = dist <= 0.3 ? 70 : 40;
-      weightTrendDirection = weeklyWeightDelta > 0 ? 'up' : 'down';
+    if (spanDays >= MIN_TREND_SPAN_DAYS) {
+      hasReliableWeightTrend = true;
+
+      // Least-squares slope (kg/day) over (dayOffset, weight), annualized to kg/week —
+      // robust to a single noisy weigh-in, unlike a raw first-vs-last two-point slope.
+      const xs = uniqueDayWeights.map(p => (p.timestamp - first.timestamp) / msPerDay);
+      const ys = uniqueDayWeights.map(p => p.weight);
+      const n = xs.length;
+      const meanX = xs.reduce((a, b) => a + b, 0) / n;
+      const meanY = ys.reduce((a, b) => a + b, 0) / n;
+      let num = 0, den = 0;
+      for (let i = 0; i < n; i++) {
+        num += (xs[i] - meanX) * (ys[i] - meanY);
+        den += (xs[i] - meanX) ** 2;
+      }
+      const slopePerDay = den > 0 ? num / den : 0;
+      weeklyWeightDelta = slopePerDay * 7;
+
+      // Expected weekly change as a signed % of bodyweight, so the bands stay calibrated
+      // across the whole bodyweight range (matches the warning engine's %-based check).
+      let expMinPct = -0.25, expMaxPct = 0.25; // Maintain / Recomp
+      if (strategy === 'Cut') { expMinPct = -1.0; expMaxPct = -0.3; }
+      else if (strategy === 'Lean Bulk') { expMinPct = 0.1; expMaxPct = 0.5; }
+
+      const ratePct = currentWeight > 0 ? (weeklyWeightDelta / currentWeight) * 100 : 0;
+      if (ratePct >= expMinPct && ratePct <= expMaxPct) {
+        weightTrendScore = 100;
+        weightTrendDirection = 'stable';
+      } else {
+        const distPct = ratePct < expMinPct ? (expMinPct - ratePct) : (ratePct - expMaxPct);
+        weightTrendScore = distPct <= 0.3 ? 70 : 40;
+        weightTrendDirection = weeklyWeightDelta > 0 ? 'up' : (weeklyWeightDelta < 0 ? 'down' : 'stable');
+      }
     }
   }
 
@@ -476,7 +508,7 @@ export function computeRecoveryData({
     warnings.push({ message: `Sustained calorie drift: intake off target by > 150 kcal on ${calorieDeviateDays} days.`, severity });
   }
 
-  if ((uniqueDayWeights.length >= 2 || (uniqueDayWeights.length === 1 && bodyweightFallback)) && currentWeight > 0) {
+  if (hasReliableWeightTrend && currentWeight > 0) {
     const weeklyWeightRatePct = (Math.abs(weeklyWeightDelta) / currentWeight) * 100;
     if (weeklyWeightRatePct >= 0.8) {
       const severity: RecoveryWarning['severity'] = weeklyWeightRatePct > 1.2 ? 'critical' : 'moderate';
@@ -521,6 +553,8 @@ export function computeRecoveryData({
     warnings,
     weeklyWeightDelta,
     weightTrendDirection,
+    hasReliableWeightTrend,
+    isStale,
     avgSleepHours,
     avgDailyCals,
     avgDailyPro,
@@ -624,6 +658,7 @@ export interface TopActionInputs {
     sleepVariance: number;
     sleepIssueType: 'consistency' | 'duration' | 'none';
     weeklyWeightDelta: number;
+    hasReliableWeightTrend: boolean;
     consistencyScore: number;
     loggedDays: Set<string>;
   };
@@ -772,7 +807,7 @@ export function computeTopActionFacts({
   }
 
   // ── 4. Weight Trend Divergence ───────────────────────────
-  if (recoveryData.weeklyWeightDelta !== 0) {
+  if (recoveryData.hasReliableWeightTrend) {
     const wd = recoveryData.weeklyWeightDelta;
     if (strategy === 'Cut' && wd > 0.1) {
       facts.push({ type: 'weightTrend', pattern: 'cutGain', weeklyWeightDelta: wd, impact: Math.abs(wd - (-0.4)) * 30 });
@@ -834,15 +869,15 @@ export function computeAdaptiveTargetReview(
   targetCals: number
 ): AdaptiveTargetReviewResult {
   const loggedFoodDays = recoveryData.calsByDay.size;
-  const loggedWeightDays = recoveryData.recentWeight.length;
+  const hasReliableWeightTrend = recoveryData.hasReliableWeightTrend;
   const weeklyWeightDelta = recoveryData.weeklyWeightDelta;
   const nutritionScore = recoveryData.nutritionScore;
   const finalScore = recoveryData.finalScore;
   const loggedDays28Count = recoveryData.loggedDays28Count || 0;
 
   // Format the common evidence strings
-  const formattedWeightDelta = loggedWeightDays > 0 
-    ? `${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week` 
+  const formattedWeightDelta = hasReliableWeightTrend
+    ? `${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week`
     : 'No trend data';
   
   const evidenceWeightTrend = `Weight trend: ${formattedWeightDelta}`;
@@ -850,11 +885,15 @@ export function computeAdaptiveTargetReview(
   const evidenceRecoveryScore = `Recovery score: ${finalScore}%`;
   const evidenceLoggedDays = `Logged days: ${loggedDays28Count}/28`;
 
-  // 1. Insufficient Data check
+  // 1. Insufficient Data check. A calorie-change recommendation cannot be made without a
+  // RELIABLE weight trend (>= 3 weigh-ins over >= 4 days) — otherwise it would react to
+  // noise. Also blocked when stale, locked, low-confidence, or thin food logging.
   if (
-    recoveryData.isLocked || 
-    recoveryData.confidence === 'Low' || 
-    loggedFoodDays < 4 || 
+    recoveryData.isLocked ||
+    recoveryData.isStale ||
+    recoveryData.confidence === 'Low' ||
+    !hasReliableWeightTrend ||
+    loggedFoodDays < 4 ||
     recoveryData.consistencyScore < 60
   ) {
     return {
@@ -879,7 +918,7 @@ export function computeAdaptiveTargetReview(
   // 2. Fat Loss Stalled
   if (
     strategy === 'Cut' &&
-    loggedWeightDays > 0 &&
+    hasReliableWeightTrend &&
     Math.abs(weeklyWeightDelta) <= 0.1 &&
     nutritionScore >= 75 &&
     recoveryData.consistencyScore >= 70
@@ -904,7 +943,7 @@ export function computeAdaptiveTargetReview(
   // 3. Losing Too Fast / Recovery suggests calories are too low
   if (
     strategy === 'Cut' &&
-    loggedWeightDays > 0 &&
+    hasReliableWeightTrend &&
     weeklyWeightDelta < -0.8 &&
     (finalScore < 70 || recoveryData.sleepScoreRaw < 70)
   ) {
@@ -928,7 +967,7 @@ export function computeAdaptiveTargetReview(
   // 4. Bulk progress is slower than expected
   if (
     strategy === 'Lean Bulk' &&
-    loggedWeightDays > 0 &&
+    hasReliableWeightTrend &&
     weeklyWeightDelta <= 0.05 &&
     nutritionScore >= 75 &&
     recoveryData.consistencyScore >= 70
@@ -952,9 +991,9 @@ export function computeAdaptiveTargetReview(
 
   // 5. Default Fallback - optimal progression, no changes needed
   let reasonText = '';
-  if (strategy === 'Cut' && loggedWeightDays > 0) {
+  if (strategy === 'Cut' && hasReliableWeightTrend) {
     reasonText = `Your weight is decreasing at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week while recovery remains above 80%, which matches your target range.`;
-  } else if (strategy === 'Lean Bulk' && loggedWeightDays > 0) {
+  } else if (strategy === 'Lean Bulk' && hasReliableWeightTrend) {
     reasonText = `Your weight is increasing at ${weeklyWeightDelta.toFixed(2)} kg/week while recovery remains above 80%, which matches your target range.`;
   } else {
     reasonText = `Your weight trend of ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week and recovery score of ${finalScore}% match your active target range.`;

@@ -97,6 +97,7 @@ launch (see [DECISIONS.md](DECISIONS.md) D7).
 | F2 | AI features (e.g. meal photo analysis) | Not started — correctly absent from user-facing surfaces |
 | F3 | Health Connect / wearables | Not started |
 | F4 | Community features | Not started |
+| F5 | **Training page** (new tab: search-workout + workout templates + sets-performed-vs-recommended logging, closing the Recovery Engine's blind spot to training load) | **Fully architected, not started.** Identified as the single highest-leverage post-launch feature (2026-07-07 strategic analysis) and designed end-to-end via the `vaelor-architect` skill same day. Complete spec — ownership, data flow, storage strategy, file list, edge cases, risks — is in [CLAUDE_MEMORY.md](CLAUDE_MEMORY.md) Session 7. **Do not build before launch** — see this file's "Launch Recommendation" reasoning in Session 7; launch is gated on Console/legal work, not features. |
 
 ## Newly discovered work (found during this audit, not in the original checklists)
 

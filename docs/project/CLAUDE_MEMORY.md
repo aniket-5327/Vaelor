@@ -563,3 +563,159 @@ OneDrive path referenced only in a doc, not present on disk) are worth knowing a
 for future sessions but are not active/relevant to `C:\Dev\Vaelor` — the antigravity
 one in particular is stale enough (pre-`android/`, pre-`src/`, no `.git`) that it
 should not be treated as a second source of truth for anything.
+
+---
+
+### Session 7 — 2026-07-07 — Strategic analysis + full architecture for a "Training" page (not built)
+
+#### User Request
+Two-part: (1) Acting as a multi-role expert panel (Staff PM/UX Researcher/Growth/Fitness
+Product Expert/Principal Engineer), identify the single highest-impact feature to build
+before launch, with a decisive YES/NO on whether it should precede launch — explicitly
+not a feature list, not brainstorming, one answer only. (2) After receiving that
+analysis, the user redirected the *form* of the winning feature (rejecting embedding it
+in the Dashboard in favor of a dedicated new "Training" page/tab with three entry
+points: search workout, workout templates (max 10), and workout logging capturing sets
+performed + a "Recommended" value derived from onboarding biometrics + Recovery/Progress
+data, with an (i) info button matching the existing dashboard-card pattern) and asked
+for a full design plan plus additional suggestions/opinions. Finally asked to commit
+this plan to memory for a future session to build from.
+
+#### Work Completed
+1. **Strategic analysis** (no tools, pure reasoning from context already built up this
+   session — architecture research, git history research, direct code reads of
+   `recoveryEngine.ts`/`subscription.ts`/`VaelorPlusSection.tsx`): identified that the
+   Recovery Engine computes a score explicitly marketed as flagging "overtraining
+   before you feel it" (`VaelorPlusSection.tsx` copy) while having zero input on
+   whether/how the user trains — a coherence gap in the app's flagship paid feature,
+   not just a generic missing tracker. Evaluated and rejected: a full workout tracker
+   (scope creep, competes with Strong/Hevy, is literally "another tracker"), progress
+   photos (conflicts with the existing zero-image-storage architecture decision — see
+   [DECISIONS.md](DECISIONS.md) — and adds legal surface right when legal content is
+   already the launch blocker), push notifications (infra, not intelligence,
+   doesn't touch the deterministic-engine differentiator), gamification (shallow,
+   doesn't leverage the engine). **Verdict: NO, do not build before launch** — every
+   real launch blocker is Console/legal (per Track A/B, established Sessions 4-5), not
+   a missing feature; inserting a new scoring-engine input right before a
+   compliance-gated launch risks both the timeline and the Recovery Score's credibility
+   if the formula isn't given proper calibration time. Recommended it as the headline
+   post-launch (v1.1) feature instead.
+2. **Invoked the `vaelor-architect` skill** (per the system's blocking-skill-match
+   rule) once the user asked for a concrete design plan for their specified "Training
+   page" version of the feature — produced a full architecture per that skill's
+   required format (Feature Summary / Ownership / Data Flow / Storage Strategy / Files
+   Likely To Change / Edge Cases / Risks / Recommendation), reusing existing patterns
+   throughout rather than inventing new ones (see full spec below).
+3. Per this session's own request, persisted the plan here (CLAUDE_MEMORY.md) rather
+   than as a new top-level `docs/project/` file, since rule 18 (no duplicate
+   documentation) and the existing file taxonomy (ARCHITECTURE = current state,
+   DECISIONS = decisions already evidenced in code, ROADMAP = status/priority) don't
+   have a clean home for "fully-designed-but-unbuilt feature spec" — this session log
+   is the intended holding place for exactly that. Added a one-line pointer (F5) in
+   `ROADMAP.md`'s Future table so it's discoverable without reading this whole file.
+
+#### Files Modified
+- `docs/project/ROADMAP.md` (edited — added F5 pointer row to the Future table)
+- `docs/project/CLAUDE_MEMORY.md` (this entry — holds the full spec)
+- No `src/` files touched — this was architecture design only, per the
+  `vaelor-architect` skill's explicit constraint ("you do not write code, you do not
+  implement features").
+
+#### Validation
+N/A — no code changed.
+
+#### Commits
+None — not requested this session.
+
+#### Decisions
+**The full Training-page architecture, to build from when this is picked up:**
+
+- **Ownership:** State lives in `App.tsx`'s `AppInner` (new `workoutLogs`,
+  `workoutTemplates` state) — exactly the existing pattern for `foodLogs`/`templates`,
+  no new state-management approach introduced. Data owner: Firestore `workoutLogs/{id}`
+  (top-level, `userId` field, mirrors `foodLogs`) + `users/{uid}/workoutTemplates/{id}`
+  (subcollection, mirrors `mealTemplates` — **remember it needs its own rule block, it
+  does NOT inherit from the parent `/users/{userId}` match**, this exact gap already
+  caused a production bug once for meal templates, see `b99c965` in git history). UI
+  owner: new `TrainingScreen.tsx` + a `components/Training/` subfolder (NOT one
+  mega-file — `ProgressScreen.tsx` is already flagged in `ARCHITECTURE.md` §11 as
+  overloaded at 2932 lines; don't repeat that). Intelligence owner: new
+  `src/utils/trainingEngine.ts` with `computeRecommendedSets(exercise, onboardingAnswers,
+  recoveryData, progressDiagnosis)` — a **pure function, one-directional** (reads
+  Recovery/Progress engine output, is never read by them). Explicitly do NOT also wire
+  training data back into Recovery Score in the same pass — that's a legitimate future
+  v2, but bundling it now creates a circular compute graph between two engines in one
+  release.
+- **Data flow:** log a set → `TrainingScreen`/`Training/WorkoutLogModal` → `App.tsx`
+  state handler (mirrors `handleAddFoodLog`) → localStorage write (immediate,
+  `vaelor_workout_logs`) → Firestore write → merge-by-id/tombstone-aware reconciliation
+  on next login (reuse `storageSync.ts`'s existing merge, don't write a second one).
+  Templates: identical shape to Meal Templates end-to-end, 10-cap enforced the same way.
+  **"Recommended Sets" is never persisted anywhere** — computed fresh on every render
+  from current inputs, specifically to avoid a third instance of the stale-cache bug
+  class this project has already hit twice (stale weekly snapshots, stale lazy chunks).
+- **Storage:** Firestore + localStorage, both — same justification as every existing
+  log type (offline-first, UID-mismatch cache clear on account switch — extend the
+  *existing* handler, don't build a second one — Firestore as system-of-record when
+  signed in). Zero storage footprint for Recommended Sets by design.
+- **New files:** `src/utils/trainingDatabase.ts` + `trainingHelpers.ts` (exercise
+  database, mirrors `niDatabase.ts`/`niHelpers.ts`), `src/utils/trainingEngine.ts`,
+  `src/components/TrainingScreen.tsx`, `src/components/Training/WorkoutSearchSheet.tsx`
+  (mirrors `NISearchBox.tsx`), `src/components/Training/WorkoutTemplateBuilder.tsx`
+  (mirrors `TemplateBuilder.tsx`), `src/components/Training/WorkoutLogModal.tsx`.
+- **Modified files:** `App.tsx` (state/handlers/lazy route, extend cache-clear +
+  `eraseUserCloudData`), `MainAppScreen.tsx` (register tab), the tab-dock nav component
+  (add 5th destination — flagged as needing real UX review, not a trivial add),
+  `firebase.ts` (new CRUD functions mirroring existing food/template functions 1:1),
+  `storageSync.ts` (new keys), `templates.ts` (**undecided, flagged**: generalize to
+  serve both meal and workout templates vs. a parallel file — needs someone to read
+  current internals before committing either way), `firestore.rules` (new
+  `workoutLogs` + `workoutTemplates` rules), `types.ts`, `subscription.ts` (gate the
+  *Recommended Sets number* via `VAELOR_PLUS_FEATURES`, NOT the whole page/log — basic
+  logging should be free, mirrors food logging being free-with-caps while the
+  intelligence layer is Plus), `usageLimits.ts` (optional daily log cap).
+- **Edge cases to handle:** first-time users need a cold-start Recommended-Sets formula
+  from onboarding biometrics alone (no logs yet) with an explicit "Calibrating" state
+  matching Recovery's existing 7-day-gate UX language; deleting logs below the
+  calibration threshold must fall back gracefully, not error; account switch/logout
+  must extend the existing cache-clear and Erase-All-Data paths, not add new ones.
+- **Risks flagged:** exercise-database scope creep (start with ~100-150 curated
+  movements, not an exhaustive library — `niDatabase.ts` took ~5 weeks to reach 664
+  entries); nav-density (a 5th primary tab — the dock nav has already been redesigned
+  5+ times in one day per git history, treat as a real UX decision); formula
+  credibility (a wrong-feeling "Recommended: X" undermines trust in the *already-
+  shipped* Recovery Score by association — needs real exercise-science grounding, not
+  an arbitrary number).
+- **Additional suggestions given:** find and reuse the existing dashboard-card (i)
+  info-button component verbatim rather than building a second one (exact filename not
+  confirmed this session — grep for it first); use a stepper/counter for "sets
+  performed" input, not a text field (gym context, often one-handed); use the existing
+  `COLOR.intelligence` design token for "Recommended" values (already exists for
+  exactly this "computed/smart value" meaning); reuse the `hasSeenX`-localStorage-flag
+  pattern (already used for trial screens) for a one-time new-tab discovery highlight;
+  explicitly keep the log to sets-performed-vs-recommended only — do NOT let it grow
+  weight/reps-per-set tracking, which would quietly turn this back into the full
+  workout tracker that was deliberately rejected.
+
+#### Bugs Found
+None — no code was touched.
+
+#### Bugs Fixed
+None.
+
+#### Remaining Work
+**This entire feature is unbuilt.** Nothing in this session should be interpreted as
+started — it's a complete, ready-to-implement spec, not a partial build. Per the
+strategic analysis, **do not start this before launch** — pick it up as the first
+post-launch (v1.1) feature. When that time comes, a future session should: (1) confirm
+the `templates.ts` generalize-vs-parallel decision by reading its current internals,
+(2) locate the exact existing dashboard info-button component before building a new
+one, (3) scope the initial exercise database list, (4) get explicit UX sign-off on the
+5th nav destination before wiring it, (5) design the actual Recommended-Sets formula
+with real exercise-science grounding before writing `trainingEngine.ts`.
+
+#### Notes
+This is the first session-log entry used purely as a persisted design artifact rather
+than a record of completed work — consistent with the user's explicit ask ("commit
+this to memory so we can work on this later"). Future sessions picking up Training
+should read this entry in full before starting, not just the ROADMAP.md F5 pointer.
