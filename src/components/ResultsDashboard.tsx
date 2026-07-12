@@ -105,6 +105,15 @@ export default function ResultsDashboard({
     setSandboxDraft(prev => ({ ...(prev ?? {}), ...patch }));
   const applySandbox = () => { if (sandboxDraft) onUpdateAnswers(sandboxDraft); setSandboxDraft(null); };
   const resetSandbox = () => setSandboxDraft(null);
+  // While actively previewing, the metric cards / hero / macro plan / detail modals
+  // read from the SIMULATED values so the sandbox visibly "connects" to the rest of
+  // the dashboard — without writing anything until Apply. Falls back to the real,
+  // committed values the instant there's no active draft (hasSandboxChanges false).
+  // Scope note: the separate "Physique Intelligence Briefing" narrative cards further
+  // below run their own pre-existing target-weight projection and intentionally stay
+  // on the real profile — they're a distinct feature, not part of this simulation.
+  const displayMetrics = hasSandboxChanges ? draftMetrics : metrics;
+  const displayAnswers = hasSandboxChanges ? draftAnswers : initialAnswers;
   const sandboxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -154,11 +163,17 @@ export default function ResultsDashboard({
   };
 
   const colors = getStrategyColors(metrics.recommendedStrategy);
+  // Sandbox-connected variants — used by the metric cards, hero card, and their detail
+  // modals, so tuning a slider visibly updates what the user is actually looking at.
+  // classification/colors above stay real-only for the separate Intelligence Briefing
+  // narrative (see displayMetrics/displayAnswers comment for the scope rationale).
+  const displayClassification = displayMetrics?.classification;
+  const displayColors = getStrategyColors(displayMetrics.recommendedStrategy);
 
   // Target BF Range — derived directly from existing calculatePhysiqueCore()
   // output (idealBodyFatRange) and onboarding answers. No new calculations.
-  const idealBodyFatRange = metrics.idealBodyFatRange;
-  const currentBodyFat = initialAnswers.bodyFatPercentage;
+  const idealBodyFatRange = displayMetrics.idealBodyFatRange;
+  const currentBodyFat = displayAnswers.bodyFatPercentage;
   const bfDifferenceText =
     currentBodyFat > idealBodyFatRange.max
       ? `${currentBodyFat - idealBodyFatRange.max}% above target range`
@@ -168,7 +183,7 @@ export default function ResultsDashboard({
 
   // Daily Adjustment — derived from existing tdee/targetCalories outputs, same
   // "difference" pattern as bfDifferenceText above. No new calculations.
-  const tdeeDelta = Math.round(metrics.targetCalories - metrics.tdee);
+  const tdeeDelta = Math.round(displayMetrics.targetCalories - displayMetrics.tdee);
   const tdeeAdjustmentText =
     tdeeDelta === 0 ? "None (Maintenance)" : tdeeDelta > 0 ? `+${tdeeDelta} kcal (Surplus)` : `${tdeeDelta} kcal (Deficit)`;
 
@@ -218,30 +233,30 @@ export default function ResultsDashboard({
       title: "TDEE Breakdown",
       icon: <Flame className="w-4 h-4" />,
       rows: [
-        { label: "Maintenance (TDEE)", value: `${Math.round(metrics.tdee)} kcal` },
-        { label: "Daily Target", value: `${Math.round(metrics.targetCalories)} kcal` },
+        { label: "Maintenance (TDEE)", value: `${Math.round(displayMetrics.tdee)} kcal` },
+        { label: "Daily Target", value: `${Math.round(displayMetrics.targetCalories)} kcal` },
         { label: "Daily Adjustment", value: tdeeAdjustmentText },
-        { label: "Activity Level", value: initialAnswers.activityLevel || "—" },
+        { label: "Activity Level", value: displayAnswers.activityLevel || "—" },
       ],
     },
     muscle: {
       title: "FFMI Level Detail",
       icon: <Dumbbell className="w-4 h-4" />,
       rows: [
-        { label: "FFMI", value: metrics.ffmi.toFixed(1) },
-        { label: "Adjusted FFMI", value: metrics.adjustedFfmi.toFixed(1) },
-        { label: "Category", value: metrics.ffmiCategory },
-        { label: "Physique Type", value: classification ? getQuadrantLabel(classification.quadrant) : "—" },
+        { label: "FFMI", value: displayMetrics.ffmi.toFixed(1) },
+        { label: "Adjusted FFMI", value: displayMetrics.adjustedFfmi.toFixed(1) },
+        { label: "Category", value: displayMetrics.ffmiCategory },
+        { label: "Physique Type", value: displayClassification ? getQuadrantLabel(displayClassification.quadrant) : "—" },
       ],
     },
     massIndex: {
       title: "BMI Reading Detail",
       icon: <Scale className="w-4 h-4" />,
       rows: [
-        { label: "BMI", value: metrics.bmi.toFixed(1) },
-        { label: "Category", value: metrics.bmiCategory },
+        { label: "BMI", value: displayMetrics.bmi.toFixed(1) },
+        { label: "Category", value: displayMetrics.bmiCategory },
         { label: "Healthy Range", value: "18.5 – 24.9" },
-        { label: "Current Weight", value: formatWeight(initialAnswers.weight) },
+        { label: "Current Weight", value: formatWeight(displayAnswers.weight) },
       ],
     },
     bodyFat: {
@@ -251,7 +266,7 @@ export default function ResultsDashboard({
         { label: "Current Body Fat", value: `${currentBodyFat}%`, size: "lg" },
         { label: "Target Range", value: `${idealBodyFatRange.min}-${idealBodyFatRange.max}%`, size: "lg" },
         { label: "Difference", value: bfDifferenceText },
-        { label: "Physique Style", value: initialAnswers.desiredPhysiqueStyle },
+        { label: "Physique Style", value: displayAnswers.desiredPhysiqueStyle },
       ],
     },
   };
@@ -448,15 +463,15 @@ export default function ResultsDashboard({
 
             <div className="flex justify-between items-start">
               <span className={`${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary}`}>Current Protocol</span>
-              <span className={`${FONT.body} text-[9px] uppercase tracking-[0.08em] px-1.5 py-[1px] ${RADIUS.full} ${colors.bg} ${colors.glow} border ${colors.border}`}>
-                {colors.label}
+              <span className={`${FONT.body} text-[9px] uppercase tracking-[0.08em] px-1.5 py-[1px] ${RADIUS.full} ${displayColors.bg} ${displayColors.glow} border ${displayColors.border}`}>
+                {displayColors.label}
               </span>
             </div>
 
             <div>
               <span className={TYPE.label}>Daily Calorie Target</span>
               <h1 className={`${FONT.display} text-4xl font-bold tracking-tight ${TEXT.primary} mt-1`}>
-                <AnimatedCounter value={metrics.targetCalories} /> <span className={`${TYPE.label}`}>kcal/day</span>
+                <AnimatedCounter value={displayMetrics.targetCalories} /> <span className={`${TYPE.label}`}>kcal/day</span>
               </h1>
             </div>
 
@@ -464,15 +479,15 @@ export default function ResultsDashboard({
               <div className="min-w-0">
                 <span className={`${TYPE.label} whitespace-nowrap`}>Weekly Scale</span>
                 <span className={`${TYPE.body.emphasis} block mt-1`}>
-                  {metrics.recommendedStrategy === "Cut" ? "Lose 0.5–1%" :
-                   metrics.recommendedStrategy === "Lean Bulk" ? "Gain ≤0.25%" :
+                  {displayMetrics.recommendedStrategy === "Cut" ? "Lose 0.5–1%" :
+                   displayMetrics.recommendedStrategy === "Lean Bulk" ? "Gain ≤0.25%" :
                    "Maintain ±0.25 kg"}
                 </span>
               </div>
               <div className="min-w-0">
                 <span className={`${TYPE.label} whitespace-nowrap`}>Target Timeline</span>
                 <span className={`${TYPE.body.emphasis} block mt-1`}>
-                  {initialAnswers.targetTimeline || "12 Weeks"}
+                  {displayAnswers.targetTimeline || "12 Weeks"}
                 </span>
               </div>
             </div>
@@ -480,7 +495,14 @@ export default function ResultsDashboard({
         </div>
 
         {/* BENTO GRID: DIAGNOSTICS */}
-        <div className="@[1280px]:col-span-3 grid grid-cols-2 @[1280px]:grid-cols-4 gap-3">
+        <div className="@[1280px]:col-span-3 space-y-2">
+          {hasSandboxChanges && (
+            <div className={`inline-flex items-center gap-1.5 ${RADIUS.full} border ${COLOR.warning.border} ${COLOR.warning.tint} px-3 py-1 ${FONT.body} text-[11px] font-semibold uppercase tracking-[0.08em] ${COLOR.warning.text}`}>
+              <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} animate-pulse`} />
+              Previewing simulated plan
+            </div>
+          )}
+          <div className="grid grid-cols-2 @[1280px]:grid-cols-4 gap-3">
 
           {/* TDEE */}
           <motion.button
@@ -496,7 +518,7 @@ export default function ResultsDashboard({
               <span className={`${TYPE.label} whitespace-nowrap block`}>TDEE Score</span>
             </div>
             <div className="relative z-10 space-y-1">
-              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={metrics.tdee} /></span>
+              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={displayMetrics.tdee} /></span>
               <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>Maintenance</span>
             </div>
             <span
@@ -525,9 +547,9 @@ export default function ResultsDashboard({
               <span className={`${TYPE.label} whitespace-nowrap block`}>FFMI Level</span>
             </div>
             <div className="relative z-10 space-y-1">
-              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={metrics.ffmi} isDecimal /></span>
+              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={displayMetrics.ffmi} isDecimal /></span>
               <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
-                {metrics.ffmiCategory}
+                {displayMetrics.ffmiCategory}
               </span>
             </div>
             <span
@@ -556,9 +578,9 @@ export default function ResultsDashboard({
               <span className={`${TYPE.label} whitespace-nowrap block`}>BMI Reading</span>
             </div>
             <div className="relative z-10 space-y-1">
-              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={metrics.bmi} isDecimal /></span>
+              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={displayMetrics.bmi} isDecimal /></span>
               <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
-                {metrics.bmiCategory}
+                {displayMetrics.bmiCategory}
               </span>
             </div>
             <span
@@ -606,6 +628,7 @@ export default function ResultsDashboard({
             </span>
           </motion.button>
 
+          </div>
         </div>
 
         </div>
@@ -788,25 +811,25 @@ export default function ResultsDashboard({
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-[var(--card-sheen-accent)] to-[var(--card-sheen-accent-strong)] opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none`} />
             <div className="flex justify-between items-center relative z-10">
               <span className={TYPE.subheading}>Daily Macronutrients</span>
-              <span className={TYPE.body.secondary}>Target Protein: {metrics.proteinRecommendation}g</span>
+              <span className={TYPE.body.secondary}>Target Protein: {displayMetrics.proteinRecommendation}g</span>
             </div>
 
             {/* Stacked Macronutrient Percentage Indicator Bar */}
             <div className={`h-3 w-full ${SURFACE.default} ${RADIUS.full} overflow-hidden flex`}>
               <div
                 className="bg-[var(--macro-protein)] h-full transition-all duration-300"
-                style={{ width: `${metrics.macros.protein.percentage}%` }}
-                title={`Protein: ${metrics.macros.protein.percentage}%`}
+                style={{ width: `${displayMetrics.macros.protein.percentage}%` }}
+                title={`Protein: ${displayMetrics.macros.protein.percentage}%`}
               />
               <div
                 className="bg-[var(--macro-carbs)] h-full transition-all duration-300"
-                style={{ width: `${metrics.macros.carbs.percentage}%` }}
-                title={`Carbohydrates: ${metrics.macros.carbs.percentage}%`}
+                style={{ width: `${displayMetrics.macros.carbs.percentage}%` }}
+                title={`Carbohydrates: ${displayMetrics.macros.carbs.percentage}%`}
               />
               <div
                 className="bg-[var(--macro-fats)] h-full transition-all duration-300"
-                style={{ width: `${metrics.macros.fats.percentage}%` }}
-                title={`Fats: ${metrics.macros.fats.percentage}%`}
+                style={{ width: `${displayMetrics.macros.fats.percentage}%` }}
+                title={`Fats: ${displayMetrics.macros.fats.percentage}%`}
               />
             </div>
 
@@ -819,8 +842,8 @@ export default function ResultsDashboard({
                   <div className={`w-2 h-2 ${RADIUS.full} bg-[var(--macro-protein)]`} />
                   <span className={TYPE.label}>Protein</span>
                 </div>
-                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.protein.grams} />g</div>
-                <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.protein.percentage} />% • <AnimatedCounter value={metrics.macros.protein.calories} /> kcal</div>
+                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={displayMetrics.macros.protein.grams} />g</div>
+                <div className={TYPE.body.secondary}><AnimatedCounter value={displayMetrics.macros.protein.percentage} />% • <AnimatedCounter value={displayMetrics.macros.protein.calories} /> kcal</div>
               </div>
 
               {/* Carbs */}
@@ -829,8 +852,8 @@ export default function ResultsDashboard({
                   <div className={`w-2 h-2 ${RADIUS.full} bg-[var(--macro-carbs)]`} />
                   <span className={TYPE.label}>Carbs</span>
                 </div>
-                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.carbs.grams} />g</div>
-                <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.carbs.percentage} />% • <AnimatedCounter value={metrics.macros.carbs.calories} /> kcal</div>
+                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={displayMetrics.macros.carbs.grams} />g</div>
+                <div className={TYPE.body.secondary}><AnimatedCounter value={displayMetrics.macros.carbs.percentage} />% • <AnimatedCounter value={displayMetrics.macros.carbs.calories} /> kcal</div>
               </div>
 
               {/* Fats */}
@@ -839,8 +862,8 @@ export default function ResultsDashboard({
                   <div className={`w-2 h-2 ${RADIUS.full} bg-[var(--macro-fats)]`} />
                   <span className={TYPE.label}>Fats</span>
                 </div>
-                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={metrics.macros.fats.grams} />g</div>
-                <div className={TYPE.body.secondary}><AnimatedCounter value={metrics.macros.fats.percentage} />% • <AnimatedCounter value={metrics.macros.fats.calories} /> kcal</div>
+                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={displayMetrics.macros.fats.grams} />g</div>
+                <div className={TYPE.body.secondary}><AnimatedCounter value={displayMetrics.macros.fats.percentage} />% • <AnimatedCounter value={displayMetrics.macros.fats.calories} /> kcal</div>
               </div>
             </div>
           </motion.div>
