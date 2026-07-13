@@ -25,12 +25,33 @@ export default defineConfig(({ command }) => {
       rollupOptions: {
         output: {
           // Split large, rarely-changing vendors into their own cacheable
-          // chunks so app-code updates don't invalidate them. Firebase and
-          // motion are in the startup path; markdown rides its lazy legal chunk.
+          // chunks so app-code updates don't invalidate them.
+          //
+          // Firebase — split by product so a patch to one doesn't invalidate the
+          // others' cache. firestore genuinely stays off the critical path now
+          // because nothing in src/ statically imports firebase/firestore
+          // anymore (see firebase.ts's ensureFirestoreReady) — every consumer,
+          // including usageLimits.ts, goes through that shared dynamic import.
+          // A single stray static `import ... from "firebase/firestore"`
+          // anywhere is enough to drag this whole chunk back onto Vite's
+          // modulepreload list, so if firebase-firestore ever reappears in
+          // index.html's <link rel="modulepreload">, grep src/ for that import
+          // specifier first.
           manualChunks(id: string) {
             if (!id.includes('node_modules')) return;
-            if (id.includes('firebase') || id.includes('@firebase')) return 'firebase';
+
+            if (id.includes('firebase/firestore') || id.includes('@firebase/firestore')) return 'firebase-firestore';
+            if (id.includes('firebase/auth') || id.includes('@firebase/auth')) return 'firebase-auth';
+            if (id.includes('firebase') || id.includes('@firebase')) return 'firebase-core';
+
+            // Motion — critical-path, used by the always-mounted app shell.
             if (id.includes('/motion/') || id.includes('framer-motion')) return 'motion';
+
+            // Barcode scanner — large, single-feature. Named explicitly instead
+            // of falling into Rollup's generic shared-chunk bucket. Already
+            // dynamic-imported on scan-open (see ProgressScreen.tsx), not
+            // screen-open, so this chunk never touches the critical path.
+            if (id.includes('html5-qrcode')) return 'qrscanner';
           },
         },
       },

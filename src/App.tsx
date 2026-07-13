@@ -18,21 +18,23 @@ const IntroSequenceScreen = lazyWithRetry(() => import("./components/IntroSequen
 const OnboardingFlow = lazyWithRetry(() => import("./components/OnboardingFlow"));
 const AnalysisScreen = lazyWithRetry(() => import("./components/AnalysisScreen"));
 const LegalPage = lazyWithRetry(() => import("./components/Legal/LegalPage").then(m => ({ default: m.LegalPage })));
-import { DevToggle } from "./components/DevToggle";
-import { DebugConsole } from "./components/DebugConsole";
+// Dev-only diagnostics tools — both already self-gate at runtime (DevToggle via
+// import.meta.env.PROD, DebugConsole via the isDevEnvironment check below), but a
+// static import still ships their code to every production user regardless. Lazy
+// loading means real users never fetch this bundle at all.
+const DevToggle = lazyWithRetry(() => import("./components/DevToggle").then(m => ({ default: m.DevToggle })));
+const DebugConsole = lazyWithRetry(() => import("./components/DebugConsole").then(m => ({ default: m.DebugConsole })));
 import { BACKGROUND, TEXT, COLOR } from "./styles/colors";
 import { RADIUS } from "./styles/radii";
 import { FONT } from "./styles/typography";
 import { calculatePhysiqueCore, runPhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
 import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WeeklySnapshot, SubscriptionState } from "./types";
-import { mockAnswers } from "./utils/mockData";
 import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, mergeLogs, addToDeletedLogs, loadWeeklySnapshots, saveWeeklySnapshots } from "./utils/storageSync";
 import {
   MealTemplate, loadTemplates, loadCachedTemplates, saveTemplate, saveTemplates,
   markTemplateDeletedLocally, removeTombstone, mergeTemplates, validateTemplates,
 } from "./utils/templates";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
 import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
 import { getAdherenceDateStr, getAdherenceDate } from "./utils/timeTracker";
 import { 
@@ -274,6 +276,18 @@ function PreviewAppScreen({
   onAddTemplate,
   onDeleteTemplate
 }: PreviewAppScreenProps) {
+  // mockAnswers is only ever needed on /preview-* QA routes — dynamic-imported here
+  // so its (small) module never rides along in the eager production bundle for
+  // real users. Resolves near-instantly since it's a tiny, dependency-free chunk.
+  const [mockAnswers, setMockAnswers] = useState<OnboardingAnswers | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    import("./utils/mockData").then((m) => { if (!cancelled) setMockAnswers(m.mockAnswers); });
+    return () => { cancelled = true; };
+  }, []);
+
+  if (!mockAnswers) return null;
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full font-sans">
       <MainAppScreen
@@ -526,6 +540,7 @@ function AppInner() {
     if (user && CLOUD_SYNC_ENABLED && !import.meta.env.PROD) {
       const fetchDiagnostics = async () => {
         try {
+          const { doc, getDoc } = await import("firebase/firestore");
           const userRef = doc(db, "users", user.uid);
           const snap = await getDoc(userRef);
           if (snap.exists()) {
@@ -2235,10 +2250,20 @@ function AppInner() {
           </Routes>
         </motion.div>
       </AnimatePresence>
-      <DevToggle />
+      {/* DevToggle gated on the exact same condition it already checks internally
+          (!import.meta.env.PROD) — this is a bundle-inclusion optimization only,
+          not a behavior change. isDevEnvironment is deliberately NOT used here
+          since it additionally covers /preview-* production routes, where
+          DevToggle's onboarding-state-bypass tool has never been shown. */}
+      {!import.meta.env.PROD && (
+        <Suspense fallback={null}>
+          <DevToggle />
+        </Suspense>
+      )}
       {isDevEnvironment && (
-        <DebugConsole 
-          renderCount={appRenderCount.current} 
+        <Suspense fallback={null}>
+        <DebugConsole
+          renderCount={appRenderCount.current}
           globalCalorieTarget={
             answers 
               ? runPhysiqueCore(answers).targetCalories
@@ -2256,6 +2281,7 @@ function AppInner() {
           fsHasAnalysis={fsDiagnostic.hasAnalysis}
           fsLastWrite={fsDiagnostic.lastWrite}
         />
+        </Suspense>
       )}
     </div>
   );

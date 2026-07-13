@@ -21,12 +21,10 @@
  * which is out of scope for this pass.
  */
 
-import {
-  doc,
-  runTransaction,
-  getDoc,
-} from "firebase/firestore";
-import { db, auth, CLOUD_SYNC_ENABLED } from "./firebase";
+// firebase/firestore is deliberately NOT statically imported here — see
+// ensureFirestoreReady's doc comment in ./firebase for why a second static
+// import defeats that file's own lazy-loading of the ~93 kB gzip SDK chunk.
+import { db, auth, CLOUD_SYNC_ENABLED, ensureFirestoreReady } from "./firebase";
 import { DailyUsage, MeteredFeature } from "../types";
 import { FREE_TIER_DAILY_LIMITS } from "./subscription";
 
@@ -102,6 +100,7 @@ export async function refreshUsageFromCloud(now: number = Date.now()): Promise<D
     return readLocalCache(uid ?? "guest", dateKey);
   }
   try {
+    const { doc, getDoc } = await ensureFirestoreReady();
     const snap = await getDoc(doc(db, "users", uid, "dailyUsage", dateKey));
     const usage = snap.exists() ? (snap.data() as DailyUsage) : emptyUsage(dateKey);
     writeLocalCache(uid, usage);
@@ -135,6 +134,7 @@ export async function tryConsumeUsage(
   }
 
   try {
+    const { doc, runTransaction } = await ensureFirestoreReady();
     const ref = doc(db, "users", uid, "dailyUsage", dateKey);
     const result = await runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);

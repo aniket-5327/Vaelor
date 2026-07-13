@@ -16,22 +16,13 @@ import {
 } from "firebase/auth";
 import { Capacitor } from "@capacitor/core";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
-import {
-  getFirestore,
-  doc,
-  getDoc,
-  setDoc,
-  addDoc,
-  collection,
-  query,
-  where,
-  getDocs,
-  deleteDoc,
-  serverTimestamp,
-  increment,
-  Timestamp,
-  Firestore
-} from "firebase/firestore";
+// Firestore is dynamic-imported (see ensureFirestoreReady below), not statically
+// imported here — it's ~60 kB gzip and only actually needed once a user signs in
+// or interacts with the barcode cache, not to decide the initial Welcome/Dashboard
+// route. A static import would keep it on Vite's modulepreload critical path
+// regardless of manualChunks grouping. Types are erased at compile time, so a
+// type-only import costs nothing at runtime.
+import type { Firestore, Timestamp } from "firebase/firestore";
 import firebaseConfigImport from "../../firebase-applet-config.json";
 import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, SubscriptionTier, EntitlementSource, SubscriptionState } from "../types";
 import { DEFAULT_TIER } from "./subscription";
@@ -67,22 +58,92 @@ export let googleProvider: GoogleAuthProvider | null = null;
 if (CLOUD_SYNC_ENABLED) {
   try {
     app = initializeApp(firebaseConfig);
-    
-    // Always use standard getFirestore without persistent local cache to prevent cross-tab or indexedDB lock stagnation hangs.
-    db = getFirestore(app);
-    
+
     auth = getAuth(app);
-    
+
     // Explicitly enforce local persistence to prevent auth drops in sandboxed iframe scenarios
     setPersistence(auth, browserLocalPersistence).catch(() => {
       setPersistence(auth, inMemoryPersistence);
     });
-    
+
     googleProvider = new GoogleAuthProvider();
   } catch (error) {
     console.error("Firebase fail-safe initialization aborted:", error);
   }
 }
+
+// ─── Lazy Firestore ──────────────────────────────────────────────────────────
+// `db` and every Firestore SDK function below are populated once, on first use,
+// by ensureFirestoreReady(). Every exported function in this file that touches
+// Firestore awaits it before its first `db`/`doc`/`setDoc`/etc. reference — after
+// that resolves, the rest of each function body is unchanged from a synchronous
+// import (doc/setDoc/etc. are just module-scoped bindings, populated instead of
+// imported). Kicked off fire-and-forget immediately below (not gated behind a
+// user action) so it's typically already resolved by the time a user does
+// anything that needs it (sign-in, first log, etc.) — this changes WHEN the ~60
+// kB gzip chunk downloads (parallel with startup, not blocking it), not whether
+// it's ready when actually needed.
+let getFirestore!: typeof import("firebase/firestore").getFirestore;
+let doc!: typeof import("firebase/firestore").doc;
+let getDoc!: typeof import("firebase/firestore").getDoc;
+let setDoc!: typeof import("firebase/firestore").setDoc;
+let addDoc!: typeof import("firebase/firestore").addDoc;
+let collection!: typeof import("firebase/firestore").collection;
+let query!: typeof import("firebase/firestore").query;
+let where!: typeof import("firebase/firestore").where;
+let getDocs!: typeof import("firebase/firestore").getDocs;
+let deleteDoc!: typeof import("firebase/firestore").deleteDoc;
+let serverTimestamp!: typeof import("firebase/firestore").serverTimestamp;
+let increment!: typeof import("firebase/firestore").increment;
+
+let firestoreReadyPromise: Promise<typeof import("firebase/firestore")> | null = null;
+/**
+ * Resolves once firebase/firestore is loaded, populating this file's internal
+ * doc/setDoc/etc. bindings AND returning the full loaded module namespace — so
+ * a consumer that needs a Firestore function this file doesn't otherwise use
+ * internally (e.g. usageLimits.ts's runTransaction) can destructure it directly
+ * from the resolved value instead of firebase.ts re-exporting every SDK export.
+ * Exported so other files never carry their own separate static
+ * `import ... from "firebase/firestore"` (which would defeat this file's own
+ * deferral — confirmed empirically: usageLimits.ts had exactly that, and it
+ * alone was enough to keep the firestore chunk on the critical path even with
+ * this file's own import fully lazy).
+ */
+export function ensureFirestoreReady(): Promise<typeof import("firebase/firestore")> {
+  if (!firestoreReadyPromise) {
+    firestoreReadyPromise = import("firebase/firestore").then((fs) => {
+      getFirestore = fs.getFirestore;
+      doc = fs.doc;
+      getDoc = fs.getDoc;
+      setDoc = fs.setDoc;
+      addDoc = fs.addDoc;
+      collection = fs.collection;
+      query = fs.query;
+      where = fs.where;
+      getDocs = fs.getDocs;
+      deleteDoc = fs.deleteDoc;
+      serverTimestamp = fs.serverTimestamp;
+      increment = fs.increment;
+      // Always use standard getFirestore without persistent local cache to
+      // prevent cross-tab or indexedDB lock stagnation hangs.
+      if (app && (db as unknown) === null) {
+        db = getFirestore(app);
+      }
+      return fs;
+    });
+  }
+  return firestoreReadyPromise;
+}
+
+// Deliberately NOT kicked off here at module load: Vite's build-time
+// modulepreload injection follows dynamic import() calls that are reachable
+// from the entry's synchronous top-level execution, same as a static import —
+// an unconditional call here would put firebase/firestore right back on the
+// critical path (confirmed empirically: it did, until this was removed).
+// ensureFirestoreReady() is instead triggered lazily by each function above,
+// on first real need (typically within the onAuthStateChanged callback in
+// App.tsx, shortly after auth resolves — not gated behind a user click, just
+// not traceable as "load this synchronously at startup" by the bundler).
 
 // --- Firestore Error Handling Interface as per Skill document ---
 export enum OperationType {
@@ -185,9 +246,10 @@ export async function syncUserOnLogin(
     };
   }
 
+  await ensureFirestoreReady();
   const userRef = doc(db, "users", firebaseUser.uid);
   const pathForError = `users/${firebaseUser.uid}`;
-  
+
   try {
     const s = await getDoc(userRef);
     if (s.exists()) {
@@ -278,6 +340,7 @@ export async function updateOnboardingProfile(
 ): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
+  await ensureFirestoreReady();
   const userRef = doc(db, "users", userId);
   const pathForError = `users/${userId}`;
   try {
@@ -326,6 +389,7 @@ export async function updateSubscriptionState(
 ): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
+  await ensureFirestoreReady();
   const path = `users/${userId}`;
   try {
     await setDoc(doc(db, "users", userId), patch, { merge: true });
@@ -339,6 +403,7 @@ export async function updateSubscriptionState(
 export async function fetchUserFoodLogs(userId: string): Promise<FoodLog[]> {
   if (!CLOUD_SYNC_ENABLED) return [];
 
+  await ensureFirestoreReady();
   const path = "foodLogs";
   try {
     const q = query(collection(db, path), where("userId", "==", userId));
@@ -353,6 +418,7 @@ export async function fetchUserFoodLogs(userId: string): Promise<FoodLog[]> {
 export async function saveUserFoodLog(userId: string, foodLog: FoodLog): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
+  await ensureFirestoreReady();
   const path = `foodLogs/${foodLog.id}`;
   try {
     await setDoc(doc(db, "foodLogs", foodLog.id), {
@@ -367,6 +433,7 @@ export async function saveUserFoodLog(userId: string, foodLog: FoodLog): Promise
 export async function deleteUserFoodLog(_userId: string, logId: string): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
+  await ensureFirestoreReady();
   const path = `foodLogs/${logId}`;
   try {
     await deleteDoc(doc(db, "foodLogs", logId));
@@ -379,6 +446,7 @@ export async function deleteUserFoodLog(_userId: string, logId: string): Promise
 export async function fetchUserSleepLogs(userId: string): Promise<SleepLog[]> {
   if (!CLOUD_SYNC_ENABLED) return [];
 
+  await ensureFirestoreReady();
   const path = "sleepLogs";
   try {
     const q = query(collection(db, path), where("userId", "==", userId));
@@ -393,6 +461,7 @@ export async function fetchUserSleepLogs(userId: string): Promise<SleepLog[]> {
 export async function saveUserSleepLog(userId: string, sleepLog: SleepLog): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
+  await ensureFirestoreReady();
   const path = `sleepLogs/${sleepLog.id}`;
   try {
     await setDoc(doc(db, "sleepLogs", sleepLog.id), {
@@ -407,6 +476,7 @@ export async function saveUserSleepLog(userId: string, sleepLog: SleepLog): Prom
 export async function deleteUserSleepLog(_userId: string, logId: string): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
+  await ensureFirestoreReady();
   const path = `sleepLogs/${logId}`;
   try {
     await deleteDoc(doc(db, "sleepLogs", logId));
@@ -419,6 +489,7 @@ export async function deleteUserSleepLog(_userId: string, logId: string): Promis
 export async function fetchUserWeightLogs(userId: string): Promise<WeightLog[]> {
   if (!CLOUD_SYNC_ENABLED) return [];
 
+  await ensureFirestoreReady();
   const path = "weightLogs";
   try {
     const q = query(collection(db, path), where("userId", "==", userId));
@@ -433,6 +504,7 @@ export async function fetchUserWeightLogs(userId: string): Promise<WeightLog[]> 
 export async function saveUserWeightLog(userId: string, weightLog: WeightLog): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
+  await ensureFirestoreReady();
   const path = `weightLogs/${weightLog.id}`;
   try {
     await setDoc(doc(db, "weightLogs", weightLog.id), {
@@ -447,6 +519,7 @@ export async function saveUserWeightLog(userId: string, weightLog: WeightLog): P
 export async function deleteUserWeightLog(_userId: string, logId: string): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
+  await ensureFirestoreReady();
   const path = `weightLogs/${logId}`;
   try {
     await deleteDoc(doc(db, "weightLogs", logId));
@@ -477,6 +550,7 @@ export const USER_OWNED_LOG_COLLECTIONS = ["foodLogs", "sleepLogs", "weightLogs"
 export async function eraseUserCloudData(userId: string): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
+  await ensureFirestoreReady();
   const path = `users/${userId}/erase`;
   try {
     const userRef = doc(db, "users", userId);
@@ -529,6 +603,8 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
  */
 export async function deleteUserAccountData(userId: string): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
+
+  await ensureFirestoreReady();
 
   // 1. Owned log collections (foodLogs, sleepLogs, weightLogs).
   for (const colName of USER_OWNED_LOG_COLLECTIONS) {
@@ -605,6 +681,7 @@ export async function deleteCurrentAuthUser(): Promise<void> {
 export async function fetchUserTemplates(uid: string): Promise<MealTemplate[] | null> {
   if (!CLOUD_SYNC_ENABLED) return [];
 
+  await ensureFirestoreReady();
   const path = `users/${uid}/mealTemplates`;
   try {
     const snap = await getDocs(collection(db, "users", uid, "mealTemplates"));
@@ -618,6 +695,7 @@ export async function fetchUserTemplates(uid: string): Promise<MealTemplate[] | 
 export async function saveUserTemplate(uid: string, template: MealTemplate): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
+  await ensureFirestoreReady();
   const path = `users/${uid}/mealTemplates/${template.id}`;
   try {
     await setDoc(doc(db, "users", uid, "mealTemplates", template.id), {
@@ -632,6 +710,7 @@ export async function saveUserTemplate(uid: string, template: MealTemplate): Pro
 export async function deleteUserTemplate(uid: string, templateId: string): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
+  await ensureFirestoreReady();
   const path = `users/${uid}/mealTemplates/${templateId}`;
   try {
     await deleteDoc(doc(db, "users", uid, "mealTemplates", templateId));
@@ -747,6 +826,7 @@ export async function getBarcodeCacheEntry(barcode: string): Promise<BarcodeCach
   if (!CLOUD_SYNC_ENABLED) return null;
   if (!isValidBarcodeFormat(barcode)) return null;
 
+  await ensureFirestoreReady();
   const path = `barcodeCache/${barcode}`;
   try {
     const snap = await getDoc(doc(db, "barcodeCache", barcode));
@@ -765,6 +845,7 @@ export async function saveBarcodeCacheEntry(barcode: string, product: BarcodeCac
   if (!isValidBarcodeFormat(barcode)) return;
   if (!isProductInRange(product)) return;
 
+  await ensureFirestoreReady();
   const path = `barcodeCache/${barcode}`;
   try {
     const now = serverTimestamp();
@@ -808,10 +889,11 @@ export function logSearchEvent(payload: SearchAnalyticsEvent): void {
   if (!auth.currentUser) return;
   if (!navigator.onLine) return;
 
-  addDoc(collection(db, "searchAnalytics"), {
+  ensureFirestoreReady().then(() => addDoc(collection(db, "searchAnalytics"), {
     ...payload,
     timestamp: serverTimestamp()
-  }).catch(() => {
-    // Analytics failures must never surface to the user.
+  })).catch(() => {
+    // Analytics failures (including a failed Firestore chunk load) must never
+    // surface to the user.
   });
 }
