@@ -562,37 +562,47 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
   await ensureFirestoreReady();
-  const path = `users/${userId}/erase`;
-  try {
-    const userRef = doc(db, "users", userId);
-    await setDoc(userRef, {
-      uid: userId,
-      email: auth.currentUser?.email || "",
-      profileCompleted: false,
-      onboardingAnswers: null,
-      onboardingAnalysis: null
-    }, { merge: true });
+  // THROWS on failure (was previously swallowed). The caller shows an
+  // irreversible "This cannot be undone" confirmation, then wipes local state
+  // and navigates away — if the cloud erase silently failed, the user would
+  // believe their data was gone while it quietly resurrects on next login.
+  // Surfacing the failure lets the caller abort the local wipe and tell the
+  // truth. All deletes are idempotent, so a caller retry after a partial run is
+  // safe. Deletes run via allSettled so one failure doesn't abort the rest;
+  // we then throw if ANY step failed.
+  const userRef = doc(db, "users", userId);
+  await setDoc(userRef, {
+    uid: userId,
+    email: auth.currentUser?.email || "",
+    profileCompleted: false,
+    onboardingAnswers: null,
+    onboardingAnalysis: null
+  }, { merge: true });
 
-    for (const colName of USER_OWNED_LOG_COLLECTIONS) {
-      const q = query(collection(db, colName), where("userId", "==", userId));
-      const snap = await getDocs(q);
-      for (const d of snap.docs) {
-        await deleteDoc(doc(db, colName, d.id));
-      }
+  const deletions: Promise<void>[] = [];
+  for (const colName of USER_OWNED_LOG_COLLECTIONS) {
+    const q = query(collection(db, colName), where("userId", "==", userId));
+    const snap = await getDocs(q);
+    for (const d of snap.docs) {
+      deletions.push(deleteDoc(doc(db, colName, d.id)));
     }
+  }
 
-    // Purge the mealTemplates subcollection
-    const templatesSnap = await getDocs(collection(db, "users", userId, "mealTemplates"));
-    for (const d of templatesSnap.docs) {
-      await deleteDoc(doc(db, "users", userId, "mealTemplates", d.id));
-    }
+  // Purge the mealTemplates subcollection
+  const templatesSnap = await getDocs(collection(db, "users", userId, "mealTemplates"));
+  for (const d of templatesSnap.docs) {
+    deletions.push(deleteDoc(doc(db, "users", userId, "mealTemplates", d.id)));
+  }
 
-    if (import.meta.env.DEV) {
-      console.log(`[Vaelor Cloud Purge] Successfully erased all Firestore data for user ${userId}`);
-    }
-  } catch (err) {
-    console.error("Failed to erase user cloud data:", err);
-    handleFirestoreError(err, OperationType.DELETE, path);
+  const results = await Promise.allSettled(deletions);
+  const failed = results.filter((r) => r.status === "rejected");
+  if (failed.length > 0) {
+    console.error(`[Vaelor Cloud Purge] ${failed.length}/${deletions.length} erase delete(s) failed for user ${userId}.`);
+    throw new Error(`erase-incomplete: ${failed.length} document(s) could not be deleted`);
+  }
+
+  if (import.meta.env.DEV) {
+    console.log(`[Vaelor Cloud Purge] Successfully erased all Firestore data for user ${userId}`);
   }
 }
 
@@ -762,6 +772,19 @@ export async function logoutUser(): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
   try {
+    // Native (Android): with skipNativeAuth the plugin keeps its OWN cached
+    // Google session, independent of the JS SDK. Signing out of only the JS SDK
+    // leaves that native session live, so the next "sign in" silently re-uses the
+    // previous Google account instead of showing the account picker — a broken
+    // "switch account" on a shared device. Clear the native session first, then
+    // the JS SDK session. Each is guarded so one failing doesn't skip the other.
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await FirebaseAuthentication.signOut();
+      } catch (nativeErr) {
+        console.error("Native sign-out failed: ", nativeErr);
+      }
+    }
     await signOut(auth);
   } catch (err) {
     console.error("Sign-out failed: ", err);

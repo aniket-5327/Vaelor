@@ -99,7 +99,7 @@ export function loadWeightLogs(): WeightLog[] {
  *
  * @returns true if the write succeeded, false if it was safely swallowed.
  */
-function safeSetItem(key: string, value: string): boolean {
+export function safeSetItem(key: string, value: string): boolean {
   try {
     localStorage.setItem(key, value);
     return true;

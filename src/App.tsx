@@ -29,12 +29,13 @@ import { RADIUS } from "./styles/radii";
 import { FONT } from "./styles/typography";
 import { calculatePhysiqueCore, runPhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
 import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WeeklySnapshot, SubscriptionState } from "./types";
-import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, mergeLogs, addToDeletedLogs, loadWeeklySnapshots, saveWeeklySnapshots } from "./utils/storageSync";
+import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, mergeLogs, addToDeletedLogs, loadDeletedLogIds, loadWeeklySnapshots, saveWeeklySnapshots, safeSetItem } from "./utils/storageSync";
 import {
   MealTemplate, loadTemplates, loadCachedTemplates, saveTemplate, saveTemplates,
   markTemplateDeletedLocally, removeTombstone, mergeTemplates, validateTemplates,
 } from "./utils/templates";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
+import { Capacitor } from "@capacitor/core";
 import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
 import { getAdherenceDateStr, getAdherenceDate } from "./utils/timeTracker";
 import {
@@ -67,12 +68,26 @@ import {
 } from "./utils/firebase";
 import { startVaelorPlusTrial, isPremiumAccess, shouldShowTrialExpiryScreen } from "./utils/subscription";
 import { tryConsumeUsage } from "./utils/usageLimits";
-import { initRevenueCat, onCustomerInfoChange, getCurrentCustomerInfo, mapCustomerInfoToSubscriptionState } from "./utils/revenuecat";
+import { initRevenueCat, logInRevenueCat, logOutRevenueCat, onCustomerInfoChange, getCurrentCustomerInfo, mapCustomerInfoToSubscriptionState } from "./utils/revenuecat";
 import type { CustomerInfo } from "@revenuecat/purchases-capacitor";
 import TrialActivationScreen from "./components/TrialActivationScreen";
 import TrialExpiryScreen from "./components/TrialExpiryScreen";
 import { UsageLimitSheet } from "./components/UsageLimitSheet";
 
+/**
+ * Parse a raw localStorage string into JSON, returning null on absence OR
+ * corruption instead of throwing. A corrupted cache key (e.g. a write truncated
+ * by a mid-write crash) must never abort a larger flow that reads several keys —
+ * it should degrade to "this key is missing" and let the caller recover.
+ */
+function parseJsonSafe<T = any>(raw: string | null): T | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
 
 interface StandardAppScreenProps {
   user: FirebaseUser | null;
@@ -160,6 +175,13 @@ function StandardAppScreen({
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full relative">
+      {/* Every main-app route renders through here. Unlike the onboarding routes
+          (each individually wrapped), these had NO route-level boundary, so a
+          throw in the sync banner, UsageLimitSheet, or MainAppScreen's render-
+          phase biomechanics useMemo would escape to the global boundary and
+          white-screen the whole app instead of showing a recoverable per-screen
+          fallback. This boundary closes that gap. */}
+      <ScreenErrorBoundary screenName="app">
       {/* ── Cloud Sync Error Banner ─────────────────────────────────────────
            Appears when any Firestore write fails. Local data is always safe.
            Dismissed manually or auto-dismissed after 6 seconds.
@@ -236,6 +258,7 @@ function StandardAppScreen({
         subscriptionState={subscriptionState}
         onEntitlementChange={onEntitlementChange}
       />
+      </ScreenErrorBoundary>
     </motion.div>
   );
 }
@@ -499,6 +522,11 @@ function AppInner() {
         await updateSubscriptionState(auth.currentUser.uid, patch);
       } catch (err) {
         console.error("[Vaelor Plus] Failed to persist RevenueCat entitlement:", err);
+        // Local entitlement already applied above, so the user keeps access this
+        // session. But if this cloud mirror never lands, a reinstall / cache
+        // clear would show them as free despite paying — surface it so they know
+        // Restore Purchases is the recovery path.
+        showSyncError("Your Vaelor Plus is active on this device, but syncing it to the cloud failed. If it doesn't appear on another device, use Restore Purchases.");
       }
     }
   };
@@ -663,6 +691,16 @@ function AppInner() {
             const info = await getCurrentCustomerInfo();
             if (info) applyCustomerInfo(info);
           });
+        } else {
+          // Already configured earlier this session. RevenueCat's configure() is
+          // one-shot, so a DIFFERENT account signing in without an app reload must
+          // re-point the SDK's appUserID via logIn — otherwise the new user
+          // inherits the previous user's entitlement and any purchase is
+          // misattributed. logInRevenueCat no-ops until the SDK is configured.
+          logInRevenueCat(firebaseUser.uid).then(async () => {
+            const info = await getCurrentCustomerInfo();
+            if (info) applyCustomerInfo(info);
+          });
         }
 
         setIsAuthLoading(true);
@@ -693,10 +731,15 @@ function AppInner() {
           let backupAnalysis = null;
 
           if (isCorrectOwner) {
+            // Safe parse: a corrupted onboarding key must NOT throw here — that
+            // would jump to the outer catch and skip the log fetch/merge/UPLOAD
+            // block below, silently stranding offline-created logs. Degrade to
+            // null (treated as "no local backup") and let the Firestore fetch or
+            // the watchdog auto-calibrator recover.
             const currentAnswersStr = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
             const currentAnalysisStr = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-            backupAnswers = currentAnswersStr ? JSON.parse(currentAnswersStr) : null;
-            backupAnalysis = currentAnalysisStr ? JSON.parse(currentAnalysisStr) : null;
+            backupAnswers = parseJsonSafe(currentAnswersStr);
+            backupAnalysis = parseJsonSafe(currentAnalysisStr);
 
             // Stamp the owner UID immediately so future logins pass the ownership check.
             // For returning authenticated users this is a no-op; for guest promotions it locks
@@ -718,6 +761,10 @@ function AppInner() {
             setWeightLogs([]);
             setWeeklySnapshots([]);
             setTemplates([]);
+            // Entitlement is per-account: a premium/trial cached for account A
+            // must not leak onto account B on a shared device (would unlock Plus
+            // until the Firestore fetch reconciles, or indefinitely if it stalls).
+            setSubscriptionState(null);
 
             // Clear stale onboarding and log caches
             localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
@@ -727,6 +774,7 @@ function AppInner() {
             localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
+            localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
             localStorage.removeItem("vaelor_meal_templates");
             localStorage.removeItem("vaelor_cache_owner_uid");
             localStorage.removeItem("vaelor_cache_owner_email");
@@ -825,10 +873,21 @@ function AppInner() {
             setSyncStatus(prev => ({ ...prev, dbInit: "PARTIAL_TIMEOUT" }));
           };
 
+          // True only while THIS callback's user is still the signed-in user.
+          // Guards every commit below so a slow callback for account A that
+          // resolves after account B has signed in can't overwrite B's state.
+          const isStillActiveUser = () => auth.currentUser?.uid === firebaseUser.uid;
+
+          // 5s (was 2s): the fallback on timeout is an empty array, and the merge
+          // below unions it with local — so a premature timeout on a merely-slow
+          // (not failed) network silently drops real cloud logs made on another
+          // device for the whole session and re-uploads local ones needlessly.
+          // A genuinely offline fetch still resolves fast (fetchUser*Logs catches
+          // and returns []), so this only extends patience for slow networks.
           const [fLogs, sLogs, wLogs] = await Promise.all([
-            withTimeout(fetchUserFoodLogs(firebaseUser.uid), 2000, "fetchUserFoodLogs", [], timeoutHandler),
-            withTimeout(fetchUserSleepLogs(firebaseUser.uid), 2000, "fetchUserSleepLogs", [], timeoutHandler),
-            withTimeout(fetchUserWeightLogs(firebaseUser.uid), 2000, "fetchUserWeightLogs", [], timeoutHandler)
+            withTimeout(fetchUserFoodLogs(firebaseUser.uid), 5000, "fetchUserFoodLogs", [], timeoutHandler),
+            withTimeout(fetchUserSleepLogs(firebaseUser.uid), 5000, "fetchUserSleepLogs", [], timeoutHandler),
+            withTimeout(fetchUserWeightLogs(firebaseUser.uid), 5000, "fetchUserWeightLogs", [], timeoutHandler)
           ]);
 
           // Read current local logs directly from localStorage at merge time.
@@ -848,13 +907,18 @@ function AppInner() {
           const mergedSleep  = mergeLogs(localSleep,  sLogs);
           const mergedWeight = mergeLogs(localWeight, wLogs);
 
-          // Commit merged result to React state and localStorage.
-          setFoodLogs(mergedFood);
-          setSleepLogs(mergedSleep);
-          setWeightLogs(mergedWeight);
-          saveFoodLogs(mergedFood);
-          saveSleepLogs(mergedSleep);
-          saveWeightLogs(mergedWeight);
+          // Commit merged result to React state and localStorage — but only if
+          // the active account hasn't changed while the fetch was in flight.
+          if (isStillActiveUser()) {
+            setFoodLogs(mergedFood);
+            setSleepLogs(mergedSleep);
+            setWeightLogs(mergedWeight);
+            saveFoodLogs(mergedFood);
+            saveSleepLogs(mergedSleep);
+            saveWeightLogs(mergedWeight);
+          } else {
+            console.warn("[Vaelor Log Sync] Active user changed during log fetch — skipping commit to avoid cross-account overwrite.");
+          }
 
           setSyncStatus(prev => ({ ...prev, dbInit: "OK" }));
           console.log("[Vaelor Diagnostic Sync] dashboard initialization completed successfully.");
@@ -904,6 +968,35 @@ function AppInner() {
             }
 
             isLogSyncInProgress.current = false;
+          }
+
+          // ─── Deletion reconciliation: purge tombstoned logs still in the cloud ─
+          // A log delete tombstones the id locally (addToDeletedLogs) so mergeLogs
+          // hides it on THIS device, then best-effort deletes the Firestore doc.
+          // If that cloud delete didn't actually land — offline (deleteUser*Log's
+          // handleFirestoreError swallows offline errors and resolves), or a
+          // transient failure — the doc still exists and would resurrect on
+          // another device that has no local tombstone. Mirroring the meal-
+          // template reconcile: any tombstoned id still present in THIS login's
+          // cloud fetch is re-deleted now. This needs no navigator.onLine check
+          // and self-heals across devices. Skipped when the fetch timed out
+          // (empty arrays) — retried on the next successful login.
+          if (CLOUD_SYNC_ENABLED && isStillActiveUser()) {
+            const deletedIds = loadDeletedLogIds();
+            if (deletedIds.size > 0) {
+              const staleFood   = fLogs.filter(l => deletedIds.has(l.id));
+              const staleSleep  = sLogs.filter(l => deletedIds.has(l.id));
+              const staleWeight = wLogs.filter(l => deletedIds.has(l.id));
+              const staleTotal = staleFood.length + staleSleep.length + staleWeight.length;
+              if (staleTotal > 0) {
+                console.log(`[Vaelor Log Reconciliation] Re-deleting ${staleTotal} tombstoned log(s) still present in Firestore (food: ${staleFood.length}, sleep: ${staleSleep.length}, weight: ${staleWeight.length}).`);
+                await Promise.allSettled([
+                  ...staleFood.map(l   => deleteUserFoodLog(firebaseUser.uid, l.id)),
+                  ...staleSleep.map(l  => deleteUserSleepLog(firebaseUser.uid, l.id)),
+                  ...staleWeight.map(l => deleteUserWeightLog(firebaseUser.uid, l.id)),
+                ]);
+              }
+            }
           }
 
           // ─── Meal Template Sync: Fetch + Migrate + Merge + Reconcile ──────────
@@ -1001,10 +1094,10 @@ function AppInner() {
             // null means a guest session; treat it as a valid match (not a cross-account switch).
             const isCacheSafeAfterFail = storedUidAfterFail === null || storedUidAfterFail === firebaseUser.uid;
             if (isCacheSafeAfterFail) {
-              const lsAnswers = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
-              const lsAnalysis = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-              if (lsAnswers) setAnswers(JSON.parse(lsAnswers));
-              if (lsAnalysis) setAiAnalysis(JSON.parse(lsAnalysis));
+              const lsAnswers = parseJsonSafe<OnboardingAnswers>(localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS));
+              const lsAnalysis = parseJsonSafe<GeminiAnalysisPayload>(localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS));
+              if (lsAnswers) setAnswers(lsAnswers);
+              if (lsAnalysis) setAiAnalysis(lsAnalysis);
               // Stamp UID so recovery does not re-trigger wipe on next login
               localStorage.setItem("vaelor_cache_owner_uid", firebaseUser.uid);
               if (firebaseUser.email) localStorage.setItem("vaelor_cache_owner_email", firebaseUser.email);
@@ -1017,6 +1110,7 @@ function AppInner() {
               setWeightLogs([]);
               setWeeklySnapshots([]);
               setTemplates([]);
+              setSubscriptionState(null);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
@@ -1024,6 +1118,7 @@ function AppInner() {
               localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
+              localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
               localStorage.removeItem("vaelor_meal_templates");
               localStorage.removeItem("vaelor_cache_owner_uid");
               localStorage.removeItem("vaelor_cache_owner_email");
@@ -1063,6 +1158,93 @@ function AppInner() {
     return () => unsubscribe();
   }, []);
 
+  // Push-only reconciliation for reconnect/resume. Uploads local logs missing
+  // from the cloud and re-attempts tombstoned deletes still present in the cloud.
+  // Deliberately NEVER pulls cloud→local (that stays in the auth-state sync), so
+  // a reconnect can't stale-overwrite in-memory edits. No-op if the active user
+  // changed mid-flight.
+  const reconcilePushOnly = async (uid: string) => {
+    if (!CLOUD_SYNC_ENABLED || auth.currentUser?.uid !== uid) return;
+    try {
+      const [fLogs, sLogs, wLogs] = await Promise.all([
+        fetchUserFoodLogs(uid),
+        fetchUserSleepLogs(uid),
+        fetchUserWeightLogs(uid),
+      ]);
+      if (auth.currentUser?.uid !== uid) return;
+      const cloudFood = new Set(fLogs.map((l) => l.id));
+      const cloudSleep = new Set(sLogs.map((l) => l.id));
+      const cloudWeight = new Set(wLogs.map((l) => l.id));
+      const deletedIds = loadDeletedLogIds();
+      const foodUp = loadFoodLogs().filter((l) => !cloudFood.has(l.id) && !deletedIds.has(l.id));
+      const sleepUp = loadSleepLogs().filter((l) => !cloudSleep.has(l.id) && !deletedIds.has(l.id));
+      const weightUp = loadWeightLogs().filter((l) => !cloudWeight.has(l.id) && !deletedIds.has(l.id));
+      const foodDel = fLogs.filter((l) => deletedIds.has(l.id));
+      const sleepDel = sLogs.filter((l) => deletedIds.has(l.id));
+      const weightDel = wLogs.filter((l) => deletedIds.has(l.id));
+      const ops = foodUp.length + sleepUp.length + weightUp.length + foodDel.length + sleepDel.length + weightDel.length;
+      if (ops === 0) return;
+      console.log(`[Vaelor Reconnect] Reconciling ${ops} pending log op(s) after reconnect/resume.`);
+      await Promise.allSettled([
+        ...foodUp.map((l) => saveUserFoodLog(uid, l)),
+        ...sleepUp.map((l) => saveUserSleepLog(uid, l)),
+        ...weightUp.map((l) => saveUserWeightLog(uid, l)),
+        ...foodDel.map((l) => deleteUserFoodLog(uid, l.id)),
+        ...sleepDel.map((l) => deleteUserSleepLog(uid, l.id)),
+        ...weightDel.map((l) => deleteUserWeightLog(uid, l.id)),
+      ]);
+    } catch (e) {
+      console.warn("[Vaelor Reconnect] Reconciliation failed (will retry on next event):", e);
+    }
+  };
+
+  // Reconnect / app-resume / hardware-back wiring.
+  //  • window 'online' + Capacitor 'appStateChange' (foreground): push pending
+  //    offline changes and re-check entitlement, instead of waiting for the next
+  //    incidental auth-state firing (~hourly).
+  //  • Capacitor 'backButton': route the Android hardware/gesture back through
+  //    the SPA router (navigate(-1)) instead of falling through to Capacitor's
+  //    default, which can exit the app outright. Exits only at a root screen.
+  //    @capacitor/app is dynamic-imported inside the native guard so it never
+  //    affects the web bundle. NOTE: requires `npx cap sync` + an on-device test
+  //    — native behavior cannot be exercised in the browser preview.
+  useEffect(() => {
+    if (!CLOUD_SYNC_ENABLED) return;
+
+    const reconcile = () => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) return;
+      reconcilePushOnly(uid);
+      getCurrentCustomerInfo().then((info) => { if (info) applyCustomerInfo(info); });
+    };
+
+    window.addEventListener("online", reconcile);
+    const removers: Array<() => void> = [
+      () => window.removeEventListener("online", reconcile),
+    ];
+
+    if (Capacitor.isNativePlatform()) {
+      import("@capacitor/app").then(({ App: CapApp }) => {
+        CapApp.addListener("appStateChange", ({ isActive }) => {
+          if (isActive) reconcile();
+        }).then((h) => removers.push(() => h.remove()));
+
+        CapApp.addListener("backButton", ({ canGoBack }) => {
+          const path = window.location.pathname;
+          const atRoot = path === "/" || path === "/dashboard";
+          if (canGoBack && !atRoot) {
+            navigate(-1);
+          } else {
+            CapApp.exitApp();
+          }
+        }).then((h) => removers.push(() => h.remove()));
+      }).catch((e) => console.warn("[Vaelor] @capacitor/app listeners unavailable:", e));
+    }
+
+    return () => { removers.forEach((r) => r()); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Route security and state-redirection engine
   useEffect(() => {
     if (!firebaseChecked) return;
@@ -1082,17 +1264,27 @@ function AppInner() {
       }
     }
 
-    const hasStoredAnswers = !!localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
-    const hasStoredAnalysis = !!localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-    
+    // Validate PARSEABILITY, not mere presence. A corrupted-but-present key
+    // (e.g. a write truncated by a mid-write crash) previously counted as
+    // "completed", routing the user into the main app with a null profile. A
+    // corrupt key is cleared here so the auto-calibrator watchdog or a clean
+    // re-onboarding can recover instead of leaving a state/route mismatch.
+    const rawStoredAnswers = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
+    const rawStoredAnalysis = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
+    const hasStoredAnswers = parseJsonSafe(rawStoredAnswers) !== null;
+    const hasStoredAnalysis = parseJsonSafe(rawStoredAnalysis) !== null;
+    if (rawStoredAnswers && !hasStoredAnswers) localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
+    if (rawStoredAnalysis && !hasStoredAnalysis) localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
+
     // Auth status logic:
     // With CLOUD_SYNC_ENABLED, user is authenticated if user is NOT null.
     // Without CLOUD_SYNC_ENABLED (offline/guest mode), the user is always treated as authenticated (for the offline app).
     const isAuthed = !CLOUD_SYNC_ENABLED || user !== null;
     
     // Onboarding status logic:
-    // Onboarding is completed if answers state and aiAnalysis state are populated OR we have them stored.
-    const isOnboardingCompleted = hasStoredAnswers && hasStoredAnalysis;
+    // Completed if the in-memory profile is populated (survives a corrupt cache)
+    // OR both keys are present AND valid in storage.
+    const isOnboardingCompleted = (!!answers && !!aiAnalysis) || (hasStoredAnswers && hasStoredAnalysis);
 
     // Sync localStorage markers immediately based on calculated state to ensure true alignment
     if (isOnboardingCompleted && isAuthed) {
@@ -1193,9 +1385,14 @@ function AppInner() {
   // Trigger when onboarding completes
   const handleOnboardingComplete = async (answersData: OnboardingAnswers) => {
     console.log("[Vaelor Diagnostic] onboarding complete");
-    localStorage.setItem("hasSeenIntro", "true");
-    localStorage.setItem("hasCompletedOnboarding", "true");
-    localStorage.setItem(LOCAL_STORAGE_KEYS.JOURNEY_START, Date.now().toString());
+    // safeSetItem (never throws) instead of raw setItem: a QuotaExceededError or
+    // a storage-disabled WebView on ANY of these writes would previously throw
+    // synchronously and abort BEFORE setAnswers/navigate ran, silently dropping
+    // the just-completed onboarding with no feedback. React state is the session
+    // source of truth, so proceeding past a failed persist is safe.
+    safeSetItem("hasSeenIntro", "true");
+    safeSetItem("hasCompletedOnboarding", "true");
+    safeSetItem(LOCAL_STORAGE_KEYS.JOURNEY_START, Date.now().toString());
     setAnswers(answersData);
     setIsAnalyzing(true);
     navigate("/analyzing");
@@ -1207,16 +1404,23 @@ function AppInner() {
     console.log("[Vaelor Diagnostic] profile generated");
     setAiAnalysis(finalAnalysis);
     setIsAnalyzing(false);
-    
-    // Persist session markers & files
-    localStorage.setItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS, JSON.stringify(answersData));
-    localStorage.setItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS, JSON.stringify(finalAnalysis));
-    localStorage.setItem("vaelor_session_active", "true");
+
+    // Persist session markers & files. The analysis is written BEFORE the
+    // answers so we never end up with answers-without-analysis persisted (the
+    // routing gate requires both; answers-only would strand the user). If either
+    // critical write fails, warn — the profile lives in React state for now but
+    // won't survive an app restart.
+    const analysisPersisted = safeSetItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS, JSON.stringify(finalAnalysis));
+    const answersPersisted = safeSetItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS, JSON.stringify(answersData));
+    safeSetItem("vaelor_session_active", "true");
+    if (!analysisPersisted || !answersPersisted) {
+      showSyncError("Your profile is ready, but this device couldn't save it locally (storage may be full). It's active now — but if it's missing after you reopen the app, you may need to redo onboarding.");
+    }
 
     if (auth.currentUser) {
-      localStorage.setItem("vaelor_cache_owner_uid", auth.currentUser.uid);
+      safeSetItem("vaelor_cache_owner_uid", auth.currentUser.uid);
       if (auth.currentUser.email) {
-        localStorage.setItem("vaelor_cache_owner_email", auth.currentUser.email);
+        safeSetItem("vaelor_cache_owner_email", auth.currentUser.email);
       }
     }
 
@@ -1294,12 +1498,16 @@ function AppInner() {
   // Erases all persistent parameters completely (Data & Privacy deletes baseline)
   const handleReset = async () => {
     await logoutUser();
+    logOutRevenueCat();
+    revenueCatInitRef.current = false;
     setAnswers(null);
     setAiAnalysis(null);
     setFoodLogs([]);
     setSleepLogs([]);
     setWeightLogs([]);
     setWeeklySnapshots([]);
+    setTemplates([]);
+    setSubscriptionState(null);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
@@ -1307,9 +1515,9 @@ function AppInner() {
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
-    // NOTE: vaelor_meal_templates is intentionally preserved across logout/reset so
-    // that an offline re-login can restore templates from the local cache. It is
-    // only cleared on account switch (UID mismatch) and full data erase.
+    // Cleared (not preserved) for the same cross-account-leak reason as handleLogout.
+    localStorage.removeItem("vaelor_meal_templates");
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
     localStorage.removeItem("vaelor_session_active");
     navigate('/');
   };
@@ -1320,6 +1528,13 @@ function AppInner() {
         await eraseUserCloudData(user.uid);
       } catch (err) {
         console.error("Failed to erase cloud data:", err);
+        // Abort: do NOT wipe local state or navigate away. eraseUserCloudData now
+        // throws when the cloud delete didn't fully land, so wiping local here
+        // would show the user a clean slate while their data quietly resurrects
+        // on next login — a lie, given the "cannot be undone" confirmation they
+        // just accepted. Surface the failure and leave everything intact.
+        showSyncError("Couldn't erase your cloud data (you may be offline). Nothing was deleted — your information is intact. Please try again when you're back online.");
+        return;
       }
     }
 
@@ -1399,14 +1614,23 @@ function AppInner() {
   // Logs out active session and wipes cached user-specific session state securely
   const handleLogout = async () => {
     await logoutUser();
+    // Detach RevenueCat from this user and allow a full re-init on next sign-in,
+    // so the next account doesn't inherit this one's entitlement/customer-info
+    // listener. No-op until RevenueCat is configured (native + keyed).
+    logOutRevenueCat();
+    revenueCatInitRef.current = false;
+
     setAnswers(null);
     setAiAnalysis(null);
     setFoodLogs([]);
     setSleepLogs([]);
     setWeightLogs([]);
     setWeeklySnapshots([]);
+    setTemplates([]);
+    setSubscriptionState(null);
 
-    // Force clear user-specific cache on logout to avoid residual bleed across accounts
+    // Force clear ALL user-specific cache on logout to avoid residual bleed
+    // across accounts on a shared device.
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
@@ -1414,16 +1638,20 @@ function AppInner() {
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
-    // NOTE: vaelor_meal_templates is intentionally preserved across logout so that
-    // an offline re-login can restore templates from the local cache. It is only
-    // cleared on account switch (UID mismatch) and full data erase.
+    // Meal templates + subscription state MUST be cleared on logout. Preserving
+    // them previously leaked account A's templates into account B's Firestore
+    // (the next login read them from the local cache and synced them up) and let
+    // B briefly render A's premium tier. Same-account re-login re-fetches both
+    // from Firestore, so nothing is lost for the legitimate case.
+    localStorage.removeItem("vaelor_meal_templates");
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
     localStorage.removeItem("vaelor_cache_owner_uid");
     localStorage.removeItem("vaelor_cache_owner_email");
     localStorage.removeItem("hasSeenIntro");
     localStorage.removeItem("hasCompletedOnboarding");
     localStorage.removeItem("hasCreatedProfile");
     localStorage.setItem("vaelor_session_active", "false");
-    
+
     navigate('/');
   };
 
@@ -2155,6 +2383,11 @@ function AppInner() {
             } />
 
             <Route path="/analyzing" element={
+              // Guard against an infinite "Calibrating Intelligence" hold: this
+              // screen waits for isReady, which never flips if the route was
+              // reached abnormally (deep link / restored tab) with no profile and
+              // nothing analyzing. Redirect such entries back to onboarding.
+              (!answers && !isAnalyzing) ? <Navigate to="/onboarding" replace /> : (
               <motion.div key="analyzing" data-theme="dark" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="w-full h-full bg-[var(--bg-canvas)]">
                <ScreenErrorBoundary screenName="analyzing">
                 <Suspense fallback={<ScreenFallback />}>
@@ -2170,6 +2403,7 @@ function AppInner() {
                 </Suspense>
                </ScreenErrorBoundary>
               </motion.div>
+              )
             } />
 
             <Route path="/trial-activation" element={

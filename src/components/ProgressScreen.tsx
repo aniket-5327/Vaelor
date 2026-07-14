@@ -1,6 +1,7 @@
 ﻿import React, { useState, useEffect, useRef as useReactRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Plus, Check, Apple, X, ChevronDown, Moon, Scale, Trash2, Zap, TrendingUp } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
 import type { Html5Qrcode } from "html5-qrcode";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood, SubscriptionState } from "../types";
 import { calcNI } from "../utils/niHelpers";
@@ -709,6 +710,25 @@ export function ProgressScreen({
         }, 0);
       }
     };
+  }, [isScanning]);
+
+  // Pause the camera when the app is backgrounded mid-scan. Android suspends
+  // camera hardware access on background; without this, the user returns to a
+  // frozen/black feed with no retry path (and the camera stays held longer than
+  // needed). Flipping isScanning off triggers the lifecycle effect's cleanup
+  // (scanner.stop()); the user re-opens the scanner on return. Native only —
+  // requires `npx cap sync` and an on-device test.
+  useEffect(() => {
+    if (!isScanning || !Capacitor.isNativePlatform()) return;
+    let remove = () => {};
+    import("@capacitor/app")
+      .then(({ App: CapApp }) => {
+        CapApp.addListener("appStateChange", ({ isActive }) => {
+          if (!isActive) setIsScanning(false);
+        }).then((h) => { remove = () => h.remove(); });
+      })
+      .catch(() => {});
+    return () => remove();
   }, [isScanning]);
 
   // Apply a scanned/cached product, defaulting the qty/unit based on whether

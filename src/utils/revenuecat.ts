@@ -49,6 +49,36 @@ export async function initRevenueCat(uid: string): Promise<void> {
   }
 }
 
+/**
+ * Re-points the configured RevenueCat SDK at a (possibly different) Firebase uid.
+ * `configure` can only run once per session, so an account switch WITHIN a session
+ * (log out A → log in B, no app reload) must go through logIn to move the
+ * appUserID from A to B — otherwise B inherits A's entitlement and any purchase B
+ * makes is attributed to A. No-op until the SDK is configured (native + keyed).
+ */
+export async function logInRevenueCat(uid: string): Promise<void> {
+  if (!REVENUECAT_CONFIGURED || !Capacitor.isNativePlatform() || !didConfigure) return;
+  try {
+    await Purchases.logIn({ appUserID: uid });
+  } catch (err) {
+    console.error("[Vaelor Plus] RevenueCat logIn failed:", err);
+  }
+}
+
+/**
+ * Detaches the RevenueCat SDK from the current user (reverts to an anonymous
+ * appUserID) on sign-out, so a subsequent different-account sign-in on the same
+ * device does not surface the previous user's entitlement. No-op until configured.
+ */
+export async function logOutRevenueCat(): Promise<void> {
+  if (!REVENUECAT_CONFIGURED || !Capacitor.isNativePlatform() || !didConfigure) return;
+  try {
+    await Purchases.logOut();
+  } catch (err) {
+    console.error("[Vaelor Plus] RevenueCat logOut failed:", err);
+  }
+}
+
 /** Fetches the current offering's monthly/yearly packages. Null fields mean that product isn't set up yet in RevenueCat. */
 export async function getVaelorPlusPackages(): Promise<{ monthly: PurchasesPackage | null; yearly: PurchasesPackage | null }> {
   if (!REVENUECAT_CONFIGURED || !didConfigure) return { monthly: null, yearly: null };
