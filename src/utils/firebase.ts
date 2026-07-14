@@ -130,6 +130,17 @@ export function ensureFirestoreReady(): Promise<typeof import("firebase/firestor
         db = getFirestore(app);
       }
       return fs;
+    }).catch((err) => {
+      // Reset so a LATER call retries the chunk load instead of caching the
+      // rejection for the whole session. The static import this replaced was
+      // always present once the app loaded, so it had no "failed to load"
+      // state; without this reset, a user who happened to be briefly offline
+      // (or hit a stale chunk hash mid-deploy) the first time Firestore was
+      // needed would get NO cloud sync until a full reload, even after the
+      // network recovered. Callers still receive this rejection and degrade via
+      // their own try/catch — the reset only affects the next call.
+      firestoreReadyPromise = null;
+      throw err;
     });
   }
   return firestoreReadyPromise;

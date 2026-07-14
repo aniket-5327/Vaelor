@@ -10,6 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",
+    "prelint": "node scripts/generate-legal-content.mjs",
     "lint": "tsc --noEmit",
     "test-pup": "node app/applet/run-puppeteer.js",
     "cap:sync": "cap sync"

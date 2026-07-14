@@ -37,10 +37,11 @@ import {
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
 import { getAdherenceDateStr, getAdherenceDate } from "./utils/timeTracker";
-import { 
+import {
   db,
-  auth, 
-  loginWithGoogle, 
+  auth,
+  ensureFirestoreReady,
+  loginWithGoogle,
   logoutUser, 
   syncUserOnLogin, 
   updateOnboardingProfile,
@@ -540,7 +541,11 @@ function AppInner() {
     if (user && CLOUD_SYNC_ENABLED && !import.meta.env.PROD) {
       const fetchDiagnostics = async () => {
         try {
-          const { doc, getDoc } = await import("firebase/firestore");
+          // ensureFirestoreReady (not a bare firebase/firestore import) so `db`
+          // is guaranteed initialized here even if this dev-only diagnostics
+          // effect happens to run before the login sync has triggered the
+          // lazy Firestore load. Dead-code-eliminated in production regardless.
+          const { doc, getDoc } = await ensureFirestoreReady();
           const userRef = doc(db, "users", user.uid);
           const snap = await getDoc(userRef);
           if (snap.exists()) {
