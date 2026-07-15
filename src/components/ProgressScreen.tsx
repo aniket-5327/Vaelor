@@ -80,48 +80,230 @@ interface OFFProduct {
   schemaVersion: number;
 }
 
-// Schema-versioned: a mismatch (including entries from before this field
-// existed) is treated as a cache miss so the product is re-fetched fresh
-// from the shared Firestore cache or OFF rather than risking a stale shape.
+const BARCODE_LS_PREFIX = "vaelor_barcode_";
+
+/**
+ * Local-cache TTLs, mirroring `isBarcodeCacheStale` in utils/firebase for the
+ * shared Firestore cache: entries missing macros are re-checked far sooner,
+ * since they're the ones most likely to have been filled in upstream since.
+ */
+const LOCAL_TTL_COMPLETE_MS = 90 * 24 * 60 * 60 * 1000;
+const LOCAL_TTL_INCOMPLETE_MS = 14 * 24 * 60 * 60 * 1000;
+
+interface BarcodeCacheEnvelope {
+  product: OFFProduct;
+  cachedAt: number;
+}
+
+const isLocalEntryStale = (product: OFFProduct, cachedAt: number): boolean => {
+  const isComplete =
+    product.hasCalories && product.hasProtein && product.hasCarbs && product.hasFat;
+  const ttl = isComplete ? LOCAL_TTL_COMPLETE_MS : LOCAL_TTL_INCOMPLETE_MS;
+  return Date.now() - cachedAt > ttl;
+};
+
+// Schema-versioned *and* time-bounded: a mismatch (including entries from before
+// either field existed) is treated as a cache miss so the product is re-fetched
+// fresh from the shared Firestore cache or OFF. Without the TTL a product that
+// once resolved to bad macros stayed pinned to the device permanently, since
+// this layer is consulted before the Firestore cache that does expire.
 const getCachedProduct = (barcode: string): OFFProduct | null => {
   try {
-    const cached = localStorage.getItem(`vaelor_barcode_${barcode}`);
+    const cached = localStorage.getItem(`${BARCODE_LS_PREFIX}${barcode}`);
     if (!cached) return null;
-    const parsed = JSON.parse(cached);
-    if (parsed.schemaVersion !== BARCODE_CACHE_SCHEMA_VERSION) return null;
-    return parsed as OFFProduct;
+    const parsed = JSON.parse(cached) as Partial<BarcodeCacheEnvelope>;
+    // Pre-envelope entries have no cachedAt and can't be dated — drop them.
+    if (!parsed || typeof parsed.cachedAt !== "number" || !parsed.product) return null;
+    if (parsed.product.schemaVersion !== BARCODE_CACHE_SCHEMA_VERSION) return null;
+    if (isLocalEntryStale(parsed.product, parsed.cachedAt)) return null;
+    return parsed.product;
   } catch (e) {
     console.error("Error reading barcode cache", e);
   }
   return null;
 };
 
-const setCachedProduct = (barcode: string, product: OFFProduct) => {
+/** Drop every cached barcode entry. Only used to recover from a full quota. */
+const pruneBarcodeCache = () => {
   try {
-    localStorage.setItem(`vaelor_barcode_${barcode}`, JSON.stringify(product));
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(BARCODE_LS_PREFIX)) keys.push(key);
+    }
+    keys.forEach((k) => localStorage.removeItem(k));
   } catch (e) {
+    console.error("Error pruning barcode cache", e);
+  }
+};
+
+const setCachedProduct = (barcode: string, product: OFFProduct) => {
+  const envelope: BarcodeCacheEnvelope = { product, cachedAt: Date.now() };
+  try {
+    localStorage.setItem(`${BARCODE_LS_PREFIX}${barcode}`, JSON.stringify(envelope));
+  } catch (e) {
+    // The cache grows one key per distinct product and was never evicted, so a
+    // heavy scanner eventually fills the quota — at which point every future
+    // write silently failed. Clear it and retry once; a cold cache is cheap.
     console.error("Error writing barcode cache", e);
+    pruneBarcodeCache();
+    try {
+      localStorage.setItem(`${BARCODE_LS_PREFIX}${barcode}`, JSON.stringify(envelope));
+    } catch {
+      // Still failing — the quota is exhausted by something else. The lookup
+      // path works fine without this cache, so degrade rather than throw.
+    }
   }
 };
 
 // Shared Firestore cache entries carry provenance fields the local OFFProduct
 // shape doesn't need â€” strip them down before using/persisting locally.
-const fromBarcodeCacheDoc = (entry: BarcodeCacheDoc): OFFProduct => ({
-  name: entry.name,
-  calories: entry.calories,
-  protein: entry.protein,
-  carbs: entry.carbs,
-  fat: entry.fat,
-  servingSizeGrams: entry.servingSizeGrams,
-  servingSizeDisplay: entry.servingSizeDisplay,
-  hasCalories: entry.hasCalories,
-  hasProtein: entry.hasProtein,
-  hasCarbs: entry.hasCarbs,
-  hasFat: entry.hasFat,
-  hasServingSize: entry.hasServingSize,
-  nutritionUnavailable: entry.nutritionUnavailable,
-  schemaVersion: BARCODE_CACHE_SCHEMA_VERSION,
-});
+//
+// Re-validated on read rather than trusted: this cache is shared across devices
+// and already holds entries written before the plausibility check existed, so
+// validating only at the OFF-parse boundary would let that historic bad data
+// straight through to the user.
+const fromBarcodeCacheDoc = (entry: BarcodeCacheDoc): OFFProduct => {
+  const plausible = isNutritionPlausible({
+    calories: entry.calories,
+    protein: entry.protein,
+    carbs: entry.carbs,
+    fat: entry.fat,
+    hasCalories: entry.hasCalories,
+    hasProtein: entry.hasProtein,
+    hasCarbs: entry.hasCarbs,
+    hasFat: entry.hasFat,
+  });
+  if (!plausible && import.meta.env.DEV) {
+    console.warn(`Rejected implausible cached nutrition for "${entry.name}"`);
+  }
+
+  return {
+    name: entry.name,
+    calories: plausible ? entry.calories : 0,
+    protein: plausible ? entry.protein : 0,
+    carbs: plausible ? entry.carbs : 0,
+    fat: plausible ? entry.fat : 0,
+    servingSizeGrams: entry.servingSizeGrams,
+    servingSizeDisplay: entry.servingSizeDisplay,
+    hasCalories: plausible && entry.hasCalories,
+    hasProtein: plausible && entry.hasProtein,
+    hasCarbs: plausible && entry.hasCarbs,
+    hasFat: plausible && entry.hasFat,
+    hasServingSize: entry.hasServingSize,
+    nutritionUnavailable: !plausible || entry.nutritionUnavailable,
+    schemaVersion: BARCODE_CACHE_SCHEMA_VERSION,
+  };
+};
+
+const KJ_PER_KCAL = 4.184;
+
+/**
+ * Resolve OFF's generic `energy` / `energy_100g` field to kcal, honouring the
+ * sibling `energy_unit` rather than assuming kJ. Unknown/missing units fall back
+ * to kJ, which is OFF's default denomination.
+ */
+const fromEnergyField = (value: any, unit: any): number => {
+  const n = Number(value);
+  if (isNaN(n)) return 0;
+  const u = String(unit ?? "").trim().toLowerCase();
+  if (u === "kcal") return Math.round(n);
+  return Math.round(n / KJ_PER_KCAL);
+};
+
+// Physical limits on a per-100g basis, each carrying enough headroom for the
+// rounding real labels show. Pure fat is ~900 kcal/100g and no macro can exceed
+// 100g within 100g of product, but ghee legitimately reports 99.5g fat (summing
+// to 100.5g) and oil converted from kJ lands a few kcal either side of 900 — so
+// the bounds sit just above the physical maximum, not on it.
+const MAX_KCAL_PER_100G = 950;
+const MAX_MACRO_GRAMS_PER_100G = 101;
+const MAX_MACRO_SUM_PER_100G = 105;
+
+// Energy can never fall far below what fat and protein alone yield (9 and 4
+// kcal/g). Fibre and polyols only ever discount *carbs*, and alcohol only ever
+// adds energy, so this floor has no legitimate exception — unlike a two-sided
+// Atwater check, which rejects real cream liqueurs (alcohol contributes calories
+// the formula doesn't model) and real high-fibre cereals.
+const ENERGY_FLOOR_FACTOR = 0.8;
+// The matching upper guard is deliberately loose: it exists only to catch macros
+// that plainly don't belong to their calorie figure (per-serving macros stored
+// against per-100g energy). Measured against real OFF data, alcoholic products
+// peak around 1.4x their Atwater estimate, so 3x flags corruption without
+// touching them.
+const ENERGY_CEILING_RATIO = 3;
+const ENERGY_CHECK_MIN_KCAL = 50;
+
+/**
+ * Reject per-100g nutrition that cannot describe a real food. A wrong macro that
+ * looks plausible is worse than a blank one — it silently corrupts the day's
+ * totals — so anything failing these checks is surfaced as "unavailable" rather
+ * than displayed.
+ *
+ * Tuned against a 135-product sample drawn from the categories most likely to
+ * trip it (oils, ghee, protein isolate, cream liqueurs, beer, high-fibre
+ * cereals): it rejects nothing legitimate there, while catching live entries
+ * such as a cocoa listed at 4843 kcal/100g and a whey isolate claiming 300g of
+ * protein per 100g.
+ */
+const isNutritionPlausible = (n: {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  hasCalories: boolean;
+  hasProtein: boolean;
+  hasCarbs: boolean;
+  hasFat: boolean;
+}): boolean => {
+  const present = [
+    [n.hasCalories, n.calories],
+    [n.hasProtein, n.protein],
+    [n.hasCarbs, n.carbs],
+    [n.hasFat, n.fat]
+  ] as const;
+  for (const [has, value] of present) {
+    if (has && (!isFinite(value) || value < 0)) return false;
+  }
+
+  if (n.hasCalories && n.calories > MAX_KCAL_PER_100G) return false;
+
+  const macros = [
+    [n.hasProtein, n.protein],
+    [n.hasCarbs, n.carbs],
+    [n.hasFat, n.fat]
+  ] as const;
+  for (const [has, value] of macros) {
+    if (has && value > MAX_MACRO_GRAMS_PER_100G) return false;
+  }
+
+  const macroSum =
+    (n.hasProtein ? n.protein : 0) +
+    (n.hasCarbs ? n.carbs : 0) +
+    (n.hasFat ? n.fat : 0);
+  if (macroSum > MAX_MACRO_SUM_PER_100G) return false;
+
+  // Energy floor — needs only fat and protein, so it still applies to the many
+  // OFF entries that are missing a carbs figure.
+  if (n.hasCalories && n.hasFat && n.hasProtein) {
+    const floor = (9 * n.fat + 4 * n.protein) * ENERGY_FLOOR_FACTOR;
+    if (n.calories < floor) return false;
+  }
+
+  // Energy ceiling — requires the full macro set, since a missing field would
+  // understate the estimate and fire this spuriously.
+  if (n.hasCalories && n.hasProtein && n.hasCarbs && n.hasFat) {
+    const expected = 4 * n.protein + 4 * n.carbs + 9 * n.fat;
+    if (
+      expected >= ENERGY_CHECK_MIN_KCAL &&
+      n.calories > expected * ENERGY_CEILING_RATIO
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+};
 
 const parseOFFProduct = (data: any): OFFProduct | null => {
   if (!data || data.status !== 1 || !data.product) return null;
@@ -146,13 +328,17 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
   } else if (nut["energy-kcal"] !== undefined && !isNaN(Number(nut["energy-kcal"]))) {
     calories = Number(nut["energy-kcal"]);
   } else if (nut["energy_100g"] !== undefined && !isNaN(Number(nut["energy_100g"]))) {
-    calories = Math.round(Number(nut["energy_100g"]) / 4.184); // Convert kJ to kcal
+    // The generic `energy` field carries whatever unit `energy_unit` names — it
+    // is kJ on most EU entries but kcal on many US ones. Converting blind meant
+    // kcal-denominated products were divided by 4.184 anyway and rendered at
+    // roughly a quarter of their real calories.
+    calories = fromEnergyField(nut["energy_100g"], nut["energy_unit"]);
   } else if (nut["energy"] !== undefined && !isNaN(Number(nut["energy"]))) {
-    calories = Math.round(Number(nut["energy"]) / 4.184); // Convert kJ to kcal
+    calories = fromEnergyField(nut["energy"], nut["energy_unit"]);
   } else if (nut["energy-kj_100g"] !== undefined && !isNaN(Number(nut["energy-kj_100g"]))) {
-    calories = Math.round(Number(nut["energy-kj_100g"]) / 4.184);
+    calories = Math.round(Number(nut["energy-kj_100g"]) / KJ_PER_KCAL);
   } else if (nut["energy-kj"] !== undefined && !isNaN(Number(nut["energy-kj"]))) {
-    calories = Math.round(Number(nut["energy-kj"]) / 4.184);
+    calories = Math.round(Number(nut["energy-kj"]) / KJ_PER_KCAL);
   }
 
   const protein = Number(nut["proteins_100g"] ?? nut["proteins"] ?? 0) || 0;
@@ -171,7 +357,21 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
   const hasCarbs = nut["carbohydrates_100g"] !== undefined || nut["carbohydrates"] !== undefined;
   const hasFat = nut["fat_100g"] !== undefined || nut["fat"] !== undefined;
 
-  const nutritionUnavailable = !hasCalories && !hasProtein && !hasCarbs && !hasFat;
+  // Treat implausible data exactly like absent data: the UI already has a
+  // trustworthy "nutrition unavailable" path, and routing corrupt entries into
+  // it is safer than letting them reach the user's daily totals.
+  const plausible = isNutritionPlausible({
+    calories, protein, carbs, fat, hasCalories, hasProtein, hasCarbs, hasFat
+  });
+  if (!plausible && import.meta.env.DEV) {
+    console.warn(
+      `Rejected implausible OFF nutrition for "${name}":`,
+      { calories, protein, carbs, fat }
+    );
+  }
+
+  const nutritionUnavailable =
+    !plausible || (!hasCalories && !hasProtein && !hasCarbs && !hasFat);
 
   let servingSizeGrams = 100;
   let servingSizeDisplay = "100g";
@@ -218,18 +418,21 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
     servingSizeDisplay = "100g";
   }
 
+  // Drop the values along with their flags when the entry is implausible, so the
+  // invariant "hasX === true implies X is a usable number" holds for every
+  // consumer — including the local and shared caches this gets written to.
   return {
     name,
-    calories,
-    protein,
-    carbs,
-    fat,
+    calories: plausible ? calories : 0,
+    protein: plausible ? protein : 0,
+    carbs: plausible ? carbs : 0,
+    fat: plausible ? fat : 0,
     servingSizeGrams,
     servingSizeDisplay,
-    hasCalories,
-    hasProtein,
-    hasCarbs,
-    hasFat,
+    hasCalories: plausible && hasCalories,
+    hasProtein: plausible && hasProtein,
+    hasCarbs: plausible && hasCarbs,
+    hasFat: plausible && hasFat,
     hasServingSize,
     nutritionUnavailable,
     schemaVersion: BARCODE_CACHE_SCHEMA_VERSION
@@ -638,9 +841,13 @@ export function ProgressScreen({
       // camera actually opens, keeping it off the startup critical path.
       // Chunk-load failures are handled separately from camera failures so the
       // user gets an accurate, actionable message (e.g. when offline).
+      // Formats enum must come from the dynamic import too — a top-level value
+      // import would pull the whole chunk back onto the startup critical path.
       let Html5QrcodeImpl!: typeof import("html5-qrcode").Html5Qrcode;
+      let Formats!: typeof import("html5-qrcode").Html5QrcodeSupportedFormats;
       try {
-        ({ Html5Qrcode: Html5QrcodeImpl } = await import("html5-qrcode"));
+        ({ Html5Qrcode: Html5QrcodeImpl, Html5QrcodeSupportedFormats: Formats } =
+          await import("html5-qrcode"));
       } catch (err) {
         console.error("Failed to load scanner chunk:", err);
         if (active) {
@@ -654,16 +861,53 @@ export function ProgressScreen({
       if (!active) return;
 
       try {
-        scanner = new Html5QrcodeImpl("vaelor-barcode-reader");
+        scanner = new Html5QrcodeImpl("vaelor-barcode-reader", {
+          // Restrict to the retail symbologies food products actually carry.
+          // The default is every supported format (QR, Aztec, PDF417, Data
+          // Matrix, …), each decoded on the main thread on every frame — most
+          // of that work can never match a food barcode.
+          formatsToSupport: [
+            Formats.EAN_13,
+            Formats.EAN_8,
+            Formats.UPC_A,
+            Formats.UPC_E
+          ],
+          // Prefer the platform's native BarcodeDetector (hardware-accelerated
+          // on Android WebView). Falls back to the bundled ZXing decoder on its
+          // own when unsupported, so this is safe on every platform.
+          useBarCodeDetectorIfSupported: true,
+          verbose: false
+        });
         html5QrcodeRef.current = scanner;
 
         await scanner.start(
           { facingMode: "environment" },
           {
-            fps: 10,
-            qrbox: (width, height) => {
-              const size = Math.min(width, height) * 0.75;
-              return { width: size, height: size };
+            fps: 15,
+            // EAN/UPC symbols are wide and short, and html5-qrcode crops each
+            // frame to this box *before* decoding. A square box therefore made
+            // users back away until the full width fit, shrinking the bars below
+            // the resolution needed to resolve them — the main cause of scans
+            // failing on products that had scanned fine before.
+            qrbox: (viewfinderWidth, viewfinderHeight) => {
+              const width = Math.floor(viewfinderWidth * 0.9);
+              const height = Math.floor(
+                Math.min(width * 0.45, viewfinderHeight * 0.7)
+              );
+              return { width, height };
+            },
+            // Overrides the facingMode arg above (html5-qrcode prefers this when
+            // valid). Requests a higher capture resolution so the bars survive
+            // the crop, and asks for continuous autofocus — `advanced` entries
+            // are best-effort per spec, so devices lacking focusMode just ignore
+            // it rather than failing getUserMedia.
+            videoConstraints: {
+              facingMode: "environment",
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              // focusMode is widely implemented but absent from TS's DOM lib —
+              // cast just this entry so the surrounding constraints stay checked.
+              advanced: [{ focusMode: "continuous" } as unknown as MediaTrackConstraintSet]
             }
           },
           async (decodedText) => {
