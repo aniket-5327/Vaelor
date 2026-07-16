@@ -30,6 +30,7 @@ import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../styles/radii";
 import { FONT, TYPE } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
+import { button } from "../styles/buttons";
 
 /**
  * Shared success overlay — the single source of the green-tick "logged"
@@ -2318,7 +2319,7 @@ export function ProgressScreen({
                         <button
                           onClick={handleNiAdd}
                           disabled={!niPreview}
-                          className={`w-full py-3 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-500/90 hover:from-amber-500/90 hover:to-amber-400/90 text-white text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed border ${COLOR.warning.border} shadow-[0_0_20px_rgba(245,158,11,0.15)]`}
+                          className={`w-full ${button("primary", "lg")} text-xs uppercase tracking-widest`}
                         >
                           Add Food
                         </button>
@@ -2397,7 +2398,7 @@ export function ProgressScreen({
 
                   <button
                     onClick={handleSave}
-                    className={`w-full py-3.5 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-700/90 hover:from-amber-500/90 hover:to-amber-600/90 ${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border ${COLOR.warning.border} shadow-[0_0_20px_rgba(245,158,11,0.15)]`}
+                    className={`w-full ${button("primary", "lg")} text-xs uppercase tracking-widest`}
                   >
                     Save Changes
                   </button>
@@ -2985,7 +2986,7 @@ export function ProgressScreen({
                 {/* Create New Template CTA */}
                 <button
                   onClick={() => setShowTemplateBuilder(true)}
-                  className={`flex items-center justify-center gap-2 w-full py-3.5 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-700/90 hover:from-amber-500/90 hover:to-amber-600/90 ${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border ${COLOR.warning.border} shadow-[0_0_20px_rgba(245,158,11,0.15)]`}
+                  className={`flex gap-2 w-full ${button("primary", "lg")} text-xs uppercase tracking-widest`}
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Create New Template
@@ -3149,7 +3150,7 @@ export function ProgressScreen({
                 <button
                   onClick={() => handleLogTemplate(activeTemplate)}
                   disabled={loggingTemplate}
-                  className={`w-full py-3.5 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-500/90 hover:from-amber-500/90 hover:to-amber-400/90 text-white text-xs ${FONT.body} uppercase tracking-widest font-semibold transition-all border ${COLOR.warning.border} shadow-[0_0_20px_rgba(245,158,11,0.15)] disabled:opacity-50 disabled:cursor-not-allowed`}
+                  className={`w-full ${button("primary", "lg")} text-xs uppercase tracking-widest`}
                 >
                   Log Meal · {activeTemplate.items.length} {activeTemplate.items.length === 1 ? "item" : "items"}
                 </button>

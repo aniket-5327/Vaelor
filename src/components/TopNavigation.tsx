@@ -20,7 +20,7 @@ export function TopNavigation({ onOpenProfile }: TopNavigationProps) {
 
       <button
         onClick={onOpenProfile}
-        className={`flex items-center gap-2 ${FONT.body} ${TEXT.primary} text-xs font-medium uppercase tracking-[0.08em] hover:${TEXT.secondary} active:scale-[0.98] transition-all group`}
+        className={`relative flex items-center gap-2 ${FONT.body} ${TEXT.primary} text-xs font-medium uppercase tracking-[0.08em] hover:${TEXT.secondary} active:scale-[0.98] transition-all group before:absolute before:-inset-3 before:content-['']`}
       >
         <span>Profile</span>
         <div className={`w-6 h-6 ${RADIUS.full} ${SURFACE.default} border ${BORDER.default} flex items-center justify-center group-hover:bg-[var(--surface-hover)] group-hover:shadow-[0_0_12px_var(--glow-white)] transition-all`}>

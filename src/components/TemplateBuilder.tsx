@@ -18,6 +18,7 @@ import { formatScore } from "../utils/formatters";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { FONT } from "../styles/typography";
+import { button } from "../styles/buttons";
 
 interface TemplateBuilderOverlayProps {
   onSave: (template: MealTemplate) => void;
@@ -296,7 +297,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                 <button
                   onClick={handleAddItem}
                   disabled={!builderPreview}
-                  className={`w-full py-3 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-700/90 hover:from-amber-500/90 hover:to-amber-600/90 ${TEXT.primary} text-xs font-sans uppercase tracking-widest font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed border ${COLOR.warning.border}`}
+                  className={`w-full ${button("primary", "lg")} text-xs uppercase tracking-widest`}
                 >
                   Add to Template
                 </button>
@@ -346,7 +347,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
         <button
           onClick={handleSave}
           disabled={!canSave}
-          className={`w-full py-3.5 ${RADIUS.md} bg-gradient-to-r from-amber-600/90 to-amber-700/90 hover:from-amber-500/90 hover:to-amber-600/90 ${TEXT.primary} text-xs font-sans uppercase tracking-widest font-semibold transition-all disabled:opacity-30 disabled:cursor-not-allowed border ${COLOR.warning.border} shadow-[0_0_20px_rgba(245,158,11,0.15)]`}
+          className={`w-full ${button("primary", "lg")} text-xs uppercase tracking-widest`}
         >
           Save Template
         </button>
