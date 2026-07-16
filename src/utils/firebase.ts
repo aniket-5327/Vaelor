@@ -234,6 +234,13 @@ export interface VaelorUserDoc {
   entitlementSource?: EntitlementSource;
   hasUsedTrial?: boolean;
   hasSeenTrialExpiry?: boolean;
+  // Free-tier daily usage caps (usageLimits.ts) reset at LOCAL midnight, but
+  // "local" was previously whichever device happened to be asking — two
+  // devices in different timezones got two different dateKey documents for
+  // what the user considers the same day, effectively doubling the enforceable
+  // cap. Captured once per account (first login after this field existed) so
+  // every device's cap-check anchors to the SAME timezone instead of its own.
+  referenceTimeZone?: string;
 }
 
 /**
@@ -265,6 +272,18 @@ export async function syncUserOnLogin(
     const s = await getDoc(userRef);
     if (s.exists()) {
       const data = s.data() as VaelorUserDoc;
+      // Backfill for accounts created before referenceTimeZone existed — best
+      // effort, fire-and-forget (never blocks login on it), and only ever sets
+      // it once: whichever device happens to log in first after this shipped
+      // establishes the reference going forward. Return it inline so the
+      // caller doesn't need a second round-trip to see the value it just set.
+      if (!data.referenceTimeZone) {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        data.referenceTimeZone = tz;
+        setDoc(userRef, { referenceTimeZone: tz }, { merge: true }).catch((e) =>
+          console.warn("[Vaelor] referenceTimeZone backfill failed (non-fatal):", e)
+        );
+      }
       return data;
     } else {
       const newDoc: VaelorUserDoc = {
@@ -275,7 +294,8 @@ export async function syncUserOnLogin(
         profileCompleted: onboardingAnswersBackup !== null,
         onboardingAnswers: onboardingAnswersBackup,
         onboardingAnalysis: onboardingAnalysisBackup || null,
-        subscriptionTier: DEFAULT_TIER
+        subscriptionTier: DEFAULT_TIER,
+        referenceTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
       };
       await setDoc(userRef, newDoc);
       return newDoc;
@@ -594,6 +614,15 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
     deletions.push(deleteDoc(doc(db, "users", userId, "mealTemplates", d.id)));
   }
 
+  // Purge the dailyUsage subcollection (free-tier usage counters). Like
+  // mealTemplates, this is a subcollection of users/{uid} rather than a
+  // top-level collection, so USER_OWNED_LOG_COLLECTIONS above doesn't reach it
+  // — it needs its own listing pass, same as mealTemplates does.
+  const usageSnap = await getDocs(collection(db, "users", userId, "dailyUsage"));
+  for (const d of usageSnap.docs) {
+    deletions.push(deleteDoc(doc(db, "users", userId, "dailyUsage", d.id)));
+  }
+
   const results = await Promise.allSettled(deletions);
   const failed = results.filter((r) => r.status === "rejected");
   if (failed.length > 0) {
@@ -641,7 +670,15 @@ export async function deleteUserAccountData(userId: string): Promise<void> {
     await deleteDoc(doc(db, "users", userId, "mealTemplates", d.id));
   }
 
-  // 3. The user document itself — removed last.
+  // 3. dailyUsage subcollection (free-tier usage counters) — another
+  // subcollection USER_OWNED_LOG_COLLECTIONS' top-level-collection sweep
+  // doesn't reach, same as mealTemplates above.
+  const usageSnap = await getDocs(collection(db, "users", userId, "dailyUsage"));
+  for (const d of usageSnap.docs) {
+    await deleteDoc(doc(db, "users", userId, "dailyUsage", d.id));
+  }
+
+  // 4. The user document itself — removed last.
   await deleteDoc(doc(db, "users", userId));
 }
 

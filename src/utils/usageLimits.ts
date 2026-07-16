@@ -1,7 +1,15 @@
 /**
  * usageLimits — daily counters for the free-tier metered features (food
- * logging, barcode scanning). Resets at LOCAL midnight (not UTC), persists
+ * logging, barcode scanning). Resets at local midnight (not UTC), persists
  * across app restarts, and syncs across a signed-in user's devices.
+ *
+ * "Local" for a signed-in account means the account's `referenceTimeZone`
+ * (captured once at login, see firebase.ts's syncUserOnLogin, cached locally
+ * by App.tsx) — NOT each device's own ambient timezone. Two devices computing
+ * "today" independently would otherwise land on two different dateKey
+ * documents for what the user considers the same day, doubling the
+ * enforceable cap for the days spanning the mismatch. Guest/offline sessions
+ * have no account to anchor to, so they fall back to device-local time.
  *
  * Enforcement model: for a signed-in, online user, the count is read-modified
  * atomically via a Firestore transaction at users/{uid}/dailyUsage/{date} —
@@ -27,16 +35,53 @@
 import { db, auth, CLOUD_SYNC_ENABLED, ensureFirestoreReady } from "./firebase";
 import { DailyUsage, MeteredFeature } from "../types";
 import { FREE_TIER_DAILY_LIMITS } from "./subscription";
+import { LOCAL_STORAGE_KEYS } from "./storageSync";
 
 const LOCAL_CACHE_PREFIX = "vaelor_daily_usage_";
 
-/** YYYY-MM-DD in the device's LOCAL timezone — the reset boundary is local midnight. */
-export function getLocalDateKey(now: number = Date.now()): string {
+/**
+ * YYYY-MM-DD marking the reset boundary. When `timeZone` is given (an IANA
+ * name, e.g. "Asia/Kolkata"), the date is computed IN that zone via
+ * Intl.DateTimeFormat — correct across DST, unlike a manual UTC-offset shift.
+ * Without it, falls back to the device's own ambient local time (the only
+ * option for guests/offline sessions, where there's no account to anchor to).
+ */
+export function getLocalDateKey(now: number = Date.now(), timeZone?: string): string {
+  if (timeZone) {
+    try {
+      // en-CA formats as YYYY-MM-DD directly — no manual field reassembly needed.
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).format(new Date(now));
+    } catch {
+      // Unrecognized/invalid zone string — fall through to device-local below
+      // rather than throwing out of a usage-limit check.
+    }
+  }
   const d = new Date(now);
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+/**
+ * The account's reference timezone, cached locally at login (see App.tsx's
+ * post-syncUserOnLogin block) from the user's Firestore doc. Using this
+ * instead of the device's own ambient timezone is what makes two devices on
+ * the same signed-in account agree on "today" — a guest/offline session has
+ * no account to anchor to, so this is undefined there and callers fall back
+ * to device-local time, exactly as before.
+ */
+function getReferenceTimeZone(): string | undefined {
+  try {
+    return localStorage.getItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE) || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function emptyUsage(dateKey: string): DailyUsage {
@@ -77,7 +122,7 @@ const countField: Record<MeteredFeature, keyof Pick<DailyUsage, "foodLogCount" |
  * never stale in a way that under-counts THIS device's own usage.
  */
 export function getCachedUsage(uid: string, now: number = Date.now()): DailyUsage {
-  return readLocalCache(uid, getLocalDateKey(now));
+  return readLocalCache(uid, getLocalDateKey(now, getReferenceTimeZone()));
 }
 
 export function isLimitReached(usage: DailyUsage, feature: MeteredFeature): boolean {
@@ -95,7 +140,7 @@ export function remainingToday(usage: DailyUsage, feature: MeteredFeature): numb
  */
 export async function refreshUsageFromCloud(now: number = Date.now()): Promise<DailyUsage> {
   const uid = auth.currentUser?.uid;
-  const dateKey = getLocalDateKey(now);
+  const dateKey = getLocalDateKey(now, getReferenceTimeZone());
   if (!CLOUD_SYNC_ENABLED || !uid) {
     return readLocalCache(uid ?? "guest", dateKey);
   }
@@ -121,7 +166,7 @@ export async function tryConsumeUsage(
   feature: MeteredFeature,
   now: number = Date.now()
 ): Promise<{ allowed: boolean; usage: DailyUsage }> {
-  const dateKey = getLocalDateKey(now);
+  const dateKey = getLocalDateKey(now, getReferenceTimeZone());
   const uid = auth.currentUser?.uid;
   const field = countField[feature];
 

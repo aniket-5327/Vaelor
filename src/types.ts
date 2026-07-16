@@ -106,6 +106,15 @@ export interface NIFood {
   gramsPerServing?: number;  // grams for 1 serving   (falls back to 150)
 }
 
+// `adherenceDay` (all three logs below): the getAdherenceDateStr() result,
+// captured ONCE at creation time in App.tsx's handleAdd*Log. Without this, every
+// read recomputed "which day was this" from the raw timestamp against whatever
+// timezone the device happens to be set to NOW — so a user who travels, or
+// whose device crosses a DST boundary, would see past logs silently reshuffle
+// between adherence-days, jumping/resetting streaks and scores with no data
+// having actually changed. Optional so logs synced before this field existed
+// fall back to the old recompute-from-timestamp behavior (see timeTracker.ts's
+// resolveAdherenceDay helper) — never a breaking change for existing data.
 export interface FoodLog {
   id: string;
   name: string;
@@ -114,6 +123,7 @@ export interface FoodLog {
   carbs: number;
   fats: number;
   timestamp: number;
+  adherenceDay?: string;
 }
 
 export interface SleepLog {
@@ -121,12 +131,14 @@ export interface SleepLog {
   totalMinutes: number;
   quality: 'Poor' | 'Fair' | 'Good' | 'Optimal';
   timestamp: number;
+  adherenceDay?: string;
 }
 
 export interface WeightLog {
   id: string;
   weight: number;
   timestamp: number;
+  adherenceDay?: string;
 }
 
 export interface WeeklySnapshot {

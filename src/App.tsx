@@ -37,7 +37,7 @@ import {
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { Capacitor } from "@capacitor/core";
 import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
-import { getAdherenceDateStr, getAdherenceDate } from "./utils/timeTracker";
+import { getAdherenceDateStr, getAdherenceDate, resolveAdherenceDay } from "./utils/timeTracker";
 import {
   db,
   auth,
@@ -775,6 +775,8 @@ function AppInner() {
             localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
+            localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
+            localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
             localStorage.removeItem("vaelor_meal_templates");
             localStorage.removeItem("vaelor_cache_owner_uid");
             localStorage.removeItem("vaelor_cache_owner_email");
@@ -845,6 +847,12 @@ function AppInner() {
             hasUsedTrial: docData.hasUsedTrial,
             hasSeenTrialExpiry: docData.hasSeenTrialExpiry,
           });
+
+          // Cache the account's usage-cap reference timezone locally so
+          // usageLimits.ts can read it synchronously (see its module doc).
+          if (docData.referenceTimeZone) {
+            localStorage.setItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE, docData.referenceTimeZone);
+          }
 
           // Secure immediate sync of active flow parameters to prevent mismatch splits
           const hasFullyCalibratedSystem = !!docData.onboardingAnswers && !!docData.onboardingAnalysis;
@@ -1224,21 +1232,42 @@ function AppInner() {
     ];
 
     if (Capacitor.isNativePlatform()) {
-      import("@capacitor/app").then(({ App: CapApp }) => {
-        CapApp.addListener("appStateChange", ({ isActive }) => {
-          if (isActive) reconcile();
-        }).then((h) => removers.push(() => h.remove()));
+      // This effect only runs once for the app's lifetime (mount-only deps below),
+      // unlike e.g. ProgressScreen's per-scan-open @capacitor/app import, which
+      // naturally retries every time the barcode scanner reopens. A failed chunk
+      // load here (plausible right after a deploy, app resumed from background)
+      // has no other retry path, so the hardware back button would silently stop
+      // working for the entire session — one short delayed retry covers the
+      // common transient case (CDN propagation, cache staleness) without the
+      // disruption of a full page reload.
+      let cancelled = false;
+      const registerCapacitorAppListeners = (attempt: number) => {
+        import("@capacitor/app").then(({ App: CapApp }) => {
+          if (cancelled) return;
+          CapApp.addListener("appStateChange", ({ isActive }) => {
+            if (isActive) reconcile();
+          }).then((h) => removers.push(() => h.remove()));
 
-        CapApp.addListener("backButton", ({ canGoBack }) => {
-          const path = window.location.pathname;
-          const atRoot = path === "/" || path === "/dashboard";
-          if (canGoBack && !atRoot) {
-            navigate(-1);
-          } else {
-            CapApp.exitApp();
+          CapApp.addListener("backButton", ({ canGoBack }) => {
+            const path = window.location.pathname;
+            const atRoot = path === "/" || path === "/dashboard";
+            if (canGoBack && !atRoot) {
+              navigate(-1);
+            } else {
+              CapApp.exitApp();
+            }
+          }).then((h) => removers.push(() => h.remove()));
+        }).catch((e) => {
+          if (cancelled) return;
+          if (attempt === 0) {
+            setTimeout(() => registerCapacitorAppListeners(1), 2000);
+            return;
           }
-        }).then((h) => removers.push(() => h.remove()));
-      }).catch((e) => console.warn("[Vaelor] @capacitor/app listeners unavailable:", e));
+          console.warn("[Vaelor] @capacitor/app listeners unavailable after retry:", e);
+        });
+      };
+      registerCapacitorAppListeners(0);
+      removers.push(() => { cancelled = true; });
     }
 
     return () => { removers.forEach((r) => r()); };
@@ -1515,6 +1544,8 @@ function AppInner() {
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
     // Cleared (not preserved) for the same cross-account-leak reason as handleLogout.
     localStorage.removeItem("vaelor_meal_templates");
     localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
@@ -1553,6 +1584,8 @@ function AppInner() {
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
     localStorage.removeItem("vaelor_meal_templates");
 
     localStorage.removeItem("hasSeenIntro");
@@ -1600,6 +1633,8 @@ function AppInner() {
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
     localStorage.removeItem("vaelor_meal_templates");
     localStorage.removeItem("vaelor_cache_owner_uid");
     localStorage.removeItem("vaelor_cache_owner_email");
@@ -1638,6 +1673,8 @@ function AppInner() {
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
     // Meal templates + subscription state MUST be cleared on logout. Preserving
     // them previously leaked account A's templates into account B's Firestore
     // (the next login read them from the local cache and synced them up) and let
@@ -1842,8 +1879,8 @@ function AppInner() {
       const actions = facts.map(factToAction);
 
       // Weekly Report specific derived confidence
-      const sleepDates = new Set(weekSleep.map(s => getAdherenceDateStr(s.timestamp)));
-      const foodDates = new Set(weekFood.map(f => getAdherenceDateStr(f.timestamp)));
+      const sleepDates = new Set(weekSleep.map(s => resolveAdherenceDay(s)));
+      const foodDates = new Set(weekFood.map(f => resolveAdherenceDay(f)));
       // Week-appropriate data-sufficiency signal for the narrative. Distinct days with a
       // sleep OR food log (not the whole-history 7-consecutive-day calibration check, which
       // was near-impossible to satisfy inside a single week and left strong weeks showing a
@@ -2128,12 +2165,17 @@ function AppInner() {
     // appends to it, so every entry survives — not just the final one. React
     // state is then set to that same complete array for the UI. The cloud write
     // stays best-effort and never rolls back local data on failure.
-    const next = [...loadFoodLogs(), log];
+    //
+    // Stamp adherenceDay HERE — the single choke point every UI creation path
+    // (manual entry, NI search, meal templates, barcode scan) funnels through —
+    // rather than at each of those call sites. See FoodLog's doc comment.
+    const stampedLog: FoodLog = { ...log, adherenceDay: log.adherenceDay ?? getAdherenceDateStr(log.timestamp) };
+    const next = [...loadFoodLogs(), stampedLog];
     saveFoodLogs(next);
     setFoodLogs(next);
     if (auth.currentUser) {
       try {
-        await saveUserFoodLog(auth.currentUser.uid, log);
+        await saveUserFoodLog(auth.currentUser.uid, stampedLog);
       } catch (err) {
         console.error("[Vaelor Sync] Food log cloud save failed:", err);
         showSyncError("Food entry saved locally but could not sync to cloud. It will upload automatically on next login.");
@@ -2166,12 +2208,14 @@ function AppInner() {
   };
 
   const handleAddSleepLog = async (log: SleepLog) => {
-    const updated = [...sleepLogs, log];
+    // Stamp adherenceDay HERE (see FoodLog's doc comment / handleAddFoodLog).
+    const stampedLog: SleepLog = { ...log, adherenceDay: log.adherenceDay ?? getAdherenceDateStr(log.timestamp) };
+    const updated = [...sleepLogs, stampedLog];
     setSleepLogs(updated);
     saveSleepLogs(updated);
     if (auth.currentUser) {
       try {
-        await saveUserSleepLog(auth.currentUser.uid, log);
+        await saveUserSleepLog(auth.currentUser.uid, stampedLog);
       } catch (err) {
         console.error("[Vaelor Sync] Sleep log cloud save failed:", err);
         showSyncError("Sleep entry saved locally but could not sync to cloud. It will upload automatically on next login.");
@@ -2180,12 +2224,14 @@ function AppInner() {
   };
 
   const handleAddWeightLog = async (log: WeightLog) => {
-    const updated = [...weightLogs, log];
+    // Stamp adherenceDay HERE (see FoodLog's doc comment / handleAddFoodLog).
+    const stampedLog: WeightLog = { ...log, adherenceDay: log.adherenceDay ?? getAdherenceDateStr(log.timestamp) };
+    const updated = [...weightLogs, stampedLog];
     setWeightLogs(updated);
     saveWeightLogs(updated);
     if (auth.currentUser) {
       try {
-        await saveUserWeightLog(auth.currentUser.uid, log);
+        await saveUserWeightLog(auth.currentUser.uid, stampedLog);
       } catch (err) {
         console.error("[Vaelor Sync] Weight log cloud save failed:", err);
         showSyncError("Weight entry saved locally but could not sync to cloud. It will upload automatically on next login.");

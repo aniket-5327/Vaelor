@@ -15,7 +15,7 @@ import { isPremiumAccess } from "../utils/subscription";
 import { tryConsumeUsage, getCachedUsage, isLimitReached } from "../utils/usageLimits";
 import { auth } from "../utils/firebase";
 
-import { getAdherenceDate, getAdherenceDateStr, isSameAdherenceDay } from "../utils/timeTracker";
+import { getAdherenceDate, resolveAdherenceDay, isLogOnAdherenceDay } from "../utils/timeTracker";
 import { formatScore, formatWeight } from "../utils/formatters";
 import { NumericInput } from "./NumericInput";
 import {
@@ -972,7 +972,13 @@ export function ProgressScreen({
           if (!isActive) setIsScanning(false);
         }).then((h) => { remove = () => h.remove(); });
       })
-      .catch(() => {});
+      .catch((e) => {
+        // Silent no-op previously — if this ever actually fires, the "pause
+        // camera when backgrounded mid-scan" safety net (see effect doc above)
+        // silently doesn't arm for this scan session with zero trace. Logging
+        // costs nothing; the next scanner open retries the import fresh anyway.
+        console.warn("[Vaelor] @capacitor/app listener unavailable for scanner background-pause:", e);
+      });
     return () => remove();
   }, [isScanning]);
 
@@ -1167,7 +1173,7 @@ export function ProgressScreen({
   const targetFats = metrics.macros.fats.grams;
 
   // Filter food logs for today only (4:30 AM reset)
-  const todayLogs = foodLogs.filter(log => isSameAdherenceDay(log.timestamp, currentTime));
+  const todayLogs = foodLogs.filter(log => isLogOnAdherenceDay(log, currentTime));
 
   const consumedCals = todayLogs.reduce((acc, log) => acc + log.calories, 0);
   const consumedPro = todayLogs.reduce((acc, log) => acc + log.protein, 0);
@@ -1260,7 +1266,7 @@ export function ProgressScreen({
     }
     
     sleepLogs.forEach(log => {
-      const logDateStr = getAdherenceDateStr(log.timestamp);
+      const logDateStr = resolveAdherenceDay(log);
       const match = arr.find(a => a.dateStr === logDateStr);
       if (match) {
         match.minutes += log.totalMinutes;
@@ -1295,7 +1301,7 @@ export function ProgressScreen({
   }, [sleepLogs, currentTime]);
 
   const adherence = React.useMemo(() => {
-    const todaySleep = sleepLogs.filter(s => isSameAdherenceDay(s.timestamp, currentTime));
+    const todaySleep = sleepLogs.filter(s => isLogOnAdherenceDay(s, currentTime));
     
     const loggedMeals = todayLogs.length > 0;
     const loggedSleep = todaySleep.length > 0;
@@ -1361,7 +1367,7 @@ export function ProgressScreen({
     // Bucket the latest weigh-in per adherence day into its slot in the current cycle.
     [...weightLogs].sort((a, b) => a.timestamp - b.timestamp).forEach(log => {
       if (log.weight > 0) {
-        const idx = dayStrs.indexOf(getAdherenceDateStr(log.timestamp));
+        const idx = dayStrs.indexOf(resolveAdherenceDay(log));
         if (idx >= 0) arr[idx].weight = log.weight;
       }
     });
@@ -1438,7 +1444,7 @@ export function ProgressScreen({
     }
     
     foodLogs.forEach(log => {
-      const logDateStr = getAdherenceDateStr(log.timestamp);
+      const logDateStr = resolveAdherenceDay(log);
       const match = arr.find(a => a.dateStr === logDateStr);
       if (match) {
         match.calories += log.calories;
@@ -1480,39 +1486,13 @@ export function ProgressScreen({
     return text;
   }, [calorieGraphData.avgSurplusDeficit, calorieGraphData.activeDays]);
 
-  const hasLoggedWeightThisWeek = React.useMemo(() => {
-    if (weightLogs.length === 0) return false;
-    
-    let firstLogTs = currentTime;
-    if (weightLogs.length > 0) {
-      firstLogTs = Math.min(...weightLogs.map(l => l.timestamp));
-    }
-
-    const startD = getAdherenceDate(firstLogTs);
-    startD.setHours(0, 0, 0, 0);
-
-    const currentD = getAdherenceDate(currentTime);
-    currentD.setHours(0, 0, 0, 0);
-
-    const msPerDay = 1000 * 60 * 60 * 24;
-    const totalDays = Math.round((currentD.getTime() - startD.getTime()) / msPerDay);
-    
-    const cycleDayIndex = Math.max(0, totalDays) % 7;
-    
-    const cycleStartD = new Date(currentD.getTime());
-    cycleStartD.setDate(cycleStartD.getDate() - cycleDayIndex);
-    
-    const cycleStartTs = cycleStartD.getTime();
-    
-    // Check if any weight log is within the current 7-day cycle
-    return weightLogs.some(l => {
-      const logD = getAdherenceDate(l.timestamp);
-      return logD.getTime() >= cycleStartTs;
-    });
-  }, [weightLogs, currentTime]);
+  // Reuses weightGraphData's own current-cycle bucketing (which already resolves
+  // each log's stamped adherence day) instead of re-deriving the same 7-day
+  // cycle boundary a second, subtly different way.
+  const hasLoggedWeightThisWeek = weightGraphData.entriesThisCycle > 0;
 
   const hasLoggedSleepToday = React.useMemo(() => {
-    return sleepLogs.some(s => isSameAdherenceDay(s.timestamp, currentTime));
+    return sleepLogs.some(s => isLogOnAdherenceDay(s, currentTime));
   }, [sleepLogs, currentTime]);
 
   const dashboardBody = React.useMemo(() => (

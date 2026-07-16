@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { Moon, Activity, ShieldCheck, FileText, ChevronRight, X, Brain, Target, Info } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
-import { getAdherenceDateStr } from "../utils/timeTracker";
+import { resolveAdherenceDay } from "../utils/timeTracker";
 import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
 import { computeProgressExplanation } from "../utils/progressExplanationEngine";
 import { computeProgressDiagnosis } from "../utils/progressDiagnosisEngine";
@@ -372,7 +372,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               {[
                 {
                   label: 'Sleep',
-                  value: new Set(recoveryData.recentSleep.map(s => getAdherenceDateStr(s.timestamp))).size,
+                  value: new Set(recoveryData.recentSleep.map(s => resolveAdherenceDay(s))).size,
                   icon: <Moon className="w-3.5 h-3.5" />
                 },
                 {
@@ -382,7 +382,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 },
                 {
                   label: 'Weight',
-                  value: new Set(recoveryData.recentWeight.map(w => getAdherenceDateStr(w.timestamp))).size,
+                  value: new Set(recoveryData.recentWeight.map(w => resolveAdherenceDay(w))).size,
                   icon: <ShieldCheck className="w-3.5 h-3.5" />
                 }
               ].map((item, i) => (

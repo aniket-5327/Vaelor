@@ -52,8 +52,14 @@ export interface ProgressDiagnosisInputs {
 
 /** Below this, axis placement is too close to its threshold to flavor copy with. */
 const CLASSIFICATION_CONFIDENCE_THRESHOLD = 0.3;
-/** kcal/day gap (vs target) that counts as a meaningful adherence deviation. */
-const INTAKE_GAP_THRESHOLD = 150;
+/**
+ * %-of-target kcal/day gap that counts as a meaningful adherence deviation.
+ * %-based rather than a flat kcal figure — a fixed 150 kcal band was a much
+ * larger relative deviation for a small target (e.g. a 1400 kcal cut) than a
+ * large one (e.g. a 3500 kcal bulk), matching the same fix in recoveryEngine's
+ * calorie sub-score. 6% mirrors that scale (150 / ~2500 kcal reference ≈ 6%).
+ */
+const INTAKE_GAP_THRESHOLD_PCT = 0.06;
 
 function toConfidence(raw: string): DiagnosisConfidence {
   return raw === 'High' || raw === 'Medium' || raw === 'Low' ? raw : 'Medium';
@@ -165,9 +171,10 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
   }
 
   // ── Intake adherence vs target ─────────────────────────────────────────────
-  const intakeOnTarget = Math.abs(calGap) <= INTAKE_GAP_THRESHOLD;
-  const intakeAbove = calGap > INTAKE_GAP_THRESHOLD;
-  const intakeBelow = calGap < -INTAKE_GAP_THRESHOLD;
+  const intakeGapThreshold = targetCalories * INTAKE_GAP_THRESHOLD_PCT;
+  const intakeOnTarget = Math.abs(calGap) <= intakeGapThreshold;
+  const intakeAbove = calGap > intakeGapThreshold;
+  const intakeBelow = calGap < -intakeGapThreshold;
 
   // ── Weight trend vs strategy-expected band (classified by recoveryEngine) ──
   // 'stable' = inside the strategy band; 'up'/'down' = outside it, that way.

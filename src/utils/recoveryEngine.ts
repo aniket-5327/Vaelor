@@ -16,7 +16,7 @@
  */
 
 import { FoodLog, SleepLog, WeightLog } from "../types";
-import { getAdherenceDate, getAdherenceDateStr } from "./timeTracker";
+import { getAdherenceDate, resolveAdherenceDay } from "./timeTracker";
 
 export interface RecoveryDataInputs {
   foodLogs: FoodLog[];
@@ -134,8 +134,8 @@ export function computeCalibration(
   const validSleepLogs = sleepLogs.filter(s => s.timestamp <= currentTime);
   const validFoodLogs = foodLogs.filter(f => f.timestamp <= currentTime);
 
-  const activeSleepDates = new Set(validSleepLogs.map(s => getAdherenceDateStr(s.timestamp)));
-  const activeFoodDates = new Set(validFoodLogs.map(f => getAdherenceDateStr(f.timestamp)));
+  const activeSleepDates = new Set(validSleepLogs.map(s => resolveAdherenceDay(s)));
+  const activeFoodDates = new Set(validFoodLogs.map(f => resolveAdherenceDay(f)));
 
   // 28-day inactivity check (weight logs intentionally excluded).
   const limit28Days = currentTime - 28 * msPerDay;
@@ -145,8 +145,8 @@ export function computeCalibration(
 
   // Unique active days (sleep OR food), ascending.
   const activeDatesSorted = Array.from(new Set([
-    ...validSleepLogs.map(s => getAdherenceDateStr(s.timestamp)),
-    ...validFoodLogs.map(f => getAdherenceDateStr(f.timestamp))
+    ...validSleepLogs.map(s => resolveAdherenceDay(s)),
+    ...validFoodLogs.map(f => resolveAdherenceDay(f))
   ]))
     .map(dStr => new Date(dStr))
     .sort((a, b) => a.getTime() - b.getTime());
@@ -214,8 +214,8 @@ export function computeRecoveryData({
   const validFoodLogs = foodLogs.filter(f => f.timestamp <= currentTime);
   const validWeightLogs = weightLogs.filter(w => w.timestamp <= currentTime);
 
-  const activeSleepDates = new Set(validSleepLogs.map(s => getAdherenceDateStr(s.timestamp)));
-  const activeFoodDates = new Set(validFoodLogs.map(f => getAdherenceDateStr(f.timestamp)));
+  const activeSleepDates = new Set(validSleepLogs.map(s => resolveAdherenceDay(s)));
+  const activeFoodDates = new Set(validFoodLogs.map(f => resolveAdherenceDay(f)));
 
   const todayD = getAdherenceDate(currentTime);
   todayD.setHours(0, 0, 0, 0);
@@ -256,7 +256,7 @@ export function computeRecoveryData({
   // Group by adherence day
   const sleepByDay = new Map<string, number>();
   recentSleep.forEach(s => {
-    const d = getAdherenceDateStr(s.timestamp);
+    const d = resolveAdherenceDay(s);
     sleepByDay.set(d, (sleepByDay.get(d) || 0) + s.totalMinutes);
   });
 
@@ -265,7 +265,7 @@ export function computeRecoveryData({
   const carbsByDay = new Map<string, number>();
   const fatsByDay = new Map<string, number>();
   recentFood.forEach(f => {
-    const d = getAdherenceDateStr(f.timestamp);
+    const d = resolveAdherenceDay(f);
     calsByDay.set(d, (calsByDay.get(d) || 0) + f.calories);
     proByDay.set(d, (proByDay.get(d) || 0) + f.protein);
     carbsByDay.set(d, (carbsByDay.get(d) || 0) + f.carbs);
@@ -341,20 +341,24 @@ export function computeRecoveryData({
       totalCarbs += dCarbs;
       totalFats += dFats;
 
-      // Calories Score (40% weight): target Â±100 is 100, Â±200 is 75, Â±400 is 40, else 10
-      const calsDiff = Math.abs(dCals - targetCals);
-      const calsScore = calsDiff <= 100 ? 100 : calsDiff <= 200 ? 75 : calsDiff <= 400 ? 40 : 10;
+      // Calories Score (40% weight): within 4% of target is 100, 8% is 75, 16% is 40, else 10.
+      // %-of-target rather than a flat kcal band — a fixed ±100/200/400 kcal window
+      // penalized a small-target user (e.g. a 1400 kcal cut) far harder than a
+      // large-target one (e.g. a 3500 kcal bulk) for the same relative deviation.
+      const calsDiffPct = targetCals > 0 ? (Math.abs(dCals - targetCals) / targetCals) * 100 : 0;
+      const calsScore = calsDiffPct <= 4 ? 100 : calsDiffPct <= 8 ? 75 : calsDiffPct <= 16 ? 40 : 10;
 
-      // Protein Score (30% weight): >= target is 100, >= target - 15 is 85, >= target - 30 is 50, else 20
-      const proScore = dPro >= targetPro ? 100 : dPro >= targetPro - 15 ? 85 : dPro >= targetPro - 30 ? 50 : 20;
+      // Protein Score (30% weight): >= target is 100, >= target - 10% is 85, >= target - 20% is 50, else 20
+      const proDeficitPct = targetPro > 0 ? ((targetPro - dPro) / targetPro) * 100 : 0;
+      const proScore = dPro >= targetPro ? 100 : proDeficitPct <= 10 ? 85 : proDeficitPct <= 20 ? 50 : 20;
 
-      // Carbs Score (15% weight): Â±10 is 100, Â±20 is 70, Â±30 is 40, else 15
-      const carbsDiff = Math.abs(dCarbs - targetCarbs);
-      const carbsScore = carbsDiff <= 10 ? 100 : carbsDiff <= 20 ? 70 : carbsDiff <= 30 ? 40 : 15;
+      // Carbs Score (15% weight): within 4% of target is 100, 8% is 70, 12% is 40, else 15
+      const carbsDiffPct = targetCarbs > 0 ? (Math.abs(dCarbs - targetCarbs) / targetCarbs) * 100 : 0;
+      const carbsScore = carbsDiffPct <= 4 ? 100 : carbsDiffPct <= 8 ? 70 : carbsDiffPct <= 12 ? 40 : 15;
 
-      // Fats Score (15% weight): Â±10 is 100, Â±15 is 70, Â±20 is 40, else 15
-      const fatsDiff = Math.abs(dFats - targetFats);
-      const fatsScore = fatsDiff <= 10 ? 100 : fatsDiff <= 15 ? 70 : fatsDiff <= 20 ? 40 : 15;
+      // Fats Score (15% weight): within 12% of target is 100, 18% is 70, 24% is 40, else 15
+      const fatsDiffPct = targetFats > 0 ? (Math.abs(dFats - targetFats) / targetFats) * 100 : 0;
+      const fatsScore = fatsDiffPct <= 12 ? 100 : fatsDiffPct <= 18 ? 70 : fatsDiffPct <= 24 ? 40 : 15;
 
       totalNS += calsScore * 0.40 + proScore * 0.30 + carbsScore * 0.15 + fatsScore * 0.15;
     });
@@ -388,7 +392,7 @@ export function computeRecoveryData({
   // Group weight logs by calendar adherence day to prevent intraday fluctuation distortion
   const weightByDay = new Map<string, { total: number; count: number; timestamp: number }>();
   recentWeight.forEach(w => {
-    const d = getAdherenceDateStr(w.timestamp);
+    const d = resolveAdherenceDay(w);
     const existing = weightByDay.get(d);
     if (existing) {
       existing.total += w.weight;
@@ -527,8 +531,8 @@ export function computeRecoveryData({
   recentSleep.forEach(s => { if (s.totalMinutes >= 420) nightsAbove7++; });
 
   // Count unique logged days in the last 28 days (food or sleep)
-  const foodDays28 = new Set(validFoodLogs.filter(f => f.timestamp > limit28Days).map(f => getAdherenceDateStr(f.timestamp)));
-  const sleepDays28 = new Set(validSleepLogs.filter(s => s.timestamp > limit28Days).map(s => getAdherenceDateStr(s.timestamp)));
+  const foodDays28 = new Set(validFoodLogs.filter(f => f.timestamp > limit28Days).map(f => resolveAdherenceDay(f)));
+  const sleepDays28 = new Set(validSleepLogs.filter(s => s.timestamp > limit28Days).map(s => resolveAdherenceDay(s)));
   const loggedDays28 = new Set([...Array.from(foodDays28.keys()), ...Array.from(sleepDays28.keys())]);
   const loggedDays28Count = loggedDays28.size;
 

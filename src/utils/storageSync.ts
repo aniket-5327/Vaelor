@@ -10,7 +10,8 @@ export const LOCAL_STORAGE_KEYS = {
   DELETED_LOG_IDS: "vaelor_deleted_log_ids",
   WEEKLY_SNAPSHOTS: "vaelor_weekly_snapshots",
   JOURNEY_START: "vaelor_journey_start",
-  SUBSCRIPTION_STATE: "vaelor_subscription_state"
+  SUBSCRIPTION_STATE: "vaelor_subscription_state",
+  USAGE_REFERENCE_TIMEZONE: "vaelor_usage_reference_timezone"
 };
 
 
@@ -191,10 +192,22 @@ export function loadDeletedLogIds(): Set<string> {
   }
 }
 
+// A tombstone only needs to outlive the window where an offline-queued delete
+// could otherwise be undone by a slow/late cloud sync — it doesn't need to be
+// permanent. Without a cap this list (never pruned, JSON-parsed on every
+// mergeLogs() call at every login) grows forever for any long-lived account.
+// Sets preserve insertion order, so dropping from the front evicts the oldest.
+const MAX_TRACKED_DELETED_LOG_IDS = 500;
+
 export function addToDeletedLogs(id: string): void {
   try {
     const ids = loadDeletedLogIds();
     ids.add(id);
+    while (ids.size > MAX_TRACKED_DELETED_LOG_IDS) {
+      const oldest = ids.values().next().value;
+      if (oldest === undefined) break;
+      ids.delete(oldest);
+    }
     localStorage.setItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, JSON.stringify(Array.from(ids)));
   } catch {
     // Non-fatal
