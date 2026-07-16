@@ -459,7 +459,7 @@ export const NISearchBox = React.memo(({
                   setQuery(food.name);
                   setDropdownOpen(false);
                 }}
-                className={`w-full flex items-center justify-between px-4 py-2.5 hover:bg-white/5 active:bg-white/10 transition-colors text-left border-b ${BORDER.hairline} last:border-b-0`}
+                className={`w-full flex items-center justify-between px-4 py-2.5 hover:${SURFACE.hover} active:${SURFACE.hover} transition-colors text-left border-b ${BORDER.hairline} last:border-b-0`}
               >
                 <div className="flex flex-col">
                   <span className={`text-xs ${TEXT.primary} font-medium`}>{food.name}</span>

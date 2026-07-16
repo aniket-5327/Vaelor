@@ -114,7 +114,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-        className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+        className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
         onClick={onCancel}
       />
 
@@ -266,7 +266,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                             className={`px-2.5 py-2 ${RADIUS.sm} text-xs font-sans uppercase tracking-wide border transition-all ${
                               builderUnit === u
                                 ? `${COLOR.warning.tint} border-amber-500/30 ${COLOR.warning.text}`
-                                : `${SURFACE.default} border ${BORDER.hairline} ${TEXT.disabled} hover:border-white/20 hover:${TEXT.secondary}`
+                                : `${SURFACE.default} border ${BORDER.hairline} ${TEXT.disabled} hover:${BORDER.strong} hover:${TEXT.secondary}`
                             }`}
                           >
                             {u}
@@ -285,7 +285,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                       { label: "C", value: `${formatScore(builderPreview.carbs)}g`, color: COLOR.intelligence.text },
                       { label: "F", value: `${formatScore(builderPreview.fat)}g`, color: COLOR.intelligence.text },
                     ].map((m) => (
-                      <div key={m.label} className={`flex flex-col items-center gap-0.5 bg-black/30 ${RADIUS.md} py-2 px-1`}>
+                      <div key={m.label} className={`flex flex-col items-center gap-0.5 bg-[var(--recessed-chip)] ${RADIUS.md} py-2 px-1`}>
                         <span className={`text-sm font-light leading-none ${m.color}`}>{m.value}</span>
                         <span className={`text-xs ${TEXT.disabled} font-sans uppercase`}>{m.label}</span>
                       </div>

@@ -105,6 +105,12 @@
   --color-premium-border: color-mix(in srgb, #E6B450 20%, transparent);
   --color-premium-ring: color-mix(in srgb, #E6B450 40%, transparent);
 
+  /* Bottom-sheet drag handle — was a raw bg-white/15 literal in three sheets
+     (UsageLimitSheet, LockedFeatureSheet); on a white light-mode sheet that
+     composites to literal white-on-white (mathematically invisible), so it
+     gets its own token like the other white-on-white fixes below. */
+  --sheet-handle: rgba(255, 255, 255, 0.15);
+
   /* Neutral — the "on target" / calm fill. NEVER literal white/black: fixes
      the bg-white-on-white bug in macro bars, calorie bars, and score bars. */
   --color-neutral-solid: #27272A;
@@ -271,6 +277,8 @@
   --color-premium-tint: color-mix(in srgb, #92670E 10%, transparent);
   --color-premium-border: color-mix(in srgb, #92670E 22%, transparent);
   --color-premium-ring: color-mix(in srgb, #92670E 40%, transparent);
+
+  --sheet-handle: rgba(14, 14, 18, 0.16);
 
   --color-neutral-solid: #D4D4D8;
   --neutral-bar-glow: rgba(14, 14, 18, 0.18);

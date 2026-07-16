@@ -130,7 +130,7 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
               type="text" 
               value={formData.firstName} 
               onChange={(e) => handleChange("firstName", e.target.value)}
-              className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-white/20 transition-colors font-normal ${FONT.body}`}
+              className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-[var(--focus-border)] transition-colors font-normal ${FONT.body}`}
               placeholder="e.g. Kaiser"
             />
           </label>
@@ -141,7 +141,7 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
               <NumericInput 
                 value={formData.age === undefined ? "" : formData.age} 
                 onChange={(val) => handleChange("age", val)}
-                className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-white/20 transition-colors font-normal ${FONT.body}`}
+                className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-[var(--focus-border)] transition-colors font-normal ${FONT.body}`}
               />
             </label>
             <label className="flex flex-col gap-2">
@@ -152,7 +152,7 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
                 allowDecimals={isFt}
                 value={formData.height === undefined ? "" : formData.height} 
                 onChange={(val) => handleChange("height", val)}
-                className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-white/20 transition-colors font-normal ${FONT.body}`}
+                className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-[var(--focus-border)] transition-colors font-normal ${FONT.body}`}
               />
             </label>
           </div>
@@ -162,7 +162,7 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
             <select 
               value={formData.gender} 
               onChange={(e) => handleChange("gender", e.target.value)}
-              className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-white/20 transition-colors font-normal ${FONT.body} appearance-none`}
+              className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-[var(--focus-border)] transition-colors font-normal ${FONT.body} appearance-none`}
             >
               <option value="male">Male</option>
               <option value="female">Female</option>
@@ -178,7 +178,7 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
               allowDecimals={true}
               value={formData.weight === undefined ? "" : formData.weight} 
               onChange={(val) => handleChange("weight", val)}
-              className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-white/20 transition-colors font-normal ${FONT.body}`}
+              className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-[var(--focus-border)] transition-colors font-normal ${FONT.body}`}
             />
           </label>
 
@@ -187,7 +187,7 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
             <select 
               value={formData.targetTimeline} 
               onChange={(e) => handleChange("targetTimeline", e.target.value)}
-              className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-white/20 transition-colors font-normal ${FONT.body} appearance-none`}
+              className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-[var(--focus-border)] transition-colors font-normal ${FONT.body} appearance-none`}
             >
               <option value="8 Weeks">8 Weeks</option>
               <option value="12 Weeks">12 Weeks</option>
