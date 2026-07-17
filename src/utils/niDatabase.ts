@@ -897,7 +897,7 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Saga Bhaja",                    cal: 55,  pro: 3,    carb: 5,    fat: 3,   category: "Indian", gramsPerServing: 150 },
   { name: "Alu Bharta (Odia)",             cal: 95,  pro: 2,    carb: 15,   fat: 3.5, category: "Indian", gramsPerServing: 150 },
   { name: "Dahi Baigana",                  cal: 90,  pro: 2.5,  carb: 8,    fat: 5.5, category: "Indian", gramsPerServing: 200 },
-  { name: "Kanika",                        cal: 180, pro: 3.5,  carb: 30,   fat: 6,   category: "Indian", gramsPerServing: 200 },
+  { name: "Kanika",                        cal: 210, pro: 3,    carb: 36,   fat: 6.5, category: "Indian", gramsPerServing: 200 },
   { name: "Bara (Odia Lentil Fritters)",   cal: 220, pro: 7,    carb: 22,   fat: 12,  category: "Indian", gramsPerPiece: 45,  gramsPerServing: 45 },
   // ─── Batch 3: Assamese/Northeast, Kashmiri, Himachali/Uttarakhandi, Maharashtrian, Goan (estimated from ingredient composition, not individually IFCT-sourced) ──
   // Assamese & Northeast
@@ -1159,7 +1159,6 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Sakkarai Pongal (Sweet Pongal)", cal: 220, pro: 4,   carb: 38,   fat: 6,   category: "Indian", gramsPerServing: 150 },
   { name: "Bagara Rice",                   cal: 165, pro: 3,    carb: 30,   fat: 4,   category: "Indian", gramsPerServing: 200 },
   { name: "Ghee Rice",                     cal: 195, pro: 3.5,  carb: 30,   fat: 7,   category: "Indian", gramsPerServing: 200 },
-  { name: "Sabzi Pulao",                   cal: 155, pro: 3.5,  carb: 27,   fat: 4,   category: "Indian", gramsPerServing: 200 },
   { name: "Mutton Pulao (Home-style)",     cal: 210, pro: 12,   carb: 24,   fat: 8,   category: "Indian", gramsPerServing: 250 },
   { name: "Kabuli Pulao",                  cal: 175, pro: 5,    carb: 32,   fat: 4,   category: "Indian", gramsPerServing: 200 },
   { name: "Til Gud Chawal",                cal: 200, pro: 3,    carb: 40,   fat: 4.5, category: "Indian", gramsPerServing: 150 },
@@ -1230,7 +1229,6 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Rewari",                        cal: 460, pro: 9,    carb: 62,   fat: 20,  category: "Indian", gramsPerServing: 20 },
   { name: "Gajak",                         cal: 470, pro: 10,   carb: 60,   fat: 22,  category: "Indian", gramsPerServing: 20 },
   // More Home Curries
-  { name: "Matar Mushroom",                cal: 95,  pro: 4.5,  carb: 10,   fat: 5,   category: "Indian", gramsPerServing: 200 },
   { name: "Paneer Pasanda",                cal: 260, pro: 13,   carb: 10,   fat: 19,  category: "Indian", gramsPerServing: 200 },
   { name: "Handi Paneer (Home-style)",     cal: 200, pro: 12,   carb: 9,    fat: 13,  category: "Indian", gramsPerServing: 200 },
   { name: "Dahi Wale Aloo",                cal: 130, pro: 3,    carb: 17,   fat: 5.5, category: "Indian", gramsPerServing: 200 },
