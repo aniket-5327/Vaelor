@@ -9,6 +9,7 @@ import { lazyWithRetry } from "../utils/lazyWithRetry";
 // Non-default tabs are code-split: only the Dashboard ships in the initial
 // chunk; Nutrition/Progress/Weekly/Recovery load on first tab activation.
 const NutritionScreen = lazyWithRetry(() => import("./NutritionScreen").then(m => ({ default: m.NutritionScreen })));
+const TrainingScreen = lazyWithRetry(() => import("./TrainingScreen").then(m => ({ default: m.TrainingScreen })));
 const ProgressScreen = lazyWithRetry(() => import("./ProgressScreen").then(m => ({ default: m.ProgressScreen })));
 const WeeklyReportScreen = lazyWithRetry(() => import("./WeeklyReportScreen").then(m => ({ default: m.WeeklyReportScreen })));
 const RecoveryScreen = lazyWithRetry(() => import("./RecoveryScreen").then(m => ({ default: m.RecoveryScreen })));
@@ -93,19 +94,19 @@ export function MainAppScreen({
   const [lockedSheetOpen, setLockedSheetOpen] = useState(true);
 
   // Determine active tab while preserving state when drawer is opened
-  const [lastValidTab, setLastValidTab] = useState<'dashboard' | 'nutrition' | 'progress' | 'recovery' | 'weekly-report'>(() => {
+  const [lastValidTab, setLastValidTab] = useState<'dashboard' | 'nutrition' | 'training' | 'progress' | 'recovery' | 'weekly-report'>(() => {
     const parts = cleanPath.split('/');
     const firstPart = parts[0];
-    return ['dashboard', 'nutrition', 'progress', 'recovery', 'weekly-report'].includes(firstPart)
-      ? (firstPart as 'dashboard' | 'nutrition' | 'progress' | 'recovery' | 'weekly-report')
+    return ['dashboard', 'nutrition', 'training', 'progress', 'recovery', 'weekly-report'].includes(firstPart)
+      ? (firstPart as 'dashboard' | 'nutrition' | 'training' | 'progress' | 'recovery' | 'weekly-report')
       : 'dashboard';
   });
 
   useEffect(() => {
     const parts = cleanPath.split('/');
     const firstPart = parts[0];
-    if (['dashboard', 'nutrition', 'progress', 'recovery', 'weekly-report'].includes(firstPart)) {
-      setLastValidTab(firstPart as 'dashboard' | 'nutrition' | 'progress' | 'recovery' | 'weekly-report');
+    if (['dashboard', 'nutrition', 'training', 'progress', 'recovery', 'weekly-report'].includes(firstPart)) {
+      setLastValidTab(firstPart as 'dashboard' | 'nutrition' | 'training' | 'progress' | 'recovery' | 'weekly-report');
     }
   }, [cleanPath]);
 
@@ -265,6 +266,23 @@ export function MainAppScreen({
               <ScreenErrorBoundary screenName="nutrition">
                 <Suspense fallback={<ScreenFallback />}>
                   <NutritionScreen onScroll={handleScroll} onOpenFlow={handleOpenFlow} />
+                </Suspense>
+              </ScreenErrorBoundary>
+            </motion.div>
+          )}
+
+          {activeTab === 'training' && (
+            <motion.div
+              key="training"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="w-full h-full absolute inset-0"
+            >
+              <ScreenErrorBoundary screenName="training">
+                <Suspense fallback={<ScreenFallback />}>
+                  <TrainingScreen onScroll={handleScroll} />
                 </Suspense>
               </ScreenErrorBoundary>
             </motion.div>

@@ -719,3 +719,111 @@ This is the first session-log entry used purely as a persisted design artifact r
 than a record of completed work — consistent with the user's explicit ask ("commit
 this to memory so we can work on this later"). Future sessions picking up Training
 should read this entry in full before starting, not just the ROADMAP.md F5 pointer.
+
+---
+
+### Session 8 — 2026-07-07 — Ship the Training page as a scaffold/placeholder
+
+#### User Request
+Build the actual Training page now (not the full Session 7 feature — explicitly scoped
+down): place it between Nutrition and Progress in the nav, give it a description like
+other pages, add a "COMING SOON" banner, and give it a distinct light-blue color
+identity (existing pages: Nutrition=yellow, Recovery=purple, Progress=green,
+Dashboard=white).
+
+#### Work Completed
+1. Invoked the `vaelor-design-system-guardian` skill before writing any color code,
+   since none of the existing 5 `COLOR` buckets (success/warning/danger/intelligence/
+   premium) is light-blue, and `LEGACY_COLOR_MAP` explicitly routes sky/blue/cyan into
+   `intelligence` — already Recovery's color. Guardian's verdict: extend the system
+   with a 6th semantic bucket named `info` (not a page-owned color), rather than reuse
+   or collide with `intelligence`.
+2. Read `src/styles/colors.ts` and `src/index.css` in full to learn the exact existing
+   pattern (PALETTE entry → COLOR bucket shape → paired dark/light CSS custom
+   properties) before adding to it, rather than guessing the convention.
+3. Added `COLOR.info` (sky-blue, dark `#38BDF8`/text `#7DD3FC`, light `#0369A1`,
+   deepened for AA contrast — mirrors exactly how `success` is deepened in light mode)
+   to `colors.ts`, `PALETTE.sky`, updated the hue-policy header comment, removed `sky`
+   from `LEGACY_COLOR_MAP` (it's now a real system color, not a legacy hue to migrate
+   away from). Added matching `--color-info-*` and `--icon-badge-glow-info-soft`
+   custom properties to both theme blocks in `index.css`.
+4. Created `src/components/TrainingScreen.tsx` — structurally copied from
+   `NutritionScreen.tsx`'s header + Coming Soon banner (same motion timings, same
+   card/icon-badge treatment, same typography), with `COLOR.warning` swapped for
+   `COLOR.info` throughout and Training-specific copy. Deliberately did **not** include
+   the three action buttons (search/templates/log) from the Session 7 spec — out of
+   scope for this request, page is placeholder-only.
+5. Wired it into routing/navigation, following the existing pattern exactly at every
+   layer: `MainAppLayout.tsx` (nav dock — added Training between Nutrition and
+   Progress, imported `Dumbbell` icon, extended the valid-tab list), `MainAppScreen.tsx`
+   (lazy import via `lazyWithRetry`, extended the `lastValidTab` union type in both
+   places it's checked, added the `activeTab === 'training'` render block with
+   `ScreenErrorBoundary` + `Suspense`/`ScreenFallback`, matching every other tab), and
+   `App.tsx` (added `/training` to `secureRoutes` and `appRoutes`, added both the
+   `/training` and `/preview-training` `<Route>` entries with prop lists identical to
+   their `/nutrition`/`/preview-nutrition` counterparts).
+6. Validated: `npm run lint` clean, `npm run build` succeeded — confirmed
+   `TrainingScreen` code-splits into its own lazy chunk (2.07 kB), not bundled into the
+   eager initial load.
+7. Verified in-browser (`npm run dev` via the preview tooling, `/preview-training` —
+   no-auth sandbox route): nav dock order correct (Dashboard/Nutrition/**Training**/
+   Progress/Recovery), header + description + Coming Soon banner render with the
+   correct copy, and — since the screenshot capture tool hit a persistent timeout this
+   session (environment issue, not app-related; page itself was fully responsive per
+   `document.readyState`/`get_page_text`/console) — confirmed the color rendered
+   correctly via computed-style JS checks instead: icon and label both resolved to
+   `rgb(125, 211, 252)` (`#7DD3FC`) in dark mode and `rgb(3, 105, 161)` (`#0369A1`) in
+   light mode, matching the tokens exactly in both themes.
+
+#### Files Modified
+- `src/styles/colors.ts` (edited — new `info` bucket + `sky` palette entry)
+- `src/index.css` (edited — new `--color-info-*` and `--icon-badge-glow-info-soft` vars, both themes)
+- `src/components/TrainingScreen.tsx` (new)
+- `src/components/MainAppLayout.tsx` (edited — nav dock)
+- `src/components/MainAppScreen.tsx` (edited — lazy import, tab-type unions, render block)
+- `src/App.tsx` (edited — route arrays + two new `<Route>` entries)
+- `docs/project/ROADMAP.md` (edited — F5 status updated: placeholder shipped, real feature still not started)
+- `docs/project/ARCHITECTURE.md` (edited — component count + DS v2 color table)
+- `docs/project/CHANGELOG.md` (edited — Unreleased/Added entry)
+- `docs/project/CLAUDE_MEMORY.md` (this entry)
+
+#### Validation
+`npm run lint` (tsc --noEmit): clean, no errors. `npm run build`: succeeded,
+`TrainingScreen` confirmed as its own code-split chunk. Verified live in a dev-server
+preview (functional + computed-style checks in both themes); full pixel screenshot
+was attempted but the capture tool itself timed out repeatedly this session — not
+treated as a blocker since every other verification method confirmed correct
+rendering.
+
+#### Commits
+None — not requested this session.
+
+#### Decisions
+Scoped strictly to what was asked — page, nav entry, description, Coming Soon banner,
+color — and did not pull forward any of Session 7's real feature work (search,
+templates, logging, `trainingEngine.ts`) even though the architecture for it already
+exists on paper. The `info` color addition was treated as a real, evidenced design
+decision (should probably get a `DECISIONS.md` entry if this pattern — adding new DS v2
+semantic buckets for new page identities — recurs again; not added yet since it's a
+single instance so far).
+
+#### Bugs Found
+None.
+
+#### Bugs Fixed
+None.
+
+#### Remaining Work
+The Training page is a shell only. The full Session 7 spec (search workout, workout
+templates, sets-performed-vs-recommended logging, `trainingEngine.ts`,
+`workoutLogs`/`workoutTemplates` Firestore collections) remains completely unbuilt and
+still correctly sequenced as **post-launch** work — nothing about shipping this
+placeholder changes that sequencing.
+
+#### Notes
+The screenshot/computer tool's repeated timeout this session appears to be an
+environment/infrastructure issue with the Browser pane's capture mechanism, not
+anything related to the Vaelor app — `javascript_tool`, `get_page_text`, and
+`read_console_messages` all worked normally against the same tab throughout. Worth
+trying screenshots again fresh in a future session rather than assuming they're
+broken generally.

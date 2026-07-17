@@ -10,14 +10,15 @@
  * *how* the color is expressed (a CSS var instead of a literal), never what
  * it resolves to for dark.
  *
- * Hue policy — 4 functional + 1 premium:
+ * Hue policy — 5 functional + 1 premium:
  *   emerald → success / brand / recovery-positive
  *   indigo  → intelligence / analytics / data-viz / links
  *   amber   → warning
  *   red     → danger
+ *   sky     → info (Training page identity)
  *   gold    → premium (Vaelor Plus surfaces only)
  *
- * Every other hue (sky, blue, cyan, purple, violet, fuchsia, pink, orange,
+ * Every other hue (blue, cyan, purple, violet, fuchsia, pink, orange,
  * rose, teal, yellow, lime) is NON-SYSTEM — map via LEGACY_COLOR_MAP.
  */
 
@@ -29,6 +30,7 @@ export const PALETTE = {
   indigo:  { base: "#6366F1", bright: "#818CF8" },
   amber:   { base: "#F59E0B", bright: "#FBBF24" },
   red:     { base: "#EF4444", bright: "#F87171" },
+  sky:     { base: "#38BDF8", bright: "#7DD3FC" },
   gold:    { base: "#E6B450", bright: "#F0C97A" },
   zinc: {
     50: "#FAFAFA", 200: "#E4E4E7", 300: "#D4D4D8", 400: "#A1A1AA",
@@ -95,6 +97,12 @@ export const COLOR = {
     text: "text-[var(--color-intelligence-text)]", solid: "bg-[var(--color-intelligence)]", solidHover: "hover:bg-[var(--color-intelligence-hover)]",
     tint: "bg-[var(--color-intelligence-tint)]", border: "border-[var(--color-intelligence-border)]", ring: "ring-[var(--color-intelligence-ring)]", hex: PALETTE.indigo,
   },
+  /** Training page identity (sky blue) — distinct from intelligence/indigo
+   *  (already owned by Recovery) so the two stay visually distinguishable. */
+  info: {
+    text: "text-[var(--color-info-text)]", solid: "bg-[var(--color-info)]", solidHover: "hover:bg-[var(--color-info-hover)]",
+    tint: "bg-[var(--color-info-tint)]", border: "border-[var(--color-info-border)]", ring: "ring-[var(--color-info-ring)]", hex: PALETTE.sky,
+  },
   premium: {
     text: "text-[var(--color-premium)]", solid: "bg-[var(--color-premium)]", solidHover: "hover:bg-[var(--color-premium-hover)]",
     tint: "bg-[var(--color-premium-tint)]", border: "border-[var(--color-premium-border)]", ring: "ring-[var(--color-premium-ring)]", hex: PALETTE.gold,
@@ -113,7 +121,7 @@ export type SemanticColor = keyof typeof COLOR;
 // ── Migration helper: non-system hue → semantic token ─────────────────────────
 // Used by the screen migration to rewrite stray accent colors deterministically.
 export const LEGACY_COLOR_MAP: Record<string, SemanticColor> = {
-  sky: "intelligence", blue: "intelligence", cyan: "intelligence",
+  blue: "intelligence", cyan: "intelligence",
   purple: "intelligence", violet: "intelligence", fuchsia: "intelligence", pink: "intelligence",
   teal: "success", green: "success", lime: "success",
   orange: "warning", yellow: "warning",

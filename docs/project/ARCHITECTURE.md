@@ -26,7 +26,7 @@ src/
 ├── main.tsx              22 lines — React root, ErrorBoundary wrap, visibility-pause effect
 ├── types.ts             185 lines — every shared TS type/interface in one file
 ├── index.css, vite-env.d.ts
-├── components/         25 files, ~11.6k lines — every screen + shared UI component, flat
+├── components/         26 files (+ TrainingScreen.tsx, 2026-07-07 placeholder) — every screen + shared UI component, flat
 │   ├── Profile/         ProfileDrawer.tsx, EditProfileMenu.tsx, VaelorPlusSection.tsx
 │   └── Legal/            LegalPage.tsx
 ├── config/
@@ -75,7 +75,7 @@ Seven token modules under `src/styles/`, composed from each other with no circul
 
 | Module | Exports |
 |---|---|
-| `colors.ts` | `PALETTE`, `BACKGROUND` (canvas/surface/raised), `SURFACE`, `BORDER` (hairline/default/strong), `TEXT` (primary/secondary/tertiary/disabled), `COLOR` (success/warning/danger/intelligence/premium, each with text/solid/tint/border/ring/hex), `LEGACY_COLOR_MAP` (maps old ad hoc hues onto the 5 semantic buckets for migration) |
+| `colors.ts` | `PALETTE`, `BACKGROUND` (canvas/surface/raised), `SURFACE`, `BORDER` (hairline/default/strong), `TEXT` (primary/secondary/tertiary/disabled), `COLOR` (success/warning/danger/intelligence/**info**/premium, each with text/solid/tint/border/ring/hex — `info`/sky-blue added 2026-07-07 as the Training page's identity color, distinct from Recovery's indigo/`intelligence`), `LEGACY_COLOR_MAP` (maps old ad hoc hues onto the semantic buckets for migration) |
 | `typography.ts` | `FONT` (display=Outfit, body=Inter, mono=JetBrains Mono/debug-only), `TYPE` (heading.display/title/section, subheading, body.base/emphasis/secondary, label) |
 | `radii.ts` | `RADIUS` (sm/md/lg/full), `CARD_RADIUS`, `CARD_RADIUS_COMPACT`, `BUTTON_RADIUS`, `INPUT_RADIUS`, `CHIP_RADIUS`, `PILL_RADIUS` |
 | `spacing.ts` | `SPACE` (base-4 scale), `LAYOUT` (screenGutter, cardPadding, sectionGap, etc.) |

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Copy as DashboardIcon, Utensils, BarChart2, Moon } from "lucide-react";
+import { Copy as DashboardIcon, Utensils, Dumbbell, BarChart2, Moon } from "lucide-react";
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { BACKGROUND, BORDER, TEXT } from "../styles/colors";
@@ -18,13 +18,14 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
   // Extract active tab from location name, fallback to dashboard
   const tabPath = location.pathname.replace('/preview-', '/').replace('/', '') || 'dashboard';
   // Standardize active tab
-  const activeTab = ['dashboard', 'nutrition', 'progress', 'recovery'].includes(tabPath) ? tabPath : 'dashboard';
+  const activeTab = ['dashboard', 'nutrition', 'training', 'progress', 'recovery'].includes(tabPath) ? tabPath : 'dashboard';
 
   const basePath = location.pathname.startsWith('/preview-') ? '/preview-' : '/';
 
   const tabs = [
     { id: 'dashboard', label: 'Dashboard', icon: <DashboardIcon className="w-[18px] h-[18px]" /> },
     { id: 'nutrition', label: 'Nutrition', icon: <Utensils className="w-[18px] h-[18px]" /> },
+    { id: 'training', label: 'Training', icon: <Dumbbell className="w-[18px] h-[18px]" /> },
     { id: 'progress', label: 'Progress', icon: <BarChart2 className="w-[18px] h-[18px]" /> },
     { id: 'recovery', label: 'Recovery', icon: <Moon className="w-[18px] h-[18px]" /> },
   ] as const;

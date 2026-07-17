@@ -97,7 +97,7 @@ launch (see [DECISIONS.md](DECISIONS.md) D7).
 | F2 | AI features (e.g. meal photo analysis) | Not started — correctly absent from user-facing surfaces |
 | F3 | Health Connect / wearables | Not started |
 | F4 | Community features | Not started |
-| F5 | **Training page** (new tab: search-workout + workout templates + sets-performed-vs-recommended logging, closing the Recovery Engine's blind spot to training load) | **Fully architected, not started.** Identified as the single highest-leverage post-launch feature (2026-07-07 strategic analysis) and designed end-to-end via the `vaelor-architect` skill same day. Complete spec — ownership, data flow, storage strategy, file list, edge cases, risks — is in [CLAUDE_MEMORY.md](CLAUDE_MEMORY.md) Session 7. **Do not build before launch** — see this file's "Launch Recommendation" reasoning in Session 7; launch is gated on Console/legal work, not features. |
+| F5 | **Training page** (new tab: search-workout + workout templates + sets-performed-vs-recommended logging, closing the Recovery Engine's blind spot to training load) | **Placeholder shipped 2026-07-07; the real feature is still not started.** Nav tab + `/training` route + a "Coming Soon" page exist (`TrainingScreen.tsx`, between Nutrition and Progress, `COLOR.info`/sky-blue identity — new DS v2 bucket added). No search, templates, logging, or engine work has been built — see [KNOWN_BUGS.md](KNOWN_BUGS.md) note and [CLAUDE_MEMORY.md](CLAUDE_MEMORY.md) Session 8. Full architecture spec for the real feature remains in Session 7. **Do not build the real feature before launch** — same reasoning as before; launch is gated on Console/legal work, not features. |
 
 ## Newly discovered work (found during this audit, not in the original checklists)
 

@@ -98,6 +98,15 @@
   --color-intelligence-border: color-mix(in srgb, #6366F1 20%, transparent);
   --color-intelligence-ring: color-mix(in srgb, #6366F1 40%, transparent);
 
+  /* Training page identity (sky blue) — kept perceptually distinct from
+     intelligence/indigo (Recovery) so the two pages stay tellable apart. */
+  --color-info: #38BDF8;
+  --color-info-text: #7DD3FC;
+  --color-info-hover: #7DD3FC;
+  --color-info-tint: color-mix(in srgb, #38BDF8 10%, transparent);
+  --color-info-border: color-mix(in srgb, #38BDF8 20%, transparent);
+  --color-info-ring: color-mix(in srgb, #38BDF8 40%, transparent);
+
   --color-premium: #E6B450;
   --color-premium-hover: #F0C97A;
   --color-premium-ink: #050505;
@@ -195,6 +204,7 @@
   --success-icon-glow: rgba(16, 185, 129, 0.3);
   --icon-badge-glow-warning: rgba(245, 158, 11, 0.5);
   --icon-badge-glow-warning-soft: rgba(245, 158, 11, 0.12);
+  --icon-badge-glow-info-soft: rgba(56, 189, 248, 0.12);
   --icon-badge-glow-success: rgba(16, 185, 129, 0.5);
   --status-dot-glow: rgba(16, 185, 129, 0.5);
   --premium-border-hover: rgba(240, 201, 122, 0.5);
@@ -270,6 +280,13 @@
   --color-intelligence-tint: color-mix(in srgb, #4F46E5 8%, transparent);
   --color-intelligence-border: color-mix(in srgb, #4F46E5 20%, transparent);
   --color-intelligence-ring: color-mix(in srgb, #4F46E5 40%, transparent);
+
+  --color-info: #0369A1;
+  --color-info-text: #0369A1;
+  --color-info-hover: #075985;
+  --color-info-tint: color-mix(in srgb, #0369A1 9%, transparent);
+  --color-info-border: color-mix(in srgb, #0369A1 22%, transparent);
+  --color-info-ring: color-mix(in srgb, #0369A1 40%, transparent);
 
   --color-premium: #92670E;
   --color-premium-hover: #A67C2E;
@@ -353,6 +370,7 @@
   --success-icon-glow: rgba(4, 120, 87, 0.25);
   --icon-badge-glow-warning: rgba(180, 83, 9, 0.35);
   --icon-badge-glow-warning-soft: rgba(180, 83, 9, 0.1);
+  --icon-badge-glow-info-soft: rgba(3, 105, 161, 0.1);
   --icon-badge-glow-success: rgba(4, 120, 87, 0.35);
   --status-dot-glow: rgba(4, 120, 87, 0.4);
   --premium-border-hover: rgba(146, 103, 14, 0.5);
