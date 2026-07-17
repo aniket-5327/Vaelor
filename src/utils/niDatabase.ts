@@ -883,7 +883,7 @@ export const NI_DATABASE: NIFood[] = [
   // Odia
   { name: "Dalma",                         cal: 100, pro: 6,    carb: 15,   fat: 2.5, category: "Indian", gramsPerServing: 200 },
   { name: "Pakhala",                       cal: 60,  pro: 1.5,  carb: 13,   fat: 0.2, category: "Indian", gramsPerServing: 250 },
-  { name: "Chungdi Malai (Odia Prawn Malai Curry)", cal: 175, pro: 19, carb: 5, fat: 9, category: "Indian", gramsPerServing: 200 },
+  { name: "Chungdi Malai (Odia Prawn Malai Curry)", cal: 163, pro: 12, carb: 4, fat: 11, category: "Indian", gramsPerServing: 200 },
   { name: "Santula",                       cal: 65,  pro: 2,    carb: 9,    fat: 2.5, category: "Indian", gramsPerServing: 200 },
   { name: "Besara",                        cal: 110, pro: 5,    carb: 8,    fat: 6.5, category: "Indian", gramsPerServing: 200 },
   { name: "Ambila",                        cal: 90,  pro: 8,    carb: 8,    fat: 3,   category: "Indian", gramsPerServing: 200 },
@@ -1041,7 +1041,6 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Davanagere Benne Dosa",         cal: 280, pro: 4.5,  carb: 36,   fat: 13,  category: "Indian", gramsPerPiece: 150, gramsPerServing: 150 },
   { name: "Kadubu",                        cal: 140, pro: 2.5,  carb: 30,   fat: 0.8, category: "Indian", gramsPerPiece: 40,  gramsPerServing: 80 },
   { name: "Khara Bath",                    cal: 150, pro: 3.5,  carb: 22,   fat: 5.5, category: "Indian", gramsPerServing: 150 },
-  { name: "Obbattu / Holige",              cal: 300, pro: 6,    carb: 55,   fat: 7,   category: "Indian", gramsPerPiece: 70,  gramsPerServing: 70 },
   { name: "Mangalore Buns",                cal: 300, pro: 5,    carb: 42,   fat: 12,  category: "Indian", gramsPerPiece: 60,  gramsPerServing: 60 },
   { name: "Goli Baje",                     cal: 280, pro: 5,    carb: 30,   fat: 15,  category: "Indian", gramsPerPiece: 25,  gramsPerServing: 75 },
   { name: "Huli",                          cal: 95,  pro: 4.5,  carb: 13,   fat: 3,   category: "Indian", gramsPerServing: 200 },
@@ -1049,7 +1048,6 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Ambode",                        cal: 300, pro: 10,   carb: 30,   fat: 15,  category: "Indian", gramsPerPiece: 40,  gramsPerServing: 80 },
   // Andhra & Telangana
   { name: "Gongura Pachadi",               cal: 150, pro: 3,    carb: 10,   fat: 11,  category: "Indian", gramsPerServing: 50 },
-  { name: "Pulihora",                      cal: 180, pro: 3.5,  carb: 30,   fat: 6,   category: "Indian", gramsPerServing: 200 },
   { name: "Andhra Chicken Curry",          cal: 200, pro: 19,   carb: 6,    fat: 12,  category: "Indian", gramsPerServing: 250 },
   { name: "Gutti Vankaya Kura",            cal: 165, pro: 4.5,  carb: 14,   fat: 10.5, category: "Indian", gramsPerServing: 200 },
   { name: "Royyala Iguru",                 cal: 170, pro: 19,   carb: 6,    fat: 8,   category: "Indian", gramsPerServing: 200 },
@@ -1058,14 +1056,12 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Double ka Meetha",              cal: 320, pro: 6,    carb: 42,   fat: 14,  category: "Indian", gramsPerServing: 100 },
   { name: "Qubani ka Meetha",              cal: 190, pro: 2.5,  carb: 38,   fat: 4,   category: "Indian", gramsPerServing: 100 },
   { name: "Sarva Pindi",                   cal: 240, pro: 5,    carb: 34,   fat: 10,  category: "Indian", gramsPerServing: 100 },
-  { name: "Ragi Sangati",                  cal: 130, pro: 4,    carb: 27,   fat: 0.8, category: "Indian", gramsPerServing: 200 },
   { name: "Natu Kodi Pulusu",              cal: 200, pro: 20,   carb: 6,    fat: 11,  category: "Indian", gramsPerServing: 250 },
   { name: "Pesara Pappu",                  cal: 100, pro: 7,    carb: 17,   fat: 1,   category: "Indian", gramsPerServing: 200 },
   { name: "Chepa Pulusu",                  cal: 120, pro: 17,   carb: 6,    fat: 4,   category: "Indian", gramsPerServing: 200 },
   { name: "Mirchi Bajji",                  cal: 280, pro: 5,    carb: 28,   fat: 17,  category: "Indian", gramsPerPiece: 40,  gramsPerServing: 80 },
   { name: "Punugulu",                      cal: 320, pro: 6,    carb: 34,   fat: 17,  category: "Indian", gramsPerServing: 80 },
   { name: "Pappucharu",                    cal: 55,  pro: 3,    carb: 8,    fat: 1.5, category: "Indian", gramsPerServing: 200 },
-  { name: "Bobbatlu",                      cal: 300, pro: 6,    carb: 55,   fat: 7,   category: "Indian", gramsPerPiece: 70,  gramsPerServing: 70 },
   // Sindhi / Marwari
   { name: "Sindhi Kadhi",                  cal: 100, pro: 3,    carb: 12,   fat: 4.5, category: "Indian", gramsPerServing: 200 },
   { name: "Sai Bhaji",                     cal: 90,  pro: 5,    carb: 10,   fat: 3.5, category: "Indian", gramsPerServing: 200 },
@@ -1226,7 +1222,6 @@ export const NI_DATABASE: NIFood[] = [
   // Snacks & Farsan
   { name: "Chakli",                        cal: 480, pro: 9,    carb: 52,   fat: 26,  category: "Indian", gramsPerServing: 30 },
   { name: "Shankarpali",                   cal: 460, pro: 6,    carb: 58,   fat: 23,  category: "Indian", gramsPerServing: 30 },
-  { name: "Karanji",                       cal: 420, pro: 5,    carb: 48,   fat: 23,  category: "Indian", gramsPerPiece: 30,  gramsPerServing: 30 },
   { name: "Chegodilu",                     cal: 470, pro: 8,    carb: 55,   fat: 24,  category: "Indian", gramsPerServing: 30 },
   { name: "Nippattu",                      cal: 460, pro: 7,    carb: 54,   fat: 24,  category: "Indian", gramsPerServing: 30 },
   { name: "Kodubale",                      cal: 460, pro: 8,    carb: 52,   fat: 24,  category: "Indian", gramsPerServing: 30 },
@@ -1248,7 +1243,6 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Egg Curry (South Indian, Coconut)", cal: 190, pro: 11, carb: 6,  fat: 13,  category: "Indian", gramsPerServing: 200 },
   { name: "Egg Roast (Kerala style)",      cal: 200, pro: 11,   carb: 6,    fat: 14,  category: "Indian", gramsPerServing: 150 },
   { name: "Nargisi Kofta",                 cal: 240, pro: 15,   carb: 6,    fat: 17,  category: "Indian", gramsPerServing: 200 },
-  { name: "Masala Omelette",               cal: 175, pro: 13,   carb: 3,    fat: 12.5, category: "Indian", gramsPerServing: 120 },
   // More Breads
   { name: "Til Roti",                      cal: 280, pro: 8,    carb: 45,   fat: 8,   category: "Indian", gramsPerPiece: 45,  gramsPerServing: 45 },
   { name: "Ajwain Paratha",                cal: 300, pro: 6.5,  carb: 40,   fat: 12,  category: "Indian", gramsPerPiece: 80,  gramsPerServing: 80 },
@@ -1271,7 +1265,6 @@ export const NI_DATABASE: NIFood[] = [
   { name: "Chana Jor Garam",               cal: 250, pro: 12,   carb: 38,   fat: 6,   category: "Indian", gramsPerServing: 50 },
   { name: "Bhutta Chaat",                  cal: 140, pro: 4,    carb: 20,   fat: 5,   category: "Indian", gramsPerServing: 150 },
   { name: "Kachumber Salad",               cal: 35,  pro: 1.2,  carb: 7,    fat: 0.3, category: "Indian", gramsPerServing: 150 },
-  { name: "Masala Chaas",                  cal: 42,  pro: 3.3,  carb: 4.8,  fat: 1,   category: "Indian", gramsPerServing: 240 },
   { name: "Sattu Sharbat with Bhuna Jeera", cal: 90,  pro: 6,    carb: 14,   fat: 1,   category: "Indian", gramsPerServing: 250 },
   { name: "Til Chikki",                    cal: 500, pro: 12,   carb: 55,   fat: 27,  category: "Indian", gramsPerServing: 30 },
   { name: "Gud Papdi",                     cal: 450, pro: 6,    carb: 60,   fat: 20,  category: "Indian", gramsPerServing: 40 },
