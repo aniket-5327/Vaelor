@@ -154,9 +154,13 @@ ones (browser-verified end-to-end — search, log, templates all work).
   an initial 86 — unlike `niDatabase.ts`, no macro data means no curation cost, so this
   can keep growing into the thousands; see search-gating note below for why that's safe
   UX-wise). No duplicate names (checked).
-- **Search UX**: `WorkoutSearchSheet.tsx` shows nothing until 2+ characters are typed,
-  mirroring `NISearchBox.tsx`'s exact threshold — this is what makes a large,
-  uncurated exercise list viable without the food database's quality-control need.
+- **Search UX**: `WorkoutSearchSheet.tsx` shows nothing until 2+ characters are typed
+  (mirrors `NISearchBox.tsx`'s exact threshold), *or* a category chip (Chest/Back/
+  Shoulders/Arms/Legs/Core/Full Body) is tapped to browse that `muscleGroup`
+  alphabetically without typing at all. With a query, results are ranked by match
+  quality — name-starts-with beats word-boundary-starts-with beats plain substring,
+  tie-broken by shortest name (a proxy for "the canonical exercise" over a specific
+  variant) — rather than raw database-insertion order.
 - **Engine**: `trainingEngine.ts`'s `computeRecommendedSets()` — deterministic, based on
   onboarding biometrics (training experience, goal, activity level) plus a progressive
   nudge from the exercise's own logged history. Accepts `RecoveryData`/

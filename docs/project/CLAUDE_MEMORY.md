@@ -1115,3 +1115,87 @@ This session is a good example of "investigate before touching code" paying off 
 in one sitting: reading `NISearchBox.tsx` first caught the exact threshold (2, not 3)
 instead of guessing, and reading `timeTracker.ts` first confirmed the 4:30 AM mechanic
 precisely instead of assuming "midnight" or "UTC" from the word "timezone" alone.
+
+---
+
+### Session 11 — 2026-07-08 — Search ranking + category filter chips
+
+#### User Request
+Exploratory question: "how about find ways to make searching easy" for the Training
+exercise search (now 409 entries). Proposed two options with the tradeoff between
+them; user said "both."
+
+#### Work Completed
+1. Added match-quality ranking to `WorkoutSearchSheet.tsx`'s results: a 3-tier rank
+   (name starts with query → any word starts with query → plain substring elsewhere),
+   sorted ahead of raw database order.
+2. **Caught a gap in the first version via actual browser testing, not just eyeballing
+   the code**: searching "squat" put "Back Squat"/"Front Squat" first, which *looked*
+   correct, but tracing why revealed it was accidental — virtually every "X Squat"
+   exercise has "squat" as its own word, so they all land in the same rank-1 tier and
+   the sort (being stable) just preserves original array order, which happened to put
+   the original curated 86 exercises first. Not a real ranking signal. Fixed by adding
+   a secondary sort key: shortest name wins ties within the same rank ("Back Squat" at
+   10 characters beats "Dual Kettlebell Front Squat" at 27, deterministically, not by
+   luck). Re-verified in the browser after the fix — order is now driven by the actual
+   heuristic, not coincidence.
+3. Added 7 category filter chips (Chest/Back/Shoulders/Arms/Legs/Core/Full Body) above
+   the results list — tapping one browses that `muscleGroup` alphabetically with no
+   query needed (addresses the "discovery" gap flagged when this was first proposed:
+   ranking fixes relevance for people who already know what to type, chips serve
+   people who want to browse). Category and query combine (tap a chip, then type, to
+   narrow within it). Toggling the same chip again clears it.
+4. Updated the three empty/zero-result states to account for the new combinations
+   (no query + no category → prompt; query and/or category active but zero matches →
+   states what was searched for).
+5. Validated: `npm run lint` clean twice (once after the ranking+chips change, again
+   after the tiebreaker fix), `npm run build` succeeded both times. Browser-verified:
+   category chips render and correctly filter+sort alphabetically (spot-checked
+   "Core" → exactly its 8 exercises, alphabetical); ranking verified both before and
+   after the tiebreaker fix by directly inspecting the "squat" query's result order
+   each time, not just assuming the code was correct because it typechecked. Zero
+   console errors throughout.
+
+#### Files Modified
+`src/components/Training/WorkoutSearchSheet.tsx`, `docs/project/ARCHITECTURE.md`,
+`docs/project/CLAUDE_MEMORY.md` (this entry).
+
+#### Validation
+`npm run lint` clean (x2). `npm run build` succeeded (x2), `TrainingScreen` chunk
+~49 kB / 8.7 kB gzip (marginal growth from the ranking/chip logic itself; the database
+size dominates the chunk). Browser-verified both the category-browse path and the
+search-ranking path, including catching and fixing the ranking tiebreaker issue via
+an actual result-order inspection rather than trusting the logic on sight.
+
+#### Commits
+None yet this session — pending the user's go-ahead.
+
+#### Decisions
+Chose "shortest name" as the tie-break heuristic for same-rank search results, on the
+reasoning that shorter names tend to be the canonical/base version of an exercise
+("Back Squat") vs. a more specific variant ("Anderson Pin Squat") in this database's
+naming convention. This is a heuristic, not a guarantee — flagging in case a future
+session sees a query where it produces a worse ordering than expected and wants a
+different tiebreaker (e.g. a manually-curated "popularity" field per exercise).
+
+#### Bugs Found
+The initial ranking implementation's ordering for "squat"-style queries was correct-
+looking but not actually driven by the ranking logic — a coincidence of stable-sort
++ insertion order, not a real fix. Caught by inspecting actual result order in the
+browser rather than trusting a clean typecheck.
+
+#### Bugs Fixed
+The above, via the shortest-name tiebreaker.
+
+#### Remaining Work
+None specific to this session — search UX is functionally complete for the current
+409-exercise scale. If the database grows much further (the user mentioned "thousands"
+as an aspiration), the 40-result cap and category-only browse (no cap) should be
+revisited for performance, though 409 renders with no observed lag today.
+
+#### Notes
+Second time this project has caught a "looks right, isn't actually working as
+designed" issue by inspecting real output instead of trusting clean code (first was
+Session 9's `PreviewAppScreen` gap). Worth continuing to verify outcomes, not just
+implementations, especially for anything involving sorting/ranking/filtering logic
+where a coincidental-but-plausible result is easy to mistake for a correct one.
