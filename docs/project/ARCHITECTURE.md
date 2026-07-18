@@ -150,8 +150,13 @@ ones (browser-verified end-to-end — search, log, templates all work).
   match). Both mirrored to localStorage (`vaelor_workout_logs`,
   `vaelor_workout_templates`) and wired into `App.tsx`'s full fetch/merge/upload-
   reconciliation cycle and every account-switch/logout/erase cache-clear site.
-- **Exercise database**: `trainingDatabase.ts`, 86 curated movements (deliberately not
-  exhaustive — see [DECISIONS.md](DECISIONS.md)/Session 7 risk on scope creep).
+- **Exercise database**: `trainingDatabase.ts`, 409 movements (expanded 2026-07-08 from
+  an initial 86 — unlike `niDatabase.ts`, no macro data means no curation cost, so this
+  can keep growing into the thousands; see search-gating note below for why that's safe
+  UX-wise). No duplicate names (checked).
+- **Search UX**: `WorkoutSearchSheet.tsx` shows nothing until 2+ characters are typed,
+  mirroring `NISearchBox.tsx`'s exact threshold — this is what makes a large,
+  uncurated exercise list viable without the food database's quality-control need.
 - **Engine**: `trainingEngine.ts`'s `computeRecommendedSets()` — deterministic, based on
   onboarding biometrics (training experience, goal, activity level) plus a progressive
   nudge from the exercise's own logged history. Accepts `RecoveryData`/

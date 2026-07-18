@@ -1007,3 +1007,111 @@ remembering as a diagnostic pattern (don't trust a browser error message's line 
 or a "stuck" UI state at face value; verify against the actual current source and, if
 needed, the framework's internal state) rather than either dismissing every anomaly as
 "just a testing artifact" or panicking and rewriting working code.
+
+---
+
+### Session 10 — 2026-07-08 — Search UX fix, adherence-day stamping, exercise database expansion
+
+#### User Request
+Screenshot-driven feedback on the live-ish (Vercel-deployed) Training search sheet:
+make it behave exactly like Nutritional Intelligence search — show nothing until the
+user types a few letters (rather than defaulting to a 20-item list) — since exercises
+carry no macro data and can scale into the thousands without the food database's
+curation cost. Then provided a large, categorized reference list (~330 exercises
+across 7 muscle-group/movement categories: quad-dominant, hamstring/glute/hinge,
+chest, back horizontal-pull, back vertical-pull/lat, shoulders, biceps/forearm) to add
+wholesale. Final instruction: keep the same adherence-day principle as food/sleep
+logging — the 4:30 AM local-timezone reset — for workout logs too.
+
+#### Work Completed
+1. Read `NISearchBox.tsx` to find its exact behavior rather than guessing:
+   `if (!query.trim() || query.length < 2) return [];` — confirmed the 2-character
+   minimum precisely. Mirrored it exactly in `WorkoutSearchSheet.tsx` (previously
+   defaulted to `TRAINING_DATABASE.slice(0, 20)` on empty query), and split the
+   empty-results copy into two distinct states ("Type at least 2 characters to
+   search." vs. "No exercises match...") rather than one generic message.
+2. Read `timeTracker.ts` to confirm the 4:30 AM mechanism precisely before touching
+   anything: `getAdherenceDateStr` subtracts 4h30m from the local timestamp before
+   taking `toDateString()` — confirmed this is local-time-based (not UTC), matching
+   the user's "in their respective time zones" phrasing. Found that `WorkoutLog` had
+   the `adherenceDay` field declared (from Session 9) but **never actually stamped**
+   — `WorkoutLogModal.tsx`'s save path never called `getAdherenceDateStr`. Fixed by
+   adding the exact same stamping line `handleAddFoodLog` uses, to
+   `handleAddWorkoutLog` in `App.tsx`.
+3. Cross-checked the user's ~330-exercise list against the existing 86 for **exact**
+   name collisions before appending (not fuzzy/near-duplicate checking — exact string
+   match only, consistent with how much benefit-of-the-doubt exercise data gets vs.
+   food data, per the user's own framing): found and skipped 5 true duplicates
+   (Bulgarian Split Squat, Kettlebell Swing, Barbell Hip Thrust, Pendlay Row, Cable
+   Lateral Raise). Also fixed a latent issue while there: "Kettlebell Swing" and
+   "Farmer's Carry" predated the `Exercise.equipment` type gaining a `'Kettlebell'`
+   option (Session 9 only had Barbell/Dumbbell/Machine/Cable/Bodyweight), so
+   "Kettlebell Swing" had been mis-typed as `equipment: "Dumbbell"` — corrected to
+   `"Kettlebell"` now that the type supports it.
+4. Extended `Exercise.equipment` with `'Kettlebell'` (the new list has ~15 kettlebell
+   entries with no existing category to fit). Appended all ~330 exercises to
+   `trainingDatabase.ts`, mapping the user's 7 source categories to the existing
+   `muscleGroup` enum (quad/hamstring→Legs, chest→Chest, both back categories→Back,
+   shoulders→Shoulders, biceps/forearm→Arms) and inferring `equipment` per exercise
+   name via consistent keyword rules (Kettlebell/Dumbbell/Cable/Machine/Barbell
+   keyword presence, bodyweight-implied movements, "Plate X" → treated as Dumbbell-
+   equivalent handheld load) — verified zero duplicate names in the final file via
+   `grep | sort | uniq -d`, and confirmed the total by count (409, was 86).
+5. Validated: `npm run lint` clean, `npm run build` succeeded (`TrainingScreen` chunk
+   grew from ~24 kB to ~48 kB / 8.4 kB gzip for the 4.7x larger database — still small).
+   Browser-verified: search sheet shows "Type at least 2 characters to search." with
+   zero results by default (confirmed no console errors on load); typing "nordic"
+   correctly surfaced "Nordic Hamstring Curl" (from the new hamstring category);
+   typing "zottman" correctly surfaced both "Barbell Zottman Curl" and "Dumbbell
+   Zottman Curl" (from the very end of the new arms/forearm category) — spot-checked
+   both the start and tail of the appended data to catch any truncation/paste error.
+
+#### Files Modified
+`src/components/Training/WorkoutSearchSheet.tsx` (search gating + empty-state copy),
+`src/App.tsx` (`handleAddWorkoutLog` now stamps `adherenceDay`), `src/types.ts`
+(`Exercise.equipment` gains `'Kettlebell'`), `src/utils/trainingDatabase.ts` (86 → 409
+entries; fixed pre-existing "Kettlebell Swing" mistyped equipment), `docs/project/ARCHITECTURE.md`
+(exercise count + new search-UX note), `docs/project/CLAUDE_MEMORY.md` (this entry).
+
+#### Validation
+`npm run lint` clean. `npm run build` succeeded. Browser-verified: empty-state copy
+correct, zero console errors, two independent spot-checks (start and end of the newly
+appended data) both returned correct results, confirming the large paste landed intact
+with no silent truncation.
+
+#### Commits
+None yet this session — pending the user's go-ahead, per this project's commit policy.
+
+#### Decisions
+Exact-match-only deduplication against the existing 86 entries (not fuzzy matching) —
+deliberately mirrors the user's own framing that exercise data doesn't need food-database-
+grade curation. Near-duplicate phrasings (e.g. "Back Squat" vs. "Barbell Back Squat")
+were left as separate entries rather than merged/reconciled, since the user's explicit
+point was that scale doesn't need to be curated the way calorie data does.
+
+#### Bugs Found
+`adherenceDay` was declared on `WorkoutLog` in Session 9 but never actually populated —
+a real gap the user's final instruction surfaced. Not a request for a new feature; a
+correction to something that should have been wired the first time (flagged in Session
+9's own type comment: "captured once at creation via getAdherenceDateStr()" — the
+comment was accurate about intent, the implementation just didn't follow through).
+
+#### Bugs Fixed
+The `adherenceDay` stamping gap above, and the pre-existing mistyped `"Kettlebell
+Swing"` equipment value (was `"Dumbbell"` only because the type didn't support
+`"Kettlebell"` yet at the time it was written).
+
+#### Remaining Work
+The user's biceps/forearm category list was visibly truncated mid-paste (ended
+mid-array on "Lying Cable Curl (Flat Bench)," with no closing bracket) — only the ~40
+items actually given were added. If there's more to that category, or additional
+categories beyond the 7 given, they'll need to be pasted separately. Everything else
+from `ROADMAP.md` F5's "known gaps" (Recovery/Progress data not fed into
+recommendations, Plus-gating not behaviorally enforced, no delete UI) is unchanged by
+this session — this was a scoped follow-up, not a re-scope of the feature.
+
+#### Notes
+This session is a good example of "investigate before touching code" paying off twice
+in one sitting: reading `NISearchBox.tsx` first caught the exact threshold (2, not 3)
+instead of guessing, and reading `timeTracker.ts` first confirmed the 4:30 AM mechanic
+precisely instead of assuming "midnight" or "UTC" from the word "timezone" alone.

@@ -150,7 +150,7 @@ export interface WeightLog {
 export interface Exercise {
   name: string;
   muscleGroup: 'Chest' | 'Back' | 'Shoulders' | 'Arms' | 'Legs' | 'Core' | 'Full Body';
-  equipment: 'Barbell' | 'Dumbbell' | 'Machine' | 'Cable' | 'Bodyweight';
+  equipment: 'Barbell' | 'Dumbbell' | 'Machine' | 'Cable' | 'Bodyweight' | 'Kettlebell';
 }
 
 // `adherenceDay`: same purpose as FoodLog/SleepLog/WeightLog — captured once at

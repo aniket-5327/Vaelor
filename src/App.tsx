@@ -2331,12 +2331,16 @@ function AppInner() {
   // Local-first, mirrors handleAddFoodLog's synchronous read-modify-write —
   // no daily cap in v1 (Training logging is free-tier unlimited; only the
   // Recommended Sets number itself is Plus-gated, checked in the UI layer).
+  // Stamps adherenceDay the same way handleAddFoodLog does, so workout logs
+  // respect the same 4:30 AM local-time day boundary as food/sleep/weight
+  // logs — required for any future Recovery Engine correlation with training.
   const handleAddWorkoutLog = (log: WorkoutLog) => {
-    const next = [...loadWorkoutLogs(), log];
+    const stampedLog: WorkoutLog = { ...log, adherenceDay: log.adherenceDay ?? getAdherenceDateStr(log.timestamp) };
+    const next = [...loadWorkoutLogs(), stampedLog];
     saveWorkoutLogs(next);
     setWorkoutLogs(next);
     if (auth.currentUser) {
-      saveUserWorkoutLog(auth.currentUser.uid, log).catch((err) => {
+      saveUserWorkoutLog(auth.currentUser.uid, stampedLog).catch((err) => {
         console.error("[Vaelor Sync] Workout log cloud save failed:", err);
         showSyncError("Workout entry saved locally but could not sync to cloud. It will upload automatically on next login.");
       });

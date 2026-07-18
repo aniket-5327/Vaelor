@@ -20,9 +20,13 @@ interface WorkoutSearchSheetProps {
 export function WorkoutSearchSheet({ onSelect, onCancel }: WorkoutSearchSheetProps) {
   const [query, setQuery] = useState("");
 
+  // Mirrors NISearchBox: nothing shown until at least 2 characters are typed.
+  // Unlike food (macro-curated, kept small deliberately), exercises carry no
+  // macro data, so the database can grow into the thousands without a
+  // curation cost — search-gating exists purely for UX, not data-quality reasons.
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return TRAINING_DATABASE.slice(0, 20);
+    if (q.length < 2) return [];
     return TRAINING_DATABASE.filter((e) => e.name.toLowerCase().includes(q)).slice(0, 20);
   }, [query]);
 
@@ -60,7 +64,9 @@ export function WorkoutSearchSheet({ onSelect, onCancel }: WorkoutSearchSheetPro
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 pb-4">
-          {results.length === 0 ? (
+          {query.trim().length < 2 ? (
+            <p className={`text-xs ${TEXT.tertiary} text-center py-8`}>Type at least 2 characters to search.</p>
+          ) : results.length === 0 ? (
             <p className={`text-xs ${TEXT.tertiary} text-center py-8`}>No exercises match "{query}".</p>
           ) : (
             <div className="flex flex-col gap-1">
