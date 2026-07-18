@@ -1,0 +1,162 @@
+/**
+ * WorkoutLogModal — capture sets performed for one exercise, alongside a
+ * computed Recommended Sets value (trainingEngine.ts) with an (i) explainer,
+ * matching the info-button pattern used on the Dashboard's four metric cards
+ * (tap → bottom sheet → plain-English reasons → dismiss).
+ */
+
+import { useState, useMemo } from "react";
+import { motion, AnimatePresence } from "motion/react";
+import { X, Info, Minus, Plus } from "lucide-react";
+import { Exercise, OnboardingAnswers, WorkoutLog } from "../../types";
+import { computeRecommendedSets } from "../../utils/trainingEngine";
+import { BACKGROUND, BORDER, TEXT, COLOR } from "../../styles/colors";
+import { RADIUS, CARD_RADIUS } from "../../styles/radii";
+import { FONT } from "../../styles/typography";
+import { button } from "../../styles/buttons";
+
+interface WorkoutLogModalProps {
+  exercise: Exercise;
+  answers: OnboardingAnswers;
+  recentLogsForExercise: WorkoutLog[];
+  onSave: (log: WorkoutLog) => void;
+  onCancel: () => void;
+}
+
+export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, onSave, onCancel }: WorkoutLogModalProps) {
+  const { recommendedSets, basis } = useMemo(
+    () => computeRecommendedSets(exercise.name, answers, recentLogsForExercise),
+    [exercise.name, answers, recentLogsForExercise]
+  );
+
+  const [setsPerformed, setSetsPerformed] = useState(recommendedSets);
+  const [showInfo, setShowInfo] = useState(false);
+
+  const handleSave = () => {
+    const now = Date.now();
+    const log: WorkoutLog = {
+      id: `wl_${now}_${Math.random().toString(36).slice(2, 7)}`,
+      exerciseName: exercise.name,
+      setsPerformed,
+      recommendedSets,
+      timestamp: now,
+    };
+    onSave(log);
+  };
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
+
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        className={`relative w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden shadow-2xl`}
+      >
+        <div className={`flex items-center justify-between px-6 pt-5 pb-4 border-b ${BORDER.hairline}`}>
+          <span className={`text-sm font-semibold ${TEXT.primary}`}>{exercise.name}</span>
+          <button onClick={onCancel} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors`}>
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="px-6 py-6 flex flex-col gap-6">
+          {/* Recommended */}
+          <div className={`flex items-center justify-between p-4 ${RADIUS.md} border ${COLOR.info.border} ${COLOR.info.tint}`}>
+            <div className="flex flex-col gap-0.5">
+              <span className={`text-[11px] uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>Recommended</span>
+              <span className={`text-2xl font-semibold ${TEXT.primary}`}>{recommendedSets} sets</span>
+            </div>
+            <button
+              onClick={() => setShowInfo(true)}
+              className={`w-8 h-8 ${RADIUS.full} ${COLOR.info.tint} border ${COLOR.info.border} flex items-center justify-center ${COLOR.info.text} shrink-0`}
+              aria-label="Why this recommendation"
+            >
+              <Info className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Sets performed stepper */}
+          <div className="flex flex-col gap-2">
+            <span className={`text-xs uppercase tracking-[0.15em] ${TEXT.disabled}`}>Sets Performed</span>
+            <div className="flex items-center justify-center gap-6">
+              <button
+                onClick={() => setSetsPerformed((s) => Math.max(0, s - 1))}
+                className={`w-11 h-11 ${RADIUS.full} ${BORDER.default} border ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] flex items-center justify-center transition-colors active:scale-[0.96]`}
+                aria-label="Decrease sets"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+              <span className={`${FONT.display} text-4xl font-semibold ${TEXT.primary} w-14 text-center tabular-nums`}>
+                {setsPerformed}
+              </span>
+              <button
+                onClick={() => setSetsPerformed((s) => s + 1)}
+                className={`w-11 h-11 ${RADIUS.full} ${BORDER.default} border ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] flex items-center justify-center transition-colors active:scale-[0.96]`}
+                aria-label="Increase sets"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <button
+            onClick={handleSave}
+            disabled={setsPerformed <= 0}
+            className={`w-full ${button("premium", "lg")} uppercase tracking-[0.15em] text-xs disabled:opacity-60`}
+          >
+            Log Workout
+          </button>
+        </div>
+      </motion.div>
+
+      {/* Info explainer sheet */}
+      <AnimatePresence>
+        {showInfo && (
+          <>
+            <motion.div
+              key="info-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setShowInfo(false)}
+              className="fixed inset-0 z-[130] bg-[var(--backdrop-scrim)]"
+            />
+            <motion.div
+              key="info-content"
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 20 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              className={`fixed z-[140] bottom-0 left-0 right-0 m-2 ${BACKGROUND.surface} border ${BORDER.default} rounded-2xl flex flex-col`}
+            >
+              <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline}`}>
+                <span className={`text-sm font-semibold ${TEXT.primary}`}>Why {recommendedSets} sets?</span>
+                <button onClick={() => setShowInfo(false)} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors`}>
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-5">
+                <ul className="space-y-2">
+                  {basis.map((point, i) => (
+                    <li key={i} className={`flex gap-2.5 text-sm ${TEXT.secondary}`}>
+                      <span className={`shrink-0 ${COLOR.info.text}`}>•</span>
+                      <span className="capitalize">{point}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className={`text-xs ${TEXT.disabled} mt-4 leading-relaxed`}>
+                  Built from your onboarding profile and your logged history for this
+                  exercise. Recovery Score is factored in as a safety brake once it's
+                  calibrated. This is a deterministic estimate, not medical or coaching advice.
+                </p>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

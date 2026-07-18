@@ -24,11 +24,13 @@ import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 // type-only import costs nothing at runtime.
 import type { Firestore, Timestamp } from "firebase/firestore";
 import firebaseConfigImport from "../../firebase-applet-config.json";
-import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, SubscriptionTier, EntitlementSource, SubscriptionState } from "../types";
+import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WorkoutLog, SubscriptionTier, EntitlementSource, SubscriptionState } from "../types";
 import { DEFAULT_TIER } from "./subscription";
 import { MealTemplate } from "./templates";
+import { WorkoutTemplate } from "./workoutTemplates";
 
 export const TEMPLATE_SYNC_VERSION = 1;
+export const WORKOUT_TEMPLATE_SYNC_VERSION = 1;
 
 // Detect if there are user-configured Vite environment variables to override the placeholder config
 export const firebaseConfig = {
@@ -559,6 +561,49 @@ export async function deleteUserWeightLog(_userId: string, logId: string): Promi
   }
 }
 
+// WORKOUT LOG OPERATIONS
+export async function fetchUserWorkoutLogs(userId: string): Promise<WorkoutLog[]> {
+  if (!CLOUD_SYNC_ENABLED) return [];
+
+  await ensureFirestoreReady();
+  const path = "workoutLogs";
+  try {
+    const q = query(collection(db, path), where("userId", "==", userId));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as WorkoutLog));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+    return [];
+  }
+}
+
+export async function saveUserWorkoutLog(userId: string, workoutLog: WorkoutLog): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+
+  await ensureFirestoreReady();
+  const path = `workoutLogs/${workoutLog.id}`;
+  try {
+    await setDoc(doc(db, "workoutLogs", workoutLog.id), {
+      ...workoutLog,
+      userId
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteUserWorkoutLog(_userId: string, logId: string): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+
+  await ensureFirestoreReady();
+  const path = `workoutLogs/${logId}`;
+  try {
+    await deleteDoc(doc(db, "workoutLogs", logId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
 /**
  * Every top-level collection that stores documents keyed to a `userId`. This is the
  * single source of truth for account-data erasure: when a new user-owned collection
@@ -772,6 +817,48 @@ export async function deleteUserTemplate(uid: string, templateId: string): Promi
   const path = `users/${uid}/mealTemplates/${templateId}`;
   try {
     await deleteDoc(doc(db, "users", uid, "mealTemplates", templateId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+// Same failed-fetch-vs-empty-result distinction as fetchUserTemplates above.
+export async function fetchUserWorkoutTemplates(uid: string): Promise<WorkoutTemplate[] | null> {
+  if (!CLOUD_SYNC_ENABLED) return [];
+
+  await ensureFirestoreReady();
+  const path = `users/${uid}/workoutTemplates`;
+  try {
+    const snap = await getDocs(collection(db, "users", uid, "workoutTemplates"));
+    return snap.docs.map((d) => d.data() as WorkoutTemplate);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+    return null;
+  }
+}
+
+export async function saveUserWorkoutTemplate(uid: string, template: WorkoutTemplate): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+
+  await ensureFirestoreReady();
+  const path = `users/${uid}/workoutTemplates/${template.id}`;
+  try {
+    await setDoc(doc(db, "users", uid, "workoutTemplates", template.id), {
+      ...template,
+      syncVersion: WORKOUT_TEMPLATE_SYNC_VERSION,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteUserWorkoutTemplate(uid: string, templateId: string): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+
+  await ensureFirestoreReady();
+  const path = `users/${uid}/workoutTemplates/${templateId}`;
+  try {
+    await deleteDoc(doc(db, "users", uid, "workoutTemplates", templateId));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
   }

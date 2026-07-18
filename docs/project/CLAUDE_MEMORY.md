@@ -827,3 +827,183 @@ anything related to the Vaelor app — `javascript_tool`, `get_page_text`, and
 `read_console_messages` all worked normally against the same tab throughout. Worth
 trying screenshots again fresh in a future session rather than assuming they're
 broken generally.
+
+---
+
+### Session 9 — 2026-07-08 — Build the real Training feature (search, templates, log, recommended-sets engine)
+
+#### User Request
+"Start building the training page" — build the actual Session 7 feature (not the
+Session 8 placeholder): search workout (mirrors Nutritional Intelligence), workout
+templates (max 10), and per-exercise logging capturing sets performed vs. a
+Recommended value derived from onboarding biometrics + Recovery/Progress data, with an
+(i) info-button explainer. Session spanned an overnight gap (user went to sleep
+mid-build) and resumed the next day on explicit request to continue.
+
+#### Work Completed
+1. Flagged the tension with the prior "don't build before launch" recommendation
+   (Session 7), noted that plumbing work doesn't have to touch `recoveryEngine.ts` and
+   is safe to build in parallel with Console/legal work, then proceeded — user had
+   already explicitly instructed it.
+2. Investigated before writing code: read `templates.ts` in full (decided workout
+   templates should be a **parallel file**, not a generalized refactor — `templates.ts`'s
+   validation is tightly coupled to meal-item shape); read `firebase.ts`'s food-log and
+   meal-template CRUD functions, `types.ts`, `storageSync.ts`, and `firestore.rules` to
+   mirror every pattern exactly rather than inventing new ones; read
+   `recoveryEngine.ts`/`progressDiagnosisEngine.ts`'s exported types to design
+   `computeRecommendedSets`'s signature honestly (accepts `RecoveryData`/
+   `ProgressDiagnosisResult` as **optional** inputs — decided against actually
+   recomputing those engines' complex inputs in this pass, to avoid the real risk of
+   subtly replicating 900+ lines of business logic incorrectly under time pressure; v1
+   uses onboarding biometrics + the exercise's own logged history, with Recovery data
+   only ever acting as a downward safety brake when supplied).
+3. Built the full stack: `types.ts` (`Exercise`, `WorkoutLog`), `trainingDatabase.ts`
+   (86 curated exercises — deliberately not exhaustive), `workoutTemplates.ts`
+   (parallel to `templates.ts`, holds `WorkoutTemplate`/`WorkoutTemplateItem`),
+   `trainingEngine.ts` (`computeRecommendedSets` — deterministic formula from training
+   experience/goal/activity level + a progressive nudge from logged history, clamped
+   2–6 sets), `firestore.rules` (`workoutLogs` + `users/{uid}/workoutTemplates`, the
+   latter with its own rule block — remembered the subcollection-needs-its-own-rule
+   lesson from `b99c965` without needing to rediscover it), `firebase.ts` CRUD
+   functions mirroring `foodLogs`/`mealTemplates` 1:1, `subscription.ts`
+   (`VAELOR_PLUS_FEATURES` copy for `workoutTemplates`/`recommendedSets` — copy only,
+   not behavioral gating, see below), three new components under
+   `components/Training/` (`WorkoutSearchSheet`, `WorkoutTemplateBuilder`,
+   `WorkoutLogModal`), and a full rewrite of `TrainingScreen.tsx` (3-card hub: Search
+   Workout / Workout Templates / Recent Workouts — **the third button was not named by
+   the user**, chosen as a low-risk reuse of the same log modal; flagged for the user
+   to redirect if they had something else in mind).
+4. Wired everything into `App.tsx`: state (`workoutLogs`, `workoutTemplates`),
+   handlers (`handleAddWorkoutLog`, `handleAddWorkoutTemplate`, both local-first with
+   best-effort cloud sync), the full fetch/merge/upload-reconciliation cycle on login
+   (mirroring the existing food-log and meal-template sync blocks exactly, including
+   re-entry guards), and added the new state to **all six** account-switch/logout/
+   erase-data/delete-account cache-clear sites (found via grep, patched each
+   individually or via careful `replace_all` only where blocks were byte-identical).
+   Threaded the four new props through `MainAppScreenProps` (optional, defaulted to
+   `[]`/no-ops so `PreviewAppScreen`'s call site wouldn't need touching) and through
+   all 17 `StandardAppScreen` `<Route>` lines via one `replace_all` on their shared
+   trailing prop-string.
+5. **Validated continuously, not just at the end**: ran `npm run lint`/`npm run build`
+   after each major chunk (data layer, then UI components, then full wiring) rather
+   than writing everything blind and debugging one giant diff at the end — caught
+   nothing at typecheck time (all clean), which is itself informative given what browser
+   testing found next.
+6. **Browser-verified end-to-end**, and found + fixed a real gap in the process:
+   - First verification attempt hit a transient platform outage ("model temporarily
+     unavailable" on every browser action tool) that lasted through the user going to
+     sleep; resumed cleanly the next session with a fresh dev server.
+   - Diagnosed and ruled out a false alarm: an early click hit the dev-only
+     `DebugConsole` overlay (which happened to sit on top of the action cards at that
+     viewport position) instead of the real button — not a code bug, just a debug
+     panel in the way. Closed it and re-tested.
+   - Diagnosed and ruled out a second false alarm: a stale HMR module briefly threw
+     "workoutLogs is not iterable" — confirmed via direct source read that the error's
+     reported line number didn't match current source, and via React fiber
+     introspection (`__reactFiber$` walk to read `memoizedState` directly) that the
+     component's actual state was correct — this was leftover confusion from framer-
+     motion's `AnimatePresence` handling my own rapid-fire repeated test clicks during
+     debugging, not a reproducible user-facing bug.
+   - Found a **real** gap: `/preview-training` showed "Nothing logged yet" after a
+     successful-looking save. Root cause: `PreviewAppScreen` was never wired to real
+     `workoutLogs`/`workoutTemplates` state — it silently fell back to
+     `MainAppScreen`'s no-op defaults (`[]`/`() => {}`), unlike `foodLogs`/`templates`,
+     which **do** flow from real `App.tsx` state into preview mode. This was an
+     inconsistency introduced in Session 9 itself (not a pre-existing bug), caught by
+     actually testing the save→display loop rather than trusting the typecheck alone.
+     Fixed by adding the four props to `PreviewAppScreenProps` and its `<MainAppScreen>`
+     call, and to all 18 `/preview-*` routes.
+   - Re-verified clean after the fix: full flow confirmed working — search → select →
+     correct Recommended Sets computed (verified the exact math: base 3 for "1–2 Years"
+     + 1 for "Aesthetic Physique" goal = 4, matching `trainingEngine.ts`'s logic
+     exactly) → info explainer shows correct basis bullets → save → appears in Recent
+     Workouts → confirmed in `localStorage` (`vaelor_workout_logs`) with the exact
+     expected shape. Workout Templates: builder → add exercise → save → "1/10" cap
+     counter updates → confirmed in `localStorage` (`vaelor_workout_templates`) →
+     tapping an exercise inside a saved template correctly re-opens the same
+     `WorkoutLogModal`. Zero console errors throughout the final clean pass.
+7. Updated `ARCHITECTURE.md` (new §12 "Training", full architecture writeup),
+   `ROADMAP.md` (F5 row updated from "placeholder" to "core feature built," known gaps
+   listed explicitly), `CHANGELOG.md` (Training entry rewritten from placeholder
+   language to the real feature description).
+
+#### Files Modified
+**New:** `src/utils/trainingDatabase.ts`, `src/utils/trainingEngine.ts`,
+`src/utils/workoutTemplates.ts`, `src/components/Training/WorkoutSearchSheet.tsx`,
+`src/components/Training/WorkoutTemplateBuilder.tsx`,
+`src/components/Training/WorkoutLogModal.tsx`.
+**Edited:** `src/types.ts`, `firestore.rules`, `src/utils/firebase.ts`,
+`src/utils/storageSync.ts`, `src/utils/subscription.ts`, `src/components/TrainingScreen.tsx`
+(full rewrite of the Session 8 placeholder), `src/components/MainAppScreen.tsx`,
+`src/App.tsx` (extensive — state, handlers, sync cycle, cache-clear sites, both
+`StandardAppScreen` and `PreviewAppScreen` prop plumbing, all route lines),
+`docs/project/ARCHITECTURE.md`, `docs/project/ROADMAP.md`, `docs/project/CHANGELOG.md`,
+`docs/project/CLAUDE_MEMORY.md` (this entry).
+
+#### Validation
+`npm run lint` (tsc --noEmit): clean throughout, checked after each major chunk, not
+just once at the end. `npm run build`: succeeded, `TrainingScreen` code-splits into
+its own ~24 kB chunk. **Full browser verification** (not just build/lint): search →
+select → recommended-sets math verified correct → info explainer verified correct →
+save → localStorage persistence confirmed → Recent Workouts display confirmed;
+Workout Templates: create → save → localStorage persistence confirmed → cap counter
+confirmed → tap-to-relog confirmed. Zero console errors on the final clean pass. This
+is the most thoroughly browser-verified feature built in this project's Claude-assisted
+history so far — worth treating as the standard for future feature work, not the
+exception.
+
+#### Commits
+None — not requested this session.
+
+#### Decisions
+- Workout templates got a **parallel file** (`workoutTemplates.ts`), not a generalized
+  shared template system — `templates.ts`'s validation logic is tightly coupled to
+  meal-item shape; refactoring it to be generic wasn't warranted for this pass. If a
+  third template type is ever needed, that's the trigger to reconsider generalizing.
+- `computeRecommendedSets` deliberately does **not** recompute `RecoveryData`/
+  `ProgressDiagnosisResult` from scratch in v1 — it accepts them as optional inputs
+  (honoring the original spec's architecture) but the current UI call site doesn't
+  supply them, so only the cold-start/own-history formula is live. Wiring real
+  Recovery/Progress data in is explicit future work, not a silent gap — see
+  `ARCHITECTURE.md` §12.
+- Plus-gating (`workoutTemplates`, `recommendedSets` in `VAELOR_PLUS_FEATURES`) has
+  copy defined but is **not behaviorally enforced** — no `LockedFeatureSheet` wired in.
+  Explicit, flagged choice under time pressure rather than a silent gap.
+- The third Training hub button ("Recent Workouts") was **not specified by the user**
+  — they named two (Search Workout, Workout Templates) and described logging
+  behavior, not a third button. Chose Recent Workouts as the lowest-risk, most
+  obviously-useful option (reuses the existing log modal, no new data model). Flag
+  this to the user; easy to rename/replace if they had something else in mind.
+
+#### Bugs Found
+- (Session-internal, fixed before completion) `PreviewAppScreen` not wired to real
+  `workoutLogs`/`workoutTemplates` state, inconsistent with how `foodLogs`/`templates`
+  already work in preview mode. Not a pre-existing bug — introduced and caught within
+  this same session via actual browser testing, not just typecheck.
+
+#### Bugs Fixed
+The `PreviewAppScreen` gap above — fixed by threading the same four props through
+`PreviewAppScreenProps`, its `<MainAppScreen>` call, and all 18 `/preview-*` routes.
+
+#### Remaining Work
+Per `ARCHITECTURE.md` §12 and `ROADMAP.md` F5: (1) wire real `RecoveryData`/
+`ProgressDiagnosisResult` into `computeRecommendedSets`'s call site (needs a clean way
+to access Recovery Score data outside `RecoveryScreen.tsx` without recomputing its full
+input assembly — flagged, not solved, in Session 7); (2) behaviorally enforce
+`workoutTemplates`/`recommendedSets` Plus-gating via `LockedFeatureSheet`; (3)
+delete-workout-log / delete-workout-template UI, if wanted; (4) confirm with the user
+whether "Recent Workouts" is the right third hub button. None of this blocks the
+feature from working today — it's real, tested, and functional as shipped.
+
+#### Notes
+This session is a good demonstration of the difference between "typechecks and builds"
+and "actually works" — every single piece passed `tsc`/`vite build` cleanly on the
+first attempt, and the *only* real bug found (`PreviewAppScreen` wiring) was invisible
+to both of those and only surfaced by actually clicking through the feature and
+checking `localStorage`. Two apparent bugs during testing (debug-panel click occlusion,
+stale-HMR error) were correctly diagnosed as testing artifacts rather than product bugs
+by cross-checking against direct source reads and React's own internal state — worth
+remembering as a diagnostic pattern (don't trust a browser error message's line number
+or a "stuck" UI state at face value; verify against the actual current source and, if
+needed, the framework's internal state) rather than either dismissing every anomaly as
+"just a testing artifact" or panicking and rewriting working code.

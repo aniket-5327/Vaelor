@@ -10,7 +10,7 @@
 ## [Unreleased] — working toward v1.0.0 public launch
 
 ### Added
-- A new "Training" tab (between Nutrition and Progress) reserving space for upcoming workout logging and training-load intelligence — currently a "Coming Soon" placeholder page, no logging functionality yet.
+- A new "Training" tab (between Nutrition and Progress): search a workout from a curated exercise database, log sets performed against a computed Recommended Sets number (with a plain-English "why" explainer), and save training-day templates (e.g. "Chest Day," max 10). Syncs to the cloud the same way food logs and meal templates do.
 - Vaelor Plus subscription: a 45-day free trial granted automatically at signup (no card required), trial-activation and trial-expiry screens, a dedicated `/profile/premium` upgrade page, and daily usage limits for the free tier (food logging, barcode scanning). Recovery, Weekly Report, and Meal Templates are gated behind Vaelor Plus.
 - Native Android app: installable app icon, OLED-dark splash screen, native Google Sign-In, camera permission for barcode scanning, release signing.
 - In-app Legal & Support section with hosted Privacy Policy and Terms of Service pages, a legal-agreement gate before sign-in, an 18+ age gate at onboarding, and a full in-app "Delete Account" flow.

@@ -1,0 +1,240 @@
+// ─── Schema version — increment when WorkoutTemplateItem or WorkoutTemplate shape changes ──
+const SCHEMA_VERSION = 1;
+
+export const WORKOUT_TEMPLATES_KEY = "vaelor_workout_templates";
+export const WORKOUT_TEMPLATES_MAX = 10;
+
+export interface WorkoutTemplateItem {
+  exerciseName: string;
+  targetSets: number;
+}
+
+export interface WorkoutTemplate {
+  id: string;
+  name: string;           // max 40 chars, e.g. "Chest Day"
+  createdAt: number;      // unix ms timestamp
+  updatedAt: number;      // unix ms timestamp
+  items: WorkoutTemplateItem[]; // min 1, max 15
+  schemaVersion: number;
+}
+
+// Internal cache entry — may carry a tombstone marker set by markWorkoutTemplateDeletedLocally.
+// Never exposed through the public loadWorkoutTemplates() API.
+export type CachedWorkoutEntry = WorkoutTemplate & { _deletedAt?: number };
+
+// ─── Validation ──────────────────────────────────────────────────────────────
+
+function isValidWorkoutTemplateItem(item: any, templateId: string, index: number): item is WorkoutTemplateItem {
+  if (!item || typeof item !== "object") {
+    console.warn(`[WorkoutTemplates] item[${index}] in "${templateId}": not an object`, item);
+    return false;
+  }
+  const { exerciseName, targetSets } = item;
+  if (typeof exerciseName !== "string" || !exerciseName) {
+    console.warn(`[WorkoutTemplates] item[${index}] in "${templateId}": exerciseName missing or not a string`);
+    return false;
+  }
+  if (typeof targetSets !== "number" || isNaN(targetSets) || targetSets <= 0) {
+    console.warn(`[WorkoutTemplates] item[${index}] in "${templateId}" (exercise: "${exerciseName}"): targetSets "${targetSets}" is not a positive number`);
+    return false;
+  }
+  return true;
+}
+
+function isValidWorkoutTemplate(t: any, source: string): t is WorkoutTemplate {
+  if (!t || typeof t !== "object") {
+    console.warn(`[WorkoutTemplates] Dropping entry from ${source}: not an object`, t);
+    return false;
+  }
+  if (typeof t.id !== "string" || !t.id) {
+    console.warn(`[WorkoutTemplates] Dropping entry from ${source}: missing or empty id`);
+    return false;
+  }
+  if (typeof t.name !== "string" || !t.name) {
+    console.warn(`[WorkoutTemplates] Dropping template "${t.id}" from ${source}: missing or empty name`);
+    return false;
+  }
+  if (typeof t.createdAt !== "number" || isNaN(t.createdAt)) {
+    console.warn(`[WorkoutTemplates] Dropping template "${t.id}" from ${source}: createdAt is not a valid number`);
+    return false;
+  }
+  if (typeof t.updatedAt !== "number" || isNaN(t.updatedAt)) {
+    console.warn(`[WorkoutTemplates] Dropping template "${t.id}" from ${source}: updatedAt is not a valid number`);
+    return false;
+  }
+  if (!Array.isArray(t.items) || t.items.length === 0) {
+    console.warn(`[WorkoutTemplates] Dropping template "${t.id}" from ${source}: items must be a non-empty array`);
+    return false;
+  }
+  for (let i = 0; i < t.items.length; i++) {
+    if (!isValidWorkoutTemplateItem(t.items[i], t.id, i)) return false;
+  }
+  return true;
+}
+
+/**
+ * Validate an array of raw values from any source.
+ * Drops invalid entries with a console.warn explaining the specific failure.
+ */
+export function validateWorkoutTemplates(items: any[], source: string): WorkoutTemplate[] {
+  return items.filter((t) => isValidWorkoutTemplate(t, source));
+}
+
+// ─── Raw cache accessor (includes tombstones) ─────────────────────────────────
+
+/**
+ * Returns every entry in the localStorage cache including tombstoned ones.
+ * Use this for merge and sync logic. Use loadWorkoutTemplates() for UI state.
+ */
+export function loadCachedWorkoutTemplates(): CachedWorkoutEntry[] {
+  try {
+    const raw = localStorage.getItem(WORKOUT_TEMPLATES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((e: any) => e && typeof e === "object" && typeof e.id === "string");
+  } catch {
+    return [];
+  }
+}
+
+// ─── Public storage API ────────────────────────────────────────────────────────
+
+/**
+ * Loads only live (non-tombstoned, valid) templates for UI consumption.
+ * Every dropped entry produces a console.warn with the specific reason.
+ */
+export function loadWorkoutTemplates(): WorkoutTemplate[] {
+  return loadCachedWorkoutTemplates()
+    .filter((e) => !e._deletedAt)
+    .filter((e) => isValidWorkoutTemplate(e, "localStorage"));
+}
+
+/**
+ * Persists the live template array. Automatically re-appends any existing
+ * tombstones so they survive the write and are available for offline-delete
+ * reconciliation on next login.
+ */
+export function saveWorkoutTemplates(templates: WorkoutTemplate[]): void {
+  try {
+    const existing = loadCachedWorkoutTemplates();
+    const tombstones = existing.filter((e) => !!e._deletedAt);
+    const liveIds = new Set(templates.map((t) => t.id));
+    const keptTombstones = tombstones.filter((t) => !liveIds.has(t.id));
+    localStorage.setItem(WORKOUT_TEMPLATES_KEY, JSON.stringify([...templates, ...keptTombstones]));
+  } catch {
+    // Non-fatal — storage full or private mode
+  }
+}
+
+/**
+ * Upsert a template. Enforces WORKOUT_TEMPLATES_MAX by dropping the oldest
+ * template when capacity is exceeded on insert.
+ * Returns the updated live templates array (to sync React state).
+ */
+export function saveWorkoutTemplate(template: WorkoutTemplate): WorkoutTemplate[] {
+  const current = loadWorkoutTemplates();
+  const existingIdx = current.findIndex((t) => t.id === template.id);
+
+  let updated: WorkoutTemplate[];
+  if (existingIdx >= 0) {
+    updated = current.map((t) => (t.id === template.id ? template : t));
+  } else {
+    const withNew = [...current, template];
+    updated = withNew.length > WORKOUT_TEMPLATES_MAX
+      ? withNew.slice(withNew.length - WORKOUT_TEMPLATES_MAX)
+      : withNew;
+  }
+
+  saveWorkoutTemplates(updated);
+  return updated;
+}
+
+/**
+ * Hard-delete a template from the localStorage cache (no tombstone).
+ * Only use when Firestore deletion is guaranteed (e.g. CLOUD_SYNC_ENABLED is false).
+ * For cloud-backed deletion use markWorkoutTemplateDeletedLocally + deleteUserWorkoutTemplate.
+ */
+export function deleteWorkoutTemplate(id: string): WorkoutTemplate[] {
+  const updated = loadWorkoutTemplates().filter((t) => t.id !== id);
+  saveWorkoutTemplates(updated);
+  return updated;
+}
+
+// ─── Tombstone helpers ────────────────────────────────────────────────────────
+
+export function markWorkoutTemplateDeletedLocally(id: string): void {
+  try {
+    const cached = loadCachedWorkoutTemplates();
+    const now = Date.now();
+    const updated = cached.map((e) =>
+      e.id === id ? { ...e, _deletedAt: now } : e
+    );
+    localStorage.setItem(WORKOUT_TEMPLATES_KEY, JSON.stringify(updated));
+  } catch {
+    // Non-fatal
+  }
+}
+
+export function removeWorkoutTombstone(id: string): void {
+  try {
+    const cached = loadCachedWorkoutTemplates();
+    const updated = cached.filter((e) => e.id !== id);
+    localStorage.setItem(WORKOUT_TEMPLATES_KEY, JSON.stringify(updated));
+  } catch {
+    // Non-fatal
+  }
+}
+
+// ─── Merge ────────────────────────────────────────────────────────────────────
+
+/**
+ * Merges Firestore and local cache into a canonical live template list.
+ * Same rules as templates.ts's mergeTemplates — see that file for the
+ * detailed conflict-resolution rationale.
+ */
+export function mergeWorkoutTemplates(
+  firestoreTemplates: WorkoutTemplate[],
+  localCached: CachedWorkoutEntry[]
+): WorkoutTemplate[] {
+  const index = new Map<string, WorkoutTemplate>();
+
+  for (const t of firestoreTemplates) {
+    index.set(t.id, t);
+  }
+
+  for (const entry of localCached) {
+    const existing = index.get(entry.id);
+
+    if (entry._deletedAt) {
+      if (!existing || entry._deletedAt > existing.updatedAt) {
+        index.delete(entry.id);
+      }
+    } else {
+      const live: WorkoutTemplate = {
+        id: entry.id,
+        name: entry.name,
+        createdAt: entry.createdAt,
+        updatedAt: entry.updatedAt,
+        items: entry.items,
+        schemaVersion: entry.schemaVersion,
+      };
+      if (!existing || entry.updatedAt > existing.updatedAt) {
+        index.set(entry.id, live);
+      }
+    }
+  }
+
+  return Array.from(index.values())
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .slice(-WORKOUT_TEMPLATES_MAX);
+}
+
+/**
+ * Create a blank template ID — call this before opening the builder.
+ */
+export function createWorkoutTemplateId(): string {
+  return `wtpl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export { SCHEMA_VERSION as WORKOUT_TEMPLATE_SCHEMA_VERSION };

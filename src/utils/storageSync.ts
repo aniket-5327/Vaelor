@@ -1,9 +1,10 @@
-import { FoodLog, SleepLog, WeightLog, WeeklySnapshot } from "../types";
+import { FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot } from "../types";
 
 export const LOCAL_STORAGE_KEYS = {
   FOOD_LOGS: "vaelor_food_logs",
   SLEEP_LOGS: "vaelor_sleep_logs",
   WEIGHT_LOGS: "vaelor_weight_logs",
+  WORKOUT_LOGS: "vaelor_workout_logs",
   LAST_ACTIVE: "vaelor_last_active_date",
   ONBOARDING_ANSWERS: "vaelor_onboarding_answers",
   ONBOARDING_ANALYSIS: "vaelor_onboarding_analysis",
@@ -91,6 +92,34 @@ export function loadWeightLogs(): WeightLog[] {
   }
 }
 
+export function cleanWorkoutLogs(logs: any[]): WorkoutLog[] {
+  if (!Array.isArray(logs)) return [];
+  return logs.filter((log) => {
+    if (!log || typeof log !== "object") return false;
+    if (typeof log.id !== "string") return false;
+    if (typeof log.exerciseName !== "string" || !log.exerciseName) return false;
+    if (typeof log.setsPerformed !== "number" || isNaN(log.setsPerformed) || log.setsPerformed < 0) return false;
+    if (typeof log.recommendedSets !== "number" || isNaN(log.recommendedSets)) return false;
+    if (typeof log.timestamp !== "number" || isNaN(log.timestamp)) return false;
+    return true;
+  });
+}
+
+export function loadWorkoutLogs(): WorkoutLog[] {
+  try {
+    const local = localStorage.getItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
+    if (!local) return [];
+    return cleanWorkoutLogs(JSON.parse(local));
+  } catch {
+    return [];
+  }
+}
+
+export function saveWorkoutLogs(logs: WorkoutLog[]) {
+  const cleanLogs = cleanWorkoutLogs(logs);
+  safeSetItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS, JSON.stringify(cleanLogs));
+}
+
 /**
  * Defensive localStorage writer. Never throws — protects user actions from
  * QuotaExceededError, fully-unavailable storage (SSR / disabled cookies), and
@@ -173,6 +202,7 @@ export function clearPersistentData() {
   localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
   localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
   localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
+  localStorage.removeItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
   localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
   localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
   localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);

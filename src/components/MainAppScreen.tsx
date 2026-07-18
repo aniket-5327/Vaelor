@@ -18,9 +18,10 @@ import { Lock } from "lucide-react";
 import ScreenErrorBoundary from "./ScreenErrorBoundary";
 import { ProfileDrawer } from "./Profile/ProfileDrawer";
 import { LockedFeatureSheet } from "./LockedFeatureSheet";
-import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WeeklySnapshot, SubscriptionState } from "../types";
+import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionState } from "../types";
 import type { CustomerInfo } from "@revenuecat/purchases-capacitor";
 import { MealTemplate } from "../utils/templates";
+import { WorkoutTemplate } from "../utils/workoutTemplates";
 import { User as FirebaseUser } from "firebase/auth";
 import { runPhysiqueCore } from "../utils/bioCalculators";
 import { isPremiumAccess } from "../utils/subscription";
@@ -51,6 +52,11 @@ interface MainAppScreenProps {
   templates: MealTemplate[];
   onAddTemplate: (template: MealTemplate) => void;
   onDeleteTemplate: (id: string) => void;
+  /** Optional (default []/no-op) so PreviewAppScreen's call site doesn't need updating. */
+  workoutLogs?: WorkoutLog[];
+  workoutTemplates?: WorkoutTemplate[];
+  onAddWorkoutLog?: (log: WorkoutLog) => void;
+  onAddWorkoutTemplate?: (template: WorkoutTemplate) => void;
   subscriptionState?: SubscriptionState | null;
   onEntitlementChange?: (info: CustomerInfo) => void | Promise<void>;
 }
@@ -76,6 +82,10 @@ export function MainAppScreen({
   templates,
   onAddTemplate,
   onDeleteTemplate,
+  workoutLogs = [],
+  workoutTemplates = [],
+  onAddWorkoutLog = () => {},
+  onAddWorkoutTemplate = () => {},
   subscriptionState,
   onEntitlementChange
 }: MainAppScreenProps) {
@@ -282,7 +292,14 @@ export function MainAppScreen({
             >
               <ScreenErrorBoundary screenName="training">
                 <Suspense fallback={<ScreenFallback />}>
-                  <TrainingScreen onScroll={handleScroll} />
+                  <TrainingScreen
+                    answers={answers}
+                    workoutLogs={workoutLogs}
+                    workoutTemplates={workoutTemplates}
+                    onAddWorkoutLog={onAddWorkoutLog}
+                    onAddWorkoutTemplate={onAddWorkoutTemplate}
+                    onScroll={handleScroll}
+                  />
                 </Suspense>
               </ScreenErrorBoundary>
             </motion.div>

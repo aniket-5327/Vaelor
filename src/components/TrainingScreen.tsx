@@ -1,25 +1,67 @@
 /**
  * TrainingScreen — Training Tab
  *
- * Placeholder. Full design (search workout, workout templates, sets-performed-
- * vs-recommended logging) is specced in docs/project/CLAUDE_MEMORY.md Session 7 —
- * not built yet. This is the announcement/reservation page only.
+ * Three entry points, all funneling into the same WorkoutLogModal: Search
+ * Workout (browse the exercise database), Workout Templates (training-day
+ * splits, max 10), and Recent Workouts (re-log from history). Mirrors
+ * NutritionScreen's action-card hub pattern. See
+ * docs/project/CLAUDE_MEMORY.md Session 7 for the original architecture spec.
  */
 
+import { useState, useMemo } from "react";
 import { motion } from "motion/react";
-import { Dumbbell } from "lucide-react";
-import { COLOR, BACKGROUND, TEXT } from "../styles/colors";
+import { Search, LayoutTemplate, History, ChevronRight, Plus } from "lucide-react";
+import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { FONT } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
+import { Exercise, OnboardingAnswers, WorkoutLog } from "../types";
+import { WorkoutTemplate } from "../utils/workoutTemplates";
+import { WorkoutSearchSheet } from "./Training/WorkoutSearchSheet";
+import { WorkoutTemplateBuilder } from "./Training/WorkoutTemplateBuilder";
+import { WorkoutLogModal } from "./Training/WorkoutLogModal";
 
 interface TrainingScreenProps {
+  answers: OnboardingAnswers;
+  workoutLogs: WorkoutLog[];
+  workoutTemplates: WorkoutTemplate[];
+  onAddWorkoutLog: (log: WorkoutLog) => void;
+  onAddWorkoutTemplate: (template: WorkoutTemplate) => void;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
 }
 
+type Flow = "search" | "templates" | "recent" | null;
+
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-export function TrainingScreen({ onScroll }: TrainingScreenProps) {
+export function TrainingScreen({
+  answers,
+  workoutLogs,
+  workoutTemplates,
+  onAddWorkoutLog,
+  onAddWorkoutTemplate,
+  onScroll,
+}: TrainingScreenProps) {
+  const [flow, setFlow] = useState<Flow>(null);
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [loggingExercise, setLoggingExercise] = useState<Exercise | null>(null);
+
+  const recentLogsForExercise = useMemo(() => {
+    if (!loggingExercise) return [];
+    return workoutLogs.filter((l) => l.exerciseName === loggingExercise.name);
+  }, [loggingExercise, workoutLogs]);
+
+  const recentWorkouts = useMemo(
+    () => [...workoutLogs].sort((a, b) => b.timestamp - a.timestamp).slice(0, 20),
+    [workoutLogs]
+  );
+
+  const handleLogSaved = (log: WorkoutLog) => {
+    onAddWorkoutLog(log);
+    setLoggingExercise(null);
+    setFlow(null);
+  };
+
   return (
     <div
       className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body}`}
@@ -49,31 +91,183 @@ export function TrainingScreen({ onScroll }: TrainingScreenProps) {
         </motion.p>
       </div>
 
-      {/* ── Main content ── */}
-      <div className={`${LAYOUT.screenGutter} pt-0 flex flex-col ${LAYOUT.stackGap}`}>
+      {/* ── Action cards ── */}
+      <div className={`${LAYOUT.screenGutter} pt-0 flex flex-col gap-2`}>
+        {[
+          { key: "search" as const, Icon: Search, title: "Search Workout", subtitle: "Find an exercise and log your sets" },
+          { key: "templates" as const, Icon: LayoutTemplate, title: "Workout Templates", subtitle: "Save training-day splits like Chest Day" },
+          { key: "recent" as const, Icon: History, title: "Recent Workouts", subtitle: "Review and re-log past sessions" },
+        ].map((action, i) => (
+          <motion.button
+            key={action.key}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: EASE, delay: 0.16 + i * 0.07 }}
+            onClick={() => setFlow(action.key)}
+            className={`flex items-center gap-4 w-full ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:${BORDER.strong} ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-all duration-150`}
+          >
+            <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.info.tint} border ${COLOR.info.border} flex items-center justify-center shrink-0`}>
+              <action.Icon className={COLOR.info.text} style={{ width: "18px", height: "18px" }} />
+            </div>
+            <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+              <span className={`text-sm font-semibold ${TEXT.primary} leading-snug tracking-wide`}>{action.title}</span>
+              <span className={`text-xs ${TEXT.tertiary} leading-snug`}>{action.subtitle}</span>
+            </div>
+            <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} shrink-0`} />
+          </motion.button>
+        ))}
+      </div>
 
-        {/* ── Coming Soon hero card ── */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
-          className={`${CARD_RADIUS} border ${COLOR.info.border} ${COLOR.info.tint} ${LAYOUT.cardPadding} flex items-start gap-4`}
-        >
-          <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-[var(--color-info-tint)] to-transparent border ${COLOR.info.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_var(--icon-badge-glow-info-soft)]`}>
-            <Dumbbell className={`w-5 h-5 ${COLOR.info.text}`} />
-          </div>
-          <div className="flex flex-col gap-2 min-w-0 pt-0.5">
-            <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
-              Coming Soon
-            </span>
-            <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
-              Search a workout, build training-day templates, and log sets against a
-              recommendation drawn from your Recovery and Progress data. Training is
-              being built as the next Vaelor Plus intelligence layer.
-            </p>
-          </div>
-        </motion.div>
+      {/* ── Search flow ── */}
+      {flow === "search" && !loggingExercise && (
+        <WorkoutSearchSheet
+          onSelect={(exercise) => setLoggingExercise(exercise)}
+          onCancel={() => setFlow(null)}
+        />
+      )}
 
+      {/* ── Templates flow ── */}
+      {flow === "templates" && !showBuilder && (
+        <TemplateListSheet
+          templates={workoutTemplates}
+          onAdd={() => setShowBuilder(true)}
+          onSelectExercise={(exercise) => setLoggingExercise(exercise)}
+          onCancel={() => setFlow(null)}
+        />
+      )}
+      {flow === "templates" && showBuilder && (
+        <WorkoutTemplateBuilder
+          onSave={(template) => {
+            onAddWorkoutTemplate(template);
+            setShowBuilder(false);
+          }}
+          onCancel={() => setShowBuilder(false)}
+        />
+      )}
+
+      {/* ── Recent workouts flow ── */}
+      {flow === "recent" && (
+        <RecentWorkoutsSheet
+          logs={recentWorkouts}
+          onSelectExercise={(name) => setLoggingExercise({ name, muscleGroup: "Full Body", equipment: "Bodyweight" })}
+          onCancel={() => setFlow(null)}
+        />
+      )}
+
+      {/* ── Log modal — shared by every entry point above ── */}
+      {loggingExercise && (
+        <WorkoutLogModal
+          exercise={loggingExercise}
+          answers={answers}
+          recentLogsForExercise={recentLogsForExercise}
+          onSave={handleLogSaved}
+          onCancel={() => setLoggingExercise(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+// ─── Template list (browse existing templates before opening the builder) ───
+interface TemplateListSheetProps {
+  templates: WorkoutTemplate[];
+  onAdd: () => void;
+  onSelectExercise: (exercise: Exercise) => void;
+  onCancel: () => void;
+}
+
+function TemplateListSheet({ templates, onAdd, onSelectExercise, onCancel }: TemplateListSheetProps) {
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
+      <div
+        className={`relative w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} rounded-2xl flex flex-col overflow-hidden shadow-2xl`}
+        style={{ maxHeight: "min(80vh, 560px)" }}
+      >
+        <div className={`flex items-center justify-between px-5 pt-5 pb-3 border-b ${BORDER.hairline} shrink-0`}>
+          <span className={`text-[11px] uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
+            Workout Templates · {templates.length}/10
+          </span>
+          <button onClick={onCancel} className={`text-xs ${TEXT.disabled} hover:${TEXT.primary}`}>Close</button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-2">
+          {templates.length === 0 ? (
+            <p className={`text-xs ${TEXT.tertiary} text-center py-8`}>No templates yet.</p>
+          ) : (
+            templates.map((t) => (
+              <div key={t.id} className={`${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} p-3.5`}>
+                <span className={`text-sm font-semibold ${TEXT.primary}`}>{t.name}</span>
+                <div className="flex flex-col gap-1 mt-2">
+                  {t.items.map((item, i) => (
+                    <button
+                      key={i}
+                      onClick={() => onSelectExercise({ name: item.exerciseName, muscleGroup: "Full Body", equipment: "Bodyweight" })}
+                      className={`flex items-center justify-between text-xs ${TEXT.secondary} hover:${TEXT.primary} transition-colors py-1`}
+                    >
+                      <span>{item.exerciseName}</span>
+                      <span className={TEXT.tertiary}>{item.targetSets} sets</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {templates.length < 10 && (
+          <div className={`px-4 py-3 border-t ${BORDER.hairline} shrink-0`}>
+            <button
+              onClick={onAdd}
+              className={`flex items-center justify-center gap-2 w-full py-2.5 ${RADIUS.md} border border-dashed ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} text-xs uppercase tracking-widest transition-colors`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              New Template
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Recent workouts (history, tap to re-log) ───
+interface RecentWorkoutsSheetProps {
+  logs: WorkoutLog[];
+  onSelectExercise: (exerciseName: string) => void;
+  onCancel: () => void;
+}
+
+function RecentWorkoutsSheet({ logs, onSelectExercise, onCancel }: RecentWorkoutsSheetProps) {
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
+      <div
+        className={`relative w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} rounded-2xl flex flex-col overflow-hidden shadow-2xl`}
+        style={{ maxHeight: "min(80vh, 560px)" }}
+      >
+        <div className={`flex items-center justify-between px-5 pt-5 pb-3 border-b ${BORDER.hairline} shrink-0`}>
+          <span className={`text-[11px] uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>Recent Workouts</span>
+          <button onClick={onCancel} className={`text-xs ${TEXT.disabled} hover:${TEXT.primary}`}>Close</button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-3 py-3">
+          {logs.length === 0 ? (
+            <p className={`text-xs ${TEXT.tertiary} text-center py-8`}>Nothing logged yet.</p>
+          ) : (
+            <div className="flex flex-col gap-1">
+              {logs.map((log) => (
+                <button
+                  key={log.id}
+                  onClick={() => onSelectExercise(log.exerciseName)}
+                  className={`flex items-center justify-between gap-3 w-full text-left px-3.5 py-3 ${RADIUS.md} hover:bg-[var(--surface-hover)] transition-colors`}
+                >
+                  <span className={`text-sm ${TEXT.primary}`}>{log.exerciseName}</span>
+                  <span className={`text-xs ${TEXT.tertiary}`}>{log.setsPerformed} sets</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

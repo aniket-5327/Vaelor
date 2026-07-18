@@ -50,6 +50,14 @@ export const VAELOR_PLUS_FEATURES: Record<VaelorPlusFeature, { title: string; be
     title: "Advanced Analytics is a Vaelor Plus feature",
     benefit: "Deeper trend analysis beyond the basics — recovery correlation, FFMI trajectory, and projected timelines.",
   },
+  workoutTemplates: {
+    title: "Workout Templates are a Vaelor Plus feature",
+    benefit: "Save your training-day splits and log a full session in one tap instead of every time.",
+  },
+  recommendedSets: {
+    title: "Set Recommendations are a Vaelor Plus feature",
+    benefit: "A per-exercise set target built from your training experience, goal, and logged history.",
+  },
 };
 
 /** Tiers that unlock Vaelor Plus-only surfaces. Centralised so gating never drifts. */

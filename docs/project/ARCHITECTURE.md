@@ -26,9 +26,10 @@ src/
 ├── main.tsx              22 lines — React root, ErrorBoundary wrap, visibility-pause effect
 ├── types.ts             185 lines — every shared TS type/interface in one file
 ├── index.css, vite-env.d.ts
-├── components/         26 files (+ TrainingScreen.tsx, 2026-07-07 placeholder) — every screen + shared UI component, flat
+├── components/         28 files — every screen + shared UI component, flat
 │   ├── Profile/         ProfileDrawer.tsx, EditProfileMenu.tsx, VaelorPlusSection.tsx
-│   └── Legal/            LegalPage.tsx
+│   ├── Legal/            LegalPage.tsx
+│   └── Training/         WorkoutSearchSheet.tsx, WorkoutTemplateBuilder.tsx, WorkoutLogModal.tsx (2026-07-07)
 ├── config/
 │   └── legal.ts         SUPPORT_EMAIL + LEGAL_ROUTES constants
 ├── styles/              7 files — Design System v2 tokens (§6)
@@ -128,7 +129,45 @@ Barcode-sourced food data is **separate** from this file — it comes from the O
 - **No automated tests** — no Jest/Vitest, no test files. `docs/release/post-launch-roadmap.md` (L3) already flags this as a backlog item for `recoveryEngine`/`subscription`/`storageSync`.
 - **`GeminiAnalysisPayload` type name** persists in `types.ts`, `App.tsx`, `firebase.ts`, `mockData.ts` — a naming leftover from the removed Gemini pipeline (functionally inert; purely a naming/legibility issue).
 
-## 12. Related Documents
+## 12. Training
+
+Built 2026-07-08, following every existing pattern exactly rather than inventing new
+ones (browser-verified end-to-end — search, log, templates all work).
+
+- **UI**: `TrainingScreen.tsx` (hub, 3 action cards: Search Workout / Workout Templates
+  / Recent Workouts) + `components/Training/WorkoutSearchSheet.tsx` (mirrors
+  `NISearchBox.tsx`), `WorkoutTemplateBuilder.tsx` (mirrors `TemplateBuilderOverlay`),
+  `WorkoutLogModal.tsx` (sets-performed stepper + Recommended Sets + an (i)-button
+  explainer sheet, matching the Dashboard's four-metric-card info-modal pattern).
+- **Data**: `Exercise`/`WorkoutLog` types in `types.ts` (mirrors `NIFood`/`FoodLog`);
+  `WorkoutTemplate`/`WorkoutTemplateItem` co-located in a new `workoutTemplates.ts`
+  (mirrors `MealTemplate` living in `templates.ts`, not `types.ts` — kept as a
+  **parallel file, not a generalized/shared one**, since `templates.ts`'s validation is
+  tightly coupled to meal-item shape and refactoring it wasn't warranted for this pass).
+- **Storage**: `workoutLogs` (top-level Firestore collection, `userId` field, mirrors
+  `foodLogs`) + `users/{uid}/workoutTemplates` (subcollection, mirrors `mealTemplates`,
+  with its own rule block — subcollections don't inherit the parent `/users/{userId}`
+  match). Both mirrored to localStorage (`vaelor_workout_logs`,
+  `vaelor_workout_templates`) and wired into `App.tsx`'s full fetch/merge/upload-
+  reconciliation cycle and every account-switch/logout/erase cache-clear site.
+- **Exercise database**: `trainingDatabase.ts`, 86 curated movements (deliberately not
+  exhaustive — see [DECISIONS.md](DECISIONS.md)/Session 7 risk on scope creep).
+- **Engine**: `trainingEngine.ts`'s `computeRecommendedSets()` — deterministic, based on
+  onboarding biometrics (training experience, goal, activity level) plus a progressive
+  nudge from the exercise's own logged history. Accepts `RecoveryData`/
+  `ProgressDiagnosisResult` as optional inputs (one-directional — reads their output,
+  never modifies `recoveryEngine.ts`/`progressDiagnosisEngine.ts`) but **v1 does not yet
+  wire real Recovery/Progress data in** — the UI currently calls it without those
+  params, so only the cold-start/own-history formula is live today. When Recovery data
+  *is* supplied, it acts only as a downward safety brake (never increases the number).
+- **Gating**: `workoutTemplates` and `recommendedSets` are defined in
+  `VAELOR_PLUS_FEATURES` (copy exists) but **not behaviorally wired** — no
+  `isVaelorPlusFeatureLocked`/`LockedFeatureSheet` check exists yet, so everything is
+  currently free/unlocked regardless of subscription tier. Flagged, not silently gapped.
+- **Not built**: delete-workout-log, delete-workout-template (no tombstone/reconciliation
+  logic exists for either, correctly, since there's no delete UI to reconcile).
+
+## 13. Related Documents
 
 - [DECISIONS.md](DECISIONS.md) — why the architecture looks like this (Capacitor vs. alternatives, Gemini removal, no-backend stance, etc.)
 - [ROADMAP.md](ROADMAP.md) — what's built vs. outstanding against the public-launch bar

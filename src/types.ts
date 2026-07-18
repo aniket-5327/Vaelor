@@ -66,7 +66,9 @@ export type VaelorPlusFeature =
   | 'weeklyReport'
   | 'mealTemplates'
   | 'adaptiveTargets'
-  | 'advancedAnalytics';
+  | 'advancedAnalytics'
+  | 'workoutTemplates'
+  | 'recommendedSets';
 
 /** Free-tier daily caps. Plus is unlimited for both. */
 export type MeteredFeature = 'foodLog' | 'barcodeScan';
@@ -137,6 +139,28 @@ export interface SleepLog {
 export interface WeightLog {
   id: string;
   weight: number;
+  timestamp: number;
+  adherenceDay?: string;
+}
+
+/**
+ * Training exercise catalog entry (src/utils/trainingDatabase.ts), mirrors
+ * NIFood's role for the food database — a static, curated reference list.
+ */
+export interface Exercise {
+  name: string;
+  muscleGroup: 'Chest' | 'Back' | 'Shoulders' | 'Arms' | 'Legs' | 'Core' | 'Full Body';
+  equipment: 'Barbell' | 'Dumbbell' | 'Machine' | 'Cable' | 'Bodyweight';
+}
+
+// `adherenceDay`: same purpose as FoodLog/SleepLog/WeightLog — captured once at
+// creation via getAdherenceDateStr(), never recomputed from a raw timestamp on
+// read. See FoodLog's doc comment for why.
+export interface WorkoutLog {
+  id: string;
+  exerciseName: string; // matches Exercise.name in trainingDatabase.ts
+  setsPerformed: number;
+  recommendedSets: number; // snapshot of what was recommended at log time, for history/progression — not re-derived later
   timestamp: number;
   adherenceDay?: string;
 }

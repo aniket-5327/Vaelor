@@ -28,12 +28,16 @@ import { BACKGROUND, TEXT, COLOR } from "./styles/colors";
 import { RADIUS } from "./styles/radii";
 import { FONT } from "./styles/typography";
 import { calculatePhysiqueCore, runPhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
-import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WeeklySnapshot, SubscriptionState } from "./types";
-import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, mergeLogs, addToDeletedLogs, loadDeletedLogIds, loadWeeklySnapshots, saveWeeklySnapshots, safeSetItem } from "./utils/storageSync";
+import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionState } from "./types";
+import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, loadWorkoutLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, saveWorkoutLogs, mergeLogs, addToDeletedLogs, loadDeletedLogIds, loadWeeklySnapshots, saveWeeklySnapshots, safeSetItem } from "./utils/storageSync";
 import {
   MealTemplate, loadTemplates, loadCachedTemplates, saveTemplate, saveTemplates,
   markTemplateDeletedLocally, removeTombstone, mergeTemplates, validateTemplates,
 } from "./utils/templates";
+import {
+  WorkoutTemplate, loadWorkoutTemplates, loadCachedWorkoutTemplates, saveWorkoutTemplate, saveWorkoutTemplates,
+  mergeWorkoutTemplates, validateWorkoutTemplates,
+} from "./utils/workoutTemplates";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { Capacitor } from "@capacitor/core";
 import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
@@ -49,9 +53,11 @@ import {
   fetchUserFoodLogs,
   fetchUserSleepLogs,
   fetchUserWeightLogs,
+  fetchUserWorkoutLogs,
   saveUserFoodLog,
   saveUserSleepLog,
   saveUserWeightLog,
+  saveUserWorkoutLog,
   deleteUserWeightLog,
   deleteUserSleepLog,
   deleteUserFoodLog,
@@ -62,6 +68,8 @@ import {
   fetchUserTemplates,
   saveUserTemplate,
   deleteUserTemplate,
+  fetchUserWorkoutTemplates,
+  saveUserWorkoutTemplate,
   updateSubscriptionState,
   isFirebaseSetupPlaceholder,
   CLOUD_SYNC_ENABLED
@@ -111,6 +119,10 @@ interface StandardAppScreenProps {
   templates: MealTemplate[];
   onAddTemplate: (template: MealTemplate) => void;
   onDeleteTemplate: (id: string) => void;
+  workoutLogs: WorkoutLog[];
+  workoutTemplates: WorkoutTemplate[];
+  onAddWorkoutLog: (log: WorkoutLog) => void;
+  onAddWorkoutTemplate: (template: WorkoutTemplate) => void;
   onGoogleSignIn?: () => Promise<void>;
   /** Non-null when a Firestore write has failed. Shown as a dismissible banner. */
   syncError: string | null;
@@ -143,6 +155,10 @@ function StandardAppScreen({
   templates,
   onAddTemplate,
   onDeleteTemplate,
+  workoutLogs,
+  workoutTemplates,
+  onAddWorkoutLog,
+  onAddWorkoutTemplate,
   subscriptionState,
   onGoogleSignIn,
   syncError,
@@ -254,6 +270,10 @@ function StandardAppScreen({
         templates={templates}
         onAddTemplate={onAddTemplate}
         onDeleteTemplate={onDeleteTemplate}
+        workoutLogs={workoutLogs}
+        workoutTemplates={workoutTemplates}
+        onAddWorkoutLog={onAddWorkoutLog}
+        onAddWorkoutTemplate={onAddWorkoutTemplate}
         onGoogleSignIn={onGoogleSignIn}
         subscriptionState={subscriptionState}
         onEntitlementChange={onEntitlementChange}
@@ -279,6 +299,10 @@ interface PreviewAppScreenProps {
   templates: MealTemplate[];
   onAddTemplate: (template: MealTemplate) => void;
   onDeleteTemplate: (id: string) => void;
+  workoutLogs: WorkoutLog[];
+  workoutTemplates: WorkoutTemplate[];
+  onAddWorkoutLog: (log: WorkoutLog) => void;
+  onAddWorkoutTemplate: (template: WorkoutTemplate) => void;
   snapshots?: WeeklySnapshot[];
 }
 
@@ -298,7 +322,11 @@ function PreviewAppScreen({
   onDeleteFoodLog,
   templates,
   onAddTemplate,
-  onDeleteTemplate
+  onDeleteTemplate,
+  workoutLogs,
+  workoutTemplates,
+  onAddWorkoutLog,
+  onAddWorkoutTemplate
 }: PreviewAppScreenProps) {
   // mockAnswers is only ever needed on /preview-* QA routes — dynamic-imported here
   // so its (small) module never rides along in the eager production bundle for
@@ -332,6 +360,10 @@ function PreviewAppScreen({
         templates={templates}
         onAddTemplate={onAddTemplate}
         onDeleteTemplate={onDeleteTemplate}
+        workoutLogs={workoutLogs}
+        workoutTemplates={workoutTemplates}
+        onAddWorkoutLog={onAddWorkoutLog}
+        onAddWorkoutTemplate={onAddWorkoutTemplate}
         snapshots={snapshots}
         subscriptionState={{ subscriptionTier: "premium", entitlementSource: "promo" }}
       />
@@ -540,10 +572,15 @@ function AppInner() {
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>(() => loadFoodLogs());
   const [sleepLogs, setSleepLogs] = useState<SleepLog[]>(() => loadSleepLogs());
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>(() => loadWeightLogs());
+  const [workoutLogs, setWorkoutLogs] = useState<WorkoutLog[]>(() => loadWorkoutLogs());
   const [weeklySnapshots, setWeeklySnapshots] = useState<WeeklySnapshot[]>(() => loadWeeklySnapshots());
   // Meal templates — App owns the state, Firestore sync, migration, merge and
   // deletion reconciliation. ProgressScreen is a UI-only consumer of this state.
   const [templates, setTemplates] = useState<MealTemplate[]>(() => loadTemplates());
+  // Workout templates — same ownership model as meal templates above, but
+  // deliberately simpler sync (no delete flow exists yet, so no tombstone
+  // reconciliation is needed — see docs/project/CLAUDE_MEMORY.md Session 8/9).
+  const [workoutTemplates, setWorkoutTemplates] = useState<WorkoutTemplate[]>(() => loadWorkoutTemplates());
   
   const [syncStatus, setSyncStatus] = useState({
     auth: "PENDING",       // PENDING, OK, FAIL, NO_ACTIVE_USER
@@ -759,8 +796,10 @@ function AppInner() {
             setFoodLogs([]);
             setSleepLogs([]);
             setWeightLogs([]);
+            setWorkoutLogs([]);
             setWeeklySnapshots([]);
             setTemplates([]);
+            setWorkoutTemplates([]);
             // Entitlement is per-account: a premium/trial cached for account A
             // must not leak onto account B on a shared device (would unlock Plus
             // until the Firestore fetch reconciles, or indefinitely if it stalls).
@@ -772,6 +811,7 @@ function AppInner() {
             localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
+            localStorage.removeItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
@@ -892,10 +932,11 @@ function AppInner() {
           // device for the whole session and re-uploads local ones needlessly.
           // A genuinely offline fetch still resolves fast (fetchUser*Logs catches
           // and returns []), so this only extends patience for slow networks.
-          const [fLogs, sLogs, wLogs] = await Promise.all([
+          const [fLogs, sLogs, wLogs, workoutFetchedLogs] = await Promise.all([
             withTimeout(fetchUserFoodLogs(firebaseUser.uid), 5000, "fetchUserFoodLogs", [], timeoutHandler),
             withTimeout(fetchUserSleepLogs(firebaseUser.uid), 5000, "fetchUserSleepLogs", [], timeoutHandler),
-            withTimeout(fetchUserWeightLogs(firebaseUser.uid), 5000, "fetchUserWeightLogs", [], timeoutHandler)
+            withTimeout(fetchUserWeightLogs(firebaseUser.uid), 5000, "fetchUserWeightLogs", [], timeoutHandler),
+            withTimeout(fetchUserWorkoutLogs(firebaseUser.uid), 5000, "fetchUserWorkoutLogs", [], timeoutHandler)
           ]);
 
           // Read current local logs directly from localStorage at merge time.
@@ -906,6 +947,7 @@ function AppInner() {
           const localFood   = loadFoodLogs();
           const localSleep  = loadSleepLogs();
           const localWeight = loadWeightLogs();
+          const localWorkout = loadWorkoutLogs();
 
           // Merge: union of local + cloud, deduplicated by id, sorted chronologically.
           // Local-only entries (offline logs) are preserved.
@@ -914,6 +956,7 @@ function AppInner() {
           const mergedFood   = mergeLogs(localFood,   fLogs);
           const mergedSleep  = mergeLogs(localSleep,  sLogs);
           const mergedWeight = mergeLogs(localWeight, wLogs);
+          const mergedWorkout = mergeLogs(localWorkout, workoutFetchedLogs);
 
           // Commit merged result to React state and localStorage — but only if
           // the active account hasn't changed while the fetch was in flight.
@@ -921,9 +964,11 @@ function AppInner() {
             setFoodLogs(mergedFood);
             setSleepLogs(mergedSleep);
             setWeightLogs(mergedWeight);
+            setWorkoutLogs(mergedWorkout);
             saveFoodLogs(mergedFood);
             saveSleepLogs(mergedSleep);
             saveWeightLogs(mergedWeight);
+            saveWorkoutLogs(mergedWorkout);
           } else {
             console.warn("[Vaelor Log Sync] Active user changed during log fetch — skipping commit to avoid cross-account overwrite.");
           }
@@ -947,15 +992,17 @@ function AppInner() {
             const cloudFoodIds   = new Set(fLogs.map(l => l.id));
             const cloudSleepIds  = new Set(sLogs.map(l => l.id));
             const cloudWeightIds = new Set(wLogs.map(l => l.id));
+            const cloudWorkoutIds = new Set(workoutFetchedLogs.map(l => l.id));
 
             const foodToUpload   = mergedFood.filter(l   => !cloudFoodIds.has(l.id));
             const sleepToUpload  = mergedSleep.filter(l  => !cloudSleepIds.has(l.id));
             const weightToUpload = mergedWeight.filter(l => !cloudWeightIds.has(l.id));
+            const workoutToUpload = mergedWorkout.filter(l => !cloudWorkoutIds.has(l.id));
 
-            const totalPending = foodToUpload.length + sleepToUpload.length + weightToUpload.length;
+            const totalPending = foodToUpload.length + sleepToUpload.length + weightToUpload.length + workoutToUpload.length;
 
             if (totalPending > 0) {
-              console.log(`[Vaelor Log Reconciliation] Uploading ${totalPending} offline-only log(s) to Firestore (food: ${foodToUpload.length}, sleep: ${sleepToUpload.length}, weight: ${weightToUpload.length}).`);
+              console.log(`[Vaelor Log Reconciliation] Uploading ${totalPending} offline-only log(s) to Firestore (food: ${foodToUpload.length}, sleep: ${sleepToUpload.length}, weight: ${weightToUpload.length}, workout: ${workoutToUpload.length}).`);
 
               // Promise.allSettled ensures all uploads are attempted independently.
               // A single Firestore write failure does not abort the other uploads.
@@ -964,7 +1011,8 @@ function AppInner() {
               const uploadResults = await Promise.allSettled([
                 ...foodToUpload.map(l   => saveUserFoodLog(firebaseUser.uid, l)),
                 ...sleepToUpload.map(l  => saveUserSleepLog(firebaseUser.uid, l)),
-                ...weightToUpload.map(l => saveUserWeightLog(firebaseUser.uid, l))
+                ...weightToUpload.map(l => saveUserWeightLog(firebaseUser.uid, l)),
+                ...workoutToUpload.map(l => saveUserWorkoutLog(firebaseUser.uid, l))
               ]);
 
               const failedCount = uploadResults.filter(r => r.status === "rejected").length;
@@ -1093,6 +1141,63 @@ function AppInner() {
               isTemplateSyncInProgress.current = false;
             }
           }
+
+          // ─── Workout Template Sync: Fetch + Migrate + Merge ────────────────────
+          // Same shape as Meal Template Sync above, deliberately simplified: no
+          // tombstone/deletion reconciliation section, because no delete-workout-
+          // template flow exists yet (nothing to reconcile). Add one here if a
+          // delete UI is built later — do not add delete capability silently
+          // without updating this sync to match.
+          if (CLOUD_SYNC_ENABLED && !isWorkoutTemplateSyncInProgress.current) {
+            isWorkoutTemplateSyncInProgress.current = true;
+            const isStillActiveUser = () => auth.currentUser?.uid === firebaseUser.uid;
+            try {
+              const rawWorkoutTemplates = await withTimeout(
+                fetchUserWorkoutTemplates(firebaseUser.uid), 2000, "fetchUserWorkoutTemplates", null, timeoutHandler
+              );
+
+              if (!isStillActiveUser()) {
+                console.warn("[WorkoutTemplates] Active user changed during fetch — aborting sync (no commit).");
+              } else if (rawWorkoutTemplates === null) {
+                console.warn("[WorkoutTemplates] Fetch failed/timed out — keeping local cache, skipping merge/commit.");
+              } else {
+                const firestoreWorkoutTemplates = validateWorkoutTemplates(rawWorkoutTemplates, "Firestore");
+                const localCachedWorkout = loadCachedWorkoutTemplates();
+                const liveLocalWorkout = localCachedWorkout.filter((e) => !e._deletedAt);
+
+                if (firestoreWorkoutTemplates.length === 0 && liveLocalWorkout.length > 0) {
+                  console.log(`[WorkoutTemplates] Migrating ${liveLocalWorkout.length} local template(s) to Firestore.`);
+                  await Promise.allSettled(liveLocalWorkout.map((t) => saveUserWorkoutTemplate(firebaseUser.uid, t)));
+                  if (isStillActiveUser()) {
+                    const mergedWtpl = mergeWorkoutTemplates(liveLocalWorkout, localCachedWorkout);
+                    setWorkoutTemplates(mergedWtpl);
+                    saveWorkoutTemplates(mergedWtpl);
+                  } else {
+                    console.warn("[WorkoutTemplates] Active user changed during migration — skipping local commit.");
+                  }
+                } else {
+                  const mergedWtpl = mergeWorkoutTemplates(firestoreWorkoutTemplates, localCachedWorkout);
+                  setWorkoutTemplates(mergedWtpl);
+                  saveWorkoutTemplates(mergedWtpl);
+
+                  if (isStillActiveUser()) {
+                    const firestoreWorkoutIds = new Set(firestoreWorkoutTemplates.map((t) => t.id));
+                    const missingLocalWorkoutTemplates = mergedWtpl.filter((t) => !firestoreWorkoutIds.has(t.id));
+                    if (missingLocalWorkoutTemplates.length > 0) {
+                      console.log(`[WorkoutTemplates] Reconciling ${missingLocalWorkoutTemplates.length} local-only template(s) to Firestore.`);
+                      await Promise.allSettled(
+                        missingLocalWorkoutTemplates.map((t) => saveUserWorkoutTemplate(firebaseUser.uid, t))
+                      );
+                    }
+                  }
+                }
+              }
+            } catch (e) {
+              console.warn("[WorkoutTemplates] Sync failed, keeping local cache:", e);
+            } finally {
+              isWorkoutTemplateSyncInProgress.current = false;
+            }
+          }
         } catch (err) {
           console.warn("Vaelor Sync Warning Exception managed: ", err);
 
@@ -1116,14 +1221,17 @@ function AppInner() {
               setFoodLogs([]);
               setSleepLogs([]);
               setWeightLogs([]);
+              setWorkoutLogs([]);
               setWeeklySnapshots([]);
               setTemplates([]);
+              setWorkoutTemplates([]);
               setSubscriptionState(null);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
+              localStorage.removeItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
               localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
@@ -1405,6 +1513,7 @@ function AppInner() {
   // overlapping onAuthStateChanged firings (e.g. login → logout → login) from running
   // the template sync concurrently. Released in a finally block so it never sticks.
   const isTemplateSyncInProgress = useRef(false);
+  const isWorkoutTemplateSyncInProgress = useRef(false);
 
   // Ensures RevenueCat is configured + its listener registered exactly once per
   // app session, even though onAuthStateChanged can fire repeatedly (token
@@ -1534,14 +1643,17 @@ function AppInner() {
     setFoodLogs([]);
     setSleepLogs([]);
     setWeightLogs([]);
+    setWorkoutLogs([]);
     setWeeklySnapshots([]);
     setTemplates([]);
+    setWorkoutTemplates([]);
     setSubscriptionState(null);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
@@ -1574,14 +1686,17 @@ function AppInner() {
     setFoodLogs([]);
     setSleepLogs([]);
     setWeightLogs([]);
+    setWorkoutLogs([]);
     setWeeklySnapshots([]);
     setTemplates([]);
+    setWorkoutTemplates([]);
 
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
@@ -1623,14 +1738,17 @@ function AppInner() {
     setFoodLogs([]);
     setSleepLogs([]);
     setWeightLogs([]);
+    setWorkoutLogs([]);
     setWeeklySnapshots([]);
     setTemplates([]);
+    setWorkoutTemplates([]);
 
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
@@ -1660,8 +1778,10 @@ function AppInner() {
     setFoodLogs([]);
     setSleepLogs([]);
     setWeightLogs([]);
+    setWorkoutLogs([]);
     setWeeklySnapshots([]);
     setTemplates([]);
+    setWorkoutTemplates([]);
     setSubscriptionState(null);
 
     // Force clear ALL user-specific cache on logout to avoid residual bleed
@@ -1671,6 +1791,7 @@ function AppInner() {
     localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
@@ -2207,6 +2328,32 @@ function AppInner() {
     }
   };
 
+  // Local-first, mirrors handleAddFoodLog's synchronous read-modify-write —
+  // no daily cap in v1 (Training logging is free-tier unlimited; only the
+  // Recommended Sets number itself is Plus-gated, checked in the UI layer).
+  const handleAddWorkoutLog = (log: WorkoutLog) => {
+    const next = [...loadWorkoutLogs(), log];
+    saveWorkoutLogs(next);
+    setWorkoutLogs(next);
+    if (auth.currentUser) {
+      saveUserWorkoutLog(auth.currentUser.uid, log).catch((err) => {
+        console.error("[Vaelor Sync] Workout log cloud save failed:", err);
+        showSyncError("Workout entry saved locally but could not sync to cloud. It will upload automatically on next login.");
+      });
+    }
+  };
+
+  const handleAddWorkoutTemplate = (template: WorkoutTemplate) => {
+    const updated = saveWorkoutTemplate(template); // localStorage (enforces cap)
+    setWorkoutTemplates(updated);
+    if (CLOUD_SYNC_ENABLED && auth.currentUser?.uid) {
+      saveUserWorkoutTemplate(auth.currentUser.uid, template).catch((e) => {
+        console.error("[WorkoutTemplates] Failed to sync new template to Firestore:", e);
+        showSyncError("Workout template saved locally but could not sync to cloud. It will upload automatically on next login.");
+      });
+    }
+  };
+
   const handleAddSleepLog = async (log: SleepLog) => {
     // Stamp adherenceDay HERE (see FoodLog's doc comment / handleAddFoodLog).
     const stampedLog: SleepLog = { ...log, adherenceDay: log.adherenceDay ?? getAdherenceDateStr(log.timestamp) };
@@ -2495,43 +2642,43 @@ function AppInner() {
             } />
 
             {/* Standard Dashboard, Submenu Settings, Data and Custom Sub-Tabs Routes */}
-            <Route path="/dashboard" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/nutrition" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/training" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/progress" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/recovery" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/weekly-report" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/profile" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/settings" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/account" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/about" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/profile/edit" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/profile/logout_confirm" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/profile/settings" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/profile/account" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/profile/about" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/profile/legal" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
-            <Route path="/profile/premium" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/dashboard" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/nutrition" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/training" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/progress" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/recovery" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/weekly-report" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/profile" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/settings" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/account" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/about" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/profile/edit" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/profile/logout_confirm" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/profile/settings" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/profile/account" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/profile/about" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/profile/legal" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
+            <Route path="/profile/premium" element={<StandardAppScreen user={user} answers={answers} aiAnalysis={aiAnalysis} onLogout={handleLogout} onReset={handleReset} onEraseAllData={handleEraseAllData}onUpdateAnswers={handleUpdateAnswers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} snapshots={weeklySnapshots} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onGoogleSignIn={handleGoogleSignIn} syncError={syncError} onDismissSyncError={dismissSyncError} onDeleteAccount={handleDeleteAccount} subscriptionState={subscriptionState} foodLogLimitReached={foodLogLimitReached} onDismissFoodLogLimit={() => setFoodLogLimitReached(false)} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEntitlementChange={applyCustomerInfo} />} />
 
             {/* Preview-Based Simulated Ecosystem Routes */}
-            <Route path="/preview-dashboard" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-nutrition" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-training" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-progress" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-recovery" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-weekly-report" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} snapshots={weeklySnapshots} />} />
-            <Route path="/preview-profile" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-settings" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-account" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-about" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-data" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-profile/edit" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-profile/logout_confirm" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-profile/settings" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-profile/account" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-profile/about" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-profile/legal" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
-            <Route path="/preview-profile/premium" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-dashboard" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-nutrition" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-training" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-progress" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-recovery" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-weekly-report" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} snapshots={weeklySnapshots} />} />
+            <Route path="/preview-profile" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-settings" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-account" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-about" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-data" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-profile/edit" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-profile/logout_confirm" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-profile/settings" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-profile/account" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-profile/about" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-profile/legal" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
+            <Route path="/preview-profile/premium" element={<PreviewAppScreen onLogout={handleLogout} onReset={handleReset} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onAddFoodLog={handleAddFoodLog} onAddSleepLog={handleAddSleepLog} onAddWeightLog={handleAddWeightLog} onDeleteWeightLog={handleDeleteWeightLog} onDeleteSleepLog={handleDeleteSleepLog} onDeleteFoodLog={handleDeleteFoodLog} templates={templates} onAddTemplate={handleAddTemplate} onDeleteTemplate={handleDeleteTemplate} workoutLogs={workoutLogs} workoutTemplates={workoutTemplates} onAddWorkoutLog={handleAddWorkoutLog} onAddWorkoutTemplate={handleAddWorkoutTemplate} onEraseAllData={handleEraseAllData} />} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
