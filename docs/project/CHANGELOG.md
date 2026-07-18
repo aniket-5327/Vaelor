@@ -27,6 +27,7 @@
 - A brief flash of the bare dashboard before the requested Nutrition/Barcode screen opened.
 - A successful Vaelor Plus purchase could leave a user still shown as free-tier; purchase/restore now correctly updates subscription state.
 - Meal templates could log duplicate or delayed entries when logging a multi-item template; template sync now reconciles local-only templates and surfaces sync failures.
+- Nutrition and Training tabs had no desktop width cap (unlike Dashboard/Progress/Recovery/Weekly Report), so their action buttons stretched edge-to-edge on wide screens with large empty gaps; both now match the same responsive cap and arrange into a 2-column grid from tablet width up.
 
 ### Performance
 - Production JS bundle size cut ~42% on first load (521 → 301 KB gzip) via route/vendor code-splitting.

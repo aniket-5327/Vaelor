@@ -87,7 +87,7 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
       </div>
 
       {/* ── Main content ── */}
-      <div className={`${LAYOUT.screenGutter} pt-0 flex flex-col ${LAYOUT.stackGap}`}>
+      <div className={`${LAYOUT.screenGutter} pt-0 flex flex-col ${LAYOUT.stackGap} max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}>
 
         {/* ── Coming Soon hero card ── */}
         <motion.div
@@ -120,6 +120,7 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
             </div>
           </div>
 
+          <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-2">
           {ACTIONS.map((action, i) => (
             <motion.button
               key={action.title}
@@ -151,6 +152,7 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
               <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} shrink-0`} />
             </motion.button>
           ))}
+          </div>
         </div>
 
       </div>

@@ -1199,3 +1199,238 @@ designed" issue by inspecting real output instead of trusting clean code (first 
 Session 9's `PreviewAppScreen` gap). Worth continuing to verify outcomes, not just
 implementations, especially for anything involving sorting/ranking/filtering logic
 where a coincidental-but-plausible result is easy to mistake for a correct one.
+
+---
+
+### Session 12 — 2026-07-18 — Desktop/tablet responsive layout (backfilled)
+
+#### User Request
+"Design and implement a proper desktop/tablet experience for Vaelor" — the app rendered
+as a narrow mobile-sized column on desktop monitors. Preserve mobile completely, keep
+`/preview-*` phone-sized, no separate desktop pages. Followed up same session: "sleep
+engine and consistency blocks are MASSIVE on pc... make those cards the same size as
+the cards in dashboard, and add them beside the circle, under the info."
+
+#### Work Completed
+1. Investigated and found the root cause: `LuxuryDeviceShell.tsx` (the single global
+   wrapper around every route) capped everything at `md:max-w-[420px]` with phone-bezel
+   chrome from 768px up — applied to real app routes and `/preview-*` alike, with no
+   route awareness. Three screens (`RecoveryScreen`, `ProgressScreen`,
+   `WeeklyReportScreen`) *also* independently capped their own content at
+   `max-w-lg`/512px regardless of the shell.
+2. Route-branched `LuxuryDeviceShell` on `useLocation().pathname.startsWith('/preview-')`:
+   preview keeps the original phone mockup byte-for-byte; standard routes get a
+   chrome-free shell, full-bleed on mobile, fluid on tablet, capped/centered at
+   `xl:max-w-[1600px]` on desktop.
+3. Relaxed the three per-screen `max-w-lg` caps and paired existing sections into
+   responsive grids on Dashboard (Protocol+Metrics), Progress (ring+adherence,
+   macro+logs), Recovery (Score+Warnings), Weekly Report (Review+Story,
+   Nutrition+Issues, widened 4-factor grid) — layout-only, no business logic touched.
+4. **Caught during browser verification, not anticipated in the plan**: the new
+   `md:`/`xl:` viewport breakpoints would wrongly fire *inside* the still-420px preview
+   mockup whenever it's viewed on an actual desktop monitor (its primary real-world use
+   case), squeezing a multi-column layout into a phone-width box. Fixed by converting
+   every new responsive class to Tailwind v4 container queries (`@[768px]:`,
+   `@[1280px]:`) anchored to a single `@container` on `LuxuryDeviceShell`'s content
+   wrapper — see [ARCHITECTURE.md](ARCHITECTURE.md) §6 for the convention this
+   established for future responsive work in the tab shell.
+5. Follow-up fix: `Sleep Engine`/`Consistency` factor cards on Recovery were
+   `aspect-square` stretched across half of the new, much-wider desktop column,
+   blowing them up to huge squares. Moved them into the right-hand column beside the
+   Recovery Score ring (under the Warnings/Calibration block) and capped their width
+   from tablet up (`@[768px]:max-w-xs`) so they stay dashboard-card-sized instead of
+   scaling with the container.
+6. QA'd all four modified screens at 390/768/1366/1920px. Real authenticated routes
+   (`/dashboard` etc.) require live Google Sign-In, which couldn't be completed in this
+   environment — user opted to proxy via `/preview-*` content, temporarily forcing it
+   through the standard chassis branch (`isPreview = ... && false`, always reverted
+   before build/commit) to see real component content at desktop widths without auth.
+
+#### Files Modified
+- `src/components/LuxuryDeviceShell.tsx` — route-branch + `@container`
+- `src/components/ResultsDashboard.tsx` — Protocol+Metrics grid pairing
+- `src/components/ProgressScreen.tsx` — ring+adherence, macro+logs pairing; max-w fix
+- `src/components/RecoveryScreen.tsx` — Score+Warnings pairing; max-w fix; factor-card
+  resize/reposition (second commit)
+- `src/components/WeeklyReportScreen.tsx` — Review+Story, Nutrition+Issues pairing;
+  widened 4-factor grid; max-w fix
+- `docs/project/ARCHITECTURE.md`, `docs/project/CLAUDE_MEMORY.md` (this entry, backfilled)
+
+#### Validation
+`npm run build` and `npm run lint` (`tsc --noEmit`) clean after every change, including
+after reverting the temporary QA override each time. Browser-verified at all four
+target widths: no horizontal scroll, no clipping, modal positioning correct (chassis's
+pre-existing `transform: translateZ(0)` already scopes `fixed`-position modals to the
+1600px app frame, not the full viewport — confirmed by measurement, no fix needed),
+bottom nav dock clickable and functional via real click-through (not just URL nav),
+mobile pixel-behavior unchanged. One tool-level hiccup: `preview_screenshot` timed out
+repeatedly mid-session (unrelated to the app — console/network/DOM tools kept working);
+resolved by restarting the preview server.
+
+#### Commits
+- `4b433df` — "Responsive: add desktop/tablet layout, keep mobile and preview mockups unchanged"
+- `a6cd739` — "Recovery: shrink Sleep Engine/Consistency cards, move beside score circle"
+
+Both pushed directly to `main` per explicit user instruction ("push" → informed of the
+direct-to-main auto-mode classifier block → user confirmed "push directly").
+
+#### Decisions
+Chose Tailwind v4 container queries over viewport breakpoints for all *content-level*
+responsive classes inside the tab shell (Dashboard/Progress/Recovery/WeeklyReport),
+while keeping the *outer* chassis cap (`xl:max-w-[1600px]` on the shell itself) as a
+plain viewport breakpoint, since that one has no artificially-narrowed ancestor to
+worry about. See [ARCHITECTURE.md](ARCHITECTURE.md) §6 for the full rationale — this
+should be followed by any future responsive work in these screens, not just this
+session's changes.
+
+#### Bugs Found
+1. The `md:`/`xl:`-viewport-breakpoint approach (as originally planned) would have
+   broken `/preview-*` at real desktop widths — fixed same-session via container
+   queries, never shipped. See Decisions above.
+2. `Sleep Engine`/`Consistency` cards on Recovery rendered "MASSIVE" on desktop —
+   `aspect-square` cards with no width cap, stretched across half of a much wider
+   column than they were ever designed for. Fixed same-session (see Work Completed #5).
+
+#### Bugs Fixed
+Both of the above, in the same session they were found — see Work Completed.
+
+#### Remaining Work
+- This session's "find out errors and optimise the PC and tablet version" request
+  continues in Session 13 immediately following this backfilled entry.
+- `NutritionScreen.tsx` and the Profile/Settings sub-screens were **not** touched by
+  this responsive pass — they were untested at desktop width as of this entry and are
+  a natural place to check for the same class of bug (unconstrained cards/grids now
+  living in a much wider container) in Session 13.
+- The floating bottom nav dock centers itself in the full-width desktop shell (up to
+  1600px), which can look visually "lost" in the middle of a wide screen rather than
+  anchored to an edge — explicitly flagged as a known, deliberate non-fix in the
+  original plan (spec asked for page-layout changes only, not nav-chrome redesign).
+  Worth a follow-up design pass if it reads as unpolished in further QA.
+
+#### Notes
+This session ran without the `vaelor-engineering-workflow` skill active for the actual
+implementation work — it was invoked partway through the next request ("find out
+errors and optimise..."), at which point this entry was written retroactively from the
+conversation transcript to keep the memory log continuous. Repository state (the two
+commits above) is authoritative; this entry documents it after the fact per skill rule 19.
+
+---
+
+### Session 13 — 2026-07-18 — Desktop/tablet error sweep: 2 real bugs fixed, 1 false alarm
+
+#### User Request
+"find out errors and optimise the PC and tablet version website of vaelor" — a
+continuation of Session 12's responsive redesign, this time auditing screens that
+weren't part of that original pass.
+
+#### Work Completed
+1. Spawned an Explore agent to survey `NutritionScreen.tsx` and the Profile section
+   (`src/components/Profile/`) for the same class of bug just fixed on Recovery
+   (unconstrained cards/grids now living in a much wider desktop container). Verified
+   its findings directly rather than trusting them on sight (per this project's own
+   established pattern, see Session 11's notes).
+2. **Confirmed bug**: `NutritionScreen.tsx` had **no outer max-width cap at all** —
+   unlike the four screens fixed in Session 12, its 4 action buttons (Food Logging,
+   Meal Templates, Barcode Scanner, Manual Logging) stretched full shell-width (up to
+   1600px) with a large empty gap between the text block and the trailing chevron.
+   Fixed with the same `max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px]`
+   pattern, and arranged the 4 buttons into a `@[768px]:grid-cols-2` grid.
+3. **Confirmed a second instance of the same bug**, not flagged by the survey agent
+   because it predates that agent's scope: `TrainingScreen.tsx` — a screen built by a
+   *different* session (Session 9/10/11, after Session 12's responsive redesign had
+   already shipped) — has the exact same "no cap at all" gap for its 3 action buttons
+   (Search Workout, Workout Templates, Recent Workouts). Fixed identically. All of
+   `TrainingScreen.tsx`'s own sub-modals (`WorkoutSearchSheet`, `WorkoutTemplateBuilder`,
+   `WorkoutLogModal`, `RecentWorkoutsSheet`, `TemplateListSheet`) already use the safe
+   `fixed inset-0 ... max-w-md` centered pattern — no fix needed there.
+4. **False alarm, investigated and reverted same-session**: while spot-checking
+   `ProfileDrawer.tsx` live, found the drawer panel rendering with its content
+   (buttons etc.) positioned entirely off-screen (~x:1760–2144 at a 1920px viewport,
+   ~x:390–722 at 390px) — looked exactly like a `position:fixed; right:0` element
+   miscomputing its offset against `LuxuryDeviceShell`'s `transform`-bearing chassis
+   (a real, subtle class of CSS bug: `transform` on an ancestor creates a new
+   containing block for `fixed` descendants, and `right`/`bottom` offsets in that
+   configuration have known cross-browser quirks). Applied a fix (restructured to a
+   `fixed inset-0 flex justify-end` wrapper, avoiding `right:0` entirely) — but the
+   fix had **zero effect** on the measured position, which was the tell that the
+   diagnosis was wrong. Root-caused properly before shipping the fix: the drawer's
+   *backdrop* — a completely different, dead-simple `opacity: 0 → 1` fade, sharing no
+   code with the drawer's positioning — was **equally stuck** at its initial
+   (invisible) keyframe. `document.visibilityState` read `"hidden"` throughout,
+   confirming this was a **page-wide animation freeze caused by the automated
+   preview-browser tab being backgrounded** (browsers throttle/pause
+   `requestAnimationFrame`-driven work, which Framer Motion depends on, for hidden
+   tabs) — not a real bug in `ProfileDrawer.tsx` at all. **Reverted the speculative
+   fix in full** (`git diff` confirmed byte-identical to the committed version before
+   moving on) rather than leaving unnecessary complexity in place for a problem that
+   doesn't exist.
+5. Considered performance (this session's other ask, "optimise"): no new bundle-size
+   or runtime-perf issues found. The responsive work is pure CSS (container queries,
+   no new JS/libraries), and bundle sizes are consistent with pre-session baselines.
+   Existing perf work (code-splitting, console-stripping, Firestore poll reduction —
+   see [ROADMAP.md](ROADMAP.md) H6/M1) already covers the tracked items; nothing new
+   to add here.
+
+#### Files Modified
+- `src/components/NutritionScreen.tsx` — added max-width cap, 2-col action grid
+- `src/components/TrainingScreen.tsx` — added max-width cap, 2-col action grid
+- `src/components/Profile/ProfileDrawer.tsx` — touched then fully reverted (false alarm, see Bugs Found)
+- `docs/project/ARCHITECTURE.md`, `docs/project/CHANGELOG.md`, `docs/project/CLAUDE_MEMORY.md` (this entry)
+
+#### Validation
+`npm run build` and `npm run lint` (`tsc --noEmit`) clean after every change, including
+after the ProfileDrawer revert. Browser-verified Nutrition and Training at
+390/768/1366/1920px via the same temporary preview-chassis-override technique from
+Session 12 (always reverted before build/commit) — no horizontal scroll, correct
+column counts and width caps at each breakpoint, mobile pixel-behavior unchanged for
+both screens. `git diff --stat` reviewed at session end to confirm only the intended
+files changed.
+
+#### Commits
+None yet this session — pending the user's go-ahead (per this project's commit policy:
+never commit without being asked).
+
+#### Decisions
+When a "fix" produces **zero measurable change** to the symptom, that's a strong signal
+the diagnosis is wrong, not that the fix needs refining further — stop and re-diagnose
+from scratch rather than iterating on the wrong theory. Here, re-checking a completely
+unrelated element (the backdrop) sharing only the animation *mechanism* (not the
+positioning code) was what actually revealed the real cause.
+
+#### Bugs Found
+1. `NutritionScreen.tsx` — no desktop width cap (fixed this session).
+2. `TrainingScreen.tsx` — same gap, in a screen built after Session 12 by a different
+   session, so it never got the Session 12 treatment (fixed this session).
+3. Not a real bug: the apparent `ProfileDrawer.tsx` off-screen-positioning issue — see
+   Work Completed #4. Documented here specifically so a **future session does not
+   re-investigate the same red herring** if it re-tests Profile at a wide viewport in
+   this same preview-browser tool and sees the drawer looking "broken" again — check
+   `document.visibilityState` / `document.hasFocus()` and whether *other* unrelated
+   animations on the page are equally frozen before concluding it's an app bug.
+
+#### Bugs Fixed
+#1 and #2 above, both via the established `max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px]`
++ `@[768px]:grid-cols-2` pattern from Session 12. See [ARCHITECTURE.md](ARCHITECTURE.md)
+§6 for the convention.
+
+#### Remaining Work
+- Any *other* screen built by a session that ran concurrently with or after Session 12
+  (i.e., anything touched during the Training feature's development) should be
+  spot-checked for the same "no width cap" gap if it's ever surfaced at desktop width —
+  `TrainingScreen.tsx` was only caught because this session specifically went looking
+  for it. There's no automated guard against a new screen skipping this convention.
+- The floating bottom nav dock centering issue noted in Session 12 remains an
+  open, deliberate non-fix.
+- Real authenticated-route testing (`/dashboard` etc. via live Google Sign-In) is still
+  not possible in this environment; all verification continues to go through the
+  `/preview-*` content proxy technique.
+
+#### Notes
+The Profile drawer false alarm cost real time but was worth the correction — the
+alternative (shipping a structural rewrite of a modal's positioning for a bug that
+doesn't exist) would have added unreviewed complexity and risk to a component nobody
+asked to have touched. Framer Motion animations in this specific preview-browser tool
+appear to reliably freeze at their initial keyframe when the tab is backgrounded
+(`visibilityState: "hidden"`) even while still responding to programmatic DOM
+queries/clicks — worth remembering as a general caveat for *any* future animation-state
+verification in this tool, not just this component.

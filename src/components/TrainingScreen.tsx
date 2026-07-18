@@ -70,7 +70,7 @@ export function TrainingScreen({
     >
       {/* ── Header ── */}
       <div
-        className={`${LAYOUT.screenGutter} pb-6`}
+        className={`${LAYOUT.screenGutter} pb-6 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}
         style={{ paddingTop: "max(1.5rem, env(safe-area-inset-top))" }}
       >
         <motion.h1
@@ -92,7 +92,7 @@ export function TrainingScreen({
       </div>
 
       {/* ── Action cards ── */}
-      <div className={`${LAYOUT.screenGutter} pt-0 flex flex-col gap-2`}>
+      <div className={`${LAYOUT.screenGutter} pt-0 grid grid-cols-1 @[768px]:grid-cols-2 gap-2 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}>
         {[
           { key: "search" as const, Icon: Search, title: "Search Workout", subtitle: "Find an exercise and log your sets" },
           { key: "templates" as const, Icon: LayoutTemplate, title: "Workout Templates", subtitle: "Save training-day splits like Chest Day" },
