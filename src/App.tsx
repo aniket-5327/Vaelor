@@ -932,12 +932,31 @@ function AppInner() {
           // device for the whole session and re-uploads local ones needlessly.
           // A genuinely offline fetch still resolves fast (fetchUser*Logs catches
           // and returns []), so this only extends patience for slow networks.
-          const [fLogs, sLogs, wLogs, workoutFetchedLogs] = await Promise.all([
+          //
+          // allSettled (not all): withTimeout only guards against a slow promise —
+          // a promise that actually REJECTS (a real Firestore error, e.g. a
+          // permission/config issue on one collection) passes the rejection
+          // through untouched. With Promise.all, one rejected fetch would abort
+          // the whole batch, skipping the merge/commit below for every collection
+          // — including ones that fetched successfully — and silently drop them
+          // from the UI even though they're intact in Firestore. Each collection
+          // must fail independently.
+          const [foodResult, sleepResult, weightResult, workoutResult] = await Promise.allSettled([
             withTimeout(fetchUserFoodLogs(firebaseUser.uid), 5000, "fetchUserFoodLogs", [], timeoutHandler),
             withTimeout(fetchUserSleepLogs(firebaseUser.uid), 5000, "fetchUserSleepLogs", [], timeoutHandler),
             withTimeout(fetchUserWeightLogs(firebaseUser.uid), 5000, "fetchUserWeightLogs", [], timeoutHandler),
             withTimeout(fetchUserWorkoutLogs(firebaseUser.uid), 5000, "fetchUserWorkoutLogs", [], timeoutHandler)
           ]);
+
+          if (foodResult.status === "rejected") console.error("[Vaelor Log Sync] Food log fetch failed:", foodResult.reason);
+          if (sleepResult.status === "rejected") console.error("[Vaelor Log Sync] Sleep log fetch failed:", sleepResult.reason);
+          if (weightResult.status === "rejected") console.error("[Vaelor Log Sync] Weight log fetch failed:", weightResult.reason);
+          if (workoutResult.status === "rejected") console.error("[Vaelor Log Sync] Workout log fetch failed:", workoutResult.reason);
+
+          const fLogs = foodResult.status === "fulfilled" ? foodResult.value : [];
+          const sLogs = sleepResult.status === "fulfilled" ? sleepResult.value : [];
+          const wLogs = weightResult.status === "fulfilled" ? weightResult.value : [];
+          const workoutFetchedLogs = workoutResult.status === "fulfilled" ? workoutResult.value : [];
 
           // Read current local logs directly from localStorage at merge time.
           // This avoids the stale-closure problem: the React state variables
