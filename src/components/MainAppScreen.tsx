@@ -25,6 +25,7 @@ import { WorkoutTemplate } from "../utils/workoutTemplates";
 import { User as FirebaseUser } from "firebase/auth";
 import { runPhysiqueCore } from "../utils/bioCalculators";
 import { isPremiumAccess } from "../utils/subscription";
+import { computeTrainingContext } from "../utils/trainingEngine";
 import { BACKGROUND, TEXT, COLOR } from "../styles/colors";
 import { RADIUS } from "../styles/radii";
 import { FONT } from "../styles/typography";
@@ -206,6 +207,19 @@ export function MainAppScreen({
     return runPhysiqueCore(answers);
   }, [answers]);
 
+  // Recovery + Progress context for the Training tab's set recommendations.
+  // Guarded: this runs at the shell level (not behind a screen error boundary),
+  // so a malformed biomechanics object must degrade to null, never crash the app.
+  // Same deterministic assembly RecoveryScreen uses — see computeTrainingContext.
+  const trainingContext = React.useMemo(() => {
+    try {
+      return computeTrainingContext(answers, biomechanics, foodLogs, sleepLogs, weightLogs);
+    } catch (e) {
+      console.warn("[Training] Failed to assemble recovery/progress context; recommendations fall back to biometrics only.", e);
+      return null;
+    }
+  }, [answers, biomechanics, foodLogs, sleepLogs, weightLogs]);
+
   // ── NutritionScreen → ProgressScreen flow bridge ─────────────────────────
   const [pendingFlow, setPendingFlow] = useState<FoodFlow | null>(null);
 
@@ -298,6 +312,10 @@ export function MainAppScreen({
                     workoutTemplates={workoutTemplates}
                     onAddWorkoutLog={onAddWorkoutLog}
                     onAddWorkoutTemplate={onAddWorkoutTemplate}
+                    recoveryData={trainingContext?.recoveryData ?? null}
+                    progressDiagnosis={trainingContext?.progressDiagnosis ?? null}
+                    subscriptionState={subscriptionState}
+                    onNavigateToVaelorPlus={goToVaelorPlus}
                     onScroll={handleScroll}
                   />
                 </Suspense>

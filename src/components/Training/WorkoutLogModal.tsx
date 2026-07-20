@@ -7,29 +7,43 @@
 
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { X, Info, Minus, Plus } from "lucide-react";
+import { X, Info, Minus, Plus, Lock } from "lucide-react";
 import { Exercise, OnboardingAnswers, WorkoutLog } from "../../types";
 import { computeRecommendedSets } from "../../utils/trainingEngine";
+import type { RecoveryData } from "../../utils/recoveryEngine";
+import type { ProgressDiagnosisResult } from "../../utils/progressDiagnosisEngine";
 import { BACKGROUND, BORDER, TEXT, COLOR } from "../../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../../styles/radii";
 import { FONT } from "../../styles/typography";
 import { button } from "../../styles/buttons";
 
+// Neutral default for free users, who don't see the (gated) recommendation.
+const FREE_DEFAULT_SETS = 3;
+
 interface WorkoutLogModalProps {
   exercise: Exercise;
   answers: OnboardingAnswers;
   recentLogsForExercise: WorkoutLog[];
+  /** Recovery/Progress context (from computeTrainingContext, via MainAppScreen). */
+  recoveryData?: RecoveryData | null;
+  progressDiagnosis?: ProgressDiagnosisResult | null;
+  /** Set Recommendations are a Vaelor Plus feature — gated for free/expired users. */
+  isPremium: boolean;
+  onUnlock: () => void;
   onSave: (log: WorkoutLog) => void;
   onCancel: () => void;
 }
 
-export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, onSave, onCancel }: WorkoutLogModalProps) {
+export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, recoveryData, progressDiagnosis, isPremium, onUnlock, onSave, onCancel }: WorkoutLogModalProps) {
+  // Always computed (and stored on the log) even for free users, so history is
+  // consistent and the progressive-overload signal still works if they upgrade.
+  // Only the *display* of the number is gated, not its computation/storage.
   const { recommendedSets, basis } = useMemo(
-    () => computeRecommendedSets(exercise.name, answers, recentLogsForExercise),
-    [exercise.name, answers, recentLogsForExercise]
+    () => computeRecommendedSets(exercise.name, answers, recentLogsForExercise, recoveryData, progressDiagnosis),
+    [exercise.name, answers, recentLogsForExercise, recoveryData, progressDiagnosis]
   );
 
-  const [setsPerformed, setSetsPerformed] = useState(recommendedSets);
+  const [setsPerformed, setSetsPerformed] = useState(isPremium ? recommendedSets : FREE_DEFAULT_SETS);
   const [showInfo, setShowInfo] = useState(false);
 
   const handleSave = () => {
@@ -62,20 +76,36 @@ export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, onSa
         </div>
 
         <div className="px-6 py-6 flex flex-col gap-6">
-          {/* Recommended */}
-          <div className={`flex items-center justify-between p-4 ${RADIUS.md} border ${COLOR.info.border} ${COLOR.info.tint}`}>
-            <div className="flex flex-col gap-0.5">
-              <span className={`text-[11px] uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>Recommended</span>
-              <span className={`text-2xl font-semibold ${TEXT.primary}`}>{recommendedSets} sets</span>
+          {/* Recommended — Vaelor Plus. Free users see a locked upgrade teaser
+              instead of the number; the value is still computed + stored. */}
+          {isPremium ? (
+            <div className={`flex items-center justify-between p-4 ${RADIUS.md} border ${COLOR.info.border} ${COLOR.info.tint}`}>
+              <div className="flex flex-col gap-0.5">
+                <span className={`text-[11px] uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>Recommended</span>
+                <span className={`text-2xl font-semibold ${TEXT.primary}`}>{recommendedSets} sets</span>
+              </div>
+              <button
+                onClick={() => setShowInfo(true)}
+                className={`w-8 h-8 ${RADIUS.full} ${COLOR.info.tint} border ${COLOR.info.border} flex items-center justify-center ${COLOR.info.text} shrink-0`}
+                aria-label="Why this recommendation"
+              >
+                <Info className="w-4 h-4" />
+              </button>
             </div>
+          ) : (
             <button
-              onClick={() => setShowInfo(true)}
-              className={`w-8 h-8 ${RADIUS.full} ${COLOR.info.tint} border ${COLOR.info.border} flex items-center justify-center ${COLOR.info.text} shrink-0`}
-              aria-label="Why this recommendation"
+              onClick={onUnlock}
+              className={`flex items-center justify-between gap-3 w-full text-left p-4 ${RADIUS.md} border ${COLOR.premium.border} ${COLOR.premium.tint} active:scale-[0.99] transition-transform`}
             >
-              <Info className="w-4 h-4" />
+              <div className="flex flex-col gap-0.5">
+                <span className={`text-[11px] uppercase tracking-[0.15em] ${COLOR.premium.text} font-bold`}>Recommended Sets</span>
+                <span className={`text-sm font-semibold ${TEXT.primary}`}>Unlock with Vaelor Plus</span>
+              </div>
+              <div className={`w-8 h-8 ${RADIUS.full} ${COLOR.premium.tint} border ${COLOR.premium.border} flex items-center justify-center ${COLOR.premium.text} shrink-0`}>
+                <Lock className="w-4 h-4" />
+              </div>
             </button>
-          </div>
+          )}
 
           {/* Sets performed stepper */}
           <div className="flex flex-col gap-2">
@@ -149,8 +179,9 @@ export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, onSa
                 </ul>
                 <p className={`text-xs ${TEXT.disabled} mt-4 leading-relaxed`}>
                   Built from your onboarding profile and your logged history for this
-                  exercise. Recovery Score is factored in as a safety brake once it's
-                  calibrated. This is a deterministic estimate, not medical or coaching advice.
+                  exercise, then adjusted by your Recovery Score (a downward safety brake
+                  when recovery is low) and your Progress signals. This is a deterministic
+                  estimate, not medical or coaching advice.
                 </p>
               </div>
             </motion.div>

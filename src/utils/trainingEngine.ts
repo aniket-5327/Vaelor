@@ -2,21 +2,29 @@
  * trainingEngine — deterministic set-count recommendation for the Training tab.
  *
  * One-directional by design (see docs/project/CLAUDE_MEMORY.md Session 7): this
- * module READS RecoveryData/ProgressDiagnosisResult as optional inputs, it never
- * writes to or is imported by recoveryEngine.ts/progressDiagnosisEngine.ts. Do
- * not wire training data back into the Recovery Score in this pass — that is a
- * deliberately separate, later decision (Session 7 risk: circular engine deps).
+ * module READS RecoveryData/ProgressDiagnosisResult, it never writes to or is
+ * imported by recoveryEngine.ts/progressDiagnosisEngine.ts (which is also why
+ * the assembly helper below can safely import from both — nothing imports this
+ * file except UI, so there is no circular edge). Do not wire training data back
+ * into the Recovery Score — that is a deliberately separate, later decision
+ * (Session 7 risk: circular engine deps).
  *
- * v1 scope, stated plainly (do not oversell in UI copy): the recommendation is
- * built from onboarding biometrics + this exercise's own logged history, always.
- * RecoveryData is consulted only as a safety brake (poor recovery → fewer sets,
- * never more) when a real, calibrated score is available. ProgressDiagnosis is
- * not yet mathematically incorporated — accepted as an input for forward
- * compatibility but not used in v1's math.
+ * How the recommendation is built (deterministic, no AI — keep UI copy honest):
+ *   1. Base volume from onboarding biometrics (experience, goal, activity level).
+ *   2. A progressive-overload nudge from this exercise's own logged history.
+ *   3. Recovery Score as a downward-only safety brake (low recovery → fewer sets,
+ *      never more) once a real, calibrated score exists.
+ *   4. Progress diagnosis gates the step-2 nudge: it won't pile volume on top of
+ *      an intake problem ('Intake Off Target') even if the lift history says to.
+ * Steps 3–4 only fire when real Recovery/Progress data is supplied (wired via
+ * computeTrainingContext + MainAppScreen); with no data the engine degrades to
+ * the biometrics + own-history baseline.
  */
 
-import { OnboardingAnswers, TrainingExperience, PhysiqueGoal, ActivityLevel, WorkoutLog } from "../types";
+import { OnboardingAnswers, TrainingExperience, PhysiqueGoal, ActivityLevel, WorkoutLog, FoodLog, SleepLog, WeightLog } from "../types";
+import { computeRecoveryData, computeAdaptiveTargetReview } from "./recoveryEngine";
 import type { RecoveryData } from "./recoveryEngine";
+import { computeProgressDiagnosis } from "./progressDiagnosisEngine";
 import type { ProgressDiagnosisResult } from "./progressDiagnosisEngine";
 
 const MIN_RECOMMENDED_SETS = 2;
@@ -62,15 +70,17 @@ function clamp(n: number): number {
  * @param answers         Onboarding biometrics — always available (required at signup).
  * @param recentLogsForExercise  This user's past WorkoutLog entries for this exact
  *   exercise, most-recent-first is not required — only the last 2 by timestamp are read.
- * @param recoveryData    Optional. Only applied if a real, calibrated score exists.
- * @param progressDiagnosis  Optional. Not yet used in the math — see module doc.
+ * @param recoveryData    Optional. Downward-only safety brake; only applied if a real,
+ *   calibrated, unlocked score exists.
+ * @param progressDiagnosis  Optional. Gates the progressive-overload nudge — holds
+ *   volume steady when overall intake is off-plan ('Intake Off Target').
  */
 export function computeRecommendedSets(
   exerciseName: string,
   answers: OnboardingAnswers,
   recentLogsForExercise: WorkoutLog[],
   recoveryData?: RecoveryData | null,
-  _progressDiagnosis?: ProgressDiagnosisResult | null
+  progressDiagnosis?: ProgressDiagnosisResult | null
 ): RecommendedSetsResult {
   const basis: string[] = [];
 
@@ -89,18 +99,23 @@ export function computeRecommendedSets(
     basis.push(`${answers.activityLevel.toLowerCase()} activity level`);
   }
 
-  // Progressive nudge from this exercise's own logged history — the closest
-  // thing to "progress page" input available without recomputing the full
-  // diagnosis engine (see module doc). Looks at the last 2 sessions only.
+  // Progressive nudge from this exercise's own logged history. Looks at the
+  // last 2 sessions only.
   const recent = [...recentLogsForExercise]
     .sort((a, b) => b.timestamp - a.timestamp)
     .slice(0, 2);
   if (recent.length >= 2) {
     const metOrExceeded = recent.every((log) => log.setsPerformed >= log.recommendedSets);
     const fellShort = recent.every((log) => log.setsPerformed < log.recommendedSets);
-    if (metOrExceeded) {
+    // Progress diagnosis gates the increase: if overall intake is off-plan,
+    // don't add training volume on top of a fueling problem — hold steady even
+    // though the lift history alone would say to progress.
+    const intakeOffPlan = progressDiagnosis?.diagnosis === "Intake Off Target";
+    if (metOrExceeded && !intakeOffPlan) {
       sets += 1;
       basis.push(`hit your last ${recent.length} sessions' targets for ${exerciseName}`);
+    } else if (metOrExceeded && intakeOffPlan) {
+      basis.push(`held steady — you're hitting ${exerciseName} targets, but Progress shows your intake is off-plan`);
     } else if (fellShort) {
       basis.push(`held steady — recent ${exerciseName} sessions came in under target`);
     }
@@ -116,4 +131,57 @@ export function computeRecommendedSets(
   }
 
   return { recommendedSets: clamp(sets), basis };
+}
+
+/** The Recovery + Progress context the recommendation engine consumes. */
+export interface TrainingContext {
+  recoveryData: RecoveryData;
+  progressDiagnosis: ProgressDiagnosisResult;
+}
+
+/**
+ * Assembles the Recovery/Progress context for the Training tab from the same
+ * inputs RecoveryScreen uses (biomechanics-derived targets + strategy +
+ * classification + the three log types). Replicates RecoveryScreen's exact
+ * assembly deliberately rather than sharing state with it — both are pure and
+ * deterministic (same inputs → same output), so there is no consistency risk,
+ * and this avoids refactoring the much-iterated RecoveryScreen. This is the
+ * "clean way to read Recovery data outside RecoveryScreen" flagged as the hard
+ * part in Session 7.
+ *
+ * `biomechanics` is the runPhysiqueCore(answers) output (typed `any` at every
+ * existing call site — RecoveryScreen included). Callers should guard the call
+ * (try/catch) since a malformed biomechanics object would throw.
+ */
+export function computeTrainingContext(
+  answers: OnboardingAnswers,
+  biomechanics: any,
+  foodLogs: FoodLog[],
+  sleepLogs: SleepLog[],
+  weightLogs: WeightLog[],
+  currentTime: number = Date.now()
+): TrainingContext {
+  const targetCals = biomechanics.targetCalories;
+  const targetPro = biomechanics.macros.protein.grams;
+  const targetCarbs = biomechanics.macros.carbs.grams;
+  const targetFats = biomechanics.macros.fats.grams;
+  const strategy: string = biomechanics.recommendedStrategy;
+
+  const recoveryData = computeRecoveryData({
+    foodLogs, sleepLogs, weightLogs, currentTime,
+    targetCals, targetPro, targetCarbs, targetFats, strategy,
+    bodyweightFallback: answers.weight,
+  });
+
+  const review = computeAdaptiveTargetReview(recoveryData, strategy, targetCals);
+  const progressDiagnosis = computeProgressDiagnosis({
+    recoveryData,
+    adaptiveTargetReview: review,
+    recommendedStrategy: strategy,
+    targetCalories: targetCals,
+    targetProteinGrams: targetPro,
+    classification: biomechanics.classification,
+  });
+
+  return { recoveryData, progressDiagnosis };
 }

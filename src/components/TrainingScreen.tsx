@@ -10,13 +10,17 @@
 
 import { useState, useMemo } from "react";
 import { motion } from "motion/react";
-import { Search, LayoutTemplate, History, ChevronRight, Plus } from "lucide-react";
+import { Search, LayoutTemplate, History, ChevronRight, Plus, Lock } from "lucide-react";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { FONT } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
-import { Exercise, OnboardingAnswers, WorkoutLog } from "../types";
+import { Exercise, OnboardingAnswers, WorkoutLog, SubscriptionState } from "../types";
 import { WorkoutTemplate } from "../utils/workoutTemplates";
+import { isPremiumAccess } from "../utils/subscription";
+import type { RecoveryData } from "../utils/recoveryEngine";
+import type { ProgressDiagnosisResult } from "../utils/progressDiagnosisEngine";
+import { LockedFeatureSheet } from "./LockedFeatureSheet";
 import { WorkoutSearchSheet } from "./Training/WorkoutSearchSheet";
 import { WorkoutTemplateBuilder } from "./Training/WorkoutTemplateBuilder";
 import { WorkoutLogModal } from "./Training/WorkoutLogModal";
@@ -27,6 +31,11 @@ interface TrainingScreenProps {
   workoutTemplates: WorkoutTemplate[];
   onAddWorkoutLog: (log: WorkoutLog) => void;
   onAddWorkoutTemplate: (template: WorkoutTemplate) => void;
+  /** Recovery/Progress context feeding the set-recommendation engine. */
+  recoveryData?: RecoveryData | null;
+  progressDiagnosis?: ProgressDiagnosisResult | null;
+  subscriptionState?: SubscriptionState | null;
+  onNavigateToVaelorPlus?: () => void;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
 }
 
@@ -40,11 +49,20 @@ export function TrainingScreen({
   workoutTemplates,
   onAddWorkoutLog,
   onAddWorkoutTemplate,
+  recoveryData,
+  progressDiagnosis,
+  subscriptionState,
+  onNavigateToVaelorPlus,
   onScroll,
 }: TrainingScreenProps) {
+  const isPremium = isPremiumAccess(subscriptionState);
   const [flow, setFlow] = useState<Flow>(null);
   const [showBuilder, setShowBuilder] = useState(false);
   const [loggingExercise, setLoggingExercise] = useState<Exercise | null>(null);
+  // Workout Templates + Set Recommendations are Vaelor Plus features. Basic
+  // logging (search → sets) and Recent Workouts stay free.
+  const [templatesLocked, setTemplatesLocked] = useState(false);
+  const goUnlock = onNavigateToVaelorPlus ?? (() => {});
 
   const recentLogsForExercise = useMemo(() => {
     if (!loggingExercise) return [];
@@ -94,16 +112,19 @@ export function TrainingScreen({
       {/* ── Action cards ── */}
       <div className={`${LAYOUT.screenGutter} pt-0 grid grid-cols-1 @[768px]:grid-cols-2 gap-2 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}>
         {[
-          { key: "search" as const, Icon: Search, title: "Search Workout", subtitle: "Find an exercise and log your sets" },
-          { key: "templates" as const, Icon: LayoutTemplate, title: "Workout Templates", subtitle: "Save training-day splits like Chest Day" },
-          { key: "recent" as const, Icon: History, title: "Recent Workouts", subtitle: "Review and re-log past sessions" },
+          { key: "search" as const, Icon: Search, title: "Search Workout", subtitle: "Find an exercise and log your sets", locked: false },
+          { key: "templates" as const, Icon: LayoutTemplate, title: "Workout Templates", subtitle: "Save training-day splits like Chest Day", locked: !isPremium },
+          { key: "recent" as const, Icon: History, title: "Recent Workouts", subtitle: "Review and re-log past sessions", locked: false },
         ].map((action, i) => (
           <motion.button
             key={action.key}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: EASE, delay: 0.16 + i * 0.07 }}
-            onClick={() => setFlow(action.key)}
+            onClick={() => {
+              if (action.key === "templates" && !isPremium) setTemplatesLocked(true);
+              else setFlow(action.key);
+            }}
             className={`flex items-center gap-4 w-full ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:${BORDER.strong} ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-all duration-150`}
           >
             <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.info.tint} border ${COLOR.info.border} flex items-center justify-center shrink-0`}>
@@ -113,7 +134,9 @@ export function TrainingScreen({
               <span className={`text-sm font-semibold ${TEXT.primary} leading-snug tracking-wide`}>{action.title}</span>
               <span className={`text-xs ${TEXT.tertiary} leading-snug`}>{action.subtitle}</span>
             </div>
-            <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} shrink-0`} />
+            {action.locked
+              ? <Lock className={`w-3.5 h-3.5 ${COLOR.premium.text} shrink-0`} />
+              : <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} shrink-0`} />}
           </motion.button>
         ))}
       </div>
@@ -160,10 +183,22 @@ export function TrainingScreen({
           exercise={loggingExercise}
           answers={answers}
           recentLogsForExercise={recentLogsForExercise}
+          recoveryData={recoveryData}
+          progressDiagnosis={progressDiagnosis}
+          isPremium={isPremium}
+          onUnlock={goUnlock}
           onSave={handleLogSaved}
           onCancel={() => setLoggingExercise(null)}
         />
       )}
+
+      {/* ── Vaelor Plus gate for Workout Templates ── */}
+      <LockedFeatureSheet
+        feature="workoutTemplates"
+        isOpen={templatesLocked}
+        onDismiss={() => setTemplatesLocked(false)}
+        onUnlock={() => { setTemplatesLocked(false); goUnlock(); }}
+      />
     </div>
   );
 }

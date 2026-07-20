@@ -165,17 +165,47 @@ ones (browser-verified end-to-end — search, log, templates all work).
   tie-broken by shortest name (a proxy for "the canonical exercise" over a specific
   variant) — rather than raw database-insertion order.
 - **Engine**: `trainingEngine.ts`'s `computeRecommendedSets()` — deterministic, based on
-  onboarding biometrics (training experience, goal, activity level) plus a progressive
-  nudge from the exercise's own logged history. Accepts `RecoveryData`/
-  `ProgressDiagnosisResult` as optional inputs (one-directional — reads their output,
-  never modifies `recoveryEngine.ts`/`progressDiagnosisEngine.ts`) but **v1 does not yet
-  wire real Recovery/Progress data in** — the UI currently calls it without those
-  params, so only the cold-start/own-history formula is live today. When Recovery data
-  *is* supplied, it acts only as a downward safety brake (never increases the number).
-- **Gating**: `workoutTemplates` and `recommendedSets` are defined in
-  `VAELOR_PLUS_FEATURES` (copy exists) but **not behaviorally wired** — no
-  `isVaelorPlusFeatureLocked`/`LockedFeatureSheet` check exists yet, so everything is
-  currently free/unlocked regardless of subscription tier. Flagged, not silently gapped.
+  onboarding biometrics (training experience, goal, activity level), a progressive nudge
+  from the exercise's own logged history, the **Recovery Score** (downward-only safety
+  brake: `finalScore < 60` on a real/calibrated/unlocked score → −1 set, never more), and
+  **Progress diagnosis** (gates the progressive nudge: an `Intake Off Target` diagnosis
+  holds volume steady rather than piling training load on a fueling problem). One-
+  directional — reads `RecoveryData`/`ProgressDiagnosisResult`, never modifies
+  `recoveryEngine.ts`/`progressDiagnosisEngine.ts` (which is also why the assembly helper
+  can safely import from both). With no data supplied it degrades to the biometrics +
+  own-history baseline.
+- **Recovery/Progress data flow (wired 2026-07-08)**: `trainingEngine.ts`'s
+  `computeTrainingContext(answers, biomechanics, foodLogs, sleepLogs, weightLogs)`
+  replicates `RecoveryScreen`'s exact input assembly (biomechanics-derived targets +
+  strategy + classification → `computeRecoveryData` → `computeAdaptiveTargetReview` →
+  `computeProgressDiagnosis`). `MainAppScreen` computes it once in a **guarded** `useMemo`
+  (try/catch → null, so a malformed biomechanics never crashes the shell — the helper
+  runs above the per-screen error boundary) and passes `recoveryData`/`progressDiagnosis`
+  into `TrainingScreen` → `WorkoutLogModal` → `computeRecommendedSets`. Deliberate
+  duplication of RecoveryScreen's computation rather than a shared refactor — both are
+  pure/deterministic (same inputs → same output), so no consistency risk, and it avoids
+  touching the much-iterated RecoveryScreen. `progressDiagnosisEngine` is now pulled into
+  the eager bundle (~7 kB) since `MainAppScreen` imports the helper; `recoveryEngine` was
+  already eager via `App.tsx`.
+- **Plus-gating (wired 2026-07-08)**: `workoutTemplates` and `recommendedSets` are
+  enforced, not just declared. Free/expired users see a lock icon on the Workout
+  Templates card → tapping opens `LockedFeatureSheet(workoutTemplates)` instead of the
+  template flow; and in the log modal the recommended-sets number + (i) explainer are
+  replaced by an "Unlock with Vaelor Plus" teaser (the value is still computed and stored
+  on the log — only its *display* is gated — so history stays consistent and the
+  progressive-overload signal keeps working if they upgrade; the free stepper defaults to
+  a neutral 3). **Basic logging stays free**: search → log sets, and Recent Workouts, are
+  not gated. Threaded from `MainAppScreen` (`subscriptionState` + `goToVaelorPlus`), which
+  is also the single call site so no App.tsx change was needed.
+  - *Verification caveat — NOT a product bug:* in the in-app preview pane,
+    `LockedFeatureSheet` appears not to dismiss on "Not now"/backdrop. Root cause is the
+    pane being a **backgrounded tab** (`document.visibilityState === "hidden"`,
+    `hasFocus() === false`), which suspends `requestAnimationFrame`; `AnimatePresence`
+    unmounts its child only when the exit animation *completes*, so the sheet stays in the
+    DOM forever even though React state correctly flips to `false` (confirmed via fiber).
+    The shipped Recovery/Weekly gates behave identically for the same reason. Do not
+    "fix" this — see [CLAUDE_MEMORY.md](CLAUDE_MEMORY.md) Session 12. Any AnimatePresence
+    exit/unmount assertion is untestable in this pane; verify in a real foreground browser.
 - **Not built**: delete-workout-log, delete-workout-template (no tombstone/reconciliation
   logic exists for either, correctly, since there's no delete UI to reconcile).
 

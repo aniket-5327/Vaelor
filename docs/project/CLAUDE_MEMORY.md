@@ -1434,3 +1434,114 @@ appear to reliably freeze at their initial keyframe when the tab is backgrounded
 (`visibilityState: "hidden"`) even while still responding to programmatic DOM
 queries/clicks — worth remembering as a general caveat for *any* future animation-state
 verification in this tool, not just this component.
+
+---
+
+### Session 12 — 2026-07-08 — Wire Recovery/Progress into recommendations + enforce Plus-gating
+
+#### User Request
+"Let's do the wiring now." Ambiguous between several previously-flagged Training gaps, so
+asked which; user answered **"Both"** — (1) feed real Recovery Score + Progress diagnosis
+into `computeRecommendedSets`, and (2) behaviorally enforce the `workoutTemplates` /
+`recommendedSets` Plus-gating that until now existed only as copy in
+`VAELOR_PLUS_FEATURES`.
+
+#### Work Completed
+1. Traced the full data path before writing anything: found `RecoveryScreen` derives its
+   `computeRecoveryData` inputs from `biomechanics` (`targetCalories`, `macros.*.grams`,
+   `recommendedStrategy`, `classification`) + the three log arrays — and that
+   `MainAppScreen` *already* has every one of those in scope (`biomechanics`, all logs,
+   `subscriptionState`, `goToVaelorPlus`), and is the single call site for
+   `TrainingScreen`. Result: **the whole feature wired with zero App.tsx changes.**
+2. Confirmed the import direction before choosing a home for the shared helper:
+   `progressDiagnosisEngine` already imports from `recoveryEngine`, so putting the
+   assembler in `recoveryEngine` would have been circular. Put `computeTrainingContext`
+   in `trainingEngine.ts` instead (nothing imports it but UI → no cycle).
+3. `trainingEngine.ts`: added `computeTrainingContext(answers, biomechanics, foodLogs,
+   sleepLogs, weightLogs)` replicating RecoveryScreen's exact assembly chain
+   (`computeRecoveryData` → `computeAdaptiveTargetReview` → `computeProgressDiagnosis`);
+   made `progressDiagnosis` actually load-bearing (was `_progressDiagnosis`, accepted but
+   unused) by gating the progressive-overload nudge on it — an `Intake Off Target`
+   diagnosis now holds volume steady instead of adding a set, with its own basis line.
+   Recovery brake (`finalScore < 60` → −1, downward-only) unchanged but now actually fed.
+4. `MainAppScreen`: computes the context once in a **guarded** `useMemo` (try/catch →
+   null). This guard matters — the helper runs at shell level, *above* the per-screen
+   `ScreenErrorBoundary`, so an unguarded throw would take down the whole app rather than
+   one tab. Passes `recoveryData`/`progressDiagnosis`/`subscriptionState`/
+   `onNavigateToVaelorPlus` into `TrainingScreen`.
+5. `TrainingScreen` + `WorkoutLogModal`: gating enforced. Free users get a lock icon on
+   the Workout Templates card → `LockedFeatureSheet(workoutTemplates)` instead of the
+   flow; and in the log modal the number + (i) explainer are replaced by an "Unlock with
+   Vaelor Plus" teaser. **Deliberate choice:** the recommendation is still *computed and
+   stored* on the log for free users — only its display is gated — so history stays
+   consistent and the progressive-overload signal still works if they later upgrade; the
+   free stepper defaults to a neutral 3 rather than leaking the hidden number. Basic
+   logging (search → sets) and Recent Workouts stay free.
+6. Updated the explainer disclaimer to honestly describe the new inputs.
+7. Verified in-browser on **both tiers**. Premium (preview default): recommendation
+   renders, explainer shows the new copy. Confirmed via React fiber that the modal
+   receives a **real** `recoveryData` object (`hasRecoveryData: true`, `finalScore: 8`,
+   `calibrationComplete: false`, `progressDiagnosis: "Insufficient Data"`) — proving the
+   context genuinely computed rather than silently falling back to the null guard, and
+   that with no logs the brake/gate correctly *don't* fire (degrades to the biometrics
+   baseline). Free tier: temporarily flipped PreviewAppScreen's forced
+   `subscriptionState` to `free`, confirmed the lock icon, the templates gate sheet with
+   correct copy, and the log modal's locked teaser + neutral stepper default of 3 — then
+   **reverted the temp edit and verified `git diff src/App.tsx` was empty.**
+
+#### Files Modified
+`src/utils/trainingEngine.ts`, `src/components/Training/WorkoutLogModal.tsx`,
+`src/components/TrainingScreen.tsx`, `src/components/MainAppScreen.tsx`,
+`docs/project/ARCHITECTURE.md`, `docs/project/ROADMAP.md`,
+`docs/project/CLAUDE_MEMORY.md`. **No `src/App.tsx` change** (temp verification edit made
+and fully reverted — confirmed by an empty `git diff`).
+
+#### Validation
+`npm run lint` clean and `npm run build` succeeded at each stage and again after the temp
+revert. Browser-verified both premium and free paths, with fiber inspection proving real
+(non-null) Recovery/Progress objects reach the engine.
+
+#### Commits
+None — pending the user's go-ahead.
+
+#### Decisions
+- **Duplicate rather than share RecoveryScreen's computation.** `computeTrainingContext`
+  re-runs the same chain instead of refactoring RecoveryScreen to hoist it. Both are pure
+  and deterministic (same inputs → same output), so there's no consistency risk, and it
+  avoids touching a screen that has been through many redesign passes. Costs one extra
+  memoized computation per logs-change.
+- **Progress used as a *gate*, not an additive term.** Rather than invent a numeric
+  weighting from `ProgressDiagnosis`'s semantic categories, it only suppresses an
+  increase on `Intake Off Target` — a defensible coaching rule ("don't add training
+  volume on top of a fueling problem") that can't produce a surprising number. Keeps the
+  engine's credibility, which CLAUDE.md explicitly flags as at risk if recommendations
+  feel wrong.
+- Recovery remains **downward-only** — a good recovery score never *increases* the
+  recommendation. Safe direction only.
+
+#### Bugs Found
+None in product code. See Notes for a misdiagnosis I made and corrected.
+
+#### Bugs Fixed
+None (this was wiring, not repair).
+
+#### Remaining Work
+Only the previously-known gap: no delete-workout-log / delete-workout-template UI.
+
+#### Notes
+**I made a wrong call mid-session and want it recorded so nobody repeats it.** During
+free-tier verification the `LockedFeatureSheet` appeared not to dismiss on "Not now". I
+ran a controlled check (the *shipped* Recovery gate failed identically), confirmed it
+survived a hard reload and a real mouse click, and concluded it was a pre-existing bug in
+the shared component — and spawned a background task to fix it. That was wrong. The
+actual cause: the in-app preview pane is a **backgrounded tab**
+(`document.visibilityState === "hidden"`, `hasFocus() === false`), which suspends
+`requestAnimationFrame`; `AnimatePresence` only unmounts its child when the exit
+animation *completes*, so it never unmounts — even though React state correctly flipped
+to `false` (verified via fiber). A prior session had already logged the general form of
+this caveat at the end of the previous entry; reading it is what caught my error. I tried
+to withdraw the spawned task but the user had already started it — **it is chasing a
+non-bug.** Generalizable lesson: in this preview pane, *any* assertion that depends on an
+animation completing (exit animations, unmounts, transition end states) is untestable —
+state can be verified via fiber, but "did it disappear" cannot. Verify those in a real
+foreground browser.
