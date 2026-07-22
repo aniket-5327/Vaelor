@@ -1912,7 +1912,7 @@ render the full substituted content correctly (entity/address/officer/age/city/V
 email all present and correct; the three deliberately-open brackets still show as such).
 
 #### Commits
-Pending — not yet committed at the time this entry was written.
+`4819ee4` — "docs(legal): fill in real entity/officer/address details, set age to 18"
 
 #### Decisions
 See [DECISIONS.md](DECISIONS.md) D10 (age: 18 not 16, checkbox removed despite the
