@@ -6,16 +6,16 @@
 ## 1. General contact
 
 For any question about Vaelor, your account, or these policies, email
-**[CONTACT_EMAIL]**. We aim to respond within [5–7] working days.
+**vaelorlabs.dev@gmail.com**. We aim to respond within [5–7] working days.
 
 ## 2. Grievance Officer (India)
 
 In accordance with India's Information Technology Act / SPDI Rules and the Digital
 Personal Data Protection Act, 2023, the Grievance Officer for Vaelor is:
 
-- **Name:** [GRIEVANCE_OFFICER_NAME]
-- **Email:** [GRIEVANCE_EMAIL]
-- **Postal address:** [ADDRESS]
+- **Name:** Aniket Ray
+- **Email:** vaelorlabs.dev@gmail.com
+- **Postal address:** Kolkata, West Bengal, India
 
 The Grievance Officer handles complaints about data handling, consent, and privacy. We
 will acknowledge a grievance promptly and aim to resolve it within **[30] days**.
@@ -41,8 +41,8 @@ email associated with your Google Sign-In) before acting.
 Vaelor supports two paths:
 
 1. **In-app data erasure** (immediate): Profile ▸ Erase All Data.
-2. **Full account deletion** (email/data including login): email [GRIEVANCE_EMAIL] with
-   the subject "Account Deletion". We will delete your account record within [30] days
+2. **Full account deletion** (email/data including login): email vaelorlabs.dev@gmail.com
+   with the subject "Account Deletion". We will delete your account record within [30] days
    and confirm by email.
 
 ## 5. Escalation

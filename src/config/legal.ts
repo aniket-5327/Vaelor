@@ -8,7 +8,7 @@
 
 // Support / grievance inbox surfaced in Contact Support + Delete Account and
 // substituted into the [CONTACT_EMAIL]/[GRIEVANCE_EMAIL] placeholders in the docs.
-export const SUPPORT_EMAIL = "ray.mailbox121@gmail.com";
+export const SUPPORT_EMAIL = "vaelorlabs.dev@gmail.com";
 
 // In-app routes for the hosted legal pages.
 export const LEGAL_ROUTES = {

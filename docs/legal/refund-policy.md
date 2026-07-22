@@ -20,7 +20,7 @@ policies and processes**, which would apply to your purchase.
 ## 3. Reserved — how to request (future)
 
 You would request a refund through **Google Play ▸ Order history**, or by contacting us
-at [CONTACT_EMAIL] and we will assist in line with Google Play's process and applicable
+at vaelorlabs.dev@gmail.com and we will assist in line with Google Play's process and applicable
 consumer law.
 
 ## 4. Reserved — statutory rights (future)
@@ -31,4 +31,4 @@ applicable, EU/UK consumer-withdrawal rights.
 
 ## 5. Contact
 
-[CONTACT_EMAIL] · Grievances: see the Contact & Grievance Policy.
+vaelorlabs.dev@gmail.com · Grievances: see the Contact & Grievance Policy.

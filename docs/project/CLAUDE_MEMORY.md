@@ -1847,3 +1847,92 @@ generally: never assume pasted content reflects current repo/Console state just 
 it's presented that way — a two-second diff against the actual file caught something none
 of the 5 dedicated audit agents did, because none of them had access to live Console state
 and neither did I, until the user provided it.
+
+---
+
+### Session 16 — 2026-07-22 — Legal document content: real entity/officer/address filled in
+
+#### User Request
+Asked to be given the missing legal placeholders "one by one, one under the other" so
+they could answer all at once. Answered: entity name "Vaelorlabs" (sole proprietorship,
+solo founder), Kolkata India (no street address — declined to share), Grievance
+Officer "Aniket Ray", same address for grievance correspondence, "remove the age
+checkbox entirely, use 16 not 18 in the docs", Kolkata for jurisdiction, effective date
+deferred to actual launch, and change the support email from `ray.mailbox121@gmail.com`
+to `vaelorlabs.dev@gmail.com`.
+
+#### Work Completed
+Before writing anything, flagged that India's DPDP Act 2023 — the governing law the
+Terms of Service already names — defines a "child" as under-18, not under-16, so setting
+the minimum age to 16 would contradict the same document's own governing-law clause.
+Asked the user to choose; they picked **18** instead of the originally-requested 16.
+Also flagged (not blocking) that removing the only active age-gate checkbox while
+choosing 18 specifically for DPDP alignment pulls in two directions; the user held their
+request to remove it, so it was removed — see [DECISIONS.md](DECISIONS.md) D10 for the
+full reasoning captured for future sessions.
+
+Then filled every real-information placeholder across all six `docs/legal/*.md` files:
+operator identity ("Aniket Ray, trading as Vaelorlabs, a sole proprietorship based in
+Kolkata, West Bengal, India" — phrased this way rather than inventing a formal company
+name, since a sole proprietorship has no legal personality separate from the proprietor),
+Grievance Officer name and address, minimum age (18), jurisdiction city (Kolkata), and
+the hosting-provider table entry (Vercel — already a known fact from this project's own
+architecture docs, not guessed). Updated `SUPPORT_EMAIL` in `src/config/legal.ts` and
+its mirrored constant in `scripts/generate-legal-content.mjs` (the latter is NOT
+auto-derived from the former — a plain Node script that can't import the project's .ts
+config, per its own header comment — so both needed the literal new email). Manually
+replaced `[CONTACT_EMAIL]`/`[GRIEVANCE_EMAIL]` in the four documents the build script
+doesn't auto-substitute (`contact-grievance-policy.md`, `refund-policy.md`,
+`subscription-policy.md` — only `privacy-policy.md`/`terms-of-service.md` get the
+runtime substitution). Removed the age-confirmation checkbox and its `confirmedAge`
+state from `WelcomeScreen.tsx`; sign-in is now gated only on the legal-agreement tick.
+
+Deliberately left three placeholders unfilled rather than guessing: `[EFFECTIVE_DATE]`
+(user said "launch date later"), `[REGION — confirm in Firebase Console]` (Firestore's
+actual GCP region — unverifiable from code, needs the user's Console check), and
+`[AMOUNT, e.g. INR 1,000...]` in the Terms' liability-cap clause (a business decision
+never raised in the original 8-item list — surfaced as a new open item, not invented).
+Also deliberately kept every "Status: DRAFT for review by qualified counsel before
+publication" banner untouched — filling in blanks is not legal review, and I'm not
+qualified to certify these documents are launch-ready.
+
+#### Files Modified
+- `docs/legal/privacy-policy.md`, `terms-of-service.md`, `medical-disclaimer.md`,
+  `contact-grievance-policy.md`, `refund-policy.md`, `subscription-policy.md` (edited)
+- `src/config/legal.ts`, `scripts/generate-legal-content.mjs` (edited — email)
+- `src/components/WelcomeScreen.tsx` (edited — checkbox removal)
+- `docs/project/KNOWN_BUGS.md`, `DECISIONS.md`, `CHANGELOG.md`, `CLAUDE_MEMORY.md` (edited)
+
+#### Validation
+`npm run lint` and `npm run build` clean (the build regenerates
+`legalContent.generated.ts` from the edited `.md` sources). Browser-verified: fresh
+`/` load confirms only one checkbox remains (legal agreement) and Sign In stays
+correctly disabled/enabled off that alone; `/legal/privacy` and `/legal/terms` both
+render the full substituted content correctly (entity/address/officer/age/city/Vercel/
+email all present and correct; the three deliberately-open brackets still show as such).
+
+#### Commits
+Pending — not yet committed at the time this entry was written.
+
+#### Decisions
+See [DECISIONS.md](DECISIONS.md) D10 (age: 18 not 16, checkbox removed despite the
+tension) — the reasoning is substantial enough to live there, not just here.
+
+#### Bugs Found
+None (this was content work, not a bug hunt).
+
+#### Bugs Fixed
+None.
+
+#### Remaining Work
+[KNOWN_BUGS.md](KNOWN_BUGS.md) B3 is narrowed, not closed: still needs (1) qualified
+counsel sign-off, (2) a real effective date at actual launch, (3) Firebase Console
+region confirmation, (4) a liability-cap amount decision. None of these are engineering
+tasks Claude can complete unilaterally.
+
+#### Notes
+The user directly asked "does Vaelorlabs work?" as a real question, not rhetorical —
+answered it plainly (yes, functions as a trade name; the legal party is the individual
+for a sole proprietorship) rather than silently accepting the name into the docs without
+comment. Worth the general habit: when a user's answer to a fill-in-the-blank request
+contains an embedded question, answer it, don't just extract the value and move on.

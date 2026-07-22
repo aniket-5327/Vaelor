@@ -4,13 +4,14 @@
 **Effective date:** [EFFECTIVE_DATE] · **Version:** 1.0
 
 These Terms govern your use of the Vaelor application ("Vaelor") operated by
-[LEGAL_ENTITY_NAME] ("we", "us"). By using Vaelor you agree to these Terms. If you do
-not agree, do not use Vaelor.
+Aniket Ray, trading as Vaelorlabs, a sole proprietorship based in Kolkata, West Bengal,
+India ("we", "us"). By using Vaelor you agree to these Terms. If you do not agree, do
+not use Vaelor.
 
 ## 1. Eligibility
 
-You must be at least [MINIMUM_AGE] years old and able to form a binding contract to
-use Vaelor. By using Vaelor you confirm you meet this requirement.
+You must be at least 18 years old and able to form a binding contract to use Vaelor.
+By using Vaelor you confirm you meet this requirement.
 
 ## 2. The service
 
@@ -81,7 +82,7 @@ your access for breach of these Terms or legal requirements.
 
 These Terms are governed by the laws of India. Subject to applicable consumer-protection
 rights (which may allow you to bring claims in your local consumer forum), the courts at
-[CITY], India will have jurisdiction. Nothing in these Terms waives mandatory consumer
+Kolkata, India will have jurisdiction. Nothing in these Terms waives mandatory consumer
 rights.
 
 ## 13. Changes

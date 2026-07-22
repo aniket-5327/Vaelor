@@ -11,8 +11,8 @@ app's actual behavior. Replace every `[BRACKET]` value before publishing.
 
 ## 1. Who we are
 
-Vaelor is operated by [LEGAL_ENTITY_NAME], [ENTITY_TYPE, e.g. a company incorporated
-in India], [REGISTERED_ADDRESS]. For privacy questions, contact our Grievance Officer
+Vaelor is operated by Aniket Ray, trading as Vaelorlabs, a sole proprietorship based in
+Kolkata, West Bengal, India. For privacy questions, contact our Grievance Officer
 (Section 12).
 
 ## 2. Scope
@@ -81,7 +81,7 @@ is the applicable basis.
 | Google Sign-In | Login | Google account authentication |
 | Open Food Facts | Nutrition lookup | Barcode number only |
 | Google Fonts | Fonts | Standard network info (IP, user-agent) |
-| [HOSTING_PROVIDER, e.g. Vercel] | App hosting | Standard request logs (IP) |
+| Vercel | App hosting | Standard request logs (IP) |
 
 These providers act as our processors/sub-processors or as independent services for
 the limited purposes above. We have no other data-sharing arrangements.
@@ -108,8 +108,8 @@ operate the service.
 
 ## 10. Children
 
-Vaelor is not directed to children under [MINIMUM_AGE]. Do not use Vaelor if you are
-under that age. If you believe a child has provided us data, contact us for deletion.
+Vaelor is not directed to children under 18. Do not use Vaelor if you are under that
+age. If you believe a child has provided us data, contact us for deletion.
 
 ## 11. Security
 
@@ -120,8 +120,8 @@ or storage is perfectly secure.
 ## 12. Grievance Officer / contact
 
 In accordance with applicable Indian law, our Grievance Officer is:
-**[GRIEVANCE_OFFICER_NAME]**, email **[GRIEVANCE_EMAIL]**, address
-[ADDRESS]. We aim to acknowledge and resolve complaints within [30] days.
+**Aniket Ray**, email **[GRIEVANCE_EMAIL]**, address
+Kolkata, West Bengal, India. We aim to acknowledge and resolve complaints within [30] days.
 
 ## 13. Changes
 

@@ -44,4 +44,4 @@ applicable law, with the opportunity to cancel.
 
 ## 7. Contact
 
-Questions about future paid plans: [CONTACT_EMAIL].
+Questions about future paid plans: vaelorlabs.dev@gmail.com.

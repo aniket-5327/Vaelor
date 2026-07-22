@@ -127,3 +127,13 @@
 **Status:** By default/inertia, not by a recorded explicit decision — the ML Kit path was never taken, but no commit explicitly closes M7 with a "keep html5-qrcode" rationale either.
 
 **How to apply:** Treat this as **open**, not decided. If scan reliability becomes a real user complaint on low-end Android devices, evaluate the ML Kit upgrade rather than assuming the current choice was deliberately validated.
+
+## D10 — Minimum age is 18, enforced only via Privacy Policy text, not a sign-up checkbox
+
+**Decision (2026-07-22):** `WelcomeScreen.tsx`'s separate "I confirm I am 18 years of age or older" checkbox was removed at the founder's explicit request. The legal minimum age itself was set to **18** (not the 16 initially requested) specifically because India's DPDP Act 2023 — the governing law stated in the Terms of Service — defines a "child" as anyone under 18 and requires verifiable parental consent to process a child's data; 16 would have created a direct inconsistency with the app's own stated governing law. The user chose 18 when this was flagged.
+
+**Evidence:** `src/components/WelcomeScreen.tsx` — sign-in is now gated only on the legal-agreement (`agreedToLegal`) checkbox; age is stated only in `docs/legal/privacy-policy.md` §10 and `terms-of-service.md` §1 ("You must be at least 18 years old... By using Vaelor you confirm you meet this requirement").
+
+**Tension flagged, not resolved:** an active age-gate checkbox is a more concrete, Play-Store-review-visible compliance signal than passive policy text alone. Removing it while simultaneously choosing 18 specifically for DPDP alignment pulls in two different directions — this was raised to the founder before implementing and the removal was still requested. Not revisited unless Play Store review or legal counsel flags it.
+
+**How to apply:** Do not silently re-add an age checkbox or silently leave it removed if this comes up again — both are deliberate, already-discussed choices. If Play Console's Data Safety / target-audience declaration flow requires an active in-app age gate, this decision will need revisiting with the founder, not just re-implemented unilaterally.

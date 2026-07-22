@@ -27,7 +27,7 @@ and is **no substitute for consultation with a qualified healthcare professional
 Always seek the advice of your physician, registered dietitian, or other qualified
 provider before starting any diet, exercise, fasting, or weight-change program, and
 before acting on anything Vaelor shows you — especially if you have or suspect a medical
-condition, are pregnant or breastfeeding, are under [MINIMUM_AGE], have a history of
+condition, are pregnant or breastfeeding, are under 18, have a history of
 disordered eating, or take medication.
 
 ## 4. Individual results vary
@@ -50,6 +50,6 @@ nutrition values independently.
 ## 7. Your responsibility
 
 You are solely responsible for decisions you make using Vaelor. To the maximum extent
-permitted by law, [LEGAL_ENTITY_NAME] is not liable for any harm arising from reliance
-on the information Vaelor provides. This does not limit any liability that cannot be
-excluded under applicable law.
+permitted by law, Aniket Ray (trading as Vaelorlabs) is not liable for any harm arising
+from reliance on the information Vaelor provides. This does not limit any liability
+that cannot be excluded under applicable law.

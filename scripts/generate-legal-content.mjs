@@ -28,7 +28,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
 
 // Mirrors src/config/legal.ts's SUPPORT_EMAIL.
-const SUPPORT_EMAIL = "ray.mailbox121@gmail.com";
+const SUPPORT_EMAIL = "vaelorlabs.dev@gmail.com";
 
 const h = React.createElement;
 

@@ -13,13 +13,15 @@
 - A new "Training" tab (between Nutrition and Progress): search a workout from a curated exercise database, log sets performed against a computed Recommended Sets number (with a plain-English "why" explainer), and save training-day templates (e.g. "Chest Day," max 10). Syncs to the cloud the same way food logs and meal templates do.
 - Vaelor Plus subscription: a 45-day free trial granted automatically at signup (no card required), trial-activation and trial-expiry screens, a dedicated `/profile/premium` upgrade page, and daily usage limits for the free tier (food logging, barcode scanning). Recovery, Weekly Report, and Meal Templates are gated behind Vaelor Plus.
 - Native Android app: installable app icon, OLED-dark splash screen, native Google Sign-In, camera permission for barcode scanning, release signing.
-- In-app Legal & Support section with hosted Privacy Policy and Terms of Service pages, a legal-agreement gate before sign-in, an 18+ age gate at onboarding, and a full in-app "Delete Account" flow.
+- In-app Legal & Support section with hosted Privacy Policy and Terms of Service pages, a legal-agreement gate before sign-in, and a full in-app "Delete Account" flow.
 - Responsive desktop/tablet layout (previously mobile-only), rolled out across the dashboard and Recovery screen.
 
 ### Changed
 - Recovery and Weekly Report redesigned; Sleep Engine and Consistency cards resized and repositioned next to the recovery-score ring.
 - Nutrition and Progress screens unified around a single orange/gold visual identity; duplicate modal titles removed.
 - Daily Performance heading and progress ring redesigned.
+- Legal documents (Privacy Policy, Terms, Medical Disclaimer, Contact & Grievance, Refund, Subscription policies) now name the real operating entity, address, and Grievance Officer instead of placeholder brackets; minimum age set to 18; support/grievance inbox changed to `vaelorlabs.dev@gmail.com`. Effective date, Firestore data-residency region, and the liability-cap amount remain open pending launch date / Console check / a business decision. Documents remain marked DRAFT pending qualified-counsel review.
+- Removed the separate "I confirm I am 18 years of age or older" checkbox from sign-up; the minimum age is now stated only in the Privacy Policy/Terms, not actively gated in the UI.
 
 ### Fixed
 - A crash where returning to the app after a new deploy (with an already-open tab) could permanently break lazy-loaded screens, because the browser tried to fetch JS chunks from the previous build that no longer existed. The app now retries once and auto-reloads.

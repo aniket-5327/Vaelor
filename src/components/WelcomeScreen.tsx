@@ -51,11 +51,7 @@ export default function WelcomeScreen({
   const navigate = useNavigate();
   // Gate Google Sign-In behind an explicit legal-agreement tick.
   const [agreedToLegal, setAgreedToLegal] = useState(false);
-  // Vaelor is 18+ (India DPDP treats under-18 as children requiring parental
-  // consent, which the app does not support). Self-attestation gates sign-in
-  // alongside the legal tick; both must be checked.
-  const [confirmedAge, setConfirmedAge] = useState(false);
-  const canSignIn = agreedToLegal && confirmedAge;
+  const canSignIn = agreedToLegal;
   return (
     <div id="welcome-screen" className={`flex flex-col justify-between h-full p-8 relative overflow-hidden ${BACKGROUND.canvas} font-sans pb-12`}>
       {/* Background ambient luxury glow and dimensional gradients */}
@@ -296,28 +292,10 @@ export default function WelcomeScreen({
               )}
             </button>
 
-            {/* Age attestation gate — Vaelor is 18+. Both this and the legal tick
-                must be checked before Sign In with Google is enabled. */}
-            <div className="flex items-start gap-2.5 w-full px-1">
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={confirmedAge}
-                aria-label="I confirm I am 18 years of age or older"
-                onClick={() => setConfirmedAge((v) => !v)}
-                className={`mt-px shrink-0 w-4 h-4 rounded-[5px] border flex items-center justify-center transition-colors ${
-                  confirmedAge ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]" : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
-                }`}
-              >
-                {confirmedAge && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
-              </button>
-              <p className={`text-[10px] leading-relaxed ${TEXT.tertiary} text-left`}>
-                I confirm I am 18 years of age or older.
-              </p>
-            </div>
-
             {/* Legal agreement gate — the tick must be checked before the
-                Google Sign-In button above is enabled. */}
+                Google Sign-In button above is enabled. The Privacy Policy linked
+                below states the 18+ minimum age; there is no separate in-app
+                attestation checkbox. */}
             <div className="flex items-start gap-2.5 w-full px-1">
               <button
                 type="button"
