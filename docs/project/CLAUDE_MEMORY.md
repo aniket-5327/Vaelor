@@ -1720,3 +1720,127 @@ any assertion that depends on time-based/rAF-driven animation progress is untest
 verify the underlying data via fiber inspection instead of trusting the rendered number,
 and treat differing wrong values across reloads as a signal to check for this specific
 cause before concluding a calculation bug exists.
+
+---
+
+### Session 15 — 2026-07-22 — Full pre-RevenueCat/Play-Store readiness audit + 4 fixes
+
+#### User Request
+"Audit everything, every feature, every wiring, and tell me if the app is now ready for
+RevenueCat and then for Play Store." Followed by "fix all three and then let's get to
+legal work" (referring to the top 3 findings), then "yes" to a 4th finding surfaced while
+doing the legal-doc update.
+
+#### Work Completed
+Ran 5 parallel general-purpose agents, each auditing a distinct area against actual file
+reads (not speculation): (1) Firestore rules vs. every `firebase.ts` collection/subcollection,
+(2) Nutrition/Progress/Recovery correctness (Training excluded — already audited Sessions
+9-14), (3) Android native Play Store readiness (manifest, gradle, icons, Capacitor config),
+(4) RevenueCat billing wiring end-to-end, (5) legal doc status + crash-resilience coverage.
+Personally re-verified the two most severe claims by reading the raw source myself before
+trusting them (per this project's "trust but verify" discipline) — both held up exactly as
+reported. Then, while updating `docs/legal/data-inventory.md` for the legal-work phase,
+independently found a 4th bug (not surfaced by any of the 5 agents, since none were tasked
+with auditing erasure completeness): the account-deletion/erase-data code silently kept
+workout data forever.
+
+**Fixed, in order:**
+1. **RevenueCat re-login desync** (`revenuecat.ts`'s `didConfigure` is a true one-shot,
+   never reset; `App.tsx`'s `revenueCatInitRef` was incorrectly reset on every logout,
+   causing the next login to silently no-op instead of calling `Purchases.logIn`). Fixed
+   by no longer resetting the ref on logout — see its declaration comment in `App.tsx` for
+   the full invariant. This same fix also resolved the compounding `onCustomerInfoChange`
+   listener-stacking issue (agent finding #2), since the listener-registration branch now
+   only ever runs once per process, as it was originally designed to.
+2. **Firestore `update` didn't pin `userId`** — `foodLogs`/`sleepLogs`/`weightLogs`/
+   `workoutLogs` rules checked ownership pre-write but never verified the new data kept
+   the same owner; any authenticated user could rewrite one of their own docs' `userId` to
+   a victim's uid via a direct SDK call. Fixed by splitting `update` from `read, delete` and
+   adding `&& request.resource.data.userId == resource.data.userId` to all four.
+3. **"Erase All Data"/"Delete Account" never touched workout data** — `USER_OWNED_LOG_COLLECTIONS`
+   (`firebase.ts:616`) was hardcoded to `["foodLogs","sleepLogs","weightLogs"]`, never
+   updated when `workoutLogs` shipped; neither erasure function had a `workoutTemplates`
+   purge step (both already have one for `mealTemplates`/`dailyUsage`). Fixed by adding
+   `workoutLogs` to the constant and a `workoutTemplates` step to both functions.
+
+Also brought `docs/legal/data-inventory.md` fully current: added `workoutLogs`,
+`users/{uid}/workoutTemplates`, and `users/{uid}/dailyUsage` to the Firestore collections
+table (all three were missing — Training shipped after this doc was last written);
+added the two workout localStorage keys; added RevenueCat + Google Play Billing as
+third-party processors (explicitly noting `REVENUECAT_CONFIGURED` is still false, so no
+real data has flowed there yet); updated the health-data bullet to include exercise/workout
+data; and rewrote §7 Subscriptions, which incorrectly still said "v1: always free, no
+trial enforcement" — the 45-day trial has been live and enforced since Session 6.
+
+#### Files Modified
+- `src/App.tsx` (edited — RevenueCat ref fix)
+- `firestore.rules` (edited — userId-on-update fix)
+- `src/utils/firebase.ts` (edited — erasure completeness fix)
+- `docs/legal/data-inventory.md` (edited — brought current)
+- `docs/project/KNOWN_BUGS.md` (edited)
+- `docs/project/CHANGELOG.md` (edited)
+- `docs/project/CLAUDE_MEMORY.md` (edited — this entry)
+
+#### Validation
+`npm run lint` (`tsc --noEmit`) and `npm run build` both clean after every fix. The
+RevenueCat fix is gated behind `Capacitor.isNativePlatform()` and the Firestore rules only
+take effect once deployed — **neither could be exercised in this browser preview**;
+verified by direct code trace only (confirmed no other call site resets
+`revenueCatInitRef`; confirmed the new rules syntax mirrors the `barcodeCache` block
+already in the same file). The erasure fix also requires a real authenticated account
+against live Firestore to exercise end-to-end, which this environment doesn't have —
+verified by reading the corrected functions back, not by running them.
+
+#### Commits
+None yet — pending the user's go-ahead.
+
+#### Decisions
+- Widened [KNOWN_BUGS.md](KNOWN_BUGS.md) B4's scope (field validation gap) rather than
+  filing a new bug, since it's the same root cause now confirmed on more collections.
+- Did not add explicit `removeCustomerInfoUpdateListener` teardown code for the listener
+  leak — traced that fixing the `revenueCatInitRef` reset already makes the listener
+  registration branch run at most once per process, so the leak has no remaining path to
+  occur; adding teardown code on top would be unjustified extra complexity for a problem
+  that no longer exists.
+
+#### Bugs Found
+Five fixed same session (a 5th surfaced after this entry was first drafted — see below).
+Still-open, already-tracked items unaffected by this session: B1 (SHA-1 registration), B3
+(legal docs still DRAFT).
+
+#### Bugs Fixed
+See "Work Completed" above for the first 4. A 5th, more severe than any of them, surfaced
+immediately after: the user pasted the actual live Firebase Console rules while reviewing
+this work, and they had **neither `workoutLogs` nor `users/{uid}/workoutTemplates`** — B6
+("prod deployment unverified") was not just unverified, it was true. Training's entire
+cloud sync has been silently failing with `permission-denied` against the live database
+since it shipped (local-first meant on-device logging still worked; nothing ever reached
+the cloud). Repaired the local `firebase-tools` install (global install was missing a
+`uuid` submodule — unrelated pre-existing breakage, fixed via `npm install -g firebase-tools`),
+confirmed an existing authenticated CLI session (`ray.mailbox121@gmail.com`,
+`vaelor-physique-intelligence` project already selected), described exactly what would
+change, got explicit confirmation, then ran `firebase deploy --only firestore:rules` —
+compiled and released successfully. This single deploy fixed 3 things at once: turned on
+Training's cloud sync for the first time in production, and made today's `userId`-
+immutability and erasure-completeness fixes actually take effect (they were sitting
+correct-but-inert in the repo until this deploy). B6 is now resolved and removed from
+KNOWN_BUGS.md's Open section.
+
+#### Remaining Work
+Play Store Production readiness still blocked on B1 (Console-only) and B3 (needs real
+legal-entity/counsel content — moving into that next). `docs/legal/data-inventory.md`'s
+RevenueCat row should be updated from "not yet live" once a real API key is configured.
+
+#### Notes
+The account-deletion gap (fix #3) was found by accident while doing unrelated legal-doc
+work, not by any of the 5 audit agents — none were asked to check erasure completeness
+specifically. Worth remembering next time a comprehensive audit is requested: "does erasure
+actually erase everything" is its own checklist item, not implied by the others.
+
+The rules-deployment gap (fix #5) was found by an even bigger accident: the user pasted
+what they believed was informational context, and it only became a finding because I
+checked whether it matched the local file instead of assuming it did. Worth repeating
+generally: never assume pasted content reflects current repo/Console state just because
+it's presented that way — a two-second diff against the actual file caught something none
+of the 5 dedicated audit agents did, because none of them had access to live Console state
+and neither did I, until the user provided it.

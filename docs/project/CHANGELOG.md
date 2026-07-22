@@ -29,6 +29,10 @@
 - Meal templates could log duplicate or delayed entries when logging a multi-item template; template sync now reconciles local-only templates and surfaces sync failures.
 - Nutrition and Training tabs had no desktop width cap (unlike Dashboard/Progress/Recovery/Weekly Report), so their action buttons stretched edge-to-edge on wide screens with large empty gaps; both now match the same responsive cap and arrange into a 2-column grid from tablet width up.
 - The Vaelor Plus upgrade screen showed a "45-day free trial, no charge" promise to users whose trial had already ended, directly above a Subscribe button that charges them immediately; the disclaimer now only appears for users who haven't used a trial yet.
+- A user who logged out and back in during the same app session would silently appear unsubscribed even with an active Vaelor Plus entitlement, because the app's own re-init tracking disagreed with the RevenueCat SDK's one-shot configuration state; login now always correctly re-points the SDK at the current account.
+- Firestore rules allowed a signed-in user to rewrite one of their own log documents' owner field to a different account's ID; updates now keep the original owner fixed, matching how new documents are already validated.
+- "Erase All Data" and "Delete Account" left workout logs and saved workout templates behind in the cloud after both were introduced; both flows now remove them along with everything else.
+- Training's cloud sync (logging, templates, and their deletion) had been silently failing against the live database since it shipped, because the security rules it needs were never deployed — confirmed against the actual production rules and deployed.
 
 ### Performance
 - Production JS bundle size cut ~42% on first load (521 → 301 KB gzip) via route/vendor code-splitting.

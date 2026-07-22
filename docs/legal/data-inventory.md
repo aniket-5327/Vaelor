@@ -6,7 +6,10 @@
 >
 > **Scope:** v1 (first Google Play release). Reflects the repository **after** the
 > Phase 2 cleanup (anonymous search analytics, `recoveryMetrics` removed, entitlement
-> tier defaults to `free`). Last verified against code: see git blame of this file.
+> tier defaults to `free`) and **after** the Training feature and Vaelor Plus
+> trial/RevenueCat build-out (`workoutLogs`, `users/{uid}/workoutTemplates`,
+> `users/{uid}/dailyUsage`, RevenueCat integration — see §2, §4, §7). Last verified
+> against code: 2026-07-22 — see git blame of this file for anything since.
 
 ## 1. Architecture facts
 
@@ -21,9 +24,12 @@
 |---|---|---|
 | `users/{uid}` | owner-only (`uid == auth.uid`) | `uid`, `name`, `email`, `createdAt`, `profileCompleted`, `onboardingAnswers` (object), `onboardingAnalysis` (object), `subscriptionTier`, `trialStartedAt?`, `trialEndsAt?`, `entitlementSource?` |
 | `users/{uid}/mealTemplates/{id}` | owner-only | `id`, `name`, `createdAt`, `updatedAt`, `items[]` (`food`,`qty`,`unit`), `schemaVersion`, `syncVersion` |
-| `foodLogs/{id}` | owner via `resource.data.userId` | `id`, `userId`, `name`, `calories`, `protein`, `carbs`, `fats`, `timestamp` |
-| `sleepLogs/{id}` | owner via `userId` | `id`, `userId`, `totalMinutes`, `quality`, `timestamp` |
-| `weightLogs/{id}` | owner via `userId` | `id`, `userId`, `weight`, `timestamp` |
+| `foodLogs/{id}` | owner via `resource.data.userId` (update pinned to unchanged `userId`) | `id`, `userId`, `name`, `calories`, `protein`, `carbs`, `fats`, `timestamp` |
+| `sleepLogs/{id}` | owner via `userId` (update pinned to unchanged `userId`) | `id`, `userId`, `totalMinutes`, `quality`, `timestamp` |
+| `weightLogs/{id}` | owner via `userId` (update pinned to unchanged `userId`) | `id`, `userId`, `weight`, `timestamp` |
+| `workoutLogs/{id}` | owner via `userId` (update pinned to unchanged `userId`) | `id`, `userId`, `exerciseName`, `setsPerformed`, `recommendedSets`, `timestamp`, `adherenceDay?` |
+| `users/{uid}/workoutTemplates/{id}` | owner-only | `id`, `name`, `createdAt`, `updatedAt`, `items[]` (`exerciseName`, `targetSets`), `schemaVersion` |
+| `users/{uid}/dailyUsage/{date}` | owner-only | `date` (YYYY-MM-DD, doc ID mirrors it), `foodLogCount`, `barcodeScanCount` — free-tier daily caps, reset by date rollover |
 | `searchAnalytics/{id}` | **write-only, ANONYMOUS** | `event`, `query`, `resultCount`, `selectedFood?`, `selectedCategory?`, `selectedRank?`, `timestamp` — **no userId** |
 | `barcodeCache/{barcode}` | shared, any authed user reads; bounded writes | barcode + nutrition fields, `schemaVersion`, `source`, `offStatus`, timestamps, `verifiedCount` — **no PII** |
 
@@ -35,10 +41,10 @@
 
 ## 3. localStorage keys
 
-Health/personal: `vaelor_food_logs`, `vaelor_sleep_logs`, `vaelor_weight_logs`, `vaelor_weekly_snapshots`, `vaelor_onboarding_answers`, `vaelor_onboarding_analysis`, `vaelor_meal_templates`, `vaelor_recent_foods`, `vaelor_cache_owner_email` (email, plaintext).
+Health/personal: `vaelor_food_logs`, `vaelor_sleep_logs`, `vaelor_weight_logs`, `vaelor_workout_logs`, `vaelor_weekly_snapshots`, `vaelor_onboarding_answers`, `vaelor_onboarding_analysis`, `vaelor_meal_templates`, `vaelor_workout_templates`, `vaelor_recent_foods`, `vaelor_cache_owner_email` (email, plaintext).
 Operational: `vaelor_barcode_{barcode}`, `vaelor_journey_start`, `vaelor_last_active_date`, `vaelor_last_reset_date`, `vaelor_deleted_log_ids`, `vaelor_session_active`, `vaelor_cache_owner_uid`, `hasSeenIntro`, `hasCompletedOnboarding`, `hasCreatedProfile`.
 
-All cleared on logout/erase (except `vaelor_meal_templates`, intentionally kept across logout for offline re-login; cleared on account switch and erase).
+All cleared on logout/erase (except `vaelor_meal_templates`/`vaelor_workout_templates`, intentionally kept across logout for offline re-login; cleared on account switch and erase).
 
 ## 4. Third-party processors / external calls
 
@@ -50,6 +56,8 @@ All cleared on logout/erase (except `vaelor_meal_templates`, intentionally kept 
 | OpenFoodFacts (`world.openfoodfacts.org`) | Nutrition lookup | **barcode number only** (`src/components/ProgressScreen.tsx`) |
 | Google Fonts (`fonts.googleapis.com`) | Font CDN | IP + User-Agent (standard CDN) |
 | Vercel | Static hosting | Request logs / IP |
+| RevenueCat (`@revenuecat/purchases-capacitor`) | Subscription/billing management | Firebase `uid` (as RevenueCat's `appUserID`), purchase/entitlement events, device attributes RevenueCat's SDK collects by default. **Native (Android) only** — never initialized on web (`Capacitor.isNativePlatform()` gate, `src/utils/revenuecat.ts`). **Integrated in code but not yet live**: `REVENUECAT_CONFIGURED` is false until a real API key is set, so no purchase/entitlement data has actually been sent as of this writing — update this row's status once a key is configured. |
+| Google Play Billing | Payment processing | Standard Play Billing purchase data, once RevenueCat is configured — Vaelor itself never receives card/payment details |
 
 Client SDKs with **no data egress**: `html5-qrcode` (camera decode, local only), `lucide-react`, `motion`, `recharts`, `react-router-dom`. `puppeteer` is a devDependency, not shipped.
 
@@ -61,12 +69,14 @@ Client SDKs with **no data egress**: `html5-qrcode` (camera decode, local only),
 ## 6. Personal / health / sensitive data
 
 - **Identity:** email, name, uid.
-- **Health/fitness (special category under GDPR Art. 9; sensitive under DPDP/SPDI):** height, weight + weight history, body-fat %, food/macro logs, sleep duration + quality, derived FFMI/TDEE/recovery scores, fitness goals, gender.
+- **Health/fitness (special category under GDPR Art. 9; sensitive under DPDP/SPDI):** height, weight + weight history, body-fat %, food/macro logs, sleep duration + quality, workout/exercise logs (exercise name, sets performed, recommended sets) and saved training templates, derived FFMI/TDEE/recovery scores, fitness goals, gender.
 - **Behavioral:** anonymous search queries (no user link), app-usage timestamps.
 
 ## 7. Subscriptions
 
-- `subscriptionTier` ∈ `free | trial | premium`. **v1: always `free`.** No billing SDK, no trial enforcement, no payment data. Resolver: `src/utils/subscription.ts`. Intended future path: Google Play Billing → RevenueCat → Firestore.
+- `subscriptionTier` ∈ `free | trial | premium`, stored on `users/{uid}` alongside `trialStartedAt`/`trialEndsAt`/`entitlementSource`/`hasUsedTrial` (booleans/ISO strings, no payment data). Resolver: `src/utils/subscription.ts`.
+- **Trial is live**: every account is granted a 45-day `trial` tier automatically at onboarding completion (no card, no billing SDK involved) via `startVaelorPlusTrial()`, shown once via a dedicated activation screen.
+- **Paid subscription is integrated but not yet live**: the app→RevenueCat→Firestore purchase/restore chain is fully implemented (`src/utils/revenuecat.ts`, `src/components/Profile/VaelorPlusSection.tsx`), but no real RevenueCat API key is configured yet (`REVENUECAT_CONFIGURED` is false), so no real purchase can currently succeed — see §4's RevenueCat/Play Billing rows and `docs/project/KNOWN_BUGS.md` B2. Update this section once a key is configured for a real launch.
 
 ## 8. Retention
 

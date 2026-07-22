@@ -613,7 +613,7 @@ export async function deleteUserWorkoutLog(_userId: string, logId: string): Prom
  * nothing to erase. `barcodeCache` is shared, non-personal data and must NEVER be
  * purged on erasure.
  */
-export const USER_OWNED_LOG_COLLECTIONS = ["foodLogs", "sleepLogs", "weightLogs"] as const;
+export const USER_OWNED_LOG_COLLECTIONS = ["foodLogs", "sleepLogs", "weightLogs", "workoutLogs"] as const;
 
 /**
  * Erase a user's tracked content. This is a CONTENT RESET, not account deletion:
@@ -659,6 +659,14 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
     deletions.push(deleteDoc(doc(db, "users", userId, "mealTemplates", d.id)));
   }
 
+  // Purge the workoutTemplates subcollection — same subcollection-needs-its-own-
+  // pass requirement as mealTemplates above (previously missed: workoutLogs/
+  // workoutTemplates were left behind by both erasure paths until this fix).
+  const workoutTemplatesSnap = await getDocs(collection(db, "users", userId, "workoutTemplates"));
+  for (const d of workoutTemplatesSnap.docs) {
+    deletions.push(deleteDoc(doc(db, "users", userId, "workoutTemplates", d.id)));
+  }
+
   // Purge the dailyUsage subcollection (free-tier usage counters). Like
   // mealTemplates, this is a subcollection of users/{uid} rather than a
   // top-level collection, so USER_OWNED_LOG_COLLECTIONS above doesn't reach it
@@ -701,7 +709,7 @@ export async function deleteUserAccountData(userId: string): Promise<void> {
 
   await ensureFirestoreReady();
 
-  // 1. Owned log collections (foodLogs, sleepLogs, weightLogs).
+  // 1. Owned log collections (foodLogs, sleepLogs, weightLogs, workoutLogs).
   for (const colName of USER_OWNED_LOG_COLLECTIONS) {
     const snap = await getDocs(query(collection(db, colName), where("userId", "==", userId)));
     for (const d of snap.docs) {
@@ -715,7 +723,15 @@ export async function deleteUserAccountData(userId: string): Promise<void> {
     await deleteDoc(doc(db, "users", userId, "mealTemplates", d.id));
   }
 
-  // 3. dailyUsage subcollection (free-tier usage counters) — another
+  // 3. workoutTemplates subcollection — same subcollection-needs-its-own-pass
+  // requirement as mealTemplates above (previously missed entirely by this
+  // function until this fix).
+  const workoutTemplatesSnap = await getDocs(collection(db, "users", userId, "workoutTemplates"));
+  for (const d of workoutTemplatesSnap.docs) {
+    await deleteDoc(doc(db, "users", userId, "workoutTemplates", d.id));
+  }
+
+  // 4. dailyUsage subcollection (free-tier usage counters) — another
   // subcollection USER_OWNED_LOG_COLLECTIONS' top-level-collection sweep
   // doesn't reach, same as mealTemplates above.
   const usageSnap = await getDocs(collection(db, "users", userId, "dailyUsage"));
@@ -723,7 +739,7 @@ export async function deleteUserAccountData(userId: string): Promise<void> {
     await deleteDoc(doc(db, "users", userId, "dailyUsage", d.id));
   }
 
-  // 4. The user document itself — removed last.
+  // 5. The user document itself — removed last.
   await deleteDoc(doc(db, "users", userId));
 }
 

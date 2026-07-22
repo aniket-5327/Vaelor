@@ -1566,9 +1566,15 @@ function AppInner() {
   const isTemplateSyncInProgress = useRef(false);
   const isWorkoutTemplateSyncInProgress = useRef(false);
 
-  // Ensures RevenueCat is configured + its listener registered exactly once per
-  // app session, even though onAuthStateChanged can fire repeatedly (token
-  // refresh, re-login). initRevenueCat is also internally idempotent.
+  // Tracks whether Purchases.configure() has run this app PROCESS (not session) —
+  // it is a true one-shot call, never re-invocable, so this must NEVER be reset on
+  // logout. Every login after the first (including after a logout, same process)
+  // must take the logInRevenueCat branch below, which is the only supported way to
+  // re-point an already-configured SDK at a (possibly different) uid. Resetting this
+  // on logout previously caused initRevenueCat() to be called again post-logout,
+  // which silently no-op'd (already configured) and never called Purchases.logIn —
+  // returning users appeared unsubscribed until the app was fully killed and
+  // restarted. See docs/project/KNOWN_BUGS.md "Recently Fixed" for the incident.
   const revenueCatInitRef = useRef(false);
 
   // Trigger when onboarding completes
@@ -1688,7 +1694,8 @@ function AppInner() {
   const handleReset = async () => {
     await logoutUser();
     logOutRevenueCat();
-    revenueCatInitRef.current = false;
+    // Do NOT reset revenueCatInitRef here — see its declaration comment. The SDK
+    // stays configured; the next sign-in re-points it via logInRevenueCat.
     setAnswers(null);
     setAiAnalysis(null);
     setFoodLogs([]);
@@ -1818,11 +1825,12 @@ function AppInner() {
   // Logs out active session and wipes cached user-specific session state securely
   const handleLogout = async () => {
     await logoutUser();
-    // Detach RevenueCat from this user and allow a full re-init on next sign-in,
-    // so the next account doesn't inherit this one's entitlement/customer-info
-    // listener. No-op until RevenueCat is configured (native + keyed).
+    // Detach RevenueCat from this user (reverts to an anonymous appUserID) so the
+    // next account doesn't inherit this one's entitlement. No-op until RevenueCat
+    // is configured (native + keyed). Do NOT reset revenueCatInitRef — see its
+    // declaration comment; the next sign-in re-points the SDK via logInRevenueCat,
+    // not a fresh configure() (which can only ever run once per process).
     logOutRevenueCat();
-    revenueCatInitRef.current = false;
 
     setAnswers(null);
     setAiAnalysis(null);
