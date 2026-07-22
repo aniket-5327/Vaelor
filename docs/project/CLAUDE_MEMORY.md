@@ -1638,3 +1638,85 @@ account). No other known gaps on the Training feature.
 The Session 9 code comment on Workout Template Sync literally said "add
 tombstone/deletion reconciliation here if a delete UI is built later — do not add delete
 capability silently without updating this sync to match." That comment did its job.
+
+---
+
+### Session 14 — 2026-07-22 — Pre-RevenueCat/Play-Console UX audit + billing-copy fix
+
+#### User Request
+"Before final RevenueCat setup, then Play Console setup, what UI changes would you do
+to make the app easier to use for the users? Think hard." Followed by "fix #1" once a
+prioritized list was given, then "yes" to commit/push.
+
+#### Work Completed
+Walked the live app (onboarding, Dashboard, Training, Vaelor Plus upgrade screen) plus
+read the relevant source to ground every finding in evidence rather than speculation, per
+CLAUDE.md's investigation rules. Along the way, ruled out a false alarm: the Dashboard's
+animated BMI/TDEE/FFMI/calorie numbers appeared to settle on wrong, different values on
+every fresh page load. Traced via React fiber inspection that the actual `biomechanics`
+prop reaching `ResultsDashboard` was always correct (e.g. bmi: 24.074074074074073); the
+wrongness was entirely in `AnimatedCounter`'s Motion `animate()` count-up never completing,
+because this preview tab runs backgrounded (`document.visibilityState === "hidden"`,
+`hasFocus() === false`), which suspends `requestAnimationFrame` — the same root cause as
+the Session 12 `LockedFeatureSheet` false alarm, different symptom. No product bug; not
+actioned.
+
+The one real, evidence-grounded finding: `VaelorPlusSection.tsx`'s "45-day free trial —
+cancel anytime, no charge until your trial ends." disclaimer was gated on `tier !== "trial"`
+— true for every free-tier user, **including one whose trial already expired**, who would
+see that promise directly above a "Subscribe" button wired to `handlePurchase()` (a real,
+immediate Play Billing charge — not `startVaelorPlusTrial()`, a completely separate
+function only ever called once from onboarding's `/trial-activation` route). This is not
+an edge case — a lapsed-trial user deciding whether to pay is the primary conversion
+moment RevenueCat exists to serve.
+
+Fixed by gating the disclaimer on `!subscriptionState?.hasUsedTrial` — the same boolean
+`nextTrialCtaLabel` already uses to choose between "Start free trial" and "Subscribe",
+so the two can no longer disagree.
+
+#### Files Modified
+- `src/components/Profile/VaelorPlusSection.tsx` (edited)
+- `docs/project/KNOWN_BUGS.md` (edited)
+- `docs/project/CHANGELOG.md` (edited)
+- `docs/project/CLAUDE_MEMORY.md` (edited — this entry)
+
+#### Validation
+`npm run lint` (`tsc --noEmit`) clean both before and after the fix. `npm run build`
+succeeded. Browser-verified both subscription states by temporarily overriding
+`PreviewAppScreen`'s hardcoded `subscriptionState` prop (premium → free/hasUsedTrial:true,
+then → free/no hasUsedTrial, then reverted to premium — confirmed via `git diff` empty on
+`App.tsx` before considering the revert complete, same technique as Session 12's temporary
+edit): lapsed-trial state showed "SUBSCRIBE" with no trial claim; genuine-first-timer state
+showed the disclaimer with "START FREE TRIAL". Both correct.
+
+#### Commits
+`8f06eaf` — "fix(billing): stop showing free-trial disclaimer to lapsed-trial users"
+
+#### Decisions
+- Gated the disclaimer on the exact same flag the CTA label already reads
+  (`hasUsedTrial`), rather than introducing a new derived condition — guarantees the two
+  can never drift apart again, since they're now reading the same source of truth.
+
+#### Bugs Found
+The billing-copy mismatch above — found and fixed same session, so not added to
+[KNOWN_BUGS.md](KNOWN_BUGS.md) "Open" (already resolved); logged in its "Recently Fixed"
+section instead.
+
+#### Bugs Fixed
+See above — `8f06eaf`.
+
+#### Remaining Work
+None from this session's own findings. The audit surfaced one lower-priority polish item
+(onboarding's Height and Weight steps could merge into one screen — 11 steps currently,
+each with its own progress-bar tick) that was not requested as a fix and remains open for
+whenever it's prioritized.
+
+#### Notes
+Second time in two sessions that a backgrounded-preview-tab `requestAnimationFrame`
+suspension has produced a very convincing false alarm (Session 12: an exit-animation that
+never completed; this session: a count-up animation that never completed and froze at a
+different wrong value on every reload). Generalizable rule holds: in this preview pane,
+any assertion that depends on time-based/rAF-driven animation progress is untestable —
+verify the underlying data via fiber inspection instead of trusting the rendered number,
+and treat differing wrong values across reloads as a signal to check for this specific
+cause before concluding a calculation bug exists.
