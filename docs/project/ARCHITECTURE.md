@@ -206,8 +206,18 @@ ones (browser-verified end-to-end — search, log, templates all work).
     The shipped Recovery/Weekly gates behave identically for the same reason. Do not
     "fix" this — see [CLAUDE_MEMORY.md](CLAUDE_MEMORY.md) Session 12. Any AnimatePresence
     exit/unmount assertion is untestable in this pane; verify in a real foreground browser.
-- **Not built**: delete-workout-log, delete-workout-template (no tombstone/reconciliation
-  logic exists for either, correctly, since there's no delete UI to reconcile).
+- **Delete UI (built 2026-07-22, Session 13)**: `RecentWorkoutsSheet` and `TemplateListSheet`
+  (`TrainingScreen.tsx`) both carry a `Trash2` delete affordance per row — single-click for
+  logs (mirrors `ProgressScreen`'s food-log delete), inline Cancel/Delete confirm for
+  templates (mirrors `ProgressScreen`'s meal-template delete). `App.tsx`'s
+  `handleDeleteWorkoutLog`/`handleDeleteWorkoutTemplate` mirror `handleDeleteFoodLog`/
+  `handleDeleteTemplate` exactly: tombstone locally (`addToDeletedLogs` /
+  `markWorkoutTemplateDeletedLocally`), then best-effort cloud delete. Both the login-time
+  "purge tombstoned logs still in cloud" reconciliation and the Workout Template Sync block
+  now cover workout data the same way Meal Template Sync always did — see
+  [KNOWN_BUGS.md](KNOWN_BUGS.md) B7 for one adjacent gap found but deliberately not fixed
+  in the same change (`reconcilePushOnly`'s reconnect/resume path still doesn't touch
+  workout data at all, for logs *or* templates, add *or* delete).
 
 ## 13. Related Documents
 

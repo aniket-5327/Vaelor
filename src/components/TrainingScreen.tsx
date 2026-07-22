@@ -10,7 +10,7 @@
 
 import { useState, useMemo } from "react";
 import { motion } from "motion/react";
-import { Search, LayoutTemplate, History, ChevronRight, Plus, Lock } from "lucide-react";
+import { Search, LayoutTemplate, History, ChevronRight, Plus, Lock, Trash2 } from "lucide-react";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { FONT } from "../styles/typography";
@@ -31,6 +31,8 @@ interface TrainingScreenProps {
   workoutTemplates: WorkoutTemplate[];
   onAddWorkoutLog: (log: WorkoutLog) => void;
   onAddWorkoutTemplate: (template: WorkoutTemplate) => void;
+  onDeleteWorkoutLog: (id: string) => void;
+  onDeleteWorkoutTemplate: (id: string) => void;
   /** Recovery/Progress context feeding the set-recommendation engine. */
   recoveryData?: RecoveryData | null;
   progressDiagnosis?: ProgressDiagnosisResult | null;
@@ -49,6 +51,8 @@ export function TrainingScreen({
   workoutTemplates,
   onAddWorkoutLog,
   onAddWorkoutTemplate,
+  onDeleteWorkoutLog,
+  onDeleteWorkoutTemplate,
   recoveryData,
   progressDiagnosis,
   subscriptionState,
@@ -155,6 +159,7 @@ export function TrainingScreen({
           templates={workoutTemplates}
           onAdd={() => setShowBuilder(true)}
           onSelectExercise={(exercise) => setLoggingExercise(exercise)}
+          onDelete={onDeleteWorkoutTemplate}
           onCancel={() => setFlow(null)}
         />
       )}
@@ -173,6 +178,7 @@ export function TrainingScreen({
         <RecentWorkoutsSheet
           logs={recentWorkouts}
           onSelectExercise={(name) => setLoggingExercise({ name, muscleGroup: "Full Body", equipment: "Bodyweight" })}
+          onDelete={onDeleteWorkoutLog}
           onCancel={() => setFlow(null)}
         />
       )}
@@ -208,10 +214,12 @@ interface TemplateListSheetProps {
   templates: WorkoutTemplate[];
   onAdd: () => void;
   onSelectExercise: (exercise: Exercise) => void;
+  onDelete: (id: string) => void;
   onCancel: () => void;
 }
 
-function TemplateListSheet({ templates, onAdd, onSelectExercise, onCancel }: TemplateListSheetProps) {
+function TemplateListSheet({ templates, onAdd, onSelectExercise, onDelete, onCancel }: TemplateListSheetProps) {
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
@@ -232,7 +240,35 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onCancel }: Tem
           ) : (
             templates.map((t) => (
               <div key={t.id} className={`${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} p-3.5`}>
-                <span className={`text-sm font-semibold ${TEXT.primary}`}>{t.name}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`text-sm font-semibold ${TEXT.primary}`}>{t.name}</span>
+                  <button
+                    onClick={() => setConfirmingId(confirmingId === t.id ? null : t.id)}
+                    className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-1.5 -m-1.5 shrink-0`}
+                    aria-label={`Delete ${t.name}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {confirmingId === t.id && (
+                  <div className={`flex items-center justify-between gap-3 mt-2 px-3 py-2 ${RADIUS.md} ${COLOR.danger.tint}`}>
+                    <span className={`text-xs ${COLOR.danger.text}`}>Delete "{t.name}"?</span>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <button
+                        onClick={() => setConfirmingId(null)}
+                        className={`text-xs uppercase tracking-wide ${TEXT.disabled} hover:${TEXT.primary} transition-colors`}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={() => { onDelete(t.id); setConfirmingId(null); }}
+                        className={`text-xs uppercase tracking-wide font-semibold ${COLOR.danger.text} opacity-90 hover:opacity-100 transition-opacity`}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <div className="flex flex-col gap-1 mt-2">
                   {t.items.map((item, i) => (
                     <button
@@ -270,10 +306,11 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onCancel }: Tem
 interface RecentWorkoutsSheetProps {
   logs: WorkoutLog[];
   onSelectExercise: (exerciseName: string) => void;
+  onDelete: (id: string) => void;
   onCancel: () => void;
 }
 
-function RecentWorkoutsSheet({ logs, onSelectExercise, onCancel }: RecentWorkoutsSheetProps) {
+function RecentWorkoutsSheet({ logs, onSelectExercise, onDelete, onCancel }: RecentWorkoutsSheetProps) {
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
@@ -291,14 +328,25 @@ function RecentWorkoutsSheet({ logs, onSelectExercise, onCancel }: RecentWorkout
           ) : (
             <div className="flex flex-col gap-1">
               {logs.map((log) => (
-                <button
+                <div
                   key={log.id}
-                  onClick={() => onSelectExercise(log.exerciseName)}
-                  className={`flex items-center justify-between gap-3 w-full text-left px-3.5 py-3 ${RADIUS.md} hover:bg-[var(--surface-hover)] transition-colors`}
+                  className={`flex items-center gap-1 w-full ${RADIUS.md} hover:bg-[var(--surface-hover)] transition-colors`}
                 >
-                  <span className={`text-sm ${TEXT.primary}`}>{log.exerciseName}</span>
-                  <span className={`text-xs ${TEXT.tertiary}`}>{log.setsPerformed} sets</span>
-                </button>
+                  <button
+                    onClick={() => onSelectExercise(log.exerciseName)}
+                    className="flex items-center justify-between gap-3 flex-1 min-w-0 text-left pl-3.5 pr-1 py-3"
+                  >
+                    <span className={`text-sm ${TEXT.primary} truncate`}>{log.exerciseName}</span>
+                    <span className={`text-xs ${TEXT.tertiary} shrink-0`}>{log.setsPerformed} sets</span>
+                  </button>
+                  <button
+                    onClick={() => onDelete(log.id)}
+                    className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2.5 mr-1 shrink-0`}
+                    aria-label={`Delete ${log.exerciseName} log`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               ))}
             </div>
           )}

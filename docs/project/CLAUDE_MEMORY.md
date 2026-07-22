@@ -1545,3 +1545,96 @@ non-bug.** Generalizable lesson: in this preview pane, *any* assertion that depe
 animation completing (exit animations, unmounts, transition end states) is untestable —
 state can be verified via fiber, but "did it disappear" cannot. Verify those in a real
 foreground browser.
+
+---
+
+### Session 13 — 2026-07-22 — Delete UI for workout logs and templates
+
+#### User Request
+Close the one remaining known gap on the Training feature: no delete UI existed for
+workout logs or workout templates (flagged as remaining work at the end of Session 12).
+
+#### Work Completed
+Built delete for both workout logs and workout templates, end to end, mirroring the
+existing food-log/meal-template delete patterns exactly rather than inventing a new one:
+- `App.tsx`: `handleDeleteWorkoutLog` (mirrors `handleDeleteFoodLog` — tombstone via
+  `addToDeletedLogs`, filter local state/localStorage, best-effort `deleteUserWorkoutLog`)
+  and `handleDeleteWorkoutTemplate` (mirrors `handleDeleteTemplate` —
+  `markWorkoutTemplateDeletedLocally`, best-effort `deleteUserWorkoutTemplate` +
+  `removeWorkoutTombstone`).
+- Extended the login-time "purge tombstoned logs still in cloud" reconciliation block to
+  include workout logs (previously food/sleep/weight only).
+- Added the same tombstone/deletion-reconcile section to Workout Template Sync that Meal
+  Template Sync already had — the stale comment explicitly noting "no delete UI exists
+  yet, add this if one is built" (written in Session 9) is now resolved as intended.
+- `TrainingScreen.tsx`: added a `Trash2` delete button to each row of `RecentWorkoutsSheet`
+  (single-click, no confirm — matches the food-log convention: a single logged set is low
+  stakes) and `TemplateListSheet` (inline Cancel/Delete confirm chip — matches the
+  meal-template convention: a template holds multiple items and is more costly to lose).
+  Restructured `RecentWorkoutsSheet`'s row from one full-width button into a select-button
+  + delete-button pair so both actions coexist without nested-button DOM.
+- Threaded `onDeleteWorkoutLog`/`onDeleteWorkoutTemplate` the full prop chain: `App.tsx`
+  (`StandardAppScreenProps`/`PreviewAppScreenProps`, all 35 Route call sites via
+  `replace_all` on the shared trailing prop-string, same technique as prior sessions) →
+  `MainAppScreen.tsx` (optional/no-op-default, matching how `onAddWorkoutLog` was already
+  threaded) → `TrainingScreen.tsx`.
+
+#### Files Modified
+- `src/App.tsx` (edited)
+- `src/components/MainAppScreen.tsx` (edited)
+- `src/components/TrainingScreen.tsx` (edited)
+- `docs/project/ARCHITECTURE.md` (edited)
+- `docs/project/ROADMAP.md` (edited)
+- `docs/project/KNOWN_BUGS.md` (edited)
+- `docs/project/CLAUDE_MEMORY.md` (edited — this entry)
+
+#### Validation
+`npm run lint` (`tsc --noEmit`) clean. `npm run build` succeeded (no new chunks of note —
+`TrainingScreen` chunk grew from delete UI, still 51.05 kB / 8.91 kB gzip). Browser-verified
+both flows live on `/preview-training` (forced-premium preview route): logged a Barbell
+Bench Press set, deleted it via Recent Workouts, confirmed the row disappeared and the
+sheet fell back to "Nothing logged yet."; created a "Delete Test Day" template with a Back
+Squat item, deleted it via the inline confirm chip, confirmed it disappeared and the count
+reset to 0/10. Inspected `localStorage` directly afterward: `vaelor_workout_logs` is `[]`
+and `vaelor_deleted_log_ids` contains the deleted log's id (tombstoned, ready for cross-
+device cloud reconciliation); `vaelor_workout_templates` still contains the deleted
+template's JSON but stamped with `_deletedAt`, matching `markWorkoutTemplateDeletedLocally`'s
+contract exactly — confirms the tombstone pattern is working, not just the UI removal. No
+console errors. (This preview route has no `auth.currentUser`, so the cloud-delete branches
+were not exercised here — they're structurally identical to the already-shipped
+food-log/meal-template cloud-delete calls they were copied from.)
+
+#### Commits
+None — pending the user's go-ahead.
+
+#### Decisions
+- **No confirmation dialog for workout-log delete; inline confirm chip for workout-template
+  delete.** Deliberately asymmetric, matching the existing food-log (no confirm) vs.
+  meal-template (confirm chip) convention already shipped in `ProgressScreen.tsx` — a
+  single set is a low-stakes, easily-relogged data point; a template represents saved
+  multi-item structure that's more costly to accidentally lose.
+- **Did not extend `reconcilePushOnly`** to cover workout data even though it surfaced as
+  an adjacent gap while reading the reconnect/resume sync path. That function never had
+  any workout coverage (not just missing delete-reconcile — missing entirely, including
+  the offline-add case), so fixing it wasn't part of "add delete UI" scope. Logged as
+  [KNOWN_BUGS.md](KNOWN_BUGS.md) B7 instead of silently expanding this change to touch a
+  reconnect-critical function without being asked.
+
+#### Bugs Found
+[KNOWN_BUGS.md](KNOWN_BUGS.md) B7 — `reconcilePushOnly` has zero workout-data coverage
+(pre-existing since Session 9, not introduced this session).
+
+#### Bugs Fixed
+None (the Session 9 comment predicting "no delete UI exists yet" was accurate, not a bug).
+
+#### Remaining Work
+Training's known gaps are now: B7 above (low urgency, mechanical fix), and the
+never-yet-observed-firing Recovery-brake/Progress-gate caveat from Session 12 (receives
+real data, correctly evaluates to no-effect for zero-history accounts, but hasn't been
+seen to visibly reduce a recommendation for a real 7+-day-history sub-60-Recovery-Score
+account). No other known gaps on the Training feature.
+
+#### Notes
+The Session 9 code comment on Workout Template Sync literally said "add
+tombstone/deletion reconciliation here if a delete UI is built later — do not add delete
+capability silently without updating this sync to match." That comment did its job.

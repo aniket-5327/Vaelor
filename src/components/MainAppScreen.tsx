@@ -58,6 +58,8 @@ interface MainAppScreenProps {
   workoutTemplates?: WorkoutTemplate[];
   onAddWorkoutLog?: (log: WorkoutLog) => void;
   onAddWorkoutTemplate?: (template: WorkoutTemplate) => void;
+  onDeleteWorkoutLog?: (id: string) => void;
+  onDeleteWorkoutTemplate?: (id: string) => void;
   subscriptionState?: SubscriptionState | null;
   onEntitlementChange?: (info: CustomerInfo) => void | Promise<void>;
 }
@@ -87,6 +89,8 @@ export function MainAppScreen({
   workoutTemplates = [],
   onAddWorkoutLog = () => {},
   onAddWorkoutTemplate = () => {},
+  onDeleteWorkoutLog = () => {},
+  onDeleteWorkoutTemplate = () => {},
   subscriptionState,
   onEntitlementChange
 }: MainAppScreenProps) {
@@ -312,6 +316,8 @@ export function MainAppScreen({
                     workoutTemplates={workoutTemplates}
                     onAddWorkoutLog={onAddWorkoutLog}
                     onAddWorkoutTemplate={onAddWorkoutTemplate}
+                    onDeleteWorkoutLog={onDeleteWorkoutLog}
+                    onDeleteWorkoutTemplate={onDeleteWorkoutTemplate}
                     recoveryData={trainingContext?.recoveryData ?? null}
                     progressDiagnosis={trainingContext?.progressDiagnosis ?? null}
                     subscriptionState={subscriptionState}

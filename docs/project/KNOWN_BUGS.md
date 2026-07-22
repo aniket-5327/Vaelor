@@ -37,6 +37,11 @@
 **Impact:** If undeployed, cloud meal-template create/sync/delete and the Delete Account flow would still fail with `permission-denied` in production, even though the source file is correct.
 **Status:** Open pending verification — **ask the user to confirm in the Firebase Console** that the live rules match the current `firestore.rules`, per this project's Firebase Rules policy.
 
+### B7 — `reconcilePushOnly` (reconnect/app-resume sync) never touches workout data
+**Root cause:** `App.tsx`'s `reconcilePushOnly(uid)` — the push-only reconciliation run on `online`/`appStateChange` reconnect events, distinct from the full pull+push sync that runs at login — only fetches/pushes `foodLogs`/`sleepLogs`/`weightLogs`. It was never extended to `workoutLogs` or `workoutTemplates` when Training was built (Session 9), and discovering that gap while adding workout delete UI (Session 13) didn't make fixing it in-scope for that change. Confirmed by direct read: no `fetchUserWorkoutLogs`/`saveUserWorkoutLog`/`deleteUserWorkoutLog`/workout-template calls appear anywhere in that function.
+**Impact:** An offline-created workout log or template — or an offline delete of either — only reconciles to Firestore at the *next full login* (`onAuthStateChanged` firing), not on the earlier reconnect/resume event that food/sleep/weight logs get. Same-session offline edits are never lost (local-first), just delayed in reaching the cloud/other devices until next login.
+**Status:** Open, low urgency — narrows an existing gap rather than introduces one (workout data already had zero reconnect-path coverage; only food/sleep/weight ever did). Fix is mechanical (mirror the existing food/sleep/weight blocks) whenever someone picks it up.
+
 ## Repo hygiene (not bugs, flagged during this audit)
 
 - **Two dead directories at repo root**: `components/` (empty except an empty `Profile/`) and `utils/` (empty), distinct from `src/components`/`src/utils`. Plus `app/applet/` — three Puppeteer scripts not referenced by `src/`. No code imports any of these; candidates for deletion pending confirmation they aren't in-progress work. See [ARCHITECTURE.md](ARCHITECTURE.md) §11.
