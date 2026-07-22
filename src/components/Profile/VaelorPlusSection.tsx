@@ -171,7 +171,11 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
               </button>
             </div>
 
-            {tier !== "trial" && (
+            {/* Same flag nextTrialCtaLabel uses for "Start free trial" vs "Subscribe" —
+                keeps this promise and the button it sits above impossible to disagree.
+                A lapsed-trial user (hasUsedTrial=true, tier=free) sees "Subscribe" with
+                no trial claim, since handlePurchase charges them immediately. */}
+            {!subscriptionState?.hasUsedTrial && (
               <p className={`text-[11px] ${TEXT.disabled} text-center pt-1`}>
                 45-day free trial — cancel anytime, no charge until your trial ends.
               </p>
