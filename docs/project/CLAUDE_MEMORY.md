@@ -1792,7 +1792,10 @@ against live Firestore to exercise end-to-end, which this environment doesn't ha
 verified by reading the corrected functions back, not by running them.
 
 #### Commits
-None yet — pending the user's go-ahead.
+`d1e74c9` — "fix(billing,security,legal): fix RevenueCat re-login desync, Firestore userId
+immutability, incomplete erasure, and deploy missing Training rules". Plus a live
+`firebase deploy --only firestore:rules` to `vaelor-physique-intelligence` (not a git
+commit, but a production deploy — see "Bugs Fixed" above).
 
 #### Decisions
 - Widened [KNOWN_BUGS.md](KNOWN_BUGS.md) B4's scope (field validation gap) rather than
