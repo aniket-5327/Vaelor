@@ -1954,13 +1954,39 @@ This closes B3's second-to-last open item — only the effective date remains.
 Side finding while listing databases (`firebase firestore:databases:list` showed two
 databases, not one): a second database named
 `ai-studio-eee2ccf0-55aa-4ac3-bf47-6bc7babc39bc` (ENTERPRISE edition) exists in the same
-Firebase project alongside the `(default)` one the app actually uses. Not investigated
-further this session — flagged to the user as worth a look, since an "ai-studio"-named
-resource sitting in a project whose own architecture doc says "No Gemini" and whose
-Privacy Policy says "Vaelor does not use artificial intelligence" is either an unused
-leftover (cost/hygiene question) or something from unrelated experimentation — either
-way it wasn't created by anything in `src/`, since nothing in this codebase references a
-second Firestore database.
+Firebase project alongside the `(default)` one the app actually uses. Flagged to the
+user as worth a look.
+
+**Third addendum (same session): investigated and deleted the ai-studio database.** User
+asked to "figure out wtf that is, and if we even need it." Traced it via
+`firebase apps:list`, which showed a **third** app registered in the project beyond the
+two real ones (Vaelor Android, Vaelor Physique Intelligence Web): **"ai-studio-applet-
+webapp"** — this naming pattern is the signature of Google AI Studio's "Build" feature
+auto-provisioning a web app + Firestore database when its output is connected/deployed
+to a Firebase project. Initially suspected a connection to `app/applet/` (the 3 dead
+Puppeteer scripts already flagged in KNOWN_BUGS.md's repo-hygiene section, added
+2026-05-31 — one day after the ai-studio database's 2026-05-30 creation) since "applet"
+appears in both names, but reading all 3 scripts in full showed they're generic
+Vite-dev-server error-checking automation with zero Firebase/AI Studio references —
+coincidental naming, not a real link. Confirmed via `grep -ri "ai-studio|aistudio"`
+across the entire repo that nothing outside this memory file references it. Additional
+signals it was safe to remove: Enterprise edition (pricier tier than the real app's
+Standard edition), a different region (`asia-southeast1` vs. the real database's
+`asia-south1`), and zero configured indexes (no evidence of real usage). Could not check
+for actual documents inside it without installing `firebase-admin` as a new dependency
+just for this one-off check (declined — disproportionate for the investigation) or
+`gcloud` (not installed in this environment).
+
+User confirmed deletion. Ran `firebase firestore:databases:delete
+"ai-studio-eee2ccf0-55aa-4ac3-bf47-6bc7babc39bc" --force`. The success message echoed a
+*different* UUID (`1c58cce6-b0ca-4886-ace8-c4d9fa1a91d8`) than the one passed in —
+immediately re-ran `firestore:databases:list` before doing anything else to confirm this
+wasn't a wrong-target deletion; it wasn't — the echoed UUID was Google's internal
+operation identifier, and the list now shows only the real `(default)` STANDARD
+database, intact. **Could not delete the orphaned app registration itself** —
+`firebase apps` has no `apps:delete` subcommand; this is Console-only (Project Settings
+→ General → Your apps → ai-studio-applet-webapp → remove). Left as a manual step for the
+user; harmless to leave since its database is now gone.
 
 #### Notes
 The user directly asked "does Vaelorlabs work?" as a real question, not rhetorical —
