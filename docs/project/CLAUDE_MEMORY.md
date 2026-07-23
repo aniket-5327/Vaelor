@@ -1937,9 +1937,30 @@ brackets are and where each value would come from). For the liability cap specif
 the user then said "use the suggested one" — filled in `terms-of-service.md` §10 with
 the template's own suggested wording verbatim: "INR 1,000 or the amount you paid us in
 the prior 12 months, whichever is greater," capitalized to match the surrounding
-ALL-CAPS disclaimer sentence. Browser-verified on `/legal/terms`. This narrows B3's
-remaining opens from three to two (effective date, Firestore region) — updated
-KNOWN_BUGS.md/CHANGELOG.md accordingly.
+ALL-CAPS disclaimer sentence. Browser-verified on `/legal/terms`. This narrowed B3's
+remaining opens from three to two (effective date, Firestore region).
+
+**Second addendum (same session):** user said "check the region" — rather than asking
+them to open Firebase Console, queried it directly via the already-authenticated
+`firebase` CLI (`firebase firestore:databases:get "(default)"`, same session that
+deployed rules earlier): the default Firestore database is located in `asia-south1`
+(Mumbai, India). This is a materially better answer than a generic bracket fill —
+updated `privacy-policy.md` §6 to state tracking/profile data stays in India rather than
+the vague "may be outside India" hedge, and noted Firebase Authentication separately as
+a global service whose own data handling isn't claimed to share that same guarantee
+(only Firestore's location was actually verified). Browser-verified on `/legal/privacy`.
+This closes B3's second-to-last open item — only the effective date remains.
+
+Side finding while listing databases (`firebase firestore:databases:list` showed two
+databases, not one): a second database named
+`ai-studio-eee2ccf0-55aa-4ac3-bf47-6bc7babc39bc` (ENTERPRISE edition) exists in the same
+Firebase project alongside the `(default)` one the app actually uses. Not investigated
+further this session — flagged to the user as worth a look, since an "ai-studio"-named
+resource sitting in a project whose own architecture doc says "No Gemini" and whose
+Privacy Policy says "Vaelor does not use artificial intelligence" is either an unused
+leftover (cost/hygiene question) or something from unrelated experimentation — either
+way it wasn't created by anything in `src/`, since nothing in this codebase references a
+second Firestore database.
 
 #### Notes
 The user directly asked "does Vaelorlabs work?" as a real question, not rhetorical —

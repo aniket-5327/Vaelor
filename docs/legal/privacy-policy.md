@@ -68,10 +68,12 @@ We do **not** sell your data, use it for advertising, or use it to train any mod
 ## 6. Where your data is stored
 
 Account and tracking data are stored in **Google Firebase (Authentication and Cloud
-Firestore)** and cached on your device's local storage for offline use. Firebase may
-process data on Google infrastructure located [REGION — confirm in Firebase Console],
-which may be outside India. By using Vaelor you consent to this transfer where consent
-is the applicable basis.
+Firestore)** and cached on your device's local storage for offline use. Your Cloud
+Firestore database is located in **Mumbai, India (`asia-south1`)** — your tracking and
+profile data is not transferred outside India by this. Firebase Authentication is a
+global Google service and may process sign-in data outside India as part of its
+standard operation; by using Vaelor you consent to this where consent is the
+applicable basis.
 
 ## 7. Third parties we share data with
 
