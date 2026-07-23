@@ -35,6 +35,7 @@
 - Firestore rules allowed a signed-in user to rewrite one of their own log documents' owner field to a different account's ID; updates now keep the original owner fixed, matching how new documents are already validated.
 - "Erase All Data" and "Delete Account" left workout logs and saved workout templates behind in the cloud after both were introduced; both flows now remove them along with everything else.
 - Training's cloud sync (logging, templates, and their deletion) had been silently failing against the live database since it shipped, because the security rules it needs were never deployed — confirmed against the actual production rules and deployed.
+- Only the Android debug keystore's SHA-1 was ever registered with Firebase (not the real upload-key one, despite it having been believed done); registered the real fingerprint and refreshed `google-services.json`. The Play App Signing fingerprint still can't be added until the app exists in Play Console.
 
 ### Performance
 - Production JS bundle size cut ~42% on first load (521 → 301 KB gzip) via route/vendor code-splitting.

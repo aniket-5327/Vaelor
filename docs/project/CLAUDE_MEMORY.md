@@ -1996,3 +1996,91 @@ comment. Worth the general habit: when a user's answer to a fill-in-the-blank re
 contains an embedded question, answer it, don't just extract the value and move on.
 Same pattern repeated here: two follow-up questions about the remaining opens, answered
 plainly before one of them ("use the suggested one") turned into an actual edit.
+
+---
+
+### Session 17 — 2026-07-22 — B1 half-resolved: registered the real upload-key SHA-1
+
+#### User Request
+Asked "what's left before Play Store" (answered by refreshing `RELEASE_CHECKLIST.md`,
+which was stale as of 2026-07-07). User then said "I think SHA-1 was done..? check it" —
+pushing back on B1's "confirmed not done" status from memory of having set up the
+keystore earlier. Confirmed after investigation, then said "yes" to registering the
+missing fingerprint and again to re-downloading the config.
+
+#### Work Completed
+Did not trust the founder's recollection or the stale KNOWN_BUGS.md text — verified
+directly with the same "query the live system" discipline established in Sessions 15-16.
+`firebase apps:android:sha:list` on the real Android app ID showed exactly **one** SHA-1
+registered. Rather than assume which key it was, derived the real upload-key SHA-1 fresh
+via `keytool -list -v` against the actual local `vaelor-upload.jks` (found `keytool` at
+Android Studio's bundled JBR since it isn't on PATH: `/c/Program Files/Android/Android
+Studio/jbr/bin/keytool.exe`) — it did NOT match the registered hash. Cross-checked the
+registered hash against the local Android debug keystore
+(`~/.android/debug.keystore`, default alias/password) — exact match. So the founder's
+belief was a mix-up: the keystore *creation* (Session 6) was done; the Firebase
+*registration* of its fingerprint never was. Only the auto-added debug SHA-1 was ever
+registered, exactly matching KNOWN_BUGS.md B1's original description before this session
+narrowed it further.
+
+Registered the real upload-key SHA-1 (`11:88:C1:16:56:52:26:6D:ED:67:59:D1:7F:9B:7E:C9:
+EB:52:A2:18`) via `firebase apps:android:sha:create`, confirmed via a fresh `sha:list`
+that all 3 hashes (debug SHA-1, debug SHA-256, new upload-key SHA-1) are now present.
+Then re-downloaded `google-services.json` per B1's own documented remediation step — the
+`firebase apps:sdkconfig` command refused to overwrite the existing file, so moved the
+stale one aside as `google-services.json.bak-20260629` (reversible, not deleted) before
+re-running. Confirmed via diff that the new file has both certificate hashes with a
+correct separate OAuth client entry for each.
+
+**Second fingerprint still cannot be added**: Google Play App Signing generates its own
+re-signing key only after the app is created in Play Console and a build is uploaded —
+this is a genuine chicken-and-egg with Stage 3, not something skipped or deferred by
+choice.
+
+#### Files Modified
+- `android/app/google-services.json` (replaced with fresh download — gitignored, not a
+  git change)
+- `android/app/google-services.json.bak-20260629` (new — backup of the stale file,
+  gitignored)
+- `docs/project/KNOWN_BUGS.md`, `RELEASE_CHECKLIST.md`, `CLAUDE_MEMORY.md` (edited)
+
+#### Validation
+Verified by direct query at every step (this is Console/native-signing state — nothing
+here is testable via `npm run build`/browser preview): `sha:list` before and after the
+registration, `keytool -list -v` against both the real upload keystore and the debug
+keystore for the comparison, and a file diff confirming the new `google-services.json`
+contains both hashes correctly. Did not attempt a real device/Play-track sign-in test —
+that still requires Stage 3 (Play Console app creation) to even be possible, since the
+Play App Signing fingerprint doesn't exist yet.
+
+#### Commits
+None — nothing in this session's engineering work touches git-tracked files
+(`google-services.json` is gitignored); only the doc updates need a commit.
+
+#### Decisions
+None new — this executed existing, already-decided remediation steps (B1's own root
+cause text already prescribed exactly this fix), just finally carried out and verified.
+
+#### Bugs Found
+None new. Confirmed B1's exact severity was accurate (only debug SHA-1 registered) and
+narrowed it.
+
+#### Bugs Fixed
+Half of B1 (the upload-key SHA-1 half). See KNOWN_BUGS.md for the precise remaining
+scope (Play App Signing SHA-1, blocked on Stage 3).
+
+#### Remaining Work
+B1's second half is blocked on Play Console app creation, not on any further engineering
+or Firebase Console action available today. Once that app exists and a first build is
+uploaded, Google will show its App Signing SHA-1 under Play Console → App integrity →
+App signing — that value then needs the same `apps:android:sha:create` +
+`apps:sdkconfig` treatment this session gave the upload key.
+
+#### Notes
+Second time this exact session-thread has directly disproven a "should already be done"
+assumption by querying live state instead of trusting memory/docs (first: the live
+Firestore rules pasted by the user in Session 15; now: this SHA-1 check). Worth
+continuing to default to "verify via the actual authenticated CLI/Console query" rather
+than "check what the docs say" whenever a founder's recollection and a tracked bug's
+status disagree — the CLI access established this session makes this cheap to do now in
+a way it wasn't before `firebase-tools` was repaired in Session 15.

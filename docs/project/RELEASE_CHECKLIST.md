@@ -43,7 +43,8 @@
 - [ ] [OPS — Unknown, Console] Restrict the Firebase web API key (HTTP referrer / app restrictions)
 - [x] [OPS] Confirm Firestore region and disclose it for the DPDP cross-border-transfer clause — **done 2026-07-22** via `firebase firestore:databases:get`: `asia-south1` (Mumbai, India), disclosed in `privacy-policy.md` §6
 - [x] [OPS] **Deploy `firestore.rules` to production and verify** — **done 2026-07-22**: the live Console rules were confirmed to be missing `workoutLogs`/`workoutTemplates` entirely (Training's cloud sync had been silently failing with `permission-denied` since it shipped), then the current, correct `firestore.rules` was deployed via `firebase deploy --only firestore:rules` and confirmed released. Formerly tracked as B6, now closed.
-- [ ] [OPS — **confirmed not done**, founder-reported 2026-07-04] Register **both** the upload-key SHA-1 and the Play App Signing SHA-1 fingerprints on the Firebase Android app, then re-download `google-services.json` — without this, Play-distributed builds get `DEVELOPER_ERROR` at sign-in (see [KNOWN_BUGS.md](KNOWN_BUGS.md) B1). **This is now the single biggest blocker to even starting Play Console testing.**
+- [x] [OPS] Register the **upload-key** SHA-1 fingerprint on the Firebase Android app — **done 2026-07-22**: verified via `firebase apps:android:sha:list` that only the debug SHA-1 was registered, registered the real upload-key SHA-1 via `apps:android:sha:create`, re-downloaded `google-services.json` via `apps:sdkconfig` (confirmed both hashes present)
+- [ ] [OPS — blocked until Stage 3] Register the **Play App Signing** SHA-1 fingerprint — this key doesn't exist until the app is created in Play Console and a build is uploaded; Google generates it then, visible under Play Console → App integrity → App signing. Re-download `google-services.json` again after adding it. See [KNOWN_BUGS.md](KNOWN_BUGS.md) B1 — without this, any build installed *through* a Play track will still `DEVELOPER_ERROR` at sign-in, even though direct-install/local builds now work.
 
 ## Stage 3 — Play Console setup
 
@@ -94,9 +95,9 @@
 
 From the above, the items with no code-level fix available — i.e. genuinely blocking regardless of further engineering work — are now narrower than before:
 
-1. **[OPS] B1 — SHA-1 fingerprint registration** (Stage 2). Without this, no Play-distributed build can even complete sign-in. This is the practical first blocker — nothing past it can be tested on a Play track until it's done.
+1. **[OPS] B1's second half — Play App Signing SHA-1** (Stage 2). The upload-key half is done (2026-07-22); this half can't be registered until Play Console app creation generates it (chicken-and-egg with item 3 below). Without it, any build installed *through* a Play track still `DEVELOPER_ERROR`s at sign-in — this remains the practical first blocker to real Play-track testing, just one step closer than before.
 2. **[LEGAL] Counsel review + sign-off** on all six legal docs (Stage 2). Content is filled in; the DRAFT banner stays until this happens.
-3. **[OPS] Console-only unknowns**: App Check, web API key restriction, Play Console app creation, Data Safety form, Content Rating questionnaire, store assets (Stage 2-3).
+3. **[OPS] Console-only unknowns**: App Check, web API key restriction, Play Console app creation (which also unblocks item 1), Data Safety form, Content Rating questionnaire, store assets (Stage 2-3).
 4. **[OPS] RevenueCat + Play Console monetization setup** (Stage 4) — only if shipping paid purchases at launch; the 45-day free trial works fully without it per [DECISIONS.md](DECISIONS.md) D8, so this can be deferred to a post-launch update if desired.
 5. **[QA] Stage 5** — no evidence a full manual device QA pass or accessibility spot-check has been run yet.
 
