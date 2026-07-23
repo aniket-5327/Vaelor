@@ -2136,7 +2136,7 @@ than asserted as fact.
 "Effective date: August 1, 2026" correctly.
 
 #### Commits
-Pending — not yet committed at the time this entry was written.
+`115845e` — "docs(legal): fill in effective date, refresh roadmap/checklist for Aug 1 target"
 
 #### Decisions
 Treated "August 1" as the effective date for the four policies real users (including
