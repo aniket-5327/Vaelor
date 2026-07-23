@@ -19,12 +19,13 @@
 | Branch | `main` |
 | Current version | `0.2.0` |
 | Release stage | Preparing Closed Testing |
+| Target closed-testing start | **August 1, 2026** (founder-stated 2026-07-22; 20 testers per Play's new-developer-account requirement) — see [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) Stage 6 for a timeline-feasibility flag on this date |
 | Current sprint | Play Store Preparation |
-| Current highest priority | Configure Play Console + RevenueCat Dashboard (see below — this is the **active sprint task**; it does not supersede the separate legal-content blocker, see "Highest-priority next task") |
-| Blockers | Play Console app not created · RevenueCat dashboard not configured · Firebase release SHA not registered (see [KNOWN_BUGS.md](KNOWN_BUGS.md) B1) — **upload keystore + `keystore.properties` both confirmed working 2026-07-07** (recreated and verified against a real signed build, see Session 6), no longer a blocker |
-| Last completed feature | RevenueCat integration (Phase 11) — note: Phase 12 (dashboard polish, performance pass, responsive layout, Recovery/Weekly Report redesign) has since landed in code and is documented in [CHANGELOG.md](CHANGELOG.md); "last completed feature" for sprint-tracking purposes still refers to the founder-facing monetization milestone |
-| Next feature | Play Console configuration |
-| Last updated | 2026-07-07 (previous snapshot: 2026-07-04, provided by founder; reconciled against repo state this session) |
+| Current highest priority | Create the app in Play Console — this single step unblocks the second SHA-1 fingerprint (B1's remaining half), the Data Safety form, Content Rating, and store-asset upload. RevenueCat configuration is a separate, optional-at-launch track (see [DECISIONS.md](DECISIONS.md) D8). |
+| Blockers | Play Console app not created · Second Firebase SHA-1 (Play App Signing) can't be registered until that app exists (see [KNOWN_BUGS.md](KNOWN_BUGS.md) B1 — upload-key SHA-1 half **resolved 2026-07-22**) · Legal docs' content is complete but await qualified-counsel review (B3) · RevenueCat dashboard not configured (optional at launch) |
+| Last completed feature | Full pre-RevenueCat/Play-Store audit (2026-07-22): fixed a RevenueCat re-login bug, a Firestore `userId`-immutability gap, an incomplete account-erasure gap, deployed previously-undeployed Firestore rules (Training's cloud sync was silently broken in production until this), filled all legal-doc placeholders, and registered the real upload-key SHA-1. Full detail in [CLAUDE_MEMORY.md](CLAUDE_MEMORY.md) Sessions 15-17. |
+| Next feature | Play Console app creation |
+| Last updated | 2026-07-22 |
 
 ## Current release stage
 
@@ -34,10 +35,10 @@ public Play Store release is almost entirely **legal/compliance content and Cons
 configuration**, not engineering. `1.0.0` is reserved for the compliance-complete public
 launch (see [DECISIONS.md](DECISIONS.md) D7).
 
-**Confirmed by the founder (2026-07-04, direct report — no longer "Unknown — Console/manual"):**
-- Play Console app: **not yet created**.
-- RevenueCat dashboard: **not yet configured**.
-- Firebase release SHA (Play App Signing fingerprint): **not yet registered** — matches [KNOWN_BUGS.md](KNOWN_BUGS.md) B1, previously flagged as unverifiable from code.
+**Confirmed by the founder (2026-07-04, direct report — no longer "Unknown — Console/manual"), updated 2026-07-22:**
+- Play Console app: **not yet created** (still true as of 2026-07-22).
+- RevenueCat dashboard: **not yet configured** (still true; optional at launch per [DECISIONS.md](DECISIONS.md) D8).
+- Firebase release SHA (Play App Signing fingerprint): **still not registered — but now for a real, unavoidable reason, not neglect.** The founder believed this was fully done; direct verification on 2026-07-22 (`firebase apps:android:sha:list` + comparing against the real keystore via `keytool`) showed only the **debug** SHA-1 had ever been registered. The real **upload-key** SHA-1 was registered that same day and `google-services.json` refreshed. The **Play App Signing** SHA-1 — the second, separate fingerprint B1 has always required — genuinely cannot be registered until the Play Console app exists and a build is uploaded (Google generates it then). See [KNOWN_BUGS.md](KNOWN_BUGS.md) B1.
 - Upload keystore: reported "configured ✅" — **partially contradicted by this checkout**, see nuance below.
 
 **Discrepancy found and resolved (repo checked 2026-07-07, per skill rule 19 — repo wins, documented here rather than silently overwritten):**
@@ -111,26 +112,17 @@ launch (see [DECISIONS.md](DECISIONS.md) D7).
 
 **Two parallel-track priorities are active — neither supersedes the other, they gate different things:**
 
-### Track A — Active sprint task (per founder, 2026-07-04): Configure Play Console + RevenueCat Dashboard
-**Concrete, ordered, ready-to-execute as of 2026-07-07** (Track A's build-signing
-sub-blocker is resolved — see Session 6 — so a real signable AAB is sitting at
-`android/app/build/outputs/bundle/release/app-release.aab`, ready to upload):
+### Track A — Active sprint task: Create the Play Console app (updated 2026-07-22)
+**Steps 4's upload-key half is now done — everything else is unchanged and ready:**
 
-1. Create the app in Play Console (package `com.vaelor.app`, category Health & Fitness) — skip if already done.
-2. Upload `android/app/build/outputs/bundle/release/app-release.aab` to the **Internal Testing** track.
+1. Create the app in Play Console (package `com.vaelor.app`, category Health & Fitness) — the current blocking step; nothing below can happen until this exists.
+2. Upload `android/app/build/outputs/bundle/release/app-release.aab` to the **Internal Testing** track (rebuild first if `src/`/`android/` has changed since 2026-07-07 — this AAB path was verified signable then, not necessarily current).
 3. Add yourself (and any testers) by Google account email under Internal Testing → testers.
-4. Register **both** SHA-1 fingerprints on the Firebase Android app (`com.vaelor.app`), then re-download `google-services.json` — without this, Play-distributed builds fail native Google Sign-In with `DEVELOPER_ERROR` (see [KNOWN_BUGS.md](KNOWN_BUGS.md) B1):
-   - **Upload-key SHA-1** (already known): `11:88:C1:16:56:52:26:6D:ED:67:59:D1:7F:9B:7E:C9:EB:52:A2:18`
-   - **Play App Signing SHA-1** — only visible *after* step 2's upload completes: Play Console → app → Setup → App integrity → App signing.
-5. After both fingerprints are added, re-download `google-services.json`, replace `android/app/google-services.json`, `npx cap sync android`, and produce a fresh signed AAB (a Claude session can do this once you hand over the new file).
-6. Configure the RevenueCat dashboard and wire the API key in — **full 5-phase roadmap (dashboard setup → key wiring → native device testing → entitlement trust-boundary decision → legal versioning) is in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) Stage 4**, expanded 2026-07-07 after confirming by direct code trace that the purchase button/handler/persistence chain has no engineering gap — the block is 100% Console configuration + native testing. **This step is independent of steps 1–5 and can run in parallel.**
+4. Register the **Play App Signing SHA-1** on the Firebase Android app (`com.vaelor.app`) — only visible *after* step 2's upload completes: Play Console → app → Setup → App integrity → App signing. **The upload-key SHA-1 is already registered** (`11:88:C1:16:56:52:26:6D:ED:67:59:D1:7F:9B:7E:C9:EB:52:A2:18`, done 2026-07-22 — see [KNOWN_BUGS.md](KNOWN_BUGS.md) B1).
+5. After the second fingerprint is added, re-download `google-services.json` (same `firebase apps:sdkconfig` command used for the upload key), `npx cap sync android`, and produce a fresh signed AAB.
+6. Configure the RevenueCat dashboard and wire the API key in — **optional at launch** per [DECISIONS.md](DECISIONS.md) D8; full 5-phase roadmap in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) Stage 4. Independent of steps 1-5, can run in parallel or be deferred to a post-launch update.
 
-This is what's needed to get a build into **Closed Testing** — it does not by itself clear the bar for public Production.
+**Founder target: closed testing begins August 1, 2026** with 20 testers (see [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) Stage 6 for a timeline-feasibility flag on that date). This is what's needed to get a build into **Closed Testing** — it does not by itself clear the bar for public Production.
 
-### Track B — Still open, gates public Production regardless of Track A: finalize legal documents (C5 / B3)
-**Fill `docs/legal/*.md`'s `[BRACKET]` placeholders and remove the DRAFT banner** — because:
-1. It blocks Production specifically (a real Privacy Policy URL and accurate Data Safety declaration are Play requirements at that track).
-2. It is **pure content work, not engineering** — legal entity name, a real Grievance Officer name/email, an effective date, a minimum age, and counsel review are content decisions for the user/founder, not something to fabricate.
-3. It can proceed fully in parallel with Track A; neither blocks the other.
-
-**Do not treat Track A as having replaced Track B.** The founder's 2026-07-04 status snapshot names Track A as the current sprint focus (reasonable — it's what's needed to get any build in front of testers), but Track B remains an open, unstarted requirement for the `1.0.0` public-launch bar per CLAUDE.md's "Repository Priorities" (Stability → Data quality → Verification → Performance → New features).
+### Track B — Resolved 2026-07-22, only counsel review remains: legal documents (C5 / B3)
+**All content is filled in** — legal entity name, real Grievance Officer name/email, effective date (August 1, 2026), minimum age (18), jurisdiction, liability cap, and data-residency region are all real values now, not placeholders (see [KNOWN_BUGS.md](KNOWN_BUGS.md) B3, [CLAUDE_MEMORY.md](CLAUDE_MEMORY.md) Sessions 16-17). What's left is **pure legal work, not content or engineering**: qualified-counsel review and sign-off, after which the "DRAFT" banner can come down. This still blocks public Production specifically (a real Privacy Policy URL and accurate Data Safety declaration are Play requirements at that track) but does not block Track A's Closed Testing steps.

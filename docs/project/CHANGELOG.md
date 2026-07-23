@@ -36,6 +36,7 @@
 - "Erase All Data" and "Delete Account" left workout logs and saved workout templates behind in the cloud after both were introduced; both flows now remove them along with everything else.
 - Training's cloud sync (logging, templates, and their deletion) had been silently failing against the live database since it shipped, because the security rules it needs were never deployed — confirmed against the actual production rules and deployed.
 - Only the Android debug keystore's SHA-1 was ever registered with Firebase (not the real upload-key one, despite it having been believed done); registered the real fingerprint and refreshed `google-services.json`. The Play App Signing fingerprint still can't be added until the app exists in Play Console.
+- Set the legal documents' effective date to August 1, 2026 (the target closed-testing start date) — the last remaining placeholder across all six `docs/legal/*.md` files. Content is now fully filled in; only qualified-counsel review remains before the DRAFT status can come down.
 
 ### Performance
 - Production JS bundle size cut ~42% on first load (521 → 301 KB gzip) via route/vendor code-splitting.

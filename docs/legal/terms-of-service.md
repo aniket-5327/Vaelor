@@ -1,7 +1,7 @@
 # Vaelor — Terms of Service
 
 **Status: DRAFT for review by qualified counsel before publication.**
-**Effective date:** [EFFECTIVE_DATE] · **Version:** 1.0
+**Effective date:** August 1, 2026 · **Version:** 1.0
 
 These Terms govern your use of the Vaelor application ("Vaelor") operated by
 Aniket Ray, trading as Vaelorlabs, a sole proprietorship based in Kolkata, West Bengal,

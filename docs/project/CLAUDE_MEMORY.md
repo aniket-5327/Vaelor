@@ -2084,3 +2084,81 @@ continuing to default to "verify via the actual authenticated CLI/Console query"
 than "check what the docs say" whenever a founder's recollection and a tracked bug's
 status disagree — the CLI access established this session makes this cheap to do now in
 a way it wasn't before `firebase-tools` was repaired in Session 15.
+
+---
+
+### Session 18 — 2026-07-22 — Effective date set; ROADMAP.md/RELEASE_CHECKLIST.md refreshed
+
+#### User Request
+"Date of app landing on playstore will be 1st august, I think then there will be closed
+testing of 20 ppl as per playstore rules so do what needs to be done."
+
+#### Work Completed
+Filled the last remaining legal-doc placeholder — `[EFFECTIVE_DATE]` — with August 1,
+2026 across `privacy-policy.md`, `terms-of-service.md`, `medical-disclaimer.md`, and
+`contact-grievance-policy.md`. Left `refund-policy.md`/`subscription-policy.md` as "not
+yet in effect" prose instead of the same date, since those two are explicitly reserved
+for whenever paid subscriptions launch (Version 0.1, "NOT YET IN EFFECT" status already
+on both) — tying them to the closed-testing date would misrepresent that Vaelor Plus
+purchasing goes live then, which isn't true (RevenueCat still isn't configured).
+Browser-verified the date renders correctly on `/legal/privacy`. This closes out
+[KNOWN_BUGS.md](KNOWN_BUGS.md) B3's placeholder-filling entirely — only counsel review
+remains.
+
+Then refreshed `ROADMAP.md` and `RELEASE_CHECKLIST.md`, both still dated 2026-07-07 and
+increasingly wrong after Sessions 15-17's work: updated the Status Snapshot table with
+the real target date and current blockers, corrected the "Confirmed by the founder
+2026-07-04" section's SHA-1 line (was flatly "not yet registered," now accurately
+describes the half-resolved state from Session 17), and rewrote Track A/B in "Highest-
+priority next task" — Track B (legal docs) is now resolved pending only counsel review;
+Track A's SHA-1 step now only needs the Play App Signing half.
+
+**Flagged, not resolved — a real scheduling risk, not just a formality:** added a
+timeline note to `RELEASE_CHECKLIST.md` Stage 6 that Google's new-developer-account
+closed-testing requirement has historically included a *minimum consecutive-day*
+requirement (commonly 14 days) in addition to the tester-count minimum, and that if
+"August 1" means *public Production availability* rather than *closed-testing start*,
+the math likely doesn't work — Play Console app creation, Data Safety form, Content
+Rating, and store assets (Stage 3, none started as of this session) plus the second
+SHA-1 (blocked on that same app creation) would all need to land *before* the closed-
+testing clock could even start. Did not verify this against live Play Console (no
+access) and said so explicitly — flagged as worth the user's own confirmation rather
+than asserted as fact.
+
+#### Files Modified
+- `docs/legal/privacy-policy.md`, `terms-of-service.md`, `medical-disclaimer.md`,
+  `contact-grievance-policy.md`, `refund-policy.md`, `subscription-policy.md` (edited)
+- `docs/project/KNOWN_BUGS.md`, `ROADMAP.md`, `RELEASE_CHECKLIST.md`, `CHANGELOG.md`,
+  `CLAUDE_MEMORY.md` (edited)
+
+#### Validation
+`npm run lint` and `npm run build` clean. Browser-verified `/legal/privacy` renders
+"Effective date: August 1, 2026" correctly.
+
+#### Commits
+Pending — not yet committed at the time this entry was written.
+
+#### Decisions
+Treated "August 1" as the effective date for the four policies real users (including
+closed testers) would actually be bound by, since testers are real users subject to the
+same data practices as eventual public users — the effective date should reflect when
+real people first encounter the app, not just eventual full Production.
+
+#### Bugs Found
+None.
+
+#### Bugs Fixed
+None (content/doc-accuracy work).
+
+#### Remaining Work
+The timeline-feasibility question above is unresolved and needs the founder's own
+judgment call (and Play Console's actual current wording — policies have changed over
+time), not something to guess further on. Everything else B3 needed is done; only
+counsel review remains, unaffected by the scheduling question.
+
+#### Notes
+Resisted the urge to just accept "1st August" and move on — the closed-testing
+minimum-duration detail is exactly the kind of thing that quietly turns a stated launch
+date into a missed one if nobody does the day-math ahead of time. Flagged it plainly
+without being asked to, since "do what needs to be done" reasonably includes surfacing a
+risk to the plan the user described, not just executing the literal instruction.

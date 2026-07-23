@@ -1,7 +1,7 @@
 # Vaelor — Privacy Policy
 
 **Status: DRAFT for review by qualified counsel before publication.**
-**Effective date:** [EFFECTIVE_DATE] · **Version:** 1.0
+**Effective date:** August 1, 2026 · **Version:** 1.0
 
 This document describes the data practices of the Vaelor application ("Vaelor",
 "we", "us") as implemented in its first public release. It is written to match the

@@ -35,7 +35,7 @@
 
 ## Stage 2 — Publish legal + security posture
 
-- [x] [ENG/LEGAL] Fill every `[BRACKET]` placeholder in all six `docs/legal/*.md` files — **done 2026-07-22**: entity (Aniket Ray, trading as Vaelorlabs), address (Kolkata, West Bengal, India), Grievance Officer, age (18), jurisdiction, contact email (`vaelorlabs.dev@gmail.com`), liability cap, and Firestore data-residency region are all filled with real values. Only `[EFFECTIVE_DATE]` remains, pending an actual launch date.
+- [x] [ENG/LEGAL] Fill every `[BRACKET]` placeholder in all six `docs/legal/*.md` files — **done 2026-07-22**: entity (Aniket Ray, trading as Vaelorlabs), address (Kolkata, West Bengal, India), Grievance Officer, age (18), jurisdiction, contact email (`vaelorlabs.dev@gmail.com`), liability cap, Firestore data-residency region, and effective date (**August 1, 2026** — the founder-stated closed-testing start date) are all filled with real values. Nothing left to fill in.
 - [ ] [LEGAL] Counsel review of all six documents — **the "DRAFT for review by qualified counsel" banner is deliberately still present on every document**; filling in the blanks above is not a substitute for this. Still the real remaining blocker in this stage.
 - [x] [OPS] Name a real Grievance Officer with a working email and postal address — Aniket Ray, `vaelorlabs.dev@gmail.com`, Kolkata, West Bengal, India
 - [ ] [OPS] Host Privacy Policy + Terms at stable public URLs *(may already be satisfied by the in-app `/legal/*` routes if Play accepts an in-app URL — confirm with Play's current policy)*
@@ -88,8 +88,11 @@
 
 ## Stage 6 — Roll out by track
 
+- [ ] **Founder-stated target: closed testing begins August 1, 2026**, with 20 testers (per Play Console's requirement for new developer accounts to run a closed test before Production access is granted). Recorded as the effective date on all legal docs (2026-07-22).
 - [ ] Internal Testing → Closed Testing → Open Testing → Production, resolving policy feedback at each gate
 - [ ] Staged rollout at Production (10% → 50% → 100%) with crash/ANR monitoring; halt and re-promote the previous AAB on regression (Play App Signing allows safe re-uploads)
+
+**Timeline flag (2026-07-22, not verified against live Play Console — confirm the exact current figure there):** Google's new-developer-account policy has historically required a closed test to run a *minimum number of consecutive days* (commonly cited as 14) with active testers before Production access unlocks, separate from the tester-count requirement. If "August 1" means *public Production availability*, that's extremely tight from today (2026-07-22) — Play Console app creation, the Data Safety form, Content Rating, and store assets (Stage 3, none started) plus the second SHA-1 (blocked on that same app creation) would all need to land *before* even starting the closed-testing clock. If "August 1" means *starting* closed testing, that's tight but more realistic. Worth confirming which one is meant before treating Aug 1 as a hard public-launch date.
 
 ## What blocks *any* Play track today (updated 2026-07-22)
 
