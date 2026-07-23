@@ -68,10 +68,9 @@ in-purchase disclosures will apply and will be presented before any charge.
 THE SERVICE IS PROVIDED "AS IS" WITHOUT WARRANTIES OF ANY KIND, TO THE EXTENT PERMITTED
 BY LAW. We do not warrant that estimates are accurate or that the service will be
 uninterrupted or error-free. TO THE MAXIMUM EXTENT PERMITTED BY LAW, OUR TOTAL
-LIABILITY ARISING FROM YOUR USE OF VAELOR IS LIMITED TO [AMOUNT, e.g. INR 1,000 or the
-amount you paid us in the prior 12 months, whichever is greater]. Nothing limits
-liability that cannot be excluded under applicable law (including under the Consumer
-Protection Act, 2019).
+LIABILITY ARISING FROM YOUR USE OF VAELOR IS LIMITED TO INR 1,000 OR THE AMOUNT YOU PAID
+US IN THE PRIOR 12 MONTHS, WHICHEVER IS GREATER. Nothing limits liability that cannot be
+excluded under applicable law (including under the Consumer Protection Act, 2019).
 
 ## 11. Termination
 

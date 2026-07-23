@@ -1927,8 +1927,19 @@ None.
 #### Remaining Work
 [KNOWN_BUGS.md](KNOWN_BUGS.md) B3 is narrowed, not closed: still needs (1) qualified
 counsel sign-off, (2) a real effective date at actual launch, (3) Firebase Console
-region confirmation, (4) a liability-cap amount decision. None of these are engineering
-tasks Claude can complete unilaterally.
+region confirmation. None of these are engineering tasks Claude can complete
+unilaterally.
+
+**Addendum (same session, immediately after):** the user asked what each of the three
+remaining open items actually was — answered all three in plain terms (what the DRAFT
+banner means and why it wasn't removed; what the effective-date/region/liability-cap
+brackets are and where each value would come from). For the liability cap specifically,
+the user then said "use the suggested one" — filled in `terms-of-service.md` §10 with
+the template's own suggested wording verbatim: "INR 1,000 or the amount you paid us in
+the prior 12 months, whichever is greater," capitalized to match the surrounding
+ALL-CAPS disclaimer sentence. Browser-verified on `/legal/terms`. This narrows B3's
+remaining opens from three to two (effective date, Firestore region) — updated
+KNOWN_BUGS.md/CHANGELOG.md accordingly.
 
 #### Notes
 The user directly asked "does Vaelorlabs work?" as a real question, not rhetorical —
@@ -1936,3 +1947,5 @@ answered it plainly (yes, functions as a trade name; the legal party is the indi
 for a sole proprietorship) rather than silently accepting the name into the docs without
 comment. Worth the general habit: when a user's answer to a fill-in-the-blank request
 contains an embedded question, answer it, don't just extract the value and move on.
+Same pattern repeated here: two follow-up questions about the remaining opens, answered
+plainly before one of them ("use the suggested one") turned into an actual edit.

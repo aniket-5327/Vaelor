@@ -20,7 +20,7 @@
 - Recovery and Weekly Report redesigned; Sleep Engine and Consistency cards resized and repositioned next to the recovery-score ring.
 - Nutrition and Progress screens unified around a single orange/gold visual identity; duplicate modal titles removed.
 - Daily Performance heading and progress ring redesigned.
-- Legal documents (Privacy Policy, Terms, Medical Disclaimer, Contact & Grievance, Refund, Subscription policies) now name the real operating entity, address, and Grievance Officer instead of placeholder brackets; minimum age set to 18; support/grievance inbox changed to `vaelorlabs.dev@gmail.com`. Effective date, Firestore data-residency region, and the liability-cap amount remain open pending launch date / Console check / a business decision. Documents remain marked DRAFT pending qualified-counsel review.
+- Legal documents (Privacy Policy, Terms, Medical Disclaimer, Contact & Grievance, Refund, Subscription policies) now name the real operating entity, address, and Grievance Officer instead of placeholder brackets; minimum age set to 18; support/grievance inbox changed to `vaelorlabs.dev@gmail.com`; the Terms' liability cap set to "INR 1,000 or the amount you paid us in the prior 12 months, whichever is greater." Effective date and the Firestore data-residency region remain open pending an actual launch date / a Firebase Console check. Documents remain marked DRAFT pending qualified-counsel review.
 - Removed the separate "I confirm I am 18 years of age or older" checkbox from sign-up; the minimum age is now stated only in the Privacy Policy/Terms, not actively gated in the UI.
 
 ### Fixed
