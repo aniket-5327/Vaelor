@@ -12,6 +12,41 @@ interface IntroSequenceScreenProps {
 
 const PAGE_NAMES = ["Dashboard", "Nutrition", "Training", "Progress", "Recovery"] as const;
 
+const hexToRgba = (hex: string, alpha: number) => {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
+// Ambient background fill: soft accent-colored glow orbs + drifting particles,
+// so each slide uses the full screen instead of just the centered card.
+const SlideAmbience = ({ accent, isActive }: { accent: string; isActive: boolean }) => (
+  <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
+    <motion.div
+      className="absolute -top-20 -right-24 w-80 h-80 rounded-full blur-3xl"
+      style={{ background: hexToRgba(accent, 0.22) }}
+      animate={isActive ? { scale: [1, 1.2, 1], opacity: [0.5, 0.85, 0.5] } : { scale: 1, opacity: 0.25 }}
+      transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
+    />
+    <motion.div
+      className="absolute -bottom-24 -left-16 w-72 h-72 rounded-full blur-3xl"
+      style={{ background: hexToRgba(accent, 0.16) }}
+      animate={isActive ? { scale: [1, 1.25, 1], opacity: [0.4, 0.7, 0.4] } : { scale: 1, opacity: 0.18 }}
+      transition={{ duration: 9, repeat: Infinity, ease: "easeInOut", delay: 0.8 }}
+    />
+    {[0, 1, 2, 3, 4].map((i) => (
+      <motion.div
+        key={i}
+        className="absolute w-1 h-1 rounded-full"
+        style={{ background: accent, top: `${18 + i * 15}%`, left: `${12 + (i * 21) % 76}%` }}
+        animate={isActive ? { y: [0, -18, 0], opacity: [0.15, 0.6, 0.15] } : { opacity: 0.1 }}
+        transition={{ duration: 4.5 + i * 0.6, repeat: Infinity, ease: "easeInOut", delay: i * 0.35 }}
+      />
+    ))}
+  </div>
+);
+
 // -------------------------------------------------------------
 // Shared animation helpers
 // -------------------------------------------------------------
@@ -95,7 +130,7 @@ const IntelligenceTitle = ({
         initial={{ opacity: 0, y: 15 }}
         animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
         transition={{ duration: 0.5, ease: "easeOut" }}
-        className={`text-4xl sm:text-5xl font-black tracking-tight ${TEXT.primary} leading-none font-heading uppercase`}
+        className={`text-5xl sm:text-6xl font-black tracking-tight ${TEXT.primary} leading-none font-heading uppercase`}
       >
         {firstWord}
       </motion.h2>
@@ -115,7 +150,7 @@ const IntelligenceTitle = ({
           y: { duration: 0.5, delay: 0.25, ease: "easeOut" },
           color: { duration: 1.0, delay: 0.75, ease: "easeInOut" }
         }}
-        className="text-4xl sm:text-5xl font-black tracking-tight leading-none mt-1 font-heading uppercase"
+        className="text-5xl sm:text-6xl font-black tracking-tight leading-none mt-1 font-heading uppercase"
       >
         {secondWord}
       </motion.h2>
@@ -128,7 +163,7 @@ const SlideDesc = ({ isActive, children }: { isActive: boolean; children: React.
     initial={{ opacity: 0, y: 10 }}
     animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
     transition={{ duration: 1.0, delay: 0.5, ease: "easeOut" }}
-    className={`text-xs sm:text-sm font-light ${TEXT.tertiary} leading-relaxed tracking-wide text-left`}
+    className={`text-sm sm:text-base font-light ${TEXT.secondary} leading-relaxed tracking-wide text-left`}
   >
     {children}
   </motion.p>
@@ -142,7 +177,7 @@ const SlideBullets = ({ isActive, lines }: { isActive: boolean; lines: string[] 
         initial={{ opacity: 0, y: 10 }}
         animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
         transition={{ duration: 0.6, delay: 1.2 + i * 0.2, ease: "easeOut" }}
-        className={`text-xs sm:text-sm font-light ${TEXT.tertiary} tracking-wide flex items-center space-x-2`}
+        className={`text-sm sm:text-base font-light ${TEXT.secondary} tracking-wide flex items-center space-x-2`}
       >
         <span className="w-1.5 h-1.5 bg-zinc-700 rounded-full shrink-0" />
         <span>{line}</span>
@@ -190,7 +225,7 @@ const DashboardVisual = ({ isActive }: { isActive: boolean }) => {
   }, [isActive]);
 
   return (
-    <div className={`w-full max-w-[290px] flex flex-col space-y-4 border ${BORDER.hairline} ${BACKGROUND.canvas} p-5 ${RADIUS.lg}`}>
+    <div className={`w-full max-w-[340px] sm:max-w-[380px] flex flex-col space-y-4 border ${BORDER.hairline} ${BACKGROUND.canvas} p-6 ${RADIUS.lg}`}>
       <div className={`flex items-center justify-between pb-2.5 border-b ${BORDER.hairline} w-full`}>
         <div className="flex items-center space-x-2">
           <LayoutDashboard className={`w-3.5 h-3.5 ${TEXT.disabled}`} />
@@ -234,7 +269,7 @@ const TrainingVisual = ({ isActive }: { isActive: boolean }) => {
   ];
 
   return (
-    <div className={`w-full max-w-[290px] flex flex-col space-y-4 border ${BORDER.hairline} ${BACKGROUND.canvas} p-5 ${RADIUS.lg}`}>
+    <div className={`w-full max-w-[340px] sm:max-w-[380px] flex flex-col space-y-4 border ${BORDER.hairline} ${BACKGROUND.canvas} p-6 ${RADIUS.lg}`}>
       <div className={`flex items-center justify-between pb-2.5 border-b ${BORDER.hairline} w-full`}>
         <div className="flex items-center space-x-2">
           <Dumbbell className={`w-3.5 h-3.5 ${TEXT.disabled}`} />
@@ -283,7 +318,7 @@ const ProgressVisual = ({ isActive }: { isActive: boolean }) => {
   ];
 
   return (
-    <div className={`w-full max-w-[290px] flex flex-col space-y-4 border ${BORDER.hairline} ${BACKGROUND.canvas} p-5 ${RADIUS.lg}`}>
+    <div className={`w-full max-w-[340px] sm:max-w-[380px] flex flex-col space-y-4 border ${BORDER.hairline} ${BACKGROUND.canvas} p-6 ${RADIUS.lg}`}>
       <div className={`flex items-center justify-between pb-2.5 border-b ${BORDER.hairline} w-full`}>
         <div className="flex items-center space-x-2">
           <TrendingUp className={`w-3.5 h-3.5 ${TEXT.disabled}`} />
@@ -356,7 +391,7 @@ const RecoveryVisual = ({ isActive }: { isActive: boolean }) => {
   }, [isActive]);
 
   return (
-    <div className={`w-full max-w-[290px] flex flex-col space-y-4 border ${BORDER.hairline} ${BACKGROUND.canvas} p-5 ${RADIUS.lg}`}>
+    <div className={`w-full max-w-[340px] sm:max-w-[380px] flex flex-col space-y-4 border ${BORDER.hairline} ${BACKGROUND.canvas} p-6 ${RADIUS.lg}`}>
       <div className={`flex items-center justify-between pb-2 border-b ${BORDER.hairline}`}>
         <div className="flex items-center space-x-2">
           <Moon className={`w-3.5 h-3.5 ${TEXT.disabled}`} />
@@ -433,6 +468,7 @@ const SingleArrowIndicator = ({ isVisible }: { isVisible: boolean }) => {
 
 const StandardSlide = ({
   index,
+  accent,
   title,
   desc,
   visual,
@@ -441,6 +477,7 @@ const StandardSlide = ({
   isLast
 }: {
   index: number;
+  accent: string;
   title: React.ReactNode;
   desc: React.ReactNode;
   visual: (isActive: boolean) => React.ReactNode;
@@ -451,19 +488,19 @@ const StandardSlide = ({
   const isActive = activeSlide === index;
 
   return (
-    <section className={`h-full w-full shrink-0 flex flex-col justify-between items-start text-left px-6 pt-24 pb-12 relative overflow-hidden ${BACKGROUND.canvas}`}>
-      <div className="h-4" />
+    <section className={`h-full w-full shrink-0 flex flex-col justify-between items-start text-left px-6 pt-20 pb-10 relative overflow-hidden ${BACKGROUND.canvas}`}>
+      <SlideAmbience accent={accent} isActive={isActive} />
 
       <div className="flex-1 w-full flex items-center justify-center overflow-hidden">
         {visual(isActive)}
       </div>
 
-      <div className="space-y-4 w-full mt-6 max-w-sm px-2 text-left">
+      <div className="space-y-4 w-full mt-6 max-w-md px-2 text-left">
         {title}
         {desc}
       </div>
 
-      <div className="w-full shrink-0 flex flex-col items-center mt-8 h-16 justify-center">
+      <div className="w-full shrink-0 flex flex-col items-center mt-8 h-14 justify-center">
         {isLast && (
           <button
             onClick={onNext}
@@ -500,7 +537,7 @@ export default function IntroSequenceScreen({ onComplete, onSkip }: IntroSequenc
     const lockTimer = setTimeout(() => {
       setIsLocked(false);
       setShowArrows(true);
-    }, 4000);
+    }, 2500);
 
     return () => clearTimeout(lockTimer);
   }, [activeSlide]);
@@ -597,21 +634,22 @@ export default function IntroSequenceScreen({ onComplete, onSkip }: IntroSequenc
 
       {/* Fixed Bottom Single Arrow Overlay */}
       <div className="fixed bottom-6 left-0 right-0 z-40 pointer-events-none w-full flex justify-center">
-        <SingleArrowIndicator isVisible={showArrows} />
+        <SingleArrowIndicator isVisible={showArrows && activeSlide < 4} />
       </div>
 
       {/* Translating Wrapper */}
       <div className="relative w-full h-full overflow-hidden">
         <motion.div
           animate={{ y: `-${activeSlide * 100}%` }}
-          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
           className="w-full h-full flex flex-col"
         >
           {/* Slide 1: DASHBOARD */}
           <StandardSlide
             index={0}
+            accent={PALETTE.emerald.base}
             title={<IntelligenceTitle firstWord="Your" secondWord="Dashboard" accentColor={PALETTE.emerald.base} isActive={activeSlide === 0} />}
-            desc={<SlideDesc isActive={activeSlide === 0}>See your full physique breakdown the moment you finish setup — body fat, lean mass, and BMI, all in one place.</SlideDesc>}
+            desc={<SlideDesc isActive={activeSlide === 0}>See your full physique breakdown the moment you finish setup: body fat, lean mass, and BMI, all in one place.</SlideDesc>}
             visual={(isActive) => <DashboardVisual isActive={isActive} />}
             activeSlide={activeSlide}
             onNext={handleNext}
@@ -619,7 +657,9 @@ export default function IntroSequenceScreen({ onComplete, onSkip }: IntroSequenc
           />
 
           {/* Slide 2: NUTRITION */}
-          <section className={`h-full w-full shrink-0 flex flex-col justify-between items-start px-8 pt-24 pb-12 relative overflow-hidden ${BACKGROUND.canvas}`}>
+          <section className={`h-full w-full shrink-0 flex flex-col justify-between items-start px-8 pt-20 pb-10 relative overflow-hidden ${BACKGROUND.canvas}`}>
+            <SlideAmbience accent={PALETTE.amber.base} isActive={activeSlide === 1} />
+
             <div className="w-full flex items-baseline gap-2.5 mt-4">
               <motion.span
                 initial={{ opacity: 0, x: -30 }}
@@ -639,7 +679,7 @@ export default function IntroSequenceScreen({ onComplete, onSkip }: IntroSequenc
               </motion.span>
             </div>
 
-            <div className="w-full max-w-sm space-y-4 my-auto">
+            <div className="w-full max-w-md space-y-4 my-auto">
               <MacroBar
                 label="Protein"
                 targetVal={185}
@@ -689,14 +729,15 @@ export default function IntroSequenceScreen({ onComplete, onSkip }: IntroSequenc
               />
             </div>
 
-            <div className="w-full shrink-0 h-16" />
+            <div className="w-full shrink-0 h-14" />
           </section>
 
           {/* Slide 3: TRAINING */}
           <StandardSlide
             index={2}
+            accent={PALETTE.sky.base}
             title={<IntelligenceTitle firstWord="Workouts That" secondWord="Adapt" accentColor={PALETTE.sky.base} isActive={activeSlide === 2} />}
-            desc={<SlideDesc isActive={activeSlide === 2}>Load and volume recommendations that adjust to your recovery and recent progress — never guess your next set again.</SlideDesc>}
+            desc={<SlideDesc isActive={activeSlide === 2}>Load and volume recommendations that adjust to your recovery and recent progress, so you never have to guess your next set.</SlideDesc>}
             visual={(isActive) => <TrainingVisual isActive={isActive} />}
             activeSlide={activeSlide}
             onNext={handleNext}
@@ -706,8 +747,9 @@ export default function IntroSequenceScreen({ onComplete, onSkip }: IntroSequenc
           {/* Slide 4: PROGRESS */}
           <StandardSlide
             index={3}
+            accent={PALETTE.indigo.base}
             title={<IntelligenceTitle firstWord="Watch The" secondWord="Trend" accentColor={PALETTE.indigo.base} isActive={activeSlide === 3} />}
-            desc={<SlideDesc isActive={activeSlide === 3}>Weight, meals, and training logged together — so you see what&apos;s actually working over time, not just today.</SlideDesc>}
+            desc={<SlideDesc isActive={activeSlide === 3}>Weight, meals, and training logged together, so you see what&apos;s actually working over time, not just today.</SlideDesc>}
             visual={(isActive) => <ProgressVisual isActive={isActive} />}
             activeSlide={activeSlide}
             onNext={handleNext}
@@ -717,6 +759,7 @@ export default function IntroSequenceScreen({ onComplete, onSkip }: IntroSequenc
           {/* Slide 5: RECOVERY */}
           <StandardSlide
             index={4}
+            accent={PALETTE.gold.base}
             title={<IntelligenceTitle firstWord="Know When To" secondWord="Rest" accentColor={PALETTE.gold.base} isActive={activeSlide === 4} />}
             desc={<SlideDesc isActive={activeSlide === 4}>Sleep and readiness scoring, so you always know when to push and when to hold back.</SlideDesc>}
             visual={(isActive) => <RecoveryVisual isActive={isActive} />}
