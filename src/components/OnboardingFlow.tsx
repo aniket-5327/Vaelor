@@ -305,7 +305,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
         return goal === 'Fat Loss' ? 'Reveal the architecture underneath.' :
                goal === 'Muscle Gain' ? 'Construct your biological armor.' :
                goal === 'Recomp' ? 'Transform through precision balance.' :
-               goal === 'Athletic Performance' ? 'Function dictates form. Optimize the engine.' :
+               goal === 'Athletic Performance' ? 'Function dictates form. Optimize performance.' :
                'Symmetry and proportion are earned, not given.';
       case 3:
         // Gender
@@ -775,7 +775,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <div className="space-y-2 mb-6">
                   <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">10</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">Which challenge slows your progress the most?</h2>
-                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Select all that apply to help us precisely calibrate your plan.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Select all that apply to help us build your plan precisely.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-2">
                   {[
@@ -855,7 +855,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <div className="space-y-2 mb-6">
                   <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">01</span>
                   <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">What should we call you?</h2>
-                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">We'll build your intelligence profile around you from the start.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">We'll build your profile around you from the start.</p>
                 </div>
                 <div className="flex flex-col mb-4">
                   <input
@@ -886,7 +886,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
           disabled={step === 1 && !firstName.trim()}
           className={`w-full active:scale-[0.98] transition-transform duration-100 border py-4 px-6 rounded-2xl font-sans font-light text-xs tracking-widest uppercase flex items-center justify-center gap-2 ${step === 1 && !firstName.trim() ? "bg-[var(--surface-default)] border-[var(--border-hairline)] text-[var(--text-disabled)] cursor-not-allowed" : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)]"}`}
         >
-          <span>{step === 11 ? "Generate Intelligence Profile" : "Continue"}</span>
+          <span>{step === 11 ? "Generate My Profile" : "Continue"}</span>
           <ChevronRight className="w-4 h-4" />
         </button>
 

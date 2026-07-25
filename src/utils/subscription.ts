@@ -32,11 +32,11 @@ export const FREE_TIER_DAILY_LIMITS = {
 export const VAELOR_PLUS_FEATURES: Record<VaelorPlusFeature, { title: string; benefit: string }> = {
   recoveryScore: {
     title: "Recovery Score is a Vaelor Plus feature",
-    benefit: "One score that flags overtraining before you feel it — from your sleep, nutrition and consistency.",
+    benefit: "One score that flags overtraining before you feel it, from your sleep, nutrition and consistency.",
   },
   weeklyReport: {
-    title: "Weekly Intelligence Reports are a Vaelor Plus feature",
-    benefit: "A structured readout of your week, every week — what moved, what didn't, and why.",
+    title: "Weekly Reports are a Vaelor Plus feature",
+    benefit: "A structured readout of your week, every week: what moved, what didn't, and why.",
   },
   mealTemplates: {
     title: "Meal Templates are a Vaelor Plus feature",

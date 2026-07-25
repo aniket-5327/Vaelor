@@ -468,7 +468,7 @@ interface LockedTabTeaserProps {
  * the actual upgrade copy; this is just what remains visible once dismissed.
  */
 function LockedTabTeaser({ feature, onBack, children }: LockedTabTeaserProps) {
-  const label = feature === "recoveryScore" ? "Recovery Score" : "Weekly Intelligence Report";
+  const label = feature === "recoveryScore" ? "Recovery Score" : "Weekly Report";
   return (
     <div className={`w-full h-full flex flex-col items-center justify-center gap-4 ${BACKGROUND.canvas} ${FONT.body} px-8 text-center relative`}>
       {onBack && (

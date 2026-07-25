@@ -448,7 +448,7 @@ export default function ResultsDashboard({
             {getGreeting()}{initialAnswers.firstName ? `, ${initialAnswers.firstName}` : ''}.
           </h1>
           <p className={`${FONT.body} text-sm ${TEXT.tertiary} mt-2`}>
-            Your live training and recovery intelligence.
+            Your live training and recovery data.
           </p>
         </motion.div>
 
@@ -873,7 +873,7 @@ export default function ResultsDashboard({
         <div className="space-y-4">
           <div className="flex justify-between items-end">
             <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.strong} bg-[var(--surface-hover)] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_var(--badge-glow-strong)]`}>
-              Physique Intelligence Briefing
+              Physique Breakdown
             </span>
           </div>
 

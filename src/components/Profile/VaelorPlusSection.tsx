@@ -30,7 +30,7 @@ interface VaelorPlusSectionProps {
 
 const BENEFITS = [
   { icon: SlidersHorizontal, label: "Adaptive Targets", copy: "Your targets adjust automatically as your body responds" },
-  { icon: FileBarChart, label: "Weekly Intelligence Reports", copy: "A structured readout of your week, every week" },
+  { icon: FileBarChart, label: "Weekly Reports", copy: "A structured readout of your week, every week" },
   { icon: Activity, label: "Recovery Score", copy: "One score that flags overtraining before you feel it" },
   { icon: Bookmark, label: "Meal Templates", copy: "Save your go-to meals, log them in one tap" },
   { icon: ChartNoAxesCombined, label: "Advanced Analytics", copy: "Deeper trend analysis beyond the basics" },
@@ -57,7 +57,7 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
     { variant: "neutral" as const, label: "Free plan" };
 
   const statusDescription =
-    tier === "premium" ? "All Vaelor Plus intelligence features are unlocked." :
+    tier === "premium" ? "All Vaelor Plus features are unlocked." :
     tier === "trial" ? "You're exploring Vaelor Plus. Subscribe anytime to keep it after your trial ends." :
     "Upgrade to unlock Recovery Score, Weekly Reports, Adaptive Targets and more.";
 

@@ -34,7 +34,7 @@ const ACTIONS: {
     flow: "modal",
     Icon: Zap,
     title: "Food Logging",
-    subtitle: "Track meals with Nutritional Intelligence",
+    subtitle: "Track meals in seconds",
   },
   {
     flow: "templates",
@@ -104,7 +104,7 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
               Nutrition Hub
             </span>
             <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
-              All logged nutrition data automatically powers Progress analytics, Recovery intelligence, and Dashboard recommendations.
+              All logged nutrition data automatically powers Progress analytics, Recovery insights, and Dashboard recommendations.
             </p>
           </div>
         </motion.div>

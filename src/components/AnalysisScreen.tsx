@@ -15,7 +15,7 @@ const ONBOARDING_STAGES = [
   "Creating Account",
   "Syncing Cloud Profile",
   "Generating Physique Model",
-  "Calibrating Intelligence",
+  "Building Your Profile",
   "Launching Dashboard"
 ];
 
@@ -188,10 +188,10 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
                   <CheckCircle className={`w-6 h-6 ${COLOR.success.text}`} />
                 </div>
                 <h2 className={`${FONT.display} font-bold ${TEXT.primary} text-base tracking-widest uppercase`}>
-                  PROFILE CALIBRATED
+                  PROFILE READY
                 </h2>
                 <p className={`${TEXT.tertiary} text-xs font-light max-w-[220px] leading-relaxed`}>
-                  Biological intelligence model successfully generated
+                  Biological profile successfully generated
                 </p>
               </motion.div>
             )}
@@ -200,12 +200,12 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
 
       </div>
 
-      {/* Engine attribution footer */}
+      {/* Attribution footer */}
       <div className={`w-full max-w-xs z-10 border-t ${BORDER.hairline} pt-6 transition-opacity duration-500`} style={{ opacity: showSuccess ? 0 : 1 }}>
         <div className={`flex justify-center items-center text-xs font-sans ${TEXT.disabled}`}>
           <div className="flex items-center gap-1">
             <Cpu className={`w-3 h-3 ${TEXT.tertiary}`} />
-            <span>Physique Engine</span>
+            <span>Vaelor Core</span>
           </div>
         </div>
       </div>

@@ -258,10 +258,10 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           </div>
           <div className="flex flex-col gap-2 min-w-0 pt-0.5 relative z-10">
             <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] ${TEXT.primary} font-bold drop-shadow-[0_0_8px_var(--text-glow-white)]`}>
-              Recovery Intelligence
+              Recovery Insights
             </span>
             <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
-              Combines your sleep quality, nutritional adherence, logging consistency, and physiological trends into a single readiness signal — so you always know whether to push or recover.
+              Combines your sleep quality, nutritional adherence, logging consistency, and physiological trends into a single readiness signal, so you always know whether to push or recover.
             </p>
           </div>
         </motion.div>
@@ -337,7 +337,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               <div className="flex items-center justify-between relative z-10">
                 <div className={`inline-flex items-center gap-2 px-2 py-1 ${RADIUS.full} ${COLOR.warning.tint} border ${COLOR.warning.border}`}>
                   <div className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} animate-pulse`} />
-                  <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${COLOR.warning.text} font-semibold`}>Calibrating</span>
+                  <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${COLOR.warning.text} font-semibold`}>Setting Up</span>
                 </div>
                 <span className={TYPE.body.secondary}>
                   {Math.round((recoveryData.calibrationProgressDays / recoveryData.calibrationRequiredDays) * 100)}% complete
@@ -609,7 +609,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                     <Brain className={`w-3 h-3 ${COLOR.intelligence.text}`} />
                   </div>
                   <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
-                    Recovery Intelligence
+                    Recovery Insights
                   </span>
                 </div>
                 <button

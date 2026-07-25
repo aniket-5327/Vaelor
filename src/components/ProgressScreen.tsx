@@ -1329,7 +1329,7 @@ export function ProgressScreen({
         paceColor = COLOR.intelligence.text;
       } else {
         pace = "Execution Deficit";
-        paceSub = "Adherence low. Recalibrate daily habits.";
+        paceSub = "Adherence low. Adjust your daily habits.";
         paceColor = COLOR.warning.text;
       }
     }
@@ -2159,7 +2159,7 @@ export function ProgressScreen({
                 <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-[var(--chip-gradient-from)] to-[var(--chip-gradient-to)] border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 shadow-[0_0_15px_var(--chip-glow-warning)]`}>
                   <Zap className={`w-3.5 h-3.5 ${COLOR.warning.text}`} />
                   <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] ${COLOR.warning.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-warning)]`}>
-                    {showManualMode ? "Manual Entry" : "Nutritional Intelligence"}
+                    {showManualMode ? "Manual Entry" : "Food Search"}
                   </span>
                 </div>
                 <button onClick={closeModal} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors p-2 -m-2`}>

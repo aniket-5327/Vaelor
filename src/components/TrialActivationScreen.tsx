@@ -11,7 +11,7 @@ interface TrialActivationScreenProps {
 
 const TRIAL_FEATURES = [
   { icon: Activity, label: "Recovery Score" },
-  { icon: FileBarChart, label: "Weekly Intelligence Reports" },
+  { icon: FileBarChart, label: "Weekly Reports" },
   { icon: SlidersHorizontal, label: "Adaptive Targets" },
 ] as const;
 
@@ -43,12 +43,12 @@ export default function TrialActivationScreen({ onContinue }: TrialActivationScr
         transition={{ duration: 0.6, delay: 0.1 }}
         className="relative z-10"
       >
-        <span className={`text-[11px] tracking-[0.3em] uppercase ${TEXT.disabled} block mb-2`}>Profile calibrated</span>
+        <span className={`text-[11px] tracking-[0.3em] uppercase ${TEXT.disabled} block mb-2`}>Profile ready</span>
         <h1 className={`${FONT.display} font-bold text-xl ${TEXT.primary} leading-snug mb-3 max-w-[280px]`}>
           Your 45-day Vaelor Plus trial is unlocked.
         </h1>
         <p className={`text-xs ${TEXT.tertiary} leading-relaxed max-w-[260px] mb-7 font-light`}>
-          No card needed. Full access to Recovery Score, Weekly Intelligence Reports and Adaptive Targets — on us.
+          No card needed. Full access to Recovery Score, Weekly Reports, and Adaptive Targets, on us.
         </p>
       </motion.div>
 

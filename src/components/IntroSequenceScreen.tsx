@@ -1,85 +1,21 @@
 import React, { useEffect, useState, useRef } from "react";
 import { motion } from "motion/react";
-import { Network, Moon, Check, ChevronRight } from "lucide-react";
+import { LayoutDashboard, Dumbbell, TrendingUp, Moon, ChevronRight } from "lucide-react";
 import { FONT } from "../styles/typography";
-import { COLOR, TEXT } from "../styles/colors";
+import { COLOR, TEXT, BORDER, BACKGROUND, SURFACE, PALETTE } from "../styles/colors";
+import { RADIUS } from "../styles/radii";
 
 interface IntroSequenceScreenProps {
   onComplete: () => void;
   onSkip?: () => void;
 }
 
+const PAGE_NAMES = ["Dashboard", "Nutrition", "Training", "Progress", "Recovery"] as const;
+
 // -------------------------------------------------------------
-// Component Visuals
+// Shared animation helpers
 // -------------------------------------------------------------
 
-// Slide 1: CNS Signal Visual (Larger, minimal transparent circle, 3s duration, strict cleanup)
-const CNSVisual = ({ isActive }: { isActive: boolean }) => {
-  const [percent, setPercent] = useState(0);
-
-  useEffect(() => {
-    if (!isActive) {
-      setPercent(0);
-      return;
-    }
-
-    const end = 98;
-    const duration = 3000; // 3 seconds calibration
-    let startTime: number | null = null;
-    let animationFrameId: number;
-
-    const animate = (time: number) => {
-      if (!startTime) startTime = time;
-      const progress = Math.min((time - startTime) / duration, 1);
-      const ease = 1 - Math.pow(1 - progress, 3);
-      setPercent(Math.floor(ease * end));
-      if (progress < 1) {
-        animationFrameId = requestAnimationFrame(animate);
-      }
-    };
-    animationFrameId = requestAnimationFrame(animate);
-
-    return () => {
-      cancelAnimationFrame(animationFrameId);
-    };
-  }, [isActive]);
-
-  return (
-    <div className="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center bg-transparent">
-      {/* Outer Rotating Sweep Circle */}
-      <div className="absolute inset-0 rounded-full border border-white/5" />
-      <motion.div
-        animate={{ rotate: 360 }}
-        transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-        className="absolute inset-0 rounded-full border border-transparent border-t-white/20 border-r-white/5"
-      />
-      
-      {/* Inner Rotating Sweep (Opposite Direction) */}
-      <motion.div
-        animate={{ rotate: -360 }}
-        transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
-        className="absolute inset-4 rounded-full border border-transparent border-b-white/15 border-l-white/5"
-      />
-      
-      {/* Target Dot Indicator */}
-      <motion.div
-        animate={{ scale: [1, 1.2, 1], opacity: [0.4, 0.8, 0.4] }}
-        transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute top-10 left-10 w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.6)]"
-      />
-
-      <div className="flex flex-col items-center justify-center space-y-2.5 z-10">
-        <Network className="w-8 h-8 text-zinc-400" />
-        <span className={`text-[11px] ${FONT.body} tracking-[0.25em] ${TEXT.disabled} uppercase`}>CNS Link</span>
-        <span className={`text-4xl sm:text-5xl ${FONT.display} text-white font-extrabold tracking-tight`}>
-          {percent}<span className="text-amber-500 text-xl sm:text-2xl ml-0.5">%</span>
-        </span>
-      </div>
-    </div>
-  );
-};
-
-// Slide 2 & 4: Calibration helper components (with strict cleanup)
 const Counter = ({ target, isActive, duration = 3000 }: { target: number; isActive: boolean; duration?: number }) => {
   const [count, setCount] = useState(0);
 
@@ -122,14 +58,14 @@ const MacroBar = ({ label, targetVal, unit, targetPercent, colorClass, shadowCla
 }) => {
   return (
     <div className="space-y-1.5 w-full">
-      <div className="flex justify-between text-xs font-sans font-medium text-white">
+      <div className={`flex justify-between text-xs ${FONT.body} font-medium ${TEXT.primary}`}>
         <span>{label}</span>
         <span>
           <Counter target={targetVal} isActive={isActive} duration={duration} />
-          <span className={`text-[11px] ${TEXT.tertiary} ml-0.5`}>{unit}</span>
+          <span className={`text-xs ${TEXT.tertiary} ml-0.5`}>{unit}</span>
         </span>
       </div>
-      <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
+      <div className={`h-1.5 bg-white/5 overflow-hidden ${RADIUS.full}`}>
         <motion.div
           initial={{ width: 0 }}
           animate={isActive ? { width: targetPercent } : { width: 0 }}
@@ -142,11 +78,11 @@ const MacroBar = ({ label, targetVal, unit, targetPercent, colorClass, shadowCla
 };
 
 // Reusable Left-Aligned Staggered Title System with White -> Accent transitions
-const IntelligenceTitle = ({ 
-  firstWord, 
-  secondWord, 
-  accentColor, 
-  isActive 
+const IntelligenceTitle = ({
+  firstWord,
+  secondWord,
+  accentColor,
+  isActive
 }: {
   firstWord: string;
   secondWord: string;
@@ -159,22 +95,22 @@ const IntelligenceTitle = ({
         initial={{ opacity: 0, y: 15 }}
         animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
         transition={{ duration: 0.5, ease: "easeOut" }}
-        className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-none font-heading uppercase"
+        className={`text-4xl sm:text-5xl font-black tracking-tight ${TEXT.primary} leading-none font-heading uppercase`}
       >
         {firstWord}
       </motion.h2>
       <motion.h2
         initial={{ opacity: 0, y: 15, color: "#ffffff" }}
-        animate={isActive ? { 
-          opacity: 1, 
+        animate={isActive ? {
+          opacity: 1,
           y: 0,
           color: ["#ffffff", "#ffffff", accentColor]
-        } : { 
-          opacity: 0, 
+        } : {
+          opacity: 0,
           y: 15,
           color: "#ffffff"
         }}
-        transition={{ 
+        transition={{
           opacity: { duration: 0.5, delay: 0.25, ease: "easeOut" },
           y: { duration: 0.5, delay: 0.25, ease: "easeOut" },
           color: { duration: 1.0, delay: 0.75, ease: "easeInOut" }
@@ -187,98 +123,38 @@ const IntelligenceTitle = ({
   );
 };
 
-const NutritionDesc = ({ isActive }: { isActive: boolean }) => {
-  const lines = [
-    "Dynamic energy matching",
-    "Live macronutrient targets",
-    "Intelligent database calibration mapped in real time"
-  ];
+const SlideDesc = ({ isActive, children }: { isActive: boolean; children: React.ReactNode }) => (
+  <motion.p
+    initial={{ opacity: 0, y: 10 }}
+    animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+    transition={{ duration: 1.0, delay: 0.5, ease: "easeOut" }}
+    className={`text-xs sm:text-sm font-light ${TEXT.tertiary} leading-relaxed tracking-wide text-left`}
+  >
+    {children}
+  </motion.p>
+);
 
-  return (
-    <div className="space-y-2 text-left w-full">
-      {lines.map((line, i) => (
-        <motion.div
-          key={i}
-          initial={{ opacity: 0, y: 10 }}
-          animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
-          transition={{ duration: 0.6, delay: 1.2 + i * 0.2, ease: "easeOut" }}
-          className="text-xs sm:text-sm font-light text-zinc-400 tracking-wide flex items-center space-x-2"
-        >
-          <span className="w-1.5 h-1.5 bg-zinc-700 rounded-full shrink-0" />
-          <span>{line}</span>
-        </motion.div>
-      ))}
-    </div>
-  );
-};
+const SlideBullets = ({ isActive, lines }: { isActive: boolean; lines: string[] }) => (
+  <div className="space-y-2 text-left w-full">
+    {lines.map((line, i) => (
+      <motion.div
+        key={i}
+        initial={{ opacity: 0, y: 10 }}
+        animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+        transition={{ duration: 0.6, delay: 1.2 + i * 0.2, ease: "easeOut" }}
+        className={`text-xs sm:text-sm font-light ${TEXT.tertiary} tracking-wide flex items-center space-x-2`}
+      >
+        <span className="w-1.5 h-1.5 bg-zinc-700 rounded-full shrink-0" />
+        <span>{line}</span>
+      </motion.div>
+    ))}
+  </div>
+);
 
-// Slide 3: Recovery Engine Visual (Clean Minimal Gauges, 3s duration, strict cleanup)
-const RecoveryVisual = ({ isActive }: { isActive: boolean }) => {
-  const [readiness, setReadiness] = useState(0);
-  const [sleep, setSleep] = useState(0);
-
-  useEffect(() => {
-    if (!isActive) {
-      setReadiness(0);
-      setSleep(0);
-      return;
-    }
-    const duration = 3000; // 3 seconds calibration
-    let startTime: number | null = null;
-    let animationFrameId: number;
-
-    const animate = (time: number) => {
-      if (!startTime) startTime = time;
-      const progress = Math.min((time - startTime) / duration, 1);
-      const ease = 1 - Math.pow(1 - progress, 3);
-      setReadiness(Math.floor(ease * 88));
-      setSleep(Math.floor(ease * 92));
-      if (progress < 1) {
-        animationFrameId = requestAnimationFrame(animate);
-      }
-    };
-    animationFrameId = requestAnimationFrame(animate);
-
-    return () => {
-      cancelAnimationFrame(animationFrameId);
-    };
-  }, [isActive]);
-
-  return (
-    <div className="w-full max-w-[290px] flex flex-col space-y-4 border border-white/10 bg-black p-5 rounded-2xl">
-      <div className="flex items-center justify-between pb-2 border-b border-white/5">
-        <div className="flex items-center space-x-2">
-          <Moon className="w-3.5 h-3.5 text-zinc-400" />
-          <span className={`text-[11px] ${FONT.body} tracking-widest ${TEXT.disabled} uppercase`}>Sleep & Recovery</span>
-        </div>
-        <span className={`text-[11px] ${FONT.body} ${COLOR.warning.text} font-bold uppercase tracking-wider`}>Sync Completed</span>
-      </div>
-      
-      <div className="grid grid-cols-2 gap-4 pt-1">
-        {[
-          { label: "Readiness Index", val: readiness, suffix: "%" },
-          { label: "Sleep Score", val: sleep, suffix: "%" }
-        ].map((metric) => (
-          <div key={metric.label} className="bg-white/[0.02] border border-white/5 p-3.5 rounded-xl flex flex-col space-y-1 text-left">
-            <span className={`text-[11px] uppercase tracking-wider ${TEXT.disabled} font-sans`}>{metric.label}</span>
-            <span className={`text-2xl ${FONT.display} text-white tracking-tight font-extrabold`}>{metric.val}{metric.suffix}</span>
-            <div className="h-0.5 bg-white/5 w-full rounded-full overflow-hidden mt-1">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: isActive ? `${metric.val}%` : 0 }}
-                transition={{ duration: 3.0, ease: "easeOut" }} // 3 seconds fill
-                className="h-full bg-zinc-300"
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-// Slide 4: Physique Intelligence Visual (Sleek Clean Table, 3s duration, strict cleanup)
-const PhysiqueVisual = ({ isActive }: { isActive: boolean }) => {
+// -------------------------------------------------------------
+// Slide 1: Dashboard — body composition card
+// -------------------------------------------------------------
+const DashboardVisual = ({ isActive }: { isActive: boolean }) => {
   const [bf, setBf] = useState(0);
   const [ffmi, setFfmi] = useState(0);
   const [leanMass, setLeanMass] = useState(0);
@@ -292,7 +168,7 @@ const PhysiqueVisual = ({ isActive }: { isActive: boolean }) => {
       setBmi(0);
       return;
     }
-    const duration = 3000; // 3 seconds calibration
+    const duration = 3000;
     let startTime: number | null = null;
     let animationFrameId: number;
 
@@ -310,22 +186,23 @@ const PhysiqueVisual = ({ isActive }: { isActive: boolean }) => {
     };
     animationFrameId = requestAnimationFrame(animate);
 
-    return () => {
-      cancelAnimationFrame(animationFrameId);
-    };
+    return () => cancelAnimationFrame(animationFrameId);
   }, [isActive]);
 
   return (
-    <div className="w-full max-w-[290px] flex flex-col space-y-4 border border-white/10 bg-black p-5 rounded-2xl">
-      <div className="flex items-center justify-between pb-2.5 border-b border-white/5 w-full">
-        <span className={`text-[11px] ${FONT.body} font-medium tracking-[0.15em] uppercase ${TEXT.disabled}`}>
-          Anatomical Constants
-        </span>
-        <span className={`text-[11px] ${FONT.body} font-extrabold tracking-[0.25em] uppercase ${COLOR.warning.text} animate-pulse`}>
-          Sync Active
+    <div className={`w-full max-w-[290px] flex flex-col space-y-4 border ${BORDER.hairline} ${BACKGROUND.canvas} p-5 ${RADIUS.lg}`}>
+      <div className={`flex items-center justify-between pb-2.5 border-b ${BORDER.hairline} w-full`}>
+        <div className="flex items-center space-x-2">
+          <LayoutDashboard className={`w-3.5 h-3.5 ${TEXT.disabled}`} />
+          <span className={`text-xs ${FONT.body} font-medium tracking-[0.15em] uppercase ${TEXT.disabled}`}>
+            Body Composition
+          </span>
+        </div>
+        <span className={`text-xs ${FONT.body} font-extrabold tracking-[0.2em] uppercase ${COLOR.success.text}`}>
+          Live
         </span>
       </div>
-      
+
       <div className="space-y-3.5 pt-1">
         {[
           { label: "Body Fat %", val: bf, suffix: "%" },
@@ -334,10 +211,10 @@ const PhysiqueVisual = ({ isActive }: { isActive: boolean }) => {
           { label: "Body Mass Index", val: bmi, suffix: "" }
         ].map((metric) => (
           <div key={metric.label} className="flex justify-between items-center pr-1 w-full text-left">
-            <span className={`text-[11px] uppercase tracking-wider ${TEXT.tertiary} font-sans`}>{metric.label}</span>
-            <span className={`text-xs text-white ${FONT.body} font-bold`}>
+            <span className={`text-xs uppercase tracking-wider ${TEXT.tertiary} font-sans`}>{metric.label}</span>
+            <span className={`text-xs ${TEXT.primary} ${FONT.body} font-bold`}>
               {metric.val}
-              {metric.suffix && <span className={`text-[11px] ${COLOR.warning.text} ml-0.5`}>{metric.suffix}</span>}
+              {metric.suffix && <span className={`text-xs ${COLOR.success.text} ml-0.5`}>{metric.suffix}</span>}
             </span>
           </div>
         ))}
@@ -346,113 +223,207 @@ const PhysiqueVisual = ({ isActive }: { isActive: boolean }) => {
   );
 };
 
-// Slide 5: System Activation Checklist Visual (Sequential Checklist)
-const AdaptiveVisual = ({ isActive }: { isActive: boolean }) => {
-  const items = [
-    { name: "Recovery Engine", desc: "Sleep variability online" },
-    { name: "Nutrition Intelligence", desc: "Metabolic mapping online" },
-    { name: "Physique Intelligence", desc: "Skeletal baseline online" },
-    { name: "Adaptive Planning", desc: "Training load matching active" }
+// -------------------------------------------------------------
+// Slide 3: Training — recommended session card
+// -------------------------------------------------------------
+const TrainingVisual = ({ isActive }: { isActive: boolean }) => {
+  const exercises = [
+    { name: "Bench Press", load: 82 },
+    { name: "Back Squat", load: 110 },
+    { name: "Barbell Row", load: 65 }
   ];
-  
-  const [activeItems, setActiveItems] = useState<number[]>([]);
-
-  useEffect(() => {
-    if (!isActive) {
-      setActiveItems([]);
-      return;
-    }
-    setActiveItems([]);
-    const timers = items.map((_, i) => {
-      return setTimeout(() => {
-        setActiveItems(prev => [...prev, i]);
-      }, 200 + i * 350);
-    });
-    return () => timers.forEach(clearTimeout);
-  }, [isActive]);
 
   return (
-    <div className="w-full max-w-[290px] flex flex-col space-y-4 border border-white/10 bg-black p-5 rounded-2xl text-left font-sans">
-      <div className="pb-2.5 border-b border-white/5 text-center">
-        <span className={`text-[11px] ${FONT.body} tracking-widest ${TEXT.disabled} uppercase font-semibold`}>Engine Activation Matrix</span>
+    <div className={`w-full max-w-[290px] flex flex-col space-y-4 border ${BORDER.hairline} ${BACKGROUND.canvas} p-5 ${RADIUS.lg}`}>
+      <div className={`flex items-center justify-between pb-2.5 border-b ${BORDER.hairline} w-full`}>
+        <div className="flex items-center space-x-2">
+          <Dumbbell className={`w-3.5 h-3.5 ${TEXT.disabled}`} />
+          <span className={`text-xs ${FONT.body} font-medium tracking-[0.15em] uppercase ${TEXT.disabled}`}>
+            Today&apos;s Session
+          </span>
+        </div>
+        <span className={`text-xs ${FONT.body} font-extrabold tracking-[0.2em] uppercase ${COLOR.info.text}`}>
+          Auto-Adjusted
+        </span>
       </div>
-      
-      <div className="space-y-2.5 pt-1">
-        {items.map((item, i) => {
-          const isItemActive = activeItems.includes(i);
-          return (
-            <div 
-              key={item.name} 
-              className={`flex items-center justify-between p-2 rounded-xl border transition-all duration-300 ${
-                isItemActive 
-                  ? "border-white/10 bg-white/[0.02] text-white" 
-                  : "border-white/5 bg-transparent text-zinc-700"
-              }`}
-            >
-              <div className="flex items-center space-x-3">
-                <div className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center transition-all duration-300 ${
-                  isItemActive ? "border-amber-500/80 bg-amber-500/10 text-amber-500" : "border-white/5 text-transparent"
-                }`}>
-                  <Check className="w-2.5 h-2.5 shrink-0" />
-                </div>
-                <div className="flex flex-col">
-                  <span className={`text-[11px] font-bold tracking-wide transition-colors ${isItemActive ? TEXT.primary : TEXT.disabled}`}>
-                    {item.name}
-                  </span>
-                  <span className={`text-[11px] ${TEXT.disabled} font-sans tracking-tight`}>
-                    {item.desc}
-                  </span>
-                </div>
-              </div>
-            </div>
-          );
-        })}
+
+      <div className="space-y-3 pt-1">
+        {exercises.map((ex, i) => (
+          <motion.div
+            key={ex.name}
+            initial={{ opacity: 0, x: -10 }}
+            animate={isActive ? { opacity: 1, x: 0 } : { opacity: 0, x: -10 }}
+            transition={{ duration: 0.5, delay: 0.3 + i * 0.2, ease: "easeOut" }}
+            className="flex justify-between items-center pr-1 w-full text-left"
+          >
+            <span className={`text-xs ${TEXT.secondary} font-sans`}>{ex.name}</span>
+            <span className={`text-xs ${TEXT.primary} ${FONT.body} font-bold`}>
+              <Counter target={ex.load} isActive={isActive} duration={2000} />
+              <span className={`text-xs ${COLOR.info.text} ml-0.5`}>kg</span>
+            </span>
+          </motion.div>
+        ))}
       </div>
     </div>
   );
 };
 
 // -------------------------------------------------------------
-// Layout Helpers
+// Slide 4: Progress — weekly trend card
+// -------------------------------------------------------------
+const ProgressVisual = ({ isActive }: { isActive: boolean }) => {
+  const days = [
+    { label: "M", pct: 45 },
+    { label: "T", pct: 60 },
+    { label: "W", pct: 35 },
+    { label: "T", pct: 80 },
+    { label: "F", pct: 55 },
+    { label: "S", pct: 90 },
+    { label: "S", pct: 70 }
+  ];
+
+  return (
+    <div className={`w-full max-w-[290px] flex flex-col space-y-4 border ${BORDER.hairline} ${BACKGROUND.canvas} p-5 ${RADIUS.lg}`}>
+      <div className={`flex items-center justify-between pb-2.5 border-b ${BORDER.hairline} w-full`}>
+        <div className="flex items-center space-x-2">
+          <TrendingUp className={`w-3.5 h-3.5 ${TEXT.disabled}`} />
+          <span className={`text-xs ${FONT.body} font-medium tracking-[0.15em] uppercase ${TEXT.disabled}`}>
+            Weekly Trend
+          </span>
+        </div>
+        <span className={`text-xs ${FONT.body} font-extrabold tracking-[0.2em] uppercase ${COLOR.intelligence.text}`}>
+          Logged
+        </span>
+      </div>
+
+      <div className="flex items-end justify-between gap-1.5 h-20 pt-1">
+        {days.map((day, i) => (
+          <div key={i} className="flex-1 flex flex-col items-center justify-end h-full gap-1.5">
+            <div className="w-full h-full flex items-end bg-white/5 rounded-full overflow-hidden">
+              <motion.div
+                initial={{ height: 0 }}
+                animate={isActive ? { height: `${day.pct}%` } : { height: 0 }}
+                transition={{ duration: 1.6, delay: i * 0.08, ease: "easeOut" }}
+                className={`w-full ${COLOR.intelligence.solid} rounded-full shadow-[0_0_8px_rgba(99,102,241,0.5)]`}
+              />
+            </div>
+            <span className={`text-xs ${TEXT.disabled} font-sans`}>{day.label}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className={`flex justify-between items-center pt-2 border-t ${BORDER.hairline} w-full`}>
+        <span className={`text-xs uppercase tracking-wider ${TEXT.tertiary} font-sans`}>Logging Streak</span>
+        <span className={`text-xs ${TEXT.primary} ${FONT.body} font-bold`}>
+          <Counter target={14} isActive={isActive} duration={2000} />
+          <span className={`text-xs ${COLOR.intelligence.text} ml-0.5`}>days</span>
+        </span>
+      </div>
+    </div>
+  );
+};
+
+// -------------------------------------------------------------
+// Slide 5: Recovery — readiness gauges (Vaelor Plus)
+// -------------------------------------------------------------
+const RecoveryVisual = ({ isActive }: { isActive: boolean }) => {
+  const [readiness, setReadiness] = useState(0);
+  const [sleep, setSleep] = useState(0);
+
+  useEffect(() => {
+    if (!isActive) {
+      setReadiness(0);
+      setSleep(0);
+      return;
+    }
+    const duration = 3000;
+    let startTime: number | null = null;
+    let animationFrameId: number;
+
+    const animate = (time: number) => {
+      if (!startTime) startTime = time;
+      const progress = Math.min((time - startTime) / duration, 1);
+      const ease = 1 - Math.pow(1 - progress, 3);
+      setReadiness(Math.floor(ease * 88));
+      setSleep(Math.floor(ease * 92));
+      if (progress < 1) {
+        animationFrameId = requestAnimationFrame(animate);
+      }
+    };
+    animationFrameId = requestAnimationFrame(animate);
+
+    return () => cancelAnimationFrame(animationFrameId);
+  }, [isActive]);
+
+  return (
+    <div className={`w-full max-w-[290px] flex flex-col space-y-4 border ${BORDER.hairline} ${BACKGROUND.canvas} p-5 ${RADIUS.lg}`}>
+      <div className={`flex items-center justify-between pb-2 border-b ${BORDER.hairline}`}>
+        <div className="flex items-center space-x-2">
+          <Moon className={`w-3.5 h-3.5 ${TEXT.disabled}`} />
+          <span className={`text-xs ${FONT.body} tracking-widest ${TEXT.disabled} uppercase`}>Sleep & Recovery</span>
+        </div>
+        <span className={`text-xs ${FONT.body} ${COLOR.premium.tint} ${COLOR.premium.text} border ${COLOR.premium.border} px-2 py-0.5 font-bold uppercase tracking-wider ${RADIUS.full}`}>
+          Vaelor Plus
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 pt-1">
+        {[
+          { label: "Readiness Index", val: readiness, suffix: "%" },
+          { label: "Sleep Score", val: sleep, suffix: "%" }
+        ].map((metric) => (
+          <div key={metric.label} className={`${SURFACE.subtle} border ${BORDER.hairline} p-3.5 ${RADIUS.md} flex flex-col space-y-1 text-left`}>
+            <span className={`text-xs uppercase tracking-wider ${TEXT.disabled} font-sans`}>{metric.label}</span>
+            <span className={`text-2xl ${FONT.display} ${TEXT.primary} tracking-tight font-extrabold`}>{metric.val}{metric.suffix}</span>
+            <div className="h-0.5 bg-white/5 w-full rounded-full overflow-hidden mt-1">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: isActive ? `${metric.val}%` : 0 }}
+                transition={{ duration: 3.0, ease: "easeOut" }}
+                className={`h-full ${COLOR.premium.solid}`}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// -------------------------------------------------------------
+// Layout helpers
 // -------------------------------------------------------------
 
-// Single long, thin, glowing arrow SVG
 const SingleArrowIcon = () => (
-  <svg 
-    width="20" 
-    height="64" 
-    viewBox="0 0 20 64" 
-    fill="none" 
+  <svg
+    width="20"
+    height="64"
+    viewBox="0 0 20 64"
+    fill="none"
     xmlns="http://www.w3.org/2000/svg"
-    className="text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.6)]"
+    className={`${TEXT.primary} drop-shadow-[0_0_10px_rgba(255,255,255,0.6)]`}
   >
-    <path 
-      d="M10 2V62M10 62L4 56M10 62L16 56" 
-      stroke="currentColor" 
-      strokeWidth="1" 
-      strokeLinecap="round" 
-      strokeLinejoin="round" 
+    <path
+      d="M10 2V62M10 62L4 56M10 62L16 56"
+      stroke="currentColor"
+      strokeWidth="1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
     />
   </svg>
 );
 
 const SingleArrowIndicator = ({ isVisible }: { isVisible: boolean }) => {
   return (
-    <motion.div 
+    <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: isVisible ? 1 : 0 }}
       transition={{ duration: isVisible ? 0.4 : 0, ease: "easeInOut" }}
       className="flex items-center justify-center h-24 w-full select-none pointer-events-none"
     >
       <motion.div
-        animate={isVisible ? { 
-          y: [-8, 8, -8] 
-        } : { y: 0 }}
-        transition={{ 
-          duration: 2.0, 
-          repeat: Infinity, 
-          ease: "easeInOut" 
-        }}
+        animate={isVisible ? { y: [-8, 8, -8] } : { y: 0 }}
+        transition={{ duration: 2.0, repeat: Infinity, ease: "easeInOut" }}
       >
         <SingleArrowIcon />
       </motion.div>
@@ -460,15 +431,14 @@ const SingleArrowIndicator = ({ isVisible }: { isVisible: boolean }) => {
   );
 };
 
-const StandardSlide = ({ 
-  index, 
-  title, 
-  desc, 
-  visual, 
-  activeSlide, 
-  onNext, 
-  isLast,
-  alignLeft = false
+const StandardSlide = ({
+  index,
+  title,
+  desc,
+  visual,
+  activeSlide,
+  onNext,
+  isLast
 }: {
   index: number;
   title: React.ReactNode;
@@ -477,34 +447,29 @@ const StandardSlide = ({
   activeSlide: number;
   onNext: () => void;
   isLast: boolean;
-  alignLeft?: boolean;
 }) => {
   const isActive = activeSlide === index;
 
   return (
-    <section className={`h-full w-full shrink-0 flex flex-col justify-between px-6 pt-24 pb-12 relative overflow-hidden bg-black ${alignLeft ? "items-start text-left" : "items-center text-center"}`}>
-      {/* Top spacing */}
+    <section className={`h-full w-full shrink-0 flex flex-col justify-between items-start text-left px-6 pt-24 pb-12 relative overflow-hidden ${BACKGROUND.canvas}`}>
       <div className="h-4" />
 
-      {/* Visual Component */}
       <div className="flex-1 w-full flex items-center justify-center overflow-hidden">
         {visual(isActive)}
       </div>
 
-      {/* Headline & Description */}
-      <div className={`space-y-4 w-full mt-6 ${alignLeft ? "max-w-sm px-2 text-left" : "max-w-sm px-2 text-center"}`}>
+      <div className="space-y-4 w-full mt-6 max-w-sm px-2 text-left">
         {title}
         {desc}
       </div>
 
-      {/* Action button (Only on the last slide) */}
       <div className="w-full shrink-0 flex flex-col items-center mt-8 h-16 justify-center">
         {isLast && (
           <button
             onClick={onNext}
-            className="w-[50%] sm:w-[40%] bg-black hover:bg-zinc-900 border border-white/20 hover:border-white/50 text-white font-bold py-3.5 px-6 rounded-full font-sans text-xs tracking-widest uppercase flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all focus:outline-none"
+            className={`w-[50%] sm:w-[40%] ${BACKGROUND.canvas} hover:${SURFACE.hover} border ${BORDER.default} hover:${BORDER.strong} ${TEXT.primary} font-bold py-3.5 px-6 ${RADIUS.full} font-sans text-xs tracking-widest uppercase flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all focus:outline-none`}
           >
-            <span>Initialize</span>
+            <span>Get Started</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         )}
@@ -514,65 +479,10 @@ const StandardSlide = ({
 };
 
 // -------------------------------------------------------------
-// Slide 3-5 Custom Text Components
-// -------------------------------------------------------------
-
-const RecoveryDesc = ({ isActive }: { isActive: boolean }) => {
-  return (
-    <motion.p
-      initial={{ opacity: 0, y: 10 }}
-      animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
-      transition={{ duration: 1.0, delay: 0.5, ease: "easeOut" }}
-      className="text-xs sm:text-sm font-light text-zinc-400 leading-relaxed tracking-wide text-left"
-    >
-      Auto-regulating daily load and exercise density based on sleep tracking, stress, and nervous system readiness.
-    </motion.p>
-  );
-};
-
-const PhysiqueDesc = ({ isActive }: { isActive: boolean }) => {
-  const lines = [
-    "Precision skeletal proportioning",
-    "Lean mass scaling",
-    "Fat-free indexes resolved into your skeletal frame"
-  ];
-
-  return (
-    <div className="space-y-2 text-left w-full">
-      {lines.map((line, i) => (
-        <motion.div
-          key={i}
-          initial={{ opacity: 0, y: 10 }}
-          animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
-          transition={{ duration: 0.6, delay: 1.2 + i * 0.2, ease: "easeOut" }}
-          className="text-xs sm:text-sm font-light text-zinc-400 tracking-wide flex items-center space-x-2"
-        >
-          <span className="w-1.5 h-1.5 bg-zinc-700 rounded-full shrink-0" />
-          <span>{line}</span>
-        </motion.div>
-      ))}
-    </div>
-  );
-};
-
-const ActivationDesc = ({ isActive }: { isActive: boolean }) => {
-  return (
-    <motion.p
-      initial={{ opacity: 0, y: 10 }}
-      animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
-      transition={{ duration: 0.8, delay: 0.3, ease: "easeOut" }}
-      className="text-xs sm:text-sm font-light text-zinc-400 leading-relaxed tracking-wide text-left w-full"
-    >
-      All core engines online. Proceed to initialize your diagnostic assessment protocol.
-    </motion.p>
-  );
-};
-
-// -------------------------------------------------------------
 // Main Component
 // -------------------------------------------------------------
 
-export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenProps) {
+export default function IntroSequenceScreen({ onComplete, onSkip }: IntroSequenceScreenProps) {
   const [activeSlide, setActiveSlide] = useState(0);
   const [isLocked, setIsLocked] = useState(true);
   const [showArrows, setShowArrows] = useState(false);
@@ -583,7 +493,6 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
 
   const touchMinDistance = 50;
 
-  // Manage lock state and arrow visibility delays
   useEffect(() => {
     setIsLocked(true);
     setShowArrows(false);
@@ -591,11 +500,9 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
     const lockTimer = setTimeout(() => {
       setIsLocked(false);
       setShowArrows(true);
-    }, 4000); // 3s animation + 1s buffer = 4s total lock
+    }, 4000);
 
-    return () => {
-      clearTimeout(lockTimer);
-    };
+    return () => clearTimeout(lockTimer);
   }, [activeSlide]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -607,23 +514,20 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
     if (isLocked) return;
     const touchEndY = e.changedTouches[0].clientY;
     const touchEndX = e.changedTouches[0].clientX;
-    
+
     const diffY = touchStartY.current - touchEndY;
     const diffX = touchStartX.current - touchEndX;
 
     if (Math.abs(diffY) > Math.abs(diffX) && Math.abs(diffY) > touchMinDistance) {
       if (diffY > 0) {
-        // Swiped up -> next slide
         if (activeSlide < 4) {
           setIsLocked(true);
           setShowArrows(false);
           setActiveSlide(prev => prev + 1);
         } else {
-          // Swipe up on Slide 5 initializes onboarding
           onComplete();
         }
       } else {
-        // Swiped down -> previous slide
         if (activeSlide > 0) {
           setIsLocked(true);
           setShowArrows(false);
@@ -636,7 +540,7 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
   const handleWheel = (e: React.WheelEvent) => {
     if (isLocked) return;
     const now = Date.now();
-    if (now - lastScrollTime.current < 1000) return; // debounce scrolling to prevent slide skipping
+    if (now - lastScrollTime.current < 1000) return;
 
     if (e.deltaY > 15) {
       if (activeSlide < 4) {
@@ -661,14 +565,18 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
     onComplete();
   };
 
+  const handleSkip = () => {
+    (onSkip ?? onComplete)();
+  };
+
   return (
-    <div 
+    <div
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onWheel={handleWheel}
-      className="fixed inset-0 bg-[#000000] text-white font-sans overflow-hidden select-none z-50 w-full h-full"
+      className={`fixed inset-0 ${BACKGROUND.canvas} ${TEXT.primary} font-sans overflow-hidden select-none z-50 w-full h-full`}
     >
-      
+
       {/* Clean Minimal Layout Backdrop Grid */}
       <div className="absolute inset-0 pointer-events-none z-0 opacity-10">
         <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.01)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.01)_1px,transparent_1px)] bg-[size:40px_40px]" />
@@ -676,11 +584,14 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
 
       {/* Top Header Section */}
       <div className="fixed top-0 left-0 right-0 h-16 w-full flex justify-between items-center z-40 px-8 shrink-0 bg-gradient-to-b from-black to-transparent">
-        <span className={`text-[11px] font-sans tracking-[0.25em] uppercase ${TEXT.disabled} font-medium`}>
-          Vaelor Platform
-        </span>
-        <span className={`text-[11px] ${FONT.body} tracking-[0.15em] uppercase ${TEXT.disabled}`}>
-          Calibration Index // {activeSlide + 1} of 5
+        <button
+          onClick={handleSkip}
+          className={`text-xs font-sans tracking-[0.2em] uppercase ${TEXT.disabled} hover:${TEXT.secondary} font-medium transition-colors focus:outline-none`}
+        >
+          Skip
+        </button>
+        <span className={`text-xs ${FONT.body} tracking-[0.15em] uppercase ${TEXT.disabled}`}>
+          {PAGE_NAMES[activeSlide]} · {activeSlide + 1} of 5
         </span>
       </div>
 
@@ -696,29 +607,19 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
           transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
           className="w-full h-full flex flex-col"
         >
-          {/* Slide 1: YOUR BODY IS SPEAKING */}
-          <section className="h-full w-full shrink-0 flex flex-col justify-between items-center px-6 pt-24 pb-12 relative overflow-hidden bg-black">
-            <div className="h-4" />
+          {/* Slide 1: DASHBOARD */}
+          <StandardSlide
+            index={0}
+            title={<IntelligenceTitle firstWord="Your" secondWord="Dashboard" accentColor={PALETTE.emerald.base} isActive={activeSlide === 0} />}
+            desc={<SlideDesc isActive={activeSlide === 0}>See your full physique breakdown the moment you finish setup — body fat, lean mass, and BMI, all in one place.</SlideDesc>}
+            visual={(isActive) => <DashboardVisual isActive={isActive} />}
+            activeSlide={activeSlide}
+            onNext={handleNext}
+            isLast={false}
+          />
 
-            <div className="flex-1 w-full flex items-center justify-center overflow-hidden">
-              <CNSVisual isActive={activeSlide === 0} />
-            </div>
-
-            <div className="space-y-4 max-w-sm px-2 text-center mt-6">
-              <h2 className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-none">
-                Your body is speaking.
-              </h2>
-              <p className="text-xs sm:text-sm font-light text-zinc-400 leading-relaxed tracking-wide">
-                Vaelor translates biological signals. Initialize adaptive physiological calibration now.
-              </p>
-            </div>
-
-            <div className="w-full shrink-0 h-16" />
-          </section>
-
-          {/* Slide 2: NUTRITION INTELLIGENCE */}
-          <section className="h-full w-full shrink-0 flex flex-col justify-between items-start px-8 pt-24 pb-12 relative overflow-hidden bg-black">
-            {/* Header */}
+          {/* Slide 2: NUTRITION */}
+          <section className={`h-full w-full shrink-0 flex flex-col justify-between items-start px-8 pt-24 pb-12 relative overflow-hidden ${BACKGROUND.canvas}`}>
             <div className="w-full flex items-baseline gap-2.5 mt-4">
               <motion.span
                 initial={{ opacity: 0, x: -30 }}
@@ -732,13 +633,12 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
                 initial={{ opacity: 0, x: -30 }}
                 animate={activeSlide === 1 ? { opacity: 1, x: 0 } : { opacity: 0, x: -30 }}
                 transition={{ duration: 0.5, delay: 0.15, ease: "easeOut" }}
-                className="text-xl sm:text-2xl font-black tracking-tight text-white"
+                className={`text-xl sm:text-2xl font-black tracking-tight ${TEXT.primary}`}
               >
                 2450 Calories
               </motion.span>
             </div>
 
-            {/* Macro Bars */}
             <div className="w-full max-w-sm space-y-4 my-auto">
               <MacroBar
                 label="Protein"
@@ -772,54 +672,57 @@ export default function IntroSequenceScreen({ onComplete }: IntroSequenceScreenP
               />
             </div>
 
-            {/* Title & Description */}
             <div className="w-full space-y-4 mb-4">
-              <IntelligenceTitle 
-                firstWord="Nutritional" 
-                secondWord="Intelligence" 
-                accentColor="#f59e0b" 
-                isActive={activeSlide === 1} 
+              <IntelligenceTitle
+                firstWord="Hit Your"
+                secondWord="Numbers"
+                accentColor={PALETTE.amber.base}
+                isActive={activeSlide === 1}
               />
-              <NutritionDesc isActive={activeSlide === 1} />
+              <SlideBullets
+                isActive={activeSlide === 1}
+                lines={[
+                  "Calorie and macro targets built for your goal",
+                  "Log meals in seconds",
+                  "Bars update live as you log"
+                ]}
+              />
             </div>
 
             <div className="w-full shrink-0 h-16" />
           </section>
 
-          {/* Slide 3: RECOVERY ENGINE */}
+          {/* Slide 3: TRAINING */}
           <StandardSlide
             index={2}
-            title={<IntelligenceTitle firstWord="Recovery" secondWord="Engine" accentColor="#2563eb" isActive={activeSlide === 2} />}
-            desc={<RecoveryDesc isActive={activeSlide === 2} />}
+            title={<IntelligenceTitle firstWord="Workouts That" secondWord="Adapt" accentColor={PALETTE.sky.base} isActive={activeSlide === 2} />}
+            desc={<SlideDesc isActive={activeSlide === 2}>Load and volume recommendations that adjust to your recovery and recent progress — never guess your next set again.</SlideDesc>}
+            visual={(isActive) => <TrainingVisual isActive={isActive} />}
+            activeSlide={activeSlide}
+            onNext={handleNext}
+            isLast={false}
+          />
+
+          {/* Slide 4: PROGRESS */}
+          <StandardSlide
+            index={3}
+            title={<IntelligenceTitle firstWord="Watch The" secondWord="Trend" accentColor={PALETTE.indigo.base} isActive={activeSlide === 3} />}
+            desc={<SlideDesc isActive={activeSlide === 3}>Weight, meals, and training logged together — so you see what&apos;s actually working over time, not just today.</SlideDesc>}
+            visual={(isActive) => <ProgressVisual isActive={isActive} />}
+            activeSlide={activeSlide}
+            onNext={handleNext}
+            isLast={false}
+          />
+
+          {/* Slide 5: RECOVERY */}
+          <StandardSlide
+            index={4}
+            title={<IntelligenceTitle firstWord="Know When To" secondWord="Rest" accentColor={PALETTE.gold.base} isActive={activeSlide === 4} />}
+            desc={<SlideDesc isActive={activeSlide === 4}>Sleep and readiness scoring, so you always know when to push and when to hold back.</SlideDesc>}
             visual={(isActive) => <RecoveryVisual isActive={isActive} />}
             activeSlide={activeSlide}
             onNext={handleNext}
-            isLast={false}
-            alignLeft={true}
-          />
-
-          {/* Slide 4: PHYSIQUE INTELLIGENCE */}
-          <StandardSlide
-            index={3}
-            title={<IntelligenceTitle firstWord="Physique" secondWord="Intelligence" accentColor="#8b5cf6" isActive={activeSlide === 3} />}
-            desc={<PhysiqueDesc isActive={activeSlide === 3} />}
-            visual={(isActive) => <PhysiqueVisual isActive={isActive} />}
-            activeSlide={activeSlide}
-            onNext={handleNext}
-            isLast={false}
-            alignLeft={true}
-          />
-
-          {/* Slide 5: CALIBRATED. READY. */}
-          <StandardSlide
-            index={4}
-            title={<IntelligenceTitle firstWord="Calibrated." secondWord="Ready." accentColor="#ef4444" isActive={activeSlide === 4} />}
-            desc={<ActivationDesc isActive={activeSlide === 4} />}
-            visual={(isActive) => <AdaptiveVisual isActive={isActive} />}
-            activeSlide={activeSlide}
-            onNext={handleNext}
             isLast={true}
-            alignLeft={true}
           />
         </motion.div>
       </div>

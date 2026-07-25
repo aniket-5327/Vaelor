@@ -673,7 +673,7 @@ function AppInner() {
           .then(() => console.log("[Vaelor Watchdog] Auto-regenerated baseline synchronized to Firestore."))
           .catch(err => {
             console.error("[Vaelor Watchdog] Auto-regenerate profile sync failed:", err);
-            showSyncError("Profile intelligence model regenerated locally but could not sync to cloud. Your data is safe.");
+            showSyncError("Profile regenerated locally but could not sync to cloud. Your data is safe.");
           });
       }
     }
@@ -2320,7 +2320,7 @@ function AppInner() {
     } else if (fact.type === 'consistency') {
       title = "Recovery Data Gaps";
       context = `${fact.missingDays} of the last 7 days ${fact.missingDays === 1 ? "has" : "have"} missing sleep or food logs${fact.missingDayNames.length > 0 ? ` (${fact.missingDayNames.slice(0, 3).join(", ")})` : ""}. Incomplete days lower the score directly via the 20% consistency weighting.`;
-      action = `Log tonight's sleep and today's meals, even if approximate. Partial entries are meaningfully better than no data for calibrating your readiness score.`;
+      action = `Log tonight's sleep and today's meals, even if approximate. Partial entries are meaningfully better than no data for your readiness score.`;
     }
     return { title, context, action, impact: fact.impact };
   }

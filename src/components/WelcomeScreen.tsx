@@ -91,7 +91,7 @@ export default function WelcomeScreen({
           <div className="flex flex-col gap-2">
             <div className="flex justify-between items-center">
               <span className={`text-[11px] font-sans tracking-[0.25em] ${TEXT.tertiary} uppercase font-semibold`}>
-                SYSTEM CALIBRATION
+SIGN-IN STATUS
               </span>
               {onClearError && (
                 <button 
@@ -174,7 +174,7 @@ export default function WelcomeScreen({
             transition={{ duration: 1.4, delay: 0.4 }}
             className={`text-[11px] ${TEXT.primary} font-sans font-medium tracking-[0.4em] uppercase text-center ml-[0.4em] max-w-[280px]`}
           >
-            Precision Physique Intelligence
+            Precision Physique Tracking
           </motion.p>
         )}
         

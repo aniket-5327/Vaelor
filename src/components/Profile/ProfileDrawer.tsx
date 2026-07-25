@@ -160,7 +160,7 @@ export function ProfileDrawer({
                         {answers.firstName || "Physique User"}
                       </span>
                       <span className={TYPE.label}>
-                        {answers.goal || "Intelligence Optimization"}
+                        {answers.goal || "Physique Optimization"}
                       </span>
                    </div>
                 </div>
@@ -179,7 +179,7 @@ export function ProfileDrawer({
                 <div className="mb-2">
                   <span className={statusDot("success")}>
                     <span className={`w-1.5 h-1.5 rounded-full ${COLOR.success.solid} animate-pulse shadow-[0_0_8px_var(--status-dot-glow)]`} />
-                    Profile Calibrated
+                    Profile Ready
                   </span>
                 </div>
                 
@@ -295,7 +295,7 @@ export function ProfileDrawer({
                           <span className={`block mb-1 ${TYPE.label}`}>Registration Status</span>
                           <span className={`block text-xs ${TEXT.secondary} font-medium`}>Local Guest Profile</span>
                           <p className={`text-xs ${TEXT.tertiary} leading-relaxed mt-1`}>
-                            All your assessments, food records, weight history, and fitness calibrations reside securely in the browser's persistent sandbox.
+                            All your assessments, food records, weight history, and fitness data reside securely in the browser's persistent sandbox.
                           </p>
                         </div>
 
@@ -331,7 +331,7 @@ export function ProfileDrawer({
                           <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} space-y-3`}>
                             <span className={TYPE.label}>Cloud Sync</span>
                             <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
-                              Link your local physique intelligence reports with Google Auth to sync calories and tracking metrics globally across screens.
+                              Link your local physique reports with Google Auth to sync calories and tracking metrics globally across screens.
                             </p>
                             <button 
                               onClick={onGoogleSignIn}
@@ -398,7 +398,7 @@ export function ProfileDrawer({
                       </div>
                       <p className={`text-xs ${TEXT.tertiary} mt-2 font-light leading-relaxed`}>
                         {effectiveTier === "premium"
-                          ? "All Vaelor Plus intelligence features are unlocked."
+                          ? "All Vaelor Plus features are unlocked."
                           : effectiveTier === "trial"
                             ? "You're exploring Vaelor Plus. Subscribe anytime to keep it after your trial ends."
                             : "Upgrade to unlock Recovery Score, Weekly Reports, Adaptive Targets and more."}
@@ -501,10 +501,10 @@ export function ProfileDrawer({
                        <span className={TYPE.heading.title}>Vaelor</span>
                     </div>
                     <p className={`text-xs ${TEXT.secondary} font-light leading-relaxed max-w-[240px]`}>
-                      VAELOR is an adaptive physique intelligence system designed to simplify biological optimization through measurable recovery, nutrition, and structural adherence tracking.
+                      VAELOR is an adaptive physique tracking system designed to simplify optimization through measurable recovery, nutrition, and structural adherence tracking.
                     </p>
                     <div className={`space-y-1 ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} px-4 py-3`}>
-                      <span className={`block ${TYPE.label}`}>Model: Vaelor Engine 1.0</span>
+                      <span className={`block ${TYPE.label}`}>Version: Vaelor 1.0</span>
                       <span className={`block ${TYPE.label}`}>Build Stamp: 5042A</span>
                     </div>
                   </div>
@@ -610,7 +610,7 @@ export function ProfileDrawer({
                     </h3>
                     <div className={`text-xs ${TEXT.tertiary} leading-relaxed space-y-2`}>
                       <p>
-                        This will permanently remove all tracking history, profile calibration, food logs, recovery metrics, and onboarding data.
+                        This will permanently remove all tracking history, profile setup, food logs, recovery metrics, and onboarding data.
                       </p>
                       <p>
                         Your account will remain active.
