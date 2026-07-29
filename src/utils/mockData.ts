@@ -2,7 +2,7 @@ import { OnboardingAnswers, GeminiAnalysisPayload } from "../types";
 
 export const mockAnswers: OnboardingAnswers = {
   firstName: "Julian",
-  goal: "Aesthetic Physique",
+  goal: "Recomp",
   gender: "male",
   age: 28,
   height: 180,

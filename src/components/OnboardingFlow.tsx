@@ -20,7 +20,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
   const [showQuotePage, setShowQuotePage] = useState(false);
 
   // Onboarding answers state
-  const [goal, setGoal] = useState<PhysiqueGoal>("Aesthetic Physique");
+  const [goal, setGoal] = useState<PhysiqueGoal>("Recomp");
   const [gender, setGender] = useState<"male" | "female" | "other">("male");
   const [age, setAge] = useState<number>(28);
   const [height, setHeight] = useState<number>(178); // in cm
@@ -401,8 +401,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     { name: "Fat Loss", sub: "Burn fat while keeping muscle", context: "Calorie Deficit focus" },
                     { name: "Muscle Gain", sub: "Build clean, lean muscle size", context: "Calorie Surplus focus" },
                     { name: "Recomp", sub: "Burn fat and build muscle simultaneously", context: "Maintenance focus" },
-                    { name: "Athletic Performance", sub: "Build strength, speed, and endurance", context: "Performance focus" },
-                    { name: "Aesthetic Physique", sub: "Perfect proportions and visible definition", context: "Symmetry focus" }
+                    { name: "Athletic Performance", sub: "Build strength, speed, and endurance", context: "Performance focus" }
                   ] as const).map((g) => (
                     <button
                       key={g.name}

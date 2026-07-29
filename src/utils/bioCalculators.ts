@@ -207,7 +207,9 @@ export function calculatePhysiqueCore(
     // small surplus buffer. Baseline = TDEE, distinct from Recomp's slight deficit.
     targetCalories = tdee + Math.round(100 * (timelineMultiplier - 1.0));
   } else {
-    // Aesthetic Physique
+    // Defensive fallback for any unexpected/legacy goal value (e.g. profiles saved
+    // before the "Aesthetic Physique" option was removed) — still resolves to Cut
+    // or Lean Bulk based on current body fat vs. the desired physique style's target.
     let currentBfLimit = gender === "female" ? 22 : 15;
     if (desiredPhysiqueStyle === "Shredded") {
       currentBfLimit = gender === "female" ? 18 : 10;

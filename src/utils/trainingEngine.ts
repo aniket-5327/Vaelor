@@ -41,7 +41,6 @@ const BASE_SETS_BY_EXPERIENCE: Record<TrainingExperience, number> = {
 // goal keeps volume conservative to protect recovery capacity.
 const GOAL_ADJUSTMENT: Record<PhysiqueGoal, number> = {
   'Muscle Gain': 1,
-  'Aesthetic Physique': 1,
   'Recomp': 0,
   'Athletic Performance': 0,
   'Fat Loss': 0,

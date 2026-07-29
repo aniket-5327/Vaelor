@@ -21,7 +21,7 @@ export interface OnboardingAnswers {
   heightUnit?: 'cm' | 'ft';
 }
 
-export type PhysiqueGoal = 'Fat Loss' | 'Muscle Gain' | 'Recomp' | 'Athletic Performance' | 'Aesthetic Physique';
+export type PhysiqueGoal = 'Fat Loss' | 'Muscle Gain' | 'Recomp' | 'Athletic Performance';
 
 export type ActivityLevel = 'Sedentary' | 'Lightly Active' | 'Moderately Active' | 'Very Active' | 'Extra Active';
 

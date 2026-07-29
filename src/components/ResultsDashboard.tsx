@@ -90,11 +90,12 @@ export default function ResultsDashboard({
 
 
   const [showSandbox, setShowSandbox] = useState(false);
-  // Biomechanical Sandbox = a SIMULATION. Edits accumulate in a local draft and are
-  // NEVER written to the real profile until the user taps "Apply to My Plan". This
-  // replaces the previous behaviour where every slider tick silently committed to
-  // localStorage + Firestore and regenerated the AI report (a real data-loss hazard).
+  // Biomechanical Sandbox = a live simulation that auto-saves. Edits accumulate in a
+  // local draft for instant visual feedback, then commit to the real profile via a
+  // debounced effect (below) a short pause after the last change — so a slider drag
+  // collapses into a single write instead of committing on every tick.
   const [sandboxDraft, setSandboxDraft] = useState<Partial<OnboardingAnswers> | null>(null);
+  const [sandboxSaved, setSandboxSaved] = useState(false);
   const draftAnswers: OnboardingAnswers = { ...initialAnswers, ...(sandboxDraft ?? {}) };
   const draftMetrics = React.useMemo(
     () => runPhysiqueCore({ ...initialAnswers, ...(sandboxDraft ?? {}) }),
@@ -104,8 +105,22 @@ export default function ResultsDashboard({
   const hasSandboxChanges = sandboxDraft !== null && Object.keys(sandboxDraft).length > 0;
   const setDraft = (patch: Partial<OnboardingAnswers>) =>
     setSandboxDraft(prev => ({ ...(prev ?? {}), ...patch }));
-  const applySandbox = () => { if (sandboxDraft) onUpdateAnswers(sandboxDraft); setSandboxDraft(null); };
-  const resetSandbox = () => setSandboxDraft(null);
+
+  useEffect(() => {
+    if (!sandboxDraft || Object.keys(sandboxDraft).length === 0) return;
+    const commitTimer = setTimeout(() => {
+      onUpdateAnswers(sandboxDraft);
+      setSandboxDraft(null);
+      setSandboxSaved(true);
+    }, 600);
+    return () => clearTimeout(commitTimer);
+  }, [sandboxDraft, onUpdateAnswers]);
+
+  useEffect(() => {
+    if (!sandboxSaved) return;
+    const clearTimer = setTimeout(() => setSandboxSaved(false), 1500);
+    return () => clearTimeout(clearTimer);
+  }, [sandboxSaved]);
   // While actively previewing, the metric cards / hero / macro plan / detail modals
   // read from the SIMULATED values so the sandbox visibly "connects" to the rest of
   // the dashboard — without writing anything until Apply. Falls back to the real,
@@ -707,19 +722,19 @@ export default function ResultsDashboard({
         </div>
 
         {/* SANDBOX SECTION: THE INTERACTIVE TUNING PANEL */}
-        <div ref={sandboxRef} className={`border ${BORDER.hairline} ${CARD_RADIUS} overflow-hidden ${BACKGROUND.surface} shadow-[inset_0_1px_var(--card-sheen)] relative group`}>
+        <div ref={sandboxRef} className={`border ${BORDER.hairline} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} shadow-[inset_0_1px_var(--card-sheen)] relative group`}>
           <button
             onClick={() => setShowSandbox(!showSandbox)}
-            className="w-full flex justify-between items-center p-4 text-left bg-[var(--sandbox-header-bg)] hover:bg-[var(--sandbox-header-bg-hover)] transition-colors duration-200 relative z-10"
+            className={`w-full flex justify-between items-center p-4 text-left ${SURFACE.default} hover:${SURFACE.hover} transition-colors duration-200 relative z-10`}
           >
             <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-[var(--sandbox-header-ink)]" />
+              <Sliders className={`w-4 h-4 ${TEXT.primary}`} />
               <div className="space-y-1">
-                <span className={`${FONT.body} text-xs uppercase font-semibold tracking-[0.08em] text-[var(--sandbox-header-ink)]`}>Biomechanical Sandbox</span>
-                <p className={`${FONT.body} text-xs text-[var(--sandbox-header-ink-muted)]`}>Tune variables to simulate target physiques</p>
+                <span className={`${FONT.body} text-xs uppercase font-semibold tracking-[0.08em] ${TEXT.primary}`}>Biomechanical Sandbox</span>
+                <p className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Tune variables to simulate target physiques</p>
               </div>
             </div>
-            <ChevronDown className={`w-4 h-4 text-[var(--sandbox-header-ink)] transition-transform duration-200 ${showSandbox ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-4 h-4 ${TEXT.primary} transition-transform duration-200 ${showSandbox ? 'rotate-180' : ''}`} />
           </button>
 
           <AnimatePresence>
@@ -731,7 +746,7 @@ export default function ResultsDashboard({
               transition={{ duration: 0.2, ease: "easeInOut" }}
               className="overflow-hidden"
             >
-              <div className={`${LAYOUT.cardPaddingCompact} border-t ${BORDER.hairline} space-y-5 bg-gradient-to-b from-[var(--sandbox-panel-from)] to-[var(--sandbox-panel-to)] relative z-10`}>
+              <div className={`${LAYOUT.cardPaddingCompact} border-t ${BORDER.hairline} space-y-5 ${SURFACE.default} relative z-10`}>
 
               {/* Sandbox Body Fat */}
               <div className="space-y-2">
@@ -777,7 +792,7 @@ export default function ResultsDashboard({
                       onClick={() => setDraft({ activityLevel: act as any })}
                       className={`p-2 ${RADIUS.md} border text-center transition-all ${
                         draftAnswers.activityLevel === act
-                          ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] font-bold"
+                          ? `${SURFACE.hover} border-[var(--border-strong)] ${TEXT.primary} font-bold`
                           : "bg-[var(--sandbox-chip-bg)] border-[var(--border-strong)] text-[var(--sandbox-chip-text)] font-semibold hover:border-[var(--sandbox-chip-hover-border)] hover:text-[var(--sandbox-chip-hover-text)]"
                       }`}
                     >
@@ -791,13 +806,13 @@ export default function ResultsDashboard({
               <div className="space-y-1 pt-1">
                 <span className={`${TYPE.label} block mb-2`}>Biological Vector Focus</span>
                 <div className={`grid grid-cols-2 gap-2 ${FONT.body} text-xs`}>
-                  {["Fat Loss", "Muscle Gain", "Recomp", "Athletic Performance", "Aesthetic Physique"].map((vl) => (
+                  {["Fat Loss", "Muscle Gain", "Recomp", "Athletic Performance"].map((vl) => (
                     <button
                       key={vl}
                       onClick={() => setDraft({ goal: vl as any })}
                       className={`p-2 ${RADIUS.md} border text-center transition-all ${
                         draftAnswers.goal === vl
-                          ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] font-bold"
+                          ? `${SURFACE.hover} border-[var(--border-strong)] ${TEXT.primary} font-bold`
                           : "bg-[var(--sandbox-chip-bg)] border-[var(--border-strong)] text-[var(--sandbox-chip-text)] font-semibold hover:border-[var(--sandbox-chip-hover-border)] hover:text-[var(--sandbox-chip-hover-text)]"
                       }`}
                     >
@@ -817,7 +832,7 @@ export default function ResultsDashboard({
                       onClick={() => setDraft({ trainingExperience: exp as any })}
                       className={`p-2 ${RADIUS.md} border text-center transition-all ${
                         draftAnswers.trainingExperience === exp
-                          ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] font-bold"
+                          ? `${SURFACE.hover} border-[var(--border-strong)] ${TEXT.primary} font-bold`
                           : "bg-[var(--sandbox-chip-bg)] border-[var(--border-strong)] text-[var(--sandbox-chip-text)] font-semibold hover:border-[var(--sandbox-chip-hover-border)] hover:text-[var(--sandbox-chip-hover-text)]"
                       }`}
                     >
@@ -827,8 +842,8 @@ export default function ResultsDashboard({
                 </div>
               </div>
 
-              {/* Simulated result + explicit commit. Nothing above touches the saved
-                  plan until "Apply to My Plan" is tapped. */}
+              {/* Live target readout. Changes commit automatically (debounced, see the
+                  useEffect above) — there's no explicit save action anymore. */}
               <div className={`pt-4 border-t ${BORDER.hairline} space-y-3`}>
                 <div className="flex items-center justify-between">
                   <span className={TYPE.label}>Simulated Target</span>
@@ -839,27 +854,9 @@ export default function ResultsDashboard({
                   <span className="text-center">C {draftMetrics.macros.carbs.grams}g</span>
                   <span className="text-right">F {draftMetrics.macros.fats.grams}g</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    onClick={resetSandbox}
-                    disabled={!hasSandboxChanges}
-                    className={`py-2.5 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} ${FONT.body} text-xs uppercase tracking-widest font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed enabled:hover:${TEXT.primary}`}
-                  >
-                    Reset
-                  </button>
-                  <button
-                    onClick={applySandbox}
-                    disabled={!hasSandboxChanges}
-                    className={`py-2.5 ${RADIUS.md} ${FONT.body} text-xs uppercase tracking-widest font-bold bg-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] hover:bg-[var(--sandbox-header-bg-hover)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed`}
-                  >
-                    Apply to My Plan
-                  </button>
-                </div>
-                {hasSandboxChanges && (
-                  <p className={`${TYPE.body.secondary} text-center`}>
-                    Previewing changes — your saved plan stays the same until you apply.
-                  </p>
-                )}
+                <p className={`${TYPE.body.secondary} text-center`}>
+                  {hasSandboxChanges ? "Saving…" : sandboxSaved ? "Saved to your plan" : "Changes apply to your plan automatically"}
+                </p>
               </div>
 
               </div>
