@@ -256,7 +256,7 @@ export function MainAppScreen({
   return (
     <MainAppLayout showDock={showDock}>
       <ScreenErrorBoundary screenName="top-navigation">
-        <TopNavigation onOpenProfile={handleOpenProfile} />
+        <TopNavigation onOpenProfile={handleOpenProfile} activeTab={activeTab} />
       </ScreenErrorBoundary>
       
       <div className="absolute top-[68px] bottom-0 left-0 right-0">

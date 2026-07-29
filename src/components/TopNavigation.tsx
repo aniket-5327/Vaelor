@@ -1,22 +1,61 @@
 import { User } from "lucide-react";
-import { BACKGROUND, BORDER, TEXT, SURFACE } from "../styles/colors";
+import { BACKGROUND, BORDER, TEXT, SURFACE, COLOR } from "../styles/colors";
 import { FONT } from "../styles/typography";
 import { RADIUS } from "../styles/radii";
 
+type ActiveTab = 'dashboard' | 'nutrition' | 'training' | 'progress' | 'recovery' | 'weekly-report';
+
 interface TopNavigationProps {
   onOpenProfile: () => void;
+  activeTab?: ActiveTab;
 }
 
-// DS v2 reference: tokenized colors/typography/radii. Wordmark + profile use the
-// label treatment (Inter, uppercase, 0.08em) at >=12px — no 0.3em / 10px holdovers.
-export function TopNavigation({ onOpenProfile }: TopNavigationProps) {
+// Logo tint per active tab, matching each page's own DS v2 semantic identity
+// (same mapping used by the intro tour): success/emerald = Dashboard's brand
+// home, warning/amber = Nutrition, info/sky = Training's own page identity,
+// intelligence/indigo = Progress analytics, premium/gold = Recovery + its
+// Weekly Report (both Vaelor Plus-gated).
+const TAB_LOGO_HEX: Record<ActiveTab, string> = {
+  dashboard: COLOR.success.hex.base,
+  nutrition: COLOR.warning.hex.base,
+  training: COLOR.info.hex.base,
+  progress: COLOR.intelligence.hex.base,
+  recovery: COLOR.premium.hex.base,
+  'weekly-report': COLOR.premium.hex.base,
+};
+
+// DS v2 reference: tokenized colors/radii. Profile control uses the label
+// treatment (Inter, uppercase, 0.08em) at >=12px — no 0.3em / 10px holdovers.
+export function TopNavigation({ onOpenProfile, activeTab }: TopNavigationProps) {
+  const logoTint = activeTab ? TAB_LOGO_HEX[activeTab] : COLOR.success.hex.base;
+
   return (
-    <div className={`absolute top-0 left-0 right-0 pl-4 pr-6 pt-6 pb-2 border-b ${BORDER.hairline} flex justify-between items-center ${BACKGROUND.canvasBlur} backdrop-blur-md z-[100]`}>
-      {/* Minimal product wordmark — Outfit, small and elegant. Replaces the
-          bitmap logo; no oversized branding, no decorative effects. */}
-      <span className={`${FONT.display} text-lg font-semibold tracking-tight ${TEXT.primary} select-none leading-none`}>
-        Vaelor
-      </span>
+    <div className={`absolute top-0 left-0 right-0 pl-2 pr-6 pt-6 pb-2 border-b ${BORDER.hairline} flex justify-between items-center ${BACKGROUND.canvasBlur} backdrop-blur-md z-[100]`}>
+      {/* Vaelor mark, tinted to the active page's semantic color via a CSS mask
+          (the source PNG is a flat white silhouette, so a mask + background-color
+          recolors it losslessly instead of needing per-color image exports).
+          The mask is cropped to just the symbol glyph — the source file is a
+          1254x1254 combined lockup (symbol y:414-688, wordmark y:783-840 below
+          it) — sized/positioned in real px so the crop lands pixel-exact rather
+          than approximated via percentages. */}
+      <div
+        aria-label="Vaelor"
+        role="img"
+        className="shrink-0 select-none transition-[background-color] duration-300"
+        style={{
+          width: "76.95px",
+          height: "28px",
+          backgroundColor: logoTint,
+          WebkitMaskImage: "url(/vaelor-logo.png)",
+          maskImage: "url(/vaelor-logo.png)",
+          WebkitMaskPosition: "-26.67px -42.31px",
+          maskPosition: "-26.67px -42.31px",
+          WebkitMaskSize: "128.15px 128.15px",
+          maskSize: "128.15px 128.15px",
+          WebkitMaskRepeat: "no-repeat",
+          maskRepeat: "no-repeat",
+        }}
+      />
 
       <button
         onClick={onOpenProfile}
