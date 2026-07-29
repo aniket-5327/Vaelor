@@ -39,8 +39,8 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
       {children}
 
       {/* Floating Navigation Dock — DS v2 reference (raised-blur surface, tokenized
-          border/radius/type). 11px label = navigation-chrome tier (same sanctioned
-          sub-12px exception as badges), kept to preserve the dock's compact layout. */}
+          border/radius/type). Labels are plain nav text under icons, not a
+          pill/badge, so they use the standard 12px minimum (text-xs). */}
       <AnimatePresence>
         {showDock && (
           <motion.div
@@ -53,7 +53,7 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
           >
             <div className={`flex items-center gap-1 px-1.5 py-1.5 ${RADIUS.full} ${BACKGROUND.raisedBlur} backdrop-blur-2xl border ${BORDER.default} shadow-[var(--nav-dock-shadow)] relative group`}>
               <div className={`absolute inset-0 ${RADIUS.full} border ${BORDER.hairline} pointer-events-none`} />
-              <div className={`absolute inset-0 ${RADIUS.full} bg-gradient-to-b from-white/10 to-transparent opacity-0 group-hover:opacity-[0.03] transition-opacity duration-500 pointer-events-none`} />
+              <div className={`absolute inset-0 ${RADIUS.full} bg-gradient-to-b from-[var(--surface-hover)] to-transparent opacity-0 group-hover:opacity-[0.03] transition-opacity duration-500 pointer-events-none`} />
 
               {tabs.map(tab => {
                 const isActive = activeTab === tab.id;
@@ -76,7 +76,7 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
                     )}
                     <div className="relative z-10 flex flex-col items-center gap-[3px]">
                       {tab.icon}
-                      <span className={`${FONT.body} text-[11px] tracking-[0.08em] font-medium`}>
+                      <span className={`${FONT.body} text-xs tracking-[0.08em] font-medium`}>
                         {tab.label}
                       </span>
                     </div>

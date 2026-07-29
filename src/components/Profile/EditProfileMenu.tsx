@@ -111,7 +111,7 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
           Cancel
         </button>
         <span className={`text-sm font-semibold ${TEXT.primary}`}>Edit Profile</span>
-        <button onClick={handleSave} className={`text-xs font-semibold ${COLOR.success.text} hover:text-emerald-300 transition-colors`}>
+        <button onClick={handleSave} className={`text-xs font-semibold ${COLOR.success.text} hover:text-[var(--color-success-hover)] transition-colors`}>
           Save
         </button>
       </div>

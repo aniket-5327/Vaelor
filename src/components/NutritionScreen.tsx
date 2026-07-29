@@ -100,7 +100,7 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
             <Utensils className={`w-5 h-5 ${COLOR.warning.text}`} />
           </div>
           <div className="flex flex-col gap-2 min-w-0 pt-0.5">
-            <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] ${COLOR.warning.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-warning)]`}>
+            <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.warning.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-warning)]`}>
               Nutrition Hub
             </span>
             <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
@@ -114,7 +114,7 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
           <div className="flex justify-between items-end mb-2">
             <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-[var(--chip-gradient-from)] to-[var(--chip-gradient-to)] border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 shadow-[0_0_15px_var(--chip-glow-warning)]`}>
               <Zap className={`w-3.5 h-3.5 ${COLOR.warning.text}`} />
-              <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] ${COLOR.warning.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-warning)]`}>
+              <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.warning.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-warning)]`}>
                 Log Food
               </span>
             </div>

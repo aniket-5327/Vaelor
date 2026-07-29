@@ -2,7 +2,7 @@
  * TemplateBuilderOverlay
  *
  * Full-screen template creation UI.
- * z-[60] — sits above the food modal (z-50).
+ * Shared modal-shell standard: z-[100] backdrop, z-[110] panel.
  * All NI state is isolated from ProgressScreen's food modal state.
  * Slide-up animation signals navigation, not dialog nesting.
  */
@@ -107,7 +107,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       {/* Backdrop */}
       <motion.div
         initial={{ opacity: 0 }}
@@ -125,17 +125,17 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
         exit={{ opacity: 0, scale: 0.96, y: 12 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         style={{ willChange: "transform, opacity", maxHeight: "min(90vh, 640px)" }}
-        className={`relative w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden shadow-2xl ${
+        className={`relative z-[110] w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden shadow-2xl ${
           addingFood && !builderSelected ? 'min-h-[450px]' : ''
         }`}
       >
       {/* ── Header ── */}
-      <div className={`flex items-center justify-between px-6 pt-5 pb-4 border-b ${BORDER.hairline} shrink-0`}>
-        <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-zinc-900 to-amber-900/20 border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 self-start shadow-[0_0_15px_rgba(245,158,11,0.1)]`}>
+      <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
+        <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-[var(--chip-gradient-from)] to-[var(--chip-gradient-to)] border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 self-start shadow-[0_0_15px_var(--chip-glow-warning)]`}>
           <svg className={`w-3.5 h-3.5 ${COLOR.warning.text}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
           </svg>
-          <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] text-amber-400/90 font-bold drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]`}>Add Template</span>
+          <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.warning.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-warning)]`}>Add Template</span>
         </div>
         <button onClick={onCancel} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors`}>
           <X className="w-5 h-5" />
@@ -158,7 +158,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
             maxLength={40}
             placeholder="e.g. Morning Protein Meal"
             onChange={(e) => setBuilderName(e.target.value)}
-            className={`w-full ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} px-4 py-3 ${TEXT.primary} text-sm outline-none focus:border-amber-500/30 transition-all ${FONT.body} placeholder:${TEXT.disabled}`}
+            className={`w-full ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} px-4 py-3 ${TEXT.primary} text-sm outline-none focus:${COLOR.warning.border} transition-all ${FONT.body} placeholder:${TEXT.disabled}`}
             autoFocus
           />
         </div>
@@ -244,7 +244,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                         if (isNaN(val) || val <= 0) setBuilderQty(builderUnit === "g" ? 100 : 1);
                         else setBuilderQty(val);
                       }}
-                      className={`w-full ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} px-4 py-2.5 ${TEXT.primary} text-sm outline-none focus:border-amber-500/30 transition-all ${FONT.body}`}
+                      className={`w-full ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} px-4 py-2.5 ${TEXT.primary} text-sm outline-none focus:${COLOR.warning.border} transition-all ${FONT.body}`}
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -265,7 +265,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                             onClick={() => setBuilderUnit(u)}
                             className={`px-2.5 py-2 ${RADIUS.sm} text-xs font-sans uppercase tracking-wide border transition-all ${
                               builderUnit === u
-                                ? `${COLOR.warning.tint} border-amber-500/30 ${COLOR.warning.text}`
+                                ? `${COLOR.warning.tint} ${COLOR.warning.border} ${COLOR.warning.text}`
                                 : `${SURFACE.default} border ${BORDER.hairline} ${TEXT.disabled} hover:${BORDER.strong} hover:${TEXT.secondary}`
                             }`}
                           >
@@ -312,8 +312,8 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
               builderName.trim().length === 0
                 ? `border-dashed ${BORDER.default} ${TEXT.disabled} opacity-50 cursor-not-allowed`        // State A: empty name
                 : builderItems.length > 0
-                ? `border-solid ${COLOR.warning.border} ${COLOR.warning.tint} ${COLOR.warning.text} shadow-[0_0_15px_rgba(245,158,11,0.1)] hover:border-amber-500/40` // State C: ≥1 food → glow
-                : `border-solid ${COLOR.warning.border} ${COLOR.warning.tint} ${COLOR.warning.text} hover:border-amber-500/40`                                          // State B: named, no glow
+                ? `border-solid ${COLOR.warning.border} ${COLOR.warning.tint} ${COLOR.warning.text} shadow-[0_0_15px_var(--chip-glow-warning)] hover:border-[var(--color-warning-ring)]` // State C: ≥1 food → glow
+                : `border-solid ${COLOR.warning.border} ${COLOR.warning.tint} ${COLOR.warning.text} hover:border-[var(--color-warning-ring)]`                                          // State B: named, no glow
             }`}
           >
             <Plus className="w-3.5 h-3.5" />

@@ -12,6 +12,7 @@ import { formatWeight, formatPercentage } from "../utils/formatters";
 import { TYPE, FONT } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
+import { badge } from "../styles/badges";
 import { LAYOUT } from "../styles/spacing";
 import { ELEVATION, BACKDROP } from "../styles/elevation";
 
@@ -152,13 +153,13 @@ export default function ResultsDashboard({
   const getStrategyColors = (strat: string) => {
     switch (strat) {
       case "Cut":
-        return { bg: COLOR.danger.tint, border: COLOR.danger.border, glow: COLOR.danger.text, label: "Fat Loss Phase" };
+        return { bg: COLOR.danger.tint, border: COLOR.danger.border, glow: COLOR.danger.text, label: "Fat Loss Phase", variant: "danger" as const };
       case "Lean Bulk":
-        return { bg: COLOR.success.tint, border: COLOR.success.border, glow: COLOR.success.text, label: "Lean Muscle Building" };
+        return { bg: COLOR.success.tint, border: COLOR.success.border, glow: COLOR.success.text, label: "Lean Muscle Building", variant: "success" as const };
       case "Recomp":
-        return { bg: COLOR.intelligence.tint, border: COLOR.intelligence.border, glow: COLOR.intelligence.text, label: "Body Recomposition" };
+        return { bg: COLOR.intelligence.tint, border: COLOR.intelligence.border, glow: COLOR.intelligence.text, label: "Body Recomposition", variant: "intelligence" as const };
       default:
-        return { bg: SURFACE.default, border: BORDER.default, glow: TEXT.tertiary, label: "Maintain Weight" };
+        return { bg: SURFACE.default, border: BORDER.default, glow: TEXT.tertiary, label: "Maintain Weight", variant: "neutral" as const };
     }
   };
 
@@ -338,7 +339,7 @@ export default function ResultsDashboard({
           style={{ pointerEvents: "auto" }}
         >
           <div className={`absolute inset-0 bg-gradient-to-t from-[var(--modal-sheen)] to-transparent pointer-events-none ${CARD_RADIUS}`} />
-          <div className={`shrink-0 ${BACKGROUND.surface} pt-3 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
+          <div className={`shrink-0 ${BACKGROUND.surface} px-5 pt-4 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
             <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
               {metricDetails[expandedMetric].icon}
               <h3 className={`${FONT.body} text-sm uppercase tracking-[0.08em] font-semibold ${TEXT.primary}`}>
@@ -347,7 +348,7 @@ export default function ResultsDashboard({
             </div>
             <button
               onClick={() => setExpandedMetric(null)}
-              className={`p-1.5 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} transition-colors`}
+              className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
             >
               <X className="w-4 h-4" />
             </button>
@@ -397,7 +398,7 @@ export default function ResultsDashboard({
           style={{ pointerEvents: "auto" }}
         >
           <div className={`absolute inset-0 bg-gradient-to-t from-[var(--modal-sheen)] to-transparent pointer-events-none ${CARD_RADIUS}`} />
-          <div className={`shrink-0 ${BACKGROUND.surface} pt-3 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
+          <div className={`shrink-0 ${BACKGROUND.surface} px-5 pt-4 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
             <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
               {metricDetails[infoMetric].icon}
               <h3 className={`${FONT.body} text-sm uppercase tracking-[0.08em] font-semibold ${TEXT.primary}`}>
@@ -406,7 +407,7 @@ export default function ResultsDashboard({
             </div>
             <button
               onClick={() => setInfoMetric(null)}
-              className={`p-1.5 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} transition-colors`}
+              className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
             >
               <X className="w-4 h-4" />
             </button>
@@ -421,6 +422,78 @@ export default function ResultsDashboard({
                 </li>
               ))}
             </ul>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+
+  // Selected-analysis-item modal — bottom sheet for the three Physique
+  // Breakdown cards (Physique Profile, Performance Plan, Training Strategy).
+  // Defined once here (same pattern as metricDetailModalContent /
+  // metricInfoModalContent above) and rendered through whichever of the
+  // createPortal/fallback branches applies, instead of being duplicated
+  // verbatim in both.
+  const selectedAnalysisModalContent = (
+    <AnimatePresence>
+      {selectedAnalysisItem && (
+        <motion.div
+          key="modal-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25, ease: "easeOut" }}
+          onClick={() => setSelectedAnalysisItem(null)}
+          className={`fixed inset-0 z-[100] ${BACKDROP.scrim} transition-opacity`}
+          style={{ pointerEvents: "auto" }}
+        />
+      )}
+      {selectedAnalysisItem && (
+        <motion.div
+          key="modal-content"
+          initial={{ opacity: 0, y: 30, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 20, scale: 0.98 }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col pt-2`}
+          style={{ pointerEvents: "auto" }}
+        >
+          <div className={`absolute inset-0 bg-gradient-to-t from-[var(--modal-sheen)] to-transparent pointer-events-none ${CARD_RADIUS}`} />
+          <div className={`shrink-0 ${BACKGROUND.surface} px-5 pt-4 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
+            <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
+              {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.icon}
+              <h3 className={`${FONT.body} text-sm uppercase tracking-[0.08em] font-semibold ${TEXT.primary}`}>
+                {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.title}
+              </h3>
+            </div>
+            <button
+              onClick={() => setSelectedAnalysisItem(null)}
+              className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-5 flex-1 overflow-y-auto no-scrollbar relative z-20">
+            <div className={`${TYPE.body.base} space-y-4`}>
+               <div className="opacity-100 relative z-20">
+                  {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.content.split('\n').map((paragraph: string, idx: number) => {
+                      if ((selectedAnalysisItem === "body-analysis" && idx === 0) ||
+                          (selectedAnalysisItem === "blueprint" && (idx === 0 || paragraph === "Why This Plan"))) {
+                        return (
+                          <h2 key={idx} className={`text-xl md:text-2xl font-bold ${TEXT.primary} mb-6 tracking-tight block`}>
+                            {paragraph}
+                          </h2>
+                        );
+                      }
+                      return (
+                        <p key={idx} className={`${TYPE.body.base} mb-4`}>
+                          {paragraph}
+                        </p>
+                      );
+                  })}
+               </div>
+            </div>
           </div>
         </motion.div>
       )}
@@ -463,7 +536,7 @@ export default function ResultsDashboard({
 
             <div className="flex justify-between items-start">
               <span className={`${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary}`}>Current Protocol</span>
-              <span className={`${FONT.body} text-[9px] uppercase tracking-[0.08em] px-1.5 py-[1px] ${RADIUS.full} ${displayColors.bg} ${displayColors.glow} border ${displayColors.border}`}>
+              <span className={badge(displayColors.variant)}>
                 {displayColors.label}
               </span>
             </div>
@@ -497,7 +570,7 @@ export default function ResultsDashboard({
         {/* BENTO GRID: DIAGNOSTICS */}
         <div className="@[1280px]:col-span-3 space-y-2">
           {hasSandboxChanges && (
-            <div className={`inline-flex items-center gap-1.5 ${RADIUS.full} border ${COLOR.warning.border} ${COLOR.warning.tint} px-3 py-1 ${FONT.body} text-[11px] font-semibold uppercase tracking-[0.08em] ${COLOR.warning.text}`}>
+            <div className={badge("warning")}>
               <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} animate-pulse`} />
               Previewing simulated plan
             </div>
@@ -672,7 +745,7 @@ export default function ResultsDashboard({
                   max="45"
                   value={draftAnswers.bodyFatPercentage}
                   onChange={(e) => setDraft({ bodyFatPercentage: parseInt(e.target.value) })}
-                  className={`w-full h-1 rounded-lg outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline}`}
+                  className={`w-full h-1 ${RADIUS.sm} outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline}`}
                   style={{ accentColor: "var(--slider-accent)" }}
                 />
               </div>
@@ -689,7 +762,7 @@ export default function ResultsDashboard({
                   max="150"
                   value={draftTargetWeight}
                   onChange={(e) => setDraft({ targetWeight: parseInt(e.target.value) })}
-                  className={`w-full h-1 rounded-lg outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline}`}
+                  className={`w-full h-1 ${RADIUS.sm} outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline}`}
                   style={{ accentColor: "var(--slider-accent)" }}
                 />
               </div>
@@ -783,7 +856,7 @@ export default function ResultsDashboard({
                   </button>
                 </div>
                 {hasSandboxChanges && (
-                  <p className={`text-[11px] ${TEXT.tertiary} text-center leading-relaxed`}>
+                  <p className={`${TYPE.body.secondary} text-center`}>
                     Previewing changes — your saved plan stays the same until you apply.
                   </p>
                 )}
@@ -914,134 +987,9 @@ export default function ResultsDashboard({
       </div>
 
       {/* Floating Modal / Bottom Sheet Popup */}
-      {document.getElementById("vaelor-modal-root") ? createPortal(
-        <AnimatePresence>
-          {selectedAnalysisItem && (
-            <motion.div
-              key="modal-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
-              onClick={() => setSelectedAnalysisItem(null)}
-              className={`fixed inset-0 z-[100] ${BACKDROP.scrim} transition-opacity`}
-              style={{ pointerEvents: "auto" }}
-            />
-          )}
-          {selectedAnalysisItem && (
-            <motion.div
-              key="modal-content"
-              initial={{ opacity: 0, y: 30, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 20, scale: 0.98 }}
-              transition={{ duration: 0.3, ease: "easeOut" }}
-              className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col pt-2`}
-              style={{ pointerEvents: "auto" }}
-            >
-                <div className={`absolute inset-0 bg-gradient-to-t from-[var(--modal-sheen)] to-transparent pointer-events-none ${CARD_RADIUS}`} />
-                <div className={`shrink-0 ${BACKGROUND.surface} pt-3 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
-                  <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
-                    {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.icon}
-                    <h3 className={`${FONT.body} text-sm uppercase tracking-[0.08em] font-semibold ${TEXT.primary}`}>
-                      {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.title}
-                    </h3>
-                  </div>
-                  <button
-                    onClick={() => setSelectedAnalysisItem(null)}
-                    className={`p-1.5 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} transition-colors`}
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="p-5 flex-1 overflow-y-auto no-scrollbar relative z-20">
-                  <div className={`${TYPE.body.base} space-y-4`}>
-                     <div className="opacity-100 relative z-20">
-                        {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.content.split('\n').map((paragraph: string, idx: number) => {
-                            if ((selectedAnalysisItem === "body-analysis" && idx === 0) ||
-                                (selectedAnalysisItem === "blueprint" && (idx === 0 || paragraph === "Why This Plan"))) {
-                              return (
-                                <h2 key={idx} className={`text-xl md:text-2xl font-bold ${TEXT.primary} mb-6 tracking-tight block`}>
-                                  {paragraph}
-                                </h2>
-                              );
-                            }
-                            return (
-                              <p key={idx} className={`${TYPE.body.base} mb-4`}>
-                                {paragraph}
-                              </p>
-                            );
-                        })}
-                     </div>
-                  </div>
-                </div>
-              </motion.div>
-          )}
-        </AnimatePresence>,
-        document.getElementById("vaelor-modal-root")!
-      ) : (
-        <AnimatePresence>
-          {selectedAnalysisItem && (
-            <motion.div
-              key="modal-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
-              onClick={() => setSelectedAnalysisItem(null)}
-              className={`fixed inset-0 z-[100] ${BACKDROP.scrim} transition-opacity`}
-            />
-          )}
-          {selectedAnalysisItem && (
-            <motion.div
-              key="modal-content"
-              initial={{ opacity: 0, y: 30, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 20, scale: 0.98 }}
-              transition={{ duration: 0.3, ease: "easeOut" }}
-              className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col pt-2`}
-            >
-                <div className={`absolute inset-0 bg-gradient-to-t from-[var(--modal-sheen)] to-transparent pointer-events-none ${CARD_RADIUS}`} />
-                <div className={`shrink-0 ${BACKGROUND.surface} pt-3 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
-                  <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
-                    {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.icon}
-                    <h3 className={`${FONT.body} text-sm uppercase tracking-[0.08em] font-semibold ${TEXT.primary}`}>
-                      {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.title}
-                    </h3>
-                  </div>
-                  <button
-                    onClick={() => setSelectedAnalysisItem(null)}
-                    className={`p-1.5 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} transition-colors`}
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="p-5 flex-1 overflow-y-auto no-scrollbar relative z-20">
-                  <div className={`${TYPE.body.base} space-y-4`}>
-                     <div className="opacity-100 relative z-20">
-                        {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.content.split('\n').map((paragraph: string, idx: number) => {
-                            if ((selectedAnalysisItem === "body-analysis" && idx === 0) ||
-                                (selectedAnalysisItem === "blueprint" && (idx === 0 || paragraph === "Why This Plan"))) {
-                              return (
-                                <h2 key={idx} className={`text-xl md:text-2xl font-bold ${TEXT.primary} mb-6 tracking-tight block`}>
-                                  {paragraph}
-                                </h2>
-                              );
-                            }
-                            return (
-                              <p key={idx} className={`${TYPE.body.base} mb-4`}>
-                                {paragraph}
-                              </p>
-                            );
-                        })}
-                     </div>
-                  </div>
-                </div>
-              </motion.div>
-          )}
-        </AnimatePresence>
-      )}
+      {document.getElementById("vaelor-modal-root")
+        ? createPortal(selectedAnalysisModalContent, document.getElementById("vaelor-modal-root")!)
+        : selectedAnalysisModalContent}
 
       {/* Metric Detail + Info Modals */}
       {document.getElementById("vaelor-modal-root")

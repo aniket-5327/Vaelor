@@ -12,7 +12,7 @@ export function DevToggle() {
     <>
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-6 right-6 z-[9998] w-10 h-10 rounded-full bg-[#0A0A0A]/80 backdrop-blur-md border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition-all shadow-xl active:scale-95 animate-pulse"
+        className="fixed bottom-6 right-6 z-[9998] w-10 h-10 rounded-full bg-[#0A0A0A]/80 backdrop-blur-md border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition-all shadow-xl active:scale-95"
       >
         <Settings className="w-4 h-4" />
       </button>

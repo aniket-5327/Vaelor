@@ -6,7 +6,9 @@
  *
  * Note: 11px text and py-0.5 padding are the badge component's own internal
  * spec (DS v2 §5), intentionally distinct from the 12px-min body rule and the
- * 4px layout grid. Badges are the single sanctioned sub-12px exception.
+ * 4px layout grid. Sanctioned per typography.ts's documented exception #4 —
+ * see that file for the full list of sanctioned sub-12px exceptions across
+ * the app.
  */
 import { COLOR, TEXT, type SemanticColor } from "./colors";
 import { RADIUS } from "./radii";

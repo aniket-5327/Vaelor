@@ -150,7 +150,7 @@ export function WeeklyReportScreen({
         onScroll={onScroll}
         style={{ paddingBottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
       >
-        <div className="px-5 flex flex-col gap-5 max-w-lg mx-auto w-full text-center">
+        <div className="px-6 flex flex-col gap-5 max-w-lg mx-auto w-full text-center">
           <div style={{ paddingTop: "max(1.5rem, env(safe-area-inset-top))" }} className="mb-4 flex items-center justify-center gap-3">
             <BackButton onBack={onBack} />
             <h1 className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary}`}>
@@ -205,7 +205,7 @@ export function WeeklyReportScreen({
       onScroll={onScroll}
       style={{ paddingBottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
     >
-      <div className="px-5 flex flex-col gap-5 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto">
+      <div className="px-6 flex flex-col gap-5 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto">
 
         {/* ── SECTION 1: Week Header ── */}
         <div style={{ paddingTop: "max(1.5rem, env(safe-area-inset-top))" }}>

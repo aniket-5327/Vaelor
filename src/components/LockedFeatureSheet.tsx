@@ -45,7 +45,7 @@ export function LockedFeatureSheet({ feature, isOpen, onDismiss, onUnlock }: Loc
             transition={{ type: "tween", ease: [0.16, 1, 0.3, 1], duration: 0.32 }}
             className={`relative w-full max-w-sm ${BACKGROUND.raised} border-t ${BORDER.hairline} ${RADIUS.lg} rounded-b-none px-6 pt-3 pb-8 ${FONT.body}`}
           >
-            <div className="w-9 h-1 bg-[var(--sheet-handle)] rounded-full mx-auto mb-5" />
+            <div className={`w-9 h-1 bg-[var(--sheet-handle)] ${RADIUS.full} mx-auto mb-5`} />
 
             <div className="flex flex-col items-center text-center">
               <div className={`w-11 h-11 ${RADIUS.full} ${COLOR.premium.tint} border ${COLOR.premium.border} flex items-center justify-center mb-4`}>

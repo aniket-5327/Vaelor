@@ -4,6 +4,13 @@ import { LayoutDashboard, Dumbbell, TrendingUp, Moon, ChevronRight } from "lucid
 import { FONT } from "../styles/typography";
 import { COLOR, TEXT, BORDER, BACKGROUND, SURFACE, PALETTE } from "../styles/colors";
 import { RADIUS } from "../styles/radii";
+import { useTheme } from "../context/ThemeContext";
+
+// Resolved --text-primary hex per theme (src/index.css), needed because Framer
+// Motion's `color` keyframe animation interpolates through actual color values,
+// not CSS var() strings. Keeps the "rest" state theme-aware instead of a
+// hardcoded "#ffffff" that goes invisible (white-on-light) in light theme.
+const TEXT_PRIMARY_HEX = { dark: "#FFFFFF", light: "#0E0E12" } as const;
 
 interface IntroSequenceScreenProps {
   onComplete: () => void;
@@ -124,6 +131,9 @@ const IntelligenceTitle = ({
   accentColor: string;
   isActive: boolean;
 }) => {
+  const { resolvedTheme } = useTheme();
+  const restColor = TEXT_PRIMARY_HEX[resolvedTheme];
+
   return (
     <div className="flex flex-col items-start text-left select-none w-full">
       <motion.h2
@@ -135,15 +145,15 @@ const IntelligenceTitle = ({
         {firstWord}
       </motion.h2>
       <motion.h2
-        initial={{ opacity: 0, y: 15, color: "#ffffff" }}
+        initial={{ opacity: 0, y: 15, color: restColor }}
         animate={isActive ? {
           opacity: 1,
           y: 0,
-          color: ["#ffffff", "#ffffff", accentColor]
+          color: [restColor, restColor, accentColor]
         } : {
           opacity: 0,
           y: 15,
-          color: "#ffffff"
+          color: restColor
         }}
         transition={{
           opacity: { duration: 0.5, delay: 0.25, ease: "easeOut" },

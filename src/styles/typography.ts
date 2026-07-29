@@ -27,6 +27,13 @@
  *    - Uses non-system radius `rounded-[50px]`.
  *    - Rationale: Simulates realistic hardware bezel curve. No design system token
  *      exists or is appropriate for this specific device mockup component.
+ *
+ * 4. Badge component (src/styles/badges.ts)
+ *    - Uses `text-[11px]` for the badge()/statusDot() pill text.
+ *    - Rationale: badges/pills are an internationally-recognized small-label UI
+ *      convention; this exception applies ONLY to elements built via the
+ *      `badge()`/`statusDot()` helpers, not to arbitrary hand-rolled sub-12px
+ *      text elsewhere.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 

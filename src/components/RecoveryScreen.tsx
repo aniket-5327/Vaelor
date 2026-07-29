@@ -257,7 +257,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             <Activity className={`w-5 h-5 ${COLOR.intelligence.text}`} />
           </div>
           <div className="flex flex-col gap-2 min-w-0 pt-0.5 relative z-10">
-            <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] ${TEXT.primary} font-bold drop-shadow-[0_0_8px_var(--text-glow-white)]`}>
+            <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${TEXT.primary} font-bold drop-shadow-[0_0_8px_var(--text-glow-white)]`}>
               Recovery Insights
             </span>
             <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
@@ -591,7 +591,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               onClick={() => setShowIntelligenceModal(false)}
-              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[900]`}
+              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[100]`}
             />
 
             {/* Bottom-Sheet Panel */}
@@ -600,7 +600,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 40, scale: 0.98 }}
               transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className={`fixed z-[1000] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
+              className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
             >
               {/* Header */}
               <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
@@ -614,7 +614,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 </div>
                 <button
                   onClick={() => setShowIntelligenceModal(false)}
-                  className={`p-2 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -676,7 +676,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               onClick={() => setShowTargetReviewModal(false)}
-              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[900]`}
+              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[100]`}
             />
 
             {/* Bottom-Sheet Panel */}
@@ -685,7 +685,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 40, scale: 0.98 }}
               transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className={`fixed z-[1000] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
+              className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
             >
               {/* Header */}
               <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
@@ -699,7 +699,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 </div>
                 <button
                   onClick={() => setShowTargetReviewModal(false)}
-                  className={`p-2 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -802,14 +802,14 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               onClick={() => setShowWarningsInfoModal(false)}
-              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[900]`}
+              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[100]`}
             />
             <motion.div
               initial={{ opacity: 0, y: 50, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 40, scale: 0.98 }}
               transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className={`fixed z-[1000] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
+              className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
             >
               <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
                 <div className="flex items-center gap-2">
@@ -822,7 +822,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 </div>
                 <button
                   onClick={() => setShowWarningsInfoModal(false)}
-                  className={`p-2 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -872,14 +872,14 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               onClick={() => setExpandedFactor(null)}
-              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[900]`}
+              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[100]`}
             />
             <motion.div
               initial={{ opacity: 0, y: 50, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 40, scale: 0.98 }}
               transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className={`fixed z-[1000] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
+              className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
             >
               <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
                 <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
@@ -890,7 +890,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 </div>
                 <button
                   onClick={() => setExpandedFactor(null)}
-                  className={`p-2 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -930,14 +930,14 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               onClick={() => setInfoFactor(null)}
-              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[900]`}
+              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[100]`}
             />
             <motion.div
               initial={{ opacity: 0, y: 50, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 40, scale: 0.98 }}
               transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className={`fixed z-[1000] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
+              className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
             >
               <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
                 <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
@@ -948,7 +948,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                 </div>
                 <button
                   onClick={() => setInfoFactor(null)}
-                  className={`p-2 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
                 >
                   <X className="w-4 h-4" />
                 </button>

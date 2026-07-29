@@ -25,8 +25,8 @@ const TRIAL_FEATURES = [
 export default function TrialActivationScreen({ onContinue }: TrialActivationScreenProps) {
   return (
     <div className={`flex flex-col h-full ${BACKGROUND.canvas} px-8 py-10 justify-center items-center text-center ${FONT.body} relative overflow-hidden`}>
-      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-amber-500/10 to-transparent" />
-      <div className="absolute -top-[10%] left-1/2 -translate-x-1/2 w-64 h-64 bg-amber-500/[0.03] rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[var(--color-premium-tint)] to-transparent" />
+      <div className={`absolute -top-[10%] left-1/2 -translate-x-1/2 w-64 h-64 bg-[var(--premium-corner-blur)] ${RADIUS.full} blur-3xl pointer-events-none`} />
 
       <motion.div
         initial={{ opacity: 0, scale: 0.9 }}
@@ -43,7 +43,7 @@ export default function TrialActivationScreen({ onContinue }: TrialActivationScr
         transition={{ duration: 0.6, delay: 0.1 }}
         className="relative z-10"
       >
-        <span className={`text-[11px] tracking-[0.3em] uppercase ${TEXT.disabled} block mb-2`}>Profile ready</span>
+        <span className={`text-xs tracking-[0.3em] uppercase ${TEXT.disabled} block mb-2`}>Profile ready</span>
         <h1 className={`${FONT.display} font-bold text-xl ${TEXT.primary} leading-snug mb-3 max-w-[280px]`}>
           Your 45-day Vaelor Plus trial is unlocked.
         </h1>
@@ -75,7 +75,7 @@ export default function TrialActivationScreen({ onContinue }: TrialActivationScr
         <button onClick={onContinue} className={`w-full ${button("premium", "lg")} uppercase tracking-[0.15em] text-xs`}>
           Start Exploring
         </button>
-        <p className={`text-[11px] ${TEXT.disabled} mt-3`}>
+        <p className={`text-xs ${TEXT.disabled} mt-3`}>
           Trial ends in 45 days. No charge until then.
         </p>
       </motion.div>

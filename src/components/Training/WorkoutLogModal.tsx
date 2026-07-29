@@ -12,8 +12,9 @@ import { Exercise, OnboardingAnswers, WorkoutLog } from "../../types";
 import { computeRecommendedSets } from "../../utils/trainingEngine";
 import type { RecoveryData } from "../../utils/recoveryEngine";
 import type { ProgressDiagnosisResult } from "../../utils/progressDiagnosisEngine";
-import { BACKGROUND, BORDER, TEXT, COLOR } from "../../styles/colors";
+import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../../styles/radii";
+import { ELEVATION } from "../../styles/elevation";
 import { FONT } from "../../styles/typography";
 import { button } from "../../styles/buttons";
 
@@ -59,19 +60,22 @@ export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, reco
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
+    <div className="fixed inset-0 flex items-center justify-center p-4">
+      <div className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
 
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className={`relative w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden shadow-2xl`}
+        className={`relative z-[110] w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${ELEVATION.raised}`}
       >
-        <div className={`flex items-center justify-between px-6 pt-5 pb-4 border-b ${BORDER.hairline}`}>
+        <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline}`}>
           <span className={`text-sm font-semibold ${TEXT.primary}`}>{exercise.name}</span>
-          <button onClick={onCancel} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors`}>
-            <X className="w-5 h-5" />
+          <button
+            onClick={onCancel}
+            className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -81,7 +85,7 @@ export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, reco
           {isPremium ? (
             <div className={`flex items-center justify-between p-4 ${RADIUS.md} border ${COLOR.info.border} ${COLOR.info.tint}`}>
               <div className="flex flex-col gap-0.5">
-                <span className={`text-[11px] uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>Recommended</span>
+                <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>Recommended</span>
                 <span className={`text-2xl font-semibold ${TEXT.primary}`}>{recommendedSets} sets</span>
               </div>
               <button
@@ -98,7 +102,7 @@ export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, reco
               className={`flex items-center justify-between gap-3 w-full text-left p-4 ${RADIUS.md} border ${COLOR.premium.border} ${COLOR.premium.tint} active:scale-[0.99] transition-transform`}
             >
               <div className="flex flex-col gap-0.5">
-                <span className={`text-[11px] uppercase tracking-[0.15em] ${COLOR.premium.text} font-bold`}>Recommended Sets</span>
+                <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.premium.text} font-bold`}>Recommended Sets</span>
                 <span className={`text-sm font-semibold ${TEXT.primary}`}>Unlock with Vaelor Plus</span>
               </div>
               <div className={`w-8 h-8 ${RADIUS.full} ${COLOR.premium.tint} border ${COLOR.premium.border} flex items-center justify-center ${COLOR.premium.text} shrink-0`}>
@@ -134,7 +138,7 @@ export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, reco
           <button
             onClick={handleSave}
             disabled={setsPerformed <= 0}
-            className={`w-full ${button("premium", "lg")} uppercase tracking-[0.15em] text-xs disabled:opacity-60`}
+            className={`w-full ${button("primary", "lg")} uppercase tracking-[0.15em] text-xs disabled:opacity-60`}
           >
             Log Workout
           </button>
@@ -160,11 +164,14 @@ export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, reco
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 20 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
-              className={`fixed z-[140] bottom-0 left-0 right-0 m-2 ${BACKGROUND.surface} border ${BORDER.default} rounded-2xl flex flex-col`}
+              className={`fixed z-[140] bottom-0 left-0 right-0 m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col`}
             >
               <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline}`}>
                 <span className={`text-sm font-semibold ${TEXT.primary}`}>Why {recommendedSets} sets?</span>
-                <button onClick={() => setShowInfo(false)} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors`}>
+                <button
+                  onClick={() => setShowInfo(false)}
+                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                >
                   <X className="w-4 h-4" />
                 </button>
               </div>

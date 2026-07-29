@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Activity, Cpu, CheckCircle } from "lucide-react";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../styles/colors";
-import { CARD_RADIUS } from "../styles/radii";
+import { CARD_RADIUS, RADIUS } from "../styles/radii";
 import { FONT } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
 
@@ -83,8 +83,8 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
     <div id="analysis-screen-container" className={`flex flex-col h-full ${BACKGROUND.canvas} px-8 py-10 justify-between items-center text-center ${FONT.body} relative overflow-hidden`}>
       
       {/* Upper scanning telemetry accent */}
-      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-emerald-500/10 to-transparent animate-pulse" />
-      <div className="absolute -top-[10%] left-1/2 -translate-x-1/2 w-64 h-64 bg-emerald-500/[0.02] rounded-full blur-3xl opacity-50" />
+      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[var(--color-success-tint)] to-transparent" />
+      <div className={`absolute -top-[10%] left-1/2 -translate-x-1/2 w-64 h-64 ${COLOR.success.tint} ${RADIUS.full} blur-3xl opacity-50`} />
 
       {/* Brand Watermark top */}
       <div className="pt-4 z-10 transition-opacity duration-500" style={{ opacity: showSuccess ? 0 : 1 }}>
@@ -102,21 +102,21 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
           <motion.div 
             animate={{ rotate: 360 }}
             transition={{ repeat: Infinity, duration: 8, ease: "linear" }}
-            className={`absolute inset-0 rounded-full border border-dashed ${BORDER.hairline}`}
+            className={`absolute inset-0 ${RADIUS.full} border border-dashed ${BORDER.hairline}`}
           />
 
           {/* Core circular scanner line */}
           <motion.div 
             animate={{ rotate: -360 }}
             transition={{ repeat: Infinity, duration: 5, ease: "linear" }}
-            className={`absolute inset-2 rounded-full border ${BORDER.default} ${currentStage === 4 ? 'border-emerald-500' : 'border-t-zinc-400 border-b-zinc-400'} transition-colors duration-500`}
+            className={`absolute inset-2 ${RADIUS.full} border ${BORDER.default} ${currentStage === 4 ? 'border-[var(--color-success)]' : 'border-t-[var(--text-tertiary)] border-b-[var(--text-tertiary)]'} transition-colors duration-500`}
           />
           
           {/* Internal rotating digital teeth */}
           <motion.div 
             animate={{ scale: [0.97, 1.03, 0.97] }}
             transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
-            className={`absolute inset-6 rounded-full border ${BORDER.hairline} flex items-center justify-center ${SURFACE.subtle} backdrop-blur-md shadow-inner`}
+            className={`absolute inset-6 ${RADIUS.full} border ${BORDER.hairline} flex items-center justify-center ${SURFACE.subtle} backdrop-blur-md shadow-inner`}
           />
 
           <div className="absolute flex flex-col items-center">
@@ -141,7 +141,7 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
             const isActive = idx === currentStage;
             return (
               <div key={stage} className={`flex items-center gap-3 transition-all duration-300 ${isActive ? 'scale-[1.01]' : 'opacity-50 scale-100'}`}>
-                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-sans border transition-all ${
+                <div className={`w-5 h-5 ${RADIUS.full} flex items-center justify-center text-xs font-sans border transition-all ${
                   isCompleted ? `${COLOR.success.tint} ${COLOR.success.border} ${COLOR.success.text}` :
                   isActive ? `bg-white/10 border-white/30 ${TEXT.primary} animate-pulse` :
                   `bg-transparent ${BORDER.hairline} ${TEXT.disabled}`
@@ -184,7 +184,7 @@ export default function AnalysisScreen({ onComplete, isReady }: AnalysisScreenPr
                 transition={{ duration: 0.5, ease: "easeOut" }}
                 className="absolute inset-0 flex flex-col items-center justify-center gap-3 w-full"
               >
-                <div className={`w-12 h-12 rounded-full ${COLOR.success.tint} flex items-center justify-center border ${COLOR.success.border} shadow-[0_0_20px_rgba(16,185,129,0.2)] mb-2`}>
+                <div className={`w-12 h-12 ${RADIUS.full} ${COLOR.success.tint} flex items-center justify-center border ${COLOR.success.border} shadow-[0_0_20px_var(--color-success-border)] mb-2`}>
                   <CheckCircle className={`w-6 h-6 ${COLOR.success.text}`} />
                 </div>
                 <h2 className={`${FONT.display} font-bold ${TEXT.primary} text-base tracking-widest uppercase`}>

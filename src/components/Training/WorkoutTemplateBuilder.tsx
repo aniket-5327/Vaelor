@@ -12,6 +12,7 @@ import { WorkoutTemplate, WorkoutTemplateItem, createWorkoutTemplateId, WORKOUT_
 import { WorkoutSearchSheet } from "./WorkoutSearchSheet";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../../styles/radii";
+import { ELEVATION } from "../../styles/elevation";
 import { FONT } from "../../styles/typography";
 import { button } from "../../styles/buttons";
 
@@ -67,22 +68,25 @@ export function WorkoutTemplateBuilder({ onSave, onCancel }: WorkoutTemplateBuil
   }
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
+    <div className="fixed inset-0 flex items-center justify-center p-4">
+      <div className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
 
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         style={{ maxHeight: "min(90vh, 640px)" }}
-        className={`relative w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden shadow-2xl`}
+        className={`relative z-[110] w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${ELEVATION.raised}`}
       >
-        <div className={`flex items-center justify-between px-6 pt-5 pb-4 border-b ${BORDER.hairline} shrink-0`}>
-          <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
+        <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
+          <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
             Add Workout Template
           </span>
-          <button onClick={onCancel} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors`}>
-            <X className="w-5 h-5" />
+          <button
+            onClick={onCancel}
+            className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -115,7 +119,7 @@ export function WorkoutTemplateBuilder({ onSave, onCancel }: WorkoutTemplateBuil
                       <span className={`text-xs ${TEXT.primary} truncate`}>{item.exerciseName}</span>
                       <span className={`text-xs ${TEXT.tertiary} font-sans`}>{item.targetSets} sets</span>
                     </div>
-                    <button onClick={() => handleRemoveItem(i)} className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors shrink-0`}>
+                    <button onClick={() => handleRemoveItem(i)} className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2 shrink-0`}>
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>

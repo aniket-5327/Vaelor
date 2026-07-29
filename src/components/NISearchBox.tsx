@@ -9,7 +9,7 @@ import { Search, X } from "lucide-react";
 import { NIFood } from "../types";
 import { NI_DATABASE } from "../utils/niDatabase";
 import { logSearchEvent } from "../utils/firebase";
-import { BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
+import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS } from "../styles/radii";
 import { ELEVATION } from "../styles/elevation";
 import { FONT } from "../styles/typography";
@@ -412,7 +412,7 @@ export const NISearchBox = React.memo(({
               }
             }, 150);
           }}
-          className={`w-full ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} pl-9 pr-4 py-3 ${TEXT.primary} text-sm outline-none focus:border-amber-500/30 focus:ring-1 focus:ring-amber-500/30 transition-all ${FONT.body} placeholder:${TEXT.disabled}`}
+          className={`w-full ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} pl-9 pr-4 py-3 ${TEXT.primary} text-sm outline-none focus:${COLOR.warning.border} focus:ring-1 focus:${COLOR.warning.ring} transition-all ${FONT.body} placeholder:${TEXT.disabled}`}
         />
         {query && (
           <button
@@ -467,7 +467,7 @@ export const NISearchBox = React.memo(({
                     {food.cal} kcal · {food.pro}g P · {food.carb}g C · {food.fat}g F per 100g
                   </span>
                 </div>
-                <span className={`${badge("warning")} ml-2 shrink-0`}>
+                <span className={`${badge("neutral")} ml-2 shrink-0`}>
                   {food.category}
                 </span>
               </button>

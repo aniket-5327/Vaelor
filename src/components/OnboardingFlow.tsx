@@ -3,8 +3,11 @@ import { motion, AnimatePresence } from "motion/react";
 import { ChevronRight, ChevronLeft, Sparkles, Check, HelpCircle, X } from "lucide-react";
 import { OnboardingAnswers, PhysiqueGoal, ActivityLevel, TrainingExperience } from "../types";
 import { TYPE } from "../styles/typography";
-import { TEXT, BORDER, BACKGROUND } from "../styles/colors";
+import { COLOR, TEXT, BORDER, BACKGROUND } from "../styles/colors";
 import { ELEVATION, BACKDROP } from "../styles/elevation";
+import { RADIUS } from "../styles/radii";
+import { LAYOUT } from "../styles/spacing";
+import { button } from "../styles/buttons";
 
 interface OnboardingFlowProps {
   onComplete: (answers: OnboardingAnswers) => void;
@@ -348,20 +351,20 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
   };
 
   return (
-    <div id="onboarding-flow-container" className="flex flex-col h-full bg-[#050505] px-6 py-8 relative overflow-hidden font-sans select-none">
-      
+    <div id="onboarding-flow-container" className={`flex flex-col h-full ${BACKGROUND.canvas} ${LAYOUT.screenGutter} py-8 relative overflow-hidden font-sans select-none`}>
+
       {/* Dynamic Subtle Progress Header */}
       <div className="flex items-center justify-between mb-8 z-10">
         <button
           onClick={prevStep}
-          className="p-2 rounded-xl bg-[var(--sandbox-chip-bg)] border border-[var(--border-default)] text-[var(--text-tertiary)] active:scale-95 transition-transform hover:border-[var(--border-strong)]"
+          className={`p-2 ${RADIUS.md} bg-[var(--sandbox-chip-bg)] border border-[var(--border-default)] text-[var(--text-tertiary)] active:scale-95 transition-transform hover:border-[var(--border-strong)]`}
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
-        <span className={`text-[11px] font-sans tracking-[0.2em] ${TEXT.disabled}`}>
+        <span className={`text-xs font-sans tracking-[0.2em] ${TEXT.disabled}`}>
           STEP {step} OF 11
         </span>
-        <div className="w-16 h-[2px] bg-[var(--surface-default)] rounded-full relative overflow-hidden">
+        <div className={`w-16 h-[2px] bg-[var(--surface-default)] ${RADIUS.full} relative overflow-hidden`}>
           <div
             className="h-full bg-[var(--text-primary)] transition-all duration-300 ease-out"
             style={{ width: `${(step / 11) * 100}%` }}
@@ -404,7 +407,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     <button
                       key={g.name}
                       onClick={() => setGoal(g.name)}
-                      className={`flex justify-between items-center p-4 rounded-xl border text-left transition-all duration-200 active:scale-[0.99] ${
+                      className={`flex justify-between items-center p-4 ${RADIUS.md} border text-left transition-all duration-200 active:scale-[0.99] ${
                         goal === g.name
                           ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)]"
                           : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] text-[var(--sandbox-chip-text)] hover:border-[var(--border-strong)]"
@@ -412,9 +415,9 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     >
                       <div className="space-y-0.5">
                         <span className="text-xs font-semibold tracking-wider">{g.name}</span>
-                        <p className={`text-[11px] ${goal === g.name ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>{g.sub}</p>
+                        <p className={`text-xs ${goal === g.name ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>{g.sub}</p>
                       </div>
-                      <span className={`text-[11px] font-sans tracking-widest uppercase px-2 py-0.5 rounded-full ${
+                      <span className={`text-xs font-sans tracking-widest uppercase px-2 py-0.5 ${RADIUS.full} ${
                         goal === g.name ? "bg-[var(--sandbox-ink-tint)] text-[var(--sandbox-header-ink)]" : "bg-[var(--surface-hover)] text-[var(--text-tertiary)]"
                       }`}>
                         {g.context}
@@ -442,7 +445,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                      <button
                       key={g.id}
                       onClick={() => setGender(g.id)}
-                      className={`flex flex-col items-center justify-center py-6 rounded-xl border transition-all duration-200 active:scale-[0.98] ${
+                      className={`flex flex-col items-center justify-center py-6 ${RADIUS.md} border transition-all duration-200 active:scale-[0.98] ${
                         gender === g.id
                           ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)]"
                           : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] text-[var(--text-tertiary)] hover:border-[var(--border-strong)]"
@@ -452,7 +455,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     </button>
                   ))}
                 </div>
-                <div className="p-4 rounded-xl bg-[var(--surface-default)] border border-[var(--border-hairline)] flex gap-3 text-[11px] text-[var(--text-tertiary)] leading-relaxed">
+                <div className={`p-4 ${RADIUS.md} bg-[var(--surface-default)] border border-[var(--border-hairline)] flex gap-3 text-xs text-[var(--text-tertiary)] leading-relaxed`}>
                   <HelpCircle className="w-4 h-4 text-[var(--text-tertiary)] shrink-0 mt-0.5" />
                   <span>Vaelor respects identity. Biological gender is used purely to compute standard clinical metabolic rate constants (Mifflin-St Jeor).</span>
                 </div>
@@ -479,10 +482,10 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       max="85"
                       value={age}
                       onChange={(e) => setAge(parseInt(e.target.value))}
-                      className="w-full bg-[var(--surface-default)] rounded-lg appearance-none h-1.5 focus:outline-none"
+                      className={`w-full bg-[var(--surface-default)] ${RADIUS.sm} appearance-none h-1.5 focus:outline-none`}
                       style={{ accentColor: "var(--slider-accent)" }}
                     />
-                    <div className="flex justify-between text-[11px] font-sans text-zinc-600 mt-2">
+                    <div className={`flex justify-between text-xs font-sans ${TEXT.disabled} mt-2`}>
                       <span>16</span>
                       <span>35</span>
                       <span>55</span>
@@ -502,23 +505,23 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Vital metric to calculate skeletal leverage scaling and FFMI potential.</p>
                 </div>
 
-                <div className="flex items-center justify-between bg-[var(--sandbox-chip-bg)] p-1.5 rounded-xl w-fit mx-auto border border-[var(--border-default)]">
-                  <button 
+                <div className={`flex items-center justify-between bg-[var(--sandbox-chip-bg)] p-1.5 ${RADIUS.md} w-fit mx-auto border border-[var(--border-default)]`}>
+                  <button
                     onClick={() => {
                       setHeightUnit("cm");
                       // Standard equivalent if was ft
                     }}
-                    className={`text-[11px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
+                    className={`text-xs tracking-wider uppercase px-3 py-1.5 ${RADIUS.sm} font-sans transition-all ${
                       heightUnit === "cm" ? "bg-[var(--sandbox-header-bg)] border border-[var(--border-hairline)] text-[var(--sandbox-header-ink)]" : "text-[var(--text-disabled)] hover:text-[var(--text-secondary)]"
                     }`}
                   >
                     Metric (cm)
                   </button>
-                  <button 
+                  <button
                     onClick={() => {
                       setHeightUnit("ft");
                     }}
-                    className={`text-[11px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
+                    className={`text-xs tracking-wider uppercase px-3 py-1.5 ${RADIUS.sm} font-sans transition-all ${
                       heightUnit === "ft" ? "bg-[var(--sandbox-header-bg)] border border-[var(--border-hairline)] text-[var(--sandbox-header-ink)]" : "text-[var(--text-disabled)] hover:text-[var(--text-secondary)]"
                     }`}
                   >
@@ -546,10 +549,10 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       max="215"
                       value={height}
                       onChange={(e) => setHeight(parseInt(e.target.value))}
-                      className="w-full bg-[var(--surface-default)] rounded-lg appearance-none h-1.5 focus:outline-none"
+                      className={`w-full bg-[var(--surface-default)] ${RADIUS.sm} appearance-none h-1.5 focus:outline-none`}
                       style={{ accentColor: "var(--slider-accent)" }}
                     />
-                    <div className="flex justify-between text-[11px] font-sans text-zinc-600 mt-2">
+                    <div className={`flex justify-between text-xs font-sans ${TEXT.disabled} mt-2`}>
                       <span>{heightUnit === "ft" ? cmToFtIn(135) : "135 cm"}</span>
                       <span>{heightUnit === "ft" ? cmToFtIn(175) : "175 cm"}</span>
                       <span>{heightUnit === "ft" ? cmToFtIn(215) : "215 cm"}</span>
@@ -568,28 +571,28 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Core variable adjusting daily cell energy load requirements.</p>
                 </div>
 
-                <div className="flex items-center justify-between bg-[var(--sandbox-chip-bg)] p-1.5 rounded-xl w-fit mx-auto border border-[var(--border-default)]">
-                  <button 
+                <div className={`flex items-center justify-between bg-[var(--sandbox-chip-bg)] p-1.5 ${RADIUS.md} w-fit mx-auto border border-[var(--border-default)]`}>
+                  <button
                     onClick={() => {
                       if (weightUnit === "lbs") {
                         setWeightUnit("kg");
                         setWeight(Math.round(weight / 2.20462));
                       }
                     }}
-                    className={`text-[11px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
+                    className={`text-xs tracking-wider uppercase px-3 py-1.5 ${RADIUS.sm} font-sans transition-all ${
                       weightUnit === "kg" ? "bg-[var(--sandbox-header-bg)] border border-[var(--border-hairline)] text-[var(--sandbox-header-ink)]" : "text-[var(--text-disabled)] hover:text-[var(--text-secondary)]"
                     }`}
                   >
                     Kg
                   </button>
-                  <button 
+                  <button
                     onClick={() => {
                       if (weightUnit === "kg") {
                         setWeightUnit("lbs");
                         setWeight(Math.round(weight * 2.20462));
                       }
                     }}
-                    className={`text-[11px] tracking-wider uppercase px-3 py-1.5 rounded-md font-sans transition-all ${
+                    className={`text-xs tracking-wider uppercase px-3 py-1.5 ${RADIUS.sm} font-sans transition-all ${
                       weightUnit === "lbs" ? "bg-[var(--sandbox-header-bg)] border border-[var(--border-hairline)] text-[var(--sandbox-header-ink)]" : "text-[var(--text-disabled)] hover:text-[var(--text-secondary)]"
                     }`}
                   >
@@ -609,10 +612,10 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       max={weightUnit === "kg" ? "150" : "330"}
                       value={weight}
                       onChange={(e) => setWeight(parseInt(e.target.value))}
-                      className="w-full bg-[var(--surface-default)] rounded-lg appearance-none h-1.5 focus:outline-none"
+                      className={`w-full bg-[var(--surface-default)] ${RADIUS.sm} appearance-none h-1.5 focus:outline-none`}
                       style={{ accentColor: "var(--slider-accent)" }}
                     />
-                    <div className="flex justify-between text-[11px] font-sans text-zinc-600 mt-2">
+                    <div className={`flex justify-between text-xs font-sans ${TEXT.disabled} mt-2`}>
                       <span>{weightUnit === "kg" ? "40 kg" : "90 lbs"}</span>
                       <span>{weightUnit === "kg" ? "95 kg" : "210 lbs"}</span>
                       <span>{weightUnit === "kg" ? "150 kg" : "330 lbs"}</span>
@@ -649,10 +652,10 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       max="45"
                       value={bodyFatPercentage}
                       onChange={(e) => setBodyFatPercentage(parseInt(e.target.value))}
-                      className="w-full bg-[var(--surface-default)] rounded-lg appearance-none h-1.5 focus:outline-none"
+                      className={`w-full bg-[var(--surface-default)] ${RADIUS.sm} appearance-none h-1.5 focus:outline-none`}
                       style={{ accentColor: "var(--slider-accent)" }}
                     />
-                    <div className="flex justify-between text-[11px] font-sans text-zinc-600 mt-2">
+                    <div className={`flex justify-between text-xs font-sans ${TEXT.disabled} mt-2`}>
                       <span>5% (Extremely Shredded)</span>
                       <span>25%</span>
                       <span>45% (High)</span>
@@ -660,11 +663,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   </div>
 
                   <div className="mt-6 flex flex-col items-center space-y-1.5 text-center">
-                    <span className="text-[11px] text-[var(--text-tertiary)] font-sans">Not sure about your body fat percentage?</span>
+                    <span className="text-xs text-[var(--text-tertiary)] font-sans">Not sure about your body fat percentage?</span>
                     <button
                       type="button"
                       onClick={openEstimator}
-                      className="text-[11px] text-[var(--text-primary)] hover:text-[var(--text-secondary)] font-semibold tracking-wider uppercase border border-[var(--border-strong)] bg-[var(--sandbox-chip-bg)] hover:bg-[var(--surface-hover)] px-4 py-2 rounded-xl transition-all active:scale-95 animate-none"
+                      className={`text-xs text-[var(--text-primary)] hover:text-[var(--text-secondary)] font-semibold tracking-wider uppercase border border-[var(--border-strong)] bg-[var(--sandbox-chip-bg)] hover:bg-[var(--surface-hover)] px-4 py-2 ${RADIUS.md} transition-all active:scale-95 animate-none`}
                     >
                       Measure Instead
                     </button>
@@ -677,7 +680,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     <button
                       key={val}
                       onClick={() => setBodyFatPercentage(val)}
-                      className={`py-3 rounded-lg border text-center font-sans text-[11px] transition-all ${
+                      className={`py-3 ${RADIUS.sm} border text-center font-sans text-xs transition-all ${
                         bodyFatPercentage === val 
                           ? "bg-[var(--sandbox-header-bg)] border-[var(--border-strong)] text-[var(--sandbox-header-ink)] font-semibold"
                           : "bg-[var(--surface-default)] border-[var(--border-default)] text-[var(--text-disabled)] hover:border-[var(--border-strong)]"
@@ -709,7 +712,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     <button
                       key={act.name}
                       onClick={() => setActivityLevel(act.name)}
-                      className={`flex flex-col text-left p-4 rounded-xl border transition-all duration-200 active:scale-[0.99] ${
+                      className={`flex flex-col text-left p-4 ${RADIUS.md} border transition-all duration-200 active:scale-[0.99] ${
                         activityLevel === act.name
                           ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)]"
                           : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] text-[var(--sandbox-chip-text)] hover:border-[var(--border-strong)]"
@@ -717,11 +720,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     >
                       <div className="flex justify-between items-center w-full">
                         <span className="text-xs font-semibold tracking-wider">{act.name}</span>
-                        <span className={`text-[11px] font-sans uppercase ${activityLevel === act.name ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
+                        <span className={`text-xs font-sans uppercase ${activityLevel === act.name ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
                           {act.label}
                         </span>
                       </div>
-                      <p className={`text-[11px] leading-snug mt-1 ${activityLevel === act.name ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
+                      <p className={`text-xs leading-snug mt-1 ${activityLevel === act.name ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
                         {act.sub}
                       </p>
                     </button>
@@ -748,7 +751,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     <button
                       key={exp.id}
                       onClick={() => setTrainingExperience(exp.id)}
-                      className={`flex flex-col items-center justify-between p-4 py-6 rounded-xl border text-center transition-all duration-200 aspect-[5/6] active:scale-[0.98] ${
+                      className={`flex flex-col items-center justify-between p-4 py-6 ${RADIUS.md} border text-center transition-all duration-200 aspect-[5/6] active:scale-[0.98] ${
                         trainingExperience === exp.id
                           ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)]"
                           : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] text-[var(--text-tertiary)] hover:border-[var(--border-strong)]"
@@ -756,11 +759,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     >
                       <div className="flex flex-col items-center w-full">
                         <span className="text-xs font-semibold tracking-wider uppercase">{exp.label}</span>
-                        <span className={`text-[11px] font-sans block mt-1 ${trainingExperience === exp.id ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
+                        <span className={`text-xs font-sans block mt-1 ${trainingExperience === exp.id ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
                           {exp.sub}
                         </span>
                       </div>
-                      <p className={`text-[11px] leading-relaxed block ${trainingExperience === exp.id ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
+                      <p className={`text-xs leading-relaxed block ${trainingExperience === exp.id ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
                         {exp.cap}
                       </p>
                     </button>
@@ -799,14 +802,14 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                             setBiggestFrustrations([...biggestFrustrations, value]);
                           }
                         }}
-                        className={`flex justify-between items-center p-3.5 rounded-xl border text-left transition-all duration-150 active:scale-[0.99] ${
+                        className={`flex justify-between items-center p-3.5 ${RADIUS.md} border text-left transition-all duration-150 active:scale-[0.99] ${
                           isSelected
                             ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] font-medium"
                             : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] text-[var(--text-tertiary)] hover:border-[var(--border-strong)]"
                         }`}
                       >
                         <span className="text-xs">{frust}</span>
-                        {isSelected && <Check className="w-4 h-4 text-black shrink-0 ml-2" />}
+                        {isSelected && <Check className="w-4 h-4 text-[var(--sandbox-header-ink)] shrink-0 ml-2" />}
                       </button>
                     );
                   })}
@@ -833,14 +836,14 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     <button
                       key={item.style}
                       onClick={() => setDesiredPhysiqueStyle(item.style)}
-                      className={`flex flex-col text-left p-4 rounded-xl border transition-all duration-150 active:scale-[0.99] ${
+                      className={`flex flex-col text-left p-4 ${RADIUS.md} border transition-all duration-150 active:scale-[0.99] ${
                         desiredPhysiqueStyle === item.style
                           ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)] font-semibold"
                           : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] text-[var(--sandbox-chip-text)] hover:border-[var(--border-strong)]"
                       }`}
                     >
                       <span className="text-xs tracking-wide">{item.style}</span>
-                      <span className={`text-[11px] mt-0.5 ${desiredPhysiqueStyle === item.style ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
+                      <span className={`text-xs mt-0.5 ${desiredPhysiqueStyle === item.style ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
                         {item.desc}
                       </span>
                     </button>
@@ -863,7 +866,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                     placeholder="Enter your first name"
-                    className="w-full bg-[var(--surface-default)] border border-[var(--border-default)] rounded-xl px-5 py-4 text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--focus-border)] focus:bg-[var(--surface-hover)] transition-all font-sans"
+                    className={`w-full bg-[var(--surface-default)] border border-[var(--border-default)] ${RADIUS.md} px-5 py-4 text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--focus-border)] focus:bg-[var(--surface-hover)] transition-all font-sans`}
                     autoComplete="given-name"
                     required
                   />
@@ -884,13 +887,13 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
           id="btn-next-step"
           onClick={nextStep}
           disabled={step === 1 && !firstName.trim()}
-          className={`w-full active:scale-[0.98] transition-transform duration-100 border py-4 px-6 rounded-2xl font-sans font-light text-xs tracking-widest uppercase flex items-center justify-center gap-2 ${step === 1 && !firstName.trim() ? "bg-[var(--surface-default)] border-[var(--border-hairline)] text-[var(--text-disabled)] cursor-not-allowed" : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)]"}`}
+          className={`w-full ${button("primary", "lg")} font-light tracking-widest uppercase gap-2`}
         >
           <span>{step === 11 ? "Generate My Profile" : "Continue"}</span>
           <ChevronRight className="w-4 h-4" />
         </button>
 
-        <div className="flex justify-center gap-1.5 items-center text-[11px] font-sans text-zinc-600">
+        <div className={`flex justify-center gap-1.5 items-center text-xs font-sans ${TEXT.disabled}`}>
           <Sparkles className="w-3.5 h-3.5" />
           <span>Biological constants mapped mathematically</span>
         </div>
@@ -905,7 +908,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             animate={{ x: 0, opacity: 1 }}
             exit={{ y: "-30%", opacity: 0 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
-            className="absolute inset-0 bg-[#050505] z-50 flex items-center justify-center p-8 will-change-transform"
+            className={`absolute inset-0 ${BACKGROUND.canvas} z-50 flex items-center justify-center p-8 will-change-transform`}
           >
             <motion.div className="text-center w-full max-w-sm">
               <h2 className="text-3xl font-bold font-sans text-[var(--text-primary)] tracking-wide leading-relaxed flex flex-wrap justify-center gap-x-2 gap-y-1">
@@ -941,7 +944,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.95, y: 15, opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
-              className={`${BACKGROUND.surface} border ${BORDER.strong} rounded-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] ${ELEVATION.raised}`}
+              className={`${BACKGROUND.surface} border ${BORDER.strong} ${RADIUS.lg} w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] ${ELEVATION.raised}`}
             >
               {/* Header */}
               <div className={`flex items-center justify-between p-5 border-b ${BORDER.default} ${BACKGROUND.surface}`}>
@@ -951,7 +954,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <button
                   type="button"
                   onClick={() => setShowEstimator(false)}
-                  className={`p-1 rounded-lg border ${BORDER.default} hover:${BORDER.strong} ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                  className={`p-1 ${RADIUS.sm} border ${BORDER.default} hover:${BORDER.strong} ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -971,11 +974,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     value={estAge}
                     onChange={(e) => setEstAge(e.target.value.replace(/[^0-9]/g, ''))}
                     onBlur={(e) => handleBlur("age", e.target.value)}
-                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans"
+                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
                     placeholder="Enter age (e.g. 28)"
                   />
                   {touched.age && errors.age && (
-                    <span className="text-[11px] text-red-500 font-sans tracking-wide block">
+                    <span className={`text-xs ${COLOR.danger.text} font-sans tracking-wide block`}>
                       {errors.age}
                     </span>
                   )}
@@ -992,11 +995,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     value={estHeight}
                     onChange={(e) => setEstHeight(e.target.value.replace(/[^0-9.]/g, ''))}
                     onBlur={(e) => handleBlur("height", e.target.value)}
-                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans"
+                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
                     placeholder={heightUnit === "ft" ? "Enter height in inches (e.g. 70)" : "Enter height in cm (e.g. 178)"}
                   />
                   {touched.height && errors.height && (
-                    <span className="text-[11px] text-red-500 font-sans tracking-wide block">
+                    <span className={`text-xs ${COLOR.danger.text} font-sans tracking-wide block`}>
                       {errors.height}
                     </span>
                   )}
@@ -1013,11 +1016,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     value={estWeight}
                     onChange={(e) => setEstWeight(e.target.value.replace(/[^0-9.]/g, ''))}
                     onBlur={(e) => handleBlur("weight", e.target.value)}
-                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans"
+                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
                     placeholder={`Enter weight in ${weightUnit}`}
                   />
                   {touched.weight && errors.weight && (
-                    <span className="text-[11px] text-red-500 font-sans tracking-wide block">
+                    <span className={`text-xs ${COLOR.danger.text} font-sans tracking-wide block`}>
                       {errors.weight}
                     </span>
                   )}
@@ -1034,11 +1037,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     value={estWaist}
                     onChange={(e) => setEstWaist(e.target.value.replace(/[^0-9.]/g, ''))}
                     onBlur={(e) => handleBlur("waist", e.target.value)}
-                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans"
+                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
                     placeholder={heightUnit === "ft" ? "Enter waist in inches" : "Enter waist in cm"}
                   />
                   {touched.waist && errors.waist && (
-                    <span className="text-[11px] text-red-500 font-sans tracking-wide block">
+                    <span className={`text-xs ${COLOR.danger.text} font-sans tracking-wide block`}>
                       {errors.waist}
                     </span>
                   )}
@@ -1055,11 +1058,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     value={estNeck}
                     onChange={(e) => setEstNeck(e.target.value.replace(/[^0-9.]/g, ''))}
                     onBlur={(e) => handleBlur("neck", e.target.value)}
-                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans"
+                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
                     placeholder={heightUnit === "ft" ? "Enter neck in inches" : "Enter neck in cm"}
                   />
                   {touched.neck && errors.neck && (
-                    <span className="text-[11px] text-red-500 font-sans tracking-wide block">
+                    <span className={`text-xs ${COLOR.danger.text} font-sans tracking-wide block`}>
                       {errors.neck}
                     </span>
                   )}
@@ -1077,11 +1080,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                       value={estHip}
                       onChange={(e) => setEstHip(e.target.value.replace(/[^0-9.]/g, ''))}
                       onBlur={(e) => handleBlur("hip", e.target.value)}
-                      className="w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans"
+                      className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
                       placeholder={heightUnit === "ft" ? "Enter hip in inches" : "Enter hip in cm"}
                     />
                     {touched.hip && errors.hip && (
-                      <span className="text-[11px] text-red-500 font-sans tracking-wide block">
+                      <span className={`text-xs ${COLOR.danger.text} font-sans tracking-wide block`}>
                         {errors.hip}
                       </span>
                     )}
@@ -1094,7 +1097,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <button
                   type="button"
                   onClick={calculateBodyFat}
-                  className="w-full bg-[var(--sandbox-header-bg)] hover:bg-[var(--sandbox-header-bg-hover)] text-[var(--sandbox-header-ink)] border border-[var(--sandbox-header-bg)] py-3.5 px-6 rounded-xl font-sans font-semibold text-xs tracking-widest uppercase flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+                  className={`w-full bg-[var(--sandbox-header-bg)] hover:bg-[var(--sandbox-header-bg-hover)] text-[var(--sandbox-header-ink)] border border-[var(--sandbox-header-bg)] py-3.5 px-6 ${RADIUS.md} font-sans font-semibold text-xs tracking-widest uppercase flex items-center justify-center gap-2 active:scale-[0.98] transition-all`}
                 >
                   Calculate
                 </button>
@@ -1115,8 +1118,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             transition={{ duration: 0.25, ease: "easeOut" }}
             className="fixed inset-0 flex items-center justify-center z-50 pointer-events-none"
           >
-            <div className={`${BACKGROUND.surface} border ${BORDER.strong} px-8 py-6 rounded-2xl flex flex-col items-center space-y-3 ${ELEVATION.raised} pointer-events-auto`}>
-              <div className={`w-10 h-10 rounded-full border ${BORDER.strong} flex items-center justify-center`}>
+            <div className={`${BACKGROUND.surface} border ${BORDER.strong} px-8 py-6 ${RADIUS.lg} flex flex-col items-center space-y-3 ${ELEVATION.raised} pointer-events-auto`}>
+              <div className={`w-10 h-10 ${RADIUS.full} border ${BORDER.strong} flex items-center justify-center`}>
                 <Check className={`w-5 h-5 ${TEXT.primary}`} />
               </div>
               <span className={`text-xs font-bold tracking-[0.2em] uppercase ${TEXT.primary} font-heading text-center`}>

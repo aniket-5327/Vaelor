@@ -10,9 +10,10 @@
 
 import { useState, useMemo } from "react";
 import { motion } from "motion/react";
-import { Search, LayoutTemplate, History, ChevronRight, Plus, Lock, Trash2 } from "lucide-react";
+import { Search, LayoutTemplate, History, ChevronRight, Plus, Lock, Trash2, X } from "lucide-react";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
+import { ELEVATION } from "../styles/elevation";
 import { FONT } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
 import { Exercise, OnboardingAnswers, WorkoutLog, SubscriptionState } from "../types";
@@ -221,17 +222,22 @@ interface TemplateListSheetProps {
 function TemplateListSheet({ templates, onAdd, onSelectExercise, onDelete, onCancel }: TemplateListSheetProps) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
+    <div className="fixed inset-0 flex items-center justify-center p-4">
+      <div className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
       <div
-        className={`relative w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} rounded-2xl flex flex-col overflow-hidden shadow-2xl`}
+        className={`relative z-[110] w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${ELEVATION.raised}`}
         style={{ maxHeight: "min(80vh, 560px)" }}
       >
-        <div className={`flex items-center justify-between px-5 pt-5 pb-3 border-b ${BORDER.hairline} shrink-0`}>
-          <span className={`text-[11px] uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
+        <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
+          <span className={`text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
             Workout Templates · {templates.length}/10
           </span>
-          <button onClick={onCancel} className={`text-xs ${TEXT.disabled} hover:${TEXT.primary}`}>Close</button>
+          <button
+            onClick={onCancel}
+            className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-2">
@@ -244,7 +250,7 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onDelete, onCan
                   <span className={`text-sm font-semibold ${TEXT.primary}`}>{t.name}</span>
                   <button
                     onClick={() => setConfirmingId(confirmingId === t.id ? null : t.id)}
-                    className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-1.5 -m-1.5 shrink-0`}
+                    className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2 shrink-0`}
                     aria-label={`Delete ${t.name}`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -312,15 +318,20 @@ interface RecentWorkoutsSheetProps {
 
 function RecentWorkoutsSheet({ logs, onSelectExercise, onDelete, onCancel }: RecentWorkoutsSheetProps) {
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
+    <div className="fixed inset-0 flex items-center justify-center p-4">
+      <div className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
       <div
-        className={`relative w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} rounded-2xl flex flex-col overflow-hidden shadow-2xl`}
+        className={`relative z-[110] w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${ELEVATION.raised}`}
         style={{ maxHeight: "min(80vh, 560px)" }}
       >
-        <div className={`flex items-center justify-between px-5 pt-5 pb-3 border-b ${BORDER.hairline} shrink-0`}>
-          <span className={`text-[11px] uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>Recent Workouts</span>
-          <button onClick={onCancel} className={`text-xs ${TEXT.disabled} hover:${TEXT.primary}`}>Close</button>
+        <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
+          <span className={`text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>Recent Workouts</span>
+          <button
+            onClick={onCancel}
+            className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
         <div className="flex-1 overflow-y-auto px-3 py-3">
           {logs.length === 0 ? (
@@ -341,7 +352,7 @@ function RecentWorkoutsSheet({ logs, onSelectExercise, onDelete, onCancel }: Rec
                   </button>
                   <button
                     onClick={() => onDelete(log.id)}
-                    className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2.5 mr-1 shrink-0`}
+                    className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 mr-1 shrink-0`}
                     aria-label={`Delete ${log.exerciseName} log`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />

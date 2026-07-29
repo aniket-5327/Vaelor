@@ -134,7 +134,7 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
                 <Icon className={`w-4 h-4 ${COLOR.premium.text} shrink-0 mt-0.5`} />
                 <div>
                   <span className={`block text-xs font-semibold ${TEXT.primary}`}>{label}</span>
-                  <span className={`block text-[11px] ${TEXT.tertiary} leading-relaxed`}>{copy}</span>
+                  <span className={`block text-xs ${TEXT.tertiary} leading-relaxed`}>{copy}</span>
                 </div>
               </div>
             ))}
@@ -157,7 +157,7 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
                 </span>
                 <span className={`block ${TYPE.label} mt-1.5`}>Yearly</span>
                 <span className={`block text-lg font-bold ${TEXT.primary} mt-0.5`}>₹{VAELOR_PLUS_YEARLY_PRICE_INR}</span>
-                <span className={`block text-[10px] ${TEXT.disabled}`}>≈ ₹{YEARLY_EQUIVALENT_MONTHLY}/month</span>
+                <span className={`block text-xs ${TEXT.disabled}`}>≈ ₹{YEARLY_EQUIVALENT_MONTHLY}/month</span>
               </button>
               <button
                 onClick={() => setSelectedPlan("monthly")}
@@ -167,7 +167,7 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
               >
                 <span className={`block ${TYPE.label} mt-1.5`}>Monthly</span>
                 <span className={`block text-lg font-bold ${TEXT.primary} mt-0.5`}>₹{VAELOR_PLUS_MONTHLY_PRICE_INR}</span>
-                <span className={`block text-[10px] ${TEXT.disabled}`}>per month</span>
+                <span className={`block text-xs ${TEXT.disabled}`}>per month</span>
               </button>
             </div>
 
@@ -176,7 +176,7 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
                 A lapsed-trial user (hasUsedTrial=true, tier=free) sees "Subscribe" with
                 no trial claim, since handlePurchase charges them immediately. */}
             {!subscriptionState?.hasUsedTrial && (
-              <p className={`text-[11px] ${TEXT.disabled} text-center pt-1`}>
+              <p className={`text-xs ${TEXT.disabled} text-center pt-1`}>
                 45-day free trial — cancel anytime, no charge until your trial ends.
               </p>
             )}
@@ -205,7 +205,7 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
         )}
 
         {!REVENUECAT_CONFIGURED && (
-          <p className={`text-[11px] ${TEXT.disabled} text-center leading-relaxed`}>
+          <p className={`text-xs ${TEXT.disabled} text-center leading-relaxed`}>
             Vaelor Plus purchasing isn't configured in this build yet.
           </p>
         )}

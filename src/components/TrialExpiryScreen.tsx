@@ -33,7 +33,7 @@ export default function TrialExpiryScreen({ onSubscribe, onContinueFree }: Trial
         transition={{ duration: 0.5 }}
         className="relative z-10 w-full max-w-xs"
       >
-        <span className={`text-[11px] tracking-[0.3em] uppercase ${TEXT.disabled} block mb-2`}>Trial ended</span>
+        <span className={`text-xs tracking-[0.3em] uppercase ${TEXT.disabled} block mb-2`}>Trial ended</span>
         <h1 className={`${FONT.display} font-bold text-xl ${TEXT.primary} leading-snug mb-6`}>
           Your Vaelor Plus trial has ended
         </h1>
@@ -47,7 +47,7 @@ export default function TrialExpiryScreen({ onSubscribe, onContinueFree }: Trial
 
         <div className={`${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} p-4 text-left space-y-2.5 mb-8`}>
           {CHANGES.map((line) => (
-            <p key={line} className={`text-[11px] ${TEXT.tertiary} leading-relaxed`}>{line}</p>
+            <p key={line} className={`text-xs ${TEXT.tertiary} leading-relaxed`}>{line}</p>
           ))}
         </div>
 

@@ -9,7 +9,8 @@ import { Search, X } from "lucide-react";
 import { Exercise } from "../../types";
 import { TRAINING_DATABASE } from "../../utils/trainingDatabase";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../../styles/colors";
-import { RADIUS } from "../../styles/radii";
+import { RADIUS, CARD_RADIUS } from "../../styles/radii";
+import { ELEVATION } from "../../styles/elevation";
 import { FONT } from "../../styles/typography";
 
 interface WorkoutSearchSheetProps {
@@ -62,21 +63,24 @@ export function WorkoutSearchSheet({ onSelect, onCancel }: WorkoutSearchSheetPro
   }, [query, hasQuery, activeCategory]);
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+    <div className="fixed inset-0 flex items-center justify-center p-4">
       <div
-        className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+        className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)] backdrop-blur-sm"
         onClick={onCancel}
       />
       <div
-        className={`relative w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} rounded-2xl flex flex-col overflow-hidden shadow-2xl`}
+        className={`relative z-[110] w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${ELEVATION.raised}`}
         style={{ maxHeight: "min(80vh, 560px)" }}
       >
-        <div className={`flex items-center justify-between px-5 pt-5 pb-3 border-b ${BORDER.hairline} shrink-0`}>
-          <span className={`${FONT.body} text-[11px] uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
+        <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
+          <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
             Search Workout
           </span>
-          <button onClick={onCancel} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors`}>
-            <X className="w-5 h-5" />
+          <button
+            onClick={onCancel}
+            className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -130,7 +134,7 @@ export function WorkoutSearchSheet({ onSelect, onCancel }: WorkoutSearchSheetPro
                   className={`flex items-center justify-between gap-3 w-full text-left px-3.5 py-3 ${RADIUS.md} hover:bg-[var(--surface-hover)] transition-colors`}
                 >
                   <span className={`text-sm ${TEXT.primary}`}>{exercise.name}</span>
-                  <span className={`text-[11px] uppercase tracking-wide ${TEXT.disabled} shrink-0`}>
+                  <span className={`text-xs uppercase tracking-wide ${TEXT.disabled} shrink-0`}>
                     {exercise.muscleGroup}
                   </span>
                 </button>
