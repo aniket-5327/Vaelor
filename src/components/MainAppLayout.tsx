@@ -3,7 +3,6 @@ import { Copy as DashboardIcon, Utensils, Dumbbell, BarChart2, Moon } from "luci
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { BACKGROUND, BORDER, TEXT } from "../styles/colors";
-import { FONT } from "../styles/typography";
 import { RADIUS } from "../styles/radii";
 
 interface MainAppLayoutProps {
@@ -23,11 +22,11 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
   const basePath = location.pathname.startsWith('/preview-') ? '/preview-' : '/';
 
   const tabs = [
-    { id: 'dashboard', label: 'Dashboard', icon: <DashboardIcon className="w-[18px] h-[18px]" /> },
-    { id: 'nutrition', label: 'Nutrition', icon: <Utensils className="w-[18px] h-[18px]" /> },
-    { id: 'training', label: 'Training', icon: <Dumbbell className="w-[18px] h-[18px]" /> },
-    { id: 'progress', label: 'Progress', icon: <BarChart2 className="w-[18px] h-[18px]" /> },
-    { id: 'recovery', label: 'Recovery', icon: <Moon className="w-[18px] h-[18px]" /> },
+    { id: 'dashboard', label: 'Dashboard', icon: <DashboardIcon className="w-[22px] h-[22px]" /> },
+    { id: 'nutrition', label: 'Nutrition', icon: <Utensils className="w-[22px] h-[22px]" /> },
+    { id: 'training', label: 'Training', icon: <Dumbbell className="w-[22px] h-[22px]" /> },
+    { id: 'progress', label: 'Progress', icon: <BarChart2 className="w-[22px] h-[22px]" /> },
+    { id: 'recovery', label: 'Recovery', icon: <Moon className="w-[22px] h-[22px]" /> },
   ] as const;
 
   const handleTabChange = (tabId: string) => {
@@ -39,8 +38,11 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
       {children}
 
       {/* Floating Navigation Dock — DS v2 reference (raised-blur surface, tokenized
-          border/radius/type). Labels are plain nav text under icons, not a
-          pill/badge, so they use the standard 12px minimum (text-xs). */}
+          border/radius). Icon-only: no labels, so each tab is a compact 44px
+          square (matches BUTTON_SIZE.icon) instead of the wider label+icon
+          stack, keeping the capsule narrow. Icons render bright white with a
+          soft glow on the active tab, layered on top of the existing active-pill
+          highlight for the selected indicator. */}
       <AnimatePresence>
         {showDock && (
           <motion.div
@@ -61,11 +63,8 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
                   <button
                     key={tab.id}
                     onClick={() => handleTabChange(tab.id)}
-                    className={`relative w-[3.75rem] h-11 ${RADIUS.full} flex flex-col items-center justify-center gap-[3px] transition-all duration-400 ${
-                      isActive
-                        ? TEXT.primary
-                        : `${TEXT.disabled} hover:${TEXT.secondary}`
-                    }`}
+                    aria-label={tab.label}
+                    className={`relative w-11 h-11 ${RADIUS.full} flex items-center justify-center transition-all duration-400 ${TEXT.primary}`}
                   >
                     {isActive && (
                       <motion.div
@@ -74,11 +73,11 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
                         transition={{ type: "spring", bounce: 0, duration: 0.5 }}
                       />
                     )}
-                    <div className="relative z-10 flex flex-col items-center gap-[3px]">
+                    <div
+                      className="relative z-10 flex items-center justify-center"
+                      style={isActive ? { filter: "drop-shadow(0 0 6px var(--glow-white))" } : undefined}
+                    >
                       {tab.icon}
-                      <span className={`${FONT.body} text-xs tracking-[0.08em] font-medium`}>
-                        {tab.label}
-                      </span>
                     </div>
                   </button>
                 );
