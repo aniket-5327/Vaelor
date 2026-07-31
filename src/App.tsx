@@ -73,6 +73,8 @@ import {
   saveUserWorkoutTemplate,
   deleteUserWorkoutTemplate,
   updateSubscriptionState,
+  fetchUserWeeklySnapshots,
+  saveUserWeeklySnapshots,
   isFirebaseSetupPlaceholder,
   CLOUD_SYNC_ENABLED
 } from "./utils/firebase";
@@ -404,8 +406,26 @@ function TrialActivationRoute({ onStartTrial, onContinue }: TrialActivationRoute
       onContinue();
       return;
     }
-    localStorage.setItem("hasSeenTrialActivation", "true");
-    onStartTrial();
+
+    // Order matters. This used to set "hasSeenTrialActivation" FIRST and then
+    // fire onStartTrial() without awaiting it: if the Firestore write failed
+    // (offline, backgrounded, killed), the user was shown "your 45-day trial is
+    // unlocked", never actually received it, and could never be granted it again
+    // because the seen-flag already short-circuited this effect on every future
+    // launch. Mark it seen only once the grant has actually been persisted.
+    let cancelled = false;
+    (async () => {
+      try {
+        await onStartTrial();
+        if (!cancelled) localStorage.setItem("hasSeenTrialActivation", "true");
+      } catch (err) {
+        // Leave the flag unset so the next launch retries the grant rather than
+        // silently stranding the user on the Free tier.
+        console.error("[Vaelor Plus] Trial grant failed; will retry on next launch:", err);
+      }
+    })();
+
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -840,27 +860,64 @@ function AppInner() {
             localStorage.setItem("vaelor_session_active", "false");
           }
 
-          // Fetch synced profile doc with safe watchdog timeout
-          const docData = await withTimeout(
+          // Fetch synced profile doc with safe watchdog timeout.
+          //
+          // `profileFetchTimedOut` matters far beyond diagnostics: on the fallback
+          // path docData is synthesised from THIS DEVICE's local backups, so on a
+          // fresh install (where both backups are null) it reports
+          // profileCompleted:false even though a complete profile exists in
+          // Firestore. The route guard then walks the user through onboarding
+          // again, and finishing it overwrites their real profile wholesale.
+          // Anything downstream that could destroy or clear profile data must
+          // therefore check this flag first.
+          let profileFetchTimedOut = false;
+          const buildFallbackDoc = () => ({
+            uid: firebaseUser.uid,
+            name: firebaseUser.displayName || "Elite Athlete",
+            email: firebaseUser.email || "",
+            // Empty on the timeout-fallback path so it is NOT used to seed
+            // JOURNEY_START (see below). "now" here would restart the weekly-report
+            // cadence on a new device whenever the profile fetch times out; instead
+            // the journey start falls back to the earliest local log timestamp.
+            createdAt: "",
+            profileCompleted: backupAnswers !== null,
+            onboardingAnswers: backupAnswers,
+            onboardingAnalysis: backupAnalysis || null,
+            subscriptionTier: "free" as const
+          });
+
+          // 3.5s is aggressive for a cold start on mobile data (the log fetches
+          // next to this already use 5s). Give the profile — the one fetch whose
+          // failure can cost the user their data — a longer first window.
+          let docData = await withTimeout(
             syncUserOnLogin(firebaseUser, backupAnswers, backupAnalysis),
-            3500,
+            8000,
             "syncUserOnLogin",
-            {
-              uid: firebaseUser.uid,
-              name: firebaseUser.displayName || "Elite Athlete",
-              email: firebaseUser.email || "",
-              // Empty on the timeout-fallback path so it is NOT used to seed
-              // JOURNEY_START (see below). "now" here would restart the weekly-report
-              // cadence on a new device whenever the profile fetch times out; instead
-              // the journey start falls back to the earliest local log timestamp.
-              createdAt: "",
-              profileCompleted: backupAnswers !== null,
-              onboardingAnswers: backupAnswers,
-              onboardingAnalysis: backupAnalysis || null,
-              subscriptionTier: "free"
-            },
-            () => setSyncStatus(prev => ({ ...prev, firestore: "TIMEOUT", profile: "DOMESTIC_BACKUP" }))
+            buildFallbackDoc(),
+            () => {
+              profileFetchTimedOut = true;
+              setSyncStatus(prev => ({ ...prev, firestore: "TIMEOUT", profile: "DOMESTIC_BACKUP" }));
+            }
           );
+
+          // Worst case: timed out AND this device has no local profile to fall
+          // back on. Proceeding here is what strands a real user in re-onboarding,
+          // so make one more attempt with a much longer window before accepting
+          // "this account has no profile".
+          if (profileFetchTimedOut && !backupAnswers) {
+            console.warn("[Vaelor Profile Sync] First attempt timed out with no local backup — retrying before assuming a new account.");
+            profileFetchTimedOut = false;
+            docData = await withTimeout(
+              syncUserOnLogin(firebaseUser, backupAnswers, backupAnalysis),
+              20000,
+              "syncUserOnLogin:retry",
+              buildFallbackDoc(),
+              () => {
+                profileFetchTimedOut = true;
+                setSyncStatus(prev => ({ ...prev, firestore: "TIMEOUT", profile: "DOMESTIC_BACKUP" }));
+              }
+            );
+          }
           
           if (docData.createdAt && !localStorage.getItem(LOCAL_STORAGE_KEYS.JOURNEY_START)) {
             const parsedTs = Date.parse(docData.createdAt);
@@ -891,6 +948,27 @@ function AppInner() {
             if (firebaseUser.email) {
               localStorage.setItem("vaelor_cache_owner_email", firebaseUser.email);
             }
+          }
+
+          // Cloud says this account has no profile, and we actually reached the
+          // cloud to hear it. Previously there was no else-branch at all, so an
+          // interrupted "Erase All Data" / "Delete Account" left the wiped
+          // profile sitting in React state and localStorage — the app kept
+          // routing into the dashboard showing data the user had just confirmed
+          // deleting, and the log reconciler then re-uploaded the surviving local
+          // logs, silently undoing the erasure.
+          //
+          // Strictly gated on !profileFetchTimedOut: on the fallback path docData
+          // is synthesised from local backups, so treating its empty profile as
+          // authoritative would delete a good local profile on a flaky network.
+          if (!profileFetchTimedOut && !docData.onboardingAnswers && !docData.onboardingAnalysis) {
+            console.warn("[Vaelor Profile Sync] Cloud profile is empty — clearing stale local profile cache (post-erase reconciliation).");
+            setAnswers(null);
+            setAiAnalysis(null);
+            localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
+            localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
+            localStorage.removeItem("hasCompletedOnboarding");
+            localStorage.removeItem("hasCreatedProfile");
           }
 
           applySubscriptionState({
@@ -1004,6 +1082,40 @@ function AppInner() {
             saveWorkoutLogs(mergedWorkout);
           } else {
             console.warn("[Vaelor Log Sync] Active user changed during log fetch — skipping commit to avoid cross-account overwrite.");
+          }
+
+          // ─── Weekly snapshot hydration ───────────────────────────────────────
+          // Restores report history on a reinstall / new device. Merged by
+          // weekNumber (snapshots have no id field), cloud losing to local on a
+          // collision since the local copy was generated from this device's own
+          // full log history.
+          //
+          // A null return means the FETCH FAILED — distinct from [] meaning
+          // "genuinely none". Treating those the same would blank a user's whole
+          // report history on a transient network error, so null is a no-op.
+          try {
+            const cloudSnapshots = await fetchUserWeeklySnapshots(firebaseUser.uid);
+            if (cloudSnapshots && isStillActiveUser()) {
+              const localSnapshots = loadWeeklySnapshots();
+              const byWeek = new Map<number, WeeklySnapshot>();
+              for (const snap of cloudSnapshots) byWeek.set(snap.weekNumber, snap);
+              for (const snap of localSnapshots) byWeek.set(snap.weekNumber, snap);
+              const mergedSnapshots = Array.from(byWeek.values()).sort((a, b) => a.weekNumber - b.weekNumber);
+              setWeeklySnapshots(mergedSnapshots);
+              saveWeeklySnapshots(mergedSnapshots);
+
+              // Push back any week the cloud is missing (generated offline, or
+              // before snapshots had a cloud copy at all).
+              const cloudWeeks = new Set(cloudSnapshots.map(s => s.weekNumber));
+              const missingInCloud = mergedSnapshots.filter(s => !cloudWeeks.has(s.weekNumber));
+              if (missingInCloud.length > 0) {
+                saveUserWeeklySnapshots(firebaseUser.uid, missingInCloud).catch(err => {
+                  console.error("[Vaelor Snapshots] Backfill push failed:", err);
+                });
+              }
+            }
+          } catch (err) {
+            console.error("[Vaelor Snapshots] Cloud hydration failed (local copy retained):", err);
           }
 
           setSyncStatus(prev => ({ ...prev, dbInit: "OK" }));
@@ -1644,13 +1756,13 @@ function AppInner() {
     applySubscriptionState(patch);
 
     if (auth.currentUser) {
-      try {
-        await updateSubscriptionState(auth.currentUser.uid, patch);
-      } catch (err) {
-        console.error("[Vaelor Plus] Trial grant cloud sync failed:", err);
-        // Local state already reflects the trial — cloud write retries implicitly
-        // on next login sync (docData read will simply not yet show it until then).
-      }
+      // Deliberately NOT swallowed. The previous version caught this and only
+      // logged, with a comment claiming the write "retries implicitly on next
+      // login sync" — it does not: nothing re-runs the grant, and the next login
+      // overwrites the optimistic local trial with the (trial-less) Firestore
+      // doc. Rethrowing lets TrialActivationRoute leave "hasSeenTrialActivation"
+      // unset so the grant is genuinely retried on the next launch.
+      await updateSubscriptionState(auth.currentUser.uid, patch);
     }
   };
 
@@ -1790,6 +1902,12 @@ function AppInner() {
     // 3. Auth identity second.
     await deleteCurrentAuthUser();
 
+    // 3b. Detach RevenueCat from the now-deleted uid (reverts to an anonymous
+    // appUserID). handleLogout and handleReset both already do this; skipping it
+    // here left the SDK pointed at the deleted account, so a purchase made by the
+    // NEXT account on this device could be attributed to the old one.
+    logOutRevenueCat();
+
     // 4. Wipe all local caches/state — the account no longer exists.
     setAnswers(null);
     setAiAnalysis(null);
@@ -1800,6 +1918,14 @@ function AppInner() {
     setWeeklySnapshots([]);
     setTemplates([]);
     setWorkoutTemplates([]);
+    // Subscription state MUST be cleared here, exactly as handleLogout and
+    // handleReset already do. Omitting it let the deleted account's premium/trial
+    // tier survive in memory and in localStorage, and because this function also
+    // clears vaelor_cache_owner_uid (below), the next sign-in was treated as a
+    // harmless "guest promotion" and SKIPPED the cross-account mismatch wipe that
+    // would otherwise have caught it — so a brand-new account rendered as Plus
+    // until its own Firestore fetch landed.
+    setSubscriptionState(null);
 
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
@@ -1811,12 +1937,19 @@ function AppInner() {
     localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
+    // Literal rather than importing ONBOARDING_DRAFT_KEY from OnboardingFlow:
+    // that module is lazy-loaded (App.tsx:18) and importing a value from it here
+    // would pull the whole onboarding chunk into the main bundle. Keep in sync
+    // with ONBOARDING_DRAFT_KEY in src/components/OnboardingFlow.tsx.
+    localStorage.removeItem("vaelor_onboarding_draft");
     localStorage.removeItem("vaelor_meal_templates");
     localStorage.removeItem("vaelor_cache_owner_uid");
     localStorage.removeItem("vaelor_cache_owner_email");
     localStorage.removeItem("hasSeenIntro");
     localStorage.removeItem("hasCompletedOnboarding");
     localStorage.removeItem("hasCreatedProfile");
+    localStorage.removeItem("hasSeenTrialActivation");
     localStorage.removeItem("vaelor_session_active");
 
     navigate('/');
@@ -2239,6 +2372,19 @@ function AppInner() {
       updatedSnapshots.sort((a, b) => a.weekNumber - b.weekNumber);
       setWeeklySnapshots(updatedSnapshots);
       saveWeeklySnapshots(updatedSnapshots);
+
+      // Mirror to Firestore. Weekly reports were previously localStorage-ONLY —
+      // the one data type in the app with no cloud copy at all — so a reinstall,
+      // device change, or Android "clear storage" silently destroyed the user's
+      // entire report history with no recovery path. Doc ids are deterministic
+      // from weekNumber, so this is an idempotent upsert, never duplicate weeks.
+      // Fire-and-forget with an explicit catch: handleFirestoreError rethrows on
+      // non-offline errors, and a failed mirror must not break local generation.
+      if (auth.currentUser) {
+        saveUserWeeklySnapshots(auth.currentUser.uid, updatedSnapshots).catch(err => {
+          console.error("[Vaelor Snapshots] Cloud mirror failed (local copy is intact):", err);
+        });
+      }
     }
     } catch (err) {
       console.error("[Vaelor] Weekly snapshot generation failed; skipping this pass:", err);
@@ -2611,6 +2757,12 @@ function AppInner() {
                     // Start fresh: wipe temporary credentials and reset React memory state to onboarding cleanly
                     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
                     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
+                    // Deliberately restarting onboarding must also drop any saved
+                    // in-progress draft, or the resume-from-interruption feature
+                    // would repopulate the form with the run they just abandoned.
+                    // Keep in sync with ONBOARDING_DRAFT_KEY in OnboardingFlow.tsx
+                    // (literal here to avoid pulling that lazy chunk into main).
+                    localStorage.removeItem("vaelor_onboarding_draft");
                     localStorage.removeItem("vaelor_session_active");
                     localStorage.removeItem("hasCompletedOnboarding");
                     localStorage.removeItem("hasCreatedProfile");

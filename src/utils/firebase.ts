@@ -24,13 +24,15 @@ import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 // type-only import costs nothing at runtime.
 import type { Firestore, Timestamp } from "firebase/firestore";
 import firebaseConfigImport from "../../firebase-applet-config.json";
-import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WorkoutLog, SubscriptionTier, EntitlementSource, SubscriptionState } from "../types";
+import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionTier, EntitlementSource, SubscriptionState } from "../types";
 import { DEFAULT_TIER } from "./subscription";
+import { cleanWeeklySnapshots } from "./storageSync";
 import { MealTemplate } from "./templates";
 import { WorkoutTemplate } from "./workoutTemplates";
 
 export const TEMPLATE_SYNC_VERSION = 1;
 export const WORKOUT_TEMPLATE_SYNC_VERSION = 1;
+export const WEEKLY_SNAPSHOT_SYNC_VERSION = 1;
 
 // Detect if there are user-configured Vite environment variables to override the placeholder config
 export const firebaseConfig = {
@@ -676,6 +678,15 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
     deletions.push(deleteDoc(doc(db, "users", userId, "dailyUsage", d.id)));
   }
 
+  // Purge the weeklySnapshots subcollection (Weekly Recovery Reports). Another
+  // subcollection USER_OWNED_LOG_COLLECTIONS' top-level sweep doesn't reach —
+  // and this one is derived FROM the logs being erased above, so leaving it
+  // behind would rebuild a full history of "erased" tracking data on screen.
+  const snapshotsSnap = await getDocs(collection(db, "users", userId, "weeklySnapshots"));
+  for (const d of snapshotsSnap.docs) {
+    deletions.push(deleteDoc(doc(db, "users", userId, "weeklySnapshots", d.id)));
+  }
+
   const results = await Promise.allSettled(deletions);
   const failed = results.filter((r) => r.status === "rejected");
   if (failed.length > 0) {
@@ -739,7 +750,14 @@ export async function deleteUserAccountData(userId: string): Promise<void> {
     await deleteDoc(doc(db, "users", userId, "dailyUsage", d.id));
   }
 
-  // 5. The user document itself — removed last.
+  // 5. weeklySnapshots subcollection (Weekly Recovery Reports) — same
+  // subcollection-needs-its-own-pass requirement as mealTemplates above.
+  const snapshotsSnap = await getDocs(collection(db, "users", userId, "weeklySnapshots"));
+  for (const d of snapshotsSnap.docs) {
+    await deleteDoc(doc(db, "users", userId, "weeklySnapshots", d.id));
+  }
+
+  // 6. The user document itself — removed last.
   await deleteDoc(doc(db, "users", userId));
 }
 
@@ -880,6 +898,150 @@ export async function deleteUserWorkoutTemplate(uid: string, templateId: string)
   }
 }
 
+// WEEKLY SNAPSHOT OPERATIONS
+//
+// Weekly Recovery Report snapshots are stored in the SUBCOLLECTION
+// users/{uid}/weeklySnapshots/{weekId} — not a top-level collection.
+//
+// Why this differs from foodLogs/sleepLogs/weightLogs/workoutLogs (top-level +
+// a `userId` field): each of those log types carries its own globally unique
+// `id`, so a flat collection keyed by that id is the natural fit. A
+// WeeklySnapshot has NO id field at all — its only key is `weekNumber`, which is
+// unique *per user* and starts at 1 for everybody. Storing it top-level would
+// mean inventing a synthetic composite doc id, bolting a `userId` field onto a
+// type that has none, and paying for a where("userId","==") query on every read.
+// The subcollection matches the precedent already set by mealTemplates,
+// workoutTemplates and dailyUsage: per-user, bounded document count (one doc per
+// completed week), natural key scoped to the user, ownership provable from the
+// path alone.
+//
+// IMPORTANT: subcollections do NOT inherit the /users/{userId} rule — this needs
+// its own match block in firestore.rules or every read/write here fails with
+// permission-denied.
+
+// Firestore's hard cap is 500 ops per batch; stay clear of it.
+const WEEKLY_SNAPSHOT_BATCH_LIMIT = 450;
+
+/**
+ * Deterministic doc id for a given week. Zero-padded so Firestore's default
+ * __name__ ordering matches chronological order (`week-0002` < `week-0010`,
+ * whereas raw `"2"` > `"10"` lexicographically), and prefixed so the id is never
+ * a bare numeric string. Deterministic means the same week always targets the
+ * same document, so re-running the App.tsx backfill is an idempotent upsert
+ * rather than a source of duplicate history.
+ */
+export function weeklySnapshotDocId(weekNumber: number): string {
+  return `week-${String(weekNumber).padStart(4, "0")}`;
+}
+
+// A NaN/undefined weekNumber would otherwise produce a `week-NaN` document and
+// silently fork a user's history. The 9999 ceiling is what the 4-wide padding
+// above sorts correctly (191 years of weeks).
+function isValidWeekNumber(weekNumber: unknown): weekNumber is number {
+  return typeof weekNumber === "number" && Number.isInteger(weekNumber) && weekNumber >= 1 && weekNumber <= 9999;
+}
+
+/**
+ * Firestore hard-throws on an explicit `undefined` anywhere in a written
+ * document ("Unsupported field value: undefined"), and WeeklySnapshot embeds
+ * `recentWeight: WeightLog[]` whose `adherenceDay` is optional. A single such
+ * value would reject the whole write — and, in the batch helper below, every
+ * other snapshot committed alongside it. A JSON round-trip drops
+ * undefined-valued keys and is exact for this payload: WeeklySnapshot is plain
+ * JSON data end to end (it is already persisted to localStorage the same way).
+ */
+function sanitizeSnapshotForFirestore(snapshot: WeeklySnapshot): WeeklySnapshot {
+  return JSON.parse(JSON.stringify(snapshot)) as WeeklySnapshot;
+}
+
+/**
+ * Fetches the user's weekly recovery snapshots from Firestore, sorted oldest
+ * week first.
+ *
+ * Returns `null` on a read FAILURE (network/permission error, offline) so the
+ * caller can distinguish "the fetch failed" from "this user has no snapshots
+ * yet" (`[]`) — the same distinction fetchUserTemplates makes, and for the same
+ * reason: treating a failed fetch as an empty result would let a transient error
+ * blank out the user's entire Weekly Report history on screen.
+ *
+ * Documents are re-validated through the same `cleanWeeklySnapshots` shape guard
+ * the localStorage path uses. A cloud document is no more trustworthy than a
+ * localStorage string (older schema, partial write, another client's bug), and a
+ * malformed one must never reach the report UI.
+ */
+export async function fetchUserWeeklySnapshots(uid: string): Promise<WeeklySnapshot[] | null> {
+  if (!CLOUD_SYNC_ENABLED) return [];
+
+  await ensureFirestoreReady();
+  const path = `users/${uid}/weeklySnapshots`;
+  try {
+    const snap = await getDocs(collection(db, "users", uid, "weeklySnapshots"));
+    return cleanWeeklySnapshots(snap.docs.map((d) => d.data())).sort((a, b) => a.weekNumber - b.weekNumber);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+    return null;
+  }
+}
+
+/**
+ * Upserts a single weekly snapshot. Safe to call repeatedly for the same week —
+ * the doc id is derived from `weekNumber`, so a re-run overwrites in place.
+ */
+export async function saveUserWeeklySnapshot(uid: string, snapshot: WeeklySnapshot): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+  if (!isValidWeekNumber(snapshot?.weekNumber)) return;
+
+  await ensureFirestoreReady();
+  const docId = weeklySnapshotDocId(snapshot.weekNumber);
+  const path = `users/${uid}/weeklySnapshots/${docId}`;
+  try {
+    await setDoc(doc(db, "users", uid, "weeklySnapshots", docId), {
+      ...sanitizeSnapshotForFirestore(snapshot),
+      syncVersion: WEEKLY_SNAPSHOT_SYNC_VERSION,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+/**
+ * Upserts many snapshots in as few round trips as possible.
+ *
+ * Warranted because the generator in App.tsx BACKFILLS: a user who reinstalls,
+ * switches device, or simply hasn't opened the app in a month gets every missing
+ * week produced in one pass, which would otherwise be N sequential setDoc calls
+ * on a mobile connection. Chunked under Firestore's 500-op batch limit.
+ *
+ * Batches are atomic, so a chunk either fully lands or fully fails; a later retry
+ * is a harmless idempotent re-upsert because doc ids derive from `weekNumber`.
+ * Snapshots with an invalid week number are skipped rather than failing the batch.
+ */
+export async function saveUserWeeklySnapshots(uid: string, snapshots: WeeklySnapshot[]): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+
+  const valid = (snapshots || []).filter((s) => isValidWeekNumber(s?.weekNumber));
+  if (valid.length === 0) return;
+
+  // writeBatch isn't one of this file's module-scoped bindings, so take it from
+  // the resolved module namespace (same pattern as usageLimits.ts's runTransaction).
+  const { writeBatch } = await ensureFirestoreReady();
+  const path = `users/${uid}/weeklySnapshots`;
+  try {
+    for (let i = 0; i < valid.length; i += WEEKLY_SNAPSHOT_BATCH_LIMIT) {
+      const batch = writeBatch(db);
+      for (const snapshot of valid.slice(i, i + WEEKLY_SNAPSHOT_BATCH_LIMIT)) {
+        batch.set(doc(db, "users", uid, "weeklySnapshots", weeklySnapshotDocId(snapshot.weekNumber)), {
+          ...sanitizeSnapshotForFirestore(snapshot),
+          syncVersion: WEEKLY_SNAPSHOT_SYNC_VERSION,
+        });
+      }
+      await batch.commit();
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
 // Google Authentication Actions
 export async function loginWithGoogle(): Promise<void> {
   if (!CLOUD_SYNC_ENABLED || !googleProvider) return;
@@ -966,6 +1128,14 @@ export interface BarcodeCacheDoc extends BarcodeCacheProduct {
 const BARCODE_FORMAT_REGEX = /^[0-9]{8,14}$/;
 const BARCODE_CACHE_MAX_CALORIES = 900;
 const BARCODE_CACHE_MAX_MACRO_GRAMS = 100;
+// `name` is rendered directly as a React child on the scan screen. Real OFF
+// product names top out around 100 characters; anything longer is corruption or
+// a deliberate attempt to wreck the UI for every user who scans that barcode.
+const BARCODE_CACHE_MAX_NAME_LENGTH = 200;
+const BARCODE_CACHE_MAX_SERVING_DISPLAY_LENGTH = 64;
+// Serving sizes are grams. 0 is legitimate (means "unknown", paired with
+// hasServingSize=false); 10 kg is far past any single packaged product.
+const BARCODE_CACHE_MAX_SERVING_GRAMS = 10000;
 
 // EAN-8/EAN-13/UPC-A barcodes only — anything else (e.g. a QR code payload)
 // is never read from or written to the shared cache.
@@ -973,14 +1143,128 @@ export function isValidBarcodeFormat(barcode: string): boolean {
   return BARCODE_FORMAT_REGEX.test(barcode);
 }
 
+/**
+ * `typeof x === "number"` is the load-bearing half here. The previous bare
+ * `x >= 0 && x <= MAX` comparisons happily accepted a STRING ("5" >= 0 is true
+ * after coercion) — so a poisoned cache document carrying string macros passed
+ * the range check and flowed straight into arithmetic on the scan screen.
+ */
+function isFiniteInRange(value: unknown, min: number, max: number): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+}
+
 // Sanity bounds so a single malformed OFF entry can't poison the shared cache for every user.
 export function isProductInRange(product: BarcodeCacheProduct): boolean {
   return (
-    product.calories >= 0 && product.calories <= BARCODE_CACHE_MAX_CALORIES &&
-    product.protein >= 0 && product.protein <= BARCODE_CACHE_MAX_MACRO_GRAMS &&
-    product.carbs >= 0 && product.carbs <= BARCODE_CACHE_MAX_MACRO_GRAMS &&
-    product.fat >= 0 && product.fat <= BARCODE_CACHE_MAX_MACRO_GRAMS
+    isFiniteInRange(product?.calories, 0, BARCODE_CACHE_MAX_CALORIES) &&
+    isFiniteInRange(product?.protein, 0, BARCODE_CACHE_MAX_MACRO_GRAMS) &&
+    isFiniteInRange(product?.carbs, 0, BARCODE_CACHE_MAX_MACRO_GRAMS) &&
+    isFiniteInRange(product?.fat, 0, BARCODE_CACHE_MAX_MACRO_GRAMS)
   );
+}
+
+/**
+ * Full write-gate for the SHARED, cross-user cache: range bounds (above) PLUS
+ * the type/length checks that keep this app from ever contributing a document
+ * that would break somebody else's scan screen. Anything failing this is simply
+ * not written — the scan still succeeds for the local user from the live OFF
+ * response, it just doesn't get shared.
+ */
+export function isValidBarcodeCacheProduct(product: BarcodeCacheProduct): boolean {
+  if (!product || typeof product !== "object") return false;
+  if (typeof product.name !== "string") return false;
+
+  const name = product.name.trim();
+  if (name.length === 0 || name.length > BARCODE_CACHE_MAX_NAME_LENGTH) return false;
+
+  if (typeof product.servingSizeDisplay !== "string") return false;
+  if (product.servingSizeDisplay.length > BARCODE_CACHE_MAX_SERVING_DISPLAY_LENGTH) return false;
+  if (!isFiniteInRange(product.servingSizeGrams, 0, BARCODE_CACHE_MAX_SERVING_GRAMS)) return false;
+
+  return isProductInRange(product);
+}
+
+function isTimestampLike(value: unknown): value is Timestamp {
+  return !!value && typeof (value as Timestamp)?.toMillis === "function";
+}
+
+// Substitute for a missing/malformed timestamp field. Reads as epoch 0, which
+// isBarcodeCacheStale treats as "always stale" — so a doc with a mangled
+// lastVerifiedAt gets re-fetched from OFF and rewritten rather than trusted.
+// Also stops `entry.lastVerifiedAt.toMillis()` from throwing when the field was
+// poisoned into a non-Timestamp object that merely *has* a `toMillis` key.
+const STALE_SENTINEL_TIMESTAMP = { toMillis: () => 0 } as unknown as Timestamp;
+
+/**
+ * Validate and normalize a raw barcodeCache document before it can reach the UI.
+ *
+ * This collection is SHARED across every user and (until the matching
+ * firestore.rules validation is deployed) writable by any authenticated client,
+ * so a read is an untrusted-input boundary, not a typed fetch. The specific
+ * failure this guards against: `name` poisoned to a non-primitive is passed
+ * straight through by ProgressScreen's fromBarcodeCacheDoc into JSX, and React
+ * throws on rendering an object as a child — crashing the scan screen for EVERY
+ * user who scans that barcode until the entry ages out of the TTL.
+ *
+ * Fatal problems (bad/oversized name, non-numeric or out-of-range macros) return
+ * `null`, which the caller surfaces as a plain cache MISS. That is deliberately
+ * self-healing: a miss triggers the live OpenFoodFacts lookup, which
+ * write-throughs a clean document over the poisoned one. Non-essential fields
+ * (serving size, provenance flags) are coerced to safe defaults instead, so one
+ * junk field doesn't throw away otherwise-usable nutrition data.
+ */
+export function sanitizeBarcodeCacheDoc(raw: unknown, barcode: string): BarcodeCacheDoc | null {
+  if (!raw || typeof raw !== "object") return null;
+  const d = raw as Record<string, unknown>;
+
+  if (typeof d.name !== "string") return null;
+  const name = d.name.trim();
+  if (name.length === 0 || name.length > BARCODE_CACHE_MAX_NAME_LENGTH) return null;
+
+  if (
+    !isFiniteInRange(d.calories, 0, BARCODE_CACHE_MAX_CALORIES) ||
+    !isFiniteInRange(d.protein, 0, BARCODE_CACHE_MAX_MACRO_GRAMS) ||
+    !isFiniteInRange(d.carbs, 0, BARCODE_CACHE_MAX_MACRO_GRAMS) ||
+    !isFiniteInRange(d.fat, 0, BARCODE_CACHE_MAX_MACRO_GRAMS)
+  ) {
+    return null;
+  }
+
+  const servingSizeGrams = isFiniteInRange(d.servingSizeGrams, 0, BARCODE_CACHE_MAX_SERVING_GRAMS)
+    ? d.servingSizeGrams
+    : 0;
+  const servingSizeDisplay =
+    typeof d.servingSizeDisplay === "string" && d.servingSizeDisplay.length <= BARCODE_CACHE_MAX_SERVING_DISPLAY_LENGTH
+      ? d.servingSizeDisplay
+      : "";
+
+  return {
+    // The doc id we looked up is authoritative; never trust the body's copy.
+    barcode,
+    name,
+    calories: d.calories,
+    protein: d.protein,
+    carbs: d.carbs,
+    fat: d.fat,
+    servingSizeGrams,
+    servingSizeDisplay,
+    hasCalories: d.hasCalories === true,
+    hasProtein: d.hasProtein === true,
+    hasCarbs: d.hasCarbs === true,
+    hasFat: d.hasFat === true,
+    // Only claim a serving size when one actually survived validation.
+    hasServingSize: d.hasServingSize === true && servingSizeGrams > 0 && servingSizeDisplay.length > 0,
+    nutritionUnavailable: d.nutritionUnavailable === true,
+    // -1 can never equal BARCODE_CACHE_SCHEMA_VERSION, so a non-numeric
+    // schemaVersion is treated as stale and re-fetched.
+    schemaVersion: typeof d.schemaVersion === "number" ? d.schemaVersion : -1,
+    source: d.source === "user_correction" ? "user_correction" : "off",
+    offStatus: typeof d.offStatus === "number" ? d.offStatus : 0,
+    createdAt: isTimestampLike(d.createdAt) ? d.createdAt : STALE_SENTINEL_TIMESTAMP,
+    updatedAt: isTimestampLike(d.updatedAt) ? d.updatedAt : STALE_SENTINEL_TIMESTAMP,
+    lastVerifiedAt: isTimestampLike(d.lastVerifiedAt) ? d.lastVerifiedAt : STALE_SENTINEL_TIMESTAMP,
+    verifiedCount: typeof d.verifiedCount === "number" ? d.verifiedCount : 0,
+  };
 }
 
 // Complete entries are trusted for 90 days; partial/unavailable entries are
@@ -1005,7 +1289,16 @@ export async function getBarcodeCacheEntry(barcode: string): Promise<BarcodeCach
   try {
     const snap = await getDoc(doc(db, "barcodeCache", barcode));
     if (!snap.exists()) return null;
-    return snap.data() as BarcodeCacheDoc;
+
+    // Never `as BarcodeCacheDoc` a shared-collection document — see
+    // sanitizeBarcodeCacheDoc. A rejected doc is reported as a cache miss, which
+    // makes the caller re-fetch from OFF and write a clean entry over it.
+    const entry = sanitizeBarcodeCacheDoc(snap.data(), barcode);
+    if (!entry) {
+      console.warn(`[Vaelor Barcode Cache] Malformed shared cache document for barcode ${barcode} — discarded, treating as a cache miss.`);
+      return null;
+    }
+    return entry;
   } catch (err) {
     handleFirestoreError(err, OperationType.GET, path);
     return null;
@@ -1017,7 +1310,10 @@ export async function getBarcodeCacheEntry(barcode: string): Promise<BarcodeCach
 export async function saveBarcodeCacheEntry(barcode: string, product: BarcodeCacheProduct): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
   if (!isValidBarcodeFormat(barcode)) return;
-  if (!isProductInRange(product)) return;
+  // Was isProductInRange (numeric bounds only). Now also gates on name/serving
+  // type + length, so this app can never be the client that poisons the shared
+  // cache for everyone else.
+  if (!isValidBarcodeCacheProduct(product)) return;
 
   await ensureFirestoreReady();
   const path = `barcodeCache/${barcode}`;
@@ -1026,6 +1322,8 @@ export async function saveBarcodeCacheEntry(barcode: string, product: BarcodeCac
     await setDoc(doc(db, "barcodeCache", barcode), {
       barcode,
       ...product,
+      // Normalized, not raw — the trimmed form is what was validated above.
+      name: product.name.trim(),
       schemaVersion: BARCODE_CACHE_SCHEMA_VERSION,
       source: "off",
       offStatus: 1,

@@ -17,15 +17,44 @@ export const LOCAL_STORAGE_KEYS = {
 
 
 
+/**
+ * Upper bounds for a SINGLE food-log entry.
+ *
+ * These mirror the per-100g physical limits used by the barcode path's
+ * `isNutritionPlausible` (ProgressScreen.tsx: MAX_KCAL_PER_100G = 950,
+ * MAX_MACRO_GRAMS_PER_100G = 101), scaled to a portion. They are duplicated
+ * rather than imported because storageSync is a leaf utility loaded at app
+ * boot — importing from a screen component would drag that entire module
+ * (and its lazy-chunk graph) onto the startup critical path.
+ *
+ * The portion cap is 2 kg: larger than any single food anyone plausibly logs
+ * in one entry (a whole family-size dish), while still finite. Everything
+ * above the derived ceilings is corruption, not eating — the previous filter
+ * only rejected negatives, so a fat-fingered `999999999` or a forged cloud
+ * document was accepted verbatim and wrecked daily totals, macro bars, the
+ * adherence score and chart scaling.
+ *
+ * Deliberately looser than the manual-entry caps enforced in the UI
+ * (10,000 kcal / 1,000 g per field), so nothing a user can legitimately type
+ * is ever silently stripped on read-back.
+ */
+const MAX_LOG_PORTION_GRAMS = 2000;
+const MAX_LOG_CALORIES = (950 / 100) * MAX_LOG_PORTION_GRAMS;      // 19,000 kcal
+const MAX_LOG_MACRO_GRAMS = (101 / 100) * MAX_LOG_PORTION_GRAMS;   // 2,020 g
+
+/** Finite, non-negative, and within the plausible ceiling for one entry. */
+const isValidNutrient = (value: any, maxValue: number): boolean =>
+  typeof value === "number" && isFinite(value) && value >= 0 && value <= maxValue;
+
 export function cleanFoodLogs(logs: any[]): FoodLog[] {
   if (!Array.isArray(logs)) return [];
   return logs.filter((log) => {
     if (!log || typeof log !== "object") return false;
     if (typeof log.id !== "string") return false;
-    if (typeof log.calories !== "number" || isNaN(log.calories) || log.calories < 0) return false;
-    if (typeof log.protein !== "number" || isNaN(log.protein) || log.protein < 0) return false;
-    if (typeof log.carbs !== "number" || isNaN(log.carbs) || log.carbs < 0) return false;
-    if (typeof log.fats !== "number" || isNaN(log.fats) || log.fats < 0) return false;
+    if (!isValidNutrient(log.calories, MAX_LOG_CALORIES)) return false;
+    if (!isValidNutrient(log.protein, MAX_LOG_MACRO_GRAMS)) return false;
+    if (!isValidNutrient(log.carbs, MAX_LOG_MACRO_GRAMS)) return false;
+    if (!isValidNutrient(log.fats, MAX_LOG_MACRO_GRAMS)) return false;
     if (typeof log.timestamp !== "number" || isNaN(log.timestamp)) return false;
     return true;
   });

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { User, Edit3, Settings, Shield, LogOut, ArrowLeft, FileText, Mail, Trash2, Sun, Moon } from "lucide-react";
+import { User, Edit3, Settings, Shield, LogOut, ArrowLeft, FileText, Mail, Trash2, Sun, Moon, Check } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, SubscriptionState } from "../../types";
 import type { CustomerInfo } from "@revenuecat/purchases-capacitor";
@@ -65,6 +65,14 @@ export function ProfileDrawer({
 
   // Local state for erase confirmation modal
   const [showEraseConfirm, setShowEraseConfirm] = useState(false);
+
+  // Legal-consent gate for the SECOND Google Sign-In entry point (Account →
+  // Cloud Sync → Connect Google Account). The primary entry point on the Welcome
+  // screen gates the identical OAuth action behind this tick; this surface used
+  // to call onGoogleSignIn directly with no consent, no links, and no disabled
+  // state — an unGated data-collection consent path. Same wording, same links,
+  // same real `disabled` attribute as WelcomeScreen.
+  const [agreedToLegal, setAgreedToLegal] = useState(false);
 
   // Delete Account flow state. Distinct from erase: escalated (typed DELETE),
   // re-authenticates, and removes the account entirely.
@@ -333,8 +341,50 @@ export function ProfileDrawer({
                             <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
                               Link your local physique reports with Google Auth to sync calories and tracking metrics globally across screens.
                             </p>
-                            <button 
+
+                            {/* Legal agreement gate — mirrors WelcomeScreen. The tick must be
+                                checked before the Google button below is enabled. The Privacy
+                                Policy linked here states the 18+ minimum age; there is no
+                                separate in-app attestation checkbox. */}
+                            <div className="flex items-start gap-2.5">
+                              <button
+                                type="button"
+                                role="checkbox"
+                                aria-checked={agreedToLegal}
+                                aria-label="I have read and agree to the Privacy Policy and Terms"
+                                onClick={() => setAgreedToLegal((v) => !v)}
+                                className={`mt-px shrink-0 w-4 h-4 ${RADIUS.sm} border flex items-center justify-center transition-colors ${
+                                  agreedToLegal
+                                    ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]"
+                                    : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
+                                }`}
+                              >
+                                {agreedToLegal && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
+                              </button>
+                              <p className={`text-xs leading-relaxed ${TEXT.tertiary} text-left`}>
+                                I have read and agree to the{" "}
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(LEGAL_ROUTES.privacy)}
+                                  className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} transition-colors`}
+                                >
+                                  Privacy Policy
+                                </button>{" "}
+                                and{" "}
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(LEGAL_ROUTES.terms)}
+                                  className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} transition-colors`}
+                                >
+                                  Terms
+                                </button>
+                                .
+                              </p>
+                            </div>
+
+                            <button
                               onClick={onGoogleSignIn}
+                              disabled={!agreedToLegal}
                               className={`w-full ${button("secondary", "md")} mt-2 text-xs uppercase tracking-wider`}
                             >
                               Connect Google Account
@@ -444,6 +494,10 @@ export function ProfileDrawer({
                              localStorage.removeItem("vaelor_session_active");
                              localStorage.removeItem("vaelor_onboarding_answers");
                              localStorage.removeItem("vaelor_onboarding_analysis");
+                             // In-progress onboarding draft (OnboardingFlow.tsx
+                             // ONBOARDING_DRAFT_KEY) — an explicit restart must not
+                             // resurrect a half-finished funnel.
+                             localStorage.removeItem("vaelor_onboarding_draft");
                              window.location.href = "/";
                            }}
                            className={`w-full text-left p-2.5 ${RADIUS.sm} border ${BORDER.hairline} ${SURFACE.default} hover:bg-[var(--surface-default)] transition-colors text-xs ${TEXT.secondary} font-sans cursor-pointer`}
@@ -457,6 +511,7 @@ export function ProfileDrawer({
                              localStorage.setItem("hasCreatedProfile", "false");
                              localStorage.removeItem("vaelor_onboarding_answers");
                              localStorage.removeItem("vaelor_onboarding_analysis");
+                             localStorage.removeItem("vaelor_onboarding_draft");
                              window.location.href = "/onboarding";
                            }}
                            className={`w-full text-left p-2.5 ${RADIUS.sm} border ${BORDER.hairline} ${SURFACE.default} hover:bg-[var(--surface-default)] transition-colors text-xs ${TEXT.secondary} font-sans cursor-pointer`}

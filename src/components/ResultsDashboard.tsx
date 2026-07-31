@@ -16,6 +16,15 @@ import { badge } from "../styles/badges";
 import { LAYOUT } from "../styles/spacing";
 import { ELEVATION, BACKDROP } from "../styles/elevation";
 
+/**
+ * Goals the Biomechanical Sandbox currently offers — the four values in
+ * PhysiqueGoal. Accounts onboarded before "Aesthetic Physique" was retired still
+ * carry that value on their saved profile (it's valid data; bioCalculators.ts has
+ * an explicit fallback branch for it), so it matches none of these and the
+ * selector used to render with NOTHING selected. See LEGACY handling below.
+ */
+const SANDBOX_GOALS = ["Fat Loss", "Muscle Gain", "Recomp", "Athletic Performance"] as const;
+
 const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecimal?: boolean }) => {
   const motionValue = useMotionValue(0);
   const rounded = useTransform(motionValue, (latest) =>
@@ -102,6 +111,9 @@ export default function ResultsDashboard({
     [initialAnswers, sandboxDraft]
   );
   const draftTargetWeight = draftAnswers.targetWeight || draftAnswers.weight;
+  // True for a profile still carrying a retired goal (e.g. "Aesthetic Physique").
+  // Cast to string[] so this keeps working if PhysiqueGoal changes again.
+  const hasLegacyGoal = !(SANDBOX_GOALS as readonly string[]).includes(draftAnswers.goal);
   const hasSandboxChanges = sandboxDraft !== null && Object.keys(sandboxDraft).length > 0;
   const setDraft = (patch: Partial<OnboardingAnswers>) =>
     setSandboxDraft(prev => ({ ...(prev ?? {}), ...patch }));
@@ -802,14 +814,16 @@ export default function ResultsDashboard({
                 </div>
               </div>
 
-              {/* Sandbox Goal — all five goals so the current selection is always visible */}
+              {/* Sandbox Goal — the four currently-offered goals, plus a read-only chip
+                  for a retired goal still saved on the profile, so the user's actual
+                  selection is always visible instead of nothing appearing selected. */}
               <div className="space-y-1 pt-1">
                 <span className={`${TYPE.label} block mb-2`}>Biological Vector Focus</span>
                 <div className={`grid grid-cols-2 gap-2 ${FONT.body} text-xs`}>
-                  {["Fat Loss", "Muscle Gain", "Recomp", "Athletic Performance"].map((vl) => (
+                  {SANDBOX_GOALS.map((vl) => (
                     <button
                       key={vl}
-                      onClick={() => setDraft({ goal: vl as any })}
+                      onClick={() => setDraft({ goal: vl })}
                       className={`p-2 ${RADIUS.md} border text-center transition-all ${
                         draftAnswers.goal === vl
                           ? `${SURFACE.hover} border-[var(--border-strong)] ${TEXT.primary} font-bold`
@@ -819,7 +833,24 @@ export default function ResultsDashboard({
                       {vl}
                     </button>
                   ))}
+                  {hasLegacyGoal && (
+                    // Shown as selected (it IS the saved value) but not re-selectable.
+                    // Nothing is rewritten until the user picks a current goal above —
+                    // their saved profile is never silently migrated underneath them.
+                    <div
+                      aria-disabled="true"
+                      className={`p-2 ${RADIUS.md} border text-center ${SURFACE.hover} border-[var(--border-strong)] ${TEXT.primary} font-bold`}
+                    >
+                      {draftAnswers.goal} (legacy)
+                    </div>
+                  )}
                 </div>
+                {hasLegacyGoal && (
+                  <p className={`${TYPE.body.secondary} pt-2`}>
+                    This goal is no longer offered. Pick one above to update it — your plan keeps
+                    working until you do.
+                  </p>
+                )}
               </div>
 
               {/* Sandbox Training Experience */}

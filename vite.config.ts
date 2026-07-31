@@ -13,10 +13,30 @@ export default defineConfig(({ command }) => {
       react(),
       tailwindcss(),
     ],
-    // Strip all console output + debugger from production bundles only.
-    // Dev/preview (command === 'serve') keep logs for debugging.
+    // Strip `debugger` + DEV-only console noise from production bundles, while
+    // DELIBERATELY RETAINING console.error and console.warn.
+    //
+    // This used to be `drop: ['console', 'debugger']`. esbuild's `drop` is
+    // all-or-nothing for `console`: it removed every `console.*` call site,
+    // which meant all ~107 console.error/console.warn call sites across src/
+    // vanished from production too — not just leftover debug logs. With no
+    // crash-reporting SDK wired up, a Firestore sync failure, a chunk-load
+    // failure or a data-loss event left literally zero trace in the device
+    // console (chrome://inspect on the Capacitor WebView) and nothing to quote
+    // in a support ticket.
+    //
+    // `pure` is esbuild's supported selective alternative: the listed calls are
+    // marked side-effect-free, so any whose return value is unused (i.e. all of
+    // them) get tree-shaken by the minifier. Verified against esbuild 0.25.x —
+    // the transform pass annotates them `/* @__PURE__ */` and Vite's default
+    // esbuild minifier (build.minify === 'esbuild', which spreads this same
+    // `esbuild` config object into its renderChunk minify pass) eliminates them.
+    // error/warn are absent from the list and therefore survive the build.
+    //
+    // Dev/preview (command === 'serve') keeps everything.
     esbuild: {
-      drop: isProdBuild ? ['console', 'debugger'] : [],
+      drop: isProdBuild ? ['debugger'] : [],
+      pure: isProdBuild ? ['console.log', 'console.debug', 'console.info', 'console.trace'] : [],
     },
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),

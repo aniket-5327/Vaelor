@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Activity, FileBarChart, SlidersHorizontal, ChartNoAxesCombined, Bookmark, Check } from "lucide-react";
+import { ArrowLeft, Activity, FileBarChart, SlidersHorizontal, ChartNoAxesCombined, Bookmark, Check, Info, AlertTriangle } from "lucide-react";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../../styles/colors";
 import { RADIUS } from "../../styles/radii";
 import { TYPE } from "../../styles/typography";
@@ -15,6 +15,7 @@ import {
 } from "../../utils/subscription";
 import {
   REVENUECAT_CONFIGURED,
+  VAELOR_PLUS_ENTITLEMENT_ID,
   getVaelorPlusPackages,
   purchaseVaelorPlus,
   restoreVaelorPlusPurchases,
@@ -42,10 +43,22 @@ const YEARLY_SAVINGS_PCT = Math.round(
   (1 - VAELOR_PLUS_YEARLY_PRICE_INR / (VAELOR_PLUS_MONTHLY_PRICE_INR * 12)) * 100
 );
 
+/**
+ * True only when RevenueCat reports a LIVE vaelor_plus entitlement on the
+ * account. Read straight off CustomerInfo rather than trusting "the call didn't
+ * throw": restorePurchases resolves successfully on a device with zero purchase
+ * history, which previously produced a false "Purchases restored." Written
+ * defensively (optional chaining) so it holds regardless of which exact shape
+ * restoreVaelorPlusPurchases ends up returning.
+ */
+function hasActiveVaelorPlus(info: CustomerInfo | null | undefined): boolean {
+  return !!info?.entitlements?.active?.[VAELOR_PLUS_ENTITLEMENT_ID];
+}
+
 export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChange }: VaelorPlusSectionProps) {
   const [selectedPlan, setSelectedPlan] = useState<"yearly" | "monthly">("yearly");
   const [busy, setBusy] = useState<"purchase" | "restore" | null>(null);
-  const [feedback, setFeedback] = useState<{ kind: "error" | "success"; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: "error" | "success" | "info"; message: string } | null>(null);
 
   const tier = resolveEffectiveTier(subscriptionState);
   const daysLeft = trialDaysRemaining(subscriptionState);
@@ -92,14 +105,31 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
     setBusy("restore");
     try {
       const result = await restoreVaelorPlusPurchases();
-      if (result.status === "success") {
-        // Persist FIRST (same reason as purchase) — a restore that finds an
-        // active entitlement must flip the tier before we confirm success.
-        await onEntitlementChange?.(result.customerInfo);
-        setFeedback({ kind: "success", message: "Purchases restored." });
-      } else {
-        setFeedback({ kind: "error", message: result.message });
+
+      // A restore call that completes is NOT proof anything was restored — on a
+      // device with no purchase history it resolves happily with an empty
+      // entitlement set. The entitlement itself is the only honest signal, so
+      // branch on `customerInfo` being present AND carrying vaelor_plus.
+      const customerInfo = "customerInfo" in result ? result.customerInfo : null;
+
+      if (!customerInfo) {
+        const message = "message" in result && result.message ? result.message : "Restore couldn't be completed.";
+        setFeedback({ kind: "error", message });
+        return;
       }
+
+      if (!hasActiveVaelorPlus(customerInfo)) {
+        setFeedback({
+          kind: "info",
+          message: "No previous purchases found on this account. If you subscribed with a different account, sign in with that one and try again.",
+        });
+        return;
+      }
+
+      // Persist FIRST (same reason as purchase) — a restore that finds an
+      // active entitlement must flip the tier before we confirm success.
+      await onEntitlementChange?.(customerInfo);
+      setFeedback({ kind: "success", message: "Purchases restored. Vaelor Plus is active." });
     } finally {
       setBusy(null);
     }
@@ -124,6 +154,24 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
           </div>
           <p className={`text-xs ${TEXT.tertiary} leading-relaxed font-light`}>{statusDescription}</p>
         </div>
+
+        {/* Not-configured state, stated BEFORE any pricing. This used to be a
+            single muted line buried below an enabled Subscribe CTA, so a
+            misconfigured build looked like a working paywall until the user
+            tapped and got an error. */}
+        {!REVENUECAT_CONFIGURED && (
+          <div className={`p-4 ${RADIUS.md} border ${COLOR.warning.border} ${COLOR.warning.tint} flex items-start gap-3`}>
+            <AlertTriangle className={`w-4 h-4 ${COLOR.warning.text} shrink-0 mt-0.5`} />
+            <div className="space-y-1">
+              <span className={`block text-xs font-semibold uppercase tracking-wider ${COLOR.warning.text}`}>
+                Purchasing unavailable
+              </span>
+              <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
+                Vaelor Plus purchasing isn't configured in this build, so subscribing and restoring are turned off. Any prices below are for reference only.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Benefits */}
         <div className="space-y-1">
@@ -175,7 +223,7 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
                 keeps this promise and the button it sits above impossible to disagree.
                 A lapsed-trial user (hasUsedTrial=true, tier=free) sees "Subscribe" with
                 no trial claim, since handlePurchase charges them immediately. */}
-            {!subscriptionState?.hasUsedTrial && (
+            {!subscriptionState?.hasUsedTrial && REVENUECAT_CONFIGURED && (
               <p className={`text-xs ${TEXT.disabled} text-center pt-1`}>
                 45-day free trial — cancel anytime, no charge until your trial ends.
               </p>
@@ -183,39 +231,38 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
 
             <button
               onClick={handlePurchase}
-              disabled={busy !== null}
+              disabled={busy !== null || !REVENUECAT_CONFIGURED}
               className={`w-full ${button("premium", "lg")} uppercase tracking-[0.15em] text-xs mt-2 disabled:opacity-60`}
             >
-              {busy === "purchase" ? "Processing…" : ctaLabel}
+              {!REVENUECAT_CONFIGURED ? "Unavailable in this build" : busy === "purchase" ? "Processing…" : ctaLabel}
             </button>
           </div>
         )}
 
         {feedback && (
           <div
-            className={`text-xs ${RADIUS.md} px-3 py-2.5 leading-relaxed ${
+            className={`text-xs ${RADIUS.md} px-3 py-2.5 leading-relaxed border ${
               feedback.kind === "error"
-                ? `${COLOR.danger.text} ${COLOR.danger.tint} border ${COLOR.danger.border}`
-                : `${COLOR.success.text} ${COLOR.success.tint} border ${COLOR.success.border}`
+                ? `${COLOR.danger.text} ${COLOR.danger.tint} ${COLOR.danger.border}`
+                : feedback.kind === "info"
+                  // "Nothing to restore" is a normal outcome, not a failure — it gets a
+                  // neutral surface rather than danger red.
+                  ? `${TEXT.secondary} ${SURFACE.subtle} ${BORDER.default}`
+                  : `${COLOR.success.text} ${COLOR.success.tint} ${COLOR.success.border}`
             }`}
           >
             {feedback.kind === "success" && <Check className="w-3.5 h-3.5 inline mr-1.5 -mt-0.5" />}
+            {feedback.kind === "info" && <Info className="w-3.5 h-3.5 inline mr-1.5 -mt-0.5" />}
             {feedback.message}
           </div>
-        )}
-
-        {!REVENUECAT_CONFIGURED && (
-          <p className={`text-xs ${TEXT.disabled} text-center leading-relaxed`}>
-            Vaelor Plus purchasing isn't configured in this build yet.
-          </p>
         )}
 
         {/* Restore purchases */}
         <div className={`pt-4 border-t ${BORDER.hairline} text-center`}>
           <button
             onClick={handleRestore}
-            disabled={busy !== null}
-            className={`text-xs ${TEXT.disabled} hover:${TEXT.secondary} transition-colors underline underline-offset-2 disabled:opacity-60`}
+            disabled={busy !== null || !REVENUECAT_CONFIGURED}
+            className={`text-xs ${TEXT.disabled} hover:${TEXT.secondary} transition-colors underline underline-offset-2 disabled:opacity-60 disabled:no-underline`}
           >
             {busy === "restore" ? "Restoring…" : "Restore purchases"}
           </button>

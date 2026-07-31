@@ -5,7 +5,8 @@
 
 This document describes the data practices of the Vaelor application ("Vaelor",
 "we", "us") as implemented in its first public release. It is written to match the
-app's actual behavior. Replace every `[BRACKET]` value before publishing.
+app's actual behavior. `[CONTACT_EMAIL]` and `[GRIEVANCE_EMAIL]` are substituted at
+build time from `src/config/legal.ts` — every other value is final.
 
 ---
 
@@ -100,8 +101,10 @@ operate the service.
 - **Erase your data:** In the app, **Profile ▸ Erase All Data** permanently deletes
   your logs, meal templates, and profile details. Your login remains active so you can
   start fresh.
-- **Delete your account entirely** (including your email): contact our Grievance
-  Officer (Section 12) and we will delete your account record within [30] days.
+- **Delete your account entirely** (including your email): in the app, **Profile ▸
+  Account Management ▸ Delete Account** permanently deletes your account and all
+  associated data immediately. If you no longer have the app installed, contact our
+  Grievance Officer (Section 12) and we will delete your account record within 30 days.
 - **Access / correct:** you can view and edit your profile in-app, or request a copy
   by contacting us.
 - Depending on your location (e.g. India's DPDP Act, or the EU/UK GDPR), you may have
@@ -123,7 +126,7 @@ or storage is perfectly secure.
 
 In accordance with applicable Indian law, our Grievance Officer is:
 **Aniket Ray**, email **[GRIEVANCE_EMAIL]**, address
-Kolkata, West Bengal, India. We aim to acknowledge and resolve complaints within [30] days.
+Kolkata, West Bengal, India. We aim to acknowledge and resolve complaints within 30 days.
 
 ## 13. Changes
 

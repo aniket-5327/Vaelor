@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vaelor — Delete Your Account &amp; Data</title>
+<meta name="description" content="How to delete your Vaelor account and all associated data, in-app or by request." />
+<style>
+  :root{
+    --bg:#F7F7F9; --surface:#FFFFFF; --border:#E4E4E7;
+    --ink:#0E0E12; --ink-2:#52525B; --ink-3:#71717A;
+    --accent:#0F766E; --warn-bg:#FEF3C7; --warn-border:#FCD34D; --warn-ink:#78350F;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#050505; --surface:#0F0F11; --border:#27272A;
+      --ink:#FAFAFA; --ink-2:#A1A1AA; --ink-3:#71717A;
+      --accent:#2DD4BF; --warn-bg:#1C1917; --warn-border:#57534E; --warn-ink:#FCD34D;
+    }
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    line-height:1.6; font-size:16px;
+  }
+  .wrap{max-width:680px; margin:0 auto; padding:48px 24px 80px;}
+  header{border-bottom:1px solid var(--border); padding-bottom:24px; margin-bottom:32px;}
+  .brand{font-size:13px; letter-spacing:0.18em; text-transform:uppercase; color:var(--ink-3); margin:0 0 10px;}
+  h1{font-size:28px; line-height:1.2; margin:0 0 8px; letter-spacing:-0.01em;}
+  .sub{color:var(--ink-2); margin:0; font-size:15px;}
+  h2{font-size:19px; margin:36px 0 10px; letter-spacing:-0.005em;}
+  p{color:var(--ink-2); margin:0 0 14px;}
+  ul{color:var(--ink-2); padding-left:20px; margin:0 0 14px;}
+  li{margin-bottom:6px;}
+  strong{color:var(--ink);}
+  a{color:var(--accent);}
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px 22px; margin:0 0 16px;}
+  .card h3{margin:0 0 8px; font-size:16px;}
+  .steps{counter-reset:s; list-style:none; padding:0; margin:0;}
+  .steps li{counter-increment:s; position:relative; padding-left:32px; margin-bottom:10px; color:var(--ink-2);}
+  .steps li::before{
+    content:counter(s); position:absolute; left:0; top:1px;
+    width:21px; height:21px; border-radius:50%; background:var(--accent); color:var(--bg);
+    font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center;
+  }
+  .notice{background:var(--warn-bg); border:1px solid var(--warn-border); color:var(--warn-ink); border-radius:10px; padding:14px 16px; margin:0 0 16px; font-size:14.5px;}
+  table{width:100%; border-collapse:collapse; margin:0 0 14px; font-size:14.5px;}
+  th,td{text-align:left; padding:9px 12px; border:1px solid var(--border); color:var(--ink-2);}
+  th{background:var(--surface); color:var(--ink); font-weight:600;}
+  footer{margin-top:44px; padding-top:20px; border-top:1px solid var(--border); font-size:13.5px; color:var(--ink-3);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="brand">Vaelor</p>
+  <h1>Delete your account and data</h1>
+  <p class="sub">Two ways to permanently delete your Vaelor account. Both remove the same data.</p>
+</header>
+
+<div class="notice">
+  <strong>This is permanent.</strong> Deleting your account cannot be undone, and your
+  logged history cannot be recovered afterward. If you only want to clear your tracked
+  data but keep your login, use <strong>Profile ▸ Erase All Data</strong> in the app instead.
+</div>
+
+<h2>Option 1 — Delete in the app (immediate)</h2>
+<div class="card">
+  <h3>Fastest method, if you still have Vaelor installed</h3>
+  <ol class="steps">
+    <li>Open Vaelor and sign in.</li>
+    <li>Tap <strong>Profile</strong> in the top-right corner.</li>
+    <li>Go to <strong>Account Management</strong>.</li>
+    <li>Tap <strong>Delete Account</strong>.</li>
+    <li>Confirm by typing <strong>DELETE</strong> and re-authenticating with Google.</li>
+  </ol>
+  <p style="margin-top:14px; margin-bottom:0;">Your account and all data below are deleted immediately.</p>
+</div>
+
+<h2>Option 2 — Request deletion by email</h2>
+<div class="card">
+  <h3>If you have uninstalled the app or cannot sign in</h3>
+  <p style="margin-bottom:10px;">
+    Email <a href="mailto:vaelorlabs.dev@gmail.com?subject=Account%20Deletion">vaelorlabs.dev@gmail.com</a>
+    with the subject line <strong>“Account Deletion”</strong>.
+  </p>
+  <p style="margin-bottom:0;">
+    Send it <strong>from the email address associated with your Vaelor account</strong>
+    (the Google account you signed in with) so we can verify the request. We will delete
+    your account record <strong>within 30 days</strong> and confirm by email.
+  </p>
+</div>
+
+<h2>What gets deleted</h2>
+<table>
+  <thead>
+    <tr><th>Data</th><th>Deleted</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Account identity (email, Google sign-in link)</td><td>Yes</td></tr>
+    <tr><td>Profile and onboarding answers (age, height, weight, body fat, goal)</td><td>Yes</td></tr>
+    <tr><td>Food, sleep, weight, and workout logs</td><td>Yes</td></tr>
+    <tr><td>Meal templates and workout templates</td><td>Yes</td></tr>
+    <tr><td>Weekly reports and recovery history</td><td>Yes</td></tr>
+    <tr><td>Free-tier daily usage counters</td><td>Yes</td></tr>
+  </tbody>
+</table>
+
+<h2>What is not deleted, and why</h2>
+<ul>
+  <li>
+    <strong>Anonymous product telemetry</strong> — search events recorded without any
+    user identifier. These contain no personal data and cannot be traced back to you,
+    so there is nothing in them to delete.
+  </li>
+  <li>
+    <strong>Shared nutrition data</strong> — the barcode/nutrition cache is shared
+    across all users and holds no personal data.
+  </li>
+  <li>
+    <strong>Google Play purchase records</strong> — any subscription billing history is
+    held by Google as the merchant of record, not by us. Manage it at
+    <a href="https://play.google.com/store/account/subscriptions">Google Play ▸ Subscriptions</a>.
+  </li>
+</ul>
+
+<h2>Before you delete: cancel any subscription</h2>
+<p>
+  Deleting your Vaelor account does <strong>not</strong> cancel an active Vaelor Plus
+  subscription, because billing is handled by Google Play rather than by us. Cancel it
+  first at <a href="https://play.google.com/store/account/subscriptions">Google Play ▸ Subscriptions</a>,
+  otherwise it will keep renewing.
+</p>
+
+<h2>Questions</h2>
+<p>
+  Contact our Grievance Officer, Aniket Ray, at
+  <a href="mailto:vaelorlabs.dev@gmail.com">vaelorlabs.dev@gmail.com</a>
+  (Kolkata, West Bengal, India). We aim to acknowledge and resolve requests within 30 days.
+</p>
+
+<footer>
+  Vaelor · operated by Aniket Ray, trading as Vaelorlabs · Kolkata, West Bengal, India<br />
+  See also the Privacy Policy and Terms of Service in the app under Profile ▸ Legal &amp; Support.
+</footer>
+
+</div>
+</body>
+</html>

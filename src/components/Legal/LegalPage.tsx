@@ -2,17 +2,44 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { BACKGROUND, BORDER, TEXT } from "../../styles/colors";
 import { FONT } from "../../styles/typography";
-import { privacyHtml, termsHtml } from "./legalContent.generated";
+import {
+  privacyHtml,
+  termsHtml,
+  medicalHtml,
+  grievanceHtml,
+  subscriptionHtml,
+  refundHtml,
+} from "./legalContent.generated";
+
+export type LegalDoc =
+  | "privacy"
+  | "terms"
+  | "medical"
+  | "grievance"
+  | "subscription"
+  | "refund";
 
 interface LegalPageProps {
-  doc: "privacy" | "terms";
+  doc: LegalDoc;
 }
+
+// Title + pre-rendered body for every hosted legal document. The Terms
+// cross-reference the Medical Disclaimer and Contact & Grievance Policy, and
+// Play requires the subscription/refund terms to be reachable before purchase —
+// so all six have real routes rather than living unreachable on disk.
+const DOCS: Record<LegalDoc, { title: string; html: string }> = {
+  privacy: { title: "Privacy Policy", html: privacyHtml },
+  terms: { title: "Terms & Conditions", html: termsHtml },
+  medical: { title: "Medical Disclaimer", html: medicalHtml },
+  grievance: { title: "Contact & Grievance", html: grievanceHtml },
+  subscription: { title: "Subscription Policy", html: subscriptionHtml },
+  refund: { title: "Refund Policy", html: refundHtml },
+};
 
 export function LegalPage({ doc }: LegalPageProps) {
   const navigate = useNavigate();
 
-  const title = doc === "privacy" ? "Privacy Policy" : "Terms & Conditions";
-  const html = doc === "privacy" ? privacyHtml : termsHtml;
+  const { title, html } = DOCS[doc] ?? DOCS.privacy;
 
   return (
     <div className={`w-full h-full flex flex-col ${BACKGROUND.canvas} ${FONT.body}`}>

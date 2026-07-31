@@ -70,6 +70,23 @@ export interface RecoveryData {
   warnings: RecoveryWarning[];
   weeklyWeightDelta: number;
   weightTrendDirection: 'up' | 'down' | 'stable' | 'none';
+  /**
+   * Observed weekly change as a SIGNED % of bodyweight
+   * (weeklyWeightDelta / latest weigh-in × 100). 0 when there is no reliable trend
+   * or no usable bodyweight basis.
+   *
+   * This — not `weightTrendDirection` — is the canonical band-side signal. The
+   * direction field only carries the SIGN of weeklyWeightDelta, so for a Cut (whose
+   * entire expected band is negative) "losing too fast" and "losing far too slowly"
+   * both report 'down'. Consumers deciding ahead-of-plan vs behind-plan must compare
+   * `ratePct` against `expMinPct`/`expMaxPct`.
+   */
+  ratePct: number;
+  /** Lower (most negative) edge of the strategy-expected weekly change band, signed
+   *  % of bodyweight. Strategy-derived, so always populated even without a trend. */
+  expMinPct: number;
+  /** Upper edge of the strategy-expected weekly change band, signed % of bodyweight. */
+  expMaxPct: number;
   /** True only when a trend was computed from >= 3 distinct days spanning >= 4 days.
    *  When false, weeklyWeightDelta / weightTrendDirection must NOT be presented as a
    *  real trend, and no recommendation may be driven from them. */
@@ -96,6 +113,35 @@ export interface RecoveryData {
 
 /** Days of consecutive full logging required to complete calibration. */
 export const CALIBRATION_REQUIRED_DAYS = 7;
+
+/**
+ * Weekly weight-change cutoffs as a SIGNED % OF BODYWEIGHT, shared by
+ * computeTopActionFacts and computeAdaptiveTargetReview.
+ *
+ * These replace flat kg/week cutoffs, which were unfair across body sizes and
+ * disagreed with this file's own canonical weight-trend classification (already
+ * %-based, see computeRecoveryData). Under the old flat rules a 150 kg cutter losing a
+ * textbook 0.9 kg/week — 0.6 %/week, scored 100/'stable' by the canonical logic — still
+ * tripped the `< -0.8 kg` "losing too fast" branch and was told to eat more, while a
+ * 45 kg cutter losing a genuinely excessive 1.1 %/week (-0.5 kg) never tripped it at all.
+ *
+ * Values are the previous kg cutoffs divided by a ~78 kg reference bodyweight, so a
+ * typical 75–80 kg user sees no behavior change:
+ *   0.10 kg/wk ÷ 78 kg = 0.13  %/wk
+ *   0.05 kg/wk ÷ 78 kg = 0.065 %/wk
+ *   0.50 kg/wk ÷ 78 kg = 0.64  %/wk
+ *   0.80 kg/wk ÷ 78 kg = 1.03  %/wk
+ *
+ * They are compared against RecoveryData.ratePct, which uses the identical bodyweight
+ * basis as the canonical classification (latest daily-averaged weigh-in) and is
+ * already guarded against a 0/absent basis, so the two can never disagree.
+ */
+const RATE_PCT_STALL = 0.13;       // was |Δ| <= 0.10 kg/wk
+const RATE_PCT_CUT_GAIN = 0.13;    // was Δ > 0.10 kg/wk
+const RATE_PCT_CUT_FAST = -1.03;   // was Δ < -0.80 kg/wk
+const RATE_PCT_BULK_LOSS = -0.13;  // was Δ < -0.10 kg/wk
+const RATE_PCT_BULK_SLOW = 0.065;  // was Δ <= 0.05 kg/wk
+const RATE_PCT_BULK_FAST = 0.64;   // was Δ > 0.50 kg/wk
 
 /**
  * Single source of truth for calibration state.
@@ -389,6 +435,16 @@ export function computeRecoveryData({
   let weeklyWeightDelta = 0;
   let currentWeight = 0;
 
+  // Expected weekly change as a signed % of bodyweight, so the bands stay calibrated
+  // across the whole bodyweight range (matches the warning engine's %-based check).
+  // Declared up front (they depend only on `strategy`) so they can be returned even
+  // when no reliable trend exists, giving consumers the band edges to compare
+  // `ratePct` against instead of re-deriving band side from a lossy sign.
+  let expMinPct = -0.25, expMaxPct = 0.25; // Maintain / Recomp
+  if (strategy === 'Cut') { expMinPct = -1.0; expMaxPct = -0.3; }
+  else if (strategy === 'Lean Bulk') { expMinPct = 0.1; expMaxPct = 0.5; }
+  let ratePct = 0;
+
   // Group weight logs by calendar adherence day to prevent intraday fluctuation distortion
   const weightByDay = new Map<string, { total: number; count: number; timestamp: number }>();
   recentWeight.forEach(w => {
@@ -445,13 +501,9 @@ export function computeRecoveryData({
       const slopePerDay = den > 0 ? num / den : 0;
       weeklyWeightDelta = slopePerDay * 7;
 
-      // Expected weekly change as a signed % of bodyweight, so the bands stay calibrated
-      // across the whole bodyweight range (matches the warning engine's %-based check).
-      let expMinPct = -0.25, expMaxPct = 0.25; // Maintain / Recomp
-      if (strategy === 'Cut') { expMinPct = -1.0; expMaxPct = -0.3; }
-      else if (strategy === 'Lean Bulk') { expMinPct = 0.1; expMaxPct = 0.5; }
-
-      const ratePct = currentWeight > 0 ? (weeklyWeightDelta / currentWeight) * 100 : 0;
+      // Guarded against a 0/absent bodyweight basis — ratePct stays 0, which the
+      // Maintain band treats as "stable" (the pre-existing degradation path).
+      ratePct = currentWeight > 0 ? (weeklyWeightDelta / currentWeight) * 100 : 0;
       if (ratePct >= expMinPct && ratePct <= expMaxPct) {
         weightTrendScore = 100;
         weightTrendDirection = 'stable';
@@ -464,11 +516,40 @@ export function computeRecoveryData({
   }
 
   // ===== FINAL SCORE =====
+  // Only factors that ACTUALLY HAVE DATA participate; their weights are then
+  // renormalized to sum to 1.0. Sleep/nutrition/consistency all score 0 when nothing
+  // was logged, so including them meant users were penalized for data they simply had
+  // not entered yet: a user with flawless sleep logging and no food history scored
+  // 100*0.35 + 0*0.30 + 0*0.20 + 50*0.15 = 43. With every factor present the weights
+  // are unchanged (35/30/20/15), so fully-logging users' scores do not shift.
+  //
+  // weightTrend always participates: its no-data value is a deliberate NEUTRAL 50, not
+  // a zero penalty, so excluding it would be the distorting choice.
+  const hasSleepFactorData = sleepByDay.size > 0;
+  const hasNutritionFactorData = foodDayKeys.length > 0;
+  // Consistency counts days carrying BOTH a sleep and a food log, so it is only a real
+  // measurement once both kinds of logs exist in the window; otherwise it is
+  // structurally 0 and would just re-penalize the same missing data.
+  const hasConsistencyFactorData = hasSleepFactorData && hasNutritionFactorData;
+
+  const scoredFactors: Array<{ score: number; weight: number }> = [];
+  if (hasSleepFactorData) scoredFactors.push({ score: sleepScore, weight: 0.35 });
+  if (hasNutritionFactorData) scoredFactors.push({ score: nutritionScore, weight: 0.30 });
+  if (hasConsistencyFactorData) scoredFactors.push({ score: consistencyScore, weight: 0.20 });
+  scoredFactors.push({ score: weightTrendScore, weight: 0.15 });
+
+  // `hasData` below is defined as sleep-or-food days, so when neither exists nothing is
+  // surfaced anyway — keep the legacy no-data value verbatim rather than promoting the
+  // neutral weight-trend placeholder into a full score invented from nothing.
+  const hasScoreableFactor = hasSleepFactorData || hasNutritionFactorData;
+  const totalFactorWeight = scoredFactors.reduce((sum, f) => sum + f.weight, 0);
   const baseScore = Math.round(
-    sleepScore * 0.35 +
-    nutritionScore * 0.30 +
-    consistencyScore * 0.20 +
-    weightTrendScore * 0.15
+    hasScoreableFactor && totalFactorWeight > 0
+      ? scoredFactors.reduce((sum, f) => sum + f.score * f.weight, 0) / totalFactorWeight
+      : sleepScore * 0.35 +
+        nutritionScore * 0.30 +
+        consistencyScore * 0.20 +
+        weightTrendScore * 0.15
   );
   const finalScore = Math.min(100, Math.max(0, baseScore));
 
@@ -557,6 +638,9 @@ export function computeRecoveryData({
     warnings,
     weeklyWeightDelta,
     weightTrendDirection,
+    ratePct,
+    expMinPct,
+    expMaxPct,
     hasReliableWeightTrend,
     isStale,
     avgSleepHours,
@@ -662,6 +746,9 @@ export interface TopActionInputs {
     sleepVariance: number;
     sleepIssueType: 'consistency' | 'duration' | 'none';
     weeklyWeightDelta: number;
+    /** Weekly change as a signed % of bodyweight — the basis every rate threshold
+     *  below is evaluated against (see RATE_PCT_* constants). */
+    ratePct: number;
     hasReliableWeightTrend: boolean;
     consistencyScore: number;
     loggedDays: Set<string>;
@@ -811,15 +898,20 @@ export function computeTopActionFacts({
   }
 
   // ── 4. Weight Trend Divergence ───────────────────────────
+  // Detection is %-of-bodyweight (RATE_PCT_*), matching the canonical classification.
+  // `weeklyWeightDelta` is still carried on the fact (screens render kg/week copy) and
+  // still drives `impact`, which is a cross-factor ranking heuristic in the same
+  // arbitrary units as the protein/sleep/calorie impacts — not a physiological cutoff.
   if (recoveryData.hasReliableWeightTrend) {
     const wd = recoveryData.weeklyWeightDelta;
-    if (strategy === 'Cut' && wd > 0.1) {
+    const rate = recoveryData.ratePct;
+    if (strategy === 'Cut' && rate > RATE_PCT_CUT_GAIN) {
       facts.push({ type: 'weightTrend', pattern: 'cutGain', weeklyWeightDelta: wd, impact: Math.abs(wd - (-0.4)) * 30 });
-    } else if (strategy === 'Cut' && wd < -0.8) {
+    } else if (strategy === 'Cut' && rate < RATE_PCT_CUT_FAST) {
       facts.push({ type: 'weightTrend', pattern: 'cutLossFast', weeklyWeightDelta: wd, impact: Math.abs(wd - (-0.4)) * 30 });
-    } else if (strategy === 'Lean Bulk' && wd < -0.1) {
+    } else if (strategy === 'Lean Bulk' && rate < RATE_PCT_BULK_LOSS) {
       facts.push({ type: 'weightTrend', pattern: 'bulkLoss', weeklyWeightDelta: wd, impact: Math.abs(wd - 0.25) * 30 });
-    } else if (strategy === 'Lean Bulk' && wd > 0.5) {
+    } else if (strategy === 'Lean Bulk' && rate > RATE_PCT_BULK_FAST) {
       facts.push({ type: 'weightTrend', pattern: 'bulkGainFast', weeklyWeightDelta: wd, impact: Math.abs(wd - 0.25) * 30 });
     }
   }
@@ -875,6 +967,10 @@ export function computeAdaptiveTargetReview(
   const loggedFoodDays = recoveryData.calsByDay.size;
   const hasReliableWeightTrend = recoveryData.hasReliableWeightTrend;
   const weeklyWeightDelta = recoveryData.weeklyWeightDelta;
+  // Rate thresholds below are %-of-bodyweight (RATE_PCT_*), evaluated against the same
+  // basis as the canonical weight-trend classification. weeklyWeightDelta is still used
+  // for the kg/week copy the user reads.
+  const ratePct = recoveryData.ratePct;
   const nutritionScore = recoveryData.nutritionScore;
   const finalScore = recoveryData.finalScore;
   const loggedDays28Count = recoveryData.loggedDays28Count || 0;
@@ -923,7 +1019,7 @@ export function computeAdaptiveTargetReview(
   if (
     strategy === 'Cut' &&
     hasReliableWeightTrend &&
-    Math.abs(weeklyWeightDelta) <= 0.1 &&
+    Math.abs(ratePct) <= RATE_PCT_STALL &&
     nutritionScore >= 75 &&
     recoveryData.consistencyScore >= 70
   ) {
@@ -948,7 +1044,7 @@ export function computeAdaptiveTargetReview(
   if (
     strategy === 'Cut' &&
     hasReliableWeightTrend &&
-    weeklyWeightDelta < -0.8 &&
+    ratePct < RATE_PCT_CUT_FAST &&
     (finalScore < 70 || recoveryData.sleepScoreRaw < 70)
   ) {
     const recommendedCalories = roundTo50(targetCals + 150);
@@ -972,7 +1068,7 @@ export function computeAdaptiveTargetReview(
   if (
     strategy === 'Lean Bulk' &&
     hasReliableWeightTrend &&
-    weeklyWeightDelta <= 0.05 &&
+    ratePct <= RATE_PCT_BULK_SLOW &&
     nutritionScore >= 75 &&
     recoveryData.consistencyScore >= 70
   ) {

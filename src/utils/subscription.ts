@@ -10,9 +10,24 @@
  *  - This module is the ONLY place tier/trial logic is decided. UI code calls
  *    resolveEffectiveTier / isPremiumAccess / isVaelorPlusFeatureLocked —
  *    never reads subscriptionTier off the user doc directly.
+ *  - A stored `premium` is NEVER trusted on its own (added after the pre-launch
+ *    audit): it must be corroborated either by a live RevenueCat check or by an
+ *    entitlementSource that only a trusted writer can have produced. See
+ *    resolveEffectiveTier for the full state table.
+ *
+ * SECURITY POSTURE (read before changing anything below):
+ * Vaelor has no backend (client-only SPA, see CLAUDE.md), so the user doc is
+ * written by the user's own Firestore client. `subscriptionTier` is therefore an
+ * UNTRUSTED CACHE, not an authority. The mitigations here (source corroboration +
+ * live RevenueCat verification + the firestore.rules field restriction) raise the
+ * bar substantially but are NOT a cryptographic guarantee — a user who forges
+ * their own Firestore writes AND runs a patched client can still self-grant on
+ * their own device. The real fix is a RevenueCat webhook writing entitlement
+ * server-side with the client locked out of these fields entirely. Do not
+ * describe the current state as "secure"; describe it as "hardened".
  */
 
-import { SubscriptionTier, SubscriptionState, VaelorPlusFeature } from "../types";
+import { SubscriptionTier, SubscriptionState, VaelorPlusFeature, EntitlementSource } from "../types";
 
 /** The tier a brand-new account resolves to before any trial is granted. */
 export const DEFAULT_TIER: SubscriptionTier = "free";
@@ -64,46 +79,205 @@ export const VAELOR_PLUS_FEATURES: Record<VaelorPlusFeature, { title: string; be
 const PLUS_TIERS: ReadonlySet<SubscriptionTier> = new Set<SubscriptionTier>(["trial", "premium"]);
 
 /**
- * Resolve the *effective* tier for an account, accounting for trial expiry.
+ * Result of checking PAID entitlement directly against the store at runtime
+ * (revenuecat.ts: verifyPaidEntitlement / getCachedPaidEntitlementVerification).
  *
- * @param state  Subscription fields from the user doc (any may be undefined).
- * @param now    Current epoch ms (injectable for testing); defaults to Date.now().
+ *  - "active"    RevenueCat was reachable and reports an ACTIVE Vaelor Plus
+ *                entitlement for this appUserID. Authoritative for paid access.
+ *  - "inactive"  RevenueCat was reachable and reports NO active entitlement.
+ *                Authoritative *against* paid access (cancelled/lapsed/refunded).
+ *  - "unknown"   RevenueCat could not be consulted at all — web build, SDK not
+ *                configured, offline, or an SDK error. Proves nothing either way,
+ *                so the stored (untrusted) state is used as a fallback.
+ *
+ * This type lives here rather than in revenuecat.ts so that subscription.ts stays
+ * dependency-free and callers on web (where RevenueCat never loads) can still
+ * type the "unknown" path.
+ */
+export type PaidEntitlementVerification = "active" | "inactive" | "unknown";
+
+/**
+ * Entitlement sources that can corroborate a stored `premium` tier.
+ *
+ * 'none' is deliberately EXCLUDED: it is what the app-granted trial uses and what
+ * revenuecat.ts writes when the store reports no entitlement, so `premium` +
+ * 'none' is precisely the fingerprint of a lapsed/cancelled subscriber (see
+ * resolveEffectiveTier's state table).
+ *
+ * All three listed sources are blocked for client writes by firestore.rules, so
+ * after those rules are deployed only a trusted writer (Firebase console / admin
+ * SDK / a future webhook) can put one of these on a user doc.
+ */
+const CORROBORATING_PAID_SOURCES: ReadonlySet<EntitlementSource> = new Set<EntitlementSource>([
+  "revenuecat",
+  "play_billing",
+  "promo",
+]);
+
+/**
+ * Sources that represent a STORE relationship, and can therefore be checked
+ * against RevenueCat at runtime. 'promo' is intentionally not here: a
+ * console-granted comp/QA account has no store relationship at all, so
+ * RevenueCat reporting "inactive" says nothing about it and must not demote it.
+ */
+const STORE_BACKED_SOURCES: ReadonlySet<EntitlementSource> = new Set<EntitlementSource>([
+  "revenuecat",
+  "play_billing",
+]);
+
+/**
+ * True when the account has an app-granted trial whose end date is still in the
+ * future. Fail-closed: a missing or unparseable end date counts as expired.
+ * Exported because revenuecat.ts needs the same question answered before it
+ * demotes a tier (it must never clobber a trial that is still running).
+ */
+export function hasRunningAppGrantedTrial(
+  state: SubscriptionState | null | undefined,
+  now: number = Date.now()
+): boolean {
+  if (!state?.trialEndsAt) return false;
+  const endMs = Date.parse(state.trialEndsAt);
+  return !Number.isNaN(endMs) && now < endMs;
+}
+
+/**
+ * Resolve the *effective* tier for an account, accounting for trial expiry AND
+ * for whether a stored `premium` is actually backed by anything.
+ *
+ * Stays PURE and SYNCHRONOUS on purpose — every UI call site (MainAppScreen,
+ * ProgressScreen, TrainingScreen, ProfileDrawer, VaelorPlusSection) calls this
+ * during render. The store check is therefore passed IN as an already-resolved
+ * value rather than awaited here.
+ *
+ * ── State table (why a stored `premium` is no longer trusted blindly) ─────────
+ * Before this change, `premium` was returned unconditionally, so a subscriber who
+ * cancelled in the Play Store kept Plus forever: revenuecat.ts's no-entitlement
+ * branch only rewrote `entitlementSource` and nothing ever wrote the tier back.
+ *
+ * Every state that exists in the wild today, and how it resolves:
+ *
+ *  1. tier=premium, source=revenuecat, verification=active
+ *     → premium. Live, paying subscriber. (Also covers the store's own intro/
+ *       trial phase, which RevenueCat reports as an active entitlement.)
+ *  2. tier=premium, source=revenuecat, verification=inactive
+ *     → THE CHURN BUG. Cancelled / lapsed / refunded. Demoted to free (or to the
+ *       remainder of a still-running app-granted trial, if any).
+ *  3. tier=premium, source=revenuecat, verification=unknown  (offline, or web)
+ *     → premium. The source corroborates it and we have no evidence against it;
+ *       demoting here would punish every paying user who opens the app on a
+ *       plane. Bounded exposure: the next successful store check demotes them.
+ *  4. tier=premium, source=none/undefined, ANY verification
+ *     → free. This is the churned state as it is actually PERSISTED today
+ *       (revenuecat.ts already writes entitlementSource:'none' on the
+ *       no-entitlement path while leaving the tier at premium), and it is also
+ *       what a hand-forged `subscriptionTier:"premium"` write looks like. Fails
+ *       closed, per this module's top-of-file design rule.
+ *  5. tier=premium, source=promo
+ *     → premium, and NEVER store-verified. Comp/QA/support grants (including the
+ *       dev QA account) have no store relationship; only a trusted writer can set
+ *       'promo' once firestore.rules is deployed.
+ *  6. verification=active with ANY stored state (even tier=free)
+ *     → premium. RevenueCat is the runtime authority for paid access, so a real
+ *       purchase works even though firestore.rules now refuses to let the client
+ *       persist `premium` to its own user doc.
+ *  7. tier=trial → unchanged behaviour: valid until trialEndsAt, then free.
+ *
+ * MIGRATION SAFETY (checked before shipping): Vaelor Plus has not launched, so
+ * there are no legacy paid accounts predating the `entitlementSource` field —
+ * every genuine subscriber will have been written by mapCustomerInfoToSubscriptionState,
+ * which always sets source='revenuecat' alongside tier='premium' (case 1/3). The
+ * one manually-granted account (the dev QA account, premium set by hand in the
+ * Firebase console) has NO entitlementSource and would fall into case 4; it must
+ * be given `entitlementSource: "promo"` in the console (case 5) or it will
+ * correctly-but-inconveniently resolve to free. That console edit is listed as a
+ * required manual step. No other in-the-wild state can be wrongly demoted.
+ *
+ * @param state         Subscription fields from the user doc (any may be undefined).
+ * @param now           Current epoch ms (injectable for testing); defaults to Date.now().
+ * @param verification  Live store check, if the caller has one. Defaults to
+ *                      "unknown", which preserves the pre-existing behaviour for
+ *                      every call site that does not pass it.
  * @returns The tier the app should treat the user as right now.
  */
 export function resolveEffectiveTier(
   state: SubscriptionState | null | undefined,
-  now: number = Date.now()
+  now: number = Date.now(),
+  verification: PaidEntitlementVerification = "unknown"
 ): SubscriptionTier {
+  // Case 6: the store is the authority for paid access. An active entitlement
+  // outranks whatever the (untrusted) user doc happens to say.
+  if (verification === "active") return "premium";
+
   if (!state || !state.subscriptionTier) return DEFAULT_TIER;
+
+  if (state.subscriptionTier === "premium") {
+    const source = state.entitlementSource;
+    const corroborated = !!source && CORROBORATING_PAID_SOURCES.has(source);
+    const contradictedByStore =
+      verification === "inactive" && !!source && STORE_BACKED_SOURCES.has(source);
+
+    // Cases 1, 3, 5.
+    if (corroborated && !contradictedByStore) return "premium";
+
+    // Cases 2 and 4 — demote. A user who converted early and then cancelled may
+    // still be inside the app-granted trial window they never used up; fall back
+    // to that rather than dropping them straight to free.
+    return hasRunningAppGrantedTrial(state, now) ? "trial" : "free";
+  }
 
   if (state.subscriptionTier === "trial") {
     // A trial with no/invalid end date is treated as expired (fail-closed).
-    const endMs = state.trialEndsAt ? Date.parse(state.trialEndsAt) : NaN;
-    if (Number.isNaN(endMs) || now >= endMs) return "free";
-    return "trial";
+    return hasRunningAppGrantedTrial(state, now) ? "trial" : "free";
   }
 
-  return state.subscriptionTier;
+  // "free", plus any unrecognised value that reached Firestore — fail closed.
+  return DEFAULT_TIER;
 }
 
 /** True when the resolved tier unlocks Vaelor Plus surfaces (trial or paid). */
 export function isPremiumAccess(
   state: SubscriptionState | null | undefined,
-  now: number = Date.now()
+  now: number = Date.now(),
+  verification: PaidEntitlementVerification = "unknown"
 ): boolean {
-  return PLUS_TIERS.has(resolveEffectiveTier(state, now));
+  return PLUS_TIERS.has(resolveEffectiveTier(state, now, verification));
 }
 
 /** True when a specific Vaelor Plus feature should show its locked/upgrade state. */
 export function isVaelorPlusFeatureLocked(
   _feature: VaelorPlusFeature,
   state: SubscriptionState | null | undefined,
-  now: number = Date.now()
+  now: number = Date.now(),
+  verification: PaidEntitlementVerification = "unknown"
 ): boolean {
   // Every listed feature is gated identically today (no per-feature tiers yet);
   // the feature param exists so a future split (e.g. Plus vs Plus+) is a
   // one-line change here, not a UI-wide refactor.
-  return !isPremiumAccess(state, now);
+  return !isPremiumAccess(state, now, verification);
+}
+
+/**
+ * Strips the fields that firestore.rules refuses to accept from a client write,
+ * so a legitimate purchase does not produce a permission-denied error (and the
+ * user-facing "sync failed" toast that goes with it) on every launch.
+ *
+ * `subscriptionTier: "premium"` and any store/comp entitlementSource are writable
+ * only by a trusted party; the client keeps them in React state + localStorage for
+ * this session, and RevenueCat re-establishes them on every launch via
+ * verifyPaidEntitlement. Everything else (trial fields, hasSeenTrialExpiry,
+ * demotions to free/trial) passes through untouched.
+ *
+ * Callers that persist a SubscriptionState patch to Firestore (App.tsx's
+ * applyCustomerInfo → firebase.ts's updateSubscriptionState) must pass the patch
+ * through this first.
+ */
+export function toPersistableSubscriptionPatch(
+  patch: Partial<SubscriptionState>
+): Partial<SubscriptionState> {
+  const out: Partial<SubscriptionState> = { ...patch };
+  if (out.subscriptionTier === "premium") delete out.subscriptionTier;
+  if (out.entitlementSource && out.entitlementSource !== "none") delete out.entitlementSource;
+  return out;
 }
 
 /**

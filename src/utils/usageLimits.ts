@@ -19,14 +19,22 @@
  * sole counter for offline/guest sessions, where no server check is possible.
  *
  * Known ceiling (disclosed, not hidden): Vaelor has no Cloud Functions / backend
- * (see docs/legal/data-inventory.md — client-only SPA by design). Firestore
- * Security Rules cannot itself enforce "count <= 10" against amounts already
- * read client-side in the same request, so a sufficiently motivated user with
- * their own Firestore client could still forge writes. This raises the bar from
- * "clear one localStorage key" to "reverse-engineer and forge authenticated
- * Firestore writes" — a real deterrent for the free-tier limits, not a
- * cryptographic guarantee. True enforcement would require a Cloud Function,
- * which is out of scope for this pass.
+ * (see docs/legal/data-inventory.md — client-only SPA by design), so nothing can
+ * arbitrate a forged client. What firestore.rules CAN do, and now does for
+ * users/{uid}/dailyUsage/{date}, is constrain the stored document itself:
+ *   - counts are pinned monotonic and may rise by at most 1 per write, so an
+ *     existing day's tally can never be rewritten downwards or jumped;
+ *   - counts are hard-capped at the free-tier limits, so the cloud counter cannot
+ *     be pushed past them (these caps are duplicated into the rules file and must
+ *     be kept in sync with FREE_TIER_DAILY_LIMITS in subscription.ts);
+ *   - {date} must be within a couple of days of `request.time`, Firestore's own
+ *     clock, which closes the "roll the device clock forward for a fresh bucket"
+ *     bypass for the CLOUD counter.
+ * What remains open: a user can still delete their dailyUsage docs (that path has
+ * to stay open — account deletion and "erase my data" both need it, and both cost
+ * the user all of their logs), and the offline/guest path is local-only by
+ * necessity. This is a real deterrent for free-tier limits, not a cryptographic
+ * guarantee; true enforcement needs a server.
  */
 
 // firebase/firestore is deliberately NOT statically imported here — see
@@ -84,6 +92,76 @@ function getReferenceTimeZone(): string | undefined {
   }
 }
 
+// ── Device-clock guard ───────────────────────────────────────────────────────
+// getLocalDateKey is anchored to the account's timezone but still derives "now"
+// from Date.now() — the DEVICE clock. Rolling the clock backwards to a date the
+// user has already moved past lands them on a different (often empty) dateKey
+// document and hands them a fresh cap.
+//
+// Two layers now stand against that, and NEITHER is a complete fix — a real one
+// needs a trusted server clock, which a backend-less SPA does not have:
+//
+//  1. SERVER-SIDE (the load-bearing one, firestore.rules): writes to
+//     users/{uid}/dailyUsage/{date} are rejected unless {date} is within a couple
+//     of days of `request.time`, which is Firestore's OWN clock and cannot be
+//     spoofed from the device. Counters are also pinned monotonic there, so an
+//     existing day's count can never be rewritten downwards.
+//  2. CLIENT-SIDE (this file, defence in depth): the highest dateKey ever seen is
+//     persisted, and a backwards jump is refused — the app keeps using the later
+//     key. Deliberately bounded to CLOCK_GUARD_MAX_PIN_DAYS so that a device
+//     whose clock was briefly set years ahead cannot pin the user to a bucket
+//     that real time never reaches (which would freeze their cap at 10/10
+//     forever — a worse bug than the bypass it defends against). Beyond that
+//     bound the guard defers to the computed key and layer 1 takes over.
+const CLOCK_GUARD_KEY_PREFIX = "vaelor_daily_usage_guard_";
+const CLOCK_GUARD_MAX_PIN_DAYS = 2;
+
+/** Whole days from dateKey `from` to `to`. Pure string math — never reads the clock. */
+function dateKeyDeltaDays(from: string, to: string): number {
+  const a = Date.parse(`${from}T00:00:00Z`);
+  const b = Date.parse(`${to}T00:00:00Z`);
+  if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+  return Math.round((b - a) / (24 * 60 * 60 * 1000));
+}
+
+const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Applies the clock guard to a freshly computed dateKey and records the result.
+ * YYYY-MM-DD sorts lexicographically, so a plain string compare is a valid
+ * chronological compare here.
+ */
+function guardDateKey(uid: string, computed: string): string {
+  const storageKey = `${CLOCK_GUARD_KEY_PREFIX}${uid}`;
+  let seen: string | null = null;
+  try {
+    seen = localStorage.getItem(storageKey);
+  } catch {
+    return computed; // Storage unavailable — nothing to guard with.
+  }
+
+  let effective = computed;
+  if (seen && DATE_KEY_PATTERN.test(seen) && seen > computed) {
+    // Clock moved backwards. Refuse to reopen an earlier bucket, unless the
+    // stored key is so far ahead that honouring it would strand the user.
+    effective = dateKeyDeltaDays(computed, seen) <= CLOCK_GUARD_MAX_PIN_DAYS ? seen : computed;
+  }
+
+  if (seen !== effective) {
+    try {
+      localStorage.setItem(storageKey, effective);
+    } catch {
+      // Best-effort only — never block a usage check on the guard.
+    }
+  }
+  return effective;
+}
+
+/** The dateKey every counter read/write in this module must use. */
+function currentDateKey(uid: string, now: number): string {
+  return guardDateKey(uid, getLocalDateKey(now, getReferenceTimeZone()));
+}
+
 function emptyUsage(dateKey: string): DailyUsage {
   return { date: dateKey, foodLogCount: 0, barcodeScanCount: 0 };
 }
@@ -122,7 +200,7 @@ const countField: Record<MeteredFeature, keyof Pick<DailyUsage, "foodLogCount" |
  * never stale in a way that under-counts THIS device's own usage.
  */
 export function getCachedUsage(uid: string, now: number = Date.now()): DailyUsage {
-  return readLocalCache(uid, getLocalDateKey(now, getReferenceTimeZone()));
+  return readLocalCache(uid, currentDateKey(uid, now));
 }
 
 export function isLimitReached(usage: DailyUsage, feature: MeteredFeature): boolean {
@@ -140,7 +218,7 @@ export function remainingToday(usage: DailyUsage, feature: MeteredFeature): numb
  */
 export async function refreshUsageFromCloud(now: number = Date.now()): Promise<DailyUsage> {
   const uid = auth.currentUser?.uid;
-  const dateKey = getLocalDateKey(now, getReferenceTimeZone());
+  const dateKey = currentDateKey(uid ?? "guest", now);
   if (!CLOUD_SYNC_ENABLED || !uid) {
     return readLocalCache(uid ?? "guest", dateKey);
   }
@@ -157,17 +235,48 @@ export async function refreshUsageFromCloud(now: number = Date.now()): Promise<D
 }
 
 /**
+ * Serialises every tryConsumeUsage call in this tab. Both local paths below are
+ * read-modify-write against localStorage with an `await` sitting between the read
+ * and the write (the Firestore attempt), so two overlapping calls could each read
+ * "9 used", each decide they were under the cap, and each write 10 — letting a
+ * capped user through twice. Chaining them means the second call always observes
+ * the first call's committed value.
+ *
+ * The lock is per-tab; two browser tabs still race on localStorage. That is
+ * unchanged from before and only affects the offline/guest path — the signed-in
+ * online path is arbitrated by the Firestore transaction, which is atomic across
+ * tabs and devices.
+ */
+let usageMutex: Promise<unknown> = Promise.resolve();
+
+function withUsageLock<T>(task: () => Promise<T>): Promise<T> {
+  // `.then(task, task)` so a rejected predecessor never wedges the queue.
+  const run = usageMutex.then(task, task);
+  usageMutex = run.catch(() => undefined);
+  return run;
+}
+
+/**
  * Attempts to consume one unit of a metered feature. Returns whether the
  * action is allowed and the resulting count. Signed-in + online: atomic
  * Firestore transaction (authoritative, cross-device safe). Offline/guest:
  * local-only increment (see module doc for the disclosed limitation).
+ *
+ * Re-entrancy safe: concurrent calls are queued (see withUsageLock).
  */
-export async function tryConsumeUsage(
+export function tryConsumeUsage(
   feature: MeteredFeature,
   now: number = Date.now()
 ): Promise<{ allowed: boolean; usage: DailyUsage }> {
-  const dateKey = getLocalDateKey(now, getReferenceTimeZone());
+  return withUsageLock(() => consumeUsageOnce(feature, now));
+}
+
+async function consumeUsageOnce(
+  feature: MeteredFeature,
+  now: number
+): Promise<{ allowed: boolean; usage: DailyUsage }> {
   const uid = auth.currentUser?.uid;
+  const dateKey = currentDateKey(uid ?? "guest", now);
   const field = countField[feature];
 
   if (!CLOUD_SYNC_ENABLED || !uid || (typeof navigator !== "undefined" && navigator.onLine === false)) {

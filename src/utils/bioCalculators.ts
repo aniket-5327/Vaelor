@@ -193,7 +193,16 @@ export function calculatePhysiqueCore(
     recommendedStrategy = "Lean Bulk";
     const isAdvanced = trainingExperience === "2–4 Years" || trainingExperience === "4+ Years";
     const minSurplus = isAdvanced ? 100 : 150;
-    const surplus = Math.max(minSurplus, Math.min(tdee * maxSurplusFactor, maxSurplusCals) * timelineMultiplier);
+    // The timeline multiplier is applied INSIDE the maxSurplusCals clamp so the
+    // documented ceiling is genuinely a ceiling. Previously it multiplied the
+    // already-clamped value, letting a short timeline inflate the cap by up to 25%.
+    // Worked example — 4+ Years lifter, 8-week timeline (tdee=3500,
+    // maxSurplusFactor=0.03, maxSurplusCals=100, timelineMultiplier=1.25):
+    //   now: min(3500*0.03*1.25 = 131.25, 100) = 100 → max(100, 100) = 100 ✓ capped
+    //   before: min(105, 100) = 100 → *1.25 = 125 → 25 kcal over the documented cap.
+    // Cases where the cap does not bind after multiplication are unchanged, e.g.
+    // 0–1 Years at tdee=3000: min(3000*0.12*1.25 = 450, 450) = 450, same as before.
+    const surplus = Math.max(minSurplus, Math.min(tdee * maxSurplusFactor * timelineMultiplier, maxSurplusCals));
     targetCalories = tdee + surplus;
   } else if (goal === "Recomp") {
     recommendedStrategy = "Recomp";
@@ -232,7 +241,9 @@ export function calculatePhysiqueCore(
       recommendedStrategy = "Lean Bulk";
       const isAdvanced = trainingExperience === "2–4 Years" || trainingExperience === "4+ Years";
       const minSurplus = isAdvanced ? 100 : 150;
-      const surplus = Math.max(minSurplus, Math.min(tdee * maxSurplusFactor, maxSurplusCals) * timelineMultiplier);
+      // Same cap-ordering fix as the "Muscle Gain" branch above — timeline multiplier
+      // inside the maxSurplusCals clamp so the ceiling actually holds.
+      const surplus = Math.max(minSurplus, Math.min(tdee * maxSurplusFactor * timelineMultiplier, maxSurplusCals));
       targetCalories = tdee + surplus;
     }
   }

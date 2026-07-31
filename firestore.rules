@@ -1,29 +1,121 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // ── Entitlement trust boundary ────────────────────────────────────────────
+    //
+    // Vaelor has no backend, so the client is the only writer. Previously the
+    // /users rule was an unrestricted `allow write`, which meant any signed-in
+    // user could PATCH their own doc with subscriptionTier:"premium" +
+    // entitlementSource:"revenuecat" and hold permanent free Vaelor Plus. That is
+    // the single highest-value exploit in the app and it needed no tooling beyond
+    // reading their own auth token out of a network inspector.
+    //
+    // The lock: the client may only ever write the tiers and the entitlement
+    // source it is legitimately allowed to grant itself.
+    //   - subscriptionTier: 'free' | 'trial'  (the 45-day trial is app-granted by
+    //     design and already fails closed on expiry in resolveEffectiveTier)
+    //   - entitlementSource: 'none'           (what the app-granted trial uses)
+    // 'premium', and the corroborating sources 'revenuecat' / 'play_billing' /
+    // 'promo', can now only be set by a trusted writer — the Firebase console,
+    // the Admin SDK, or a future RevenueCat webhook.
+    //
+    // Why this does NOT break real purchases: src/utils/subscription.ts treats
+    // RevenueCat's live getCustomerInfo() as the runtime authority for paid access
+    // (see its state table, case 6 — an active entitlement outranks whatever the
+    // user doc says). The Firestore field is now an untrusted cache, not the
+    // source of truth, so a purchase unlocks Plus on device even though the
+    // client can no longer persist 'premium' here.
+    //
+    // KNOWN RESIDUAL GAP (deliberate, documented): RevenueCat is native-only, so
+    // on the web build there is no runtime authority to fall back on and a paid
+    // user will resolve to free there until a webhook writes the field
+    // server-side. Closing that properly requires the RevenueCat webhook +
+    // Cloud Function that docs/project/RELEASE_CHECKLIST.md already tracks as an
+    // open founder decision. This rule is strictly better than the status quo in
+    // the meantime: it turns "anyone can self-grant premium forever" into "paid
+    // access is verified against the store on every native launch."
+    function entitlementWriteAllowed() {
+      // request.resource.data is the FULL post-write document, so an unrelated
+      // update (e.g. changing weight) on an account that already has a
+      // console-granted 'premium' would otherwise fail. Only inspect the fields
+      // this particular write actually touches.
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return (
+        !changed.hasAny(['subscriptionTier'].toSet())
+        || request.resource.data.subscriptionTier in ['free', 'trial']
+      ) && (
+        !changed.hasAny(['entitlementSource'].toSet())
+        || request.resource.data.entitlementSource == 'none'
+      );
+    }
+
+    // Same check for document creation, where `resource` does not exist yet.
+    function entitlementCreateAllowed() {
+      return (
+        !('subscriptionTier' in request.resource.data)
+        || request.resource.data.subscriptionTier in ['free', 'trial']
+      ) && (
+        !('entitlementSource' in request.resource.data)
+        || request.resource.data.entitlementSource == 'none'
+      );
+    }
+
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if isOwner(userId);
+      allow delete: if isOwner(userId);
+      allow create: if isOwner(userId) && entitlementCreateAllowed();
+      allow update: if isOwner(userId) && entitlementWriteAllowed();
 
       // Meal templates live in a subcollection. The /users match above does NOT
       // cascade into subcollections, so it needs its own rule. Without this,
       // cloud template create/sync/delete silently fail AND Delete Account throws
       // permission-denied on the mealTemplates read (deleteUserAccountData step 2).
       match /mealTemplates/{templateId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isOwner(userId);
       }
 
       // Workout templates — same subcollection-needs-its-own-rule requirement as
       // mealTemplates above.
       match /workoutTemplates/{templateId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isOwner(userId);
+      }
+
+      // Weekly Recovery Report snapshots. Same subcollection-needs-its-own-rule
+      // requirement as mealTemplates above — without this every snapshot read and
+      // write fails permission-denied AND Delete Account throws on the
+      // weeklySnapshots read (deleteUserAccountData step 5). Doc ids are
+      // deterministic ("week-0007") so re-running the backfill upserts rather
+      // than duplicating history.
+      match /weeklySnapshots/{weekId} {
+        allow read, write: if isOwner(userId);
       }
 
       // Free-tier daily usage counters (food log / barcode scan caps). Same
       // subcollection-needs-its-own-rule requirement as mealTemplates above —
       // added up front this time instead of discovered via a permission-denied
       // failure at the feature-gating call site.
+      //
+      // Counters are type/range-checked so the doc can't be turned into arbitrary
+      // storage. This does NOT make the caps tamper-proof — the owner can still
+      // reset their own counter to 0, which usageLimits.ts already documents as
+      // an accepted risk for a client-only app. It raises the bar without
+      // pretending to be an enforcement boundary.
       match /dailyUsage/{date} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read: if isOwner(userId);
+        allow write: if isOwner(userId)
+          && (!('foodLogCount' in request.resource.data)
+              || (request.resource.data.foodLogCount is int
+                  && request.resource.data.foodLogCount >= 0
+                  && request.resource.data.foodLogCount <= 10000))
+          && (!('barcodeScanCount' in request.resource.data)
+              || (request.resource.data.barcodeScanCount is int
+                  && request.resource.data.barcodeScanCount >= 0
+                  && request.resource.data.barcodeScanCount <= 10000));
       }
     }
 
@@ -67,15 +159,41 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
+    // Type + length guards for every free-text field on a barcodeCache doc.
+    // `name` is required and bounded; the serving-size strings are optional but
+    // must be strings when present. Booleans are type-checked so a doc can't
+    // smuggle an object into a field the UI renders.
+    function barcodeStringsValid() {
+      return request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 200
+        && (!('servingSizeDisplay' in request.resource.data)
+            || (request.resource.data.servingSizeDisplay is string
+                && request.resource.data.servingSizeDisplay.size() <= 64))
+        && (!('servingSizeGrams' in request.resource.data)
+            || (request.resource.data.servingSizeGrams is number
+                && request.resource.data.servingSizeGrams >= 0
+                && request.resource.data.servingSizeGrams <= 10000))
+        && (!('nutritionUnavailable' in request.resource.data)
+            || request.resource.data.nutritionUnavailable is bool);
+    }
+
     // Shared, cross-user barcode -> nutrition cache. Doc ID is the barcode itself.
     match /barcodeCache/{barcode} {
       allow read: if request.auth != null;
 
+      // Strings were previously unvalidated — not even a type check. Because this
+      // cache is SHARED across every user, a direct-API write could put arbitrary
+      // or offensive text in `name`, or a non-string value that React refuses to
+      // render, crashing the scan-result screen for everyone who scans that
+      // barcode until it aged out. Limits mirror firebase.ts's client-side
+      // sanitizeBarcodeCacheDoc so the two layers agree.
       allow create: if request.auth != null
         && barcode.matches('^[0-9]{8,14}$')
         && request.resource.data.barcode == barcode
         && request.resource.data.schemaVersion == 1
         && request.resource.data.source in ['off', 'user_correction']
+        && barcodeStringsValid()
         && request.resource.data.calories is number
         && request.resource.data.calories >= 0 && request.resource.data.calories <= 900
         && request.resource.data.protein is number
@@ -90,6 +208,7 @@ service cloud.firestore {
         && request.resource.data.barcode == barcode
         && request.resource.data.schemaVersion == 1
         && request.resource.data.source in ['off', 'user_correction']
+        && barcodeStringsValid()
         && request.resource.data.calories is number
         && request.resource.data.calories >= 0 && request.resource.data.calories <= 900
         && request.resource.data.protein is number

@@ -38,6 +38,14 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
 
   const builderSearchRef = useReactRef<HTMLDivElement>(null);
 
+  // Double-submit guard. The ref flips synchronously — a `useState`-only check
+  // would only reflect the new value after a re-render, so a second tap (ghost
+  // click / laggy Android WebView) arriving before React commits would slip
+  // through and create a duplicate template. The state below exists purely to
+  // drive the button's `disabled` styling.
+  const isSavingRef = useReactRef(false);
+  const [saving, setSaving] = useState(false);
+
   // Reset unit and qty when a new food is selected from search
   React.useEffect(() => {
     if (builderSelected) {
@@ -93,7 +101,9 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
   };
 
   const handleSave = () => {
-    if (!canSave) return;
+    if (isSavingRef.current || !canSave) return;
+    isSavingRef.current = true;
+    setSaving(true);
     const now = Date.now();
     const template: MealTemplate = {
       id: createTemplateId(),
@@ -346,10 +356,10 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
         {/* Save button (bottom of scrollable area) */}
         <button
           onClick={handleSave}
-          disabled={!canSave}
+          disabled={!canSave || saving}
           className={`w-full ${button("primary", "lg")} text-xs uppercase tracking-widest`}
         >
-          Save Template
+          {saving ? "Saving…" : "Save Template"}
         </button>
       </div>
       </motion.div>

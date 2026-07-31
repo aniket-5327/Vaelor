@@ -5,7 +5,7 @@
  * (tap → bottom sheet → plain-English reasons → dismiss).
  */
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X, Info, Minus, Plus, Lock } from "lucide-react";
 import { Exercise, OnboardingAnswers, WorkoutLog } from "../../types";
@@ -46,8 +46,20 @@ export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, reco
 
   const [setsPerformed, setSetsPerformed] = useState(isPremium ? recommendedSets : FREE_DEFAULT_SETS);
   const [showInfo, setShowInfo] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Synchronous re-entrancy guard. A `useState` flag would only reflect the new
+  // value after a re-render, so a second tap arriving before React commits (real
+  // on laggy devices, and on Android WebView's duplicate synthetic click) would
+  // slip through and log the workout twice. Mirrors the ref-based pattern already
+  // used by ProgressScreen's handleLogTemplate.
+  const isSavingRef = useRef(false);
 
   const handleSave = () => {
+    if (isSavingRef.current) return;
+    isSavingRef.current = true;
+    setIsSaving(true);
+
     const now = Date.now();
     const log: WorkoutLog = {
       id: `wl_${now}_${Math.random().toString(36).slice(2, 7)}`,
@@ -137,10 +149,10 @@ export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, reco
 
           <button
             onClick={handleSave}
-            disabled={setsPerformed <= 0}
+            disabled={setsPerformed <= 0 || isSaving}
             className={`w-full ${button("primary", "lg")} uppercase tracking-[0.15em] text-xs disabled:opacity-60`}
           >
-            Log Workout
+            {isSaving ? "Logging…" : "Log Workout"}
           </button>
         </div>
       </motion.div>

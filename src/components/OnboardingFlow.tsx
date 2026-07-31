@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ChevronRight, ChevronLeft, Sparkles, Check, HelpCircle, X } from "lucide-react";
 import { OnboardingAnswers, PhysiqueGoal, ActivityLevel, TrainingExperience } from "../types";
@@ -8,6 +8,209 @@ import { ELEVATION, BACKDROP } from "../styles/elevation";
 import { RADIUS } from "../styles/radii";
 import { LAYOUT } from "../styles/spacing";
 import { button } from "../styles/buttons";
+import { safeSetItem } from "../utils/storageSync";
+
+const TOTAL_STEPS = 11;
+
+/**
+ * In-progress onboarding draft key.
+ *
+ * The 11-step funnel used to keep every answer in volatile React state and write
+ * exactly once — at completion. A force-quit, OS kill, or an incoming call at
+ * step 8 therefore discarded everything silently, including the user's typed
+ * name. Every answer change is now snapshotted here, and the flow restores from
+ * it on mount so an interrupted user resumes where they left off.
+ *
+ * Deliberately distinct from LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS
+ * ("vaelor_onboarding_answers"), which holds the COMPLETED profile. This key
+ * only ever holds unfinished work, and is cleared the moment onboarding
+ * completes or is explicitly restarted — a finished user must never have a stale
+ * half-filled draft resurrected.
+ *
+ * NOTE for callers that wipe onboarding state (App.tsx `onStart`, erase/logout/
+ * delete flows, the dev bypass buttons in ProfileDrawer): remove this key too.
+ * It is intentionally a literal string there rather than an import, so App.tsx
+ * does not statically pull in this lazily-loaded chunk.
+ */
+export const ONBOARDING_DRAFT_KEY = "vaelor_onboarding_draft";
+
+/** Bump when the draft shape changes — older drafts are discarded, never migrated. */
+const ONBOARDING_DRAFT_VERSION = 1;
+
+const GOAL_VALUES: readonly PhysiqueGoal[] = ["Fat Loss", "Muscle Gain", "Recomp", "Athletic Performance"];
+const GENDER_VALUES = ["male", "female", "other"] as const;
+const ACTIVITY_VALUES: readonly ActivityLevel[] = ["Sedentary", "Lightly Active", "Moderately Active", "Very Active", "Extra Active"];
+const EXPERIENCE_VALUES: readonly TrainingExperience[] = ["0–1 Years", "1–2 Years", "2–4 Years", "4+ Years"];
+const PHYSIQUE_STYLE_VALUES = ["Lean aesthetic", "Athletic", "Muscular", "Shredded", "Balanced"] as const;
+const HEIGHT_UNIT_VALUES = ["cm", "ft"] as const;
+const WEIGHT_UNIT_VALUES = ["kg", "lbs"] as const;
+
+interface OnboardingDraft {
+  version: number;
+  step: number;
+  firstName: string;
+  goal: PhysiqueGoal;
+  gender: (typeof GENDER_VALUES)[number];
+  age: number;
+  height: number; // always cm
+  weight: number; // in the active weightUnit
+  activityLevel: ActivityLevel;
+  bodyFatPercentage: number;
+  trainingExperience: TrainingExperience;
+  biggestFrustrations: string[];
+  desiredPhysiqueStyle: string;
+  heightUnit: (typeof HEIGHT_UNIT_VALUES)[number];
+  weightUnit: (typeof WEIGHT_UNIT_VALUES)[number];
+}
+
+const DRAFT_DEFAULTS: OnboardingDraft = {
+  version: ONBOARDING_DRAFT_VERSION,
+  step: 1,
+  firstName: "",
+  goal: "Recomp",
+  gender: "male",
+  age: 28,
+  height: 178,
+  weight: 76,
+  activityLevel: "Moderately Active",
+  bodyFatPercentage: 18,
+  trainingExperience: "0–1 Years",
+  biggestFrustrations: [],
+  desiredPhysiqueStyle: "Lean aesthetic",
+  heightUnit: "cm",
+  weightUnit: "kg",
+};
+
+const pickEnum = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
+  typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+
+/**
+ * Numeric bounds here are deliberately WIDER than the slider ranges: the Body
+ * Fat Estimator can legitimately write values outside them (it accepts free-text
+ * height/weight/age). They exist to reject corrupt/hostile data, not to re-clamp
+ * valid answers.
+ */
+const pickNumber = (value: unknown, min: number, max: number, fallback: number): number => {
+  const n = typeof value === "number" ? value : NaN;
+  return Number.isFinite(n) && n >= min && n <= max ? Math.round(n) : fallback;
+};
+
+/**
+ * Reads the saved draft, validating every field independently. A malformed,
+ * partial, truncated, or version-mismatched draft degrades to defaults rather
+ * than throwing — a corrupt draft must never be able to break onboarding.
+ */
+function loadOnboardingDraft(): { draft: OnboardingDraft; resumed: boolean } {
+  const fresh = { draft: DRAFT_DEFAULTS, resumed: false };
+  try {
+    const raw = localStorage.getItem(ONBOARDING_DRAFT_KEY);
+    if (!raw) return fresh;
+
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return fresh;
+
+    const d = parsed as Record<string, unknown>;
+    if (d.version !== ONBOARDING_DRAFT_VERSION) return fresh;
+
+    const draft: OnboardingDraft = {
+      version: ONBOARDING_DRAFT_VERSION,
+      step: pickNumber(d.step, 1, TOTAL_STEPS, DRAFT_DEFAULTS.step),
+      firstName: typeof d.firstName === "string" ? d.firstName.slice(0, 60) : DRAFT_DEFAULTS.firstName,
+      goal: pickEnum(d.goal, GOAL_VALUES, DRAFT_DEFAULTS.goal),
+      gender: pickEnum(d.gender, GENDER_VALUES, DRAFT_DEFAULTS.gender),
+      age: pickNumber(d.age, 1, 120, DRAFT_DEFAULTS.age),
+      height: pickNumber(d.height, 50, 280, DRAFT_DEFAULTS.height),
+      weight: pickNumber(d.weight, 20, 700, DRAFT_DEFAULTS.weight),
+      activityLevel: pickEnum(d.activityLevel, ACTIVITY_VALUES, DRAFT_DEFAULTS.activityLevel),
+      bodyFatPercentage: pickNumber(d.bodyFatPercentage, 1, 70, DRAFT_DEFAULTS.bodyFatPercentage),
+      trainingExperience: pickEnum(d.trainingExperience, EXPERIENCE_VALUES, DRAFT_DEFAULTS.trainingExperience),
+      biggestFrustrations: Array.isArray(d.biggestFrustrations)
+        ? d.biggestFrustrations.filter((f): f is string => typeof f === "string").slice(0, 20)
+        : DRAFT_DEFAULTS.biggestFrustrations,
+      desiredPhysiqueStyle: pickEnum(d.desiredPhysiqueStyle, PHYSIQUE_STYLE_VALUES, DRAFT_DEFAULTS.desiredPhysiqueStyle),
+      heightUnit: pickEnum(d.heightUnit, HEIGHT_UNIT_VALUES, DRAFT_DEFAULTS.heightUnit),
+      weightUnit: pickEnum(d.weightUnit, WEIGHT_UNIT_VALUES, DRAFT_DEFAULTS.weightUnit),
+    };
+
+    // A draft that never got past the (mandatory) name step carries no user work,
+    // so it isn't announced as a resume even though restoring it is harmless.
+    return { draft, resumed: draft.step > 1 || draft.firstName.trim().length > 0 };
+  } catch {
+    return fresh;
+  }
+}
+
+/** Removes the in-progress draft. Safe to call unconditionally. */
+export function clearOnboardingDraft(): void {
+  try {
+    localStorage.removeItem(ONBOARDING_DRAFT_KEY);
+  } catch {
+    // Non-fatal: storage unavailable (Safari private mode / disabled cookies).
+  }
+}
+
+// ── Body Fat Estimator validation ───────────────────────────────────────────
+// One ruleset, used by BOTH the on-blur pass and the Calculate pass. They used
+// to disagree: blur only checked per-field emptiness/positivity ("Field cannot
+// be empty." / "Must be a positive number."), while Calculate additionally
+// enforced the relational rules — so a user could fill every field, see zero
+// errors, and only discover "Waist must be larger than neck" on submit.
+
+type EstimatorField = "age" | "height" | "weight" | "waist" | "neck" | "hip";
+
+const ESTIMATOR_FIELD_LABELS: Record<EstimatorField, string> = {
+  age: "age",
+  height: "height",
+  weight: "weight",
+  waist: "waist circumference",
+  neck: "neck circumference",
+  hip: "hip circumference",
+};
+
+const WAIST_VS_NECK_MESSAGE = "Waist must be larger than neck.";
+const WAIST_HIP_VS_NECK_MESSAGE = "Waist + hip must be larger than neck.";
+
+const invalidFieldMessage = (field: EstimatorField) => `Please enter a valid ${ESTIMATOR_FIELD_LABELS[field]}.`;
+
+type EstimatorValues = Record<EstimatorField, string>;
+
+/**
+ * Full estimator validation: per-field presence/positivity plus the cross-field
+ * relational rules the Navy formula requires.
+ *
+ * The relational checks compare the RAW entered values. Waist/neck/hip are always
+ * captured in the same unit, and the cm→in normalization applied before the
+ * formula is a single positive scale factor — so `waist <= neck` in cm is exactly
+ * equivalent to `waistIn <= neckIn`. Relational rules only fire once every field
+ * they involve is individually valid, so an empty field never produces a
+ * confusing "waist must be larger than neck" on top of its own error.
+ */
+function validateEstimator(values: EstimatorValues, gender: string): Record<string, string> {
+  const errors: Record<string, string> = {};
+
+  const fields: EstimatorField[] = ["age", "height", "weight", "waist", "neck"];
+  if (gender === "female") fields.push("hip");
+
+  for (const field of fields) {
+    const parsed = parseFloat(values[field]);
+    if (values[field].trim() === "" || isNaN(parsed) || parsed <= 0) {
+      errors[field] = invalidFieldMessage(field);
+    }
+  }
+
+  const waist = parseFloat(values.waist);
+  const neck = parseFloat(values.neck);
+  const hip = parseFloat(values.hip);
+
+  if (!errors.waist && !errors.neck && waist <= neck) {
+    errors.waist = WAIST_VS_NECK_MESSAGE;
+  }
+  if (gender === "female" && !errors.waist && !errors.neck && !errors.hip && waist + hip <= neck) {
+    errors.hip = WAIST_HIP_VS_NECK_MESSAGE;
+  }
+
+  return errors;
+}
 
 interface OnboardingFlowProps {
   onComplete: (answers: OnboardingAnswers) => void;
@@ -15,22 +218,68 @@ interface OnboardingFlowProps {
 }
 
 export default function OnboardingFlow({ onComplete, onBackToWelcome }: OnboardingFlowProps) {
-  const [step, setStep] = useState(1);
+  // Read the saved draft exactly once, before any state is seeded. Falls back to
+  // defaults when there is nothing saved or the saved payload is unusable.
+  const [restored] = useState(loadOnboardingDraft);
+
+  const [step, setStep] = useState(restored.draft.step);
   const [direction, setDirection] = useState<number | string>(1); // numeric for steps, string for quote transitions
   const [showQuotePage, setShowQuotePage] = useState(false);
+  const [showResumeNotice, setShowResumeNotice] = useState(restored.resumed);
 
   // Onboarding answers state
-  const [goal, setGoal] = useState<PhysiqueGoal>("Recomp");
-  const [gender, setGender] = useState<"male" | "female" | "other">("male");
-  const [age, setAge] = useState<number>(28);
-  const [height, setHeight] = useState<number>(178); // in cm
-  const [weight, setWeight] = useState<number>(76); // in kg
-  const [activityLevel, setActivityLevel] = useState<ActivityLevel>("Moderately Active");
-  const [bodyFatPercentage, setBodyFatPercentage] = useState<number>(18);
-  const [trainingExperience, setTrainingExperience] = useState<TrainingExperience>("0–1 Years");
-  const [biggestFrustrations, setBiggestFrustrations] = useState<string[]>([]);
-  const [desiredPhysiqueStyle, setDesiredPhysiqueStyle] = useState<string>("Lean aesthetic");
-  const [firstName, setFirstName] = useState<string>("");
+  const [goal, setGoal] = useState<PhysiqueGoal>(restored.draft.goal);
+  const [gender, setGender] = useState<"male" | "female" | "other">(restored.draft.gender);
+  const [age, setAge] = useState<number>(restored.draft.age);
+  const [height, setHeight] = useState<number>(restored.draft.height); // in cm
+  const [weight, setWeight] = useState<number>(restored.draft.weight); // in the active weightUnit
+  const [activityLevel, setActivityLevel] = useState<ActivityLevel>(restored.draft.activityLevel);
+  const [bodyFatPercentage, setBodyFatPercentage] = useState<number>(restored.draft.bodyFatPercentage);
+  const [trainingExperience, setTrainingExperience] = useState<TrainingExperience>(restored.draft.trainingExperience);
+  const [biggestFrustrations, setBiggestFrustrations] = useState<string[]>(restored.draft.biggestFrustrations);
+  const [desiredPhysiqueStyle, setDesiredPhysiqueStyle] = useState<string>(restored.draft.desiredPhysiqueStyle);
+  const [firstName, setFirstName] = useState<string>(restored.draft.firstName);
+
+  // Unit system helpers. Declared alongside the other answers (rather than
+  // further down) because the draft-persistence effect below reads them.
+  const [heightUnit, setHeightUnit] = useState<"cm" | "ft">(restored.draft.heightUnit);
+  const [weightUnit, setWeightUnit] = useState<"kg" | "lbs">(restored.draft.weightUnit);
+
+  // Persist every answer + the current step as the user advances, so an
+  // interrupted session (force-quit, OS kill, phone call) resumes instead of
+  // losing everything. safeSetItem never throws — a quota/private-mode failure
+  // degrades to "not resumable", it does not break the funnel.
+  useEffect(() => {
+    const draft: OnboardingDraft = {
+      version: ONBOARDING_DRAFT_VERSION,
+      step,
+      firstName,
+      goal,
+      gender,
+      age,
+      height,
+      weight,
+      activityLevel,
+      bodyFatPercentage,
+      trainingExperience,
+      biggestFrustrations,
+      desiredPhysiqueStyle,
+      heightUnit,
+      weightUnit,
+    };
+    safeSetItem(ONBOARDING_DRAFT_KEY, JSON.stringify(draft));
+  }, [
+    step, firstName, goal, gender, age, height, weight, activityLevel,
+    bodyFatPercentage, trainingExperience, biggestFrustrations,
+    desiredPhysiqueStyle, heightUnit, weightUnit,
+  ]);
+
+  // The resume confirmation is informational only — it self-dismisses.
+  useEffect(() => {
+    if (!showResumeNotice) return;
+    const timer = setTimeout(() => setShowResumeNotice(false), 5000);
+    return () => clearTimeout(timer);
+  }, [showResumeNotice]);
 
   // Body Fat Estimator States
   const [showEstimator, setShowEstimator] = useState<boolean>(false);
@@ -70,31 +319,38 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
     setShowEstimator(true);
   };
 
-  const handleBlur = (field: string, value: string) => {
-    setTouched(prev => ({ ...prev, [field]: true }));
-    
-    const parsed = parseFloat(value);
-    let errorMsg = "";
-    if (value === "") {
-      errorMsg = "Field cannot be empty.";
-    } else if (isNaN(parsed) || parsed <= 0) {
-      errorMsg = "Must be a positive number.";
-    }
-    
-    setErrors(prev => {
-      const updated = { ...prev };
-      if (errorMsg) {
-        updated[field] = errorMsg;
-      } else {
-        delete updated[field];
-      }
-      return updated;
+  /** Current estimator inputs, with one field optionally overridden (blur handler). */
+  const collectEstimatorValues = (override?: Partial<EstimatorValues>): EstimatorValues => ({
+    age: estAge,
+    height: estHeight,
+    weight: estWeight,
+    waist: estWaist,
+    neck: estNeck,
+    hip: estHip,
+    ...override,
+  });
+
+  const handleBlur = (field: EstimatorField, value: string) => {
+    // Runs the SAME ruleset Calculate runs — including the relational checks —
+    // so a violation surfaces as the user fills the form, not only on submit.
+    const nextErrors = validateEstimator(collectEstimatorValues({ [field]: value }), gender);
+
+    setTouched(prev => {
+      const next = { ...prev, [field]: true };
+      // A relational error is attributed to waist/hip, which may not be the field
+      // just blurred. Reveal it anyway — otherwise the message stays invisible
+      // until submit, which is the exact bug this replaces.
+      if (nextErrors.waist === WAIST_VS_NECK_MESSAGE) next.waist = true;
+      if (nextErrors.hip === WAIST_HIP_VS_NECK_MESSAGE) next.hip = true;
+      return next;
     });
+
+    // Replace wholesale: nextErrors is derived from the current values, so no
+    // stale entry can survive. Display is still gated on `touched`.
+    setErrors(nextErrors);
   };
 
   const calculateBodyFat = () => {
-    const newErrors: Record<string, string> = {};
-    
     const parsedWaist = parseFloat(estWaist);
     const parsedNeck = parseFloat(estNeck);
     const parsedHeight = parseFloat(estHeight);
@@ -102,26 +358,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
     const parsedAge = parseFloat(estAge);
     const parsedHip = gender === "female" ? parseFloat(estHip) : 0;
 
-    if (!estWaist || isNaN(parsedWaist) || parsedWaist <= 0) {
-      newErrors.waist = "Please enter a valid waist circumference.";
-    }
-    if (!estNeck || isNaN(parsedNeck) || parsedNeck <= 0) {
-      newErrors.neck = "Please enter a valid neck circumference.";
-    }
-    if (gender === "female") {
-      if (!estHip || isNaN(parsedHip) || parsedHip <= 0) {
-        newErrors.hip = "Please enter a valid hip circumference.";
-      }
-    }
-    if (!estHeight || isNaN(parsedHeight) || parsedHeight <= 0) {
-      newErrors.height = "Please enter a valid height.";
-    }
-    if (!estWeight || isNaN(parsedWeight) || parsedWeight <= 0) {
-      newErrors.weight = "Please enter a valid weight.";
-    }
-    if (!estAge || isNaN(parsedAge) || parsedAge <= 0) {
-      newErrors.age = "Please enter a valid age.";
-    }
+    const newErrors = validateEstimator(collectEstimatorValues(), gender);
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -136,6 +373,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
       setTouched(allTouched);
       return;
     }
+
+    setErrors({});
 
     // The U.S. Navy (Hodgdon-Beckett) coefficients below are calibrated for INCH
     // measurements, so normalize every circumference to inches. In "ft" mode the user
@@ -155,17 +394,9 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
       hipIn = parsedHip * CM_TO_IN;
     }
 
-    // Validate relationships
-    if (wIn <= nIn) {
-      newErrors.waist = "Waist must be larger than neck.";
-      setErrors(newErrors);
-      return;
-    }
-    if (gender === "female" && (wIn + hipIn <= nIn)) {
-      newErrors.hip = "Waist + hip must be larger than neck.";
-      setErrors(newErrors);
-      return;
-    }
+    // Relational rules (waist > neck, and waist + hip > neck for female) are
+    // enforced by validateEstimator above — the same pass the blur handler runs —
+    // so by this point the formula's domain is guaranteed valid.
 
     // Navy formula BFP estimation (inch-calibrated inputs)
     let bfpVal = 0;
@@ -197,20 +428,16 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
     }, 2000);
   };
 
-  // Unit system helpers
-  const [heightUnit, setHeightUnit] = useState<"cm" | "ft">("cm");
-  const [weightUnit, setWeightUnit] = useState<"kg" | "lbs">("kg");
-
   // Handle steps navigation
   const nextStep = () => {
     if (showQuotePage) return;
-    
+
     // Prevent skipping step 1 if firstName is empty
     if (step === 1 && !firstName.trim()) {
       return;
     }
-    
-    if (step < 11) {
+
+    if (step < TOTAL_STEPS) {
       setDirection('quote-enter');
       setShowQuotePage(true);
       setTimeout(() => {
@@ -235,6 +462,10 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
         weightUnit,
         heightUnit,
       };
+      // The draft has served its purpose — drop it BEFORE handing off, so a
+      // completed user can never have half-finished answers resurrected on a
+      // later visit to /onboarding.
+      clearOnboardingDraft();
       onComplete(answers);
     }
   };
@@ -362,15 +593,24 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
           <ChevronLeft className="w-4 h-4" />
         </button>
         <span className={`text-xs font-sans tracking-[0.2em] ${TEXT.disabled}`}>
-          STEP {step} OF 11
+          STEP {step} OF {TOTAL_STEPS}
         </span>
         <div className={`w-16 h-[2px] bg-[var(--surface-default)] ${RADIUS.full} relative overflow-hidden`}>
           <div
             className="h-full bg-[var(--text-primary)] transition-all duration-300 ease-out"
-            style={{ width: `${(step / 11) * 100}%` }}
+            style={{ width: `${(step / TOTAL_STEPS) * 100}%` }}
           />
         </div>
       </div>
+
+      {/* Resume confirmation — shown only when a saved draft was actually restored,
+          so the user understands why they didn't land on step 1. Self-dismisses. */}
+      {showResumeNotice && (
+        <div className={`-mt-6 mb-6 z-10 flex items-center justify-center gap-1.5 text-xs ${TEXT.tertiary} font-sans`}>
+          <Check className="w-3 h-3 shrink-0" />
+          <span>Resumed where you left off.</span>
+        </div>
+      )}
 
       {/* Main Form Sliding Container */}
       <div className="flex-1 flex flex-col relative z-10 overflow-y-auto no-scrollbar pb-16 pt-2">
@@ -888,7 +1128,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
           disabled={step === 1 && !firstName.trim()}
           className={`w-full ${button("primary", "lg")} font-light tracking-widest uppercase gap-2`}
         >
-          <span>{step === 11 ? "Generate My Profile" : "Continue"}</span>
+          <span>{step === TOTAL_STEPS ? "Generate My Profile" : "Continue"}</span>
           <ChevronRight className="w-4 h-4" />
         </button>
 

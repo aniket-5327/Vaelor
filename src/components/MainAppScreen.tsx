@@ -106,7 +106,19 @@ export function MainAppScreen({
   const goToVaelorPlus = () => navigate(isPreview ? '/preview-profile/premium' : '/profile/premium');
   // Bottom sheet re-arms whenever the user re-enters a locked tab (dismissing
   // it just leaves the static teaser visible until they navigate away and back).
-  const [lockedSheetOpen, setLockedSheetOpen] = useState(true);
+  //
+  // Tracked per-tab, not as one shared boolean: MainAppScreen is a single
+  // long-lived instance across every main-app route (appTransitionKey is the
+  // constant "app-group"), so a single flag meant dismissing the Recovery upsell
+  // also permanently suppressed the Weekly Report upsell — and neither ever
+  // re-armed — for the rest of the session, contradicting the comment above.
+  const [dismissedLockedSheets, setDismissedLockedSheets] = useState<Record<string, boolean>>({});
+  const dismissLockedSheet = (tab: string) =>
+    setDismissedLockedSheets(prev => ({ ...prev, [tab]: true }));
+
+  // Re-arm a tab's sheet once the user navigates away from it, so returning to a
+  // locked tab shows the upsell again (the documented intent).
+  const previousTabRef = useRef<string | null>(null);
 
   // Determine active tab while preserving state when drawer is opened
   const [lastValidTab, setLastValidTab] = useState<'dashboard' | 'nutrition' | 'training' | 'progress' | 'recovery' | 'weekly-report'>(() => {
@@ -126,6 +138,21 @@ export function MainAppScreen({
   }, [cleanPath]);
 
   const activeTab = lastValidTab;
+
+  // Re-arm a locked tab's upsell sheet once the user has navigated away from it
+  // and come back, which is the behavior the sheet's own comment describes.
+  useEffect(() => {
+    const previous = previousTabRef.current;
+    if (previous && previous !== activeTab && dismissedLockedSheets[previous]) {
+      setDismissedLockedSheets(prev => {
+        if (!prev[previous]) return prev;
+        const next = { ...prev };
+        delete next[previous];
+        return next;
+      });
+    }
+    previousTabRef.current = activeTab;
+  }, [activeTab, dismissedLockedSheets]);
   
   const [showDock, setShowDock] = useState(true);
   const lastScrollY = useRef(0);
@@ -388,8 +415,8 @@ export function MainAppScreen({
                   <LockedTabTeaser feature="weeklyReport" onBack={handleBackFromWeeklyReport}>
                     <LockedFeatureSheet
                       feature="weeklyReport"
-                      isOpen={lockedSheetOpen}
-                      onDismiss={() => setLockedSheetOpen(false)}
+                      isOpen={!dismissedLockedSheets['weekly-report']}
+                      onDismiss={() => dismissLockedSheet('weekly-report')}
                       onUnlock={goToVaelorPlus}
                     />
                   </LockedTabTeaser>
@@ -416,8 +443,8 @@ export function MainAppScreen({
                   <LockedTabTeaser feature="recoveryScore">
                     <LockedFeatureSheet
                       feature="recoveryScore"
-                      isOpen={lockedSheetOpen}
-                      onDismiss={() => setLockedSheetOpen(false)}
+                      isOpen={!dismissedLockedSheets['recovery']}
+                      onDismiss={() => dismissLockedSheet('recovery')}
                       onUnlock={goToVaelorPlus}
                     />
                   </LockedTabTeaser>

@@ -140,7 +140,10 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
     confidence: dataConfidence,
     avgDailyCals,
     weeklyWeightDelta,
-    weightTrendDirection,
+    ratePct,
+    expMinPct,
+    expMaxPct,
+    hasReliableWeightTrend,
   } = recoveryData;
 
   const loggedWeightDays = recoveryData.recentWeight.length;
@@ -176,21 +179,43 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
   const intakeAbove = calGap > intakeGapThreshold;
   const intakeBelow = calGap < -intakeGapThreshold;
 
-  // ── Weight trend vs strategy-expected band (classified by recoveryEngine) ──
-  // 'stable' = inside the strategy band; 'up'/'down' = outside it, that way.
-  const withinBand = weightTrendDirection === 'stable';
-  const aboveBand = weightTrendDirection === 'up';
-  const belowBand = weightTrendDirection === 'down';
-
+  // ── Weight trend vs strategy-expected band (band edges from recoveryEngine) ──
+  // Band side MUST come from the actual %-of-bodyweight rate against the band edges,
+  // never from `weightTrendDirection`. That field carries only the SIGN of
+  // weeklyWeightDelta, and for a Cut the entire expected band is negative — so
+  // "losing faster than planned" and "barely losing at all" both report 'down'. The
+  // old sign-based check therefore labelled a stalling cutter "Trend Ahead of Plan"
+  // and short-circuited the Intake Off Target / Logging Mismatch branches that
+  // actually applied.
   const expectLoss = recommendedStrategy === 'Cut';
   const expectGain = recommendedStrategy === 'Lean Bulk';
 
-  // Outside the band but in the intended direction = progressing faster than planned.
-  const fasterThanPlan = (expectLoss && belowBand) || (expectGain && aboveBand);
-  // Outside the band against the intended direction (or any drift while maintaining).
-  const wrongWay = (aboveBand || belowBand) && !fasterThanPlan;
+  // expMinPct/expMaxPct are strategy-derived and always populated, but the rate is
+  // only meaningful with a reliable trend (the Insufficient Data gate above already
+  // requires one via adaptiveTargetReview.isAvailable; this keeps it explicit).
+  const withinBand = hasReliableWeightTrend && ratePct >= expMinPct && ratePct <= expMaxPct;
+  // Trending heavier / lighter than the plan expects, measured against the band edges.
+  const trendAbovePlan = hasReliableWeightTrend && ratePct > expMaxPct;
+  const trendBelowPlan = hasReliableWeightTrend && ratePct < expMinPct;
+
+  // Beyond the AGGRESSIVE edge of the band in the intended direction: a Cut losing
+  // faster than the fastest expected rate, or a Lean Bulk gaining faster than expected.
+  const fasterThanPlan = (expectLoss && trendBelowPlan) || (expectGain && trendAbovePlan);
+  // On the CONSERVATIVE side of the band while still moving the intended way — e.g. a
+  // cutter losing, but slower than the slowest expected rate. Previously mislabelled
+  // as ahead-of-plan; it now falls through to the intake/logging branches below.
+  const slowerThanPlan =
+    (expectLoss && trendAbovePlan && ratePct < 0) ||
+    (expectGain && trendBelowPlan && ratePct > 0);
+  // Moving against the intended direction (a cutter gaining or flat, a bulker losing
+  // or flat), or any out-of-band drift while maintaining/recomping — which has no
+  // intended direction, so every out-of-band move counts.
+  const wrongWay =
+    hasReliableWeightTrend && !withinBand && !fasterThanPlan && !slowerThanPlan;
+  // Off-plan in either fashion — both need reconciling against logged intake.
+  const offPlan = wrongWay || slowerThanPlan;
   // The off-target intake itself accounts for the drift direction.
-  const intakeExplainsDrift = (aboveBand && intakeAbove) || (belowBand && intakeBelow);
+  const intakeExplainsDrift = (trendAbovePlan && intakeAbove) || (trendBelowPlan && intakeBelow);
 
   // ── 2. Strong Alignment ────────────────────────────────────────────────────
   if (withinBand && intakeOnTarget) {
@@ -217,13 +242,16 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
       diagnosis: 'Trend Ahead of Plan',
       what: 'Weight is moving faster than your logged intake predicts.',
       why: withFlavor('Trend Ahead of Plan', `${why} Hold the current target unless the recommendation below says otherwise.`),
-      signal: `Observed ${deltaFmt} is outside the expected ${recommendedStrategy} band while intake sits near target (${gapFmt} kcal/day).`,
+      signal: `Observed ${deltaFmt} is beyond the fast edge of the expected ${recommendedStrategy} band (intake ${gapFmt} kcal/day vs target).`,
       confidence: applyReviewEvidence(toConfidence(dataConfidence), adaptiveTargetReview.severity),
     };
   }
 
   // ── 4. Off-target intake explains the drift ────────────────────────────────
-  if (wrongWay && intakeExplainsDrift) {
+  // Covers both off-plan shapes: moving the wrong way, and moving the right way but
+  // slower than the band's conservative edge (e.g. a cut crawling at -0.05 %/week
+  // while intake runs over target).
+  if (offPlan && intakeExplainsDrift) {
     const why = intakeAbove
       ? `You're averaging ${calsFmt} kcal, about ${gapFmt} kcal over your ${targetFmt} target, and the scale (${deltaFmt}) reflects that surplus rather than a metabolic issue.`
       : `You're averaging ${calsFmt} kcal, about ${gapFmt} kcal under your ${targetFmt} target, and the scale (${deltaFmt}) reflects that shortfall.`;
@@ -237,10 +265,10 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
   }
 
   // ── 5. Logging Mismatch ────────────────────────────────────────────────────
-  // Weight is drifting the wrong way while logged intake says it shouldn't —
-  // the log and the scale disagree. (Falls through here for the wrong-way case
-  // whenever off-target intake does NOT explain the drift.)
-  if (wrongWay) {
+  // Weight is drifting the wrong way — or moving far slower than planned — while
+  // logged intake says it shouldn't: the log and the scale disagree. (Falls through
+  // here for any off-plan case where off-target intake does NOT explain the drift.)
+  if (offPlan) {
     let why: string;
     if (expectLoss) {
       why = `You're logging ~${calsFmt} kcal — a deficit against your ${targetFmt} target — yet weight is at ${deltaFmt}. The most common explanation is unlogged calories: bites, oils, drinks, or underestimated portions.`;

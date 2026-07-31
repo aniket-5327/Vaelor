@@ -65,6 +65,54 @@ function SuccessOverlay({ label, children }: { label: string; children?: React.R
 const MEAL_TEMPLATE_SUCCESS_MS = 900;
 
 /**
+ * How long a primary Save/Log button stays locked after its first activation.
+ *
+ * Every submit handler below pairs a synchronous ref lock (checked/set before
+ * React can re-render — see the note on `isLoggingTemplateRef`) with this hold
+ * window. A plain "reset at the end of the handler" would be useless: the two
+ * taps of a fat-finger / ghost-click double-submit arrive as separate tasks, so
+ * the lock has to outlive the handler. 800ms comfortably covers the 220ms modal
+ * exit animation during which the button is still mounted and clickable.
+ */
+const SUBMIT_LOCK_MS = 800;
+
+/** Max characters for a manually-typed food name — matches TemplateBuilder's cap. */
+const FOOD_NAME_MAX = 40;
+
+/**
+ * Manual-entry ceilings. Deliberately tighter than the storage-layer plausibility
+ * bounds in utils/storageSync (19,000 kcal / 2,020 g per entry) so that anything a
+ * user can type here always survives read-back, while `-500` or `999999999`
+ * — which previously persisted verbatim and corrupted daily totals, macro bars,
+ * the adherence score and chart scaling — is rejected at the point of entry.
+ */
+const MANUAL_MAX_CALORIES = 10000;
+const MANUAL_MAX_MACRO_GRAMS = 1000;
+
+/**
+ * Bodyweight is stored canonically in KILOGRAMS everywhere (OnboardingAnswers.weight
+ * is documented "in kg" and OnboardingFlow converts lbs input to kg before saving).
+ * `answers.weightUnit` is a DISPLAY preference only — it must never change what is
+ * written to a WeightLog, or the weight graph and projected-trend estimate silently
+ * shift by 2.2x.
+ */
+const LBS_PER_KG = 2.20462;
+const MIN_WEIGHT_KG = 20;
+const MAX_WEIGHT_KG = 500;
+
+/** Sleep duration bounds in minutes — mirrors cleanSleepLogs in utils/storageSync. */
+const MIN_SLEEP_MINUTES = 30;
+const MAX_SLEEP_MINUTES = 960;
+
+/**
+ * How many history rows render at once, with a "show more" step of the same size.
+ * These lists live inside a `height: "auto"` Framer Motion animation that has to
+ * measure the fully-rendered list before it can animate, so an uncapped two-year
+ * history mounted 700+ nodes and stalled the expand.
+ */
+const HISTORY_PAGE_SIZE = 50;
+
+/**
  * Shared section/modal-header eyebrow-badge shell. Extracted to eliminate an
  * 8x-duplicated className string (Daily Performance, 7-Day Calorie Adherence,
  * Macro Compliance, and every modal header eyebrow). Kept as a local constant
@@ -639,10 +687,16 @@ export function ProgressScreen({
   }, [niSelected, niQty, niUnit]);
 
   const handleNiAdd = () => {
-    if (niSuccessVisible) return;
+    // The old guard read `niSuccessVisible` state only, which is exactly the
+    // anti-pattern documented on isLoggingTemplateRef: state reflects the new
+    // value only after a re-render, so a second tap landing in the same frame
+    // still got through and logged the food twice.
+    if (isAddingNiRef.current || niSuccessVisible) return;
     if (!niSelected || !niPreview) return;
     const qty = typeof niQty === "string" ? parseFloat(niQty) : niQty;
     if (!qty || isNaN(qty) || qty <= 0) return;
+    isAddingNiRef.current = true;
+    setAddingNi(true);
     const label = `${niSelected.name} (${qty}${niUnit})`;
     onAddFoodLog({
       id: Date.now().toString(),
@@ -657,6 +711,7 @@ export function ProgressScreen({
     saveRecentFood(niSelected, qty, niUnit);
     setRecentFoods(loadRecentFoods());
     setNiSuccessVisible(true);
+    releaseSubmitLock(isAddingNiRef, setAddingNi);
     // No auto-close: user chooses "Add Another" or "Done"
   };
 
@@ -724,6 +779,7 @@ export function ProgressScreen({
   const closeModal = () => {
     setShowModal(false);
     setShowManualMode(false);
+    setFoodFormError(null);
     resetNiState();
     setTemplatePreviewVisible(false);
     setActiveTemplate(null);
@@ -775,7 +831,70 @@ export function ProgressScreen({
   const [sleepMinutes, setSleepMinutes] = useState<number | "">(0);
   const [sleepQuality, setSleepQuality] = useState<'Poor' | 'Fair' | 'Good' | 'Optimal'>('Good');
 
-  const [weightValue, setWeightValue] = useState<number | "">(Math.round(answers.weight) || 75);
+  // ── Bodyweight unit preference (display only — storage stays canonical kg) ──
+  const isLbs = answers.weightUnit === "lbs";
+  const weightUnitLabel = isLbs ? "lbs" : "kg";
+  const toDisplayWeight = (kg: number) => (isLbs ? Math.round(kg * LBS_PER_KG * 10) / 10 : kg);
+  const toCanonicalKg = (displayValue: number) =>
+    isLbs ? Math.round((displayValue / LBS_PER_KG) * 10) / 10 : displayValue;
+  /**
+   * Local replacement for formatters.formatWeight, which unconditionally appends
+   * " kg". Left untouched there because ResultsDashboard's two callers genuinely
+   * display kg; only this screen needs the user's preferred unit.
+   */
+  const formatWeightPref = (kg: number) =>
+    isLbs ? `${(kg * LBS_PER_KG).toFixed(1)} lbs` : formatWeight(kg);
+
+  const [weightValue, setWeightValue] = useState<number | "">(
+    () => toDisplayWeight(Math.round(answers.weight) || 75)
+  );
+
+  // ── Inline validation messages (previously: silent close / silent bad save) ──
+  const [foodFormError, setFoodFormError] = useState<string | null>(null);
+  const [sleepFormError, setSleepFormError] = useState<string | null>(null);
+  const [weightFormError, setWeightFormError] = useState<string | null>(null);
+
+  // ── History pagination (see HISTORY_PAGE_SIZE) ──
+  const [sleepHistoryLimit, setSleepHistoryLimit] = useState(HISTORY_PAGE_SIZE);
+  const [weightHistoryLimit, setWeightHistoryLimit] = useState(HISTORY_PAGE_SIZE);
+
+  // ── Double-submit locks ──────────────────────────────────────────────────────
+  // Same ref-based pattern as isLoggingTemplateRef: the ref is the actual guard
+  // (synchronous, so a re-entrant tap arriving before React commits is rejected);
+  // the paired state only drives the button's `disabled` styling. Without these,
+  // a double-tap produced two logs with two different `Date.now()` ids and nothing
+  // downstream deduped them.
+  const isSavingFoodRef = useReactRef(false);
+  const [savingFood, setSavingFood] = useState(false);
+  const isSavingSleepRef = useReactRef(false);
+  const [savingSleep, setSavingSleep] = useState(false);
+  const isSavingWeightRef = useReactRef(false);
+  const [savingWeight, setSavingWeight] = useState(false);
+  const isAddingNiRef = useReactRef(false);
+  const [addingNi, setAddingNi] = useState(false);
+  const isLoggingScannedRef = useReactRef(false);
+  const [loggingScanned, setLoggingScanned] = useState(false);
+
+  // Every in-flight lock-release timer, so unmount can't leave one dangling.
+  // Mutated in place (never reassigned) so the unmount cleanup below always sees
+  // the live list.
+  const submitLockTimersRef = useReactRef<ReturnType<typeof setTimeout>[]>([]);
+  const releaseSubmitLock = (
+    lockRef: { current: boolean },
+    setFlag: (v: boolean) => void
+  ) => {
+    const timer = setTimeout(() => {
+      lockRef.current = false;
+      setFlag(false);
+      const idx = submitLockTimersRef.current.indexOf(timer);
+      if (idx !== -1) submitLockTimersRef.current.splice(idx, 1);
+    }, SUBMIT_LOCK_MS);
+    submitLockTimersRef.current.push(timer);
+  };
+  useEffect(() => {
+    const timers = submitLockTimersRef.current;
+    return () => { timers.forEach(clearTimeout); };
+  }, []);
 
   // â”€â”€ Barcode Scanner state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [isScanning, setIsScanning] = useState(() => initialFlow === "barcode" && isVaelorPlus);
@@ -1120,14 +1239,69 @@ export function ProgressScreen({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  /**
+   * Normalise one manual macro/calorie field. `""` means "not entered" and is a
+   * legitimate 0; anything non-finite, negative, or past the manual-entry ceiling
+   * is a validation failure, NOT something to coerce and silently persist.
+   */
+  const readManualField = (
+    raw: number | "",
+    label: string,
+    maxValue: number
+  ): { ok: true; value: number } | { ok: false; message: string } => {
+    if (raw === "") return { ok: true, value: 0 };
+    if (typeof raw !== "number" || !isFinite(raw)) {
+      return { ok: false, message: `${label} must be a number.` };
+    }
+    if (raw < 0) return { ok: false, message: `${label} can't be negative.` };
+    if (raw > maxValue) {
+      return { ok: false, message: `${label} can't be more than ${maxValue.toLocaleString()} for one entry.` };
+    }
+    return { ok: true, value: raw };
+  };
+
   const handleSave = () => {
+    if (isSavingFoodRef.current) return;
+
+    // Validate BEFORE writing. Previously every field was coerced with
+    // `x === "" ? 0 : x` and written unchecked, so -500 / 999999999 persisted.
+    const fields = [
+      { state: calories, label: "Calories", max: MANUAL_MAX_CALORIES },
+      { state: protein, label: "Protein", max: MANUAL_MAX_MACRO_GRAMS },
+      { state: carbs, label: "Carbs", max: MANUAL_MAX_MACRO_GRAMS },
+      { state: fats, label: "Fats", max: MANUAL_MAX_MACRO_GRAMS },
+    ] as const;
+
+    const parsed: number[] = [];
+    for (const f of fields) {
+      const result = readManualField(f.state, f.label, f.max);
+      if (!result.ok) {
+        setFoodFormError(result.message);
+        return;
+      }
+      parsed.push(result.value);
+    }
+
+    // An entirely blank form is an accidental submit. An explicitly-typed 0 is
+    // legitimate (black coffee, diet soda) and still saves.
+    if (fields.every((f) => f.state === "")) {
+      setFoodFormError("Enter at least one nutrition value before saving.");
+      return;
+    }
+
+    const [cal, pro, carb, fat] = parsed;
+
+    isSavingFoodRef.current = true;
+    setSavingFood(true);
+    setFoodFormError(null);
+
     onAddFoodLog({
       id: Date.now().toString(),
-      name: mealName || "Custom Meal",
-      calories: calories === "" ? 0 : calories,
-      protein: protein === "" ? 0 : protein,
-      carbs: carbs === "" ? 0 : carbs,
-      fats: fats === "" ? 0 : fats,
+      name: mealName.trim().slice(0, FOOD_NAME_MAX) || "Custom Meal",
+      calories: cal,
+      protein: pro,
+      carbs: carb,
+      fats: fat,
       timestamp: Date.now()
     });
     setMealName("");
@@ -1136,18 +1310,28 @@ export function ProgressScreen({
     setCarbs("");
     setFats("");
     closeModal();
+    releaseSubmitLock(isSavingFoodRef, setSavingFood);
   };
 
   const handleSaveSleep = () => {
+    if (isSavingSleepRef.current) return;
+
     const hours = typeof sleepHours === "number" ? sleepHours : 0;
     const minutes = typeof sleepMinutes === "number" ? sleepMinutes : 0;
     const total = (hours * 60) + minutes;
-    if (isNaN(total) || total < 30 || total > 960) {
-      // Invalid length or NaNs - just close modal and ignore
-      setShowSleepModal(false);
+    // Previously this closed the modal and discarded the entry in silence, so a
+    // mistyped duration read as "the app ate my log". Surface it instead.
+    if (!isFinite(total) || total < MIN_SLEEP_MINUTES || total > MAX_SLEEP_MINUTES) {
+      setSleepFormError(
+        `Sleep duration must be between ${MIN_SLEEP_MINUTES} minutes and ${MAX_SLEEP_MINUTES / 60} hours.`
+      );
       return;
     }
-    
+
+    isSavingSleepRef.current = true;
+    setSavingSleep(true);
+    setSleepFormError(null);
+
     onAddSleepLog({
       id: Date.now().toString(),
       totalMinutes: total,
@@ -1158,20 +1342,110 @@ export function ProgressScreen({
     setSleepMinutes(0);
     setSleepQuality('Good');
     setShowSleepModal(false);
+    releaseSubmitLock(isSavingSleepRef, setSavingSleep);
   };
 
   const handleSaveWeight = () => {
-    if (weightValue === "" || isNaN(weightValue) || weightValue < 20 || weightValue > 500) {
-      setShowWeightModal(false);
+    if (isSavingWeightRef.current) return;
+
+    if (weightValue === "" || typeof weightValue !== "number" || !isFinite(weightValue)) {
+      setWeightFormError("Enter your bodyweight before saving.");
       return;
     }
+
+    // The field is entered/displayed in the user's preferred unit; the log is
+    // always written in kg. Range-check the canonical value so a lbs figure can't
+    // pass a kg-shaped bounds test (154 lbs used to sail through the 20-500 check
+    // and land in the graph as 154 kg).
+    const weightKg = toCanonicalKg(weightValue);
+    if (weightKg < MIN_WEIGHT_KG || weightKg > MAX_WEIGHT_KG) {
+      const lo = isLbs ? Math.ceil(MIN_WEIGHT_KG * LBS_PER_KG) : MIN_WEIGHT_KG;
+      const hi = isLbs ? Math.floor(MAX_WEIGHT_KG * LBS_PER_KG) : MAX_WEIGHT_KG;
+      setWeightFormError(`Weight must be between ${lo} and ${hi} ${weightUnitLabel}.`);
+      return;
+    }
+
+    isSavingWeightRef.current = true;
+    setSavingWeight(true);
+    setWeightFormError(null);
+
     onAddWeightLog({
       id: Date.now().toString(),
-      weight: weightValue,
+      weight: weightKg,
       timestamp: Date.now()
     });
     setShowWeightModal(false);
+    releaseSubmitLock(isSavingWeightRef, setSavingWeight);
   };
+
+  /**
+   * Log the currently-previewed barcode product. Extracted from an inline
+   * onClick so it can carry the same synchronous double-submit lock as the
+   * other primary actions.
+   */
+  const handleLogScannedProduct = () => {
+    if (isLoggingScannedRef.current) return;
+    if (!scannedProduct || scannedProduct.nutritionUnavailable) return;
+
+    isLoggingScannedRef.current = true;
+    setLoggingScanned(true);
+
+    const parsedQty = typeof scannedQty === "string" ? parseFloat(scannedQty) : scannedQty;
+    const qty = isNaN(parsedQty) || parsedQty <= 0 ? 0 : parsedQty;
+    const label = `${scannedProduct.name} (${qty}${scannedUnit})`;
+
+    onAddFoodLog({
+      id: Date.now().toString(),
+      name: label,
+      calories: scannedPreview?.calories ?? 0,
+      protein: scannedPreview?.protein ?? 0,
+      carbs: scannedPreview?.carbs ?? 0,
+      fats: scannedPreview?.fat ?? 0,
+      timestamp: Date.now()
+    });
+
+    // Save to recent foods — synthesise an NIFood-shaped entry from the
+    // per-100g OFFProduct values so it can be recalled from the NI search
+    // modal. "ml" maps to "g" since the scale is identical.
+    const recentUnit = (scannedUnit === "ml" ? "g" : scannedUnit) as "g" | "kg" | "serving" | "piece";
+    const syntheticNIFood: NIFood = {
+      name: scannedProduct.name,
+      cal: Math.round(scannedProduct.calories),
+      pro: scannedProduct.protein,
+      carb: scannedProduct.carbs,
+      fat: scannedProduct.fat,
+      category: "Barcode",
+      gramsPerServing: scannedProduct.servingSizeGrams > 0
+        ? scannedProduct.servingSizeGrams
+        : undefined,
+    };
+    saveRecentFood(syntheticNIFood, qty, recentUnit);
+    setRecentFoods(loadRecentFoods());
+
+    setScannedProduct(null);
+    releaseSubmitLock(isLoggingScannedRef, setLoggingScanned);
+  };
+
+  // ── Derived lists ───────────────────────────────────────────────────────────
+  // Declared above the `!metrics` early return so their hooks always run, and
+  // memoized so they don't re-run on every render (this component re-renders on
+  // every keystroke in an open modal, and todayLogs was a full-array filter).
+
+  /** Food logs belonging to the current adherence day (4:30 AM reset). */
+  const todayLogs = React.useMemo(
+    () => foodLogs.filter(log => isLogOnAdherenceDay(log, currentTime)),
+    [foodLogs, currentTime]
+  );
+
+  /** Newest-first history windows — see HISTORY_PAGE_SIZE. */
+  const visibleSleepHistory = React.useMemo(
+    () => sleepLogs.slice().reverse().slice(0, sleepHistoryLimit),
+    [sleepLogs, sleepHistoryLimit]
+  );
+  const visibleWeightHistory = React.useMemo(
+    () => weightLogs.slice().reverse().slice(0, weightHistoryLimit),
+    [weightLogs, weightHistoryLimit]
+  );
 
   const metrics = biomechanics;
 
@@ -1181,9 +1455,6 @@ export function ProgressScreen({
   const targetPro = metrics.macros.protein.grams;
   const targetCarbs = metrics.macros.carbs.grams;
   const targetFats = metrics.macros.fats.grams;
-
-  // Filter food logs for today only (4:30 AM reset)
-  const todayLogs = foodLogs.filter(log => isLogOnAdherenceDay(log, currentTime));
 
   const consumedCals = todayLogs.reduce((acc, log) => acc + log.calories, 0);
   const consumedPro = todayLogs.reduce((acc, log) => acc + log.protein, 0);
@@ -1883,8 +2154,8 @@ export function ProgressScreen({
                          Sleep Logged
                        </span>
                     ) : (
-                       <button 
-                         onClick={(e) => { e.stopPropagation(); setShowSleepModal(true); }}
+                       <button
+                         onClick={(e) => { e.stopPropagation(); setSleepFormError(null); setShowSleepModal(true); }}
                          className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} flex items-center gap-1 bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-3 py-1.5 ${RADIUS.full} transition-all border ${BORDER.hairline} disabled:opacity-50`}
                        >
                          <Plus className="w-3 h-3" />
@@ -1931,8 +2202,13 @@ export function ProgressScreen({
 
                     {sleepLogs.length > 0 && (
                       <div className="flex justify-center pb-2">
-                        <button 
-                          onClick={() => setShowSleepList(!showSleepList)}
+                        <button
+                          onClick={() => {
+                            // Collapsing resets the window so re-opening never
+                            // re-mounts a previously expanded 500-row list.
+                            if (showSleepList) setSleepHistoryLimit(HISTORY_PAGE_SIZE);
+                            setShowSleepList(!showSleepList);
+                          }}
                           className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.disabled} hover:text-[var(--text-secondary)] transition-colors py-1 px-3 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
                         >
                           <span>{showSleepList ? "Hide Sleep History" : "Show Sleep History"}</span>
@@ -1950,7 +2226,7 @@ export function ProgressScreen({
                           transition={{ duration: 0.2, ease: "easeInOut" }}
                           className="overflow-hidden flex flex-col gap-2"
                         >
-                          {sleepLogs.slice().reverse().map((log) => (
+                          {visibleSleepHistory.map((log) => (
                             <div key={log.id} className={`p-4 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col gap-2 relative overflow-hidden group`}>
                               <div className="absolute inset-0 bg-gradient-to-r from-[var(--card-sheen-accent)] to-transparent pointer-events-none" />
                               <div className="flex justify-between items-center relative z-10">
@@ -1970,6 +2246,20 @@ export function ProgressScreen({
                               </div>
                             </div>
                           ))}
+
+                          {sleepLogs.length > visibleSleepHistory.length && (
+                            <div className="flex flex-col items-center gap-1.5 pt-1 pb-1">
+                              <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide`}>
+                                Showing {visibleSleepHistory.length} of {sleepLogs.length} records
+                              </span>
+                              <button
+                                onClick={() => setSleepHistoryLimit((n) => n + HISTORY_PAGE_SIZE)}
+                                className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors py-1.5 px-4 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
+                              >
+                                Show {Math.min(HISTORY_PAGE_SIZE, sleepLogs.length - visibleSleepHistory.length)} Older
+                              </button>
+                            </div>
+                          )}
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -2001,7 +2291,11 @@ export function ProgressScreen({
         >
           <div ref={weightLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
             <button
-              onClick={() => setShowWeightSection(!showWeightSection)}
+              onClick={() => {
+                // Collapsing resets the window (see the sleep list for rationale).
+                if (showWeightSection) setWeightHistoryLimit(HISTORY_PAGE_SIZE);
+                setShowWeightSection(!showWeightSection);
+              }}
               className="w-full flex items-center gap-4 p-4 text-left hover:bg-[var(--surface-default)] transition-colors duration-150"
             >
               <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.success.tint} border ${COLOR.success.border} flex items-center justify-center shrink-0`}>
@@ -2033,8 +2327,15 @@ export function ProgressScreen({
                          Weight Logged
                        </span>
                     ) : (
-                       <button 
-                         onClick={(e) => { e.stopPropagation(); setShowWeightModal(true); }}
+                       <button
+                         onClick={(e) => {
+                           e.stopPropagation();
+                           // Re-seed in the CURRENT display unit — the preference can
+                           // change (Edit Profile) after this screen first mounted.
+                           setWeightValue(toDisplayWeight(Math.round(answers.weight) || 75));
+                           setWeightFormError(null);
+                           setShowWeightModal(true);
+                         }}
                          className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} flex items-center gap-1 bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-3 py-1.5 ${RADIUS.full} transition-all border ${BORDER.hairline} disabled:opacity-50`}
                        >
                          <Plus className="w-3 h-3" />
@@ -2067,7 +2368,7 @@ export function ProgressScreen({
                                     style={{ height: `${heightPct}%` }}
                                   >
                                     <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter`}>
-                                      {formatWeight(day.weight)}
+                                      {formatWeightPref(day.weight)}
                                     </span>
                                   </div>
                                ) : (
@@ -2089,23 +2390,41 @@ export function ProgressScreen({
                            No weight records logged.
                          </p>
                        </div>
-                    ) : weightLogs.slice().reverse().map((log) => (
-                      <div key={log.id} className={`p-4 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col gap-2 relative overflow-hidden group`}>
-                        <div className="absolute inset-0 bg-gradient-to-r from-[var(--card-sheen-success)] to-transparent pointer-events-none" />
-                        <div className="flex justify-between items-center relative z-10">
-                          <div className="flex items-center gap-2">
-                            <Scale className={`w-4 h-4 ${COLOR.success.text}`} />
-                            <span className={`text-sm ${TEXT.secondary} font-light`}>{new Date(log.timestamp).toLocaleDateString()}</span>
+                    ) : (
+                      <>
+                        {visibleWeightHistory.map((log) => (
+                          <div key={log.id} className={`p-4 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col gap-2 relative overflow-hidden group`}>
+                            <div className="absolute inset-0 bg-gradient-to-r from-[var(--card-sheen-success)] to-transparent pointer-events-none" />
+                            <div className="flex justify-between items-center relative z-10">
+                              <div className="flex items-center gap-2">
+                                <Scale className={`w-4 h-4 ${COLOR.success.text}`} />
+                                <span className={`text-sm ${TEXT.secondary} font-light`}>{new Date(log.timestamp).toLocaleDateString()}</span>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                <span className={`text-xs ${TEXT.tertiary} ${FONT.body}`}>{formatWeightPref(log.weight)}</span>
+                                <button onClick={() => onDeleteWeightLog(log.id)} className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2`}>
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-3">
-                            <span className={`text-xs ${TEXT.tertiary} ${FONT.body}`}>{formatWeight(log.weight)}</span>
-                            <button onClick={() => onDeleteWeightLog(log.id)} className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2`}>
-                              <Trash2 className="w-3.5 h-3.5" />
+                        ))}
+
+                        {weightLogs.length > visibleWeightHistory.length && (
+                          <div className="flex flex-col items-center gap-1.5 pt-1 pb-1">
+                            <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide`}>
+                              Showing {visibleWeightHistory.length} of {weightLogs.length} records
+                            </span>
+                            <button
+                              onClick={() => setWeightHistoryLimit((n) => n + HISTORY_PAGE_SIZE)}
+                              className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors py-1.5 px-4 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
+                            >
+                              Show {Math.min(HISTORY_PAGE_SIZE, weightLogs.length - visibleWeightHistory.length)} Older
                             </button>
                           </div>
-                        </div>
-                      </div>
-                    ))}
+                        )}
+                      </>
+                    )}
                   </div>
                 </div>
               </motion.div>
@@ -2129,6 +2448,9 @@ export function ProgressScreen({
     showSleepLogSection,
     showWeightSection,
     showSleepList,
+    todayLogs,
+    visibleSleepHistory,
+    visibleWeightHistory,
     hasLoggedWeightThisWeek,
     hasLoggedSleepToday,
     adherence,
@@ -2308,10 +2630,10 @@ export function ProgressScreen({
                         {/* Add Food button */}
                         <button
                           onClick={handleNiAdd}
-                          disabled={!niPreview}
+                          disabled={!niPreview || addingNi}
                           className={`w-full ${button("primary", "lg")} text-xs uppercase tracking-widest`}
                         >
-                          Add Food
+                          {addingNi ? "Adding…" : "Add Food"}
                         </button>
                       </motion.div>
                     )}
@@ -2335,6 +2657,7 @@ export function ProgressScreen({
                   <input
                     type="text"
                     value={mealName}
+                    maxLength={FOOD_NAME_MAX}
                     placeholder="Enter food name"
                     onChange={(e) => setMealName(e.target.value)}
                     className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-sm outline-none focus:border-[var(--focus-border)] transition-all ${FONT.body}`}
@@ -2343,54 +2666,68 @@ export function ProgressScreen({
                   <div className="grid grid-cols-2 gap-4">
                      <div>
                        <label className={`text-xs ${COLOR.warning.text} ${FONT.body} uppercase tracking-widest`}>Calories</label>
-                       <NumericInput 
+                       <NumericInput
                          min="0"
+                         max={MANUAL_MAX_CALORIES}
                          value={calories}
                          placeholder="Calories"
-                         onChange={(val) => setCalories(val)}
+                         onChange={(val) => { setCalories(val); setFoodFormError(null); }}
                          className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-sm outline-none focus:border-[var(--focus-border)] transition-all ${FONT.body} mt-2`}
                        />
                      </div>
                      <div>
                        <label className={`text-xs ${COLOR.warning.text} ${FONT.body} uppercase tracking-widest`}>Protein (g)</label>
-                       <NumericInput 
+                       <NumericInput
                          min="0"
+                         max={MANUAL_MAX_MACRO_GRAMS}
                           allowDecimals={true}
                          value={protein}
                          placeholder="Protein (g)"
-                         onChange={(val) => setProtein(val)}
+                         onChange={(val) => { setProtein(val); setFoodFormError(null); }}
                          className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-sm outline-none focus:border-[var(--focus-border)] transition-all ${FONT.body} mt-2`}
                        />
                      </div>
                      <div>
                        <label className={`text-xs ${COLOR.warning.text} ${FONT.body} uppercase tracking-widest`}>Carbs (g)</label>
-                       <NumericInput 
+                       <NumericInput
                          min="0"
+                         max={MANUAL_MAX_MACRO_GRAMS}
                           allowDecimals={true}
                          value={carbs}
                          placeholder="Carbs (g)"
-                         onChange={(val) => setCarbs(val)}
+                         onChange={(val) => { setCarbs(val); setFoodFormError(null); }}
                          className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-sm outline-none focus:border-[var(--focus-border)] transition-all ${FONT.body} mt-2`}
                        />
                      </div>
                      <div>
                        <label className={`text-xs ${COLOR.warning.text} ${FONT.body} uppercase tracking-widest`}>Fats (g)</label>
-                       <NumericInput 
+                       <NumericInput
                          min="0"
+                         max={MANUAL_MAX_MACRO_GRAMS}
                           allowDecimals={true}
                          value={fats}
                          placeholder="Fat (g)"
-                         onChange={(val) => setFats(val)}
+                         onChange={(val) => { setFats(val); setFoodFormError(null); }}
                          className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-sm outline-none focus:border-[var(--focus-border)] transition-all ${FONT.body} mt-2`}
                        />
                      </div>
                   </div>
 
+                  {foodFormError && (
+                    <div
+                      role="alert"
+                      className={`p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text} ${FONT.body}`}
+                    >
+                      {foodFormError}
+                    </div>
+                  )}
+
                   <button
                     onClick={handleSave}
+                    disabled={savingFood}
                     className={`w-full ${button("primary", "lg")} text-xs uppercase tracking-widest`}
                   >
-                    Save Changes
+                    {savingFood ? "Saving…" : "Save Changes"}
                   </button>
                 </div>
                     </motion.div>
@@ -2459,19 +2796,19 @@ export function ProgressScreen({
                 <div className="flex gap-4">
                   <div className="flex-1 space-y-1">
                     <span className={TYPE.label}>Hours</span>
-                    <NumericInput 
-                      min="0" max="24"
+                    <NumericInput
+                      min="0" max="16"
                       value={sleepHours}
-                      onChange={(val) => setSleepHours(val)}
+                      onChange={(val) => { setSleepHours(val); setSleepFormError(null); }}
                       className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-light outline-none focus:border-[var(--color-intelligence-border)] transition-all ${FONT.body}`}
                     />
                   </div>
                   <div className="flex-1 space-y-1">
                     <span className={TYPE.label}>Minutes</span>
-                    <NumericInput 
+                    <NumericInput
                       min="0" max="59"
                       value={sleepMinutes}
-                      onChange={(val) => setSleepMinutes(val)}
+                      onChange={(val) => { setSleepMinutes(val); setSleepFormError(null); }}
                       className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-light outline-none focus:border-[var(--color-intelligence-border)] transition-all ${FONT.body}`}
                     />
                   </div>
@@ -2491,11 +2828,21 @@ export function ProgressScreen({
                 </div>
               </div>
 
-              <button 
+              {sleepFormError && (
+                <div
+                  role="alert"
+                  className={`relative z-10 p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text} ${FONT.body}`}
+                >
+                  {sleepFormError}
+                </div>
+              )}
+
+              <button
                 onClick={handleSaveSleep}
-                className={`w-full py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold mt-2 relative z-10 border ${COLOR.intelligence.border}`}
+                disabled={savingSleep}
+                className={`w-full py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold mt-2 relative z-10 border ${COLOR.intelligence.border} disabled:opacity-40 disabled:pointer-events-none`}
               >
-                Save Record
+                {savingSleep ? "Saving…" : "Save Record"}
               </button>
             </motion.div>
           </div>
@@ -2533,23 +2880,43 @@ export function ProgressScreen({
               </div>
 
               <div className="flex flex-col gap-4 relative z-10">
-                <label className={`text-xs ${COLOR.success.text}/80 ${FONT.body} uppercase tracking-widest`}>Weight (kg)</label>
+                {/* Label + bounds follow answers.weightUnit; handleSaveWeight converts
+                    back to kg before writing, so storage stays canonical. */}
+                <label className={`text-xs ${COLOR.success.text}/80 ${FONT.body} uppercase tracking-widest`}>
+                  Weight ({weightUnitLabel})
+                </label>
                 <div className="flex gap-4">
-                  <NumericInput 
-                    min="20" max="500"
+                  <NumericInput
+                    min={isLbs ? Math.ceil(MIN_WEIGHT_KG * LBS_PER_KG) : MIN_WEIGHT_KG}
+                    max={isLbs ? Math.floor(MAX_WEIGHT_KG * LBS_PER_KG) : MAX_WEIGHT_KG}
                     allowDecimals={true}
                     value={weightValue}
-                    onChange={(val) => setWeightValue(val)}
+                    onChange={(val) => { setWeightValue(val); setWeightFormError(null); }}
                     className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-light outline-none focus:border-[var(--color-success-border)] transition-all ${FONT.body}`}
                   />
                 </div>
+                {isLbs && typeof weightValue === "number" && isFinite(weightValue) && (
+                  <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide`}>
+                    Stored as {toCanonicalKg(weightValue).toFixed(1)} kg
+                  </span>
+                )}
               </div>
 
-              <button 
+              {weightFormError && (
+                <div
+                  role="alert"
+                  className={`relative z-10 p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text} ${FONT.body}`}
+                >
+                  {weightFormError}
+                </div>
+              )}
+
+              <button
                 onClick={handleSaveWeight}
-                className={`w-full py-3.5 ${COLOR.success.solid} ${COLOR.success.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold mt-2 relative z-10 border ${COLOR.success.border}`}
+                disabled={savingWeight}
+                className={`w-full py-3.5 ${COLOR.success.solid} ${COLOR.success.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold mt-2 relative z-10 border ${COLOR.success.border} disabled:opacity-40 disabled:pointer-events-none`}
               >
-                Save Record
+                {savingWeight ? "Saving…" : "Save Record"}
               </button>
             </motion.div>
           </div>
@@ -2588,8 +2955,30 @@ export function ProgressScreen({
               </div>
 
               <div className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide text-center`}>
-                Align barcode inside the frame to scan
+                {cameraError
+                  ? "The scanner can't reach your camera. You can still log this item by hand."
+                  : "Align barcode inside the frame to scan"}
               </div>
+
+              {/* A denied/unavailable camera is a dead end unless we offer the same
+                  escape hatch the "Product Not Found" and "Lookup Timeout" states do. */}
+              {cameraError && (
+                <button
+                  onClick={() => {
+                    // Deliberately NOT closeBarcodeScanner(): that consumes
+                    // flowLaunchedRef and navigates straight back to /nutrition.
+                    // Hand the flow over to the food modal instead, which consumes
+                    // the ref itself via closeModal() when the user is done.
+                    setIsScanning(false);
+                    setCameraError(null);
+                    setShowManualMode(true);
+                    setShowModal(true);
+                  }}
+                  className={`w-full py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
+                >
+                  Manual Entry
+                </button>
+              )}
 
               <button
                 onClick={closeBarcodeScanner}
@@ -2667,7 +3056,10 @@ export function ProgressScreen({
               </div>
               <div className="flex flex-col gap-2 w-full mt-1">
                 <button
-                  onClick={() => { setLookupTimedOut(false); setShowModal(true); }}
+                  // showManualMode is what actually reveals the manual form; without
+                  // it this button labelled "Manual Entry" dropped the user into Food
+                  // Search instead.
+                  onClick={() => { setLookupTimedOut(false); setShowManualMode(true); setShowModal(true); }}
                   className={`w-full py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
                 >
                   Manual Entry
@@ -2823,50 +3215,15 @@ export function ProgressScreen({
 
               <div className="flex flex-col gap-2 mt-2">
                 <button
-                  disabled={!!scannedProduct.nutritionUnavailable}
-                  onClick={() => {
-                    if (scannedProduct.nutritionUnavailable) return;
-                    const parsedQty = typeof scannedQty === "string" ? parseFloat(scannedQty) : scannedQty;
-                    const qty = isNaN(parsedQty) || parsedQty <= 0 ? 0 : parsedQty;
-                    const label = `${scannedProduct.name} (${qty}${scannedUnit})`;
-
-                    onAddFoodLog({
-                      id: Date.now().toString(),
-                      name: label,
-                      calories: scannedPreview?.calories ?? 0,
-                      protein: scannedPreview?.protein ?? 0,
-                      carbs: scannedPreview?.carbs ?? 0,
-                      fats: scannedPreview?.fat ?? 0,
-                      timestamp: Date.now()
-                    });
-
-                    // Save to recent foods â€” synthesise an NIFood-shaped entry from
-                    // the per-100g OFFProduct values so it can be recalled from the
-                    // NI search modal. "ml" maps to "g" since the scale is identical.
-                    const recentUnit = (scannedUnit === "ml" ? "g" : scannedUnit) as "g" | "kg" | "serving" | "piece";
-                    const syntheticNIFood: NIFood = {
-                      name: scannedProduct.name,
-                      cal: Math.round(scannedProduct.calories),
-                      pro: scannedProduct.protein,
-                      carb: scannedProduct.carbs,
-                      fat: scannedProduct.fat,
-                      category: "Barcode",
-                      gramsPerServing: scannedProduct.servingSizeGrams > 0
-                        ? scannedProduct.servingSizeGrams
-                        : undefined,
-                    };
-                    saveRecentFood(syntheticNIFood, qty, recentUnit);
-                    setRecentFoods(loadRecentFoods());
-
-                    setScannedProduct(null);
-                  }}
-                  className={`w-full py-3.5 text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold ${
+                  disabled={!!scannedProduct.nutritionUnavailable || loggingScanned}
+                  onClick={handleLogScannedProduct}
+                  className={`w-full py-3.5 text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold disabled:opacity-40 disabled:pointer-events-none ${
                     scannedProduct.nutritionUnavailable
                       ? `${COLOR.neutral.solid} ${TEXT.disabled} cursor-not-allowed border ${BORDER.hairline}`
                       : `${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white`
                   }`}
                 >
-                  Log Item
+                  {loggingScanned ? "Logging…" : "Log Item"}
                 </button>
                 <button
                   onClick={() => setScannedProduct(null)}
@@ -2922,6 +3279,7 @@ export function ProgressScreen({
                 <button
                   onClick={() => {
                     setProductNotFound(false);
+                    setShowManualMode(true);
                     setShowModal(true);
                   }}
                   className={`w-full py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}

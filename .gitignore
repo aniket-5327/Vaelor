@@ -4,8 +4,11 @@ dist
 # IDE project metadata (local to each developer's machine)
 .idea/
 
-# Firebase Android config — per-developer/per-environment, not committed
-android/app/google-services.json
+# Firebase Android config — per-developer/per-environment, not committed.
+# Glob, not an exact filename: a `google-services.json.bak-*` copy was sitting
+# untracked-but-unignored in the working tree and would have been swept up by a
+# routine `git add -A`.
+android/app/google-services.json*
 
 # Android release signing — NEVER commit the keystore or its credentials
 android/keystore.properties
