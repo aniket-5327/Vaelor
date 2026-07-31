@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12+ (API 31+) backup/transfer policy.
+
+    On API 31+ android:allowBackup="false" only stops CLOUD backup — device-to-
+    device transfer is governed separately by this file, so without it a D2D
+    transfer would still carry the app's WebView storage (health logs + account
+    email) to the new device. Both channels are excluded here so the manifest's
+    stated intent actually holds on modern Android.
+
+    Every domain is excluded rather than cherry-picking paths: the WebView's
+    localStorage/IndexedDB live under the app's internal data directory and their
+    exact on-disk layout is a WebView implementation detail that can change
+    between versions. Excluding "root" and the specific domains is the only
+    version-stable way to guarantee nothing leaks.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </cloud-backup>
+
+    <device-transfer>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </device-transfer>
+</data-extraction-rules>

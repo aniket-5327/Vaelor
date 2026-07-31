@@ -1,7 +1,27 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+        allowBackup is deliberately false.
+
+        Vaelor's WebView storage holds health data (weight, body fat, sleep,
+        food logs) plus the signed-in account email. With Android Auto Backup
+        enabled that data is copied into the user's Google account backup — a
+        transfer we neither disclose in the Privacy Policy nor declare in the
+        Play Data Safety form. Disabling it keeps on-device health data on the
+        device.
+
+        Cost, accepted knowingly: a guest/offline user (one who never signs in)
+        has no Firestore copy, so their local data does not survive a device
+        transfer or restore. Signed-in users are unaffected — Firestore is their
+        real backup, and it now covers weekly reports too.
+
+        dataExtractionRules is required in addition to allowBackup on Android 12+
+        (API 31+), where cloud backup and device-to-device transfer are governed
+        separately; allowBackup alone would still permit D2D transfer there.
+    -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
