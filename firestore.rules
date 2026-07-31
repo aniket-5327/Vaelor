@@ -130,7 +130,12 @@ service cloud.firestore {
     // DIFFERENT email; that's an inherent limit of a client-only app with no
     // backend, not something this rule can close.
     match /trialClaims/{emailKey} {
-      allow get: if request.auth != null;
+      // Scoped to the caller's own record — request.auth != null alone would let
+      // any signed-in user look up ANY other email's claim doc (whether that
+      // email has used a trial, plus its uid) just by knowing/guessing the email.
+      allow get: if request.auth != null
+        && request.auth.token.email is string
+        && emailKey == request.auth.token.email.lower();
       allow list: if false;
       allow create: if request.auth != null
         && request.auth.token.email is string
@@ -140,6 +145,46 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Value bounds mirror ProgressScreen.tsx's own client-side validation
+    // constants (MANUAL_MAX_CALORIES, MANUAL_MAX_MACRO_GRAMS, MIN/MAX_WEIGHT_KG,
+    // MIN/MAX_SLEEP_MINUTES) exactly, so the two layers agree. Ownership alone
+    // (below) stops a write from touching another user's data, but said nothing
+    // about the VALUES within the writer's own doc — a modified client or a
+    // direct SDK/REST call could otherwise write e.g. calories: -999999 straight
+    // to Firestore, bypassing the app's own form validation entirely. Impact is
+    // confined to the writer's own account (not a cross-user hole), but the app
+    // already holds barcodeCache and dailyUsage to this same bar, so leaving the
+    // user's actual logged health data less validated than a shared barcode
+    // cache was an inconsistency worth closing.
+    function foodLogValid() {
+      return request.resource.data.calories is number
+        && request.resource.data.calories >= 0 && request.resource.data.calories <= 10000
+        && request.resource.data.protein is number
+        && request.resource.data.protein >= 0 && request.resource.data.protein <= 1000
+        && request.resource.data.carbs is number
+        && request.resource.data.carbs >= 0 && request.resource.data.carbs <= 1000
+        && request.resource.data.fats is number
+        && request.resource.data.fats >= 0 && request.resource.data.fats <= 1000;
+    }
+
+    function sleepLogValid() {
+      return request.resource.data.totalMinutes is number
+        && request.resource.data.totalMinutes >= 30 && request.resource.data.totalMinutes <= 960;
+    }
+
+    function weightLogValid() {
+      // Always canonical kg — ProgressScreen converts lbs client-side before save.
+      return request.resource.data.weight is number
+        && request.resource.data.weight >= 20 && request.resource.data.weight <= 500;
+    }
+
+    function workoutLogValid() {
+      return request.resource.data.setsPerformed is number
+        && request.resource.data.setsPerformed >= 0 && request.resource.data.setsPerformed <= 100
+        && request.resource.data.recommendedSets is number
+        && request.resource.data.recommendedSets >= 0 && request.resource.data.recommendedSets <= 100;
+    }
+
     // update is split from read/delete on every log collection below: without also
     // pinning request.resource.data.userId to the existing owner, an update (unlike
     // create) had no check preventing the owner from rewriting userId to a victim's
@@ -147,29 +192,29 @@ service cloud.firestore {
     match /foodLogs/{logId} {
       allow read, delete: if request.auth != null && request.auth.uid == resource.data.userId;
       allow update: if request.auth != null && request.auth.uid == resource.data.userId
-                    && request.resource.data.userId == resource.data.userId;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+                    && request.resource.data.userId == resource.data.userId && foodLogValid();
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId && foodLogValid();
     }
 
     match /sleepLogs/{logId} {
       allow read, delete: if request.auth != null && request.auth.uid == resource.data.userId;
       allow update: if request.auth != null && request.auth.uid == resource.data.userId
-                    && request.resource.data.userId == resource.data.userId;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+                    && request.resource.data.userId == resource.data.userId && sleepLogValid();
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId && sleepLogValid();
     }
 
     match /weightLogs/{logId} {
       allow read, delete: if request.auth != null && request.auth.uid == resource.data.userId;
       allow update: if request.auth != null && request.auth.uid == resource.data.userId
-                    && request.resource.data.userId == resource.data.userId;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+                    && request.resource.data.userId == resource.data.userId && weightLogValid();
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId && weightLogValid();
     }
 
     match /workoutLogs/{logId} {
       allow read, delete: if request.auth != null && request.auth.uid == resource.data.userId;
       allow update: if request.auth != null && request.auth.uid == resource.data.userId
-                    && request.resource.data.userId == resource.data.userId;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+                    && request.resource.data.userId == resource.data.userId && workoutLogValid();
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId && workoutLogValid();
     }
 
     // Write-only, ANONYMOUS analytics events for the nutrition search box.

@@ -79,7 +79,7 @@ import {
   isFirebaseSetupPlaceholder,
   CLOUD_SYNC_ENABLED
 } from "./utils/firebase";
-import { startVaelorPlusTrial, isPremiumAccess, shouldShowTrialExpiryScreen } from "./utils/subscription";
+import { startVaelorPlusTrial, isPremiumAccess, shouldShowTrialExpiryScreen, toPersistableSubscriptionPatch } from "./utils/subscription";
 import { tryConsumeUsage } from "./utils/usageLimits";
 import { initRevenueCat, logInRevenueCat, logOutRevenueCat, onCustomerInfoChange, getCurrentCustomerInfo, mapCustomerInfoToSubscriptionState } from "./utils/revenuecat";
 import type { CustomerInfo } from "@revenuecat/purchases-capacitor";
@@ -586,7 +586,12 @@ function AppInner() {
     applySubscriptionState(patch);
     if (auth.currentUser) {
       try {
-        await updateSubscriptionState(auth.currentUser.uid, patch);
+        // firestore.rules refuses to let the client write subscriptionTier:"premium"
+        // or a store-backed entitlementSource (see the rules file's entitlement
+        // trust-boundary comment) — a real purchase's patch always contains both.
+        // Persist only what the rules actually allow; the un-sanitized patch above
+        // already updated local state, so the UI shows Plus immediately regardless.
+        await updateSubscriptionState(auth.currentUser.uid, toPersistableSubscriptionPatch(patch));
       } catch (err) {
         console.error("[Vaelor Plus] Failed to persist RevenueCat entitlement:", err);
         // Local entitlement already applied above, so the user keeps access this
