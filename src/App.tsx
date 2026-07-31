@@ -73,6 +73,7 @@ import {
   saveUserWorkoutTemplate,
   deleteUserWorkoutTemplate,
   updateSubscriptionState,
+  claimTrialForEmail,
   fetchUserWeeklySnapshots,
   saveUserWeeklySnapshots,
   isFirebaseSetupPlaceholder,
@@ -971,14 +972,31 @@ function AppInner() {
             localStorage.removeItem("hasCreatedProfile");
           }
 
-          applySubscriptionState({
-            subscriptionTier: docData.subscriptionTier,
-            trialStartedAt: docData.trialStartedAt,
-            trialEndsAt: docData.trialEndsAt,
-            entitlementSource: docData.entitlementSource,
-            hasUsedTrial: docData.hasUsedTrial,
-            hasSeenTrialExpiry: docData.hasSeenTrialExpiry,
-          });
+          // CONFIRMED ROOT CAUSE of premium accounts intermittently appearing free
+          // with no change ever made in Firestore: on the timeout-fallback path,
+          // docData.subscriptionTier is buildFallbackDoc()'s hardcoded "free" —
+          // there is no local subscription backup to fall back to the way
+          // onboardingAnswers/onboardingAnalysis have one. applySubscriptionState
+          // merges via {...prev, ...patch}, and an explicit key in patch (even
+          // "free") always wins over prev, so a single slow cold start was enough
+          // to overwrite a real premium/trial tier for that session — invisible in
+          // Firestore because nothing was ever written back, only the in-memory +
+          // localStorage cache was clobbered. `subscriptionState`'s initial value
+          // (line ~558) is lazily read from that same localStorage cache, i.e. the
+          // last known-good tier, so on a timeout the correct move is to leave it
+          // alone rather than overwrite it with a guess.
+          if (!profileFetchTimedOut) {
+            applySubscriptionState({
+              subscriptionTier: docData.subscriptionTier,
+              trialStartedAt: docData.trialStartedAt,
+              trialEndsAt: docData.trialEndsAt,
+              entitlementSource: docData.entitlementSource,
+              hasUsedTrial: docData.hasUsedTrial,
+              hasSeenTrialExpiry: docData.hasSeenTrialExpiry,
+            });
+          } else {
+            console.warn("[Vaelor Plus] Profile fetch timed out — preserving last-known subscription state instead of overwriting it with the offline fallback's default.");
+          }
 
           // Cache the account's usage-cap reference timezone locally so
           // usageLimits.ts can read it synchronously (see its module doc).
@@ -1751,6 +1769,23 @@ function AppInner() {
   // this account has already had a trial (idempotent against double-invocation).
   const handleStartVaelorPlusTrial = async () => {
     if (subscriptionState?.hasUsedTrial) return;
+
+    // Mitigates trial farming via Delete Account + re-signup: hasUsedTrial above
+    // is keyed by Firebase uid, which a deleted account no longer has. This
+    // email-keyed, append-only ledger (firestore.rules: trialClaims) survives
+    // account deletion, so recreating the same Google account cannot claim a
+    // second trial. See claimTrialForEmail's doc comment for the exact mechanism
+    // and its one acknowledged limit (a genuinely different email).
+    if (auth.currentUser?.email) {
+      const claim = await claimTrialForEmail(auth.currentUser.email, auth.currentUser.uid);
+      if (claim === "already-used") {
+        console.warn("[Vaelor Plus] This email has already claimed a Vaelor Plus trial — not granting a second one.");
+        return;
+      }
+      // "unknown" (offline/transient failure) falls through and still grants —
+      // not proof of prior use, and punishing a legitimate new user for a flaky
+      // connection is a worse outcome than the rare double-grant this allows.
+    }
 
     const patch = startVaelorPlusTrial();
     applySubscriptionState(patch);

@@ -119,6 +119,27 @@ service cloud.firestore {
       }
     }
 
+    // Trial-abuse mitigation: an append-only, per-EMAIL claim ledger, as opposed
+    // to hasUsedTrial on /users/{uid} which is keyed by Firebase uid and is
+    // therefore reset by Delete Account + re-signup with the same Google
+    // account. `create` only matches when the document does not already exist —
+    // Firestore reclassifies a second write to the same id as `update`, which is
+    // unconditionally denied below — so once an email claims a trial, nothing
+    // (not even that same client) can ever create, overwrite, or delete the
+    // record. This does not stop a user from signing up with a genuinely
+    // DIFFERENT email; that's an inherent limit of a client-only app with no
+    // backend, not something this rule can close.
+    match /trialClaims/{emailKey} {
+      allow get: if request.auth != null;
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.auth.token.email is string
+        && emailKey == request.auth.token.email.lower()
+        && request.resource.data.claimedAt is string
+        && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
     // update is split from read/delete on every log collection below: without also
     // pinning request.resource.data.userId to the existing owner, an update (unlike
     // create) had no check preventing the owner from rewriting userId to a victim's

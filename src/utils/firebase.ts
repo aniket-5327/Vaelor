@@ -412,6 +412,58 @@ export async function updateOnboardingProfile(
 
 // SUBSCRIPTION / VAELOR PLUS OPERATIONS
 
+/** Normalizes an email to its trialClaims document id. Exported so callers and
+ *  firestore.rules-adjacent tooling agree on the exact same key derivation. */
+export function trialClaimKey(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+/**
+ * Mitigation for trial-farming via Delete Account + re-signup: `hasUsedTrial`
+ * on users/{uid} is keyed by Firebase uid, and deleting the account removes
+ * that uid entirely, so signing back in with the SAME Google account mints a
+ * fresh uid with no trial history. This ledger is keyed by EMAIL instead, in a
+ * top-level `trialClaims` collection that firestore.rules makes append-only:
+ * a client can create its own claim exactly once; nothing can ever update or
+ * delete one (see the rule's own comment for the exact mechanism). Google
+ * Sign-In always returns the same canonical email for a given Google account
+ * regardless of how the user reached the sign-in screen, so this cannot be
+ * defeated by recreating the account — only by signing up with a genuinely
+ * different email, which is an inherent limit of a client-only app with no
+ * backend, not something a Firestore rule can close.
+ *
+ * @returns "claimed" (first time — proceed with granting the trial),
+ *          "already-used" (a claim already exists — do NOT grant),
+ *          "unknown" (couldn't reach Firestore to check — NOT proof of prior
+ *          use; callers should fail open here rather than punish a legitimate
+ *          new user for a flaky connection, matching this file's existing
+ *          posture on ambiguous verification elsewhere).
+ */
+export async function claimTrialForEmail(email: string, uid: string): Promise<"claimed" | "already-used" | "unknown"> {
+  if (!CLOUD_SYNC_ENABLED) return "unknown";
+  try {
+    await ensureFirestoreReady();
+    const key = trialClaimKey(email);
+    await setDoc(doc(db, "trialClaims", key), {
+      claimedAt: new Date().toISOString(),
+      uid,
+    });
+    return "claimed";
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code === "permission-denied") {
+      // The only way firestore.rules denies this specific write (besides an
+      // email/token mismatch, which can't happen since the key is derived from
+      // the caller's own authenticated email) is that the document already
+      // exists — i.e. a create was reclassified as an update, which the rule
+      // blocks unconditionally.
+      return "already-used";
+    }
+    console.error("[Vaelor Plus] Trial claim check failed (not treated as already-used):", err);
+    return "unknown";
+  }
+}
+
 /**
  * Merges a Vaelor Plus subscription-state patch onto users/{uid}. Used for both
  * the app-granted trial (startVaelorPlusTrial) and RevenueCat customer-info
