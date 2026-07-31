@@ -1,5 +1,5 @@
 import { User } from "lucide-react";
-import { BACKGROUND, BORDER, TEXT, SURFACE, COLOR } from "../styles/colors";
+import { BACKGROUND, BORDER, TEXT, SURFACE, COLOR, PALETTE } from "../styles/colors";
 import { FONT } from "../styles/typography";
 import { RADIUS } from "../styles/radii";
 
@@ -10,18 +10,18 @@ interface TopNavigationProps {
   activeTab?: ActiveTab;
 }
 
-// Logo tint per active tab, matching each page's own DS v2 semantic identity
-// (same mapping used by the intro tour): success/emerald = Dashboard's brand
-// home, warning/amber = Nutrition, info/sky = Training's own page identity,
-// intelligence/indigo = Progress analytics, premium/gold = Recovery + its
-// Weekly Report (both Vaelor Plus-gated).
+// Logo tint per active tab, per product direction: neutral/white = Dashboard's
+// home, warning/amber ("yellow") = Nutrition, info/sky = Training's own page
+// identity, success/emerald ("green") = Progress, intelligence/indigo
+// ("purple" — see LEGACY_COLOR_MAP) = Recovery + its Weekly Report (both
+// Vaelor Plus-gated, kept paired).
 const TAB_LOGO_HEX: Record<ActiveTab, string> = {
-  dashboard: COLOR.success.hex.base,
+  dashboard: PALETTE.zinc[50],
   nutrition: COLOR.warning.hex.base,
   training: COLOR.info.hex.base,
-  progress: COLOR.intelligence.hex.base,
-  recovery: COLOR.premium.hex.base,
-  'weekly-report': COLOR.premium.hex.base,
+  progress: COLOR.success.hex.base,
+  recovery: COLOR.intelligence.hex.base,
+  'weekly-report': COLOR.intelligence.hex.base,
 };
 
 // DS v2 reference: tokenized colors/radii. Profile control uses the label
