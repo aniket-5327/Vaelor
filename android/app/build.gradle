@@ -42,7 +42,8 @@ android {
             // Real upload key when keystore.properties is present; debug signing
             // otherwise (keeps local/CI release assembly working without secrets).
             signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

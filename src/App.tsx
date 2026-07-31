@@ -47,6 +47,7 @@ import {
   auth,
   ensureFirestoreReady,
   loginWithGoogle,
+  restoreNativeAuthSession,
   logoutUser, 
   syncUserOnLogin, 
   updateOnboardingProfile,
@@ -750,6 +751,12 @@ function AppInner() {
       setIsAuthLoading(false);
       setFirebaseChecked(true);
       return;
+    }
+
+    if (Capacitor.isNativePlatform()) {
+      restoreNativeAuthSession().catch((err) => {
+        console.warn("[Vaelor Auth] Native auth restoration failed on launch:", err);
+      });
     }
 
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {

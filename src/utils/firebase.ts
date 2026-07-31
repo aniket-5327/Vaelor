@@ -1095,6 +1095,31 @@ export async function saveUserWeeklySnapshots(uid: string, snapshots: WeeklySnap
 }
 
 // Google Authentication Actions
+/**
+ * Restores active native Google Sign-In session on Android launch
+ */
+export async function restoreNativeAuthSession(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform() || !CLOUD_SYNC_ENABLED) return false;
+
+  try {
+    if (auth.currentUser) return true;
+
+    const currentUserResult = await FirebaseAuthentication.getCurrentUser();
+    if (currentUserResult?.user) {
+      const tokenResult = await FirebaseAuthentication.getIdToken();
+      if (tokenResult?.token) {
+        const credential = GoogleAuthProvider.credential(tokenResult.token);
+        await signInWithCredential(auth, credential);
+        console.log("[Vaelor Auth] Restored native Android auth session successfully.");
+        return true;
+      }
+    }
+  } catch (err) {
+    console.warn("[Vaelor Auth] Native session restoration non-fatal error:", err);
+  }
+  return false;
+}
+
 export async function loginWithGoogle(): Promise<void> {
   if (!CLOUD_SYNC_ENABLED || !googleProvider) return;
 
