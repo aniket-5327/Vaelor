@@ -19,6 +19,7 @@ import {
   getVaelorPlusPackages,
   purchaseVaelorPlus,
   restoreVaelorPlusPurchases,
+  getCachedPaidEntitlementVerification,
 } from "../../utils/revenuecat";
 import type { PurchasesPackage, CustomerInfo } from "@revenuecat/purchases-capacitor";
 
@@ -60,7 +61,7 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
   const [busy, setBusy] = useState<"purchase" | "restore" | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "error" | "success" | "info"; message: string } | null>(null);
 
-  const tier = resolveEffectiveTier(subscriptionState);
+  const tier = resolveEffectiveTier(subscriptionState, undefined, getCachedPaidEntitlementVerification());
   const daysLeft = trialDaysRemaining(subscriptionState);
   const ctaLabel = nextTrialCtaLabel(subscriptionState);
 

@@ -20,16 +20,20 @@ public class MainActivity extends BridgeActivity {
     // release launch. Regenerate with:
     //   keytool -list -v -keystore <path> -alias <alias> -storepass <pass>
     // and take the "SHA256:" line, stripped of colons, uppercased.
+    // Authorized SHA-256 certificate fingerprints (uppercase, no colons, 64 hex chars).
     // 1. Official Upload Key SHA-256 (android/vaelor-upload.jks, alias vaelor-upload)
     private static final String UPLOAD_KEY_SHA256 = "99BCE23E1475FC93CC800AA33ECAF0CC3BE43F22E945EFC58EF7AFBEBEFA3EBF";
-    // 2. Local Debug Keystore SHA-256 (~/.android/debug.keystore) — this is
-    // machine-specific; every developer's auto-generated debug keystore has a
-    // different fingerprint, so this exact value only matches THIS machine's
-    // debug keystore. Harmless in practice since the check is skipped entirely
-    // for BuildConfig.DEBUG builds (see verifyAppSignature below) — this constant
-    // only matters for a "release" variant that fell back to debug signing
-    // (see build.gradle's hasReleaseKeystore fallback).
+    // 2. Local Debug Keystore SHA-256 (~/.android/debug.keystore) — machine-specific fallback
     private static final String DEBUG_KEY_SHA256 = "36A11449A8FFAA3E76E16D8C253B9ADF8F5CACC1D9C110A842726320A399669A";
+    // 3. Google Play App Signing Key SHA-256 — replace with the SHA-256 fingerprint from:
+    //    Play Console > Setup > App Integrity > App Signing > App signing key certificate
+    private static final String PLAY_APP_SIGNING_SHA256 = "REPLACE_ME_GET_FROM_PLAY_CONSOLE_SETUP_APP_INTEGRITY";
+
+    private static final java.util.List<String> AUTHORIZED_SHA256_FINGERPRINTS = java.util.Arrays.asList(
+        UPLOAD_KEY_SHA256,
+        DEBUG_KEY_SHA256,
+        PLAY_APP_SIGNING_SHA256
+    );
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,12 +55,19 @@ public class MainActivity extends BridgeActivity {
                 return;
             }
 
-            boolean isValid = currentSha256.equalsIgnoreCase(UPLOAD_KEY_SHA256)
-                           || currentSha256.equalsIgnoreCase(DEBUG_KEY_SHA256);
+            boolean isValid = false;
+            for (String allowedFingerprint : AUTHORIZED_SHA256_FINGERPRINTS) {
+                if (allowedFingerprint != null && !allowedFingerprint.startsWith("REPLACE_ME")) {
+                    if (currentSha256.equalsIgnoreCase(allowedFingerprint)) {
+                        isValid = true;
+                        break;
+                    }
+                }
+            }
 
             if (!isValid) {
                 Log.e(TAG, "SECURITY ALERT: Modified APK detected! Re-signed binary mismatch.");
-                Log.e(TAG, "Expected: " + UPLOAD_KEY_SHA256 + " | Found: " + currentSha256);
+                Log.e(TAG, "Expected one of: " + AUTHORIZED_SHA256_FINGERPRINTS + " | Found: " + currentSha256);
                 finish();
                 System.exit(0);
             } else {

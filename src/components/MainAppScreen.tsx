@@ -25,6 +25,7 @@ import { WorkoutTemplate } from "../utils/workoutTemplates";
 import { User as FirebaseUser } from "firebase/auth";
 import { runPhysiqueCore } from "../utils/bioCalculators";
 import { isPremiumAccess } from "../utils/subscription";
+import { getCachedPaidEntitlementVerification } from "../utils/revenuecat";
 import { computeTrainingContext } from "../utils/trainingEngine";
 import { BACKGROUND, TEXT, COLOR } from "../styles/colors";
 import { RADIUS } from "../styles/radii";
@@ -96,7 +97,7 @@ export function MainAppScreen({
 }: MainAppScreenProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const isVaelorPlus = isPremiumAccess(subscriptionState);
+  const isVaelorPlus = isPremiumAccess(subscriptionState, undefined, getCachedPaidEntitlementVerification());
 
   // Extract clean path and preview status
   const isPreview = location.pathname.startsWith('/preview-');

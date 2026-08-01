@@ -20,6 +20,7 @@ import { button } from "../styles/buttons";
 import { Exercise, OnboardingAnswers, WorkoutLog, SubscriptionState } from "../types";
 import { WorkoutTemplate } from "../utils/workoutTemplates";
 import { isPremiumAccess } from "../utils/subscription";
+import { getCachedPaidEntitlementVerification } from "../utils/revenuecat";
 import type { RecoveryData } from "../utils/recoveryEngine";
 import type { ProgressDiagnosisResult } from "../utils/progressDiagnosisEngine";
 import { LockedFeatureSheet } from "./LockedFeatureSheet";
@@ -62,7 +63,7 @@ export function TrainingScreen({
   onNavigateToVaelorPlus,
   onScroll,
 }: TrainingScreenProps) {
-  const isPremium = isPremiumAccess(subscriptionState);
+  const isPremium = isPremiumAccess(subscriptionState, undefined, getCachedPaidEntitlementVerification());
   const [flow, setFlow] = useState<Flow>(null);
   const [showBuilder, setShowBuilder] = useState(false);
   const [loggingExercise, setLoggingExercise] = useState<Exercise | null>(null);

@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef as useReactRef } from "react";
+import React, { useState, useEffect, useRef as useReactRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Plus, Check, Apple, X, ChevronDown, Moon, Scale, Trash2, Zap, TrendingUp } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
@@ -12,6 +12,7 @@ import { TemplateBuilderOverlay } from "./TemplateBuilder";
 import { LockedFeatureSheet } from "./LockedFeatureSheet";
 import { UsageLimitSheet } from "./UsageLimitSheet";
 import { isPremiumAccess } from "../utils/subscription";
+import { getCachedPaidEntitlementVerification } from "../utils/revenuecat";
 import { tryConsumeUsage, getCachedUsage, isLimitReached } from "../utils/usageLimits";
 import { auth } from "../utils/firebase";
 
@@ -549,7 +550,7 @@ export function ProgressScreen({
   subscriptionState,
   onNavigateToVaelorPlus,
 }: ProgressScreenProps) {
-  const isVaelorPlus = isPremiumAccess(subscriptionState);
+  const isVaelorPlus = isPremiumAccess(subscriptionState, undefined, getCachedPaidEntitlementVerification());
   // Resolve initialFlow synchronously via lazy state initializers so a
   // Nutrition-requested modal/scanner is present in ProgressScreen's very
   // first paint instead of appearing a render later via an effect (which

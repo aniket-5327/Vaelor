@@ -82,7 +82,7 @@ import {
 } from "./utils/firebase";
 import { startVaelorPlusTrial, isPremiumAccess, shouldShowTrialExpiryScreen, toPersistableSubscriptionPatch } from "./utils/subscription";
 import { tryConsumeUsage } from "./utils/usageLimits";
-import { initRevenueCat, logInRevenueCat, logOutRevenueCat, onCustomerInfoChange, getCurrentCustomerInfo, mapCustomerInfoToSubscriptionState } from "./utils/revenuecat";
+import { initRevenueCat, logInRevenueCat, logOutRevenueCat, onCustomerInfoChange, getCurrentCustomerInfo, mapCustomerInfoToSubscriptionState, getCachedPaidEntitlementVerification } from "./utils/revenuecat";
 import type { CustomerInfo } from "@revenuecat/purchases-capacitor";
 import TrialActivationScreen from "./components/TrialActivationScreen";
 import TrialExpiryScreen from "./components/TrialExpiryScreen";
@@ -2598,7 +2598,7 @@ function AppInner() {
     // a multi-item meal template logged while near the cap may only partially
     // apply (known limitation — see final report; a batch-reserve variant of
     // tryConsumeUsage would be needed to reserve N slots atomically).
-    if (!isPremiumAccess(subscriptionState)) {
+    if (!isPremiumAccess(subscriptionState, undefined, getCachedPaidEntitlementVerification())) {
       const { allowed } = await tryConsumeUsage("foodLog");
       if (!allowed) {
         setFoodLogLimitReached(true);

@@ -9,6 +9,7 @@ import { VaelorPlusSection } from "./VaelorPlusSection";
 import { User as FirebaseUser } from "firebase/auth";
 import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED } from "../../utils/firebase";
 import { resolveEffectiveTier, trialDaysRemaining } from "../../utils/subscription";
+import { getCachedPaidEntitlementVerification } from "../../utils/revenuecat";
 import { mockAnswers, mockAiAnalysis } from "../../utils/mockData";
 import { useTheme } from "../../context/ThemeContext";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../../styles/colors";
@@ -121,7 +122,7 @@ export function ProfileDrawer({
     }
   };
 
-  const effectiveTier = resolveEffectiveTier(subscriptionState);
+  const effectiveTier = resolveEffectiveTier(subscriptionState, undefined, getCachedPaidEntitlementVerification());
   const daysLeftInTrial = trialDaysRemaining(subscriptionState);
 
   const handleBack = () => {
