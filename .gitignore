@@ -34,3 +34,6 @@ src/components/Legal/legalContent.generated.ts
 
 # Transient hook state — written by PostToolUse, drained by PreInvocation.
 .agents/.pending-verification
+
+# Per-conversation marker: memory injected once per Antigravity conversation.
+.agents/.memory-injected-*

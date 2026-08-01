@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # PostToolUse hook — runs after every file edit (see .agents/hooks.json).
 #
-# CONTRACT (from Antigravity's own embedded docs — see HOOKS_SCHEMA.md):
-# PostToolUse MUST print a JSON object to stdout, and it expects exactly `{}`.
-# There is NO way to inject anything into the model's context from this event.
-# Anything printed here that isn't JSON causes a protojson unmarshal error and
-# the hook is logged as failed.
+# CONTRACT (see HOOKS_SCHEMA.md): must print exactly `{}` to stdout, and has NO
+# way to inject anything into the model's context. pre-invocation-context.sh is
+# what delivers these findings to the model.
 #
-# So this hook does the WORK (runs tsc, flags risky paths) and writes its
-# findings to a state file. The PreInvocation hook (pre-invocation-context.sh)
-# is what actually delivers those findings into the model's context before its
-# next turn. Splitting it this way is not a stylistic choice — it is the only
-# arrangement the hook contract allows.
+# WHY THE CHECK RUNS DETACHED: hooks run SYNCHRONOUSLY and block the agent loop,
+# and `npx tsc --noEmit` on this project measured 39s — well over the hook
+# timeout, so Antigravity killed the process mid-run every time (logged as
+# `post-tool hook failed: exit status 1`). Raising the timeout would instead
+# freeze the agent for 39 seconds after every single edit. Detaching gives both:
+# the hook returns instantly, and the result lands in the state file whenever
+# it's ready for the next PreInvocation to pick up. The cost is that a finding
+# may surface one turn later than the edit that caused it — acceptable, since
+# the alternative is it never surfacing at all.
 set -uo pipefail
 
 REPO="C:/Dev/Vaelor"
@@ -21,16 +23,8 @@ cd "$REPO" 2>/dev/null || { echo '{}'; exit 0; }
 
 CHANGED="$(git status --porcelain 2>/dev/null | awk '{print $2}' || true)"
 
-# Accumulate findings; the PreInvocation hook drains this file.
+# Fast, synchronous checks (pure string matching, no subprocess) go inline.
 {
-  if echo "$CHANGED" | grep -qE '\.tsx?$'; then
-    TSC_OUT="$(npx tsc --noEmit 2>&1 || true)"
-    if [ -n "$TSC_OUT" ]; then
-      echo "TYPE ERRORS present after your last edit (npx tsc --noEmit):"
-      echo "$TSC_OUT" | head -25
-    fi
-  fi
-
   if echo "$CHANGED" | grep -qE '^android/'; then
     echo "android/ was modified. npm run build and tsc do NOT validate Java/Gradle/manifest changes. Before claiming done, run ./gradlew :app:compileDebugJavaWithJavac, and ./gradlew :app:assembleRelease if the change is release-only (minifyEnabled, signing, ProGuard). Debug passing proves nothing about release."
   fi
@@ -40,6 +34,19 @@ CHANGED="$(git status --porcelain 2>/dev/null | awk '{print $2}' || true)"
   fi
 } >> "$PENDING" 2>/dev/null
 
-# Required by the contract. Must be the ONLY thing on stdout.
+# The slow one runs detached so this hook can return immediately.
+if echo "$CHANGED" | grep -qE '\.tsx?$'; then
+  (
+    TSC_OUT="$(npx tsc --noEmit 2>&1 || true)"
+    if [ -n "$TSC_OUT" ]; then
+      {
+        echo "TYPE ERRORS present after a recent edit (npx tsc --noEmit):"
+        echo "$TSC_OUT" | head -25
+      } >> "$PENDING" 2>/dev/null
+    fi
+  ) </dev/null >/dev/null 2>&1 &
+  disown 2>/dev/null || true
+fi
+
 echo '{}'
 exit 0

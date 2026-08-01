@@ -26,20 +26,28 @@ PENDING="$REPO/.agents/.pending-verification"
 
 PAYLOAD="$(timeout 3 cat - 2>/dev/null || true)"
 
-INVOCATION_NUM="$(printf '%s' "$PAYLOAD" | python -c "
+CONV_ID="$(printf '%s' "$PAYLOAD" | python -c "
 import sys, json
 try:
-    print(json.load(sys.stdin).get('invocationNum', 0))
+    print(json.load(sys.stdin).get('conversationId', ''))
 except Exception:
-    print(0)
-" 2>/dev/null || echo 0)"
+    print('')
+" 2>/dev/null || echo '')"
 
 MSG=""
 
-# --- 1. Session memory, first invocation only ---------------------------------
-# Only on invocationNum 1: this fires before EVERY model call, and re-injecting
-# history on every turn would burn context for no benefit.
-if [ "$INVOCATION_NUM" = "1" ] && [ -f "$MEMORY" ]; then
+# --- 1. Session memory, once per conversation ---------------------------------
+# Gated on a per-conversation marker file rather than invocationNum == 1. The
+# invocationNum approach was wrong: it only ever fires at the very start of a
+# conversation, so enabling this mid-conversation (or testing it in an existing
+# one) silently injects nothing — which is exactly how it failed its first real
+# test. A marker keyed on conversationId fires once per conversation whenever
+# that conversation first reaches this hook, which is the actual intent.
+MARKER=""
+[ -n "$CONV_ID" ] && MARKER="$REPO/.agents/.memory-injected-$CONV_ID"
+
+if { [ -z "$MARKER" ] || [ ! -f "$MARKER" ]; } && [ -f "$MEMORY" ]; then
+  [ -n "$MARKER" ] && touch "$MARKER" 2>/dev/null || true
   RECENT="$(python -c "
 import sys, re
 # Windows Python defaults stdout to cp1252, which cannot encode the em-dashes
