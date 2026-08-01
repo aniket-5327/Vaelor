@@ -90,6 +90,7 @@ if (CLOUD_SYNC_ENABLED) {
 let getFirestore!: typeof import("firebase/firestore").getFirestore;
 let doc!: typeof import("firebase/firestore").doc;
 let getDoc!: typeof import("firebase/firestore").getDoc;
+let getDocFromServer!: typeof import("firebase/firestore").getDocFromServer;
 let setDoc!: typeof import("firebase/firestore").setDoc;
 let addDoc!: typeof import("firebase/firestore").addDoc;
 let collection!: typeof import("firebase/firestore").collection;
@@ -119,6 +120,7 @@ export function ensureFirestoreReady(): Promise<typeof import("firebase/firestor
       getFirestore = fs.getFirestore;
       doc = fs.doc;
       getDoc = fs.getDoc;
+      getDocFromServer = fs.getDocFromServer;
       setDoc = fs.setDoc;
       addDoc = fs.addDoc;
       collection = fs.collection;
@@ -238,6 +240,25 @@ export interface VaelorUserDoc {
   entitlementSource?: EntitlementSource;
   hasUsedTrial?: boolean;
   hasSeenTrialExpiry?: boolean;
+  /**
+   * TRANSIENT — set in memory by syncUserOnLogin, NEVER written to Firestore
+   * (it is always assigned after any setDoc call, never before).
+   *
+   * True only when this profile reflects an answer we actually got FROM THE
+   * SERVER. False when it came from Firestore's local cache, from an offline
+   * fallback, or from an error path.
+   *
+   * Why this exists: getDoc() with the default source falls back to the local
+   * cache when the backend can't be reached, and because this app deliberately
+   * runs WITHOUT persistent local cache, that fallback returns a snapshot whose
+   * exists() is FALSE — indistinguishable, without this flag, from "this account
+   * genuinely has no profile". At cold boot on Android the WebView's network
+   * stack and the refreshed auth token are frequently not ready yet, so this is
+   * the COMMON case, not a rare one. Callers must never take a destructive
+   * action (wiping a local profile, overwriting a cloud one, demoting a tier)
+   * on a read where this is false.
+   */
+  __profileReadAuthoritative?: boolean;
   // Free-tier daily usage caps (usageLimits.ts) reset at LOCAL midnight, but
   // "local" was previously whichever device happened to be asking — two
   // devices in different timezones got two different dateKey documents for
@@ -273,7 +294,34 @@ export async function syncUserOnLogin(
   const pathForError = `users/${firebaseUser.uid}`;
 
   try {
-    const s = await getDoc(userRef);
+    let s = await getDoc(userRef);
+    // See VaelorUserDoc.__profileReadAuthoritative. A cache-sourced snapshot
+    // proves nothing about what the server holds — and with no persistent cache
+    // configured, a cache-sourced read of a never-loaded doc always reports
+    // exists() === false.
+    let fromCache = s.metadata.fromCache;
+
+    // ESCALATE. Suppressing the destructive consequences of a cache-only read is
+    // necessary but not sufficient: the profile still has to actually LOAD, or a
+    // returning user is left staring at the Welcome screen with no way back into
+    // their account except signing out and in again (the exact reported symptom).
+    // getDocFromServer bypasses the cache entirely and is the only way to get a
+    // definitive answer. It REJECTS rather than silently degrading when the
+    // backend is unreachable, which is precisely the behaviour wanted here —
+    // that lands in the offline fallback below with the local profile intact.
+    if (fromCache) {
+      try {
+        s = await getDocFromServer(userRef);
+        fromCache = s.metadata.fromCache;
+      } catch (serverErr) {
+        console.warn(
+          "[Vaelor Profile Sync] Cached read escalated to a direct server read, which failed " +
+          "(genuinely offline / backend unreachable). Falling back to local state.",
+          serverErr
+        );
+      }
+    }
+
     if (s.exists()) {
       const data = s.data() as VaelorUserDoc;
       // Backfill for accounts created before referenceTimeZone existed — best
@@ -288,22 +336,64 @@ export async function syncUserOnLogin(
           console.warn("[Vaelor] referenceTimeZone backfill failed (non-fatal):", e)
         );
       }
+      data.__profileReadAuthoritative = !fromCache;
+      if (!data.onboardingAnswers || !data.onboardingAnalysis) {
+        // Diagnostic (console.warn so it survives the production bundle's
+        // console.log stripping): distinguishes "the server really has no
+        // profile for this account" from "we misread a good doc".
+        console.warn(
+          "[Vaelor Profile Diag] users/" + firebaseUser.uid +
+          " fromCache=" + fromCache +
+          " keys=" + JSON.stringify(Object.keys(data)) +
+          " hasAnswers=" + !!data.onboardingAnswers +
+          " hasAnalysis=" + !!data.onboardingAnalysis +
+          " profileCompleted=" + String(data.profileCompleted)
+        );
+      }
       return data;
-    } else {
-      const newDoc: VaelorUserDoc = {
+    }
+
+    if (fromCache) {
+      // "Doesn't exist" ACCORDING TO AN EMPTY LOCAL CACHE — not according to the
+      // server. Creating the doc here would run the setDoc below, which has no
+      // { merge: true } and carries onboardingAnswers: null, and would therefore
+      // OVERWRITE a real, complete cloud profile with nulls. That is exactly the
+      // bug this guard exists to prevent: on Android cold boot this path is hit
+      // routinely (network/auth not ready), so the write was a live data-loss
+      // risk every single launch, not a rare edge case.
+      console.warn(
+        "[Vaelor Profile Sync] User doc read was served from cache (server unreachable at this moment) — " +
+        "treating as INCONCLUSIVE rather than 'no profile'. Not creating/overwriting the cloud doc."
+      );
+      return {
         uid: firebaseUser.uid,
         name: firebaseUser.displayName || "Elite Athlete",
         email: firebaseUser.email || "",
-        createdAt: new Date().toISOString(),
+        createdAt: "",
         profileCompleted: onboardingAnswersBackup !== null,
         onboardingAnswers: onboardingAnswersBackup,
         onboardingAnalysis: onboardingAnalysisBackup || null,
         subscriptionTier: DEFAULT_TIER,
-        referenceTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+        __profileReadAuthoritative: false
       };
-      await setDoc(userRef, newDoc);
-      return newDoc;
     }
+
+    // Authoritative "this account has no doc" — a genuinely new user.
+    const newDoc: VaelorUserDoc = {
+      uid: firebaseUser.uid,
+      name: firebaseUser.displayName || "Elite Athlete",
+      email: firebaseUser.email || "",
+      createdAt: new Date().toISOString(),
+      profileCompleted: onboardingAnswersBackup !== null,
+      onboardingAnswers: onboardingAnswersBackup,
+      onboardingAnalysis: onboardingAnalysisBackup || null,
+      subscriptionTier: DEFAULT_TIER,
+      referenceTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+    };
+    await setDoc(userRef, newDoc);
+    // Assigned only AFTER the write so the transient flag is never persisted.
+    newDoc.__profileReadAuthoritative = true;
+    return newDoc;
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
     const isOfflineErr = !navigator.onLine || 
@@ -334,7 +424,10 @@ export async function syncUserOnLogin(
         profileCompleted: answers !== null,
         onboardingAnswers: answers,
         onboardingAnalysis: analysis,
-        subscriptionTier: DEFAULT_TIER
+        subscriptionTier: DEFAULT_TIER,
+        // Synthesised locally because the server was unreachable — proves
+        // nothing about what the cloud actually holds.
+        __profileReadAuthoritative: false
       };
     }
 
@@ -360,7 +453,9 @@ export async function syncUserOnLogin(
       profileCompleted: answers !== null,
       onboardingAnswers: answers,
       onboardingAnalysis: analysis,
-      subscriptionTier: DEFAULT_TIER
+      subscriptionTier: DEFAULT_TIER,
+      // Error path — synthesised from local state, never confirmed by the server.
+      __profileReadAuthoritative: false
     };
   }
 }

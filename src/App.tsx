@@ -568,6 +568,14 @@ function AppInner() {
     }
   });
 
+  // Always-current mirror of subscriptionState for callbacks that outlive the
+  // render they were created in. applyCustomerInfo is handed to RevenueCat's
+  // onCustomerInfoChange listener exactly once at init, so reading
+  // `subscriptionState` directly inside it would capture the value from that
+  // first render forever.
+  const subscriptionStateRef = useRef<SubscriptionState | null>(subscriptionState);
+  subscriptionStateRef.current = subscriptionState;
+
   /** Updates subscriptionState in React state + localStorage cache together. */
   const applySubscriptionState = (patch: Partial<SubscriptionState>) => {
     setSubscriptionState(prev => {
@@ -583,7 +591,17 @@ function AppInner() {
   // our SubscriptionState, updates React state immediately (so gates unlock
   // without an app restart), then best-effort persists to Firestore.
   const applyCustomerInfo = async (info: CustomerInfo) => {
-    const patch = mapCustomerInfoToSubscriptionState(info);
+    // `previous` MUST be passed. Without it, every branch in
+    // mapCustomerInfoToSubscriptionState that depends on the account's current
+    // state is dead code — including the guard that protects a console-granted
+    // 'promo' comp/QA account from being overwritten. RevenueCat legitimately
+    // reports "no active entitlement" for a promo account (there is no store
+    // purchase behind it), so the function fell through to
+    // `{ entitlementSource: "none" }` and that got persisted to Firestore on
+    // EVERY launch — silently erasing the promo grant minutes after it was set.
+    // Confirmed on-device: the live user doc's entitlementSource had been
+    // rewritten to "none" and RevenueCat reported zero entitlements.
+    const patch = mapCustomerInfoToSubscriptionState(info, subscriptionStateRef.current);
     applySubscriptionState(patch);
     if (auth.currentUser) {
       try {
@@ -896,7 +914,9 @@ function AppInner() {
             profileCompleted: backupAnswers !== null,
             onboardingAnswers: backupAnswers,
             onboardingAnalysis: backupAnalysis || null,
-            subscriptionTier: "free" as const
+            subscriptionTier: "free" as const,
+            // Synthesised locally on timeout — never treat as the cloud's answer.
+            __profileReadAuthoritative: false
           });
 
           // 3.5s is aggressive for a cold start on mobile data (the log fetches
@@ -974,14 +994,52 @@ function AppInner() {
           // Strictly gated on !profileFetchTimedOut: on the fallback path docData
           // is synthesised from local backups, so treating its empty profile as
           // authoritative would delete a good local profile on a flaky network.
-          if (!profileFetchTimedOut && !docData.onboardingAnswers && !docData.onboardingAnalysis) {
-            console.warn("[Vaelor Profile Sync] Cloud profile is empty — clearing stale local profile cache (post-erase reconciliation).");
+          //
+          // WHY THIS NO LONGER DELETES ANYTHING — confirmed on-device by dumping
+          // the live document (adb logcat + the Profile Diag warn in firebase.ts):
+          // the signed-in account's users/{uid} doc had been reduced to a 2-field
+          // stub, keys=["entitlementSource","referenceTimeZone"] — both of which
+          // are written by { merge: true } calls, i.e. what remains after a doc is
+          // deleted and then partially re-created. The onboarding profile was NOT
+          // in the cloud at all, so "cloud is empty" was TRUE, authoritative, and
+          // yet completely the wrong thing to act on: localStorage held the user's
+          // ONLY surviving copy, and this branch deleted it on every single cold
+          // launch, dropping a fully-onboarded user onto "Begin Onboarding UI".
+          //
+          // The cloud being empty while local has a complete profile means the
+          // CLOUD is the damaged side. Heal upward instead of destroying downward.
+          // A wipe now requires positive proof the user actually asked to erase —
+          // the erase/delete flows set vaelor_erase_in_progress before touching
+          // anything and clear it on success, so an interrupted erase (the case
+          // this branch originally existed for) still reconciles correctly.
+          const eraseWasInterrupted = localStorage.getItem("vaelor_erase_in_progress") === "1";
+          const cloudProfileEmpty =
+            docData.__profileReadAuthoritative && !profileFetchTimedOut &&
+            !docData.onboardingAnswers && !docData.onboardingAnalysis;
+
+          if (cloudProfileEmpty && eraseWasInterrupted) {
+            console.warn("[Vaelor Profile Sync] Cloud profile is empty and an erase was in progress — completing that erase locally.");
             setAnswers(null);
             setAiAnalysis(null);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
             localStorage.removeItem("hasCompletedOnboarding");
             localStorage.removeItem("hasCreatedProfile");
+            localStorage.removeItem("vaelor_erase_in_progress");
+          } else if (cloudProfileEmpty && backupAnswers && backupAnalysis) {
+            // Self-heal: local is intact, cloud is not. Restore the cloud from
+            // local and keep the user signed in and onboarded.
+            console.warn("[Vaelor Profile Sync] Cloud profile is missing but this device holds a complete profile — restoring the cloud copy from local.");
+            setAnswers(backupAnswers);
+            setAiAnalysis(backupAnalysis);
+            try {
+              await updateOnboardingProfile(firebaseUser.uid, backupAnswers, backupAnalysis);
+              console.warn("[Vaelor Profile Sync] Cloud profile successfully restored from this device.");
+            } catch (healErr) {
+              // Non-fatal: the user keeps working from local this session and the
+              // next launch will try again.
+              console.error("[Vaelor Profile Sync] Failed to restore cloud profile from local:", healErr);
+            }
           }
 
           // CONFIRMED ROOT CAUSE of premium accounts intermittently appearing free
@@ -997,7 +1055,14 @@ function AppInner() {
           // (line ~558) is lazily read from that same localStorage cache, i.e. the
           // last known-good tier, so on a timeout the correct move is to leave it
           // alone rather than overwrite it with a guess.
-          if (!profileFetchTimedOut) {
+          // The timeout flag alone was an INCOMPLETE fix (see the profile branch
+          // above for the full explanation): a cache-served read resolves fast,
+          // so profileFetchTimedOut stays false, yet its subscriptionTier is the
+          // synthesised DEFAULT_TIER "free" — which is precisely how a real
+          // premium account intermittently rendered as free with nothing ever
+          // having changed in Firestore. Require an authoritative server read
+          // before believing ANY tier value.
+          if (!profileFetchTimedOut && docData.__profileReadAuthoritative) {
             applySubscriptionState({
               subscriptionTier: docData.subscriptionTier,
               trialStartedAt: docData.trialStartedAt,
@@ -1007,7 +1072,7 @@ function AppInner() {
               hasSeenTrialExpiry: docData.hasSeenTrialExpiry,
             });
           } else {
-            console.warn("[Vaelor Plus] Profile fetch timed out — preserving last-known subscription state instead of overwriting it with the offline fallback's default.");
+            console.warn("[Vaelor Plus] Profile read was not authoritative (timed out, or served from Firestore's local cache) — preserving last-known subscription state instead of overwriting it with a synthesised default.");
           }
 
           // Cache the account's usage-cap reference timezone locally so
@@ -1884,9 +1949,16 @@ function AppInner() {
 
   const handleEraseAllData = async () => {
     if (CLOUD_SYNC_ENABLED && user) {
+      // Marks the erase as started BEFORE anything is destroyed. If the app dies
+      // between the cloud delete and the local wipe, the next launch sees an
+      // empty cloud profile alongside an intact local one; this flag is what
+      // tells that reconciliation "the emptiness is intentional, finish the
+      // erase" instead of "the cloud is damaged, restore it from local".
+      localStorage.setItem("vaelor_erase_in_progress", "1");
       try {
         await eraseUserCloudData(user.uid);
       } catch (err) {
+        localStorage.removeItem("vaelor_erase_in_progress");
         console.error("Failed to erase cloud data:", err);
         // Abort: do NOT wipe local state or navigate away. eraseUserCloudData now
         // throws when the cloud delete didn't fully land, so wiping local here
@@ -1924,6 +1996,9 @@ function AppInner() {
     localStorage.removeItem("hasCompletedOnboarding");
     localStorage.removeItem("hasCreatedProfile");
     localStorage.removeItem("vaelor_session_active");
+    // Erase completed end-to-end — clear the marker so a future empty-cloud
+    // reading is treated as damage to repair, not as an unfinished erase.
+    localStorage.removeItem("vaelor_erase_in_progress");
 
     navigate('/');
   };
