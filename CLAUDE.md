@@ -64,6 +64,51 @@ DS v2 migration is complete. All new UI work must utilize the canonical Design S
 - Verify whether an issue is production-only or local-only.
 - Check build impact before deleting files.
 
+## Verification Discipline (mandatory — root-caused from real incidents in this repo)
+
+These exist because every one of them was violated at least once and caused real
+damage: a broken build shipped to `main`, a signature check that would have
+killed the app for every user, a data-corruption bug that erased a paying
+customer's profile and entitlement on every cold launch. "The change looks
+correct" and "the change is correct" are different claims — only make the
+second one after doing the verification below.
+
+1. **Never report success without independently proving it.** Running the
+   relevant build/test command and showing its real output is not optional
+   busywork — it is the difference between "should work" and "works." A
+   summary of intended changes is not a verification result.
+2. **Native/Android changes need a real Gradle build, not just `npm run build`.**
+   `npm run build` only proves the web bundle compiles; it says nothing about
+   `AndroidManifest.xml`, `build.gradle`, or Java/Kotlin files. Changes to those
+   require `./gradlew :app:compileDebugJavaWithJavac` (and `assembleRelease`
+   specifically if the change is release-only, e.g. `minifyEnabled`) before
+   calling it done.
+3. **A config change gated to `release` must be verified against `release`,
+   not inferred from `debug` succeeding.** They use different manifests,
+   different ProGuard/R8 behavior, and different signing. Debug passing proves
+   nothing about release.
+4. **Every Firestore write must be reasoned through for the "document doesn't
+   exist yet" case.** `setDoc(ref, patch, { merge: true })` against a missing
+   document *creates* it — including from an empty `{}` patch. A `setDoc`
+   without `{ merge: true }` replaces the whole document. Before writing,
+   state explicitly whether the target document is guaranteed to exist, and
+   if not, what happens to its other fields.
+5. **A hardcoded credential/hash constant must have its byte length and
+   algorithm checked, not just its presence.** A SHA-1 fingerprint pasted into
+   a SHA-256 comparison compiles fine and fails 100% of the time at runtime.
+6. **Disclose every change in a commit, not just the one that was asked for.**
+   Bundling an unrelated, higher-risk change (enabling minification, changing
+   a signing config) into a commit titled for something else is how a
+   reviewer — human or AI — approves something they never actually saw.
+7. **"Persists across a restart" is a claim that requires an actual restart to
+   test.** Session-only state can look identical to durably-persisted state
+   right up until the process is killed. Force-stop and relaunch (or the
+   equivalent for the platform) before claiming persistence works.
+8. **When investigating unexplained behavior, prefer a real read of the
+   actual runtime state (device logs, direct document reads) over a second
+   plausible-sounding theory.** Two wrong theories in a row is a sign to stop
+   guessing and go get evidence, not to guess a third time.
+
 ## Before Every Commit
 
 Confirm:
