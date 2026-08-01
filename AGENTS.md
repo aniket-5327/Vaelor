@@ -44,6 +44,24 @@ So, non-negotiably:
 - State every change you made in your summary, including ones that weren't
   explicitly asked for (e.g. flipping `minifyEnabled`). Silent scope creep in
   an unrelated commit is how a broken change ships unreviewed.
+- If a function's whole job is to compare new state against existing/previous
+  state, check every call site actually passes that previous state in. A
+  missing argument doesn't throw — it silently makes the protective branches
+  built around it unreachable. This exact mistake let RevenueCat's
+  "don't touch a comp/QA account" guard sit dead in the code while a
+  console-granted premium account got silently demoted on every launch.
+- When two async operations both touch the same piece of state, check which
+  one can actually resolve first — don't assume they run in the order they're
+  written. Measured on-device: RevenueCat's customer-info callback regularly
+  resolved *before* the Firestore profile fetch on a cold launch, so code that
+  read "the current cached state" inside that callback was reading a stale
+  value, not the one the surrounding code implied.
+- A new code path has to be checked against the app's *existing* configuration
+  for internal consistency, not just checked to compile. A native
+  session-restore function was added that depended on the native Firebase
+  Auth SDK holding a signed-in session — but this project's own
+  `capacitor.config.ts` sets `skipNativeAuth: true` specifically so that SDK
+  is never signed into. The function compiled fine and did nothing.
 
 ## Do not extract or use credentials from local tool configs
 
