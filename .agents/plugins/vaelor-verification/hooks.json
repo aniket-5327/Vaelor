@@ -1,0 +1,28 @@
+{
+  "vaelor-verification": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ../../hooks/post-edit-check.sh",
+            "timeout": 25
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ../../hooks/pre-stop-summary.sh",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
