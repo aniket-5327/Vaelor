@@ -2801,6 +2801,20 @@ function AppInner() {
                <ScreenErrorBoundary screenName="welcome">
                 <WelcomeScreen
                   onStart={() => {
+                    // A signed-in user landing here with hasSavedProfile:false almost
+                    // always means the local cache (or a slow/failed Firestore fetch on
+                    // this launch) came back empty, NOT that they're actually a new
+                    // account — their real profile is very likely still intact in
+                    // Firestore. Confirm before wiping local state and routing into a
+                    // fresh onboarding flow, since completing it would overwrite that
+                    // real profile. Guest/new users (not authenticated yet) are
+                    // unaffected — nothing of theirs exists to lose.
+                    if (CLOUD_SYNC_ENABLED && user) {
+                      const proceed = window.confirm(
+                        "You're signed in, but we couldn't confirm your existing profile on this device. Starting a new setup will NOT delete your account, but completing it will overwrite what's saved. If you already use Vaelor, try closing and reopening the app first (or check your connection) instead.\n\nContinue with a new setup anyway?"
+                      );
+                      if (!proceed) return;
+                    }
                     // Start fresh: wipe temporary credentials and reset React memory state to onboarding cleanly
                     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
                     localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
