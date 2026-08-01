@@ -14,6 +14,13 @@ if (hasReleaseKeystore) {
 android {
     namespace = "com.vaelor.app"
     compileSdk = rootProject.ext.compileSdkVersion
+    // BuildConfig generation is opt-in on this AGP version (not automatic like
+    // older versions) — MainActivity.java's signature-verification check reads
+    // BuildConfig.DEBUG, which does not exist without this flag and fails the
+    // module's compile entirely, for both debug and release.
+    buildFeatures {
+        buildConfig true
+    }
     defaultConfig {
         applicationId "com.vaelor.app"
         minSdkVersion rootProject.ext.minSdkVersion

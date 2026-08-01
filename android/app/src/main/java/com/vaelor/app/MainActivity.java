@@ -13,11 +13,23 @@ public class MainActivity extends BridgeActivity {
 
     private static final String TAG = "VaelorSecurity";
 
-    // Authorized SHA-256 certificate fingerprints (uppercase, no colons)
-    // 1. Official Upload Key SHA-256
-    private static final String UPLOAD_KEY_SHA256 = "1188C1165652266DED6759D17F9B7EC9EB52A218";
-    // 2. Local Debug Keystore SHA-256
-    private static final String DEBUG_KEY_SHA256 = "5E8F16062EA3CD2C4A0D547876BAA6F38CABF625";
+    // Authorized SHA-256 certificate fingerprints (uppercase, no colons, 64 hex
+    // chars). The previous values here were 40 characters — SHA-1 length, not
+    // SHA-256 — so the comparison below could never match ANY build, including
+    // ones signed with the real upload key, and would kill the app on every
+    // release launch. Regenerate with:
+    //   keytool -list -v -keystore <path> -alias <alias> -storepass <pass>
+    // and take the "SHA256:" line, stripped of colons, uppercased.
+    // 1. Official Upload Key SHA-256 (android/vaelor-upload.jks, alias vaelor-upload)
+    private static final String UPLOAD_KEY_SHA256 = "99BCE23E1475FC93CC800AA33ECAF0CC3BE43F22E945EFC58EF7AFBEBEFA3EBF";
+    // 2. Local Debug Keystore SHA-256 (~/.android/debug.keystore) — this is
+    // machine-specific; every developer's auto-generated debug keystore has a
+    // different fingerprint, so this exact value only matches THIS machine's
+    // debug keystore. Harmless in practice since the check is skipped entirely
+    // for BuildConfig.DEBUG builds (see verifyAppSignature below) — this constant
+    // only matters for a "release" variant that fell back to debug signing
+    // (see build.gradle's hasReleaseKeystore fallback).
+    private static final String DEBUG_KEY_SHA256 = "36A11449A8FFAA3E76E16D8C253B9ADF8F5CACC1D9C110A842726320A399669A";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
