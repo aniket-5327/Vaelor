@@ -155,7 +155,7 @@ export function TrainingScreen({
       )}
 
       {/* ── Templates flow ── */}
-      {flow === "templates" && !showBuilder && (
+      {flow === "templates" && !showBuilder && !loggingExercise && (
         <TemplateListSheet
           templates={workoutTemplates}
           onAdd={() => setShowBuilder(true)}
@@ -175,7 +175,7 @@ export function TrainingScreen({
       )}
 
       {/* ── Recent workouts flow ── */}
-      {flow === "recent" && (
+      {flow === "recent" && !loggingExercise && (
         <RecentWorkoutsSheet
           logs={recentWorkouts}
           onSelectExercise={(name) => setLoggingExercise({ name, muscleGroup: "Full Body", equipment: "Bodyweight" })}
