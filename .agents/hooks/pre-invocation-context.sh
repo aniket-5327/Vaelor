@@ -64,11 +64,20 @@ try:
 except Exception:
     sys.exit(0)
 
-# Split on session headings, keep the last few.
+# Walk BACKWARDS and keep the most recent sessions that actually have content.
+#
+# Taking sessions[-3:] blindly was wrong: the Stop hook's own auto-generated
+# entries have '*Not auto-summarizable*' bodies, so three of them in a row
+# pushed every substantive hand-written session out of the window and injected
+# nothing but headings. Verified live — the agent received session numbers and
+# dates and correctly reported it had no actual detail. The auto-recorder was
+# burying the very history it exists to preserve.
 parts = re.split(r'^### Session ', text, flags=re.M)
 sessions = ['### Session ' + p for p in parts[1:]]
 out = []
-for s in sessions[-3:]:
+for s in reversed(sessions):
+    if len(out) >= 3:
+        break
     lines = s.split(chr(10))
     heading = lines[0].strip()
     # Pull just the two sections that matter for continuity.
@@ -79,7 +88,12 @@ for s in sessions[-3:]:
             content = ' '.join(m.group(1).split())
             if content and not content.startswith('*Not auto'):
                 body.append(sec.replace('#### ', '') + ': ' + content[:300])
-    out.append(heading + (' | ' + ' | '.join(body) if body else ''))
+    # Skip contentless auto-generated stubs entirely rather than spending one of
+    # the three slots on a bare heading that tells the agent nothing.
+    if not body:
+        continue
+    out.append(heading + ' | ' + ' | '.join(body))
+out.reverse()
 print(chr(10).join('- ' + o for o in out))
 " "$MEMORY" 2>/dev/null || true)"
 
