@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ../../hooks/post-edit-check.sh",
+            "command": "C:\\Users\\anike\\AppData\\Local\\Programs\\Git\\bin\\bash.exe C:\\Dev\\Vaelor\\.agents\\hooks\\post-edit-check.sh",
             "timeout": 25
           }
         ]
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ../../hooks/pre-stop-summary.sh",
+            "command": "C:\\Users\\anike\\AppData\\Local\\Programs\\Git\\bin\\bash.exe C:\\Dev\\Vaelor\\.agents\\hooks\\pre-stop-summary.sh",
             "timeout": 15
           }
         ]
