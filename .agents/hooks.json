@@ -1,5 +1,12 @@
 {
   "vaelor-verification": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "C:\\Users\\anike\\AppData\\Local\\Programs\\Git\\bin\\bash.exe C:\\Dev\\Vaelor\\.agents\\hooks\\pre-invocation-context.sh",
+        "timeout": 20
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "write_file|replace_file_content|multi_replace_file_content",

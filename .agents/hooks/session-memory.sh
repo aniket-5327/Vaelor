@@ -72,6 +72,13 @@ COMMANDS=""
 if [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ]; then
   REQUEST="$(python -c "
 import sys, json, re
+# See pre-invocation-context.sh — Windows cp1252 stdout cannot encode the
+# Unicode that appears in real user prompts; without this the extraction
+# fails silently.
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
 path = sys.argv[1]
 try:
     with open(path, encoding='utf-8') as f:
@@ -99,6 +106,10 @@ except Exception:
   # this whole verification effort exists to catch.
   COMMANDS="$(python -c "
 import sys, json, re
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
 path = sys.argv[1]
 total = 0
 failed = []
@@ -197,5 +208,8 @@ COMMITS_MD="$(printf '%s\n' "$NEW_COMMITS" | grep -v '^$' | sed 's/^/- /' || tru
   echo "- Full transcript: \`${TRANSCRIPT:-unknown}\`"
 } >> "$MEMORY"
 
-echo "[hook] Appended Session $NEXT_N to docs/project/CLAUDE_MEMORY.md"
+# Stop hooks must emit JSON. A `decision` of anything other than "continue"
+# lets the agent stop normally; emitting plain text here caused a protojson
+# unmarshal error and the hook was logged as failed on every single run.
+echo '{}'
 exit 0

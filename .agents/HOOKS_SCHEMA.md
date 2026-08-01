@@ -45,6 +45,43 @@ mismatch one level up.
 }
 ```
 
+## CRITICAL: hooks must print JSON to stdout, and only PreInvocation can inject
+
+Every hook's stdout is parsed as protojson. Printing human-readable text there
+causes `failed to unmarshal result from hook ... : proto: syntax error` and the
+hook is logged as **failed on every single run** — while its side effects still
+happen, which makes the breakage easy to miss entirely.
+
+Required output per event:
+
+| Event | Required stdout | Can it inject into model context? |
+| :-- | :-- | :-- |
+| `PreToolUse` | `{"decision": "allow"\|"deny"\|"ask"\|"force_ask"}` | No (but can block/modify the call) |
+| `PostToolUse` | `{}` | **No** |
+| `PreInvocation` | `{}` or `{"injectSteps":[...]}` | **YES** |
+| `PostInvocation` | `{}` or `{"injectSteps":[...]}` | **YES** |
+| `Stop` | `{}` (or `{"decision":"continue"}` to block stopping) | Only via `reason` when continuing |
+
+**`PostToolUse` cannot inject anything.** This is the single most important
+constraint here: a verification hook that runs `tsc` after an edit has no way
+to tell the model what it found. The working pattern is a two-part split —
+`PostToolUse` does the work and writes findings to a state file, then
+`PreInvocation` reads that file and injects them via `injectSteps`. That is
+what `post-edit-check.sh` + `pre-invocation-context.sh` do here.
+
+`injectSteps` supports `{"ephemeralMessage": "..."}` (transient system
+message), `{"userMessage": "..."}`, and `{"toolCall": {...}}`.
+
+### Windows encoding trap
+
+Python on Windows defaults stdout/stdin to `cp1252`, which **cannot encode the
+em-dashes and other Unicode** present in `CLAUDE_MEMORY.md` and in real user
+prompts. Any `python -c` block in a hook that reads or prints file content must
+call `sys.stdout.reconfigure(encoding='utf-8')` (and `sys.stdin.reconfigure`
+where it reads piped text). Without it the block raises `UnicodeEncodeError`
+and — if stderr is suppressed with `2>/dev/null`, as is tempting in a hook —
+returns empty output with no visible error at all.
+
 ## What a hook actually receives (undocumented — found empirically)
 
 Determined by dumping `env`, `argv`, and stdin from a real hook invocation.

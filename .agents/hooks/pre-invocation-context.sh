@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# PreInvocation hook — runs BEFORE the model is called (see .agents/hooks.json).
+#
+# THIS IS THE ONE THAT MAKES MEMORY ACTUALLY GET USED.
+#
+# Writing to CLAUDE_MEMORY.md is worthless on its own — a memory file nothing
+# reads is just a diary. vaelor-engineering-workflow rule 1 tells the agent to
+# read it at session start, but that is an instruction it can silently skip
+# (and demonstrably did, for 9 days). PreInvocation is the only hook event
+# whose output is injected into the model's context, via `injectSteps`, so it
+# is the only way to make that context arrive whether the agent asks for it or
+# not.
+#
+# Injects two things:
+#   1. On the first invocation only: the most recent session history, so a new
+#      conversation starts knowing what the last one did.
+#   2. On any invocation: pending verification findings written by
+#      post-edit-check.sh (type errors, android/ or firestore.rules warnings).
+#      PostToolUse cannot inject anything itself — this is how its work
+#      actually reaches the model.
+set -uo pipefail
+
+REPO="C:/Dev/Vaelor"
+MEMORY="$REPO/docs/project/CLAUDE_MEMORY.md"
+PENDING="$REPO/.agents/.pending-verification"
+
+PAYLOAD="$(timeout 3 cat - 2>/dev/null || true)"
+
+INVOCATION_NUM="$(printf '%s' "$PAYLOAD" | python -c "
+import sys, json
+try:
+    print(json.load(sys.stdin).get('invocationNum', 0))
+except Exception:
+    print(0)
+" 2>/dev/null || echo 0)"
+
+MSG=""
+
+# --- 1. Session memory, first invocation only ---------------------------------
+# Only on invocationNum 1: this fires before EVERY model call, and re-injecting
+# history on every turn would burn context for no benefit.
+if [ "$INVOCATION_NUM" = "1" ] && [ -f "$MEMORY" ]; then
+  RECENT="$(python -c "
+import sys, re
+# Windows Python defaults stdout to cp1252, which cannot encode the em-dashes
+# and other Unicode in CLAUDE_MEMORY.md — that raises UnicodeEncodeError and
+# silently produced an empty result until stderr was actually looked at.
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+path = sys.argv[1]
+try:
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+except Exception:
+    sys.exit(0)
+
+# Split on session headings, keep the last few.
+parts = re.split(r'^### Session ', text, flags=re.M)
+sessions = ['### Session ' + p for p in parts[1:]]
+out = []
+for s in sessions[-3:]:
+    lines = s.split(chr(10))
+    heading = lines[0].strip()
+    # Pull just the two sections that matter for continuity.
+    body = []
+    for sec in ('#### Work Completed', '#### Remaining Work'):
+        m = re.search(re.escape(sec) + r'(.*?)(?=^####|\Z)', s, flags=re.S | re.M)
+        if m:
+            content = ' '.join(m.group(1).split())
+            if content and not content.startswith('*Not auto'):
+                body.append(sec.replace('#### ', '') + ': ' + content[:300])
+    out.append(heading + (' | ' + ' | '.join(body) if body else ''))
+print(chr(10).join('- ' + o for o in out))
+" "$MEMORY" 2>/dev/null || true)"
+
+  if [ -n "$RECENT" ]; then
+    MSG="PROJECT MEMORY (auto-injected from docs/project/CLAUDE_MEMORY.md — most recent sessions):
+$RECENT
+
+Full history is in docs/project/CLAUDE_MEMORY.md. Read it before assuming anything about this project's current state, and follow vaelor-engineering-workflow's documentation rules."
+  fi
+fi
+
+# --- 2. Pending verification findings, any invocation -------------------------
+if [ -f "$PENDING" ] && [ -s "$PENDING" ]; then
+  FINDINGS="$(cat "$PENDING" 2>/dev/null || true)"
+  rm -f "$PENDING" 2>/dev/null || true
+  if [ -n "$FINDINGS" ]; then
+    [ -n "$MSG" ] && MSG="$MSG
+
+"
+    MSG="${MSG}AUTOMATED VERIFICATION (ran after your last file edit — you did not request this, and it is not optional):
+$FINDINGS
+
+Do not report this work as complete or verified until the above is addressed or explicitly acknowledged."
+  fi
+fi
+
+if [ -z "$MSG" ]; then
+  echo '{}'
+  exit 0
+fi
+
+# Emit properly-escaped JSON. Building this by hand with string concatenation
+# would break on the first quote, newline, or backslash in a tsc error message.
+printf '%s' "$MSG" | python -c "
+import sys, json
+# stdin must also be read as UTF-8 — the default cp1252 on Windows turns every
+# em-dash into mojibake before it ever reaches json.dumps.
+try:
+    sys.stdin.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+msg = sys.stdin.read()
+# ensure_ascii=True (default) escapes non-ASCII to \uXXXX, so the emitted JSON
+# is pure ASCII and safe regardless of what encoding the consumer assumes.
+print(json.dumps({'injectSteps': [{'ephemeralMessage': msg}]}))
+" 2>/dev/null || echo '{}'
+
+exit 0

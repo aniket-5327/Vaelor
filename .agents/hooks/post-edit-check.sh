@@ -1,41 +1,45 @@
 #!/usr/bin/env bash
-# Fires automatically after every file write/edit (see .agents/hooks.json).
-# Runs on EVERY edit, so keep this fast — a full Gradle build here would make
-# every single edit take minutes. Its output is fed back into the agent's
-# context, so this is what makes "I ran tsc and it's clean" an actual fact
-# instead of a claim: the check runs whether or not the agent remembers to.
+# PostToolUse hook — runs after every file edit (see .agents/hooks.json).
+#
+# CONTRACT (from Antigravity's own embedded docs — see HOOKS_SCHEMA.md):
+# PostToolUse MUST print a JSON object to stdout, and it expects exactly `{}`.
+# There is NO way to inject anything into the model's context from this event.
+# Anything printed here that isn't JSON causes a protojson unmarshal error and
+# the hook is logged as failed.
+#
+# So this hook does the WORK (runs tsc, flags risky paths) and writes its
+# findings to a state file. The PreInvocation hook (pre-invocation-context.sh)
+# is what actually delivers those findings into the model's context before its
+# next turn. Splitting it this way is not a stylistic choice — it is the only
+# arrangement the hook contract allows.
 set -uo pipefail
 
-# Ground-truth proof of execution, independent of anything Antigravity's UI
-# shows or doesn't show — there is no panel that surfaces hook output in this
-# build, and hook stdout is confirmed NOT fed back into the agent's own
-# context either. This is the only way to know for certain whether this hook
-# actually ran. Written FIRST, before anything below it could fail.
-echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) post-edit-check.sh fired (cwd=$(pwd), pid=$$)" >> "C:/Dev/Vaelor/.agents/hook-execution.log"
+REPO="C:/Dev/Vaelor"
+PENDING="$REPO/.agents/.pending-verification"
 
-cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" || exit 0
+cd "$REPO" 2>/dev/null || { echo '{}'; exit 0; }
 
-CHANGED="$(git diff --name-only 2>/dev/null; git diff --cached --name-only 2>/dev/null; git status --porcelain 2>/dev/null | awk '{print $2}')"
+CHANGED="$(git status --porcelain 2>/dev/null | awk '{print $2}' || true)"
 
-if echo "$CHANGED" | grep -qE '\.tsx?$'; then
-  echo "--- [hook] npx tsc --noEmit ---"
-  npx tsc --noEmit 2>&1 | tail -40
-fi
+# Accumulate findings; the PreInvocation hook drains this file.
+{
+  if echo "$CHANGED" | grep -qE '\.tsx?$'; then
+    TSC_OUT="$(npx tsc --noEmit 2>&1 || true)"
+    if [ -n "$TSC_OUT" ]; then
+      echo "TYPE ERRORS present after your last edit (npx tsc --noEmit):"
+      echo "$TSC_OUT" | head -25
+    fi
+  fi
 
-if echo "$CHANGED" | grep -qE '^android/'; then
-  echo "[hook] ANDROID FILE CHANGED (android/...)."
-  echo "[hook] npm run build / tsc --noEmit do NOT validate Java/Gradle/manifest changes."
-  echo "[hook] Before claiming this is done, run a REAL Gradle build and show its actual output:"
-  echo "[hook]   ./gradlew :app:compileDebugJavaWithJavac"
-  echo "[hook]   ./gradlew :app:assembleRelease   (also required if the change is release-only, e.g. minifyEnabled, signing, ProGuard)"
-  echo "[hook] Debug succeeding proves nothing about release — different manifest, different R8 behavior."
-fi
+  if echo "$CHANGED" | grep -qE '^android/'; then
+    echo "android/ was modified. npm run build and tsc do NOT validate Java/Gradle/manifest changes. Before claiming done, run ./gradlew :app:compileDebugJavaWithJavac, and ./gradlew :app:assembleRelease if the change is release-only (minifyEnabled, signing, ProGuard). Debug passing proves nothing about release."
+  fi
 
-if echo "$CHANGED" | grep -qE '^firestore\.rules$'; then
-  echo "[hook] firestore.rules CHANGED."
-  echo "[hook] Before deploying: dry-run first (firebase deploy --only firestore:rules --dry-run),"
-  echo "[hook] and state explicitly what happens to EVERY existing document shape under the new rules —"
-  echo "[hook] not just the one case this edit was meant to fix."
-fi
+  if echo "$CHANGED" | grep -qE '^firestore\.rules$'; then
+    echo "firestore.rules was modified. Dry-run before deploying (firebase deploy --only firestore:rules --dry-run) and state what happens to EVERY existing document shape under the new rules, not just the case this edit targeted."
+  fi
+} >> "$PENDING" 2>/dev/null
 
+# Required by the contract. Must be the ONLY thing on stdout.
+echo '{}'
 exit 0

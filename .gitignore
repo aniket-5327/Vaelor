@@ -31,3 +31,6 @@ all_names.txt
 # Build-time codegen output — regenerated on every `npm run build` from
 # docs/legal/*.md via scripts/generate-legal-content.mjs (see that file's header).
 src/components/Legal/legalContent.generated.ts
+
+# Transient hook state — written by PostToolUse, drained by PreInvocation.
+.agents/.pending-verification
