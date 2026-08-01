@@ -45,6 +45,50 @@ mismatch one level up.
 }
 ```
 
+## What a hook actually receives (undocumented — found empirically)
+
+Determined by dumping `env`, `argv`, and stdin from a real hook invocation.
+None of this appears in Antigravity's public docs.
+
+- **`argv`: empty.** No arguments are passed.
+- **Environment**: mostly inherited shell vars. The only useful one is
+  `ANTIGRAVITY_CONVERSATION_ID`.
+- **stdin: a single JSON object** — this is where everything lives:
+
+```json
+{
+  "conversationId": "6dfd681e-...",
+  "artifactDirectoryPath": "C:/Users/anike/.gemini/antigravity/brain/<id>",
+  "transcriptPath": ".../.system_generated/logs/transcript_full.jsonl",
+  "modelName": "gemini-3.6-flash-high",
+  "stepIdx": 245,
+  "error": "",
+  "workspacePaths": ["c:/Dev/Vaelor"],
+  "toolCall": {
+    "name": "replace_file_content",
+    "args": { "TargetFile": "...", "Instruction": "...", "ReplacementContent": "..." }
+  }
+}
+```
+
+A hook must read stdin to get any of this. `toolCall` is present for
+tool-scoped events; `transcriptPath` points at a full JSONL conversation log
+Antigravity maintains automatically for every conversation.
+
+## The transcript format (`transcript_full.jsonl`)
+
+One JSON object per line. Relevant `type` values: `USER_INPUT` (the user's
+prompts), `PLANNER_RESPONSE` (the agent's own text), `RUN_COMMAND`,
+`CODE_ACTION`, `VIEW_FILE`, `LIST_DIRECTORY`, `MCP_TOOL`.
+
+**Important limitation**: `RUN_COMMAND` entries store only the command's
+*output* in a `content` string — the command text itself is NOT recorded for
+foreground commands. Only background tasks include it, via a
+`Task Description:` line. Success/failure IS recoverable: successful runs
+contain `"The command completed successfully"`, failures contain
+`"The command failed with exit code: N"`. `.agents/hooks/session-memory.sh`
+relies on exactly this.
+
 ## Other things confirmed true, not assumed
 
 - **Tool name for a single-file edit is `replace_file_content`** — not

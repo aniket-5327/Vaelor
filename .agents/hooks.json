@@ -17,6 +17,11 @@
         "type": "command",
         "command": "C:\\Users\\anike\\AppData\\Local\\Programs\\Git\\bin\\bash.exe C:\\Dev\\Vaelor\\.agents\\hooks\\pre-stop-summary.sh",
         "timeout": 15
+      },
+      {
+        "type": "command",
+        "command": "C:\\Users\\anike\\AppData\\Local\\Programs\\Git\\bin\\bash.exe C:\\Dev\\Vaelor\\.agents\\hooks\\session-memory.sh",
+        "timeout": 30
       }
     ]
   }
