@@ -311,10 +311,23 @@ export function mapCustomerInfoToSubscriptionState(
 ): Partial<SubscriptionState> {
   const entitlement = info.entitlements.active[VAELOR_PLUS_ENTITLEMENT_ID];
   if (!entitlement) {
+    // NOT KNOWING the stored state is not the same as knowing it is unset.
+    // RevenueCat resolves FASTER than the Firestore profile fetch on a cold
+    // launch (measured on-device: customerInfo at T+3.6s, profile at T+3.8s),
+    // so this runs while the caller's `previous` is still the stale/empty
+    // localStorage cache. Writing entitlementSource:"none" on that basis is
+    // exactly how a freshly console-granted 'promo' kept getting erased within
+    // seconds of being set. Every branch below needs `previous` to be
+    // meaningful; with nothing to compare against, the only safe move is to
+    // leave the stored state alone. A later customer-info event (or the next
+    // launch, once the cache is warm) performs any genuine demotion, and
+    // resolveEffectiveTier still fails closed on premium+'none' at render time.
+    if (!previous || !previous.subscriptionTier) return {};
+
     // A comp/QA grant has no store relationship — RevenueCat's silence is not
     // evidence about it, so touch nothing (not even entitlementSource, which
     // would otherwise erase the 'promo' marker that keeps the grant valid).
-    if (previous?.entitlementSource === "promo") return {};
+    if (previous.entitlementSource === "promo") return {};
 
     const patch: Partial<SubscriptionState> = { entitlementSource: "none" };
     if (previous?.subscriptionTier === "premium") {
