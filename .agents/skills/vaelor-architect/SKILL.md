@@ -145,6 +145,14 @@ Prefer modifying existing systems.
 
 Avoid introducing unnecessary files.
 
+Before designing a new integration point, check it against existing
+configuration flags and prior architecture decisions in the files it will
+sit next to — not just that it compiles. A native session-restore feature
+was designed and implemented that depended on the native Firebase Auth SDK
+holding a signed-in session, while this project's own capacitor.config.ts
+sets skipNativeAuth: true specifically so that SDK is never signed into. It
+built cleanly and did nothing.
+
 ## Edge Cases
 
 Always analyze:

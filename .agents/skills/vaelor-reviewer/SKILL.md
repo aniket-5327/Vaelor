@@ -64,6 +64,24 @@ Always search for:
 - destructive operations
 - orphaned state
 - hidden side effects
+- a function whose job is comparing new state to previous/existing state,
+  called at a site that doesn't actually pass the previous state in — this
+  doesn't error, it just makes every branch built around that comparison
+  unreachable (confirmed root cause of a real incident: a "don't touch a
+  comp-granted account" guard sat dead in the code this way)
+- an empty or no-op-looking write that still has a side effect against a
+  document that might not exist yet — `setDoc(ref, {}, { merge: true })`
+  against a missing doc CREATES it (confirmed root cause of a real incident:
+  this is exactly how a fully-onboarded account's Firestore doc became a
+  1-2 field stub)
+- a hardcoded credential, hash, or fingerprint constant — check its actual
+  byte length and algorithm against what it's compared to, not just that a
+  value is present (confirmed root cause of a real incident: a 40-character
+  SHA-1-length string compared against a genuine SHA-256 digest, which can
+  never match, would have force-closed the app for every real user)
+- two async operations that both touch the same state, where the code
+  assumes they resolve in the order they're written rather than checking
+  which one can actually finish first
 
 Review severity levels:
 

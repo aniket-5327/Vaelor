@@ -45,6 +45,12 @@ Never overwrite previous entries.
 - Typecheck if required.
 - Verify the feature actually works.
 - Never claim completion without validation.
+- If the change wrote to Firestore directly (including a manual/Console
+  write reported as done), read the actual document back and confirm the
+  real fields present, not just that the write call didn't throw. A write
+  reported as successful once destroyed a real user's profile down to two
+  surviving fields — the failure was silent until someone actually read the
+  document.
 
 8. Never fabricate:
 - Firebase Console state
