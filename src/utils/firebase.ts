@@ -337,22 +337,6 @@ export async function syncUserOnLogin(
         );
       }
       data.__profileReadAuthoritative = !fromCache;
-      // Diagnostic (console.warn so it survives the production bundle's
-      // console.log stripping — see vite.config.ts's `pure` list). Carries no
-      // personal data: only the uid, presence booleans, and the entitlement
-      // enums. This app has no backend and therefore no server-side
-      // observability, so this one line is the only way to tell "the server
-      // really has no profile / no premium for this account" apart from "we
-      // misread a good doc" without attaching a debugger.
-      console.warn(
-        "[Vaelor Profile Diag] users/" + firebaseUser.uid +
-        " fromCache=" + fromCache +
-        " keys=" + JSON.stringify(Object.keys(data)) +
-        " hasAnswers=" + !!data.onboardingAnswers +
-        " hasAnalysis=" + !!data.onboardingAnalysis +
-        " tier=" + String(data.subscriptionTier) +
-        " source=" + String(data.entitlementSource)
-      );
       return data;
     }
 
@@ -588,7 +572,6 @@ export async function updateSubscriptionState(
   await ensureFirestoreReady();
   const path = `users/${userId}`;
   try {
-    console.warn("[Vaelor Write Trace] updateSubscriptionState users/" + userId + " patch=" + JSON.stringify(patch));
     await setDoc(doc(db, "users", userId), patch, { merge: true });
   } catch (err) {
     console.error("[Vaelor Plus] Failed to write subscription state:", err);

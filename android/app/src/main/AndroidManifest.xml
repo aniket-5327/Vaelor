@@ -27,7 +27,21 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
+        <!--
+            screenOrientation="portrait" hard-locks the app upright. Chosen over
+            "userPortrait" (which still permits a 180 flip) and "sensorPortrait"
+            because the requirement is that it never leaves vertical, including
+            on tablets and with the device's own auto-rotate enabled. The OS
+            enforces this, so no JS/CSS orientation handling is needed.
+
+            configChanges keeps "orientation|screenSize" so that if Android ever
+            does hand the activity a configuration change (e.g. multi-window or
+            a foldable posture change), the WebView is reconfigured in place
+            rather than the activity being destroyed and recreated — which would
+            reload the whole SPA and drop in-memory state mid-session.
+        -->
         <activity
+            android:screenOrientation="portrait"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
