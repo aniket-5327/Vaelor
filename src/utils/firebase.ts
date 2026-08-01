@@ -337,19 +337,22 @@ export async function syncUserOnLogin(
         );
       }
       data.__profileReadAuthoritative = !fromCache;
-      if (!data.onboardingAnswers || !data.onboardingAnalysis) {
-        // Diagnostic (console.warn so it survives the production bundle's
-        // console.log stripping): distinguishes "the server really has no
-        // profile for this account" from "we misread a good doc".
-        console.warn(
-          "[Vaelor Profile Diag] users/" + firebaseUser.uid +
-          " fromCache=" + fromCache +
-          " keys=" + JSON.stringify(Object.keys(data)) +
-          " hasAnswers=" + !!data.onboardingAnswers +
-          " hasAnalysis=" + !!data.onboardingAnalysis +
-          " profileCompleted=" + String(data.profileCompleted)
-        );
-      }
+      // Diagnostic (console.warn so it survives the production bundle's
+      // console.log stripping — see vite.config.ts's `pure` list). Carries no
+      // personal data: only the uid, presence booleans, and the entitlement
+      // enums. This app has no backend and therefore no server-side
+      // observability, so this one line is the only way to tell "the server
+      // really has no profile / no premium for this account" apart from "we
+      // misread a good doc" without attaching a debugger.
+      console.warn(
+        "[Vaelor Profile Diag] users/" + firebaseUser.uid +
+        " fromCache=" + fromCache +
+        " keys=" + JSON.stringify(Object.keys(data)) +
+        " hasAnswers=" + !!data.onboardingAnswers +
+        " hasAnalysis=" + !!data.onboardingAnalysis +
+        " tier=" + String(data.subscriptionTier) +
+        " source=" + String(data.entitlementSource)
+      );
       return data;
     }
 
@@ -390,6 +393,7 @@ export async function syncUserOnLogin(
       subscriptionTier: DEFAULT_TIER,
       referenceTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
     };
+    console.warn("[Vaelor Write Trace] syncUserOnLogin CREATING users/" + firebaseUser.uid + " (full setDoc, no merge)");
     await setDoc(userRef, newDoc);
     // Assigned only AFTER the write so the transient flag is never persisted.
     newDoc.__profileReadAuthoritative = true;
@@ -571,9 +575,20 @@ export async function updateSubscriptionState(
 ): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
+  // An empty patch is not a harmless no-op. setDoc(ref, {}, { merge: true })
+  // against a MISSING document CREATES it — an empty stub. A later
+  // referenceTimeZone backfill or entitlement merge then lands on that stub,
+  // producing exactly the 1-2 field documents observed on-device
+  // (keys=["referenceTimeZone"]). Once a stub exists, getDoc().exists() is true,
+  // so syncUserOnLogin reports "this account has a profile" that contains
+  // nothing — which is how a real account started looking profile-less.
+  // Nothing to write means: write nothing.
+  if (!patch || Object.keys(patch).length === 0) return;
+
   await ensureFirestoreReady();
   const path = `users/${userId}`;
   try {
+    console.warn("[Vaelor Write Trace] updateSubscriptionState users/" + userId + " patch=" + JSON.stringify(patch));
     await setDoc(doc(db, "users", userId), patch, { merge: true });
   } catch (err) {
     console.error("[Vaelor Plus] Failed to write subscription state:", err);
@@ -785,6 +800,7 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
   // safe. Deletes run via allSettled so one failure doesn't abort the rest;
   // we then throw if ANY step failed.
   const userRef = doc(db, "users", userId);
+  console.warn("[Vaelor Write Trace] eraseUserCloudData RUNNING for users/" + userId);
   await setDoc(userRef, {
     uid: userId,
     email: auth.currentUser?.email || "",
@@ -865,6 +881,7 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
 export async function deleteUserAccountData(userId: string): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
+  console.warn("[Vaelor Write Trace] deleteUserAccountData RUNNING — DELETING users/" + userId);
   await ensureFirestoreReady();
 
   // 1. Owned log collections (foodLogs, sleepLogs, weightLogs, workoutLogs).
