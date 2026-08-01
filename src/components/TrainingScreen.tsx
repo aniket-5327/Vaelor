@@ -16,6 +16,7 @@ import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { ELEVATION } from "../styles/elevation";
 import { FONT } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
+import { button } from "../styles/buttons";
 import { Exercise, OnboardingAnswers, WorkoutLog, SubscriptionState } from "../types";
 import { WorkoutTemplate } from "../utils/workoutTemplates";
 import { isPremiumAccess } from "../utils/subscription";
@@ -25,6 +26,7 @@ import { LockedFeatureSheet } from "./LockedFeatureSheet";
 import { WorkoutSearchSheet } from "./Training/WorkoutSearchSheet";
 import { WorkoutTemplateBuilder } from "./Training/WorkoutTemplateBuilder";
 import { WorkoutLogModal } from "./Training/WorkoutLogModal";
+import { TemplateSessionModal } from "./Training/TemplateSessionModal";
 
 interface TrainingScreenProps {
   answers: OnboardingAnswers;
@@ -64,6 +66,7 @@ export function TrainingScreen({
   const [flow, setFlow] = useState<Flow>(null);
   const [showBuilder, setShowBuilder] = useState(false);
   const [loggingExercise, setLoggingExercise] = useState<Exercise | null>(null);
+  const [loggingTemplate, setLoggingTemplate] = useState<WorkoutTemplate | null>(null);
   // Workout Templates + Set Recommendations are Vaelor Plus features. Basic
   // logging (search → sets) and Recent Workouts stay free.
   const [templatesLocked, setTemplatesLocked] = useState(false);
@@ -82,6 +85,12 @@ export function TrainingScreen({
   const handleLogSaved = (log: WorkoutLog) => {
     onAddWorkoutLog(log);
     setLoggingExercise(null);
+    setFlow(null);
+  };
+
+  const handleTemplateLogged = (logs: WorkoutLog[]) => {
+    logs.forEach(onAddWorkoutLog);
+    setLoggingTemplate(null);
     setFlow(null);
   };
 
@@ -155,11 +164,12 @@ export function TrainingScreen({
       )}
 
       {/* ── Templates flow ── */}
-      {flow === "templates" && !showBuilder && !loggingExercise && (
+      {flow === "templates" && !showBuilder && !loggingExercise && !loggingTemplate && (
         <TemplateListSheet
           templates={workoutTemplates}
           onAdd={() => setShowBuilder(true)}
           onSelectExercise={(exercise) => setLoggingExercise(exercise)}
+          onLogTemplate={(template) => setLoggingTemplate(template)}
           onDelete={onDeleteWorkoutTemplate}
           onCancel={() => setFlow(null)}
         />
@@ -171,6 +181,18 @@ export function TrainingScreen({
             setShowBuilder(false);
           }}
           onCancel={() => setShowBuilder(false)}
+        />
+      )}
+      {flow === "templates" && loggingTemplate && (
+        <TemplateSessionModal
+          template={loggingTemplate}
+          answers={answers}
+          workoutLogs={workoutLogs}
+          recoveryData={recoveryData}
+          progressDiagnosis={progressDiagnosis}
+          isPremium={isPremium}
+          onSave={handleTemplateLogged}
+          onCancel={() => setLoggingTemplate(null)}
         />
       )}
 
@@ -215,11 +237,12 @@ interface TemplateListSheetProps {
   templates: WorkoutTemplate[];
   onAdd: () => void;
   onSelectExercise: (exercise: Exercise) => void;
+  onLogTemplate: (template: WorkoutTemplate) => void;
   onDelete: (id: string) => void;
   onCancel: () => void;
 }
 
-function TemplateListSheet({ templates, onAdd, onSelectExercise, onDelete, onCancel }: TemplateListSheetProps) {
+function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, onDelete, onCancel }: TemplateListSheetProps) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   return (
     <div className="fixed inset-0 flex items-center justify-center p-4">
@@ -287,6 +310,12 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onDelete, onCan
                     </button>
                   ))}
                 </div>
+                <button
+                  onClick={() => onLogTemplate(t)}
+                  className={`w-full mt-2.5 ${button("primary", "sm")} text-xs uppercase tracking-widest`}
+                >
+                  Log Workout
+                </button>
               </div>
             ))
           )}
