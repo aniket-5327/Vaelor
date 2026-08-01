@@ -24,6 +24,10 @@ android/keystore.properties
 scratch/
 all_names.txt
 
+# Runtime proof-of-execution log for .agents/hooks — written by the hook
+# scripts themselves, not project history. See post-edit-check.sh's header.
+.agents/hook-execution.log
+
 # Build-time codegen output — regenerated on every `npm run build` from
 # docs/legal/*.md via scripts/generate-legal-content.mjs (see that file's header).
 src/components/Legal/legalContent.generated.ts

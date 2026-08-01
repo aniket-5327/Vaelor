@@ -5,6 +5,14 @@
 # context, so this is what makes "I ran tsc and it's clean" an actual fact
 # instead of a claim: the check runs whether or not the agent remembers to.
 set -uo pipefail
+
+# Ground-truth proof of execution, independent of anything Antigravity's UI
+# shows or doesn't show — there is no panel that surfaces hook output in this
+# build, and hook stdout is confirmed NOT fed back into the agent's own
+# context either. This is the only way to know for certain whether this hook
+# actually ran. Written FIRST, before anything below it could fail.
+echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) post-edit-check.sh fired (cwd=$(pwd), pid=$$)" >> "C:/Dev/Vaelor/.agents/hook-execution.log"
+
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" || exit 0
 
 CHANGED="$(git diff --name-only 2>/dev/null; git diff --cached --name-only 2>/dev/null; git status --porcelain 2>/dev/null | awk '{print $2}')"
