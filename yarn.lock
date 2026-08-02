@@ -246,6 +246,11 @@
   dependencies:
     tslib "^2.1.0"
 
+"@capacitor/local-notifications@^8.2.1":
+  version "8.2.1"
+  resolved "https://registry.npmjs.org/@capacitor/local-notifications/-/local-notifications-8.2.1.tgz"
+  integrity sha512-Bkim+MGl7UrDTjDferV4ECq0aWciTsa0k15+MX2jnx2PeWgEPvlBy5yrqzBlwEZPrtHFUvPVxPi5V66MPGHkAw==
+
 "@cspotcode/source-map-support@^0.8.0":
   version "0.8.1"
   resolved "https://registry.npmjs.org/@cspotcode/source-map-support/-/source-map-support-0.8.1.tgz"

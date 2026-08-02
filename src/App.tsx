@@ -42,6 +42,7 @@ import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { Capacitor } from "@capacitor/core";
 import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
 import { getAdherenceDateStr, getAdherenceDate, resolveAdherenceDay } from "./utils/timeTracker";
+import { initAppBootReminders } from "./utils/notificationEngine";
 import {
   db,
   auth,
@@ -2195,6 +2196,11 @@ function AppInner() {
   useEffect(() => {
     const interval = setInterval(() => setSnapshotRefreshTick(t => t + 1), 60 * 60 * 1000);
     return () => clearInterval(interval);
+  }, []);
+
+  // Re-register enabled meal reminder schedules on cold boot (only if permission was previously granted)
+  useEffect(() => {
+    initAppBootReminders();
   }, []);
 
   // Retroactive Weekly Snapshot Generation Engine

@@ -12,7 +12,26 @@ export const LOCAL_STORAGE_KEYS = {
   WEEKLY_SNAPSHOTS: "vaelor_weekly_snapshots",
   JOURNEY_START: "vaelor_journey_start",
   SUBSCRIPTION_STATE: "vaelor_subscription_state",
-  USAGE_REFERENCE_TIMEZONE: "vaelor_usage_reference_timezone"
+  USAGE_REFERENCE_TIMEZONE: "vaelor_usage_reference_timezone",
+  NOTIFICATION_PREFS: "vaelor_notification_prefs"
+};
+
+export interface NotificationMealSetting {
+  enabled: boolean;
+  hour: number;
+  minute: number;
+}
+
+export interface NotificationPrefs {
+  breakfast: NotificationMealSetting;
+  lunch: NotificationMealSetting;
+  dinner: NotificationMealSetting;
+}
+
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
+  breakfast: { enabled: true, hour: 9, minute: 0 },
+  lunch: { enabled: true, hour: 14, minute: 0 },
+  dinner: { enabled: true, hour: 20, minute: 0 }
 };
 
 
@@ -299,4 +318,41 @@ export function saveWeeklySnapshots(snapshots: WeeklySnapshot[]) {
   const cleanSnaps = cleanWeeklySnapshots(snapshots);
   safeSetItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS, JSON.stringify(cleanSnaps));
 }
+
+function cleanMealSetting(setting: any, defaultSetting: NotificationMealSetting): NotificationMealSetting {
+  if (!setting || typeof setting !== "object") return defaultSetting;
+  const enabled = typeof setting.enabled === "boolean" ? setting.enabled : defaultSetting.enabled;
+  const hour = typeof setting.hour === "number" && Number.isInteger(setting.hour) && setting.hour >= 0 && setting.hour <= 23
+    ? setting.hour
+    : defaultSetting.hour;
+  const minute = typeof setting.minute === "number" && Number.isInteger(setting.minute) && setting.minute >= 0 && setting.minute <= 59
+    ? setting.minute
+    : defaultSetting.minute;
+  return { enabled, hour, minute };
+}
+
+export function cleanNotificationPrefs(raw: any): NotificationPrefs {
+  if (!raw || typeof raw !== "object") return DEFAULT_NOTIFICATION_PREFS;
+  return {
+    breakfast: cleanMealSetting(raw.breakfast, DEFAULT_NOTIFICATION_PREFS.breakfast),
+    lunch: cleanMealSetting(raw.lunch, DEFAULT_NOTIFICATION_PREFS.lunch),
+    dinner: cleanMealSetting(raw.dinner, DEFAULT_NOTIFICATION_PREFS.dinner),
+  };
+}
+
+export function loadNotificationPrefs(): NotificationPrefs {
+  try {
+    const local = localStorage.getItem(LOCAL_STORAGE_KEYS.NOTIFICATION_PREFS);
+    if (!local) return DEFAULT_NOTIFICATION_PREFS;
+    return cleanNotificationPrefs(JSON.parse(local));
+  } catch {
+    return DEFAULT_NOTIFICATION_PREFS;
+  }
+}
+
+export function saveNotificationPrefs(prefs: NotificationPrefs) {
+  const clean = cleanNotificationPrefs(prefs);
+  safeSetItem(LOCAL_STORAGE_KEYS.NOTIFICATION_PREFS, JSON.stringify(clean));
+}
+
 

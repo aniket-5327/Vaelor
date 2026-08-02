@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { User, Edit3, Settings, Shield, LogOut, ArrowLeft, FileText, Mail, Trash2, Sun, Moon, Check } from "lucide-react";
+import { User, Edit3, Settings, Shield, LogOut, ArrowLeft, FileText, Mail, Trash2, Sun, Moon, Check, Bell } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { Capacitor } from "@capacitor/core";
+import { LocalNotifications } from "@capacitor/local-notifications";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, SubscriptionState } from "../../types";
 import type { CustomerInfo } from "@revenuecat/purchases-capacitor";
 import { EditProfileMenu } from "./EditProfileMenu";
@@ -19,6 +21,8 @@ import { TYPE } from "../../styles/typography";
 import { badge, statusDot } from "../../styles/badges";
 import { button } from "../../styles/buttons";
 import { SUPPORT_EMAIL, LEGAL_ROUTES } from "../../config/legal";
+import { loadNotificationPrefs, saveNotificationPrefs, NotificationPrefs } from "../../utils/storageSync";
+import { requestNotificationPermission, syncMealReminders, MealType } from "../../utils/notificationEngine";
 
 interface ProfileDrawerProps {
   isOpen: boolean;
@@ -66,6 +70,84 @@ export function ProfileDrawer({
 
   // Local state for erase confirmation modal
   const [showEraseConfirm, setShowEraseConfirm] = useState(false);
+
+  // Local state for meal reminder notifications
+  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>(loadNotificationPrefs);
+
+  // Fix #1: When the user opens App Settings, check permission once.
+  // If undetermined ("prompt") and any meal is enabled by default, request permission
+  // contextually and schedule the enabled reminders.
+  useEffect(() => {
+    if (activeSection !== "settings" || !Capacitor.isNativePlatform()) return;
+
+    const hasAnyEnabled = Object.values(notificationPrefs).some((m) => m.enabled);
+    if (!hasAnyEnabled) return;
+
+    LocalNotifications.checkPermissions()
+      .then(async (status) => {
+        if (status.display === "prompt") {
+          const granted = await requestNotificationPermission();
+          if (granted) {
+            await syncMealReminders(notificationPrefs);
+          }
+        } else if (status.display === "granted") {
+          await syncMealReminders(notificationPrefs);
+        }
+      })
+      .catch((e) => console.warn("[ProfileDrawer] Permission check error:", e));
+  }, [activeSection, notificationPrefs]);
+
+  const handleToggleMeal = async (meal: MealType) => {
+    // Approximate read from the render closure — only used to decide whether
+    // this tap needs to gate on a permission request. The actual write below
+    // always flips off `prev[meal].enabled` inside the updater, so a stale
+    // read here can't corrupt the committed state (see AGENTS.md: functional
+    // setState updaters run during React's commit, not synchronously at the
+    // call site — reading a value assigned inside one back out on the next
+    // line reads the pre-update value, not the fresh one).
+    const likelyNextEnabled = !notificationPrefs[meal].enabled;
+
+    if (likelyNextEnabled) {
+      const granted = await requestNotificationPermission();
+      if (!granted) {
+        return;
+      }
+    }
+
+    setNotificationPrefs((prev) => {
+      const next: NotificationPrefs = {
+        ...prev,
+        [meal]: { ...prev[meal], enabled: !prev[meal].enabled },
+      };
+      saveNotificationPrefs(next);
+      syncMealReminders(next);
+      return next;
+    });
+  };
+
+  const handleTimeChange = (meal: MealType, timeString: string) => {
+    if (!timeString) return;
+    const [hStr, mStr] = timeString.split(":");
+    const hour = parseInt(hStr, 10);
+    const minute = parseInt(mStr, 10);
+
+    if (isNaN(hour) || isNaN(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+      return;
+    }
+
+    setNotificationPrefs((prev) => {
+      const currentMeal = prev[meal];
+      const next: NotificationPrefs = {
+        ...prev,
+        [meal]: { ...currentMeal, hour, minute },
+      };
+      saveNotificationPrefs(next);
+      if (currentMeal.enabled) {
+        syncMealReminders(next);
+      }
+      return next;
+    });
+  };
 
   // Legal-consent gate for the SECOND Google Sign-In entry point (Account →
   // Cloud Sync → Connect Google Account). The primary entry point on the Welcome
@@ -475,13 +557,57 @@ export function ProfileDrawer({
                     </div>
                     
                     <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
-                       <span className={`block mb-1 ${TYPE.label}`}>Ads & Tracking</span>
-                       <span className={`block text-xs ${TEXT.secondary}`}>No ads, no push notifications, no third-party analytics.</span>
-                    </div>
-
-                    <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
                        <span className={`block mb-1 ${TYPE.label}`}>Daily Reset Time</span>
                        <span className={`block text-xs ${TEXT.primary} font-sans`}>04:30 AM (Standard UTC)</span>
+                    </div>
+
+                    <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} flex flex-col gap-3`}>
+                      <div className="flex items-center gap-2 mb-1">
+                        <Bell className={`w-3.5 h-3.5 ${TEXT.secondary}`} />
+                        <span className={`block ${TYPE.label}`}>Meal Reminders</span>
+                      </div>
+
+                      {(["breakfast", "lunch", "dinner"] as MealType[]).map((meal) => {
+                        const setting = notificationPrefs[meal];
+                        const label = meal.charAt(0).toUpperCase() + meal.slice(1);
+                        const timeVal = `${String(setting.hour).padStart(2, "0")}:${String(setting.minute).padStart(2, "0")}`;
+
+                        return (
+                          <div key={meal} className={`flex items-center justify-between p-3 ${RADIUS.sm} border ${BORDER.hairline} ${SURFACE.default}`}>
+                            <div className="flex flex-col">
+                              <span className={`text-xs font-semibold ${TEXT.primary}`}>{label}</span>
+                              <span className={`text-xs ${TEXT.tertiary}`}>Daily reminder</span>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <input
+                                type="time"
+                                value={timeVal}
+                                onChange={(e) => handleTimeChange(meal, e.target.value)}
+                                disabled={!setting.enabled}
+                                className={`text-xs font-mono px-2 py-1 ${RADIUS.sm} border ${BORDER.hairline} ${BACKGROUND.canvas} ${TEXT.primary} ${
+                                  setting.enabled ? "" : "opacity-40 cursor-not-allowed"
+                                }`}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleToggleMeal(meal)}
+                                role="switch"
+                                aria-checked={setting.enabled}
+                                className={`relative w-11 h-6 ${RADIUS.full} shrink-0 transition-colors ${
+                                  setting.enabled ? COLOR.success.solid : SURFACE.hover
+                                }`}
+                                aria-label={`Toggle ${label} reminder`}
+                              >
+                                <span
+                                  className={`absolute top-0.5 left-0.5 w-5 h-5 ${RADIUS.full} bg-white shadow-sm transition-transform duration-200 ${
+                                    setting.enabled ? "translate-x-5" : "translate-x-0"
+                                  }`}
+                                />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
 
                      {!import.meta.env.PROD && (
