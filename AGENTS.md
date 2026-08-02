@@ -86,6 +86,19 @@ bug in code — not as blanket authorization to also deploy rules, push to
 `main`, or write to production data, unless the user's message plainly covers
 that specific action.
 
+**This is now enforced technically, not just as a rule to follow.**
+`.agents/hooks/guardrail-pretooluse.sh` denies `run_command` calls that match
+`git push`, `firebase deploy`/`firestore:delete`, `git reset --hard`,
+`git clean -f`, `checkout|restore .`, `rm -rf`, `del /s /q` — the tool call is
+rejected before it executes. **This is a hard block with no in-app approval
+path.** If you hit it: do not tell the user "confirm or approve the action" —
+there is nothing to click. Tell them plainly that the command was blocked by
+design and that to actually run it, they need to run it themselves in a real
+terminal, or ask their Claude Code session to run it (both of those still
+require the user's own explicit confirmation, per this same rule — the point
+is that no AI agent pushes to `main` or touches production unattended, ever,
+from any channel). See `.agents/HOOKS_SCHEMA.md` for how this was verified.
+
 ## Design System v2
 
 All UI work uses the tokens in `src/styles/colors.ts`, `src/styles/typography.ts`,
@@ -100,12 +113,15 @@ utilities, no reintroducing the deprecated `TYPOGRAPHY`/`UI_ELEMENTS`.
 3. State exactly which files changed and why, including incidental changes.
 4. Only commit after the above are shown to pass, not assumed to pass.
 
-## Known open risk (as of this writing)
+## Known open risk (as of 2026-08-02)
 
-`android/app/build.gradle` has `minifyEnabled true` for release. It builds
-successfully with the `-dontwarn com.facebook.**` rule in
-`android/app/proguard-rules.pro`, but Google Sign-In / Firestore / RevenueCat
-have not been verified to work correctly at *runtime* under R8 obfuscation —
-a successful build does not prove that; R8 can silently break reflection-based
-code with no build error. Verify this on a real device before a Play Store
-release.
+`android/app/build.gradle` has `minifyEnabled true` for release. A forced,
+non-cached `./gradlew :app:assembleRelease` succeeds, and the resulting APK's
+real signer cert (`apksigner verify --print-certs`) matches the hardcoded
+`UPLOAD_KEY_SHA256` in `MainActivity.java` byte-for-byte — both confirmed on
+2026-08-02, not assumed. What's still unverified: Google Sign-In / Firestore /
+RevenueCat working correctly at *runtime* under R8 obfuscation. A successful
+build does not prove that; R8 can silently break reflection-based code with
+no build error. No device or emulator was available to test this. Install the
+release APK on a real device and exercise sign-in, a Firestore read/write,
+and a RevenueCat call before a Play Store release.
