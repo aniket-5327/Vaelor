@@ -162,12 +162,37 @@ When making recommendations:
 - Verify existing implementations before creating replacements.
 - Avoid duplicate code paths.
 
-Current Vaelor priorities:
+Current Vaelor priorities (revised 2026-08-01):
 
-1. Verify production stability and deployment health.
-2. Audit food database quality and remove duplicates/useless entries.
-3. Add high-value Indian gym-food entries after audit.
-4. Audit repository for duplicate files and duplicate code paths.
-5. Improve crash resilience and error handling.
+1. **Runtime-verify the release build under R8.** `minifyEnabled true` compiles
+   and packages cleanly, but obfuscation breaks reflection-based code with no
+   build error — and Firebase Auth, Firestore and RevenueCat all use
+   reflection. A successful `assembleRelease` is NOT evidence these work. Test
+   by installing a release APK on a real device and exercising sign-in,
+   Firestore read/write, and RevenueCat. Does not require Play Console.
+2. **Verify the entitlement chain end-to-end on device.**
+   `getCachedPaidEntitlementVerification()` is now wired into all six gating
+   call sites and compiles, but no one has watched a real purchase actually
+   unlock a real feature. Given how many entitlement bugs were confirmed real
+   on 2026-08-01 (promo grant erased on every launch, stub user documents,
+   live verification never wired to any UI), "it compiles" is weak evidence.
+   Use RevenueCat sandbox.
+3. **Crash resilience and silent-failure handling.** Every bug found on
+   2026-08-01 failed silently — no crash, no error, just wrong behaviour. That
+   is this codebase's actual failure mode, and the hardest to detect after
+   launch with no backend and no error reporting. Audit where failures
+   currently vanish (swallowed catches, ignored promise rejections,
+   `|| true`-style fallbacks that mask real errors).
+4. Audit the food database for quality/duplicates, then add high-value Indian
+   gym-food entries. NOTE: as of 2026-08-01 the food database could not be
+   located — only `src/utils/recentFoods.ts` (44 lines) exists at the expected
+   paths. Establish what and where it actually is before planning work on it.
+5. Audit repository for duplicate files and duplicate code paths. Cleanup
+   only, no user impact — lowest priority.
+
+Blocked, not scheduled: anything requiring Google Play Console (including the
+`PLAY_APP_SIGNING_SHA256` placeholder in `MainActivity.java`) is blocked on
+developer-account verification, which is blocked on a bank account. Do not
+plan around it.
 
 Do not prioritize feature expansion ahead of these items unless explicitly instructed.
