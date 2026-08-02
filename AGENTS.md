@@ -99,7 +99,78 @@ something like this — don't rebuild the same no-override version.
 All UI work uses the tokens in `src/styles/colors.ts`, `src/styles/typography.ts`,
 `src/styles/radii.ts` (`COLOR`, `TEXT`, `BORDER`, `BACKGROUND`, `SURFACE`,
 `FONT`, `TYPE`, `RADIUS`, `CARD_RADIUS`). No raw hex, no raw Tailwind color
-utilities, no reintroducing the deprecated `TYPOGRAPHY`/`UI_ELEMENTS`.
+utilities, no reintroducing the deprecated `TYPOGRAPHY`/`UI_ELEMENTS`. This
+also covers raw arbitrary-bracket utilities that aren't colors —
+`rounded-full` instead of `${RADIUS.full}`, `text-[10px]` instead of a real
+`TYPE`/`FONT` step. If no existing token matches, say so explicitly instead
+of inventing a one-off bracket value.
+
+## A green build is not proof a UI change looks or works right
+
+`tsc`/`npm run build`/a Gradle compile prove the code is syntactically valid.
+They cannot catch a control that renders with no visible fill, a broken
+layout, or a toggle nobody can see the state of — Tailwind class mistakes
+like that compile perfectly and fail silently. This exact thing happened: a
+new toggle switch's thumb was styled with `text-*` color utilities and no
+`bg-*`/`bg-current`, so it rendered invisible — while a working toggle 280
+lines earlier in the *same file* used an explicit `bg-white` thumb that
+would have been the obvious thing to copy.
+- Before adding a new UI control (toggle, modal, card, form element), search
+  the file and nearby components for an existing instance of the same
+  pattern first. Match its approach instead of inventing a new one — a
+  second, slightly-different implementation of something that already
+  exists correctly is itself a defect, not just a style nit.
+- After any visual change, actually render it (dev server + browser,
+  screenshot or read the DOM) and look at the result. If the screen can't be
+  reached in the tool being used (auth-gated, native-only, etc.), say so
+  explicitly rather than reporting the change as verified.
+
+## Trace the "user does nothing" path, not just the happy path
+
+A feature that's gated behind a permission, a default-enabled toggle, or an
+async check has more than one path through it — the one where the user
+interacts, and the one where they never touch anything and the defaults
+just apply. Both need to actually work. This exact thing happened: a
+notification feature shipped with all three reminders `enabled: true` by
+default, but the permission request was wired to fire only from the
+toggle's off→on handler — so for any user who never manually flipped a
+switch, permission was never requested and nothing was ever scheduled,
+while Settings displayed all three as "on." The code was internally
+consistent with its own stated rule ("never request permission on cold
+launch") and still didn't work, because no path covered the default state.
+Before calling a permission/toggle-gated feature done, trace: what happens
+if the user installs the app and changes nothing?
+
+## React state updates from UI event handlers can race each other too
+
+The existing async-ordering rule above (RevenueCat vs. Firestore) is about
+two *background* operations resolving out of order. The same class of bug
+also happens synchronously in the UI: a handler that reads current state
+from a closure (`{ ...someState, [key]: newValue }`) and calls `setState`
+with it is vulnerable if two instances of that handler can fire before a
+render commits — e.g. a user tapping two toggles in quick succession. Each
+handler computes its update from the same stale snapshot, and whichever
+`setState` call lands last silently overwrites the other's change. Use the
+functional updater form (`setState(prev => ({ ...prev, [key]: newValue }))`)
+for any state that more than one handler in the same component can touch.
+
+## Don't read state back out of a throwaway setState updater
+
+A functional `setState(prev => ...)` updater is not invoked synchronously at
+the call site — React defers it to the render/commit phase. Code shaped like
+`let x; setState(prev => { x = prev.foo; return prev; }); use(x)` reads `x`
+before the updater has ever run, so `x` is always the pre-update value, not
+the "fresh" one it was trying to capture. This exact mistake shipped as a fix
+for a *different* bug: a handler tried to read the current toggle state this
+way to decide whether to flip it, and because the read always came back as
+the initial value, every tap forced the setting to `enabled: true` — the
+toggle could never be switched back off. If a handler needs to read current
+state to decide on an async side effect (e.g. whether to request a
+permission) before committing a change, read it from the render closure
+directly instead. Only use the functional-updater form for the actual write,
+and compute the toggled/derived value fresh *inside* that updater (`!prev.x`,
+not a value computed outside it) so the write itself can't be corrupted by a
+concurrent update to unrelated state.
 
 ## Before every commit
 
