@@ -86,18 +86,13 @@ bug in code — not as blanket authorization to also deploy rules, push to
 `main`, or write to production data, unless the user's message plainly covers
 that specific action.
 
-**This is now enforced technically, not just as a rule to follow.**
-`.agents/hooks/guardrail-pretooluse.sh` denies `run_command` calls that match
-`git push`, `firebase deploy`/`firestore:delete`, `git reset --hard`,
-`git clean -f`, `checkout|restore .`, `rm -rf`, `del /s /q` — the tool call is
-rejected before it executes. **This is a hard block with no in-app approval
-path.** If you hit it: do not tell the user "confirm or approve the action" —
-there is nothing to click. Tell them plainly that the command was blocked by
-design and that to actually run it, they need to run it themselves in a real
-terminal, or ask their Claude Code session to run it (both of those still
-require the user's own explicit confirmation, per this same rule — the point
-is that no AI agent pushes to `main` or touches production unattended, ever,
-from any channel). See `.agents/HOOKS_SCHEMA.md` for how this was verified.
+**A technical hard-block for this was built and tested working on 2026-08-02**
+(`.agents/hooks/guardrail-pretooluse.sh`, `PreToolUse` on `run_command`,
+`{"decision":"deny"}`) but was removed the same day at the user's explicit
+request: it had no in-app override, so a legitimate push required leaving
+the tool entirely, which was worse than the problem it solved. See
+`.agents/HOOKS_SCHEMA.md` for the full verification history if reintroducing
+something like this — don't rebuild the same no-override version.
 
 ## Design System v2
 

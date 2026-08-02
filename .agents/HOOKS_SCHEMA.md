@@ -126,9 +126,23 @@ contain `"The command completed successfully"`, failures contain
 `"The command failed with exit code: N"`. `.agents/hooks/session-memory.sh`
 relies on exactly this.
 
-## PreToolUse guardrails (confirmed working, 2026-08-02)
+## PreToolUse guardrails (confirmed working 2026-08-02, removed same day)
 
-`.agents/hooks/guardrail-pretooluse.sh` gates shell commands before they run.
+**Status: removed.** This worked exactly as designed — verified twice,
+reliably blocked `git push` both times — but the design itself was wrong:
+`"deny"` has no in-app override, so the *only* way to actually push after
+being blocked was to leave Antigravity and use a terminal. The user's
+reaction: "just remove this feature, it's just annoying." That's a real
+finding, not a rejection of the goal — a future version of this should use
+something with an actual approve/deny prompt, not a wall. `"ask"` was tried
+first and would have been that, but it turned out to be a no-op in this
+build (see below) — so as of 2026-08-02 there is no known way to get a real
+human-approval gate on `run_command` in Antigravity, only silent-allow or
+hard-block. Don't rebuild the hard-block version without solving that first.
+The script (`guardrail-pretooluse.sh`) was deleted; this section stays as a
+record of what was tried and why it didn't stick.
+
+`.agents/hooks/guardrail-pretooluse.sh` gated shell commands before they ran.
 Two facts had to be confirmed empirically before this could be built, using
 the same method as everything else in this file — a temporary hook
 (`debug-pretooluse-dump.sh`, since deleted) that dumped a real `PreToolUse`
