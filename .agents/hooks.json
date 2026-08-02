@@ -31,5 +31,19 @@
         "timeout": 30
       }
     ]
+  },
+  "vaelor-guardrails": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\anike\\AppData\\Local\\Programs\\Git\\bin\\bash.exe C:\\Dev\\Vaelor\\.agents\\hooks\\guardrail-pretooluse.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }

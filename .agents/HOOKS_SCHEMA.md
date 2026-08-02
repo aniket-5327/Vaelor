@@ -56,7 +56,7 @@ Required output per event:
 
 | Event | Required stdout | Can it inject into model context? |
 | :-- | :-- | :-- |
-| `PreToolUse` | `{"decision": "allow"\|"deny"\|"ask"\|"force_ask"}` | No (but can block/modify the call) |
+| `PreToolUse` | `{"decision": "allow"\|"deny"\|"ask"\|"force_ask"}` | No. Only `"deny"` is confirmed to actually block (2026-08-02 live test) — `"ask"` fired correctly but let the command through anyway; treat `"ask"`/`"force_ask"` as unverified |
 | `PostToolUse` | `{}` | **No** |
 | `PreInvocation` | `{}` or `{"injectSteps":[...]}` | **YES** |
 | `PostInvocation` | `{}` or `{"injectSteps":[...]}` | **YES** |
@@ -125,6 +125,52 @@ foreground commands. Only background tasks include it, via a
 contain `"The command completed successfully"`, failures contain
 `"The command failed with exit code: N"`. `.agents/hooks/session-memory.sh`
 relies on exactly this.
+
+## PreToolUse guardrails (confirmed working, 2026-08-02)
+
+`.agents/hooks/guardrail-pretooluse.sh` gates shell commands before they run.
+Two facts had to be confirmed empirically before this could be built, using
+the same method as everything else in this file — a temporary hook
+(`debug-pretooluse-dump.sh`, since deleted) that dumped a real `PreToolUse`
+stdin payload with `decision` fixed to `"allow"` so nothing broke while
+observing:
+
+- **Tool name for shell execution is `run_command`** (not `execute_command`
+  or anything guessed). The `matcher` field for a `PreToolUse` hook is this
+  tool name, e.g. `"matcher": "run_command"`.
+- **The actual command string is `toolCall.args.CommandLine`**, a Windows
+  path lives in `toolCall.args.Cwd`. Real captured payload:
+  ```json
+  {"toolCall":{"name":"run_command","args":{"CommandLine":"git status","Cwd":"c:\\Dev\\Vaelor"}}}
+  ```
+
+**`"ask"` does not block anything in this build — tested and disproven.**
+First version of this hook used `"decision":"ask"` on the theory (from the
+table above, itself sourced from the public docs page already known to be
+unreliable) that it would pause for human approval like Claude Code's `ask`.
+Live test (2026-08-02): `hook-execution.log` proves the hook fired, matched
+`git push`, and returned `{"decision":"ask"}` — and Antigravity ran the push
+anyway. Switched to `"deny"` and retested: Antigravity's own UI showed
+*"Tool call denied by pre-tool hook: Guardrail Intercepted: git push requires
+explicit human confirmation before execution"* and the command did not run
+(screenshot on file). **`"deny"` is the only decision value confirmed to
+actually stop execution — treat `"ask"`/`"force_ask"` as unverified/no-op
+until independently proven otherwise.**
+
+`"reason"` is NOT a documented field on the `PreToolUse` decision object, and
+given this repo's history of protojson unmarshal failures on undocumented
+output shapes, the hook does not add one — yet Antigravity's UI still showed
+a sensible explanation anyway, apparently generated from its own knowledge
+of the denial rather than from anything the hook sent. The why is also
+written to `.agents/.pending-verification`, which the already-verified
+`PreInvocation` channel surfaces on the next turn, as a fallback that doesn't
+depend on that behavior.
+
+**Testing gotcha**: if you hand-simulate a stdin payload with `echo '...'`
+containing an escaped backslash (`\\`) to smoke-test a hook locally, some
+shells' `echo` builtin collapses `\\` to `\` before it reaches the script,
+silently corrupting the JSON and producing a false failure. Use `printf '%s'`
+instead, or avoid backslashes in the test payload entirely.
 
 ## Other things confirmed true, not assumed
 
