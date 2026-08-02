@@ -7,9 +7,8 @@ interface LuxuryDeviceShellProps {
   children: React.ReactNode;
 }
 
-export default function LuxuryDeviceShell({ children }: LuxuryDeviceShellProps) {
+function DeviceStatusBarTime() {
   const [deviceTime, setDeviceTime] = useState("");
-  const isPreview = useLocation().pathname.startsWith('/preview-');
 
   useEffect(() => {
     const updateTime = () => {
@@ -25,6 +24,16 @@ export default function LuxuryDeviceShell({ children }: LuxuryDeviceShellProps) 
     const interval = setInterval(updateTime, 10000);
     return () => clearInterval(interval);
   }, []);
+
+  return (
+    <span className={`text-xs font-semibold tracking-wide ${TEXT.secondary} font-sans`}>
+      {deviceTime || "12:00"}
+    </span>
+  );
+}
+
+export default function LuxuryDeviceShell({ children }: LuxuryDeviceShellProps) {
+  const isPreview = useLocation().pathname.startsWith('/preview-');
 
   // Preview routes (/preview-*) simulate a physical device for marketing/QA
   // screenshots — this mockup chassis must stay phone-sized at every viewport,
@@ -48,9 +57,7 @@ export default function LuxuryDeviceShell({ children }: LuxuryDeviceShellProps) 
           {/* Mock Smart Carrier Status Bar (renders on desktop shell, vanishes on native mobile to keep index clean) */}
           <div className={`hidden md:flex justify-between items-center px-8 pt-5 pb-3 ${BACKGROUND.canvas} shrink-0 select-none z-[40]`}>
             {/* Hour clock */}
-            <span className={`text-xs font-semibold tracking-wide ${TEXT.secondary} font-sans`}>
-              {deviceTime || "12:00"}
-            </span>
+            <DeviceStatusBarTime />
 
             {/* Dynamic Island Chamber notch placeholder */}
             <div className={`w-24 h-[18px] ${BACKGROUND.canvas} rounded-full border border-zinc-900/40 relative left-[4px] shadow-inner flex items-center justify-end px-3`}>

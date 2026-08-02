@@ -100,8 +100,17 @@ export const NISearchBox = React.memo(({
   autoFocus?: boolean;
 }) => {
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+
+  // Debounce query for computationally heavy fuzzy-matching path (~150ms)
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedQuery(query);
+    }, 150);
+    return () => clearTimeout(handler);
+  }, [query]);
 
   // Internal ref to the search <input> so the component can focus itself on
   // mount when autoFocus is requested.
@@ -219,8 +228,9 @@ export const NISearchBox = React.memo(({
       return false;
     });
 
-    // Fuzzy fallback: only run if normal search returns zero results and query length >= 4
-    if (matched.length === 0 && q.length >= 4) {
+    // Fuzzy fallback: only run if normal search returns zero results, query length >= 4,
+    // and typing has paused for ~150ms (debouncedQuery === query) to prevent frame drops during typing
+    if (matched.length === 0 && q.length >= 4 && debouncedQuery === query) {
       matched = NI_DATABASE.filter(f => {
         const nameLower = f.name.toLowerCase();
         if ((q === "egg" || q === "eggs" || qSingular === "egg") && nameLower.includes("veggie")) {
@@ -361,7 +371,7 @@ export const NISearchBox = React.memo(({
     });
 
     return scored.map(s => s.food).slice(0, 12);
-  }, [query]);
+  }, [query, debouncedQuery]);
 
   // Debounced search_query / search_no_result tracking. Resets the
   // abandon flag for each new query so a later blur/clear can log it.
