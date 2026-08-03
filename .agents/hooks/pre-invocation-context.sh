@@ -47,7 +47,19 @@ MARKER=""
 [ -n "$CONV_ID" ] && MARKER="$REPO/.agents/.memory-injected-$CONV_ID"
 
 if { [ -z "$MARKER" ] || [ ! -f "$MARKER" ]; } && [ -f "$MEMORY" ]; then
-  [ -n "$MARKER" ] && touch "$MARKER" 2>/dev/null || true
+  # The marker doubles as this session's starting commit. session-memory.sh
+  # reads it to log exactly the commits THIS session produced. Without it that
+  # hook fell back to a repo-wide `git log --since='6 hours ago'`, which is a
+  # wall-clock window rather than a session boundary: it re-attributed the same
+  # commits to every session ending inside the window (one commit was recorded
+  # 13 separate times across 13 entries).
+  #
+  # Falls back to an empty file if rev-parse fails (e.g. a repo with no commits
+  # yet) so the once-per-conversation gate above still behaves identically —
+  # the gate only tests existence, never contents.
+  if [ -n "$MARKER" ]; then
+    git -C "$REPO" rev-parse HEAD >"$MARKER" 2>/dev/null || touch "$MARKER" 2>/dev/null || true
+  fi
   RECENT="$(python -c "
 import sys, re
 # Windows Python defaults stdout to cp1252, which cannot encode the em-dashes

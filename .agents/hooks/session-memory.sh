@@ -27,19 +27,12 @@ PAYLOAD="$(timeout 3 cat - 2>/dev/null || true)"
 
 cd "$REPO" 2>/dev/null || exit 0
 
-# Only record sessions that actually changed tracked files or made commits.
-# A pure question-and-answer conversation leaves no repo trace and does not
-# belong in an engineering memory log — writing an entry for every "ok" would
-# bury the real history (the file is already 135KB).
-CHANGED_FILES="$(git status --porcelain 2>/dev/null | awk '{print $2}' | grep -v '^\.agents/hook-' || true)"
-NEW_COMMITS="$(git log --oneline --since='6 hours ago' 2>/dev/null || true)"
-
-if [ -z "$CHANGED_FILES" ] && [ -z "$NEW_COMMITS" ]; then
-  exit 0
-fi
-
 # Extract payload fields with python (already a dependency here; avoids a jq
 # requirement). Falls back to empty strings rather than failing the hook.
+#
+# This runs BEFORE the skip-guard below because the guard needs CONV_ID to
+# resolve this session's commit range accurately. Three python invocations on
+# a no-op session is a cheap price for a guard that is actually correct.
 CONV_ID="$(printf '%s' "$PAYLOAD" | python -c "
 import sys, json
 try:
@@ -63,6 +56,57 @@ try:
 except Exception:
     print('')
 " 2>/dev/null || true)"
+
+# Working-tree changes at session end.
+#
+# CLAUDE_MEMORY.md is excluded deliberately. This hook APPENDS to that file, so
+# it is left dirty on every run — which meant the next session always saw it in
+# `git status` and listed the hook's own previous output as a "file modified by
+# this session" (it appeared in 22 of 25 entries). Worse, that permanently
+# non-empty result made the skip-guard below unreachable: the guard exists to
+# skip pure Q&A sessions, but the hook's own side effect kept it from ever
+# firing, so it logged every session including ones that ran zero commands.
+#
+# Parsing note: `awk '{print $2}'` was wrong on two counts — it yields the OLD
+# path for renames (`R  old -> new`) and truncates any path containing spaces.
+# Porcelain format is a 2-char status plus a space, so the path starts at
+# column 4.
+CHANGED_FILES="$(git status --porcelain 2>/dev/null \
+  | cut -c4- \
+  | sed 's/.* -> //; s/^"\(.*\)"$/\1/' \
+  | grep -v '^\.agents/hook-' \
+  | grep -vxF 'docs/project/CLAUDE_MEMORY.md' \
+  || true)"
+
+# This session's commits, resolved from the HEAD that pre-invocation-context.sh
+# recorded in the per-conversation marker at session start. See that hook for
+# why the previous `--since='6 hours ago'` approach was wrong.
+SESSION_START_HEAD=""
+COMMITS_KNOWN=0
+if [ -n "$CONV_ID" ] && [ -f "$REPO/.agents/.memory-injected-$CONV_ID" ]; then
+  SESSION_START_HEAD="$(head -n1 "$REPO/.agents/.memory-injected-$CONV_ID" 2>/dev/null | tr -d '[:space:]')"
+fi
+
+NEW_COMMITS=""
+if [ -n "$SESSION_START_HEAD" ] && git cat-file -e "${SESSION_START_HEAD}^{commit}" 2>/dev/null; then
+  COMMITS_KNOWN=1
+  NEW_COMMITS="$(git log --oneline "${SESSION_START_HEAD}..HEAD" 2>/dev/null || true)"
+fi
+
+# Only record sessions that actually changed tracked files or made commits.
+# A pure question-and-answer conversation leaves no repo trace and does not
+# belong in an engineering memory log — writing an entry for every "ok" would
+# bury the real history (the file is already 192KB).
+#
+# The wall-clock window survives HERE ONLY, as a conservative guard: if the
+# marker is missing (hook enabled mid-conversation, PreInvocation never fired)
+# we must not silently drop a session that really did commit. It is a heuristic
+# for "is this worth recording", never recorded as fact in the entry itself.
+if [ -z "$CHANGED_FILES" ] && [ -z "$NEW_COMMITS" ]; then
+  if [ "$COMMITS_KNOWN" -eq 1 ] || [ -z "$(git log --oneline --since='6 hours ago' 2>/dev/null || true)" ]; then
+    exit 0
+  fi
+fi
 
 # Pull the user's actual first request and every command the agent ran straight
 # from the transcript. This is real recorded content, not the agent's later
@@ -161,7 +205,15 @@ FILES_MD="$(printf '%s\n' "$CHANGED_FILES" | grep -v '^$' | sed 's/^/- /' || tru
 [ -z "$FILES_MD" ] && FILES_MD="- None (no uncommitted changes at session end)"
 
 COMMITS_MD="$(printf '%s\n' "$NEW_COMMITS" | grep -v '^$' | sed 's/^/- /' || true)"
-[ -z "$COMMITS_MD" ] && COMMITS_MD="- None in the last 6 hours"
+if [ -z "$COMMITS_MD" ]; then
+  if [ "$COMMITS_KNOWN" -eq 1 ]; then
+    COMMITS_MD="- None (no commits made this session)"
+  else
+    # Say we don't know rather than guess. The old fallback printed a 6-hour
+    # window as though it were this session's work.
+    COMMITS_MD="- Not recorded (session-start commit unavailable — see transcript)"
+  fi
+fi
 
 {
   echo ""
@@ -171,13 +223,13 @@ COMMITS_MD="$(printf '%s\n' "$NEW_COMMITS" | grep -v '^$' | sed 's/^/- /' || tru
   echo "> Mechanically recorded facts only — no summarized intent or reasoning."
   echo "> A shell script cannot honestly summarize *why* something was done, so it"
   echo "> doesn't try. For full context including the agent's own reasoning, read the"
-  echo "> transcript linked below. Edit or expand this entry by hand if it mattered."
+  echo "> transcript linked below. If this session mattered, add Decisions /"
+  echo "> Bugs Fixed / Remaining Work sections here by hand — they are no longer"
+  echo "> emitted as empty placeholders, because 100 copies of \"*Not auto-recorded.*\""
+  echo "> buried the entries that had real content."
   echo ""
   echo "#### User Request"
   echo "$REQUEST"
-  echo ""
-  echo "#### Work Completed"
-  echo "*Not auto-summarizable — see transcript.*"
   echo ""
   echo "#### Files Modified"
   echo "*Uncommitted at session end (committed work appears under Commits):*"
@@ -189,18 +241,6 @@ COMMITS_MD="$(printf '%s\n' "$NEW_COMMITS" | grep -v '^$' | sed 's/^/- /' || tru
   echo ""
   echo "#### Commits"
   echo "$COMMITS_MD"
-  echo ""
-  echo "#### Decisions"
-  echo "*Not auto-recorded — add by hand if any were made.*"
-  echo ""
-  echo "#### Bugs Found"
-  echo "*Not auto-recorded.*"
-  echo ""
-  echo "#### Bugs Fixed"
-  echo "*Not auto-recorded.*"
-  echo ""
-  echo "#### Remaining Work"
-  echo "*Not auto-recorded — see [ROADMAP.md](ROADMAP.md).*"
   echo ""
   echo "#### Notes"
   echo "- Model: \`${MODEL:-unknown}\`"
