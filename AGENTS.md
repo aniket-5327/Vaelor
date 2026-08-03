@@ -63,7 +63,7 @@ So, non-negotiably:
   `capacitor.config.ts` sets `skipNativeAuth: true` specifically so that SDK
   is never signed into. The function compiled fine and did nothing.
 
-## Every rule below is a CLOSED incident, not an open backlog item
+## Every incident in this file is CLOSED, with exactly one exception
 
 Read this before treating anything in this file as work to be done.
 
@@ -72,6 +72,10 @@ were **found, fixed, and shipped**. They are here so the same mistake isn't
 made a third time — they are *constraints on how you write new code*, not a
 list of defects awaiting a fix. The fix is already in the repo, usually with a
 comment at the site explaining it.
+
+The one exception is the final section, "The ONLY open risk in this file,"
+which is genuinely open and is priority #1 in `CLAUDE.md`. Everything between
+here and there is history.
 
 On 2026-08-03 an agent was asked for improvement proposals and returned ten,
 of which eight were paraphrases of sections of this file, presented as newly
@@ -118,6 +122,52 @@ Before proposing any improvement, audit, or refactor:
 
 Fewer, evidenced proposals beat a comprehensive list. Three real ones with
 line numbers are worth more than ten that describe good practice in general.
+
+### The question shapes that actually work here
+
+Open-ended "what should we improve?" is the worst-performing request against
+this repo, for a structural reason: the search space is unbounded, checking
+whether something is already implemented costs more reading than generating a
+plausible answer does, and `CLAUDE.md`/`AGENTS.md` hand over a ready-made list
+of real-sounding problems. The cheapest passing-looking answer is a summary of
+the docs. That is the failure documented above, and rewording the request
+doesn't fix it.
+
+Bounded questions work instead — finite answer set, answerable only by reading
+specific code, and wrong answers visible on inspection. If you are asked
+something open-ended, propose narrowing it to one of these first:
+
+**Enumerable sweep** — fixed target set, one verdict per item.
+> Role: auditor. Objective: list every `catch` in `src/utils/` that swallows an
+> error without logging or surfacing it. Instructions: one line per finding as
+> `file:line` plus what is swallowed; quote the catch body; no recommendations.
+
+**Path trace** — forces execution-order reading, output is checkable.
+> Objective: trace cold launch for a user with a Firestore profile and empty
+> localStorage. Instructions: list every localStorage and Firestore write in
+> execution order with `file:line`; flag any two that write the same key.
+
+**Consistency check across a known set** — cannot be answered generically.
+> Objective: `getCachedPaidEntitlementVerification()` is called at six gating
+> sites. Instructions: for each, state how it handles the "unknown" verdict.
+> Flag any that differ.
+
+**"User does nothing" trace** — the default path, where the notification bug
+above actually lived.
+> Objective: for <feature>, trace what happens for a user who installs the app
+> and never touches a setting. Instructions: name every branch that never runs.
+
+Two mechanics that apply to any of them:
+
+- **Quote the evidence per item.** Three lines of real code per finding.
+  Quoting is checkable in seconds and makes fabrication expensive; prose isn't
+  and doesn't.
+- **Cap the count.** "The 3 best" beats "a list." Ten items is itself evidence
+  that coverage was optimised over verification.
+
+A good answer is a table of `file:line` + quoted code + one-sentence verdict.
+If a finding has no line number, it did not survive verification — drop it
+rather than padding the list with it.
 
 ## Do not extract or use credentials from local tool configs
 
