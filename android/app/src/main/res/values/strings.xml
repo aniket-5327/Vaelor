@@ -2,6 +2,4 @@
 <resources>
     <string name="app_name">Vaelor</string>
     <string name="title_activity_main">Vaelor</string>
-    <string name="package_name">com.vaelor.app</string>
-    <string name="custom_url_scheme">com.vaelor.app</string>
 </resources>
