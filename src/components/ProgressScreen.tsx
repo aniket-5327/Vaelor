@@ -6,6 +6,7 @@ import type { Html5Qrcode } from "html5-qrcode";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood, SubscriptionState } from "../types";
 import { calcNI } from "../utils/niHelpers";
 import { RecentFoodEntry, loadRecentFoods, saveRecentFood } from "../utils/recentFoods";
+import { safeSetItem } from "../utils/storageSync";
 import { NISearchBox } from "./NISearchBox";
 import { MealTemplate, MEAL_TEMPLATES_MAX } from "../utils/templates";
 import { TemplateBuilderOverlay } from "./TemplateBuilder";
@@ -200,7 +201,7 @@ const pruneBarcodeCache = () => {
 const setCachedProduct = (barcode: string, product: OFFProduct) => {
   const envelope: BarcodeCacheEnvelope = { product, cachedAt: Date.now() };
   try {
-    localStorage.setItem(`${BARCODE_LS_PREFIX}${barcode}`, JSON.stringify(envelope));
+    safeSetItem(`${BARCODE_LS_PREFIX}${barcode}`, JSON.stringify(envelope));
   } catch (e) {
     // The cache grows one key per distinct product and was never evicted, so a
     // heavy scanner eventually fills the quota — at which point every future
@@ -208,7 +209,7 @@ const setCachedProduct = (barcode: string, product: OFFProduct) => {
     console.error("Error writing barcode cache", e);
     pruneBarcodeCache();
     try {
-      localStorage.setItem(`${BARCODE_LS_PREFIX}${barcode}`, JSON.stringify(envelope));
+      safeSetItem(`${BARCODE_LS_PREFIX}${barcode}`, JSON.stringify(envelope));
     } catch {
       // Still failing — the quota is exhausted by something else. The lookup
       // path works fine without this cache, so degrade rather than throw.

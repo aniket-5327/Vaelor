@@ -420,7 +420,7 @@ function TrialActivationRoute({ onStartTrial, onContinue }: TrialActivationRoute
     (async () => {
       try {
         await onStartTrial();
-        if (!cancelled) localStorage.setItem("hasSeenTrialActivation", "true");
+        if (!cancelled) safeSetItem("hasSeenTrialActivation", "true");
       } catch (err) {
         // Leave the flag unset so the next launch retries the grant rather than
         // silently stranding the user on the Free tier.
@@ -724,12 +724,12 @@ function AppInner() {
       const biomechanicsResult = runPhysiqueCore(answers);
       const fallbackAnalysis = generatePhysiqueReportFallback(answers, biomechanicsResult);
       setAiAnalysis(fallbackAnalysis);
-      localStorage.setItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS, JSON.stringify(fallbackAnalysis));
+      safeSetItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS, JSON.stringify(fallbackAnalysis));
 
       if (auth.currentUser) {
-        localStorage.setItem("vaelor_cache_owner_uid", auth.currentUser.uid);
+        safeSetItem("vaelor_cache_owner_uid", auth.currentUser.uid);
         if (auth.currentUser.email) {
-          localStorage.setItem("vaelor_cache_owner_email", auth.currentUser.email);
+          safeSetItem("vaelor_cache_owner_email", auth.currentUser.email);
         }
       }
 
@@ -866,9 +866,9 @@ function AppInner() {
             // Stamp the owner UID immediately so future logins pass the ownership check.
             // For returning authenticated users this is a no-op; for guest promotions it locks
             // the cache to the newly-authenticated account before any Firestore fetch begins.
-            localStorage.setItem("vaelor_cache_owner_uid", firebaseUser.uid);
+            safeSetItem("vaelor_cache_owner_uid", firebaseUser.uid);
             if (firebaseUser.email) {
-              localStorage.setItem("vaelor_cache_owner_email", firebaseUser.email);
+              safeSetItem("vaelor_cache_owner_email", firebaseUser.email);
             }
             if (isGuestPromotion) {
               console.log("[Vaelor Auth Cache] Guest session promoted to authenticated account. Local cache preserved and stamped with new UID.");
@@ -908,7 +908,7 @@ function AppInner() {
             localStorage.removeItem("hasSeenIntro");
             localStorage.removeItem("hasCompletedOnboarding");
             localStorage.removeItem("hasCreatedProfile");
-            localStorage.setItem("vaelor_session_active", "false");
+            safeSetItem("vaelor_session_active", "false");
           }
 
           // Fetch synced profile doc with safe watchdog timeout.
@@ -975,7 +975,7 @@ function AppInner() {
           if (docData.createdAt && !localStorage.getItem(LOCAL_STORAGE_KEYS.JOURNEY_START)) {
             const parsedTs = Date.parse(docData.createdAt);
             if (!isNaN(parsedTs)) {
-              localStorage.setItem(LOCAL_STORAGE_KEYS.JOURNEY_START, parsedTs.toString());
+              safeSetItem(LOCAL_STORAGE_KEYS.JOURNEY_START, parsedTs.toString());
             }
           }
 
@@ -988,18 +988,18 @@ function AppInner() {
 
           if (docData.onboardingAnswers) {
             setAnswers(docData.onboardingAnswers);
-            localStorage.setItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS, JSON.stringify(docData.onboardingAnswers));
-            localStorage.setItem("vaelor_cache_owner_uid", firebaseUser.uid);
+            safeSetItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS, JSON.stringify(docData.onboardingAnswers));
+            safeSetItem("vaelor_cache_owner_uid", firebaseUser.uid);
             if (firebaseUser.email) {
-              localStorage.setItem("vaelor_cache_owner_email", firebaseUser.email);
+              safeSetItem("vaelor_cache_owner_email", firebaseUser.email);
             }
           }
           if (docData.onboardingAnalysis) {
             setAiAnalysis(docData.onboardingAnalysis);
-            localStorage.setItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS, JSON.stringify(docData.onboardingAnalysis));
-            localStorage.setItem("vaelor_cache_owner_uid", firebaseUser.uid);
+            safeSetItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS, JSON.stringify(docData.onboardingAnalysis));
+            safeSetItem("vaelor_cache_owner_uid", firebaseUser.uid);
             if (firebaseUser.email) {
-              localStorage.setItem("vaelor_cache_owner_email", firebaseUser.email);
+              safeSetItem("vaelor_cache_owner_email", firebaseUser.email);
             }
           }
 
@@ -1098,16 +1098,16 @@ function AppInner() {
           // Cache the account's usage-cap reference timezone locally so
           // usageLimits.ts can read it synchronously (see its module doc).
           if (docData.referenceTimeZone) {
-            localStorage.setItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE, docData.referenceTimeZone);
+            safeSetItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE, docData.referenceTimeZone);
           }
 
           // Secure immediate sync of active flow parameters to prevent mismatch splits
           const hasFullyCalibratedSystem = !!docData.onboardingAnswers && !!docData.onboardingAnalysis;
           if (hasFullyCalibratedSystem) {
-            localStorage.setItem("hasSeenIntro", "true");
-            localStorage.setItem("hasCompletedOnboarding", "true");
-            localStorage.setItem("hasCreatedProfile", "true");
-            localStorage.setItem("vaelor_session_active", "true");
+            safeSetItem("hasSeenIntro", "true");
+            safeSetItem("hasCompletedOnboarding", "true");
+            safeSetItem("hasCreatedProfile", "true");
+            safeSetItem("vaelor_session_active", "true");
             setSyncStatus(prev => ({ ...prev, onboarding: "COMPLETE" }));
             console.log("[Vaelor Diagnostic Sync] onboarding status loaded: COMPLETE");
           } else {
@@ -1490,8 +1490,8 @@ function AppInner() {
               if (lsAnswers) setAnswers(lsAnswers);
               if (lsAnalysis) setAiAnalysis(lsAnalysis);
               // Stamp UID so recovery does not re-trigger wipe on next login
-              localStorage.setItem("vaelor_cache_owner_uid", firebaseUser.uid);
-              if (firebaseUser.email) localStorage.setItem("vaelor_cache_owner_email", firebaseUser.email);
+              safeSetItem("vaelor_cache_owner_uid", firebaseUser.uid);
+              if (firebaseUser.email) safeSetItem("vaelor_cache_owner_email", firebaseUser.email);
             } else {
               console.warn("[Vaelor Sync Fail Path Cache Check] Cache UID mismatch (account switch). Restricting local storage loading.");
               setAnswers(null);
@@ -1519,7 +1519,7 @@ function AppInner() {
               localStorage.removeItem("hasSeenIntro");
               localStorage.removeItem("hasCompletedOnboarding");
               localStorage.removeItem("hasCreatedProfile");
-              localStorage.setItem("vaelor_session_active", "false");
+              safeSetItem("vaelor_session_active", "false");
             }
           } catch (e) {
             console.warn("Failed to parse fallback cache", e);
@@ -1703,10 +1703,10 @@ function AppInner() {
 
     // Sync localStorage markers immediately based on calculated state to ensure true alignment
     if (isOnboardingCompleted && isAuthed) {
-      if (localStorage.getItem("hasSeenIntro") !== "true") localStorage.setItem("hasSeenIntro", "true");
-      if (localStorage.getItem("hasCompletedOnboarding") !== "true") localStorage.setItem("hasCompletedOnboarding", "true");
-      if (localStorage.getItem("hasCreatedProfile") !== "true") localStorage.setItem("hasCreatedProfile", "true");
-      if (localStorage.getItem("vaelor_session_active") !== "true") localStorage.setItem("vaelor_session_active", "true");
+      if (localStorage.getItem("hasSeenIntro") !== "true") safeSetItem("hasSeenIntro", "true");
+      if (localStorage.getItem("hasCompletedOnboarding") !== "true") safeSetItem("hasCompletedOnboarding", "true");
+      if (localStorage.getItem("hasCreatedProfile") !== "true") safeSetItem("hasCreatedProfile", "true");
+      if (localStorage.getItem("vaelor_session_active") !== "true") safeSetItem("vaelor_session_active", "true");
     }
 
 
@@ -1776,7 +1776,7 @@ function AppInner() {
     if (lastActive && lastActive !== today) {
        // A new day starting: trackers auto-reset
     }
-    localStorage.setItem(LOCAL_STORAGE_KEYS.LAST_ACTIVE, today);
+    safeSetItem(LOCAL_STORAGE_KEYS.LAST_ACTIVE, today);
   }, []);
   
   const appRenderCount = useRef(0);
@@ -1974,7 +1974,7 @@ function AppInner() {
       // empty cloud profile alongside an intact local one; this flag is what
       // tells that reconciliation "the emptiness is intentional, finish the
       // erase" instead of "the cloud is damaged, restore it from local".
-      localStorage.setItem("vaelor_erase_in_progress", "1");
+      safeSetItem("vaelor_erase_in_progress", "1");
       try {
         await eraseUserCloudData(user.uid);
       } catch (err) {
@@ -2142,7 +2142,7 @@ function AppInner() {
     localStorage.removeItem("hasSeenIntro");
     localStorage.removeItem("hasCompletedOnboarding");
     localStorage.removeItem("hasCreatedProfile");
-    localStorage.setItem("vaelor_session_active", "false");
+    safeSetItem("vaelor_session_active", "false");
 
     navigate('/');
   };
@@ -2150,7 +2150,7 @@ function AppInner() {
   // Restores session securely
   const handleRestore = () => {
     if ((!CLOUD_SYNC_ENABLED || user) && answers) {
-      localStorage.setItem("vaelor_session_active", "true");
+      safeSetItem("vaelor_session_active", "true");
       navigate("/dashboard");
     } else {
       handleGoogleSignIn();
@@ -2162,12 +2162,12 @@ function AppInner() {
     const updated = { ...answers, ...updates };
     // Always commit locally first — cloud write is secondary backup.
     setAnswers(updated);
-    localStorage.setItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS, JSON.stringify(updated));
+    safeSetItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS, JSON.stringify(updated));
     
     if (auth.currentUser) {
-      localStorage.setItem("vaelor_cache_owner_uid", auth.currentUser.uid);
+      safeSetItem("vaelor_cache_owner_uid", auth.currentUser.uid);
       if (auth.currentUser.email) {
-        localStorage.setItem("vaelor_cache_owner_email", auth.currentUser.email);
+        safeSetItem("vaelor_cache_owner_email", auth.currentUser.email);
       }
     }
 
@@ -2193,7 +2193,7 @@ function AppInner() {
 
       finalAnalysis = generatePhysiqueReportFallback(updated, biomechanicsResult);
       setAiAnalysis(finalAnalysis);
-      localStorage.setItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS, JSON.stringify(finalAnalysis));
+      safeSetItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS, JSON.stringify(finalAnalysis));
     }
 
     if (auth.currentUser && finalAnalysis) {
@@ -2247,7 +2247,7 @@ function AppInner() {
       } else {
         journeyStartTs = earliest;
       }
-      localStorage.setItem(LOCAL_STORAGE_KEYS.JOURNEY_START, journeyStartTs.toString());
+      safeSetItem(LOCAL_STORAGE_KEYS.JOURNEY_START, journeyStartTs.toString());
     }
 
     const msPerDay = 24 * 60 * 60 * 1000;
@@ -2954,11 +2954,11 @@ function AppInner() {
                 <Suspense fallback={<ScreenFallback />}>
                 <IntroSequenceScreen
                   onComplete={() => {
-                    localStorage.setItem("hasSeenIntro", "true");
+                    safeSetItem("hasSeenIntro", "true");
                     navigate('/onboarding');
                   }}
                   onSkip={() => {
-                    localStorage.setItem("hasSeenIntro", "true");
+                    safeSetItem("hasSeenIntro", "true");
                     navigate('/onboarding');
                   }}
                 />
@@ -2987,9 +2987,9 @@ function AppInner() {
                 <Suspense fallback={<ScreenFallback />}>
                 <AnalysisScreen
                   onComplete={() => {
-                    localStorage.setItem("hasSeenIntro", "true");
-                    localStorage.setItem("hasCompletedOnboarding", "true");
-                    localStorage.setItem("hasCreatedProfile", "true");
+                    safeSetItem("hasSeenIntro", "true");
+                    safeSetItem("hasCompletedOnboarding", "true");
+                    safeSetItem("hasCreatedProfile", "true");
                     navigate('/trial-activation');
                   }}
                   isReady={!isAnalyzing && aiAnalysis !== null}
@@ -3030,9 +3030,9 @@ function AppInner() {
                 <Suspense fallback={<ScreenFallback />}>
                 <AnalysisScreen
                   onComplete={() => {
-                    localStorage.setItem("hasSeenIntro", "true");
-                    localStorage.setItem("hasCompletedOnboarding", "true");
-                    localStorage.setItem("hasCreatedProfile", "true");
+                    safeSetItem("hasSeenIntro", "true");
+                    safeSetItem("hasCompletedOnboarding", "true");
+                    safeSetItem("hasCreatedProfile", "true");
                     navigate('/dashboard');
                   }}
                   isReady={!isAnalyzing && aiAnalysis !== null}

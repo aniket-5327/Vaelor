@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Settings } from "lucide-react";
 import { mockAnswers, mockAiAnalysis } from "../utils/mockData";
+import { safeSetItem } from "../utils/storageSync";
 export function DevToggle() {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -32,9 +33,9 @@ export function DevToggle() {
             
             <button 
               onClick={() => {
-                localStorage.setItem("hasSeenIntro", "false");
-                localStorage.setItem("hasCompletedOnboarding", "false");
-                localStorage.setItem("hasCreatedProfile", "false");
+                safeSetItem("hasSeenIntro", "false");
+                safeSetItem("hasCompletedOnboarding", "false");
+                safeSetItem("hasCreatedProfile", "false");
                 localStorage.removeItem("vaelor_session_active");
                 localStorage.removeItem("vaelor_onboarding_answers");
                 localStorage.removeItem("vaelor_onboarding_analysis");
@@ -48,9 +49,9 @@ export function DevToggle() {
             
             <button 
               onClick={() => {
-                localStorage.setItem("hasSeenIntro", "true");
-                localStorage.setItem("hasCompletedOnboarding", "false");
-                localStorage.setItem("hasCreatedProfile", "false");
+                safeSetItem("hasSeenIntro", "true");
+                safeSetItem("hasCompletedOnboarding", "false");
+                safeSetItem("hasCreatedProfile", "false");
                 localStorage.removeItem("vaelor_onboarding_answers");
                 localStorage.removeItem("vaelor_onboarding_analysis");
                 setIsOpen(false);
@@ -63,15 +64,15 @@ export function DevToggle() {
             
             <button 
               onClick={() => {
-                localStorage.setItem("hasSeenIntro", "true");
-                localStorage.setItem("hasCompletedOnboarding", "true");
-                localStorage.setItem("hasCreatedProfile", "true");
-                localStorage.setItem("vaelor_session_active", "true");
+                safeSetItem("hasSeenIntro", "true");
+                safeSetItem("hasCompletedOnboarding", "true");
+                safeSetItem("hasCreatedProfile", "true");
+                safeSetItem("vaelor_session_active", "true");
                 if (!localStorage.getItem("vaelor_onboarding_answers")) {
-                  localStorage.setItem("vaelor_onboarding_answers", JSON.stringify(mockAnswers));
+                  safeSetItem("vaelor_onboarding_answers", JSON.stringify(mockAnswers));
                 }
                 if (!localStorage.getItem("vaelor_onboarding_analysis")) {
-                  localStorage.setItem("vaelor_onboarding_analysis", JSON.stringify(mockAiAnalysis));
+                  safeSetItem("vaelor_onboarding_analysis", JSON.stringify(mockAiAnalysis));
                 }
                 setIsOpen(false);
                 window.location.href = "/dashboard";

@@ -10,6 +10,7 @@ import { EditProfileMenu } from "./EditProfileMenu";
 import { VaelorPlusSection } from "./VaelorPlusSection";
 import { User as FirebaseUser } from "firebase/auth";
 import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED } from "../../utils/firebase";
+import { safeSetItem } from "../../utils/storageSync";
 import { resolveEffectiveTier, trialDaysRemaining } from "../../utils/subscription";
 import { getCachedPaidEntitlementVerification } from "../../utils/revenuecat";
 import { mockAnswers, mockAiAnalysis } from "../../utils/mockData";
@@ -615,9 +616,9 @@ export function ProfileDrawer({
                          <span className={`text-xs font-semibold uppercase tracking-wider ${COLOR.warning.text}`}>Developer Bypass (Dev Only)</span>
                          <button 
                            onClick={() => {
-                             localStorage.setItem("hasSeenIntro", "false");
-                             localStorage.setItem("hasCompletedOnboarding", "false");
-                             localStorage.setItem("hasCreatedProfile", "false");
+                             safeSetItem("hasSeenIntro", "false");
+                             safeSetItem("hasCompletedOnboarding", "false");
+                             safeSetItem("hasCreatedProfile", "false");
                              localStorage.removeItem("vaelor_session_active");
                              localStorage.removeItem("vaelor_onboarding_answers");
                              localStorage.removeItem("vaelor_onboarding_analysis");
@@ -633,9 +634,9 @@ export function ProfileDrawer({
                          </button>
                          <button 
                            onClick={() => {
-                             localStorage.setItem("hasSeenIntro", "true");
-                             localStorage.setItem("hasCompletedOnboarding", "false");
-                             localStorage.setItem("hasCreatedProfile", "false");
+                             safeSetItem("hasSeenIntro", "true");
+                             safeSetItem("hasCompletedOnboarding", "false");
+                             safeSetItem("hasCreatedProfile", "false");
                              localStorage.removeItem("vaelor_onboarding_answers");
                              localStorage.removeItem("vaelor_onboarding_analysis");
                              localStorage.removeItem("vaelor_onboarding_draft");
@@ -647,15 +648,15 @@ export function ProfileDrawer({
                          </button>
                          <button 
                            onClick={() => {
-                             localStorage.setItem("hasSeenIntro", "true");
-                             localStorage.setItem("hasCompletedOnboarding", "true");
-                             localStorage.setItem("hasCreatedProfile", "true");
-                             localStorage.setItem("vaelor_session_active", "true");
+                             safeSetItem("hasSeenIntro", "true");
+                             safeSetItem("hasCompletedOnboarding", "true");
+                             safeSetItem("hasCreatedProfile", "true");
+                             safeSetItem("vaelor_session_active", "true");
                              if (!localStorage.getItem("vaelor_onboarding_answers")) {
-                               localStorage.setItem("vaelor_onboarding_answers", JSON.stringify(mockAnswers));
+                               safeSetItem("vaelor_onboarding_answers", JSON.stringify(mockAnswers));
                              }
                              if (!localStorage.getItem("vaelor_onboarding_analysis")) {
-                               localStorage.setItem("vaelor_onboarding_analysis", JSON.stringify(mockAiAnalysis));
+                               safeSetItem("vaelor_onboarding_analysis", JSON.stringify(mockAiAnalysis));
                              }
                              window.location.href = "/dashboard";
                            }}

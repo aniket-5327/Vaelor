@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, ReactNode } from "react";
+import { safeSetItem } from "../utils/storageSync";
 
 export type ThemePreference = "dark" | "light" | "system";
 export type ResolvedTheme = "dark" | "light";
@@ -62,7 +63,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const setPreference = useCallback((pref: ThemePreference) => {
     setPreferenceState(pref);
-    window.localStorage.setItem(STORAGE_KEY, pref);
+    safeSetItem(STORAGE_KEY, pref);
   }, []);
 
   const value = useMemo(

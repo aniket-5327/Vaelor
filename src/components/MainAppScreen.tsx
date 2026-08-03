@@ -6,6 +6,7 @@ import ResultsDashboard from "./ResultsDashboard";
 import { ScreenFallback } from "./ScreenFallback";
 import type { FoodFlow } from "./NutritionScreen";
 import { lazyWithRetry } from "../utils/lazyWithRetry";
+import { safeSetItem } from "../utils/storageSync";
 // Non-default tabs are code-split: only the Dashboard ships in the initial
 // chunk; Nutrition/Progress/Weekly/Recovery load on first tab activation.
 const NutritionScreen = lazyWithRetry(() => import("./NutritionScreen").then(m => ({ default: m.NutritionScreen })));
@@ -187,7 +188,7 @@ export function MainAppScreen({
     if (lastResetDate && lastResetDate !== today) {
        console.log("Daily reset triggered: preserving historical records while clearing daily trackers");
     }
-    localStorage.setItem(LOCAL_STORAGE_RESET_KEY, today);
+    safeSetItem(LOCAL_STORAGE_RESET_KEY, today);
   }, []);
   
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
