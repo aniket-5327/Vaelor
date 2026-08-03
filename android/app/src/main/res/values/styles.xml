@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Base application theme. -->
     <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
@@ -9,7 +9,23 @@
         <item name="colorAccent">@color/colorAccent</item>
     </style>
 
-    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <!--
+        DO NOT DELETE — Android Lint reports this style as unused. It is not.
+
+        Capacitor's BridgeActivity.onCreate() calls
+        setTheme(R.style.AppTheme_NoActionBar) (see BridgeActivity.java:25-26 in
+        node_modules/@capacitor/android). MainActivity extends BridgeActivity, so
+        this runs on every launch. capacitor-android ships its own
+        AppTheme.NoActionBar (parent Theme.AppCompat.NoActionBar); the definition
+        here overrides it through resource merging, and lint only tracks R.*
+        references from app code, so it cannot see the library reference.
+
+        Deleting it silently falls back to Capacitor's default: light-only
+        instead of DayNight, and an opaque window background instead of
+        android:background=@null — i.e. a white flash behind the WebView on an
+        OLED-first dark app. No build error, wrong behaviour at runtime.
+    -->
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar" tools:ignore="UnusedResources">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
