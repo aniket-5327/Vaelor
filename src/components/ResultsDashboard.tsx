@@ -167,6 +167,11 @@ export default function ResultsDashboard({
     setInfoMetric(key);
   };
 
+  const dynamicBriefing = React.useMemo(() => {
+    const simulatedAnswers = { ...initialAnswers, weight: targetWeight };
+    return generatePhysiqueReportFallback(simulatedAnswers, metrics);
+  }, [initialAnswers, targetWeight, metrics]);
+
   if (!metrics) {
     return (
       <div className={`flex h-full items-center justify-center ${BACKGROUND.canvas} ${FONT.body}`}>
@@ -298,11 +303,6 @@ export default function ResultsDashboard({
       ],
     },
   };
-
-  const dynamicBriefing = React.useMemo(() => {
-    const simulatedAnswers = { ...initialAnswers, weight: targetWeight };
-    return generatePhysiqueReportFallback(simulatedAnswers, metrics);
-  }, [initialAnswers, targetWeight, metrics]);
 
   const briefing = dynamicBriefing;
 
