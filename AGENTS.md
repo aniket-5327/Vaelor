@@ -63,6 +63,62 @@ So, non-negotiably:
   `capacitor.config.ts` sets `skipNativeAuth: true` specifically so that SDK
   is never signed into. The function compiled fine and did nothing.
 
+## Every rule below is a CLOSED incident, not an open backlog item
+
+Read this before treating anything in this file as work to be done.
+
+The incident-derived rules in this file (and in `CLAUDE.md`) describe bugs that
+were **found, fixed, and shipped**. They are here so the same mistake isn't
+made a third time — they are *constraints on how you write new code*, not a
+list of defects awaiting a fix. The fix is already in the repo, usually with a
+comment at the site explaining it.
+
+On 2026-08-03 an agent was asked for improvement proposals and returned ten,
+of which eight were paraphrases of sections of this file, presented as newly
+discovered risks. One reproduced this file's on-device timing measurement
+("customer-info resolved before the profile fetch") as if it were its own
+finding, proposing a sequence-gate fix — for a race that is already closed at
+`src/utils/revenuecat.ts:325` (`if (!previous || !previous.subscriptionTier)
+return {};`), with a comment above it citing that same measurement. Another
+proposed auditing three named components for closure-spread `setState`; none
+of the three contain the pattern. A single `grep` would have killed it.
+
+If a rule in this file describes a bug, assume it is fixed and go find the fix
+before proposing anything about it.
+
+## Proposals and recommendations need the same proof as code
+
+"Never claim done without proof" applies to claims about what the codebase
+*needs*, not just claims about what you changed. A proposal is an assertion
+about the current state of the repo, and it is wrong just as often.
+
+Before proposing any improvement, audit, or refactor:
+
+- **Grep for it first.** If you're proposing error boundaries, search for
+  `ErrorBoundary`. If you're proposing atomic writes, search for `writeBatch`
+  and `runTransaction`. If you're proposing a validation layer, open one of the
+  parsers and see what it already validates. Most of the obvious ideas for this
+  repo are already implemented, frequently because they were implemented the
+  hard way after an incident.
+- **Cite `file:line` for the gap.** Every proposal must point at real code and
+  say what it does today and why that's insufficient. "Without a custom backend,
+  client-side writes risk X" is a description of the architecture, not evidence
+  of a defect. If you can't cite the line, you haven't found a problem.
+- **Name the files and verify the pattern is in them.** Don't list plausible
+  filenames as the affected surface. Open them.
+- **Don't recycle this file's evidence as your own.** If your justification is
+  a measurement, an incident, or a code snippet, it must come from something
+  you ran or read in the source this session — not from `AGENTS.md`,
+  `CLAUDE.md`, or `docs/project/`. If you're restating a documented incident,
+  say so and link it.
+- **Check the priority list before proposing anything at all.** `CLAUDE.md`
+  has a current, ordered priority list. A proposal that isn't on it, and isn't
+  a defect you can cite, is noise — and proposing CI infrastructure for a repo
+  with no `.github/` directory and a solo developer is a detour, not a plan.
+
+Fewer, evidenced proposals beat a comprehensive list. Three real ones with
+line numbers are worth more than ten that describe good practice in general.
+
 ## Do not extract or use credentials from local tool configs
 
 Do not read OAuth tokens, refresh tokens, or service-account keys out of local
@@ -179,7 +235,12 @@ concurrent update to unrelated state.
 3. State exactly which files changed and why, including incidental changes.
 4. Only commit after the above are shown to pass, not assumed to pass.
 
-## Known open risk (as of 2026-08-02)
+## The ONLY open risk in this file (as of 2026-08-02)
+
+Everything above this line is closed. This section is not — it is the single
+item in this document that describes work that still needs doing, and it is
+priority #1 in `CLAUDE.md`. It needs a physical device, not a CI pipeline and
+not a design document.
 
 `android/app/build.gradle` has `minifyEnabled true` for release. A forced,
 non-cached `./gradlew :app:assembleRelease` succeeds, and the resulting APK's
