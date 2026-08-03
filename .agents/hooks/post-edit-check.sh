@@ -34,7 +34,7 @@ CHANGED="$(git status --porcelain 2>/dev/null | awk '{print $2}' || true)"
   fi
 } >> "$PENDING" 2>/dev/null
 
-# The slow one runs detached so this hook can return immediately.
+# The slow ones run detached so this hook can return immediately.
 if echo "$CHANGED" | grep -qE '\.tsx?$'; then
   (
     TSC_OUT="$(npx tsc --noEmit 2>&1 || true)"
@@ -43,6 +43,34 @@ if echo "$CHANGED" | grep -qE '\.tsx?$'; then
         echo "TYPE ERRORS present after a recent edit (npx tsc --noEmit):"
         echo "$TSC_OUT" | head -25
       } >> "$PENDING" 2>/dev/null
+    fi
+  ) </dev/null >/dev/null 2>&1 &
+  disown 2>/dev/null || true
+
+  # ESLint on the CHANGED files only — catches what tsc cannot see: unused
+  # bindings, conditionally-called hooks, dead assignments, rethrows that drop
+  # their cause. All eight react-hooks/rules-of-hooks violations fixed on
+  # 2026-08-03 were invisible to both tsc and vite build.
+  #
+  # ERRORS ONLY, deliberately. As of 2026-08-03 `npx eslint .` reports 0 errors
+  # and 11 warnings, so any error here is one the current edit introduced —
+  # zero false positives by construction. Including the 11 standing warnings
+  # would replay the same noise after every single edit, and a check that cries
+  # wolf gets ignored (see 61f2e57, a guardrail reverted for being annoying).
+  # If the error baseline ever stops being zero, this signal degrades — keep it
+  # at zero rather than relaxing the filter.
+  (
+    ES_FILES="$(printf '%s\n' "$CHANGED" | grep -E '\.tsx?$' | grep -vE '^(android|dist|node_modules|scratch|public)/' | head -20)"
+    if [ -n "$ES_FILES" ]; then
+      # shellcheck disable=SC2086
+      ES_OUT="$(npx eslint --quiet $ES_FILES 2>&1 || true)"
+      if [ -n "$ES_OUT" ]; then
+        {
+          echo "LINT ERRORS introduced by a recent edit (npx eslint --quiet on the changed files):"
+          echo "$ES_OUT" | head -25
+          echo "The baseline is zero errors, so these are new. Fix them or say explicitly why they are acceptable — do not report the work as done while they stand."
+        } >> "$PENDING" 2>/dev/null
+      fi
     fi
   ) </dev/null >/dev/null 2>&1 &
   disown 2>/dev/null || true
