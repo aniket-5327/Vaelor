@@ -194,6 +194,84 @@ fi
 [ -z "$REQUEST" ] && REQUEST="(not captured — see transcript)"
 [ -z "$COMMANDS" ] && COMMANDS="- None recorded"
 
+# --- Verification gap detection -----------------------------------------------
+# Compares what the session CHANGED against what it actually VERIFIED, using
+# recorded transcript output rather than the agent's own account of its work.
+#
+# WHY: across 200 commits this repo contains zero instances of an agent
+# reporting "could not verify", "untested", or "I was wrong" — every such
+# disclosure was written by a different agent. AGENTS.md already asks for that
+# honesty in writing and it has never once been volunteered. A failed or
+# skipped verification is simply never mentioned; real transcripts show three
+# consecutive failed gradlew invocations followed by the session moving on.
+#
+# So this does not ask. It checks, and it cannot be skipped, because the agent
+# is not the one reporting it.
+ANDROID_TOUCHED=""
+if printf '%s\n' "$CHANGED_FILES" | grep -q '^android/'; then
+  ANDROID_TOUCHED=1
+fi
+# Committed work counts too — arguably more, since it is already in history.
+if [ -z "$ANDROID_TOUCHED" ] && [ "$COMMITS_KNOWN" -eq 1 ] && [ -n "$SESSION_START_HEAD" ]; then
+  if git diff --name-only "${SESSION_START_HEAD}..HEAD" 2>/dev/null | grep -q '^android/'; then
+    ANDROID_TOUCHED=1
+  fi
+fi
+
+# Detect a real Gradle run from its OUTPUT, not from the command string: the
+# transcript does not store command text for foreground commands (see the note
+# on COMMANDS above). Gradle's output is unmistakable, and scripts/gradle.mjs
+# additionally prints its own `[gradle]` banner on every invocation.
+GRADLE_RAN=0
+TRANSCRIPT_READABLE=0
+if [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ]; then
+  TRANSCRIPT_READABLE=1
+  # Returns 1 = Gradle definitely ran, 0 = definitely did not, -1 = cannot tell.
+  # The -1 case matters: if the transcript is unreadable or no RUN_COMMAND entry
+  # parses, "found nothing" is indistinguishable from "looked at nothing", and
+  # reporting that as a missing build is a false alarm. A warning that cries
+  # wolf gets ignored, which would defeat the entire purpose of this check.
+  GRADLE_RAN="$(python -c "
+import sys, json, re
+path = sys.argv[1]
+pat = re.compile(r'BUILD SUCCESSFUL|BUILD FAILED|^> Task :|\[gradle\] JAVA_HOME=|actionable tasks:', re.M)
+found = 0
+parsed = 0
+try:
+    with open(path, encoding='utf-8') as f:
+        for line in f:
+            try:
+                d = json.loads(line)
+            except Exception:
+                continue
+            if d.get('type') != 'RUN_COMMAND':
+                continue
+            parsed += 1
+            if pat.search(d.get('content') or ''):
+                found = 1
+                break
+except Exception:
+    print(-1)
+    raise SystemExit(0)
+print(found if (found or parsed) else -1)
+" "$TRANSCRIPT" 2>/dev/null || echo -1)"
+fi
+[ -z "$GRADLE_RAN" ] && GRADLE_RAN=-1
+
+GAP_MD=""
+if [ -n "$ANDROID_TOUCHED" ]; then
+  if [ "$TRANSCRIPT_READABLE" -eq 0 ] || [ "$GRADLE_RAN" -eq -1 ]; then
+    GAP_MD="- android/ was modified, but the transcript could not be read, so whether a Gradle build ran is **unknown**. Treat this change as unverified until \`npm run android:compile\` is run."
+  elif [ "$GRADLE_RAN" -eq 0 ]; then
+    GAP_MD="- **android/ was modified but NO Gradle build ran this session.**
+  \`npm run build\` and \`tsc --noEmit\` do not validate Java, Gradle or manifest
+  changes — a passing web build is not evidence here. This change is
+  UNVERIFIED regardless of what the session summary claimed.
+  Run: \`npm run android:compile\` (and \`npm run android:release\` if the
+  change is release-gated, e.g. minifyEnabled/signing/ProGuard)."
+  fi
+fi
+
 # Session number = highest existing + 1. Never renumbers or edits past entries.
 LAST_N="$(grep -oE '^### Session ([0-9]+)' "$MEMORY" 2>/dev/null | grep -oE '[0-9]+' | sort -n | tail -1)"
 [ -z "$LAST_N" ] && LAST_N=0
@@ -228,6 +306,13 @@ fi
   echo "> emitted as empty placeholders, because 100 copies of \"*Not auto-recorded.*\""
   echo "> buried the entries that had real content."
   echo ""
+  # Emitted only when a gap exists, and placed FIRST so it is not buried. An
+  # always-present "no gaps" line would train the eye to skip this section.
+  if [ -n "$GAP_MD" ]; then
+    echo "#### :warning: Verification Gap"
+    echo "$GAP_MD"
+    echo ""
+  fi
   echo "#### User Request"
   echo "$REQUEST"
   echo ""
