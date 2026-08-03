@@ -577,13 +577,27 @@ function AppInner() {
   const subscriptionStateRef = useRef<SubscriptionState | null>(subscriptionState);
   subscriptionStateRef.current = subscriptionState;
 
-  /** Updates subscriptionState in React state + localStorage cache together. */
+  /**
+   * Updates subscriptionState in React state + localStorage cache together.
+   *
+   * The persist deliberately runs OUTSIDE the state updater. React invokes
+   * updater functions during the render phase (twice, under StrictMode in dev),
+   * so a side effect in there runs more than once per commit — and a raw
+   * setItem that throws (QuotaExceededError, storage-disabled WebView) would
+   * propagate out of render rather than out of a handler, taking down the
+   * screen via ScreenErrorBoundary at exactly the moment an entitlement is
+   * being applied. safeSetItem never throws; a failed persist leaves React
+   * state authoritative for the session.
+   *
+   * The ref is advanced by hand so two calls in the same tick (e.g. a purchase
+   * and a customer-info event landing together) chain off each other instead of
+   * the second one rebuilding from the pre-first-call render value.
+   */
   const applySubscriptionState = (patch: Partial<SubscriptionState>) => {
-    setSubscriptionState(prev => {
-      const next = { ...prev, ...patch };
-      localStorage.setItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE, JSON.stringify(next));
-      return next;
-    });
+    const next = { ...subscriptionStateRef.current, ...patch };
+    subscriptionStateRef.current = next;
+    setSubscriptionState(next);
+    safeSetItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE, JSON.stringify(next));
   };
 
   // Single funnel for every RevenueCat -> Vaelor entitlement update: the
