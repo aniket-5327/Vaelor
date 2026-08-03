@@ -173,7 +173,10 @@ export const NISearchBox = React.memo(({
     const safeTestRegex = (pattern: string, text: string): boolean => {
       try {
         return new RegExp(pattern).test(text);
-      } catch (e) {
+      } catch {
+        // An invalid pattern here is expected control flow, not a failure:
+        // the "pattern" is user-typed search text. Binding the error would
+        // imply there is something to report; there isn't.
         return false;
       }
     };

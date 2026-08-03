@@ -686,6 +686,11 @@ function AppInner() {
             setFsDiagnostic(prev => ({ ...prev, exists: "FALSE", lastWrite: new Date().toLocaleTimeString() }));
           }
         } catch (e) {
+          // This panel exists to diagnose Firestore problems, so discarding the
+          // reason defeats its purpose — "ERROR / Failed to read" tells you
+          // something broke but never what. The UI text is unchanged; the cause
+          // now reaches the console instead of vanishing.
+          console.error("[fsDiagnostic] profile read failed", e);
           setFsDiagnostic(prev => ({ ...prev, exists: "ERROR", lastWrite: "Failed to read" }));
         }
       };

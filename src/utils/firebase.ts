@@ -943,7 +943,10 @@ export async function deleteCurrentAuthUser(): Promise<void> {
     if ((err as { code?: string })?.code === "auth/requires-recent-login") {
       await reauthenticateWithGoogle();
       const refreshed = auth.currentUser;
-      if (!refreshed) throw new Error("Session lost during re-authentication");
+      // `cause` keeps the original auth/requires-recent-login error attached.
+      // Without it the only surviving signal is this generic message, and the
+      // reason the delete failed in the first place is lost.
+      if (!refreshed) throw new Error("Session lost during re-authentication", { cause: err });
       await deleteUser(refreshed);
     } else {
       throw err;
