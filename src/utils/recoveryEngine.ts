@@ -1090,7 +1090,7 @@ export function computeAdaptiveTargetReview(
   }
 
   // 5. Default Fallback - optimal progression, no changes needed
-  let reasonText = '';
+  let reasonText: string;
   if (strategy === 'Cut' && hasReliableWeightTrend) {
     reasonText = `Your weight is decreasing at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week while recovery remains above 80%, which matches your target range.`;
   } else if (strategy === 'Lean Bulk' && hasReliableWeightTrend) {

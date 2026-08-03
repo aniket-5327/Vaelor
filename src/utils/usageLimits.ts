@@ -133,7 +133,7 @@ const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
  */
 function guardDateKey(uid: string, computed: string): string {
   const storageKey = `${CLOCK_GUARD_KEY_PREFIX}${uid}`;
-  let seen: string | null = null;
+  let seen: string | null;
   try {
     seen = localStorage.getItem(storageKey);
   } catch {

@@ -37,7 +37,7 @@ export function calculatePhysiqueCore(
   // 1. BMI Calculation
   const heightM = safeHeight / 100;
   const bmi = safeWeight / (heightM * heightM);
-  let bmiCategory = "Unknown";
+  let bmiCategory: string;
   
   if (bmi < 18.5) {
     bmiCategory = "Underweight";
@@ -58,7 +58,7 @@ export function calculatePhysiqueCore(
   // Normalized FFMI adjusts for heights differing from 1.8m
   const adjustedFfmi = ffmi + 6.1 * (1.8 - heightM);
 
-  let ffmiCategory = "Beginner";
+  let ffmiCategory: string;
   if (gender === "female") {
     if (adjustedFfmi < 14) ffmiCategory = "Beginner";
     else if (adjustedFfmi < 16) ffmiCategory = "Average";
@@ -79,7 +79,7 @@ export function calculatePhysiqueCore(
   // 3. Basal Metabolic Rate — Katch-McArdle when body fat is known (uses CURRENT lean
   // mass, never a hypothetical target-weight LBM, since BMR reflects the body's mass
   // today), else Mifflin-St Jeor off current weight (needs no body-fat estimate).
-  let bmr = 0;
+  let bmr: number;
   if (hasBodyFatInput) {
     bmr = 370 + (21.6 * currentLbm);
   } else {
@@ -91,7 +91,7 @@ export function calculatePhysiqueCore(
   }
 
   // 4. Total Daily Energy Expenditure (TDEE) multiplier
-  let activityMultiplier = 1.2;
+  let activityMultiplier: number;
   switch (activityLevel) {
     case "Sedentary":
       activityMultiplier = 1.2;
@@ -116,8 +116,8 @@ export function calculatePhysiqueCore(
   const tdee = Math.round(bmr * activityMultiplier);
 
   // 5. Strategy adjustments
-  let recommendedStrategy: 'Cut' | 'Lean Bulk' | 'Recomp' | 'Maintain' = 'Recomp';
-  let targetCalories = tdee;
+  let recommendedStrategy: 'Cut' | 'Lean Bulk' | 'Recomp' | 'Maintain';
+  let targetCalories: number;
 
   // Potential for muscle gain reduces as training experience increases
   let maxSurplusFactor = 0.08;
@@ -309,8 +309,8 @@ export function calculatePhysiqueCore(
   let carbohydrateGrams = Math.round(carbohydrateCalories / 4);
 
   // Carb rules based on bodyweight and activity (Dynamic Scaling)
-  let carbMinRate = 2.0; // g/kg
-  let carbMaxRate = 4.0; // g/kg
+  let carbMinRate: number; // g/kg
+  let carbMaxRate: number; // g/kg
 
   switch (activityLevel) {
     case "Sedentary":
@@ -407,7 +407,7 @@ export function calculatePhysiqueCore(
   const realLipidPct = Math.round((lipidCalories / finalTargetCalories) * 100);
 
   // Determine ideal BF range dynamically based on style and gender
-  let idealBodyFatRange = { min: 10, max: 15 };
+  let idealBodyFatRange: { min: number; max: number };
   if (gender === "female") {
     if (desiredPhysiqueStyle === "Shredded") idealBodyFatRange = { min: 14, max: 17 };
     else if (desiredPhysiqueStyle === "Lean aesthetic") idealBodyFatRange = { min: 17, max: 20 };

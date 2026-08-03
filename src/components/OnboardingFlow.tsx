@@ -399,7 +399,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
     // so by this point the formula's domain is guaranteed valid.
 
     // Navy formula BFP estimation (inch-calibrated inputs)
-    let bfpVal = 0;
+    let bfpVal: number;
     if (gender === "female") {
       bfpVal = 495 / (1.29579 - 0.35004 * Math.log10(wIn + hipIn - nIn) + 0.22100 * Math.log10(hIn)) - 450;
     } else {
