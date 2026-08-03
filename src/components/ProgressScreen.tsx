@@ -1450,12 +1450,10 @@ export function ProgressScreen({
 
   const metrics = biomechanics;
 
-  if (!metrics) return <div className={`flex flex-col h-full ${BACKGROUND.canvas}`} />;
-
-  const targetCals = metrics.targetCalories;
-  const targetPro = metrics.macros.protein.grams;
-  const targetCarbs = metrics.macros.carbs.grams;
-  const targetFats = metrics.macros.fats.grams;
+  const targetCals = metrics?.targetCalories ?? 0;
+  const targetPro = metrics?.macros?.protein?.grams ?? 0;
+  const targetCarbs = metrics?.macros?.carbs?.grams ?? 0;
+  const targetFats = metrics?.macros?.fats?.grams ?? 0;
 
   const consumedCals = todayLogs.reduce((acc, log) => acc + log.calories, 0);
   const consumedPro = todayLogs.reduce((acc, log) => acc + log.protein, 0);
@@ -1463,11 +1461,11 @@ export function ProgressScreen({
   const consumedFats = todayLogs.reduce((acc, log) => acc + log.fats, 0);
 
   const remainingCals = targetCals - consumedCals;
-  const calPercent = Math.min(100, Math.round((consumedCals / targetCals) * 100));
+  const calPercent = targetCals > 0 ? Math.min(100, Math.round((consumedCals / targetCals) * 100)) : 0;
 
-  const proPercent = Math.min(100, Math.round((consumedPro / targetPro) * 100));
-  const carbPercent = Math.min(100, Math.round((consumedCarbs / targetCarbs) * 100));
-  const fatPercent = Math.min(100, Math.round((consumedFats / targetFats) * 100));
+  const proPercent = targetPro > 0 ? Math.min(100, Math.round((consumedPro / targetPro) * 100)) : 0;
+  const carbPercent = targetCarbs > 0 ? Math.min(100, Math.round((consumedCarbs / targetCarbs) * 100)) : 0;
+  const fatPercent = targetFats > 0 ? Math.min(100, Math.round((consumedFats / targetFats) * 100)) : 0;
 
   const isOverCals = remainingCals < 0;
 
@@ -1583,6 +1581,18 @@ export function ProgressScreen({
   }, [sleepLogs, currentTime]);
 
   const adherence = React.useMemo(() => {
+    if (!metrics) {
+      return {
+        loggedMeals: false,
+        loggedSleep: false,
+        hitProtein: false,
+        hitCalories: false,
+        score: 0,
+        pace: "Awaiting Data",
+        paceSub: "Log metrics to calculate physiological trajectory.",
+        paceColor: TEXT.tertiary,
+      };
+    }
     const todaySleep = sleepLogs.filter(s => isLogOnAdherenceDay(s, currentTime));
     
     const loggedMeals = todayLogs.length > 0;
@@ -1617,7 +1627,7 @@ export function ProgressScreen({
     }
     
     return { loggedMeals, loggedSleep, hitProtein, hitCalories, score, pace, paceSub, paceColor };
-  }, [todayLogs, sleepLogs, consumedCals, consumedPro, targetCals, targetPro]);
+  }, [todayLogs, sleepLogs, consumedCals, consumedPro, targetCals, targetPro, metrics]);
 
   const weightGraphData = React.useMemo(() => {
     // Rolling current 7-day cycle (mirrors calorieGraphData below) so the chart always
@@ -1753,7 +1763,7 @@ export function ProgressScreen({
     const kgPerWeek = (calorieGraphData.avgSurplusDeficit * 7) / 7700;
     const absChange = formatScore(Math.abs(kgPerWeek));
     
-    let text = "";
+    let text: string;
     if (Math.abs(kgPerWeek) < 0.05) {
       text = "Maintaining current weight";
     } else if (kgPerWeek < 0) {
@@ -2459,6 +2469,8 @@ export function ProgressScreen({
     onDeleteSleepLog,
     onDeleteFoodLog,
   ]);
+
+  if (!metrics) return <div className={`flex flex-col h-full ${BACKGROUND.canvas}`} />;
 
   return (
     <div onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative overflow-y-auto w-full ${LAYOUT.screenGutter}`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
