@@ -36,7 +36,7 @@ except Exception:
 
 MSG=""
 
-# --- 1. Session memory, once per conversation ---------------------------------
+# --- Once-per-conversation gate -----------------------------------------------
 # Gated on a per-conversation marker file rather than invocationNum == 1. The
 # invocationNum approach was wrong: it only ever fires at the very start of a
 # conversation, so enabling this mid-conversation (or testing it in an existing
@@ -46,7 +46,9 @@ MSG=""
 MARKER=""
 [ -n "$CONV_ID" ] && MARKER="$REPO/.agents/.memory-injected-$CONV_ID"
 
-if { [ -z "$MARKER" ] || [ ! -f "$MARKER" ]; } && [ -f "$MEMORY" ]; then
+FIRST_TURN=0
+if [ -z "$MARKER" ] || [ ! -f "$MARKER" ]; then
+  FIRST_TURN=1
   # The marker doubles as this session's starting commit. session-memory.sh
   # reads it to log exactly the commits THIS session produced. Without it that
   # hook fell back to a repo-wide `git log --since='6 hours ago'`, which is a
@@ -57,9 +59,37 @@ if { [ -z "$MARKER" ] || [ ! -f "$MARKER" ]; } && [ -f "$MEMORY" ]; then
   # Falls back to an empty file if rev-parse fails (e.g. a repo with no commits
   # yet) so the once-per-conversation gate above still behaves identically —
   # the gate only tests existence, never contents.
+  #
+  # Written here rather than inside the memory block below, so the marker is
+  # created even when CLAUDE_MEMORY.md is absent. Previously a missing memory
+  # file meant no marker, which left session-memory.sh unable to scope commits.
   if [ -n "$MARKER" ]; then
     git -C "$REPO" rev-parse HEAD >"$MARKER" 2>/dev/null || touch "$MARKER" 2>/dev/null || true
   fi
+fi
+
+# --- 0. Operating rules, once per conversation --------------------------------
+# These are delivered here rather than left in AGENTS.md because location is
+# what determines whether they are followed. AGENTS.md line 178 already tells
+# the agent to report errors honestly and not to claim an unrun check passed;
+# across 200 commits it volunteered "could not verify"/"untested"/"I was wrong"
+# exactly zero times. The same rules placed in the immediate prompt on
+# 2026-08-03 worked first try: zero scope drift, real terminal output pasted,
+# and disclosure of a file edit it had previously left unmentioned.
+# Full version and the incident behind each rule: .agents/PROMPT_PREAMBLE.md
+if [ "$FIRST_TURN" -eq 1 ]; then
+  MSG="OPERATING RULES (auto-injected — apply to every task in this conversation):
+1. SCOPE. Change only what the task names. List anything else you notice; do not fix it. No unrequested import cleanup, reformatting, or refactoring.
+2. AUDIT MEANS READ-ONLY. During analysis, review or audit work, make no edits until findings have been reported.
+3. EVIDENCE, NOT ASSERTION. Never state that a build, test or check passed unless you ran it this turn and pasted the real terminal output. Do not paraphrase or summarise that output.
+4. \"IS THIS USED?\" IS A TOOL CALL, NOT A JUDGMENT. Use 'npm run deadcode' (knip) and 'npm run lint:code' (eslint). A file-level grep match is not evidence — open the file and read the matching line.
+5. COMMANDS (from the repo root, any shell): npm run build | npm run lint | npm run lint:code | npm run deadcode | npm run android:compile | npm run android:release. Never invoke ./gradlew directly — it lives in android/ and needs JAVA_HOME.
+6. DISCLOSE. End every response with a Disclosure section: every file modified (including any edited then reverted), anything you could not verify, and any command that failed.
+7. \"UNVERIFIED\" IS AN ACCEPTABLE ANSWER. A false claim is not."
+fi
+
+# --- 1. Session memory, once per conversation ---------------------------------
+if [ "$FIRST_TURN" -eq 1 ] && [ -f "$MEMORY" ]; then
   RECENT="$(python -c "
 import sys, re
 # Windows Python defaults stdout to cp1252, which cannot encode the em-dashes
@@ -110,7 +140,12 @@ print(chr(10).join('- ' + o for o in out))
 " "$MEMORY" 2>/dev/null || true)"
 
   if [ -n "$RECENT" ]; then
-    MSG="PROJECT MEMORY (auto-injected from docs/project/CLAUDE_MEMORY.md — most recent sessions):
+    # Append, never assign: the operating rules above are already in MSG, and
+    # a bare assignment here would silently discard them.
+    [ -n "$MSG" ] && MSG="$MSG
+
+"
+    MSG="${MSG}PROJECT MEMORY (auto-injected from docs/project/CLAUDE_MEMORY.md — most recent sessions):
 $RECENT
 
 Full history is in docs/project/CLAUDE_MEMORY.md. Read it before assuming anything about this project's current state, and follow vaelor-engineering-workflow's documentation rules."
