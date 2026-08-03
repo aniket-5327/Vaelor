@@ -122,9 +122,14 @@ for s in reversed(sessions):
         break
     lines = s.split(chr(10))
     heading = lines[0].strip()
-    # Pull just the two sections that matter for continuity.
+    # The sections that carry continuity. Decisions was added 2026-08-03: it is
+    # the one thing a shell script provably cannot reconstruct — what was chosen
+    # and why — and it was being written by hand and then silently ignored here.
+    # Keep this tuple and the 'add these by hand' note in session-memory.sh in
+    # agreement; they drifted once already, telling humans to write sections
+    # that were never read back.
     body = []
-    for sec in ('#### Work Completed', '#### Remaining Work'):
+    for sec in ('#### Work Completed', '#### Decisions', '#### Remaining Work'):
         m = re.search(re.escape(sec) + r'(.*?)(?=^####|\Z)', s, flags=re.S | re.M)
         if m:
             content = ' '.join(m.group(1).split())
