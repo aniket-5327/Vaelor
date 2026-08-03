@@ -80,9 +80,17 @@ second one after doing the verification below.
 2. **Native/Android changes need a real Gradle build, not just `npm run build`.**
    `npm run build` only proves the web bundle compiles; it says nothing about
    `AndroidManifest.xml`, `build.gradle`, or Java/Kotlin files. Changes to those
-   require `./gradlew :app:compileDebugJavaWithJavac` (and `assembleRelease`
-   specifically if the change is release-only, e.g. `minifyEnabled`) before
-   calling it done.
+   require `npm run android:compile` (and `npm run android:release` specifically
+   if the change is release-only, e.g. `minifyEnabled`) before calling it done.
+
+   Run these **from the repo root, in any shell**. Do not invoke `./gradlew`
+   directly: it lives in `android/`, `./` is not a PowerShell path prefix, and
+   a plain shell has no `JAVA_HOME` (Android Studio sets it only for its own
+   child processes). Real transcripts show all three failing in sequence, after
+   which the session proceeded without ever building. `scripts/gradle.mjs`
+   resolves the JDK and working directory and propagates Gradle's exit code
+   unchanged, so a failed build fails the command. "I could not run the build"
+   is no longer a reason to skip this step.
 3. **A config change gated to `release` must be verified against `release`,
    not inferred from `debug` succeeding.** They use different manifests,
    different ProGuard/R8 behavior, and different signing. Debug passing proves

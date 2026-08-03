@@ -26,7 +26,7 @@ CHANGED="$(git status --porcelain 2>/dev/null | awk '{print $2}' || true)"
 # Fast, synchronous checks (pure string matching, no subprocess) go inline.
 {
   if echo "$CHANGED" | grep -qE '^android/'; then
-    echo "android/ was modified. npm run build and tsc do NOT validate Java/Gradle/manifest changes. Before claiming done, run ./gradlew :app:compileDebugJavaWithJavac, and ./gradlew :app:assembleRelease if the change is release-only (minifyEnabled, signing, ProGuard). Debug passing proves nothing about release."
+    echo "android/ was modified. npm run build and tsc do NOT validate Java/Gradle/manifest changes. Before claiming done, run 'npm run android:compile', and 'npm run android:release' if the change is release-only (minifyEnabled, signing, ProGuard). Debug passing proves nothing about release. Run these from the repo root in any shell — do NOT invoke ./gradlew directly, it is in android/ and needs JAVA_HOME, which is why this step was previously skipped."
   fi
 
   if echo "$CHANGED" | grep -qE '^firestore\.rules$'; then
