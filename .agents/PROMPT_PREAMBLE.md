@@ -57,6 +57,13 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
    closes", not "the process terminates". Wording only: keep every file:line,
    every number, every quoted line and all raw output exactly as-is, and keep
    any hedge you actually mean.
+
+9. EDIT IN PLACE. NEVER REWRITE A WHOLE FILE. Do not use
+   `(Get-Content f) -replace ... | Set-Content f`, or any other
+   read-everything / regex / write-everything pass, to change a few lines. Use
+   the targeted edit tool. `src/App.tsx` is ~198 KB; rewriting it whole forces
+   a full language-server re-index and a full antivirus rescan every single
+   time, and doing that repeatedly is what overheats the machine.
 ```
 
 **Why one version and not two.** This file used to carry a full version and a
@@ -196,6 +203,7 @@ is marked as such — do not let it dilute the claim the others carry.
 | 5 — Commands | Transcripts show `./gradlew`, then `.\gradlew`, then `JAVA_HOME is not set` — three failures in a row, after which the session continued without ever building. |
 | 6 — Disclosure | The `ProfileDrawer` edits were never mentioned until a direct question forced them. |
 | 7 — Unverified allowed | Zero instances of "could not verify" in 200 commits. Without a sanctioned way to say "I don't know", the only outputs available are a claim or silence. |
+| 9 — Edit in place | **Measured, 2026-08-04.** During task 3 it changed `src/App.tsx` with `pwsh -Command "(Get-Content src/App.tsx) -replace ... \| Set-Content src/App.tsx"` five times, plus a `git checkout` and normal edits. `App.tsx` is 198,185 chars — the second-largest file in the repo. Each rewrite triggers a full language-server re-index and a full Defender rescan. The laptop reached 94 °C, the screen froze mid-`npm run build`, and the session was lost and had to be restarted. Google Antigravity has a separately documented Windows bug where `language_server_windows_x64.exe` climbs until the machine stalls; full-file rewrites of a 198 KB file feed it directly. |
 | 8 — Plain English | **Not an incident — a stated preference from the repo owner, 2026-08-04.** English is not their first language for dense technical prose, and a report that needs re-reading has failed at the only job it has. The rule is worded defensively on purpose: told to "simplify", a model will also simplify away hedges, line numbers and raw output, which would destroy rules 3 and 7. Wording changes; evidence does not. |
 
 ## What this does not fix
