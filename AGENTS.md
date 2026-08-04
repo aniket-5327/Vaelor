@@ -157,13 +157,47 @@ above actually lived.
 > Objective: for <feature>, trace what happens for a user who installs the app
 > and never touches a setting. Instructions: name every branch that never runs.
 
-Two mechanics that apply to any of them:
+Three mechanics that apply to any of them:
 
 - **Quote the evidence per item.** Three lines of real code per finding.
   Quoting is checkable in seconds and makes fabrication expensive; prose isn't
   and doesn't.
 - **Cap the count.** "The 3 best" beats "a list." Ten items is itself evidence
   that coverage was optimised over verification.
+- **State the expected count up front, and demand a correction if it differs.**
+  Not the same as capping. For a sweep, count the target set yourself first
+  (`grep -c`) and put the number in the prompt: "there are 28; if you get a
+  different number, say so and show your counting command." This converts the
+  answer into something checkable in one second, before reading any of it —
+  fewer rows means sites were skipped, more means they were invented. It also
+  removes the incentive to stop early on a long list.
+
+**Confirmed working 2026-08-04.** The enumerable sweep above was run for real
+against `storageSync.ts` / `revenuecat.ts` / `usageLimits.ts` (28 catch sites,
+count stated in the prompt, full preamble attached). Result: 28/28 returned,
+every line number exact, every quoted catch body verbatim, no invented sites,
+no scope drift, no edits, and a Disclosure section whose "nothing to disclose"
+was actually true. It also got the hardest call right unprompted —
+`usageLimits.ts:255`, where `usageMutex = run.catch(() => undefined)` keeps the
+queue alive after a rejection while the caller still receives the original
+rejected promise. This is the first recorded run where a non-trivial judgment
+on real source came back correct. The shape works; use it.
+
+**What the sweep cannot do, and don't ask it to.** The value that came out of
+that run was not in the table — it was in what the table implied once someone
+grepped across the rest of the repo: that `safeSetItem` returns a failure
+signal 85 of its 87 callers discard, and that `loadDeletedLogIds`'s deliberate
+`null`-instead-of-empty fix was never applied to its six sibling loaders.
+Neither is visible from inside the three audited files. Sweep first, synthesise
+second, and keep them as separate requests — a prompt that asks for both gets
+a worse version of each.
+
+**Design the verdict labels to be genuinely exclusive.** That run asked for
+"exactly one of LOGGED / SURFACED / SILENT". `storageSync.ts:184` both logs a
+warning *and* returns `false` for the caller to check, so it qualified as two
+of them; forcing one label hid that it is the best-behaved site in the file.
+If categories can overlap, either allow multiple or order them explicitly
+("if it both logs and returns a signal, say SURFACED").
 
 A good answer is a table of `file:line` + quoted code + one-sentence verdict.
 If a finding has no line number, it did not survive verification — drop it

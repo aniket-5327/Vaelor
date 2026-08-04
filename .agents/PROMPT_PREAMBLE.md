@@ -102,7 +102,11 @@ npm run lint
 Paste the real output of each.
 ```
 
-Four things make it work:
+For an **audit** rather than an edit, swap `CURRENT BEHAVIOUR` / `REQUIRED
+BEHAVIOUR` for a counted target set and a per-item output contract — see the
+worked example under "the counted target set" below. Everything else stays.
+
+Five things make it work:
 
 - **Quote the current code, don't describe it.** A description is something the
   agent has to go find and match; a quote is something it can diff against. It
@@ -118,6 +122,22 @@ Four things make it work:
 - **Acceptance is commands, not adjectives.** "Make sure nothing breaks" isn't
   checkable and can be claimed for free. `npm run build` produces output that
   either exists or doesn't.
+- **The counted target set** (audits especially). Count the target set yourself
+  before writing the prompt, and put the number in it:
+
+      TARGET SET — this is a fixed, counted list
+      28 sites total: storageSync.ts has 10 try/catch; revenuecat.ts has 9;
+      usageLimits.ts has 8 try/catch plus 1 `.catch(` handler. Every one of the
+      28 gets exactly one row. If your count differs from 28, say so explicitly
+      and show your counting command — do not silently return a different
+      number.
+
+  You get the number with one command (`grep -c catch src/utils/*.ts`, or
+  `Select-String` in PowerShell). It costs seconds and buys a check you can run
+  in one second on the way back: count the rows. Fewer means sites were
+  skipped; more means they were invented. You know whether the answer is real
+  before reading a word of it. **Verified working 2026-08-04** — 28 requested,
+  28 returned, all verbatim. See `AGENTS.md` for the full result.
 
 **The gate:** if you can't fill in CURRENT BEHAVIOUR with real quoted lines,
 the prompt isn't ready to send — the reading hasn't been done yet. A prompt
