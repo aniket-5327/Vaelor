@@ -19,6 +19,29 @@ enumerated, not described; each site has a stated decision; acceptance is a
 command whose output can be pasted. If you cannot write those, the task is not
 ready — investigate first.
 
+### How to enumerate call sites without missing three of them
+
+Every spec in this file under-counted at least once on 2026-08-04. All three
+misses came from the same habit — trusting a grep pattern. Use all three checks:
+
+1. **`grep "name("` misses function references.** `useState(loadNotificationPrefs)`
+   passes the loader without calling it, so the paren never appears. Same for
+   anything handed to `.then()`, `map()`, or an event handler. Task 1's spec said
+   16 sites; there were 17.
+2. **Do not filter out the module's own file.** Task 4's enumeration ran
+   `grep -v "^src/utils/templates.ts"` to avoid noise, which hid three internal
+   callers — and `markTemplateDeletedLocally` was the worst defect in the whole
+   task: `cached.map(...)` over an assumed-empty list writes `[]` back, so
+   deleting one template destroyed every other one. A module calling its own
+   loader is still a call site.
+3. **Change the signature first and let `tsc --noEmit` list them.** This catches
+   both misses above, and a missed site becomes a build error instead of a silent
+   gap. But it is not sufficient on its own: it only finds code that *calls* the
+   loader, never code deriving from React state that was seeded by one. That gap
+   is what task 3 exists for.
+
+Use 3 as the enumerator, and 1 and 2 as the sanity check on your stated count.
+
 ---
 
 ## Getting an agent to draft a spec for you
@@ -75,7 +98,10 @@ file where every task looks ready is a file where nobody checked.
 
 ## Task 1 — Loaders must report "unreadable" as unknown, not as empty
 
-**Status:** open · **Priority:** highest (silent data loss, CLAUDE.md priority 3)
+**Status:** **DONE 2026-08-04 — `8ee45ee`.** Implemented by Antigravity from the
+preamble plus one line, reviewed and re-verified. Kept for the reasoning and as
+the reference shape for tasks 3 and 4. **Not yet verified on a device.**
+· **Priority:** was highest (silent data loss, CLAUDE.md priority 3)
 **Discovered:** 2026-08-04, by tracing the failure path end to end.
 
 ### The defect
@@ -198,7 +224,9 @@ that each was resolved per the table above.
 
 ## Task 3 — mutation handlers persist mount-time state, so a failed read still wipes storage
 
-**Status:** open · **Priority:** high (same defect class as task 1, left open by it)
+**Status:** **DONE 2026-08-04 — `becec46`.** Nine sites, finished by hand after
+a machine freeze killed the agent session mid-run. **Not yet verified on a
+device.** · **Priority:** was high (same defect class as task 1, left open by it)
 **Discovered:** 2026-08-04, reviewing task 1's implementation.
 
 ### The defect
@@ -290,7 +318,11 @@ list each handler you changed with its line number, and state for each that a
 
 ## Task 4 — the same defect again, in templates and recents
 
-**Status:** open · **Priority:** high (destroys user-created content)
+**Status:** **DONE 2026-08-04 — `7bb1a6a`.** Loaders and part of the call sites
+by Antigravity; the Firestore merge branches and six internal callers finished
+by hand after a freeze. Three of those six were data-loss paths this spec never
+listed — see the enumeration rules at the top of this file. **Not yet verified
+on a device.** · **Priority:** was high (destroys user-created content)
 **Discovered:** 2026-08-04, by asking "where else does this shape exist?" after
 tasks 1 and 3 shipped.
 
