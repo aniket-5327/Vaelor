@@ -42,8 +42,13 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
    grep hit on a filename is not an answer. Tools: `npm run lint` (tsc),
    `npm run lint:code` (eslint), `npm run deadcode` (knip).
 
-5. COMMANDS run from the repo root. Never invoke `./gradlew` directly — it
-   lives in `android/` and a plain shell has no JAVA_HOME. Use
+5. COMMANDS run from the repo root, IN THE FOREGROUND, ONE AT A TIME. Wait for
+   each to finish before starting the next. Never run a check in the
+   background, and never start a second one while the first is still going —
+   on 2026-08-04 seven `npx tsc --noEmit` processes stacked up at ~380 MB
+   each, about 2.5 GB together, and took the laptop to 94 °C twice. Use
+   `npm run lint`, not a bare `npx tsc`. Never invoke `./gradlew` directly —
+   it lives in `android/` and a plain shell has no JAVA_HOME; use
    `npm run android:compile` or `npm run android:release`.
 
 6. DISCLOSE at the end, every time: every file you changed (including any you
