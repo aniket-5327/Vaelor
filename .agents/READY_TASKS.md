@@ -523,6 +523,51 @@ nobody thought could fail.
 
 ---
 
+## Finding — paid access can resolve without the store confirming it this session
+
+**Status:** open, NOT a task — recorded because it is a design consequence
+worth knowing, and because the second half may be a real gap
+**Found:** 2026-08-04, by an Antigravity sweep of `subscription.ts`. Verified
+here against source.
+
+`resolveEffectiveTier` (`src/utils/subscription.ts:202`) returns `"premium"`
+on two paths that do not require RevenueCat to have confirmed anything during
+the current session:
+
+```typescript
+209:  if (verification === "active") return "premium";
+...
+220:    if (corroborated && !contradictedByStore) return "premium";
+```
+
+**Path A — `verification === "unknown"`.** That is the default parameter value
+(`:205`), and it is what you get offline, on the **web build** where RevenueCat
+is native-only, or before the check resolves. A stored
+`subscriptionTier: "premium"` with a corroborating `entitlementSource` then
+returns `"premium"` at line 220 without the store being consulted.
+
+This is deliberate and documented in the file as "Cases 1, 3, 5" — the
+alternative is stripping Plus from a paying user on a plane. `firestore.rules`
+is what makes it safe: the client cannot write `premium` itself, so the stored
+value can only have come from a trusted writer. **That guarantee is load-
+bearing.** If the rules are ever loosened, this path becomes the exploit it was
+designed to prevent.
+
+**Path B — `entitlementSource: "promo"` is never demoted.**
+`STORE_BACKED_SOURCES` does not contain `"promo"`, so `contradictedByStore` is
+always false for it, and line 220 returns `"premium"` even when the store
+explicitly says `inactive`. Correct for a console-granted QA or comp account,
+which has no store relationship to contradict. Worth knowing that it is
+permanent by construction — nothing can revoke a promo grant from the client
+side.
+
+**Why this is not a task.** Both paths are intended and both are safer than the
+alternative. The genuine gap is the one already recorded above: no server, so
+on the web build a paying user has no runtime authority at all. That is fixed
+by the RevenueCat webhook → Cloud Function, not by changing this function.
+
+---
+
 ## Task 2 — 85 of 87 `safeSetItem` callers discard its failure signal
 
 **Status:** open, not yet specified to the level above · **Priority:** after task 1
@@ -531,7 +576,34 @@ nobody thought could fail.
 called 87 times; exactly two check the result, at `src/App.tsx:1836-1837`,
 which do it correctly by surfacing `showSyncError`. The other 85 discard it.
 
-**This task is NOT ready.** 87 sites cannot be decided in one pass, and most
-are genuinely fine to ignore (a failed `hasSeenIntro` write is cosmetic). It
-needs a triage sweep first — which writes are load-bearing — using the
-enumerable-sweep shape in `AGENTS.md`. Do that before writing a spec here.
+**Triage done 2026-08-04, so this is closer to ready.** An Antigravity sweep
+filtered the 87 down to the calls where a silent failure loses something the
+user made. It returned 10; verification here found it had missed
+`storageSync.ts:348` (`WEEKLY_SNAPSHOTS`), so the real answer is **11**:
+
+| Site | What is lost |
+|---|---|
+| `storageSync.ts:172` | workout logs |
+| `storageSync.ts:197` | food logs |
+| `storageSync.ts:202` | sleep logs |
+| `storageSync.ts:207` | weight logs |
+| `storageSync.ts:348` | weekly recovery reports — **the one the sweep missed** |
+| `storageSync.ts:385` | notification preferences |
+| `App.tsx:1869` | onboarding analysis — *already checks the return value* |
+| `App.tsx:1870` | onboarding answers — *already checks the return value* |
+| `App.tsx:2199` | edited profile answers/goals |
+| `App.tsx:2230` | recalculated analysis after a profile edit |
+| `OnboardingFlow.tsx:270` | in-progress onboarding draft |
+
+The other 76 write session flags, intro markers, cache uid/email, or dev
+toggles — genuinely fine to ignore.
+
+**Still NOT ready to implement**, for one unanswered question: what should the
+UI *do* when one of these 11 fails? `App.tsx:1869-1870` already model the right
+answer — capture the boolean, and call `showSyncError` with a message saying
+plainly what may not survive a restart. Whether the other nine deserve the same
+interruption, or a quieter treatment, is a product call. Decide that, and this
+becomes a spec.
+
+Line numbers above were re-verified against source on 2026-08-04; two of the
+sweep's originals were off by one.

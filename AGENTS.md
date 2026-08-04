@@ -245,6 +245,49 @@ function. Defensible, safer, and undisclosed. **A deviation from the spec is a
 thing to disclose, not a judgment call to make silently** — say that in the task
 body if it matters.
 
+**Batching several bounded sweeps into ONE prompt works. Tested 2026-08-04.**
+The Aug 3 failure was *unboundedness*, not volume — those are different
+variables and only the first one hurts. Four sweeps were sent in a single
+prompt (`syncUserOnLogin` trace, `subscription.ts`'s 15 exports,
+`safeSetItem`'s 87 callers filtered to the load-bearing ones,
+`trainingEngine` + `trainingDatabase`'s 3 exports). All four sections came
+back complete, with the stated counts hit exactly, quoted code throughout, and
+every clean verdict carrying its guard.
+
+Two things make that result stronger than it looks. It ran on **Gemini 3.6
+Flash**, not the Pro model behind the previous four clean runs. And it was via
+the **`agy` CLI, which does not execute `.agents/hooks.json`** — the nine rules
+had to be pasted by hand. So the structure held with a weaker model and no
+automatic rule injection.
+
+Practical upshot: batch sweeps freely, as long as each one keeps its own fixed
+target set and its own countable frame. Do not batch a sweep with an
+open-ended question; that reintroduces the thing that actually fails.
+
+**`agy` (the CLI) reads `AGENTS.md` and `CLAUDE.md` natively but runs no
+hooks.** Confirmed 2026-08-04 by asking it to quote rule 9, which exists only
+in the hook and `PROMPT_PREAMBLE.md`: it correctly said it had been given no
+such list. It *did* produce a Disclosure section unprompted, because that
+convention is documented in this file. Consequences: paste the preamble
+manually in the CLI, and note that `post-edit-check.sh` does not fire there —
+which also means the stacked-typecheck problem cannot occur in that surface.
+
+**Line numbers drift by one. Three occurrences on 2026-08-04**, across
+different runs and both models: `saveFoodLogs` reported at 191 (actual 190),
+and `SLEEP_LOGS`/`WEIGHT_LOGS` `safeSetItem` calls at 201/206 (actual
+202/207). Every other line number in those same reports was exact, so this is
+not systematic drift — it is occasional, which is worse, because it defeats
+pattern-matching. **Always spot-check two or three line numbers against the
+file before acting on a report.**
+
+**Filters are where it under-reports.** Asked to filter 87 `safeSetItem`
+callers down to the load-bearing ones, it returned 10 and missed
+`storageSync.ts:348` (`WEEKLY_SNAPSHOTS` — user-generated recovery reports).
+The real answer was 11. A filtered sweep has no count to check against, which
+is exactly what makes the stated-count mechanic work elsewhere — so when the
+output is a filtered subset, verify the boundary cases yourself rather than
+trusting the total.
+
 **Design the verdict labels to be genuinely exclusive.** That run asked for
 "exactly one of LOGGED / SURFACED / SILENT". `storageSync.ts:184` both logs a
 warning *and* returns `false` for the caller to check, so it qualified as two
