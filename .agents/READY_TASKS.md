@@ -625,6 +625,119 @@ by the RevenueCat webhook → Cloud Function, not by changing this function.
 
 ---
 
+## Task 5 — tell the user once when this device stops saving
+
+**Status:** open, READY · **Priority:** high (silent data loss for guests)
+**Decided 2026-08-04.** This supersedes the open question in task 2 below.
+
+### Why once, and not per site
+
+`safeSetItem`'s own doc names the causes: `QuotaExceededError`, unavailable
+storage, and Safari Private Mode "where setItem throws on **every** call". A
+write failure is a device condition, not a per-key event — if one write fails,
+essentially all of them will. Warning at each of the 11 load-bearing sites
+would cascade: log a meal, error; sync writes, error; prefs write, error.
+
+So: one message, the first time anything fails, per session.
+
+### Why it goes inside `safeSetItem` and not in the callers
+
+Six of the 11 sites live in `storageSync.ts`'s `save*` functions.
+`storageSync.ts` imports **types only** — it has no route to the UI, and
+`showSyncError` is a React closure at `App.tsx:517`. Threading booleans out
+through six functions and their ~20 callers is task-1-sized work for a
+one-message outcome.
+
+Instead: `storageSync` reports the event, `App.tsx` owns the wording. That
+keeps the auth check — which decides what the message says — where auth
+already lives.
+
+### Part A — `src/utils/storageSync.ts`
+
+Add above `safeSetItem`:
+
+```typescript
+type StorageFailureHandler = (key: string, error: unknown) => void;
+let onStorageFailure: StorageFailureHandler | null = null;
+let hasReportedFailure = false;
+
+/** Registered once by App.tsx. Fired on the FIRST failed write only. */
+export function setStorageFailureHandler(fn: StorageFailureHandler | null): void {
+  onStorageFailure = fn;
+}
+```
+
+In `safeSetItem`'s existing `catch`, after the `console.warn` and before
+`return false`:
+
+```typescript
+if (!hasReportedFailure && onStorageFailure) {
+  hasReportedFailure = true;
+  try {
+    onStorageFailure(key, e);
+  } catch {
+    // Reporting must never break a write path. safeSetItem's whole contract
+    // is that it does not throw.
+  }
+}
+```
+
+Do **not** reset `hasReportedFailure`. Once per process is the design — the
+condition that caused it does not usually clear mid-session, and repeating the
+message adds nothing.
+
+### Part B — `src/App.tsx`
+
+Register once, near the other startup effects. `showSyncError` is defined at
+`:517` and is stable across renders, so an empty dependency array is correct —
+but confirm that before relying on it.
+
+```typescript
+useEffect(() => {
+  setStorageFailureHandler(() => {
+    // auth.currentUser is read when the failure happens, not at registration.
+    showSyncError(
+      auth.currentUser
+        ? "This device couldn't save your data locally (storage may be full). Your account is still syncing to the cloud, so nothing is lost — it will come back next time you sign in."
+        : "This device couldn't save your data (storage may be full), and you're not signed in, so there's no cloud backup. Sign in to keep your data safe."
+    );
+  });
+  return () => setStorageFailureHandler(null);
+}, []);
+```
+
+**The two messages are different on purpose.** Verified 2026-08-04: on
+uninstall + reinstall a signed-in user gets back food/sleep/weight/workout
+logs, both template types, weekly reports, profile, answers, analysis,
+subscription tier, and journey start (restored from `docData.createdAt`,
+`App.tsx:981`). Only notification preferences and recent foods have no cloud
+copy. A guest has no cloud copy of anything. One message for both cases would
+either frighten signed-in users or falsely reassure guests.
+
+### Do not
+
+- Do not change any `save*` signature. That is the point of this design.
+- Do not add per-site warnings — see "why once" above.
+- Do not import `auth` into `storageSync.ts`. The handler exists so it stays out.
+
+### Acceptance
+
+```
+npm run build
+npm run lint
+```
+
+Paste the real output of both; `tsc --noEmit` must report zero errors.
+
+Then state which two files changed and confirm no `save*` signature moved.
+
+**Honest limit:** the failure branch is hard to trigger deliberately in a
+release APK, so this ships verified-by-reasoning, like tasks 1, 3 and 4. It can
+be exercised in a browser by disabling site data, which is worth doing since
+`storageSync` is platform-neutral.
+
+---
+
 ## Task 2 — 85 of 87 `safeSetItem` callers discard its failure signal
 
 **Status:** open, not yet specified to the level above · **Priority:** after task 1
@@ -655,12 +768,16 @@ user made. It returned 10; verification here found it had missed
 The other 76 write session flags, intro markers, cache uid/email, or dev
 toggles — genuinely fine to ignore.
 
-**Still NOT ready to implement**, for one unanswered question: what should the
-UI *do* when one of these 11 fails? `App.tsx:1869-1870` already model the right
-answer — capture the boolean, and call `showSyncError` with a message saying
-plainly what may not survive a restart. Whether the other nine deserve the same
-interruption, or a quieter treatment, is a product call. Decide that, and this
-becomes a spec.
+**ANSWERED 2026-08-04 — see task 5 above, which supersedes this.** The open
+question was whether the other nine deserve the same interruption as
+`App.tsx:1869-1870`. Decision: no — **one message, once per session, fired from
+inside `safeSetItem`.** A failed write is a device condition, not a per-key
+event (Safari Private Mode throws on *every* call), so per-site warnings would
+cascade. Task 5 is the spec.
+
+This entry stays as the triage record — the 11 sites above are still the list
+of what is load-bearing, and useful if the once-per-session decision is ever
+revisited.
 
 Line numbers above were re-verified against source on 2026-08-04; two of the
 sweep's originals were off by one.
