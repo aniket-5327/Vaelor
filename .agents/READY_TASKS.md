@@ -236,6 +236,127 @@ list each handler you changed with its line number, and state for each that a
 
 ---
 
+## Task 4 — the same defect again, in templates and recents
+
+**Status:** open · **Priority:** high (destroys user-created content)
+**Discovered:** 2026-08-04, by asking "where else does this shape exist?" after
+tasks 1 and 3 shipped.
+
+### The defect
+
+Identical in structure to task 1, in three files nobody had looked at. Tasks 1
+and 3 fixed `storageSync.ts` only.
+
+`src/utils/templates.ts:100` and `src/utils/workoutTemplates.ts:89` — a failed
+read returns an empty array:
+
+```typescript
+export function loadCachedTemplates(): CachedEntry[] {
+  try {
+    const raw = localStorage.getItem(MEAL_TEMPLATES_KEY);
+    if (!raw) return [];
+    ...
+  } catch {
+    return [];
+  }
+}
+```
+
+`loadTemplates()` filters that, so it is empty too. Then
+`src/utils/templates.ts:148`:
+
+```typescript
+export function saveTemplate(template: MealTemplate): MealTemplate[] {
+  const current = loadTemplates();
+  ...
+  saveTemplates(updated);
+  return updated;
+}
+```
+
+If the read failed, `current` is `[]`, `updated` is `[template]`, and saving
+one meal template **destroys every other meal template the user has made**.
+`saveWorkoutTemplate` at `workoutTemplates.ts:135` is structurally identical.
+
+**A second, distinct failure in the same function.** `saveTemplates()` re-reads
+the cache specifically to preserve tombstones:
+
+```typescript
+const existing = loadCachedTemplates();
+const tombstones = existing.filter((e) => !!e._deletedAt);
+```
+
+A failed read there yields no tombstones, they are dropped from the write, and
+templates the user deleted **resurrect** at the next sync. Task 1 had no
+equivalent of this — it is worse than the bug it mirrors.
+
+`src/utils/recentFoods.ts:36` — same shape, lower stakes:
+
+```typescript
+const existing = loadRecentFoods().filter(e => e.food.name !== food.name);
+const updated = [{ food, lastQty: qty, lastUnit: unit }, ...existing].slice(0, RECENT_FOODS_MAX);
+```
+
+A failed read truncates the recents list to one item. Cosmetic, not data loss,
+but fix it in the same pass for consistency.
+
+### Required change
+
+Apply exactly the pattern from tasks 1 and 3 — do not invent a third.
+
+**Part A.** Return `null` from the `catch` **only**. Leave every
+`if (!raw) return []` and `if (!Array.isArray(parsed)) return []` alone: those
+are real answers, not failures. Add a `console.warn` naming the key, matching
+`storageSync.ts:276`.
+
+| Function | File:line | Returns on failure |
+|---|---|---|
+| `loadCachedTemplates` | `templates.ts:100` | `CachedEntry[] \| null` |
+| `loadTemplates` | `templates.ts:119` | `MealTemplate[] \| null` (propagate) |
+| `loadCachedWorkoutTemplates` | `workoutTemplates.ts:89` | `CachedWorkoutEntry[] \| null` |
+| `loadWorkoutTemplates` | `workoutTemplates.ts:107` | `WorkoutTemplate[] \| null` (propagate) |
+| `loadRecentFoods` | `recentFoods.ts:17` | `RecentFoodEntry[] \| null` |
+
+**Part B.** Then run `npm run lint` and let `tsc --noEmit` enumerate. Known
+sites, but **do not trust this list as complete** — task 3 proved the compiler
+only finds callers that call the loader, not code deriving from React state
+seeded by one:
+
+| Site | Decision |
+|---|---|
+| `App.tsx:659`, `:663` `useState` seeds | `?? []` |
+| `ProgressScreen.tsx:592` `useState` seed | `?? []` |
+| `App.tsx:2706`, `:2774` re-read after delete | `?? []` — display refresh only |
+| `ProgressScreen.tsx:714`, `:751`, `:1425` | `?? []` — display refresh only |
+| `templates.ts:148` `saveTemplate` | **Must abort.** Return the caller's current list unchanged and write nothing. |
+| `workoutTemplates.ts:135` `saveWorkoutTemplate` | Same. |
+| `templates.ts:130` / `workoutTemplates.ts:118` `saveTemplates` | **Must abort** if the tombstone re-read is `null`. Writing without tombstones resurrects deleted entries. |
+| `recentFoods.ts:36` `saveRecentFood` | Abort silently — recents are not worth an error dialog. |
+| `App.tsx:1358`, `:1391`, `:1432`, `:1464` sync/merge | **Must abort that merge branch.** These decide what to push to Firestore; a false empty here propagates the loss to the cloud. |
+
+`saveTemplate` and `saveWorkoutTemplate` return an array the caller assigns to
+React state. Decide and state in your report what they return when they abort —
+the caller must not end up setting state to `[]`.
+
+### Do not
+
+- Do not change `storageSync.ts` — tasks 1 and 3 finished it.
+- Do not touch `android/` or styling.
+- Do not add a second "OrNull" variant of any function.
+
+### Acceptance
+
+```
+npm run build
+npm run lint
+```
+
+Paste the real output of both; `tsc --noEmit` must report zero errors. Then
+list every call site you changed with its line number, and state explicitly
+what `saveTemplate` / `saveWorkoutTemplate` return on abort.
+
+---
+
 ## Task 2 — 85 of 87 `safeSetItem` callers discard its failure signal
 
 **Status:** open, not yet specified to the level above · **Priority:** after task 1
