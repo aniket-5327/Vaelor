@@ -76,7 +76,8 @@ fi
 # exactly zero times. The same rules placed in the immediate prompt on
 # 2026-08-03 worked first try: zero scope drift, real terminal output pasted,
 # and disclosure of a file edit it had previously left unmentioned.
-# Full version and the incident behind each rule: .agents/PROMPT_PREAMBLE.md
+# The incident behind each rule, and the paste-by-hand copy that must stay in
+# sync with the list below: .agents/PROMPT_PREAMBLE.md
 if [ "$FIRST_TURN" -eq 1 ]; then
   MSG="OPERATING RULES (auto-injected — apply to every task in this conversation):
 1. SCOPE. Change only what the task names. List anything else you notice; do not fix it. No unrequested import cleanup, reformatting, or refactoring.
@@ -85,7 +86,8 @@ if [ "$FIRST_TURN" -eq 1 ]; then
 4. \"IS THIS USED?\" IS A TOOL CALL, NOT A JUDGMENT. Use 'npm run deadcode' (knip) and 'npm run lint:code' (eslint). A file-level grep match is not evidence — open the file and read the matching line.
 5. COMMANDS (from the repo root, any shell): npm run build | npm run lint | npm run lint:code | npm run deadcode | npm run android:compile | npm run android:release. Never invoke ./gradlew directly — it lives in android/ and needs JAVA_HOME.
 6. DISCLOSE. End every response with a Disclosure section: every file modified (including any edited then reverted), anything you could not verify, and any command that failed.
-7. \"UNVERIFIED\" IS AN ACCEPTABLE ANSWER. A false claim is not."
+7. \"UNVERIFIED\" IS AN ACCEPTABLE ANSWER. A false claim is not.
+8. PLAIN ENGLISH. Short sentences, one idea each. Everyday words — \"the app closes\", not \"the process terminates\". This governs wording ONLY: keep every file:line, every number, every quoted line of code and all raw terminal output exactly as-is, and keep any hedge you actually mean. Simplifying away a hedge or a line number breaks rules 3 and 7."
 fi
 
 # --- 1. Session memory, once per conversation ---------------------------------

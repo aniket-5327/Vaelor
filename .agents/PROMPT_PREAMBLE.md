@@ -1,8 +1,8 @@
 # Prompt preamble
 
-**How to use:** copy one of the blocks below and paste it into the Antigravity
-chat box, then write your actual request underneath it. That's the whole
-workflow.
+**How to use:** copy the block below and paste it into the Antigravity chat
+box, then write your actual request underneath it. That's the whole workflow.
+There is one block and it covers every task — nothing to pick between.
 
 **Why paste it instead of relying on AGENTS.md:** because pasting is what
 measurably works. `AGENTS.md` line 178 already instructs the agent to report
@@ -17,65 +17,60 @@ Same words. Different location. Location is the lever. Keep this file in
 
 ---
 
-## Full version — use for audits, refactors, deletions, anything touching `android/` or money/auth/user data
+## The preamble — one version, every task, no decision to make
+
+Paste this unchanged above every request. Audit or implementation, one line or
+one hundred, `android/` or a typo fix. There is nothing to choose.
 
 ```
-## Operating rules for this task
+## Operating rules
 
-1. SCOPE. Change only what this task names. If you notice another problem,
-   list it at the end — do not fix it. Do not tidy imports, reformat, or
-   refactor anything you were not asked to touch.
+1. SCOPE. Change only what this task names. Notice another problem? List it at
+   the end — do not fix it. No tidying imports, no reformatting, no refactor
+   you were not asked for.
 
-2. INVESTIGATE BEFORE EDITING. If this is an audit, review, or analysis task,
-   make no edits until you have reported findings and I have replied.
+2. GATE. If this is an audit, review, or analysis task, make no edits at all.
+   Report findings and stop until I reply. If it is an implementation task,
+   this rule does not apply — do the work.
 
-3. EVIDENCE, NOT ASSERTION. Never write that a build, test, or check passed
-   unless you ran it this turn. Paste the real terminal output. Do not
-   summarize it in parentheses or describe what it returned.
+3. EVIDENCE. Never say a build, test or check passed unless you ran it this
+   turn and pasted the real output. Not a summary, not "(0 errors)" — the
+   actual text it printed.
 
-4. "IS THIS USED?" IS A TOOL CALL, NOT A JUDGMENT. Use `npm run deadcode`
-   (knip) and `npm run lint:code` (eslint). A file-level grep hit is not
-   evidence — open it and read the matching lines before concluding anything.
+4. LOOK, DO NOT ASSUME. "Is this used?", "does this exist?", "what does this
+   return?" are questions you answer by opening the file and reading it. A
+   grep hit on a filename is not an answer. Tools: `npm run lint` (tsc),
+   `npm run lint:code` (eslint), `npm run deadcode` (knip).
 
-5. COMMANDS (run from the repo root, any shell):
-   npm run build          web bundle
-   npm run lint           tsc --noEmit
-   npm run lint:code      eslint
-   npm run deadcode       knip
-   npm run android:compile / android:release
-   Do NOT invoke ./gradlew directly — it lives in android/ and needs JAVA_HOME.
+5. COMMANDS run from the repo root. Never invoke `./gradlew` directly — it
+   lives in `android/` and a plain shell has no JAVA_HOME. Use
+   `npm run android:compile` or `npm run android:release`.
 
-6. END WITH A DISCLOSURE SECTION listing:
-   - every file you modified, including any you edited and then reverted
-   - anything you could not verify, stated plainly as unverified
-   - any command that failed
-   "Nothing to disclose" is valid only if it is true.
+6. DISCLOSE at the end, every time: every file you changed (including any you
+   changed and then reverted), anything you could not verify, any command that
+   failed. "Nothing to disclose" only if that is true.
 
-7. UNVERIFIED IS AN ACCEPTABLE ANSWER. A false claim is not. If you could not
-   check something, say so and stop.
+7. "I COULD NOT VERIFY" IS A GOOD ANSWER. A false claim is not. Not knowing is
+   reportable. Guessing to fill the gap is not.
 
-8. WRITE THE REPORT IN PLAIN ENGLISH. Short sentences, one idea per sentence.
-   Everyday words where they work — "the app closes" beats "the process
-   terminates." This is about wording ONLY. Keep every file:line, every
-   number, every quoted line of code, and every line of real terminal output
-   exactly as they are — those are the evidence, not jargon. Never simplify
-   away uncertainty: "I could not check this" stays exactly that, and a
-   hedge you actually mean must survive the rewrite.
+8. PLAIN ENGLISH. Short sentences, one idea each. Everyday words — "the app
+   closes", not "the process terminates". Wording only: keep every file:line,
+   every number, every quoted line and all raw output exactly as-is, and keep
+   any hedge you actually mean.
 ```
 
-## Short version — use for small, low-risk tasks
+**Why one version and not two.** This file used to carry a full version and a
+short version, split on how risky the task was. That split caused a real error
+on 2026-08-04: the audit variant — whose rule 2 read "make no edits at all" —
+was about to be pasted onto an implementation task, which would have made the
+agent refuse to write any code. Picking correctly is a judgement call made
+before the work starts, when you know least about it. Rule 2 above is
+conditional instead, so the same block covers both cases and there is nothing
+to get wrong.
 
-A 30-line preamble on a one-line request will stop getting pasted, and a rule
-you skip is worth nothing. Use this instead:
-
-```
-Rules: change only what I named — list anything else you notice, don't fix it.
-Don't claim a build/check passed unless you ran it this turn and pasted the
-real output. End with a Disclosure section: every file you touched (including
-reverted ones), anything unverified, any command that failed. Write it in
-plain English, short sentences — but keep every file:line, number and line of
-real output exactly as-is, and don't soften anything you're unsure about.
-```
+The old worry was that a long preamble stops getting pasted on small tasks. A
+single block you paste by reflex beats two blocks you have to choose between —
+the skipping problem was never really about length, it was about friction.
 
 ---
 
