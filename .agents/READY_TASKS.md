@@ -357,6 +357,44 @@ what `saveTemplate` / `saveWorkoutTemplate` return on abort.
 
 ---
 
+## Checked and found clean — do not re-audit without a reason
+
+Recording negatives so nobody spends a session rediscovering them.
+
+**`src/utils/firebase.ts` — fetch and write layers, spot-checked 2026-08-04.**
+1,546 lines, 44 exports, 41 `catch` sites. It was the largest unswept surface
+and the expected source of more data-loss bugs. It is the most disciplined file
+in the repo. Specifically:
+
+- `handleFirestoreError` (`:192`) **returns** on an offline error and **throws**
+  on any other. So `return []` in the four log fetchers is only reachable when
+  genuinely offline — they are not swallowing permission or quota errors.
+- `fetchUserTemplates`, `fetchUserWorkoutTemplates` and
+  `fetchUserWeeklySnapshots` return `T[] | null` and distinguish failure from
+  empty. Their callers handle `null` correctly; `App.tsx:1350` even carries the
+  reasoning: *"Do NOT treat this as an empty Firestore — that would wipe the
+  local cache. (Root-cause fix for 'meal templates occasionally disappear'.)"*
+- Every write to the user document was checked against CLAUDE.md rule 4.
+  `updateOnboardingProfile` (`:465`) and `eraseUserCloudData` (`:787`) both use
+  `{ merge: true }`; the erase deliberately nulls only profile fields so a paid
+  `subscriptionTier` survives. The one full-replace `setDoc` (`:381`) is the
+  create path, guarded by `s.exists()` **and** a `fromCache` check — the latter
+  because a cache-sourced snapshot can report `exists() === false` for a
+  document that does exist.
+
+**The transferable finding.** This repo already learned the
+failure-is-not-emptiness lesson once, at the cloud layer, after a real
+"templates disappear" bug — and never generalised it to localStorage. Tasks 1,
+3 and 4 are all that same lesson, applied to the other side of the boundary.
+When looking for the next defect, look for a principle applied on one side of a
+boundary and not the other.
+
+**Still unswept in that file:** `syncUserOnLogin`'s full body (`:274-454`),
+`claimTrialForEmail`, `updateSubscriptionState`, the barcode-cache block
+(`:1317-1533`), and `logSearchEvent`. Not examined, not cleared.
+
+---
+
 ## Task 2 — 85 of 87 `safeSetItem` callers discard its failure signal
 
 **Status:** open, not yet specified to the level above · **Priority:** after task 1
