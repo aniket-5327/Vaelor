@@ -120,6 +120,14 @@ except Exception:
 parts = re.split(r'^### Session ', text, flags=re.M)
 sessions = ['### Session ' + p for p in parts[1:]]
 out = []
+# How many sessions have been recorded since anyone last hand-wrote the three
+# sections. The Stop hook cannot write them (a shell script cannot honestly
+# summarise WHY something was done) and they are the only sections read back
+# here, so when nobody writes them this whole mechanism silently serves stale
+# history. That is not hypothetical: between Session 18 (2026-07-22) and
+# Session 65 nobody wrote one, and two weeks fed nothing forward.
+stale = 0
+seen_content = False
 for s in reversed(sessions):
     if len(out) >= 3:
         break
@@ -150,10 +158,26 @@ for s in reversed(sessions):
     # Skip contentless auto-generated stubs entirely rather than spending one of
     # the three slots on a bare heading that tells the agent nothing.
     if not body:
+        if not seen_content:
+            stale += 1
         continue
+    seen_content = True
     out.append(heading + ' | ' + ' | '.join(body))
 out.reverse()
 print(chr(10).join('- ' + o for o in out))
+
+# Nag, but only once it is actually a problem. Four is deliberately above a
+# normal day's churn: 2026-08-04 produced ten auto-stubs around three
+# hand-written entries, and a reminder that fires on a good day gets ignored on
+# a bad one.
+if stale >= 4:
+    print()
+    print('!! MEMORY IS GOING STALE: ' + str(stale) + ' sessions recorded since anyone '
+          'last hand-wrote #### Work Completed / #### Decisions / #### Remaining Work in '
+          'docs/project/CLAUDE_MEMORY.md. Those three are the ONLY sections read back here, '
+          'and the Stop hook deliberately does not write them. The entries above are that '
+          'old. Offer to write one at the end of this session -- Session 76 has the format '
+          'and its Notes explain why.')
 " "$MEMORY" 2>/dev/null || true)"
 
   if [ -n "$RECENT" ]; then

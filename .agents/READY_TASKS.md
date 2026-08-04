@@ -96,6 +96,63 @@ file where every task looks ready is a file where nobody checked.
 
 ---
 
+## Closing a working session: the memory entry
+
+`docs/project/CLAUDE_MEMORY.md` has two halves. The `Stop` hook auto-records
+what it can prove — files changed, commands run, commits, a transcript link.
+It deliberately does **not** write `#### Work Completed`, `#### Decisions` or
+`#### Remaining Work`, because a shell script cannot honestly say *why*
+something was done. Those three are the **only** sections
+`pre-invocation-context.sh` reads back into future sessions.
+
+So they are hand-written or they do not exist. Nobody wrote one between
+Session 18 (2026-07-22) and Session 65, and two weeks of work fed nothing
+forward.
+
+**When to write one:** at the end of a session where something real happened —
+code changed, a decision got made, something was found or ruled out. Roughly
+once a working day.
+
+**When not to:** you asked questions and read code, nothing changed. Or the
+session was setup and troubleshooting with no lasting outcome. A file of thin
+entries is *worse* than three good ones, because the injector reads only the
+three most recent that have those headings — padding pushes real history out
+of the window.
+
+**How:** ask the agent that **did the work**, in the same session. A fresh one
+would be writing about work it never saw.
+
+```
+Write a Session N entry at the end of docs/project/CLAUDE_MEMORY.md. Match the
+format of Session 76 exactly: a heading line, then #### Work Completed,
+#### Decisions, #### Remaining Work.
+
+Only those three headings get read back into future sessions, so put everything
+that matters inside them. The injector truncates each to 300 characters —
+front-load the important part of each section.
+
+Work Completed: what actually changed, with file:line and commit hashes.
+Decisions: what was chosen and why, especially anything that closed off an
+alternative.
+Remaining Work: what is NOT done, stated plainly. Include anything unverified.
+
+Do not write a summary of the conversation. Write what the next session needs
+to know.
+```
+
+**Then read it before committing.** `Remaining Work` especially — that is where
+an agent is most tempted to sound finished. If something is unverified it must
+say so. And check each section *leads* with what matters, because 300
+characters in, the rest is invisible.
+
+**You will be reminded.** `pre-invocation-context.sh` counts sessions recorded
+since the last hand-written entry and injects a warning at four or more.
+Threshold is deliberately above a normal day's churn — 2026-08-04 produced ten
+auto-stubs around three hand-written entries, and a reminder that fires on a
+good day gets ignored on a bad one.
+
+---
+
 ## Task 1 — Loaders must report "unreadable" as unknown, not as empty
 
 **Status:** **DONE 2026-08-04 — `8ee45ee`.** Implemented by Antigravity from the
