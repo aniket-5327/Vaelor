@@ -132,7 +132,16 @@ for s in reversed(sessions):
     # that were never read back.
     body = []
     for sec in ('#### Work Completed', '#### Decisions', '#### Remaining Work'):
-        m = re.search(re.escape(sec) + r'(.*?)(?=^####|\Z)', s, flags=re.S | re.M)
+        # ^-anchored on purpose. Without it this matched the SAME heading text
+        # inside session-memory.sh's own blockquoted template ('>   #### Work
+        # Completed', which tells a human to add these by hand), and the
+        # unanchored match then ran past the following '>   #### Decisions'
+        # lines — those aren't at line start, so the (?=^####) lookahead never
+        # fired. Result: sessions 62/63/64 each injected the instructions as if
+        # they were content, three identical blobs, and the real hand-written
+        # history further back never got a slot. Found 2026-08-04 by running
+        # this hook and reading what it actually emitted.
+        m = re.search(r'^' + re.escape(sec) + r'(.*?)(?=^####|\Z)', s, flags=re.S | re.M)
         if m:
             content = ' '.join(m.group(1).split())
             if content and not content.startswith('*Not auto'):
