@@ -139,6 +139,14 @@ Five things make it work:
   before reading a word of it. **Verified working 2026-08-04** — 28 requested,
   28 returned, all verbatim. See `AGENTS.md` for the full result.
 
+**Write the body once, reuse it forever.** A task specified to this standard
+doesn't have to be re-specified. `READY_TASKS.md` in this directory holds
+fully-written task bodies, so the prompt collapses to the preamble plus
+*"Implement task 1 from `.agents/READY_TASKS.md`. Follow it exactly."* That is
+the only way a one-line instruction works — not because the agent got smarter,
+but because the ambiguity was removed in advance instead of at request time.
+Add to that file whenever you finish an investigation that ends in work.
+
 **The gate:** if you can't fill in CURRENT BEHAVIOUR with real quoted lines,
 the prompt isn't ready to send — the reading hasn't been done yet. A prompt
 written without opening the files transfers that uncertainty straight to an
