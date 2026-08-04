@@ -1299,7 +1299,7 @@ function AppInner() {
           // (empty arrays) — retried on the next successful login.
           if (CLOUD_SYNC_ENABLED && isStillActiveUser()) {
             const deletedIds = loadDeletedLogIds();
-            if (deletedIds.size > 0) {
+            if (deletedIds && deletedIds.size > 0) {
               const staleFood    = fLogs.filter(l => deletedIds.has(l.id));
               const staleSleep   = sLogs.filter(l => deletedIds.has(l.id));
               const staleWeight  = wLogs.filter(l => deletedIds.has(l.id));
@@ -1570,6 +1570,7 @@ function AppInner() {
       const cloudSleep = new Set(sLogs.map((l) => l.id));
       const cloudWeight = new Set(wLogs.map((l) => l.id));
       const deletedIds = loadDeletedLogIds();
+      if (!deletedIds) return;
       const foodUp = loadFoodLogs().filter((l) => !cloudFood.has(l.id) && !deletedIds.has(l.id));
       const sleepUp = loadSleepLogs().filter((l) => !cloudSleep.has(l.id) && !deletedIds.has(l.id));
       const weightUp = loadWeightLogs().filter((l) => !cloudWeight.has(l.id) && !deletedIds.has(l.id));

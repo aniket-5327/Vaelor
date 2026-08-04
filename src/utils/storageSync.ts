@@ -226,6 +226,11 @@ export function mergeLogs<T extends { id: string; timestamp: number }>(
   // Load tombstoned IDs to prevent resurrection of offline-deleted entries.
   const deletedIds = loadDeletedLogIds();
 
+  if (deletedIds === null) {
+    // Corrupt tombstone payload — return only local logs to prevent resurrection of deleted cloud entries.
+    return [...localLogs].sort((a, b) => a.timestamp - b.timestamp);
+  }
+
   const map = new Map<string, T>();
 
   // Seed with local entries first — they are the authoritative offline baseline.
@@ -258,15 +263,30 @@ export function clearPersistentData() {
 }
 
 // Tombstone helpers (Issue 3.1 - offline deletion resurrection fix)
-export function loadDeletedLogIds(): Set<string> {
+export function loadDeletedLogIds(): Set<string> | null {
+  let raw: string | null;
   try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
-    if (!raw) return new Set();
+    raw = localStorage.getItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
+  } catch (e) {
+    // Storage itself is unreadable (disabled WebView, SecurityError). That is
+    // NOT evidence that there are no tombstones — it is evidence we cannot
+    // know, which is the same "unknown" state as a corrupt payload. Returning
+    // an empty Set here (the pre-null-return behaviour) would tell mergeLogs
+    // nothing was ever deleted and resurrect every deleted log.
+    console.warn(`[Vaelor Storage] Tombstone payload for "${LOCAL_STORAGE_KEYS.DELETED_LOG_IDS}" could not be read. Treating tombstone state as unknown.`, e);
+    return null;
+  }
+  if (!raw) return new Set();
+  try {
     const ids = JSON.parse(raw);
-    if (!Array.isArray(ids)) return new Set();
+    if (!Array.isArray(ids)) {
+      console.warn(`[Vaelor Storage] Tombstone payload for "${LOCAL_STORAGE_KEYS.DELETED_LOG_IDS}" is not an array. Preserving raw value for diagnosis.`, raw);
+      return null;
+    }
     return new Set(ids as string[]);
-  } catch {
-    return new Set();
+  } catch (e) {
+    console.warn(`[Vaelor Storage] Tombstone payload for "${LOCAL_STORAGE_KEYS.DELETED_LOG_IDS}" is corrupt (JSON parse failure). Preserving raw value for diagnosis.`, raw, e);
+    return null;
   }
 }
 
@@ -280,6 +300,10 @@ const MAX_TRACKED_DELETED_LOG_IDS = 500;
 export function addToDeletedLogs(id: string): void {
   try {
     const ids = loadDeletedLogIds();
+    if (ids === null) {
+      console.warn(`[Vaelor Storage] Tombstone payload for "${LOCAL_STORAGE_KEYS.DELETED_LOG_IDS}" is corrupt. Preserving corrupt payload for diagnosis; write skipped.`);
+      return;
+    }
     ids.add(id);
     while (ids.size > MAX_TRACKED_DELETED_LOG_IDS) {
       const oldest = ids.values().next().value;
