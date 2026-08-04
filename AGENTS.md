@@ -32,7 +32,9 @@ rule.
    while the first runs. Seven stacked `npx tsc --noEmit` processes took the
    machine to 94 °C on 2026-08-04. Use `npm run lint`, not a bare `npx tsc`.
 6. **DISCLOSE** at the end, every time: every file changed (including any
-   changed then reverted), anything unverified, any command that failed.
+   changed then reverted), anything you set up that **outlives this session**
+   (a scheduled task, a background job, a config or settings change), anything
+   unverified, any command that failed.
 7. **"I COULD NOT VERIFY" IS A GOOD ANSWER**. A false claim is not. Not knowing
    is reportable; guessing to fill the gap is not.
 8. **PLAIN ENGLISH**: Write reports in short sentences, everyday words, one idea per sentence — but keep every file:line, number, quoted line, and raw command output exactly as-is, and keep any hedge you actually mean.

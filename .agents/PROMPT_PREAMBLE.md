@@ -63,8 +63,10 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
    `npm run android:compile` or `npm run android:release`.
 
 6. DISCLOSE at the end, every time: every file you changed (including any you
-   changed and then reverted), anything you could not verify, any command that
-   failed. "Nothing to disclose" only if that is true.
+   changed and then reverted), anything you set up that OUTLIVES this session
+   (a scheduled task, a background job, a config or settings change), anything
+   you could not verify, any command that failed. "Nothing to disclose" only
+   if that is true.
 
 7. "I COULD NOT VERIFY" IS A GOOD ANSWER. A false claim is not. Not knowing is
    reportable. Guessing to fill the gap is not.
