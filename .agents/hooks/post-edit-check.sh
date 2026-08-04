@@ -35,17 +35,67 @@ CHANGED="$(git status --porcelain 2>/dev/null | awk '{print $2}' || true)"
 } >> "$PENDING" 2>/dev/null
 
 # The slow ones run detached so this hook can return immediately.
+#
+# SINGLE-FLIGHT, ADDED 2026-08-04 AFTER THIS HOOK COOKED THE MACHINE TWICE.
+# Detaching alone was not enough. `npx tsc --noEmit` takes ~39s here and an
+# agent edits far faster than that, so every edit spawned another compiler on
+# top of the ones still running. Measured during the second freeze: SEVEN
+# concurrent `npx tsc --noEmit`, 300-471 MB each, ~2.5 GB on a machine with
+# 7.4 GB usable, CPU pinned at 100%, 94 C, screen frozen, session lost.
+#
+# The lock below guarantees at most ONE type check at a time. If an edit lands
+# while one is running, the DIRTY flag makes the in-flight worker loop once
+# more when it finishes, so the final state is always checked — a skipped
+# check would be worse than a slow one. Stale locks are cleared by PID, so a
+# killed worker cannot wedge this permanently.
+#
+# Do not "simplify" this back to a bare `&`. That is what it was.
+# THE LOCK IS A DIRECTORY, AND THE PARENT CREATES IT, ON PURPOSE.
+# A first attempt at this fix used a PID file written by the child, and it made
+# things worse — 12 concurrent compilers from 6 hook fires, 6.98 GB. Two
+# reasons, both worth not repeating:
+#   1. `$$` inside `( ... ) &` is the PARENT's pid, not the subshell's. The
+#      parent exits as soon as the hook returns, so the liveness check saw a
+#      dead pid and cleared the lock every single time. ($BASHPID is the
+#      subshell's, but that alone would not have fixed it — see 2.)
+#   2. Time-of-check to time-of-use. The parent tested for the lock while the
+#      child created it asynchronously, so rapid fires all passed the test
+#      before any child had written anything.
+# `mkdir` fails atomically when the directory exists, with no window between
+# testing and taking. That is the whole reason it is a directory.
+TSC_LOCKDIR="$REPO/.agents/.tsc-check.lock.d"
+TSC_DIRTY="$REPO/.agents/.tsc-check.dirty"
+
 if echo "$CHANGED" | grep -qE '\.tsx?$'; then
-  (
-    TSC_OUT="$(npx tsc --noEmit 2>&1 || true)"
-    if [ -n "$TSC_OUT" ]; then
-      {
-        echo "TYPE ERRORS present after a recent edit (npx tsc --noEmit):"
-        echo "$TSC_OUT" | head -25
-      } >> "$PENDING" 2>/dev/null
-    fi
-  ) </dev/null >/dev/null 2>&1 &
-  disown 2>/dev/null || true
+  # Release a lock whose worker died (killed process, machine reset mid-run).
+  # 5 minutes is ~8x the measured 39s run, so this can only fire on a corpse.
+  if [ -d "$TSC_LOCKDIR" ] && [ -n "$(find "$TSC_LOCKDIR" -maxdepth 0 -mmin +5 2>/dev/null)" ]; then
+    rm -rf "$TSC_LOCKDIR"
+  fi
+
+  if mkdir "$TSC_LOCKDIR" 2>/dev/null; then
+    (
+      # Loop rather than spawn: re-run only if edits landed while we worked,
+      # so the final state is always checked without ever running two at once.
+      while : ; do
+        rm -f "$TSC_DIRTY"
+        TSC_OUT="$(npx tsc --noEmit 2>&1 || true)"
+        if [ -n "$TSC_OUT" ]; then
+          {
+            echo "TYPE ERRORS present after a recent edit (npx tsc --noEmit):"
+            echo "$TSC_OUT" | head -25
+          } >> "$PENDING" 2>/dev/null
+        fi
+        [ -f "$TSC_DIRTY" ] || break
+      done
+      rm -rf "$TSC_LOCKDIR"
+      rm -f "$TSC_DIRTY"
+    ) </dev/null >/dev/null 2>&1 &
+    disown 2>/dev/null || true
+  else
+    # A check is already in flight. Mark the tree dirty and spawn nothing.
+    : > "$TSC_DIRTY"
+  fi
 
   # ESLint on the CHANGED files only — catches what tsc cannot see: unused
   # bindings, conditionally-called hooks, dead assignments, rethrows that drop
@@ -59,21 +109,32 @@ if echo "$CHANGED" | grep -qE '\.tsx?$'; then
   # wolf gets ignored (see 61f2e57, a guardrail reverted for being annoying).
   # If the error baseline ever stops being zero, this signal degrades — keep it
   # at zero rather than relaxing the filter.
-  (
-    ES_FILES="$(printf '%s\n' "$CHANGED" | grep -E '\.tsx?$' | grep -vE '^(android|dist|node_modules|scratch|public)/' | head -20)"
-    if [ -n "$ES_FILES" ]; then
-      # shellcheck disable=SC2086
-      ES_OUT="$(npx eslint --quiet $ES_FILES 2>&1 || true)"
-      if [ -n "$ES_OUT" ]; then
-        {
-          echo "LINT ERRORS introduced by a recent edit (npx eslint --quiet on the changed files):"
-          echo "$ES_OUT" | head -25
-          echo "The baseline is zero errors, so these are new. Fix them or say explicitly why they are acceptable — do not report the work as done while they stand."
-        } >> "$PENDING" 2>/dev/null
+  # Same single-flight treatment as tsc above, same reason. eslint is cheaper
+  # but it is another node process per edit, and it was stacking alongside the
+  # compilers during both freezes.
+  ES_LOCKDIR="$REPO/.agents/.eslint-check.lock.d"
+  if [ -d "$ES_LOCKDIR" ] && [ -n "$(find "$ES_LOCKDIR" -maxdepth 0 -mmin +5 2>/dev/null)" ]; then
+    rm -rf "$ES_LOCKDIR"
+  fi
+
+  if mkdir "$ES_LOCKDIR" 2>/dev/null; then
+    (
+      ES_FILES="$(printf '%s\n' "$CHANGED" | grep -E '\.tsx?$' | grep -vE '^(android|dist|node_modules|scratch|public)/' | head -20)"
+      if [ -n "$ES_FILES" ]; then
+        # shellcheck disable=SC2086
+        ES_OUT="$(npx eslint --quiet $ES_FILES 2>&1 || true)"
+        if [ -n "$ES_OUT" ]; then
+          {
+            echo "LINT ERRORS introduced by a recent edit (npx eslint --quiet on the changed files):"
+            echo "$ES_OUT" | head -25
+            echo "The baseline is zero errors, so these are new. Fix them or say explicitly why they are acceptable — do not report the work as done while they stand."
+          } >> "$PENDING" 2>/dev/null
+        fi
       fi
-    fi
-  ) </dev/null >/dev/null 2>&1 &
-  disown 2>/dev/null || true
+      rm -rf "$ES_LOCKDIR"
+    ) </dev/null >/dev/null 2>&1 &
+    disown 2>/dev/null || true
+  fi
 fi
 
 echo '{}'

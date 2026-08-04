@@ -40,3 +40,9 @@ src/components/Legal/legalContent.generated.ts
 
 # Temporary diagnostic dump from debug-pretooluse-dump.sh — not project history.
 .agents/.pretooluse-debug.jsonl
+
+# Single-flight locks for post-edit-check.sh. Directories, not files, because
+# mkdir is atomic and a PID file was not (see the hook's own comment).
+.agents/.tsc-check.lock.d/
+.agents/.eslint-check.lock.d/
+.agents/.tsc-check.dirty
