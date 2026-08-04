@@ -142,6 +142,14 @@ Before proposing any improvement, audit, or refactor:
   of a defect. If you can't cite the line, you haven't found a problem.
 - **Name the files and verify the pattern is in them.** Don't list plausible
   filenames as the affected surface. Open them.
+- **A code path existing is not the same as a user reaching it.** On
+  2026-08-04 a spec was written around "guest" users, from `uid ?? "guest"` in
+  `usageLimits.ts` and a `uid: "guest"` return at `firebase.ts:279`. **Vaelor
+  has no guest mode.** `App.tsx:3044` gates the app on
+  `isAuthed={!CLOUD_SYNC_ENABLED || !!user}`, and `CLOUD_SYNC_ENABLED` is true
+  whenever Firebase is configured — so that branch is a dev/unconfigured
+  fallback no shipped user can reach. Before designing around a state, find the
+  gate that admits someone to it.
 - **Don't recycle this file's evidence as your own.** If your justification is
   a measurement, an incident, or a code snippet, it must come from something
   you ran or read in the source this session — not from `AGENTS.md`,

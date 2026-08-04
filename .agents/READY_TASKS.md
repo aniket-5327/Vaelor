@@ -695,30 +695,43 @@ but confirm that before relying on it.
 ```typescript
 useEffect(() => {
   setStorageFailureHandler(() => {
-    // auth.currentUser is read when the failure happens, not at registration.
     showSyncError(
-      auth.currentUser
-        ? "This device couldn't save your data locally (storage may be full). Your account is still syncing to the cloud, so nothing is lost — it will come back next time you sign in."
-        : "This device couldn't save your data (storage may be full), and you're not signed in, so there's no cloud backup. Sign in to keep your data safe."
+      "This device couldn't save your data locally (storage may be full). Your entries are still syncing to your account, but anything added while offline may be lost if you close the app."
     );
   });
   return () => setStorageFailureHandler(null);
 }, []);
 ```
 
-**The two messages are different on purpose.** Verified 2026-08-04: on
-uninstall + reinstall a signed-in user gets back food/sleep/weight/workout
-logs, both template types, weekly reports, profile, answers, analysis,
-subscription tier, and journey start (restored from `docData.createdAt`,
-`App.tsx:981`). Only notification preferences and recent foods have no cloud
-copy. A guest has no cloud copy of anything. One message for both cases would
-either frighten signed-in users or falsely reassure guests.
+**One message. There is no guest mode in Vaelor** — `App.tsx:3044` gates the
+app on `isAuthed={!CLOUD_SYNC_ENABLED || !!user}`, and `CLOUD_SYNC_ENABLED` is
+true whenever Firebase is configured, so a real user is always signed in. Do
+not branch on `auth.currentUser`.
+
+Ignore the `uid ?? "guest"` fallbacks in `usageLimits.ts` and the
+`uid: "guest"` return at `firebase.ts:279`. The latter only fires when
+`!CLOUD_SYNC_ENABLED` — Firebase unconfigured, a dev/placeholder state, never
+a shipped user. **An earlier draft of this spec invented a two-message design
+around a guest who does not exist**, from a grep hit rather than a check of
+whether the path was reachable. `AGENTS.md` rule 4 exists for exactly that.
+
+**Why the message says what it does.** Verified 2026-08-04: on uninstall +
+reinstall a signed-in user gets back food/sleep/weight/workout logs, both
+template types, weekly reports, profile, answers, analysis, subscription tier,
+and journey start (restored from `docData.createdAt` at `App.tsx:981`). Only
+notification preferences and recent foods have no cloud copy. So a failed
+local write is usually harmless — the cloud write in the same handler is
+independent and still runs. The exception is offline: if both the local and
+cloud writes fail, the entry exists only in React state and dies with the
+process. That is the case the second half of the message covers, and it is the
+only reason the message is not simply reassuring.
 
 ### Do not
 
 - Do not change any `save*` signature. That is the point of this design.
 - Do not add per-site warnings — see "why once" above.
 - Do not import `auth` into `storageSync.ts`. The handler exists so it stays out.
+- Do not branch the message on sign-in state. There is no guest mode.
 
 ### Acceptance
 
