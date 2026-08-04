@@ -257,34 +257,59 @@ function withUsageLock<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * Which counter actually arbitrated a usage decision.
+ *
+ *  - "cloud" the Firestore transaction ran. Authoritative and atomic across
+ *            tabs and devices.
+ *  - "local" the decision came from localStorage, which the user can edit.
+ *            Expected for guests and offline sessions. ALSO returned when the
+ *            Firestore transaction threw — see the catch in consumeUsageOnce.
+ *
+ * This field exists because those two cases used to be indistinguishable. The
+ * degraded path returned a value shaped exactly like an authoritative one, so
+ * a caller gating a paid feature could not tell that the limit had just been
+ * decided by a counter the user controls. The fallback itself is deliberate —
+ * a network blip should not block a paying user — but it should not be
+ * invisible.
+ */
+export type UsageEnforcement = "cloud" | "local";
+
+export interface UsageDecision {
+  allowed: boolean;
+  usage: DailyUsage;
+  enforcement: UsageEnforcement;
+}
+
+/**
  * Attempts to consume one unit of a metered feature. Returns whether the
- * action is allowed and the resulting count. Signed-in + online: atomic
- * Firestore transaction (authoritative, cross-device safe). Offline/guest:
- * local-only increment (see module doc for the disclosed limitation).
+ * action is allowed, the resulting count, and which counter decided it.
+ * Signed-in + online: atomic Firestore transaction (authoritative,
+ * cross-device safe). Offline/guest: local-only increment (see module doc for
+ * the disclosed limitation).
  *
  * Re-entrancy safe: concurrent calls are queued (see withUsageLock).
  */
 export function tryConsumeUsage(
   feature: MeteredFeature,
   now: number = Date.now()
-): Promise<{ allowed: boolean; usage: DailyUsage }> {
+): Promise<UsageDecision> {
   return withUsageLock(() => consumeUsageOnce(feature, now));
 }
 
 async function consumeUsageOnce(
   feature: MeteredFeature,
   now: number
-): Promise<{ allowed: boolean; usage: DailyUsage }> {
+): Promise<UsageDecision> {
   const uid = auth.currentUser?.uid;
   const dateKey = currentDateKey(uid ?? "guest", now);
   const field = countField[feature];
 
   if (!CLOUD_SYNC_ENABLED || !uid || (typeof navigator !== "undefined" && navigator.onLine === false)) {
     const current = readLocalCache(uid ?? "guest", dateKey);
-    if (isLimitReached(current, feature)) return { allowed: false, usage: current };
+    if (isLimitReached(current, feature)) return { allowed: false, usage: current, enforcement: "local" };
     const next: DailyUsage = { ...current, [field]: current[field] + 1 };
     writeLocalCache(uid ?? "guest", next);
-    return { allowed: true, usage: next };
+    return { allowed: true, usage: next, enforcement: "local" };
   }
 
   try {
@@ -301,15 +326,26 @@ async function consumeUsageOnce(
       return { allowed: true as const, usage: next };
     });
     writeLocalCache(uid, result.usage);
-    return result;
-  } catch {
+    return { ...result, enforcement: "cloud" };
+  } catch (e) {
     // Firestore unreachable mid-check — degrade to local-first rather than
     // block a real user on a network blip; the cloud count reconciles on the
-    // next successful refresh/transaction.
+    // next successful refresh/transaction. That policy is deliberate and
+    // unchanged.
+    //
+    // What IS new: this returns enforcement: "local", so the caller can tell
+    // the decision came from a counter the user can edit rather than from the
+    // Firestore transaction. Previously the two were byte-identical, which
+    // meant a paid gate could silently stop being enforced with nothing
+    // anywhere recording that it had happened.
+    console.warn(
+      `[Vaelor Usage] Cloud usage check failed for "${feature}" — falling back to the local counter, which the user can edit. Limit is not authoritatively enforced for this call.`,
+      e
+    );
     const current = readLocalCache(uid, dateKey);
-    if (isLimitReached(current, feature)) return { allowed: false, usage: current };
+    if (isLimitReached(current, feature)) return { allowed: false, usage: current, enforcement: "local" };
     const next: DailyUsage = { ...current, [field]: current[field] + 1 };
     writeLocalCache(uid, next);
-    return { allowed: true, usage: next };
+    return { allowed: true, usage: next, enforcement: "local" };
   }
 }
