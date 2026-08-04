@@ -21,6 +21,58 @@ ready — investigate first.
 
 ---
 
+## Getting an agent to draft a spec for you
+
+Every task below was written by hand. That is the expensive part and the part
+that does not transfer, so here is how to get most of it drafted.
+
+Split it in two. **Never ask for the defect and the decisions in one prompt** —
+you get a worse version of both.
+
+**Prompt 1 — the survey.** An enumerable sweep (see `AGENTS.md` for the shape).
+Count the target set yourself first and state the number. Ask for `file:line`,
+verbatim quoted code, and what currently happens. **Explicitly forbid
+recommendations.** This part is reliable: three clean runs as of 2026-08-04.
+
+**Prompt 2 — the consequence trace.** This is the one that matters, and it is
+phrased to avoid asking for a judgement at all:
+
+```
+For each site in the table below, answer one question with evidence:
+
+  If this value is WRONG — empty when it should have data, or a default when
+  the real setting was unreadable — what gets written to storage or Firestore
+  as a result, and by which line?
+
+Trace it. Give me file:line for every step, and paste the real code. If the
+value cannot reach a write, say so and show me why: name what consumes it and
+stop there. "Display only" is a claim about the whole downstream path, not
+about this line — do not assert it without tracing it.
+
+Do not tell me what to do about any of this. Just the traces.
+```
+
+**Why it is phrased that way.** Asking "what should this site do?" invites a
+plausible answer that is expensive to check. Asking "what gets written if this
+is wrong?" produces a chain of `file:line` you can verify in a minute, and the
+decision usually falls straight out of it.
+
+This is not theoretical. Task 1's spec labelled five `useState` initializers
+"display only" and gave them a `?? []` fallback. That was wrong — mutation
+handlers read that state back and persist it — and it shipped as written,
+because a decision table is followed, not questioned. The trace question above
+would have caught it: writing the chain for `App.tsx:646` forces you to check
+whether `foodLogs` ever reaches a write, and it does.
+
+**What you still have to do yourself.** Turn the traces into decisions, decide
+what a function returns when it aborts, and — hardest — decide the task is NOT
+ready. Task 2 below is unspecced because 87 call sites cannot be decided in one
+pass. Nothing observed so far suggests an agent will volunteer that; the
+documented failure mode on open-ended requests is ten confident proposals. A
+file where every task looks ready is a file where nobody checked.
+
+---
+
 ## Task 1 — Loaders must report "unreadable" as unknown, not as empty
 
 **Status:** open · **Priority:** highest (silent data loss, CLAUDE.md priority 3)
