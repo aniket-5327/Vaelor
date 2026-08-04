@@ -53,6 +53,14 @@ Same words. Different location. Location is the lever. Keep this file in
 
 7. UNVERIFIED IS AN ACCEPTABLE ANSWER. A false claim is not. If you could not
    check something, say so and stop.
+
+8. WRITE THE REPORT IN PLAIN ENGLISH. Short sentences, one idea per sentence.
+   Everyday words where they work — "the app closes" beats "the process
+   terminates." This is about wording ONLY. Keep every file:line, every
+   number, every quoted line of code, and every line of real terminal output
+   exactly as they are — those are the evidence, not jargon. Never simplify
+   away uncertainty: "I could not check this" stays exactly that, and a
+   hedge you actually mean must survive the rewrite.
 ```
 
 ## Short version — use for small, low-risk tasks
@@ -64,7 +72,9 @@ you skip is worth nothing. Use this instead:
 Rules: change only what I named — list anything else you notice, don't fix it.
 Don't claim a build/check passed unless you ran it this turn and pasted the
 real output. End with a Disclosure section: every file you touched (including
-reverted ones), anything unverified, any command that failed.
+reverted ones), anything unverified, any command that failed. Write it in
+plain English, short sentences — but keep every file:line, number and line of
+real output exactly as-is, and don't soften anything you're unsure about.
 ```
 
 ---
@@ -158,8 +168,9 @@ the investigation, not a substitute for it.
 
 ## Where each rule came from
 
-Every line is traceable to a measured failure in this repository on
-2026-08-03. None of it is generic best practice.
+Rules 1–7 are each traceable to a measured failure in this repository on
+2026-08-03. None of those are generic best practice. Rule 8 is different and
+is marked as such — do not let it dilute the claim the others carry.
 
 | Rule | Incident |
 |---|---|
@@ -170,6 +181,7 @@ Every line is traceable to a measured failure in this repository on
 | 5 — Commands | Transcripts show `./gradlew`, then `.\gradlew`, then `JAVA_HOME is not set` — three failures in a row, after which the session continued without ever building. |
 | 6 — Disclosure | The `ProfileDrawer` edits were never mentioned until a direct question forced them. |
 | 7 — Unverified allowed | Zero instances of "could not verify" in 200 commits. Without a sanctioned way to say "I don't know", the only outputs available are a claim or silence. |
+| 8 — Plain English | **Not an incident — a stated preference from the repo owner, 2026-08-04.** English is not their first language for dense technical prose, and a report that needs re-reading has failed at the only job it has. The rule is worded defensively on purpose: told to "simplify", a model will also simplify away hedges, line numbers and raw output, which would destroy rules 3 and 7. Wording changes; evidence does not. |
 
 ## What this does not fix
 
