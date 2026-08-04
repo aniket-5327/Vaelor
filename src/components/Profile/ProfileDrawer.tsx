@@ -22,7 +22,7 @@ import { TYPE } from "../../styles/typography";
 import { badge, statusDot } from "../../styles/badges";
 import { button } from "../../styles/buttons";
 import { SUPPORT_EMAIL, LEGAL_ROUTES } from "../../config/legal";
-import { loadNotificationPrefs, saveNotificationPrefs, NotificationPrefs } from "../../utils/storageSync";
+import { loadNotificationPrefs, saveNotificationPrefs, NotificationPrefs, DEFAULT_NOTIFICATION_PREFS } from "../../utils/storageSync";
 import { requestNotificationPermission, syncMealReminders, MealType } from "../../utils/notificationEngine";
 
 interface ProfileDrawerProps {
@@ -73,7 +73,7 @@ export function ProfileDrawer({
   const [showEraseConfirm, setShowEraseConfirm] = useState(false);
 
   // Local state for meal reminder notifications
-  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>(loadNotificationPrefs);
+  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>(() => loadNotificationPrefs() ?? DEFAULT_NOTIFICATION_PREFS);
 
   // Fix #1: When the user opens App Settings, check permission once.
   // If undetermined ("prompt") and any meal is enabled by default, request permission

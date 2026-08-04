@@ -1,6 +1,6 @@
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor } from "@capacitor/core";
-import { NotificationPrefs, loadNotificationPrefs } from "./storageSync";
+import { NotificationPrefs, loadNotificationPrefs, DEFAULT_NOTIFICATION_PREFS } from "./storageSync";
 
 export const MEAL_NOTIFICATION_IDS = {
   breakfast: 101,
@@ -122,7 +122,7 @@ export async function initAppBootReminders(): Promise<void> {
   try {
     const perm = await LocalNotifications.checkPermissions();
     if (perm.display === "granted") {
-      const prefs = loadNotificationPrefs();
+      const prefs = loadNotificationPrefs() ?? DEFAULT_NOTIFICATION_PREFS;
       await syncMealReminders(prefs);
     }
   } catch (e) {

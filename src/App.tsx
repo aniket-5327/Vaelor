@@ -643,11 +643,11 @@ function AppInner() {
   // entry points (manual modal, search, barcode result, meal templates).
   const [foodLogLimitReached, setFoodLogLimitReached] = useState(false);
 
-  const [foodLogs, setFoodLogs] = useState<FoodLog[]>(() => loadFoodLogs());
-  const [sleepLogs, setSleepLogs] = useState<SleepLog[]>(() => loadSleepLogs());
-  const [weightLogs, setWeightLogs] = useState<WeightLog[]>(() => loadWeightLogs());
-  const [workoutLogs, setWorkoutLogs] = useState<WorkoutLog[]>(() => loadWorkoutLogs());
-  const [weeklySnapshots, setWeeklySnapshots] = useState<WeeklySnapshot[]>(() => loadWeeklySnapshots());
+  const [foodLogs, setFoodLogs] = useState<FoodLog[]>(() => loadFoodLogs() ?? []);
+  const [sleepLogs, setSleepLogs] = useState<SleepLog[]>(() => loadSleepLogs() ?? []);
+  const [weightLogs, setWeightLogs] = useState<WeightLog[]>(() => loadWeightLogs() ?? []);
+  const [workoutLogs, setWorkoutLogs] = useState<WorkoutLog[]>(() => loadWorkoutLogs() ?? []);
+  const [weeklySnapshots, setWeeklySnapshots] = useState<WeeklySnapshot[]>(() => loadWeeklySnapshots() ?? []);
   // Meal templates — App owns the state, Firestore sync, migration, merge and
   // deletion reconciliation. ProgressScreen is a UI-only consumer of this state.
   const [templates, setTemplates] = useState<MealTemplate[]>(() => loadTemplates());
@@ -1175,18 +1175,17 @@ function AppInner() {
           const localWeight = loadWeightLogs();
           const localWorkout = loadWorkoutLogs();
 
-          // Merge: union of local + cloud, deduplicated by id, sorted chronologically.
-          // Local-only entries (offline logs) are preserved.
-          // Cloud-only entries (logged on another device) are preserved.
-          // On id collision the entry with the higher timestamp wins.
-          const mergedFood   = mergeLogs(localFood,   fLogs);
-          const mergedSleep  = mergeLogs(localSleep,  sLogs);
-          const mergedWeight = mergeLogs(localWeight, wLogs);
-          const mergedWorkout = mergeLogs(localWorkout, workoutFetchedLogs);
+          if (localFood === null) console.warn("[Vaelor Log Sync] Failed to read food logs.");
+          if (localSleep === null) console.warn("[Vaelor Log Sync] Failed to read sleep logs.");
+          if (localWeight === null) console.warn("[Vaelor Log Sync] Failed to read weight logs.");
+          if (localWorkout === null) console.warn("[Vaelor Log Sync] Failed to read workout logs.");
 
-          // Commit merged result to React state and localStorage — but only if
-          // the active account hasn't changed while the fetch was in flight.
-          if (isStillActiveUser()) {
+          const mergedFood   = localFood !== null ? mergeLogs(localFood,   fLogs) : fLogs;
+          const mergedSleep  = localSleep !== null ? mergeLogs(localSleep,  sLogs) : sLogs;
+          const mergedWeight = localWeight !== null ? mergeLogs(localWeight, wLogs) : wLogs;
+          const mergedWorkout = localWorkout !== null ? mergeLogs(localWorkout, workoutFetchedLogs) : workoutFetchedLogs;
+
+          if (isStillActiveUser() && localFood !== null && localSleep !== null && localWeight !== null && localWorkout !== null) {
             setFoodLogs(mergedFood);
             setSleepLogs(mergedSleep);
             setWeightLogs(mergedWeight);
@@ -1195,7 +1194,7 @@ function AppInner() {
             saveSleepLogs(mergedSleep);
             saveWeightLogs(mergedWeight);
             saveWorkoutLogs(mergedWorkout);
-          } else {
+          } else if (!isStillActiveUser()) {
             console.warn("[Vaelor Log Sync] Active user changed during log fetch — skipping commit to avoid cross-account overwrite.");
           }
 
@@ -1212,12 +1211,15 @@ function AppInner() {
             const cloudSnapshots = await fetchUserWeeklySnapshots(firebaseUser.uid);
             if (cloudSnapshots && isStillActiveUser()) {
               const localSnapshots = loadWeeklySnapshots();
-              const byWeek = new Map<number, WeeklySnapshot>();
-              for (const snap of cloudSnapshots) byWeek.set(snap.weekNumber, snap);
-              for (const snap of localSnapshots) byWeek.set(snap.weekNumber, snap);
-              const mergedSnapshots = Array.from(byWeek.values()).sort((a, b) => a.weekNumber - b.weekNumber);
-              setWeeklySnapshots(mergedSnapshots);
-              saveWeeklySnapshots(mergedSnapshots);
+              let mergedSnapshots = cloudSnapshots;
+              if (localSnapshots !== null) {
+                const byWeek = new Map<number, WeeklySnapshot>();
+                for (const snap of cloudSnapshots) byWeek.set(snap.weekNumber, snap);
+                for (const snap of localSnapshots) byWeek.set(snap.weekNumber, snap);
+                mergedSnapshots = Array.from(byWeek.values()).sort((a, b) => a.weekNumber - b.weekNumber);
+                setWeeklySnapshots(mergedSnapshots);
+                saveWeeklySnapshots(mergedSnapshots);
+              }
 
               // Push back any week the cloud is missing (generated offline, or
               // before snapshots had a cloud copy at all).
@@ -1571,9 +1573,15 @@ function AppInner() {
       const cloudWeight = new Set(wLogs.map((l) => l.id));
       const deletedIds = loadDeletedLogIds();
       if (!deletedIds) return;
-      const foodUp = loadFoodLogs().filter((l) => !cloudFood.has(l.id) && !deletedIds.has(l.id));
-      const sleepUp = loadSleepLogs().filter((l) => !cloudSleep.has(l.id) && !deletedIds.has(l.id));
-      const weightUp = loadWeightLogs().filter((l) => !cloudWeight.has(l.id) && !deletedIds.has(l.id));
+      const localFood = loadFoodLogs();
+      if (!localFood) return;
+      const localSleep = loadSleepLogs();
+      if (!localSleep) return;
+      const localWeight = loadWeightLogs();
+      if (!localWeight) return;
+      const foodUp = localFood.filter((l) => !cloudFood.has(l.id) && !deletedIds.has(l.id));
+      const sleepUp = localSleep.filter((l) => !cloudSleep.has(l.id) && !deletedIds.has(l.id));
+      const weightUp = localWeight.filter((l) => !cloudWeight.has(l.id) && !deletedIds.has(l.id));
       const foodDel = fLogs.filter((l) => deletedIds.has(l.id));
       const sleepDel = sLogs.filter((l) => deletedIds.has(l.id));
       const weightDel = wLogs.filter((l) => deletedIds.has(l.id));
@@ -2644,15 +2652,22 @@ function AppInner() {
     // (manual entry, NI search, meal templates, barcode scan) funnels through —
     // rather than at each of those call sites. See FoodLog's doc comment.
     const stampedLog: FoodLog = { ...log, adherenceDay: log.adherenceDay ?? getAdherenceDateStr(log.timestamp) };
-    const next = [...loadFoodLogs(), stampedLog];
-    saveFoodLogs(next);
-    setFoodLogs(next);
+    const localFood = loadFoodLogs();
+    if (localFood === null) {
+      showSyncError("This entry could not be saved on this device.");
+    } else {
+      const next = [...localFood, stampedLog];
+      saveFoodLogs(next);
+      setFoodLogs(next);
+    }
     if (auth.currentUser) {
       try {
         await saveUserFoodLog(auth.currentUser.uid, stampedLog);
       } catch (err) {
         console.error("[Vaelor Sync] Food log cloud save failed:", err);
-        showSyncError("Food entry saved locally but could not sync to cloud. It will upload automatically on next login.");
+        if (localFood !== null) {
+          showSyncError("Food entry saved locally but could not sync to cloud. It will upload automatically on next login.");
+        }
       }
     }
   };
@@ -2689,13 +2704,20 @@ function AppInner() {
   // logs — required for any future Recovery Engine correlation with training.
   const handleAddWorkoutLog = (log: WorkoutLog) => {
     const stampedLog: WorkoutLog = { ...log, adherenceDay: log.adherenceDay ?? getAdherenceDateStr(log.timestamp) };
-    const next = [...loadWorkoutLogs(), stampedLog];
-    saveWorkoutLogs(next);
-    setWorkoutLogs(next);
+    const localWorkout = loadWorkoutLogs();
+    if (localWorkout === null) {
+      showSyncError("This entry could not be saved on this device.");
+    } else {
+      const next = [...localWorkout, stampedLog];
+      saveWorkoutLogs(next);
+      setWorkoutLogs(next);
+    }
     if (auth.currentUser) {
       saveUserWorkoutLog(auth.currentUser.uid, stampedLog).catch((err) => {
         console.error("[Vaelor Sync] Workout log cloud save failed:", err);
-        showSyncError("Workout entry saved locally but could not sync to cloud. It will upload automatically on next login.");
+        if (localWorkout !== null) {
+          showSyncError("Workout entry saved locally but could not sync to cloud. It will upload automatically on next login.");
+        }
       });
     }
   };

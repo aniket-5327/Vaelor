@@ -110,33 +110,36 @@ export function cleanWeightLogs(logs: any[]): WeightLog[] {
   });
 }
 
-export function loadFoodLogs(): FoodLog[] {
+export function loadFoodLogs(): FoodLog[] | null {
   try {
     const local = localStorage.getItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
     if (!local) return [];
     return cleanFoodLogs(JSON.parse(local));
-  } catch {
-    return [];
+  } catch (e) {
+    console.warn(`[Vaelor Storage] Payload for "${LOCAL_STORAGE_KEYS.FOOD_LOGS}" could not be read. Treating state as unknown.`, e);
+    return null;
   }
 }
 
-export function loadSleepLogs(): SleepLog[] {
+export function loadSleepLogs(): SleepLog[] | null {
   try {
     const local = localStorage.getItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
     if (!local) return [];
     return cleanSleepLogs(JSON.parse(local));
-  } catch {
-    return [];
+  } catch (e) {
+    console.warn(`[Vaelor Storage] Payload for "${LOCAL_STORAGE_KEYS.SLEEP_LOGS}" could not be read. Treating state as unknown.`, e);
+    return null;
   }
 }
 
-export function loadWeightLogs(): WeightLog[] {
+export function loadWeightLogs(): WeightLog[] | null {
   try {
     const local = localStorage.getItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
     if (!local) return [];
     return cleanWeightLogs(JSON.parse(local));
-  } catch {
-    return [];
+  } catch (e) {
+    console.warn(`[Vaelor Storage] Payload for "${LOCAL_STORAGE_KEYS.WEIGHT_LOGS}" could not be read. Treating state as unknown.`, e);
+    return null;
   }
 }
 
@@ -153,13 +156,14 @@ export function cleanWorkoutLogs(logs: any[]): WorkoutLog[] {
   });
 }
 
-export function loadWorkoutLogs(): WorkoutLog[] {
+export function loadWorkoutLogs(): WorkoutLog[] | null {
   try {
     const local = localStorage.getItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
     if (!local) return [];
     return cleanWorkoutLogs(JSON.parse(local));
-  } catch {
-    return [];
+  } catch (e) {
+    console.warn(`[Vaelor Storage] Payload for "${LOCAL_STORAGE_KEYS.WORKOUT_LOGS}" could not be read. Treating state as unknown.`, e);
+    return null;
   }
 }
 
@@ -328,13 +332,14 @@ export function cleanWeeklySnapshots(snapshots: any[]): WeeklySnapshot[] {
   });
 }
 
-export function loadWeeklySnapshots(): WeeklySnapshot[] {
+export function loadWeeklySnapshots(): WeeklySnapshot[] | null {
   try {
     const local = localStorage.getItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
     if (!local) return [];
     return cleanWeeklySnapshots(JSON.parse(local));
-  } catch {
-    return [];
+  } catch (e) {
+    console.warn(`[Vaelor Storage] Payload for "${LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS}" could not be read. Treating state as unknown.`, e);
+    return null;
   }
 }
 
@@ -364,13 +369,14 @@ export function cleanNotificationPrefs(raw: any): NotificationPrefs {
   };
 }
 
-export function loadNotificationPrefs(): NotificationPrefs {
+export function loadNotificationPrefs(): NotificationPrefs | null {
   try {
     const local = localStorage.getItem(LOCAL_STORAGE_KEYS.NOTIFICATION_PREFS);
     if (!local) return DEFAULT_NOTIFICATION_PREFS;
     return cleanNotificationPrefs(JSON.parse(local));
-  } catch {
-    return DEFAULT_NOTIFICATION_PREFS;
+  } catch (e) {
+    console.warn(`[Vaelor Storage] Payload for "${LOCAL_STORAGE_KEYS.NOTIFICATION_PREFS}" could not be read. Treating state as unknown.`, e);
+    return null;
   }
 }
 
