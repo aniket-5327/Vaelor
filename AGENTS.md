@@ -39,6 +39,14 @@ rule.
    is reportable; guessing to fill the gap is not.
 8. **PLAIN ENGLISH**: Write reports in short sentences, everyday words, one idea per sentence — but keep every file:line, number, quoted line, and raw command output exactly as-is, and keep any hedge you actually mean.
 9. **EDIT IN PLACE**: Never rewrite a whole file to change a few lines — no `(Get-Content f) -replace ... | Set-Content f` or any read-everything/regex/write-everything pass. Use the targeted edit tool. `src/App.tsx` is ~198 KB and rewriting it whole forces a full re-index and antivirus rescan every time.
+10. **IF YOU CHANGED CODE, END WITH BEFORE / AFTER IN PLAIN ENGLISH**, written
+    so a non-programmer can follow it. Four parts: **BEFORE** — what the code
+    did, old line quoted. **AFTER** — what it does now, new line quoted.
+    **WHAT THE USER NOTICES** — the visible difference, or "nothing, this is
+    invisible to them" if that is true; say which. **WHAT THIS COULD BREAK** —
+    the honest risk; "nothing" only with a reason. One block per *change*, not
+    per line — twenty call sites edited the same way is one before/after.
+    Skip it for audits and read-only work; there is no "after".
 
 ## What this project is
 

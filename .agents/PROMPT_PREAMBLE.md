@@ -82,6 +82,18 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
    the targeted edit tool. `src/App.tsx` is ~198 KB; rewriting it whole forces
    a full language-server re-index and a full antivirus rescan every single
    time, and doing that repeatedly is what overheats the machine.
+
+10. IF YOU CHANGED CODE, END WITH BEFORE / AFTER IN PLAIN ENGLISH. Written so
+    a non-programmer can follow it. Four short parts:
+      BEFORE — what the code did, with the old line quoted.
+      AFTER — what it does now, with the new line quoted.
+      WHAT THE USER NOTICES — the visible difference, or "nothing, this is
+        invisible to them" if that is the truth. Say which.
+      WHAT THIS COULD BREAK — the honest risk. "Nothing" is allowed only with
+        a reason, and give the reason.
+    One block per CHANGE, not per line. Twenty call sites edited the same way
+    is one before/after, not twenty. Skip this entirely for audits and
+    read-only work — there is no "after".
 ```
 
 **Why one version and not two.** This file used to carry a full version and a
