@@ -495,6 +495,25 @@ numbers — a formula that returns 62 when it should return 71 — would not hav
 been caught by this and remain entirely unexamined. That is the harder audit
 and nobody has done it.
 
+**`firestore.rules` — confirmed LIVE, not just committed, 2026-08-04.** The
+entitlement lock (`entitlementWriteAllowed` / `entitlementCreateAllowed`,
+restricting the client to `subscriptionTier in ['free','trial']` and
+`entitlementSource == 'none'`) was read out of the Firebase Console and
+compared structurally against the repo copy: 8 functions, 13 `match` blocks in
+the same order, all 11 distinct allow-shapes at identical counts. This matters
+because of the recorded incident in `KNOWN_BUGS.md` where correct committed
+rules were never deployed and Training's cloud sync silently failed for weeks —
+a rules file in git is not evidence of anything.
+
+There is no CLI path to read live rules; `firebase firestore` has no rules
+subcommand, and the Rules REST API needs a token that `AGENTS.md` forbids
+extracting. So this check always requires a human in the Console.
+
+**Still open on entitlements:** no `functions/` directory, so no server. On the
+**web** build there is no RevenueCat runtime authority to fall back on, and a
+paying user resolves to free there until a webhook writes the field
+server-side. Documented deliberately in `firestore.rules` itself.
+
 **Pattern worth noticing.** `firebase.ts` and the analysis engine both came
 back clean; the localStorage layer needed three tasks to fix. The defensive
 attention went where the author was already thinking about failure — networks
