@@ -177,24 +177,55 @@ Current Vaelor priorities (revised 2026-08-01):
    build error — and Firebase Auth, Firestore and RevenueCat all use
    reflection. A successful `assembleRelease` is NOT evidence these work. Test
    by installing a release APK on a real device and exercising sign-in,
-   Firestore read/write, and RevenueCat. Does not require Play Console.
+   Firestore read/write, and RevenueCat SDK startup + `getCustomerInfo()`
+   (not a purchase — see 2a/2b). Does not require Play Console.
 2. **Verify the entitlement chain end-to-end on device.**
    `getCachedPaidEntitlementVerification()` is now wired into all six gating
    call sites and compiles, but no one has watched a real purchase actually
    unlock a real feature. Given how many entitlement bugs were confirmed real
    on 2026-08-01 (promo grant erased on every launch, stub user documents,
    live verification never wired to any UI), "it compiles" is weak evidence.
-   Use RevenueCat sandbox.
+
+   SPLIT (2026-08-04): the earlier instruction here was just "use RevenueCat
+   sandbox," which contradicted the "Blocked, not scheduled" paragraph below.
+   Google Play sandbox purchases require the app uploaded to a Play track and
+   the tester registered under Play Console → Settings → License testing; a
+   sideloaded APK is invisible to Play Billing, returns no products, and can
+   start no purchase. That half is blocked, same bank-account chain as
+   everything else Play Console. Consistent with `KNOWN_BUGS.md` B2 and
+   `ROADMAP.md`'s current-highest-priority row.
+
+   2a. Doable now, no store account: RevenueCat SDK init and
+   `getCustomerInfo()` reach RevenueCat's own backend, not Play Billing, so
+   they work sideloaded and prove R8 did not break the SDK. Fold into the
+   priority-1 device session.
+
+   2b. Blocked on Play Console: real product fetch, purchase UI, and the
+   purchase→entitlement→unlock→Firestore path against Google billing.
+
+   2c. Possible unblock, UNVERIFIED — RevenueCat "Test Store" advertises
+   purchase testing with no Play Console and no App Store account
+   (https://www.revenuecat.com/docs/test-and-launch/sandbox/test-store). If it
+   works as described it closes most of 2b: a purchase completes and the
+   entitlement actually unlocks a feature, which is the thing nobody has
+   watched happen. It would still not exercise Google Play Billing. Nobody has
+   tried it here — read the docs before planning around it.
 3. **Crash resilience and silent-failure handling.** Every bug found on
    2026-08-01 failed silently — no crash, no error, just wrong behaviour. That
    is this codebase's actual failure mode, and the hardest to detect after
    launch with no backend and no error reporting. Audit where failures
    currently vanish (swallowed catches, ignored promise rejections,
    `|| true`-style fallbacks that mask real errors).
-4. Audit the food database for quality/duplicates, then add high-value Indian
-   gym-food entries. NOTE: as of 2026-08-01 the food database could not be
-   located — only `src/utils/recentFoods.ts` (44 lines) exists at the expected
-   paths. Establish what and where it actually is before planning work on it.
+4. Audit the food database for quality. CORRECTION (2026-08-04): the earlier
+   note here said the database "could not be located." That was wrong. It is
+   `src/utils/niDatabase.ts` — 1,272 lines, `NI_DATABASE: NIFood[]`, 1,154
+   entries, macros per 100 g, many with USDA audit notes in comments. The
+   44-line `src/utils/recentFoods.ts` sitting beside it is a recents list, not
+   the database. The "add Indian gym-food entries" half is also largely done:
+   720 of the 1,154 entries (62%) are `category: "Indian"`. Remaining real
+   work is quality, not coverage — a case-insensitive exact-name check found
+   zero duplicates, but near-duplicates (`Roti`/`Chapati`, cooked vs raw
+   weights) and macro accuracy were NOT checked and are where errors would be.
 5. Audit repository for duplicate files and duplicate code paths. Cleanup
    only, no user impact — lowest priority.
 
