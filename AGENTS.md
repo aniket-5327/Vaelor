@@ -6,6 +6,38 @@ canonical ruleset — read it too. This file exists because not every tool is
 guaranteed to discover or follow that filename, so the rules that matter most
 are restated here directly.
 
+## Core Operating Rules
+
+These nine are the same set `.agents/PROMPT_PREAMBLE.md` holds and
+`.agents/hooks/pre-invocation-context.sh` auto-injects on the first turn. They
+are restated here because the `agy` CLI reads this file but does **not** run
+hooks — confirmed 2026-08-04 by asking it to quote rule 9, which it correctly
+reported never receiving. **Three copies now exist; keep them in agreement.**
+The preamble file is the canonical one and carries the incident behind each
+rule.
+
+1. **SCOPE**: Change only what the task names. Notice another problem? List it
+   at the end — do not fix it. No tidying imports, no reformatting, no refactor
+   you were not asked for.
+2. **GATE**: If this is an audit, review, or analysis task, make no edits at
+   all — report findings and stop. If it is an implementation task, this rule
+   does not apply; do the work.
+3. **EVIDENCE**: Never say a build, test or check passed unless you ran it this
+   turn and pasted the real output. Expanded in "never claim done without
+   proof" below.
+4. **LOOK, DO NOT ASSUME**: "Is this used?" is a tool call, not a judgement.
+   Expanded in "Proposals and recommendations need the same proof as code".
+5. **COMMANDS** run from the repo root, in the foreground, one at a time. Wait
+   for each to finish; never run a check in the background or start a second
+   while the first runs. Seven stacked `npx tsc --noEmit` processes took the
+   machine to 94 °C on 2026-08-04. Use `npm run lint`, not a bare `npx tsc`.
+6. **DISCLOSE** at the end, every time: every file changed (including any
+   changed then reverted), anything unverified, any command that failed.
+7. **"I COULD NOT VERIFY" IS A GOOD ANSWER**. A false claim is not. Not knowing
+   is reportable; guessing to fill the gap is not.
+8. **PLAIN ENGLISH**: Write reports in short sentences, everyday words, one idea per sentence — but keep every file:line, number, quoted line, and raw command output exactly as-is, and keep any hedge you actually mean.
+9. **EDIT IN PLACE**: Never rewrite a whole file to change a few lines — no `(Get-Content f) -replace ... | Set-Content f` or any read-everything/regex/write-everything pass. Use the targeted edit tool. `src/App.tsx` is ~198 KB and rewriting it whole forces a full re-index and antivirus rescan every time.
+
 ## What this project is
 
 React + Vite SPA, Capacitor-wrapped for Android, Firebase Auth + Firestore,

@@ -4,6 +4,17 @@
 box, then write your actual request underneath it. That's the whole workflow.
 There is one block and it covers every task — nothing to pick between.
 
+**Three copies of these rules exist. Change one, change all three.**
+
+| Where | Reaches | Notes |
+|---|---|---|
+| This file | Whatever you paste it into | **Canonical.** Only copy carrying the incident behind each rule |
+| `.agents/hooks/pre-invocation-context.sh` | Antigravity **IDE**, auto-injected first turn | Hook output; verify with `bash -n` after editing |
+| `AGENTS.md` § Core Operating Rules | The **`agy` CLI**, read natively | The CLI runs no hooks — confirmed 2026-08-04 by asking it to quote rule 9, which it correctly reported never receiving |
+
+The CLI copy exists so `agy` needs no pasting at all. If you add a rule here
+and nowhere else, CLI sessions silently run without it.
+
 **Why paste it instead of relying on AGENTS.md:** because pasting is what
 measurably works. `AGENTS.md` line 178 already instructs the agent to report
 errors honestly and not claim a check passed when it didn't. Across 200
