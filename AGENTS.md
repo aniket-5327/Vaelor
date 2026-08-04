@@ -192,6 +192,47 @@ Neither is visible from inside the three audited files. Sweep first, synthesise
 second, and keep them as separate requests — a prompt that asks for both gets
 a worse version of each.
 
+**Confirmed on an implementation task 2026-08-04, not just audits.** Task 1 of
+`.agents/READY_TASKS.md` was handed over as the preamble plus one line —
+"Implement task 1, follow it exactly." It changed six function signatures and
+17 call sites across four files. Re-verified here rather than taken on report:
+`tsc --noEmit` clean, `npm run build` green, every loader correct, both
+data-loss paths closed, the `if (!local) return []` early returns correctly
+left alone. Three clean runs now — two bounded audits and one implementation.
+The pattern that works is the same each time: full preamble, a spec written in
+advance, and a fixed target set.
+
+**Prefer a tool that enumerates over a count you wrote down.** The
+stated-expected-count mechanic above has a failure mode discovered on its
+second use: *the stated count can be wrong.* The spec said 16 call sites;
+there were 17. `ProfileDrawer.tsx:76` passed `loadNotificationPrefs` as a bare
+function reference — `useState<NotificationPrefs>(loadNotificationPrefs)`, no
+parentheses — so a `grep "name("` could not match it. Counting call sites by
+grepping for `name(` will always miss references passed as callbacks, to
+`useState`, `.then()`, `map()`, or an event handler.
+
+The spec survived that mistake because it ordered the work so the **compiler**
+did the enumerating: change the signature first, then let `tsc --noEmit` list
+every site that no longer type-checks. A missed site becomes a build error
+instead of a silent gap. Where such an ordering exists, use it and make the
+stated count a cross-check rather than the source of truth. Where it does not
+(a sweep of `catch` bodies has no compiler equivalent), the stated count is
+still the best available check — just do not mistake it for a guarantee.
+
+**Disclosure holds under analysis and slips under implementation.** Both audit
+runs ended with a proper Disclosure section, one of which correctly said
+"nothing to disclose." The implementation run did not produce one at all — just
+two summary bullets. It did mention the extra `ProfileDrawer.tsx` edit, but
+parenthetically rather than as a disclosed file change. That is the exact file
+and the exact omission behind rule 6. The lesson is not "it ignored the rule" —
+it followed rule 6 twice — but that disclosure discipline is weakest precisely
+when files actually change, so check the file list yourself with `git status`
+after any implementation run. It also deviated from the spec without saying so:
+told to skip one collection's upload on a failed read, it returns from the whole
+function. Defensible, safer, and undisclosed. **A deviation from the spec is a
+thing to disclose, not a judgment call to make silently** — say that in the task
+body if it matters.
+
 **Design the verdict labels to be genuinely exclusive.** That run asked for
 "exactly one of LOGGED / SURFACED / SILENT". `storageSync.ts:184` both logs a
 warning *and* returns `false` for the caller to check, so it qualified as two

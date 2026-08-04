@@ -144,6 +144,26 @@ Five things make it work:
   before reading a word of it. **Verified working 2026-08-04** — 28 requested,
   28 returned, all verbatim. See `AGENTS.md` for the full result.
 
+  **Your count can be wrong — prefer an ordering where a tool enumerates.**
+  Same day, second use: the spec said 16 call sites and there were 17.
+  `ProfileDrawer.tsx:76` passed a loader as a bare function reference
+  (`useState(loadNotificationPrefs)`, no parentheses), which a `grep "name("`
+  can never match. Counting call sites that way always misses callbacks passed
+  to `useState`, `.then()`, `map()`, or an event handler. That spec survived
+  only because it changed the function signature *first*, so `tsc --noEmit`
+  listed every site that stopped type-checking — a missed one became a build
+  error rather than a silent gap. When such an ordering exists, use it and
+  demote your count to a cross-check.
+
+**"Display only" is a trap when you write the per-site decisions.** In task 1
+five `useState` initializers were labelled "display only, empty is correct when
+unknown" and given `?? []`. That was wrong: React state seeded at mount is read
+back by mutation handlers that then persist it, so a failed read still let a
+single delete write `[]` over intact storage. Before writing "this site is
+harmless", check whether the value it produces can reach a write — not just
+whether that call site itself writes. The implementer follows the table; a
+wrong row ships as written, and it passes review because it matches the spec.
+
 **Write the body once, reuse it forever.** A task specified to this standard
 doesn't have to be re-specified. `READY_TASKS.md` in this directory holds
 fully-written task bodies, so the prompt collapses to the preamble plus

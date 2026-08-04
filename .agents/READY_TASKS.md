@@ -144,6 +144,98 @@ that each was resolved per the table above.
 
 ---
 
+## Task 3 — mutation handlers persist mount-time state, so a failed read still wipes storage
+
+**Status:** open · **Priority:** high (same defect class as task 1, left open by it)
+**Discovered:** 2026-08-04, reviewing task 1's implementation.
+
+### The defect
+
+Task 1 gave the five `useState` initializers in `src/App.tsx` a `?? []`
+fallback, on the spec's claim that they are display-only. That claim was wrong.
+The state they seed is read back and written to storage by every mutation
+handler:
+
+```typescript
+const handleDeleteFoodLog = async (id: string) => {
+  addToDeletedLogs(id);
+  const updated = foodLogs.filter((log) => log.id !== id);
+  setFoodLogs(updated);
+  saveFoodLogs(updated);
+```
+
+If the read at mount failed, `foodLogs` is `[]`, and deleting one log writes
+`[]` over intact storage.
+
+**This is not a regression from task 1** — the old loaders returned `[]` on
+failure too, so the behaviour is identical. Task 1 closed the paths it named
+and left this one open because the spec did not name it.
+
+The codebase already knows the answer. `src/App.tsx:1168`:
+
+```
+// Read current local logs directly from localStorage at merge time.
+// This avoids the stale-closure problem: the React state variables
+// (foodLogs, sleepLogs, weightLogs) captured by this useEffect closure
+// reflect the values at mount time and may not include logs added while
+// the async Firestore fetch was in-flight.
+```
+
+Same reasoning, different failure: mount-time state is not a safe base for a
+write. `handleAddFoodLog` was fixed this way in task 1 — it re-reads and bails
+on `null`. The delete/edit handlers were not.
+
+### Sites
+
+All in `src/App.tsx`. Confirm the line numbers with `grep -n` before editing —
+task 1 shifted them.
+
+| Handler | Persists via | Currently derives from |
+|---|---|---|
+| `handleDeleteFoodLog` | `saveFoodLogs` | `foodLogs` state |
+| `handleDeleteWorkoutLog` | `saveWorkoutLogs` | `workoutLogs` state |
+| sleep edit/delete (2 sites) | `saveSleepLogs` | `sleepLogs` state |
+| weight edit/delete (2 sites) | `saveWeightLogs` | `weightLogs` state |
+| workout edit | `saveWorkoutLogs` | `workoutLogs` state |
+| weekly snapshot write | `saveWeeklySnapshots` | `weeklySnapshots` state |
+
+Also `src/components/Profile/ProfileDrawer.tsx` — `handleToggleMeal` and
+`handleTimeChange` build `next` from `prev` state seeded by
+`loadNotificationPrefs() ?? DEFAULT_NOTIFICATION_PREFS`, then call
+`saveNotificationPrefs(next)`. A failed read means one toggle saves defaults
+over the user's real settings.
+
+### Required change
+
+For each site: re-read from storage immediately before the write, and if the
+loader returns `null`, do not write and do not update state. Surface
+`showSyncError` with a message saying the change could not be saved on this
+device. Follow the shape `handleAddFoodLog` already uses after task 1 —
+copy it, do not invent a second pattern.
+
+Keep the `?? []` in the `useState` initializers. Empty is the right thing to
+*display* when storage is unreadable; it is only unsafe as a base for a write,
+which is what this task fixes.
+
+### Do not
+
+- Do not change `storageSync.ts` — task 1 finished it.
+- Do not remove the `?? []` fallbacks.
+- Do not touch `android/` or styling.
+
+### Acceptance
+
+```
+npm run build
+npm run lint
+```
+
+Paste the real output of both. `tsc --noEmit` must report zero errors. Then
+list each handler you changed with its line number, and state for each that a
+`null` read now prevents the write.
+
+---
+
 ## Task 2 — 85 of 87 `safeSetItem` callers discard its failure signal
 
 **Status:** open, not yet specified to the level above · **Priority:** after task 1
