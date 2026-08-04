@@ -285,20 +285,38 @@ concurrent update to unrelated state.
 3. State exactly which files changed and why, including incidental changes.
 4. Only commit after the above are shown to pass, not assumed to pass.
 
-## The ONLY open risk in this file (as of 2026-08-02)
+## The R8 runtime risk — CLOSED 2026-08-04
 
-Everything above this line is closed. This section is not — it is the single
-item in this document that describes work that still needs doing, and it is
-priority #1 in `CLAUDE.md`. It needs a physical device, not a CI pipeline and
-not a design document.
+This section used to be the one open item in this file. It is now closed by
+device evidence, and is kept as the record of how.
 
 `android/app/build.gradle` has `minifyEnabled true` for release. A forced,
 non-cached `./gradlew :app:assembleRelease` succeeds, and the resulting APK's
 real signer cert (`apksigner verify --print-certs`) matches the hardcoded
 `UPLOAD_KEY_SHA256` in `MainActivity.java` byte-for-byte — both confirmed on
-2026-08-02, not assumed. What's still unverified: Google Sign-In / Firestore /
-RevenueCat working correctly at *runtime* under R8 obfuscation. A successful
-build does not prove that; R8 can silently break reflection-based code with
-no build error. No device or emulator was available to test this. Install the
-release APK on a real device and exercise sign-in, a Firestore read/write,
-and a RevenueCat call before a Play Store release.
+2026-08-02, not assumed. What that did **not** prove was Google Sign-In,
+Firestore and RevenueCat working at *runtime* under R8 obfuscation, since R8
+breaks reflection-based code with no build error.
+
+On 2026-08-04 that was tested properly: release APK installed on a physical
+Xiaomi 2201116PI over wireless debugging, package confirmed to carry no
+`DEBUGGABLE` flag (so the strict signature path really executed), two full
+sessions, and a genuine force-stop verified via `stopped=true` plus a changed
+PID before the cold start. Firebase initialized, the Capacitor bridge started,
+the signature check passed, Google Sign-In completed, a 4-meal template wrote
+to Firestore, and both the session and the data came back intact after the
+cold start. The RevenueCat SDK reached its own backend and returned a parsed
+`ConfigurationError` about missing Play products — the expected result, and
+positive evidence the SDK survived obfuscation, because a broken one throws
+rather than diagnoses. Grepping both sessions for `ClassNotFoundException`,
+`NoSuchMethodException`, `NoSuchFieldException`, `Unable to instantiate` and
+`FATAL` returned zero hits.
+
+**What this does not cover.** The APK was sideloaded and signed with the
+upload key. Play re-signs uploaded builds with a different key, and
+`MainActivity.java`'s `PLAY_APP_SIGNING_SHA256` is still the `REPLACE_ME`
+placeholder, which the check skips — so a Play-distributed build currently
+matches no authorized fingerprint and would `finish(); System.exit(0)` on
+every launch, for every user. Tracked as B8 in `KNOWN_BUGS.md`. Do not read
+2026-08-04's result as "the release build is ready to ship." It is ready to
+sideload.

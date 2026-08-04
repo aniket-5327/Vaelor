@@ -172,13 +172,29 @@ When making recommendations:
 
 Current Vaelor priorities (revised 2026-08-01):
 
-1. **Runtime-verify the release build under R8.** `minifyEnabled true` compiles
-   and packages cleanly, but obfuscation breaks reflection-based code with no
-   build error — and Firebase Auth, Firestore and RevenueCat all use
-   reflection. A successful `assembleRelease` is NOT evidence these work. Test
-   by installing a release APK on a real device and exercising sign-in,
-   Firestore read/write, and RevenueCat SDK startup + `getCustomerInfo()`
-   (not a purchase — see 2a/2b). Does not require Play Console.
+1. ~~**Runtime-verify the release build under R8.**~~ **CLOSED 2026-08-04** —
+   verified on a physical Xiaomi 2201116PI, wireless debugging, release APK
+   built from `f52843f` (`minifyEnabled true`, `shrinkResources true`) and
+   signed with the real upload key (`apksigner` SHA-256
+   `99bce23e…a3ebf`, matching `MainActivity.java`; installed package carried
+   no `DEBUGGABLE` flag, so the strict signature path really ran). Two full
+   app sessions including a genuine force-stop (`stopped=true`, new PID).
+   Log evidence:
+
+       I FirebaseApp: Device unlocked: initializing all Firebase APIs for app [DEFAULT]
+       I FirebaseInitProvider: FirebaseApp initialization successful
+       D Capacitor: Starting BridgeActivity
+       I VaelorSecurity: App signature integrity verified successfully.
+
+   Google Sign-In completed, a 4-meal template wrote to Firestore, and both
+   the session and the data survived the cold start with correct totals.
+   `ClassNotFoundException` / `NoSuchMethodException` / `NoSuchFieldException`
+   / `Unable to instantiate` / `FATAL`: **zero occurrences** across both
+   sessions. R8 did not break reflection here.
+
+   Scope limit: this was a **sideloaded, upload-key-signed** APK. It says
+   nothing about a Play-distributed build, which Google re-signs — see B8 in
+   `KNOWN_BUGS.md`.
 2. **Verify the entitlement chain end-to-end on device.**
    `getCachedPaidEntitlementVerification()` is now wired into all six gating
    call sites and compiles, but no one has watched a real purchase actually
@@ -195,10 +211,20 @@ Current Vaelor priorities (revised 2026-08-01):
    everything else Play Console. Consistent with `KNOWN_BUGS.md` B2 and
    `ROADMAP.md`'s current-highest-priority row.
 
-   2a. Doable now, no store account: RevenueCat SDK init and
-   `getCustomerInfo()` reach RevenueCat's own backend, not Play Billing, so
-   they work sideloaded and prove R8 did not break the SDK. Fold into the
-   priority-1 device session.
+   2a. ~~Doable now, no store account.~~ **CLOSED 2026-08-04** in the same
+   device session as priority 1. The SDK started, authenticated with its own
+   backend over the network, and returned a specific, well-formed domain
+   error:
+
+       E [Purchases] - ERROR: Error fetching offerings - PurchasesError(
+       code=ConfigurationError, underlyingErrorMessage=You have configured the
+       SDK with a Play Store API key, but there are no Play Store products
+       registered in the RevenueCat dashboard for your offerings.
+
+   That is the *expected* result (it restates 2b) and it is positive evidence:
+   reaching a parsed, named error requires the SDK's classes to be intact.
+   R8 damage produces a crash or `ClassNotFoundException`, not a diagnostic.
+   Reproduced identically on a cold start.
 
    2b. Blocked on Play Console: real product fetch, purchase UI, and the
    purchase→entitlement→unlock→Firestore path against Google billing.
