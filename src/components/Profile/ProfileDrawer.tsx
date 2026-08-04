@@ -43,6 +43,7 @@ interface ProfileDrawerProps {
   biomechanics: any;
   subscriptionState?: SubscriptionState | null;
   onEntitlementChange?: (info: CustomerInfo) => void | Promise<void>;
+  showSyncError?: (msg: string) => void;
 }
 
 export function ProfileDrawer({ 
@@ -62,7 +63,8 @@ export function ProfileDrawer({
   onGoogleSignIn,
   biomechanics: _biomechanics,
   subscriptionState,
-  onEntitlementChange
+  onEntitlementChange,
+  showSyncError
 }: ProfileDrawerProps) {
 
   const navigate = useNavigate();
@@ -98,32 +100,41 @@ export function ProfileDrawer({
       .catch((e) => console.warn("[ProfileDrawer] Permission check error:", e));
   }, [activeSection, notificationPrefs]);
 
+  // Both handlers below derive the write from a FRESH read of storage, not from
+  // `notificationPrefs` state. Two reasons, in order of severity:
+  //
+  //  1. State is seeded at mount by `loadNotificationPrefs() ?? DEFAULT_...`.
+  //     If that read failed, state holds DEFAULTS, and writing state back would
+  //     overwrite the user's real settings with defaults on the first toggle.
+  //     A null read now aborts the write instead. Same defect class as task 1's
+  //     handleAddFoodLog; this copies that handler's shape deliberately.
+  //  2. It also removes the stale-closure race the previous functional-updater
+  //     form existed to dodge. localStorage is the shared source of truth here
+  //     and `saveNotificationPrefs` commits synchronously, so a second tap
+  //     always reads the first tap's committed value. That is a stronger
+  //     guarantee than `setState(prev => ...)` gave, not a weaker one.
   const handleToggleMeal = async (meal: MealType) => {
-    // Approximate read from the render closure — only used to decide whether
-    // this tap needs to gate on a permission request. The actual write below
-    // always flips off `prev[meal].enabled` inside the updater, so a stale
-    // read here can't corrupt the committed state (see AGENTS.md: functional
-    // setState updaters run during React's commit, not synchronously at the
-    // call site — reading a value assigned inside one back out on the next
-    // line reads the pre-update value, not the fresh one).
-    const likelyNextEnabled = !notificationPrefs[meal].enabled;
+    const stored = loadNotificationPrefs();
+    if (stored === null) {
+      showSyncError?.("Reminder settings could not be read on this device, so this change was not saved.");
+      return;
+    }
 
-    if (likelyNextEnabled) {
+    const nextEnabled = !stored[meal].enabled;
+    if (nextEnabled) {
       const granted = await requestNotificationPermission();
       if (!granted) {
         return;
       }
     }
 
-    setNotificationPrefs((prev) => {
-      const next: NotificationPrefs = {
-        ...prev,
-        [meal]: { ...prev[meal], enabled: !prev[meal].enabled },
-      };
-      saveNotificationPrefs(next);
-      syncMealReminders(next);
-      return next;
-    });
+    const next: NotificationPrefs = {
+      ...stored,
+      [meal]: { ...stored[meal], enabled: nextEnabled },
+    };
+    saveNotificationPrefs(next);
+    setNotificationPrefs(next);
+    syncMealReminders(next);
   };
 
   const handleTimeChange = (meal: MealType, timeString: string) => {
@@ -136,18 +147,22 @@ export function ProfileDrawer({
       return;
     }
 
-    setNotificationPrefs((prev) => {
-      const currentMeal = prev[meal];
-      const next: NotificationPrefs = {
-        ...prev,
-        [meal]: { ...currentMeal, hour, minute },
-      };
-      saveNotificationPrefs(next);
-      if (currentMeal.enabled) {
-        syncMealReminders(next);
-      }
-      return next;
-    });
+    const stored = loadNotificationPrefs();
+    if (stored === null) {
+      showSyncError?.("Reminder settings could not be read on this device, so this change was not saved.");
+      return;
+    }
+
+    const currentMeal = stored[meal];
+    const next: NotificationPrefs = {
+      ...stored,
+      [meal]: { ...currentMeal, hour, minute },
+    };
+    saveNotificationPrefs(next);
+    setNotificationPrefs(next);
+    if (currentMeal.enabled) {
+      syncMealReminders(next);
+    }
   };
 
   // Legal-consent gate for the SECOND Google Sign-In entry point (Account →

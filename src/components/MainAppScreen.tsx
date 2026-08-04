@@ -64,6 +64,7 @@ interface MainAppScreenProps {
   onDeleteWorkoutTemplate?: (id: string) => void;
   subscriptionState?: SubscriptionState | null;
   onEntitlementChange?: (info: CustomerInfo) => void | Promise<void>;
+  showSyncError?: (msg: string) => void;
 }
 
 export function MainAppScreen({
@@ -94,7 +95,8 @@ export function MainAppScreen({
   onDeleteWorkoutLog = () => {},
   onDeleteWorkoutTemplate = () => {},
   subscriptionState,
-  onEntitlementChange
+  onEntitlementChange,
+  showSyncError
 }: MainAppScreenProps) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -477,6 +479,7 @@ export function MainAppScreen({
           biomechanics={biomechanics}
           subscriptionState={subscriptionState}
           onEntitlementChange={onEntitlementChange}
+          showSyncError={showSyncError}
         />
       </ScreenErrorBoundary>
     </MainAppLayout>
