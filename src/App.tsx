@@ -29,7 +29,7 @@ import { RADIUS } from "./styles/radii";
 import { FONT } from "./styles/typography";
 import { calculatePhysiqueCore, runPhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
 import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionState } from "./types";
-import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, loadWorkoutLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, saveWorkoutLogs, mergeLogs, addToDeletedLogs, loadDeletedLogIds, loadWeeklySnapshots, saveWeeklySnapshots, safeSetItem } from "./utils/storageSync";
+import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, loadWorkoutLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, saveWorkoutLogs, mergeLogs, addToDeletedLogs, loadDeletedLogIds, loadWeeklySnapshots, saveWeeklySnapshots, safeSetItem, setStorageFailureHandler } from "./utils/storageSync";
 import {
   MealTemplate, loadTemplates, loadCachedTemplates, saveTemplate, saveTemplates,
   markTemplateDeletedLocally, removeTombstone, mergeTemplates, validateTemplates,
@@ -525,6 +525,15 @@ function AppInner() {
     if (syncErrorTimeoutRef.current) clearTimeout(syncErrorTimeoutRef.current);
     setSyncError(null);
   };
+
+  useEffect(() => {
+    setStorageFailureHandler(() => {
+      showSyncError(
+        "This device couldn't save your data locally (storage may be full). Your entries are still syncing to your account, but anything added while offline may be lost if you close the app."
+      );
+    });
+    return () => setStorageFailureHandler(null);
+  }, []);
 
   useEffect(() => {
     if (isFirebaseSetupPlaceholder) {

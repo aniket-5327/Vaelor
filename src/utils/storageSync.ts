@@ -172,6 +172,15 @@ export function saveWorkoutLogs(logs: WorkoutLog[]) {
   safeSetItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS, JSON.stringify(cleanLogs));
 }
 
+type StorageFailureHandler = (key: string, error: unknown) => void;
+let onStorageFailure: StorageFailureHandler | null = null;
+let hasReportedFailure = false;
+
+/** Registered once by App.tsx. Fired on the FIRST failed write only. */
+export function setStorageFailureHandler(fn: StorageFailureHandler | null): void {
+  onStorageFailure = fn;
+}
+
 /**
  * Defensive localStorage writer. Never throws — protects user actions from
  * QuotaExceededError, fully-unavailable storage (SSR / disabled cookies), and
@@ -188,6 +197,15 @@ export function safeSetItem(key: string, value: string): boolean {
   } catch (e) {
     const name = e instanceof Error ? e.name : "UnknownError";
     console.warn(`[Vaelor Storage] Persist failed for "${key}" (${name}). Continuing with in-memory state.`, e);
+    if (!hasReportedFailure && onStorageFailure) {
+      hasReportedFailure = true;
+      try {
+        onStorageFailure(key, e);
+      } catch {
+        // Reporting must never break a write path. safeSetItem's whole contract
+        // is that it does not throw.
+      }
+    }
     return false;
   }
 }
