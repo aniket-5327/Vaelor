@@ -86,15 +86,16 @@ export function validateWorkoutTemplates(items: any[], source: string): WorkoutT
  * Returns every entry in the localStorage cache including tombstoned ones.
  * Use this for merge and sync logic. Use loadWorkoutTemplates() for UI state.
  */
-export function loadCachedWorkoutTemplates(): CachedWorkoutEntry[] {
+export function loadCachedWorkoutTemplates(): CachedWorkoutEntry[] | null {
   try {
     const raw = localStorage.getItem(WORKOUT_TEMPLATES_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((e: any) => e && typeof e === "object" && typeof e.id === "string");
-  } catch {
-    return [];
+  } catch (e) {
+    console.warn(`[Vaelor Storage] Payload for "${WORKOUT_TEMPLATES_KEY}" could not be read. Treating state as unknown.`, e);
+    return null;
   }
 }
 
@@ -104,8 +105,10 @@ export function loadCachedWorkoutTemplates(): CachedWorkoutEntry[] {
  * Loads only live (non-tombstoned, valid) templates for UI consumption.
  * Every dropped entry produces a console.warn with the specific reason.
  */
-export function loadWorkoutTemplates(): WorkoutTemplate[] {
-  return loadCachedWorkoutTemplates()
+export function loadWorkoutTemplates(): WorkoutTemplate[] | null {
+  const cached = loadCachedWorkoutTemplates();
+  if (!cached) return null;
+  return cached
     .filter((e) => !e._deletedAt)
     .filter((e) => isValidWorkoutTemplate(e, "localStorage"));
 }
@@ -118,6 +121,7 @@ export function loadWorkoutTemplates(): WorkoutTemplate[] {
 export function saveWorkoutTemplates(templates: WorkoutTemplate[]): void {
   try {
     const existing = loadCachedWorkoutTemplates();
+    if (!existing) return;
     const tombstones = existing.filter((e) => !!e._deletedAt);
     const liveIds = new Set(templates.map((t) => t.id));
     const keptTombstones = tombstones.filter((t) => !liveIds.has(t.id));
@@ -132,8 +136,9 @@ export function saveWorkoutTemplates(templates: WorkoutTemplate[]): void {
  * template when capacity is exceeded on insert.
  * Returns the updated live templates array (to sync React state).
  */
-export function saveWorkoutTemplate(template: WorkoutTemplate): WorkoutTemplate[] {
+export function saveWorkoutTemplate(template: WorkoutTemplate): WorkoutTemplate[] | null {
   const current = loadWorkoutTemplates();
+  if (!current) return null;
   const existingIdx = current.findIndex((t) => t.id === template.id);
 
   let updated: WorkoutTemplate[];
@@ -155,8 +160,11 @@ export function saveWorkoutTemplate(template: WorkoutTemplate): WorkoutTemplate[
  * Only use when Firestore deletion is guaranteed (e.g. CLOUD_SYNC_ENABLED is false).
  * For cloud-backed deletion use markWorkoutTemplateDeletedLocally + deleteUserWorkoutTemplate.
  */
-export function deleteWorkoutTemplate(id: string): WorkoutTemplate[] {
-  const updated = loadWorkoutTemplates().filter((t) => t.id !== id);
+export function deleteWorkoutTemplate(id: string): WorkoutTemplate[] | null {
+  const current = loadWorkoutTemplates();
+  // Unreadable storage is not "no templates". See templates.ts deleteTemplate.
+  if (!current) return null;
+  const updated = current.filter((t) => t.id !== id);
   saveWorkoutTemplates(updated);
   return updated;
 }
@@ -166,6 +174,9 @@ export function deleteWorkoutTemplate(id: string): WorkoutTemplate[] {
 export function markWorkoutTemplateDeletedLocally(id: string): void {
   try {
     const cached = loadCachedWorkoutTemplates();
+    // Abort rather than write. `cached.map` over an assumed-empty list writes
+    // `[]` back, so deleting one template would destroy every other one.
+    if (!cached) return;
     const now = Date.now();
     const updated = cached.map((e) =>
       e.id === id ? { ...e, _deletedAt: now } : e
@@ -179,6 +190,8 @@ export function markWorkoutTemplateDeletedLocally(id: string): void {
 export function removeWorkoutTombstone(id: string): void {
   try {
     const cached = loadCachedWorkoutTemplates();
+    // Never write a list derived from a read that failed.
+    if (!cached) return;
     const updated = cached.filter((e) => e.id !== id);
     localStorage.setItem(WORKOUT_TEMPLATES_KEY, JSON.stringify(updated));
   } catch {

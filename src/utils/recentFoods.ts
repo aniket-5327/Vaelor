@@ -14,7 +14,7 @@ export interface RecentFoodEntry {
   lastUnit: "g" | "kg" | "serving" | "piece";
 }
 
-export function loadRecentFoods(): RecentFoodEntry[] {
+export function loadRecentFoods(): RecentFoodEntry[] | null {
   try {
     const raw = localStorage.getItem(RECENT_FOODS_KEY);
     if (!raw) return [];
@@ -28,14 +28,17 @@ export function loadRecentFoods(): RecentFoodEntry[] {
       typeof e.lastQty === "number" &&
       typeof e.lastUnit === "string"
     );
-  } catch {
-    return [];
+  } catch (e) {
+    console.warn(`[Vaelor Storage] Payload for "${RECENT_FOODS_KEY}" could not be read. Treating state as unknown.`, e);
+    return null;
   }
 }
 
 export function saveRecentFood(food: NIFood, qty: number, unit: "g" | "kg" | "serving" | "piece") {
   try {
-    const existing = loadRecentFoods().filter(e => e.food.name !== food.name);
+    const loaded = loadRecentFoods();
+    if (!loaded) return;
+    const existing = loaded.filter(e => e.food.name !== food.name);
     const updated: RecentFoodEntry[] = [{ food, lastQty: qty, lastUnit: unit }, ...existing].slice(0, RECENT_FOODS_MAX);
     localStorage.setItem(RECENT_FOODS_KEY, JSON.stringify(updated));
   } catch {

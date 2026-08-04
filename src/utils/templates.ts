@@ -97,7 +97,7 @@ export function validateTemplates(items: any[], source: string): MealTemplate[] 
  * Returns every entry in the localStorage cache including tombstoned ones.
  * Use this for merge and sync logic. Use loadTemplates() for UI state.
  */
-export function loadCachedTemplates(): CachedEntry[] {
+export function loadCachedTemplates(): CachedEntry[] | null {
   try {
     const raw = localStorage.getItem(MEAL_TEMPLATES_KEY);
     if (!raw) return [];
@@ -105,8 +105,9 @@ export function loadCachedTemplates(): CachedEntry[] {
     if (!Array.isArray(parsed)) return [];
     // Accept any entry that has a string id — tombstones may not pass full validation
     return parsed.filter((e: any) => e && typeof e === "object" && typeof e.id === "string");
-  } catch {
-    return [];
+  } catch (e) {
+    console.warn(`[Vaelor Storage] Payload for "${MEAL_TEMPLATES_KEY}" could not be read. Treating state as unknown.`, e);
+    return null;
   }
 }
 
@@ -116,8 +117,10 @@ export function loadCachedTemplates(): CachedEntry[] {
  * Loads only live (non-tombstoned, valid) templates for UI consumption.
  * Every dropped entry produces a console.warn with the specific reason.
  */
-export function loadTemplates(): MealTemplate[] {
-  return loadCachedTemplates()
+export function loadTemplates(): MealTemplate[] | null {
+  const cached = loadCachedTemplates();
+  if (!cached) return null;
+  return cached
     .filter((e) => !e._deletedAt)
     .filter((e) => isValidTemplate(e, "localStorage"));
 }
@@ -130,6 +133,7 @@ export function loadTemplates(): MealTemplate[] {
 export function saveTemplates(templates: MealTemplate[]): void {
   try {
     const existing = loadCachedTemplates();
+    if (!existing) return;
     const tombstones = existing.filter((e) => !!e._deletedAt);
     const liveIds = new Set(templates.map((t) => t.id));
     // Drop tombstones whose ID has re-appeared as a live entry (resurrection wins)
@@ -145,8 +149,9 @@ export function saveTemplates(templates: MealTemplate[]): void {
  * template when capacity is exceeded on insert.
  * Returns the updated live templates array (to sync React state).
  */
-export function saveTemplate(template: MealTemplate): MealTemplate[] {
+export function saveTemplate(template: MealTemplate): MealTemplate[] | null {
   const current = loadTemplates();
+  if (!current) return null;
   const existingIdx = current.findIndex((t) => t.id === template.id);
 
   let updated: MealTemplate[];
@@ -168,8 +173,12 @@ export function saveTemplate(template: MealTemplate): MealTemplate[] {
  * Only use when Firestore deletion is guaranteed (e.g. CLOUD_SYNC_ENABLED is false).
  * For cloud-backed deletion use markTemplateDeletedLocally + deleteUserTemplate.
  */
-export function deleteTemplate(id: string): MealTemplate[] {
-  const updated = loadTemplates().filter((t) => t.id !== id);
+export function deleteTemplate(id: string): MealTemplate[] | null {
+  const current = loadTemplates();
+  // Unreadable storage is not "no templates". Filtering an assumed-empty list
+  // and saving the result would wipe every template the user has.
+  if (!current) return null;
+  const updated = current.filter((t) => t.id !== id);
   saveTemplates(updated);
   return updated;
 }
@@ -184,6 +193,10 @@ export function deleteTemplate(id: string): MealTemplate[] {
 export function markTemplateDeletedLocally(id: string): void {
   try {
     const cached = loadCachedTemplates();
+    // Abort rather than write. If the cache could not be read, `cached.map`
+    // over an assumed-empty list writes `[]` back — deleting one template
+    // would destroy every other one. This is reachable from a normal delete.
+    if (!cached) return;
     const now = Date.now();
     const updated = cached.map((e) =>
       e.id === id ? { ...e, _deletedAt: now } : e
@@ -201,6 +214,9 @@ export function markTemplateDeletedLocally(id: string): void {
 export function removeTombstone(id: string): void {
   try {
     const cached = loadCachedTemplates();
+    // Same reasoning as markTemplateDeletedLocally: never write a list derived
+    // from a read that failed.
+    if (!cached) return;
     const updated = cached.filter((e) => e.id !== id);
     localStorage.setItem(MEAL_TEMPLATES_KEY, JSON.stringify(updated));
   } catch {

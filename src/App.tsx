@@ -656,11 +656,11 @@ function AppInner() {
   const [weeklySnapshots, setWeeklySnapshots] = useState<WeeklySnapshot[]>(() => loadWeeklySnapshots() ?? []);
   // Meal templates — App owns the state, Firestore sync, migration, merge and
   // deletion reconciliation. ProgressScreen is a UI-only consumer of this state.
-  const [templates, setTemplates] = useState<MealTemplate[]>(() => loadTemplates());
+  const [templates, setTemplates] = useState<MealTemplate[]>(() => loadTemplates() ?? []);
   // Workout templates — same ownership model as meal templates above, but
   // deliberately simpler sync (no delete flow exists yet, so no tombstone
   // reconciliation is needed — see docs/project/CLAUDE_MEMORY.md Session 8/9).
-  const [workoutTemplates, setWorkoutTemplates] = useState<WorkoutTemplate[]>(() => loadWorkoutTemplates());
+  const [workoutTemplates, setWorkoutTemplates] = useState<WorkoutTemplate[]>(() => loadWorkoutTemplates() ?? []);
   
   const [syncStatus, setSyncStatus] = useState({
     auth: "PENDING",       // PENDING, OK, FAIL, NO_ACTIVE_USER
@@ -1356,51 +1356,62 @@ function AppInner() {
               } else {
                 const firestoreTemplates = validateTemplates(rawTemplates, "Firestore");
                 const localCached = loadCachedTemplates();
-                const liveLocal = localCached.filter((e) => !e._deletedAt);
+                if (localCached === null) {
+                  // Mirror image of the `rawTemplates === null` branch above. There
+                  // the cloud read failed and we kept the local cache; here the LOCAL
+                  // read failed. Treating it as empty would merge cloud-only state
+                  // over a cache we could not read, and would drop every tombstone
+                  // with it — resurrecting templates the user deleted offline.
+                  console.warn("[Templates] Local cache unreadable — skipping merge, commit and deletion reconcile.");
+                } else {
+                  const liveLocal = localCached.filter((e) => !e._deletedAt);
 
-                if (firestoreTemplates.length === 0 && liveLocal.length > 0) {
-                  console.log(`[Templates] Migrating ${liveLocal.length} local template(s) to Firestore.`);
-                  await Promise.allSettled(liveLocal.map((t) => saveUserTemplate(firebaseUser.uid, t)));
-                  if (isStillActiveUser()) {
-                    const mergedTpl = mergeTemplates(liveLocal, localCached);
+                  if (firestoreTemplates.length === 0 && liveLocal.length > 0) {
+                    console.log(`[Templates] Migrating ${liveLocal.length} local template(s) to Firestore.`);
+                    await Promise.allSettled(liveLocal.map((t) => saveUserTemplate(firebaseUser.uid, t)));
+                    if (isStillActiveUser()) {
+                      const mergedTpl = mergeTemplates(liveLocal, localCached);
+                      setTemplates(mergedTpl);
+                      saveTemplates(mergedTpl);
+                    } else {
+                      console.warn("[Templates] Active user changed during migration — skipping local commit.");
+                    }
+                  } else {
+                    const mergedTpl = mergeTemplates(firestoreTemplates, localCached);
                     setTemplates(mergedTpl);
                     saveTemplates(mergedTpl);
-                  } else {
-                    console.warn("[Templates] Active user changed during migration — skipping local commit.");
-                  }
-                } else {
-                  const mergedTpl = mergeTemplates(firestoreTemplates, localCached);
-                  setTemplates(mergedTpl);
-                  saveTemplates(mergedTpl);
 
+                    if (isStillActiveUser()) {
+                      const firestoreIds = new Set(firestoreTemplates.map((t) => t.id));
+                      const missingLocalTemplates = mergedTpl.filter((t) => !firestoreIds.has(t.id));
+
+                      if (missingLocalTemplates.length > 0) {
+                        console.log(`[Templates] Reconciling ${missingLocalTemplates.length} local-only template(s) to Firestore.`);
+                        await Promise.allSettled(
+                          missingLocalTemplates.map((t) => saveUserTemplate(firebaseUser.uid, t))
+                        );
+                      }
+                    }
+                  }
+
+                  // Reconcile offline deletions: push tombstones still present in
+                  // Firestore. Reuses `localCached` rather than re-reading — the
+                  // second read was both redundant and a second failure point.
                   if (isStillActiveUser()) {
-                    const firestoreIds = new Set(firestoreTemplates.map((t) => t.id));
-                    const missingLocalTemplates = mergedTpl.filter((t) => !firestoreIds.has(t.id));
-
-                    if (missingLocalTemplates.length > 0) {
-                      console.log(`[Templates] Reconciling ${missingLocalTemplates.length} local-only template(s) to Firestore.`);
-                      await Promise.allSettled(
-                        missingLocalTemplates.map((t) => saveUserTemplate(firebaseUser.uid, t))
-                      );
-                    }
-                  }
-                }
-
-                // Reconcile offline deletions: push tombstones still present in Firestore.
-                if (isStillActiveUser()) {
-                  const tombstones = loadCachedTemplates().filter((e) => !!e._deletedAt);
-                  for (const tombstone of tombstones) {
-                    if (!isStillActiveUser()) {
-                      console.warn("[Templates] Active user changed during deletion reconcile — aborting remaining deletions.");
-                      break;
-                    }
-                    const stillInFirestore = rawTemplates.some((t) => t.id === tombstone.id);
-                    if (stillInFirestore) {
-                      await deleteUserTemplate(firebaseUser.uid, tombstone.id)
-                        .then(() => removeTombstone(tombstone.id))
-                        .catch((e) => console.warn(`[Templates] Failed to sync offline deletion "${tombstone.id}":`, e));
-                    } else {
-                      removeTombstone(tombstone.id);
+                    const tombstones = localCached.filter((e) => !!e._deletedAt);
+                    for (const tombstone of tombstones) {
+                      if (!isStillActiveUser()) {
+                        console.warn("[Templates] Active user changed during deletion reconcile — aborting remaining deletions.");
+                        break;
+                      }
+                      const stillInFirestore = rawTemplates.some((t) => t.id === tombstone.id);
+                      if (stillInFirestore) {
+                        await deleteUserTemplate(firebaseUser.uid, tombstone.id)
+                          .then(() => removeTombstone(tombstone.id))
+                          .catch((e) => console.warn(`[Templates] Failed to sync offline deletion "${tombstone.id}":`, e));
+                      } else {
+                        removeTombstone(tombstone.id);
+                      }
                     }
                   }
                 }
@@ -1430,50 +1441,58 @@ function AppInner() {
               } else {
                 const firestoreWorkoutTemplates = validateWorkoutTemplates(rawWorkoutTemplates, "Firestore");
                 const localCachedWorkout = loadCachedWorkoutTemplates();
-                const liveLocalWorkout = localCachedWorkout.filter((e) => !e._deletedAt);
+                if (localCachedWorkout === null) {
+                  // Same reasoning as the meal-template branch above: a local read
+                  // that failed is not an empty cache. Merging over it would drop
+                  // local-only templates and every tombstone with them.
+                  console.warn("[WorkoutTemplates] Local cache unreadable — skipping merge, commit and deletion reconcile.");
+                } else {
+                  const liveLocalWorkout = localCachedWorkout.filter((e) => !e._deletedAt);
 
-                if (firestoreWorkoutTemplates.length === 0 && liveLocalWorkout.length > 0) {
-                  console.log(`[WorkoutTemplates] Migrating ${liveLocalWorkout.length} local template(s) to Firestore.`);
-                  await Promise.allSettled(liveLocalWorkout.map((t) => saveUserWorkoutTemplate(firebaseUser.uid, t)));
-                  if (isStillActiveUser()) {
-                    const mergedWtpl = mergeWorkoutTemplates(liveLocalWorkout, localCachedWorkout);
+                  if (firestoreWorkoutTemplates.length === 0 && liveLocalWorkout.length > 0) {
+                    console.log(`[WorkoutTemplates] Migrating ${liveLocalWorkout.length} local template(s) to Firestore.`);
+                    await Promise.allSettled(liveLocalWorkout.map((t) => saveUserWorkoutTemplate(firebaseUser.uid, t)));
+                    if (isStillActiveUser()) {
+                      const mergedWtpl = mergeWorkoutTemplates(liveLocalWorkout, localCachedWorkout);
+                      setWorkoutTemplates(mergedWtpl);
+                      saveWorkoutTemplates(mergedWtpl);
+                    } else {
+                      console.warn("[WorkoutTemplates] Active user changed during migration — skipping local commit.");
+                    }
+                  } else {
+                    const mergedWtpl = mergeWorkoutTemplates(firestoreWorkoutTemplates, localCachedWorkout);
                     setWorkoutTemplates(mergedWtpl);
                     saveWorkoutTemplates(mergedWtpl);
-                  } else {
-                    console.warn("[WorkoutTemplates] Active user changed during migration — skipping local commit.");
-                  }
-                } else {
-                  const mergedWtpl = mergeWorkoutTemplates(firestoreWorkoutTemplates, localCachedWorkout);
-                  setWorkoutTemplates(mergedWtpl);
-                  saveWorkoutTemplates(mergedWtpl);
 
+                    if (isStillActiveUser()) {
+                      const firestoreWorkoutIds = new Set(firestoreWorkoutTemplates.map((t) => t.id));
+                      const missingLocalWorkoutTemplates = mergedWtpl.filter((t) => !firestoreWorkoutIds.has(t.id));
+                      if (missingLocalWorkoutTemplates.length > 0) {
+                        console.log(`[WorkoutTemplates] Reconciling ${missingLocalWorkoutTemplates.length} local-only template(s) to Firestore.`);
+                        await Promise.allSettled(
+                          missingLocalWorkoutTemplates.map((t) => saveUserWorkoutTemplate(firebaseUser.uid, t))
+                        );
+                      }
+                    }
+                  }
+
+                  // Reconcile offline deletions. Reuses `localCachedWorkout` rather
+                  // than re-reading, same as the meal branch.
                   if (isStillActiveUser()) {
-                    const firestoreWorkoutIds = new Set(firestoreWorkoutTemplates.map((t) => t.id));
-                    const missingLocalWorkoutTemplates = mergedWtpl.filter((t) => !firestoreWorkoutIds.has(t.id));
-                    if (missingLocalWorkoutTemplates.length > 0) {
-                      console.log(`[WorkoutTemplates] Reconciling ${missingLocalWorkoutTemplates.length} local-only template(s) to Firestore.`);
-                      await Promise.allSettled(
-                        missingLocalWorkoutTemplates.map((t) => saveUserWorkoutTemplate(firebaseUser.uid, t))
-                      );
-                    }
-                  }
-                }
-
-                // Reconcile offline deletions: push tombstones still present in Firestore.
-                if (isStillActiveUser()) {
-                  const workoutTombstones = loadCachedWorkoutTemplates().filter((e) => !!e._deletedAt);
-                  for (const tombstone of workoutTombstones) {
-                    if (!isStillActiveUser()) {
-                      console.warn("[WorkoutTemplates] Active user changed during deletion reconcile — aborting remaining deletions.");
-                      break;
-                    }
-                    const stillInFirestore = rawWorkoutTemplates.some((t) => t.id === tombstone.id);
-                    if (stillInFirestore) {
-                      await deleteUserWorkoutTemplate(firebaseUser.uid, tombstone.id)
-                        .then(() => removeWorkoutTombstone(tombstone.id))
-                        .catch((e) => console.warn(`[WorkoutTemplates] Failed to sync offline deletion "${tombstone.id}":`, e));
-                    } else {
-                      removeWorkoutTombstone(tombstone.id);
+                    const workoutTombstones = localCachedWorkout.filter((e) => !!e._deletedAt);
+                    for (const tombstone of workoutTombstones) {
+                      if (!isStillActiveUser()) {
+                        console.warn("[WorkoutTemplates] Active user changed during deletion reconcile — aborting remaining deletions.");
+                        break;
+                      }
+                      const stillInFirestore = rawWorkoutTemplates.some((t) => t.id === tombstone.id);
+                      if (stillInFirestore) {
+                        await deleteUserWorkoutTemplate(firebaseUser.uid, tombstone.id)
+                          .then(() => removeWorkoutTombstone(tombstone.id))
+                          .catch((e) => console.warn(`[WorkoutTemplates] Failed to sync offline deletion "${tombstone.id}":`, e));
+                      } else {
+                        removeWorkoutTombstone(tombstone.id);
+                      }
                     }
                   }
                 }
@@ -2692,6 +2711,10 @@ function AppInner() {
   // background best-effort. ProgressScreen calls these via props.
   const handleAddTemplate = (template: MealTemplate) => {
     const updated = saveTemplate(template);  // localStorage (enforces cap + tombstone preservation)
+    if (updated === null) {
+      showSyncError("This template could not be saved on this device.");
+      return;
+    }
     setTemplates(updated);
     if (CLOUD_SYNC_ENABLED && auth.currentUser?.uid) {
       saveUserTemplate(auth.currentUser.uid, template).catch((e) => {
@@ -2703,7 +2726,7 @@ function AppInner() {
 
   const handleDeleteTemplate = (id: string) => {
     markTemplateDeletedLocally(id);   // localStorage tombstone — survives until cloud delete confirms
-    setTemplates(loadTemplates());     // re-read: tombstoned entry filtered out of the UI list
+    setTemplates(loadTemplates() ?? []);     // re-read: tombstoned entry filtered out of the UI list
     if (CLOUD_SYNC_ENABLED && auth.currentUser?.uid) {
       deleteUserTemplate(auth.currentUser.uid, id)
         .then(() => removeTombstone(id))
@@ -2739,6 +2762,10 @@ function AppInner() {
 
   const handleAddWorkoutTemplate = (template: WorkoutTemplate) => {
     const updated = saveWorkoutTemplate(template); // localStorage (enforces cap)
+    if (updated === null) {
+      showSyncError("This template could not be saved on this device.");
+      return;
+    }
     setWorkoutTemplates(updated);
     if (CLOUD_SYNC_ENABLED && auth.currentUser?.uid) {
       saveUserWorkoutTemplate(auth.currentUser.uid, template).catch((e) => {
@@ -2771,7 +2798,7 @@ function AppInner() {
 
   const handleDeleteWorkoutTemplate = (id: string) => {
     markWorkoutTemplateDeletedLocally(id);  // localStorage tombstone — survives until cloud delete confirms
-    setWorkoutTemplates(loadWorkoutTemplates());  // re-read: tombstoned entry filtered out of the UI list
+    setWorkoutTemplates(loadWorkoutTemplates() ?? []);  // re-read: tombstoned entry filtered out of the UI list
     if (CLOUD_SYNC_ENABLED && auth.currentUser?.uid) {
       deleteUserWorkoutTemplate(auth.currentUser.uid, id)
         .then(() => removeWorkoutTombstone(id))

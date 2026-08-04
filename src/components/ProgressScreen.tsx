@@ -589,9 +589,9 @@ export function ProgressScreen({
   const [niSuccessVisible, setNiSuccessVisible] = useState(false);
 
   // Tracks recent foods from localStorage; refreshed after each successful log
-  const [recentFoods, setRecentFoods] = useState<RecentFoodEntry[]>(() => loadRecentFoods());
+  const [recentFoods, setRecentFoods] = useState<RecentFoodEntry[]>(() => loadRecentFoods() ?? []);
 
-  // â”€â”€ Meal Templates state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ————————————————————————————————————————————————————————————————————————————
   // `templates` is owned by App.tsx (state + Firestore sync + migration) and
   // passed in as a prop. This screen only reads it and calls onAddTemplate /
   // onDeleteTemplate to mutate.
@@ -711,7 +711,7 @@ export function ProgressScreen({
     });
     // Persist to recent foods before resetting state
     saveRecentFood(niSelected, qty, niUnit);
-    setRecentFoods(loadRecentFoods());
+    setRecentFoods(loadRecentFoods() ?? []);
     setNiSuccessVisible(true);
     releaseSubmitLock(isAddingNiRef, setAddingNi);
     // No auto-close: user chooses "Add Another" or "Done"
@@ -748,7 +748,7 @@ export function ProgressScreen({
         });
         saveRecentFood(item.food, item.qty, item.unit);
       });
-      setRecentFoods(loadRecentFoods());
+      setRecentFoods(loadRecentFoods() ?? []);
       // Reuse the NI success animation: show the green tick confirmation.
       setTemplateLoggedVisible(true);
     } finally {
@@ -1422,7 +1422,7 @@ export function ProgressScreen({
         : undefined,
     };
     saveRecentFood(syntheticNIFood, qty, recentUnit);
-    setRecentFoods(loadRecentFoods());
+    setRecentFoods(loadRecentFoods() ?? []);
 
     setScannedProduct(null);
     releaseSubmitLock(isLoggingScannedRef, setLoggingScanned);
