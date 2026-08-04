@@ -69,6 +69,65 @@ reverted ones), anything unverified, any command that failed.
 
 ---
 
+## The task body — what goes underneath the preamble
+
+The preamble is invariant: paste it unchanged, every time. Everything below it
+is task-specific, and its only job is to remove ambiguity about **targets**.
+Tone does nothing here. "Carefully", "strictly" and "thoroughly" are not
+instructions — `file:line` is.
+
+```
+OBJECTIVE
+<one sentence, one outcome>
+
+FILES IN SCOPE
+src/<exact path>
+src/<exact path>
+Nothing else. If the change appears to require another file, stop and say so
+before editing it.
+
+CURRENT BEHAVIOUR
+src/<path>:<line range>
+<paste the actual lines, not a description of them>
+
+REQUIRED BEHAVIOUR
+<what those lines should do instead>
+
+DO NOT TOUCH
+<adjacent things that look related and aren't>
+
+ACCEPTANCE
+npm run build
+npm run lint
+Paste the real output of each.
+```
+
+Four things make it work:
+
+- **Quote the current code, don't describe it.** A description is something the
+  agent has to go find and match; a quote is something it can diff against. It
+  also removes the step where it locates the wrong thing and edits that.
+- **Name the files. Never say "find where X happens".** Rule 4 above exists
+  because a file-level grep hit was treated as an answer — `MainAppLayout.tsx`
+  was marked DELETE with "0 references found" while being imported on line 4 of
+  `MainAppScreen.tsx`. Handing over a search instead of a path is handing over
+  that same failure.
+- **One objective per prompt.** Two objectives is how "change only what this
+  task names" stops being enforceable — scope drift becomes indistinguishable
+  from the second objective.
+- **Acceptance is commands, not adjectives.** "Make sure nothing breaks" isn't
+  checkable and can be claimed for free. `npm run build` produces output that
+  either exists or doesn't.
+
+**The gate:** if you can't fill in CURRENT BEHAVIOUR with real quoted lines,
+the prompt isn't ready to send — the reading hasn't been done yet. A prompt
+written without opening the files transfers that uncertainty straight to an
+agent that will resolve it by guessing, confidently, in whichever file it
+looked at first. Investigate, then write the body; the body is the *output* of
+the investigation, not a substitute for it.
+
+---
+
 ## Where each rule came from
 
 Every line is traceable to a measured failure in this repository on
