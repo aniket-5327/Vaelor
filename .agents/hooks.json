@@ -7,6 +7,18 @@
         "timeout": 20
       }
     ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\anike\\AppData\\Local\\Programs\\Git\\bin\\bash.exe C:\\Dev\\Vaelor\\.agents\\hooks\\pretooluse-reap-stacked-checks.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "write_file|replace_file_content|multi_replace_file_content",
