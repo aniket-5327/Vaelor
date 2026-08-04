@@ -477,6 +477,31 @@ boundary and not the other.
 `claimTrialForEmail`, `updateSubscriptionState`, the barcode-cache block
 (`:1317-1533`), and `logSearchEvent`. Not examined, not cleared.
 
+**The analysis engine — clean for the day-one case, checked 2026-08-04.**
+`bioCalculators.ts`, `recoveryEngine.ts` and `progressDiagnosisEngine.ts`, all
+eight exported functions, against a brand-new user with every log array empty.
+No `NaN`, no `Infinity`, no throw. Verified by hand, not taken on report:
+
+- `recoveryEngine.ts:331` `if (sleepDayValues.length > 0)` guards the divide at
+  `:349`; `:372` `if (foodDayKeys.length > 0)` guards `:414-417`. Every
+  accumulator is pre-initialised to `0` above its guard, so day one returns
+  zeros rather than non-finite numbers.
+- `:548` and `:772` carry explicit `> 0` ternaries.
+- `bioCalculators.ts:23-25` sanitise weight, height and age for `NaN`, zero and
+  negative before any arithmetic, then clamp to sane ranges.
+
+**Not checked:** anything other than the empty-input case. Wrong-but-finite
+numbers — a formula that returns 62 when it should return 71 — would not have
+been caught by this and remain entirely unexamined. That is the harder audit
+and nobody has done it.
+
+**Pattern worth noticing.** `firebase.ts` and the analysis engine both came
+back clean; the localStorage layer needed three tasks to fix. The defensive
+attention went where the author was already thinking about failure — networks
+drop, user input is garbage — and not where they weren't: local storage always
+works, until it doesn't. When looking for the next defect, look for the layer
+nobody thought could fail.
+
 ---
 
 ## Task 2 — 85 of 87 `safeSetItem` callers discard its failure signal

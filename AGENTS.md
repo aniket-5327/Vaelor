@@ -162,6 +162,18 @@ Three mechanics that apply to any of them:
 - **Quote the evidence per item.** Three lines of real code per finding.
   Quoting is checkable in seconds and makes fabrication expensive; prose isn't
   and doesn't.
+- **Demand evidence for a CLEAN verdict too, not just for findings.** Learned
+  2026-08-04 on the analysis-engine sweep. The prompt asked for `file:line` and
+  quoted code "for every place where it can go wrong" — so a function with no
+  problems required no proof at all. The reply was eight sections of "No issues
+  found. Verdict: DEFINED", with no line numbers anywhere. It turned out to be
+  **correct** — the engine really is well-guarded — but that could only be
+  established by redoing the entire audit by hand, which is exactly what the
+  format exists to avoid. A right answer and an invented one were
+  indistinguishable on the page. Require the guard to be quoted:
+  *"if this function is safe, quote the specific check that makes it safe —
+  `if (foodDayKeys.length > 0)` at line 372, not the word 'guarded'."*
+  A clean verdict should cost as much to fake as a finding does.
 - **Cap the count.** "The 3 best" beats "a list." Ten items is itself evidence
   that coverage was optimised over verification.
 - **State the expected count up front, and demand a correction if it differs.**
