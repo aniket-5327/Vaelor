@@ -37,7 +37,7 @@ rule.
    for each to finish; never run a check in the background or start a second
    while the first runs. Seven stacked `npx tsc --noEmit` processes took the
    machine to 94 °C on 2026-08-04. Use `npm run lint`, not a bare `npx tsc`.
-   The set: `npm test` (vitest, ~2s) · `npm run build` · `npm run lint` (tsc) ·
+   The set: `npm test` (vitest, 209 tests, ~2s) · `npm run build` · `npm run lint` (tsc) ·
    `npm run lint:code` (eslint) · `npm run deadcode` (knip) ·
    `npm run android:compile` / `npm run android:release`. Never invoke
    `./gradlew` directly — it lives in `android/` and needs `JAVA_HOME`.
@@ -483,11 +483,26 @@ and compute the toggled/derived value fresh *inside* that updater (`!prev.x`,
 not a value computed outside it) so the write itself can't be corrupted by a
 concurrent update to unrelated state.
 
+## Writing a new task spec: `.agents/SPEC_RECIPE.md`
+
+Every spec in `.agents/READY_TASKS.md` was written by hand in a Claude Code
+session, and that access ended 2026-08-06. `SPEC_RECIPE.md` is that process as
+a checklist. Its one rule is **measure, never calculate**: every expected value
+in a spec comes from running a throwaway probe and reading its output. On
+2026-08-05 that step, plus adding a fixture either side of every threshold,
+produced all five of the day's non-obvious findings — including a documented
+4500 cap that returns 4501, and a recovery score that fell from 85 to 50 when a
+user logged one perfectly on-target meal.
+
+Read it before writing a spec. Do not skip its step 2.
+
 ## The test suite is a record of real incidents — do not edit tests to pass
 
-Added 2026-08-05. `npm test` (vitest, 125 tests, ~2s). It covers the storage
-layer — `src/utils/storageSync.ts`, `templates.ts`, `recentFoods.ts`,
-`usageLimits.ts` — and entitlement resolution, `subscription.ts`.
+Added 2026-08-05. `npm test` (vitest, 209 tests across 9 files, ~2s). It covers
+the storage layer — `storageSync.ts`, `templates.ts`, `recentFoods.ts`,
+`usageLimits.ts` — entitlement resolution (`subscription.ts`), the calorie and
+macro maths (`bioCalculators.ts`), the recovery scoring engine
+(`recoveryEngine.ts`), and training volume (`trainingEngine.ts`).
 
 **Why it exists.** `tsc` and `eslint` can only catch a malformed answer. They
 cannot catch a *wrong* one. `loadCachedTemplates() ?? []` type-checks

@@ -19,6 +19,13 @@ enumerated, not described; each site has a stated decision; acceptance is a
 command whose output can be pasted. If you cannot write those, the task is not
 ready — investigate first.
 
+> **Writing a new task? Read `.agents/SPEC_RECIPE.md` first.** It is the
+> seven-step procedure every task below was produced by — probe, measure,
+> delete the probe, build the table from measured output, a fixture either side
+> of every threshold, one mutation per behaviour group with `sed`-verified line
+> numbers, acceptance last. It exists because that procedure is mechanical, and
+> the person who used to run it is gone.
+
 > [!WARNING]
 > **DO NOT BLINDLY TRUST "Status: open".** Tasks may have been completed in a
 > previous session without this file being updated. Always verify against the
