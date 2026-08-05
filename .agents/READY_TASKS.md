@@ -794,3 +794,318 @@ revisited.
 
 Line numbers above were re-verified against source on 2026-08-04; two of the
 sweep's originals were off by one.
+
+---
+
+## Task 6 — test `bioCalculators.ts`, and prove the tests can fail
+
+**Status:** open, READY · **Priority:** high (every user's calorie and macro
+targets come out of this one function, and nothing checks it today)
+**Written 2026-08-05.** Every expected number below was produced by RUNNING the
+current code, not by reading it. Where the real output disagreed with what the
+source comments claim, the real output is what is written here — see "two known
+asymmetries", which are the important part of this spec.
+
+### OBJECTIVE
+
+Create `src/utils/bioCalculators.test.ts` covering `calculatePhysiqueCore` and
+`runPhysiqueCore`. One new file. No source changes.
+
+### FILES IN SCOPE
+
+```
+src/utils/bioCalculators.test.ts   (create)
+```
+
+Nothing else. `src/utils/bioCalculators.ts` is READ-ONLY for this task, with
+one exception: the mutation runs in ACCEPTANCE, each of which must be reverted
+immediately with `git checkout -- src/utils/bioCalculators.ts`.
+
+### WHY THIS FILE
+
+`calculatePhysiqueCore` (`src/utils/bioCalculators.ts:9-444`) turns onboarding
+answers into the calorie target, the protein/carb/fat split, BMI, FFMI and the
+recommended strategy. It is pure — no storage, no network, no clock — so all of
+it is testable with plain function calls. It has zero tests today. A wrong
+constant here is wrong for every user at once, silently, forever: nothing
+crashes, the number is just wrong.
+
+### FOLLOW THE EXISTING CONVENTIONS
+
+Read `src/utils/subscription.test.ts` first and match it. Specifically:
+
+- Import `{ describe, it, expect }` from `"vitest"` explicitly. Globals are NOT
+  configured, and `npm run lint` (tsc) must pass.
+- Open the file with a comment saying what the tests protect and why, in the
+  style of the existing suites.
+- Group with `describe` blocks named after the behaviour, not the function.
+- No `localStorage` fake is needed here. These functions are pure.
+
+### TARGET SET — a fixed, counted list: 9 fixtures, 8 further behaviour groups
+
+Every fixture below has been run against the current code and its output
+recorded. Use these exact inputs. If any assertion you write from this table
+does not pass on the first run, **stop and report it** — that is a real
+disagreement between this spec and the code, and it is a finding, not something
+to adjust your way around.
+
+All calls are positional:
+`calculatePhysiqueCore(weight, height, age, gender, activityLevel, bodyFat,
+goal, trainingExperience, desiredPhysiqueStyle, targetWeight, targetTimeline)`
+
+**Fixture A — the canonical male cut.**
+`(80, 180, 30, "male", "Moderately Active", 20, "Fat Loss", "1–2 Years", "Lean aesthetic", undefined, "12 Weeks")`
+
+```
+bmi                  24.691358024691358      (assert toBeCloseTo(24.69, 2))
+bmiCategory          "Optimal weight"
+ffmi                 19.753086419753085
+adjustedFfmi         19.753086419753085      (equal to ffmi at exactly 180 cm)
+ffmiCategory         "Average"
+tdee                 2541
+targetCalories       2136
+recommendedStrategy  "Cut"
+macros.protein       { grams: 141, calories: 564,  percentage: 26 }
+macros.carbs         { grams: 267, calories: 1068, percentage: 50 }
+macros.fats          { grams: 56,  calories: 504,  percentage: 24 }
+```
+
+This one is hand-checkable end to end, and doing it once is worth the minute:
+lean mass = 80 × 0.80 = 64 kg → Katch-McArdle BMR = 370 + 21.6 × 64 = 1752.4 →
+× 1.45 ("Moderately Active") = 2540.98 → rounds to 2541.
+
+**Fixture B — the surplus ceiling actually holds.**
+`(95, 180, 30, "male", "Very Active", 15, "Muscle Gain", "4+ Years", "Lean aesthetic", undefined, "8 Weeks")`
+
+```
+tdee                        3488
+targetCalories              3589
+targetCalories - tdee       101
+recommendedStrategy         "Lean Bulk"
+```
+
+Same fixture with `"12 Weeks"` instead: `tdee 3488`, `targetCalories 3590`,
+delta `102`.
+
+**Why this fixture exists.** `bioCalculators.ts:196-205` documents a fixed bug:
+the timeline multiplier used to be applied AFTER the `maxSurplusCals` clamp,
+which let a short timeline inflate a documented ceiling by up to 25%. For a
+"4+ Years" lifter that ceiling is 100 kcal; the broken ordering gives 125.
+
+**You cannot assert the surplus exactly.** The returned `targetCalories` is the
+reconciled macro sum, not `tdee + surplus`, so reconciliation drift moves it by
+a couple of kcal (hence 101, not 100). Assert the delta is **between 85 and
+115** and comment why the tolerance exists. That window still separates the
+correct 100 from the broken 125, which is the whole point of the fixture.
+
+**Fixture C — no body fat given, so Mifflin-St Jeor instead of Katch-McArdle.**
+`(60, 165, 30, "female", "Sedentary", 0, "Recomp", "1–2 Years", "Lean aesthetic", undefined, "12 Weeks")`
+
+```
+tdee                 1584
+targetCalories       1486
+recommendedStrategy  "Recomp"
+macros.protein       { grams: 112, calories: 448, percentage: 30 }
+macros.carbs         { grams: 138, calories: 552, percentage: 37 }
+macros.fats          { grams: 54,  calories: 486, percentage: 33 }
+```
+
+A `bodyFat` of 0 means "not supplied" (`:30`, `hasBodyFatInput`), and that is
+what selects the Mifflin branch. This is the only path that reads `age` at all.
+
+**Fixture D — the BMI boundary is `<`, not `<=`.**
+`(81, 180, 30, "male", "Sedentary", 20, "Recomp", "1–2 Years", "Lean aesthetic", undefined, "12 Weeks")`
+
+```
+bmi          25          (exactly)
+bmiCategory  "Above optimal"
+```
+
+81 kg at 1.80 m is exactly BMI 25. Also assert the other three bands somewhere:
+`< 18.5` → `"Underweight"`, `< 25` → `"Optimal weight"`, `< 30` →
+`"Above optimal"`, else `"Mass excess (clinical)"`.
+
+**Fixture E — gender `"other"` uses the MALE formula.**
+Same inputs, `"other"` vs `"female"`, bodyFat 0:
+`(80, 180, 30, <gender>, "Sedentary", 0, "Recomp", "1–2 Years", "Lean aesthetic", undefined, "12 Weeks")`
+
+```
+"other"   → tdee 2136
+"female"  → tdee 1937
+```
+
+`:86` reads `gender === 'male' || gender === 'other'`. A refactor to
+`gender === 'male'` would silently move every "other" user by ~166 kcal/day.
+This is the cheapest test in the file and the easiest regression to introduce.
+
+**Fixture F — a target weight changes macros but must NOT change BMR/TDEE.**
+Fixture A with `targetWeight = 70`:
+`(80, 180, 30, "male", "Moderately Active", 20, "Fat Loss", "1–2 Years", "Lean aesthetic", 70, "12 Weeks")`
+
+```
+tdee                   2541    (IDENTICAL to fixture A — this is the assertion)
+targetCalories         2133
+macros.protein.grams   123     (fixture A gives 141)
+```
+
+`:79-84` is explicit that BMR reflects the body's mass TODAY, so it uses
+`currentLbm`, never the target-weight `lbm`. Protein does scale off the target.
+Assert both halves in one test: tdee unchanged, protein changed.
+
+**Fixture G — the low-end clamp.**
+`(45, 150, 20, "female", "Sedentary", 30, "Fat Loss", "0–1 Years", "Lean aesthetic", undefined, "8 Weeks")`
+
+```
+tdee                 1260
+targetCalories       1200
+macros.protein       { grams: 90,  calories: 360 }     (the female protein floor)
+macros.fats          { grams: 35,  calories: 315 }     (the absolute fat floor)
+macros.carbs         { grams: 131, calories: 524 }
+protein + fats + carbs calories = 1199   ← NOT 1200. See asymmetry 1 below.
+```
+
+**Fixture H — the high-end clamp.**
+`(150, 190, 30, "male", "Extra Active", 35, "Muscle Gain", "0–1 Years", "Lean aesthetic", undefined, "8 Weeks")`
+
+```
+tdee                 4457
+targetCalories       4501     ← NOT 4500. See asymmetry 2 below.
+macros.protein       { grams: 137, calories: 548 }
+macros.carbs         { grams: 806, calories: 3224 }
+macros.fats          { grams: 81,  calories: 729 }
+sum                  4501
+```
+
+**Fixture I — garbage in, sane out.**
+`(NaN, -5, 0, "male", "Nonsense Level", NaN, "Fat Loss", "1–2 Years", "Lean aesthetic", undefined, "gibberish")`
+
+```
+bmi                  24.221453287197235   (from the 70 kg / 170 cm fallbacks)
+tdee                 2217
+targetCalories       1885
+recommendedStrategy  "Cut"
+```
+
+Nothing is `NaN`, nothing is `Infinity`. `:23-26` clamps weight to [30,300],
+height to [100,250], age to [13,100] and body fat to [2,60]; an unrecognised
+activity level falls back to 1.35 (`:111-113`) and an unparseable timeline to
+1.0 (`:153`).
+
+**Behaviour groups beyond the fixtures.** Cover these too, choosing your own
+inputs, and assert the RELATIVE relationship rather than a magic number where
+you can:
+
+1. **Activity multipliers** — Sedentary 1.2, Lightly Active 1.35, Moderately
+   Active 1.45, Very Active 1.65, Extra Active 1.8, unknown → 1.35 (`:95-114`).
+   Hold everything else fixed and assert the tdee ratios.
+2. **FFMI categories are gendered** (`:62-74`) — female bands at 14/16/18/21,
+   male at 18/20/22/25. One female and one male fixture landing in different
+   categories at the SAME adjusted FFMI.
+3. **Normalised FFMI** (`:59`) — `adjustedFfmi === ffmi` at 180 cm, higher than
+   `ffmi` below 180 cm, lower above.
+4. **Goal → strategy** (`:187-249`) — "Fat Loss"→"Cut", "Muscle Gain"→"Lean
+   Bulk", "Recomp"→"Recomp", "Athletic Performance"→"Maintain". An unknown goal
+   falls back to Cut or Lean Bulk depending on body fat vs the style's limit
+   (`:222-248`) — cover one of each.
+5. **Timeline parsing** (`:156-185`) — the named forms ("8 Weeks", "2 months",
+   "12 Weeks", "16 Weeks", "24 Weeks", "1 Year") and the numeric fallback
+   parser ("10 weeks" behaves as the ≤12 band, "30 weeks" as the longest band,
+   "5 months" as the 6-month band).
+6. **The macro identity** — `protein.calories + carbs.calories + fats.calories
+   === targetCalories`, for every fixture EXCEPT G. See asymmetry 1.
+7. **Percentages** sum to 100 ± 2 (rounding, `:405-407`).
+8. **`runPhysiqueCore`** (`:454-468`) — build one `OnboardingAnswers` object and
+   assert its result `toEqual` a direct `calculatePhysiqueCore` call with the
+   same values in the same order. That wrapper exists only to collapse
+   11-argument call sites; this test is what keeps it honest.
+
+### TWO KNOWN ASYMMETRIES — assert what the code DOES, and do not fix it
+
+Both were found by running the code while writing this spec. Both are real.
+Neither is in scope. If you "fix" either one you have violated rule 1, and the
+change will be reverted.
+
+**Asymmetry 1 — the 1200 floor breaks the macro identity.**
+`:402` sets `finalTargetCalories = 1200` without adjusting any macro, so for
+fixture G the returned `targetCalories` is 1200 while the macros sum to 1199.
+Assert 1200 and 1199 as they are. Exclude G from the identity check in group 6
+and say why in a comment.
+
+**Asymmetry 2 — the 4500 ceiling can be exceeded by a few kcal.**
+`:397-401` trims carbs by `Math.round(overBy / 4)` in a single pass, so rounding
+can leave the total just over. Fixture H returns **4501**. Assert 4501. Do NOT
+write `expect(targetCalories).toBeLessThanOrEqual(4500)` — that fails, and the
+only ways to make it pass are editing the source (out of scope) or weakening
+the assertion (pointless).
+
+Report both in your DISCLOSURE as findings, with these fixture numbers. Do not
+open them as work.
+
+### DO NOT
+
+- Do not edit `src/utils/bioCalculators.ts`, except for the ACCEPTANCE
+  mutations, each reverted immediately.
+- Do not touch the five existing test files or `vitest.config.ts`.
+- Do not test `generatePhysiqueReportFallback` (`:470-555`). It builds prose,
+  its output is not load-bearing, and testing string templates is noise.
+- Do not add a test that cannot fail. `expect(result.tdee).toBeGreaterThan(0)`
+  is not a test. Every assertion should have a value it would reject.
+- Do not recompute a formula inside the test to produce the expected value.
+  `expect(bmr).toBe(370 + 21.6 * lbm)` passes even when the formula is wrong —
+  it only checks that the code equals itself. Use the constants above.
+
+### ACCEPTANCE
+
+Part 1 — the suite:
+
+```
+npm test
+npm run lint
+npm run build
+```
+
+Paste the real output of each. `npm test` shows 5 test files and 125 tests
+before your change; after it, 6 files and the 125 still passing.
+
+Part 2 — **prove the tests can fail.** Six mutations, in this exact order. For
+each: apply it, run `npm test`, paste the FAILING test names and the assertion
+diff, then run `git checkout -- src/utils/bioCalculators.ts` before starting
+the next. A mutation that breaks no test means your coverage has a hole — say
+so explicitly rather than moving on.
+
+```
+M1  :106   activityMultiplier = 1.65;   →   activityMultiplier = 1.6;
+           (the one inside case "Very Active")
+
+M2  :44    } else if (bmi < 25) {       →   } else if (bmi <= 25) {
+
+M3  :84    bmr = 370 + (21.6 * currentLbm);   →   bmr = 370 + (21.6 * lbm);
+
+M4  :205   const surplus = Math.max(minSurplus, Math.min(tdee * maxSurplusFactor * timelineMultiplier, maxSurplusCals));
+      →    const surplus = Math.max(minSurplus, Math.min(tdee * maxSurplusFactor, maxSurplusCals) * timelineMultiplier);
+           NOTE: a near-identical line exists at :246. Change ONLY :205.
+
+M5  :89    - 161;                       →   - 165;
+           (the female Mifflin-St Jeor constant)
+
+M6  :252   if (targetCalories < 1200) targetCalories = 1200;
+      →    if (targetCalories < 1000) targetCalories = 1000;
+```
+
+Part 3 — finish with:
+
+```
+git status --short src/utils/bioCalculators.ts
+```
+
+It must print nothing. If it prints anything, a mutation was not reverted; say
+so and revert it before reporting.
+
+### Why the mutation step is not optional
+
+A suite written against code that already passes proves nothing on its own —
+the tests could assert `true` and the run would look identical. The mutations
+are what turn "N tests passed" into evidence. This is the same check run on
+2026-08-05 for the storage and entitlement suites (five defects reintroduced,
+all five caught); the results are in `AGENTS.md` under "The test suite is a
+record of real incidents".
