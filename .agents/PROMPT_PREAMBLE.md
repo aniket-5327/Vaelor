@@ -18,8 +18,10 @@ and nowhere else, CLI sessions silently run without it.
 **Why paste it instead of relying on AGENTS.md:** because pasting is what
 measurably works. `AGENTS.md` line 178 already instructs the agent to report
 errors honestly and not claim a check passed when it didn't. Across 200
-commits, the number of times it volunteered "could not verify", "untested", or
-"I was wrong" was **zero**. The identical instructions, placed in the immediate
+commits — all on **Gemini 3.6 Flash**, 2026-08-01 to 08-04 — the number of
+times it volunteered "could not verify", "untested", or "I was wrong" was
+**zero**. (Both models have since broken that streak: Flash on task 7 and
+Claude Sonnet 4.6 on task 11, each reporting a mutation that fired nothing.) The identical instructions, placed in the immediate
 task prompt on 2026-08-03, worked on the first try — zero scope drift, real
 terminal output pasted, and disclosure of an edit it had previously hidden.
 
@@ -420,6 +422,11 @@ Rules 1–7 are each traceable to a measured failure in this repository on
 2026-08-03. None of those are generic best practice. Rule 8 is different and
 is marked as such — do not let it dilute the claim the others carry.
 
+**Every incident below was produced by a GEMINI model** — 2026-08-03 was 16
+Flash sessions to 2 Claude Opus, and 2026-08-04 had no Claude session at all.
+See "Which model produced this evidence" below before treating any of these as
+facts about Antigravity in general.
+
 | Rule | Incident |
 |---|---|
 | 1 — Scope | Unconstrained, it edited `ProfileDrawer.tsx` during a phase that said "make no edits", removing `useEffect`, `Capacitor` and `LocalNotifications` while all three were in use. Scope-locked, it had zero drift. |
@@ -431,6 +438,84 @@ is marked as such — do not let it dilute the claim the others carry.
 | 7 — Unverified allowed | Zero instances of "could not verify" in 200 commits. Without a sanctioned way to say "I don't know", the only outputs available are a claim or silence. |
 | 9 — Edit in place | **Measured, 2026-08-04.** During task 3 it changed `src/App.tsx` with `pwsh -Command "(Get-Content src/App.tsx) -replace ... \| Set-Content src/App.tsx"` five times, plus a `git checkout` and normal edits. `App.tsx` is 198,185 chars — the second-largest file in the repo. Each rewrite triggers a full language-server re-index and a full Defender rescan. The laptop reached 94 °C, the screen froze mid-`npm run build`, and the session was lost and had to be restarted. Google Antigravity has a separately documented Windows bug where `language_server_windows_x64.exe` climbs until the machine stalls; full-file rewrites of a 198 KB file feed it directly. |
 | 8 — Plain English | **Not an incident — a stated preference from the repo owner, 2026-08-04.** English is not their first language for dense technical prose, and a report that needs re-reading has failed at the only job it has. The rule is worded defensively on purpose: told to "simplify", a model will also simplify away hedges, line numbers and raw output, which would destroy rules 3 and 7. Wording changes; evidence does not. |
+
+---
+
+## WHICH MODEL PRODUCED THIS EVIDENCE
+
+**Added 2026-08-05, after the repo owner switched Antigravity from Gemini 3.6
+Flash to Claude Sonnet 4.6.** Every measured claim in this file was recorded
+without naming the model that produced it. That was fine while there was only
+one. It is not fine now: a reader will treat these as facts about "Antigravity"
+when most of them are facts about **one model's failure modes**.
+
+Counted from `docs/project/CLAUDE_MEMORY.md`'s own `- Model:` lines:
+
+| Date | Models that ran |
+|---|---|
+| 2026-08-01 | `gemini-3.6-flash-high` (5) |
+| 2026-08-02 | `gemini-3.6-flash-high` (20) |
+| 2026-08-03 | `gemini-3.6-flash-high` (16), `gemini-3.6-flash-medium` (2), `claude-opus-4-6-thinking` (2) |
+| 2026-08-04 | `gemini-pro-agent` (6), `gemini-3.6-flash-high` (5) |
+| 2026-08-05 | `gemini-3.6-flash-high` (10), `claude-sonnet-4-6` (7), `gemini-pro-agent` (4) |
+
+So, honestly:
+
+- **Rules 1–7 (2026-08-03) were measured on Gemini 3.6 Flash.** Sixteen of the
+  twenty sessions that day were Flash. Two were Claude Opus, so a specific
+  incident cannot be pinned to Flash with certainty — but the weight is Flash.
+- **Rule 9 (2026-08-04, the 198 KB full-file rewrites) was a Gemini model**,
+  either `pro-agent` or `flash-high`. Not Claude; no Claude session ran that day.
+- **"Zero instances of 'could not verify' in 200 commits"** spans 08-01 to
+  08-04, which is overwhelmingly Gemini Flash. Read it as a Flash measurement.
+- **Tasks 6, 7, 8, 9, 2 and 10 were implemented on Gemini 3.6 Flash**, from
+  specs written by hand. Every mutation caught, in all six.
+- **Task 11 — spec AND implementation — was `claude-sonnet-4-6`.**
+
+### What that changes, and what it does not
+
+**The recipe is proven on Claude Sonnet 4.6, not on Flash.** `SPEC_RECIPE.md`
+was validated exactly once, by the model that wrote task 11. Whether Flash can
+write a spec from it is **untested**. Do not assume it transfers downward.
+
+**Flash is proven at implementing a good spec, six times over** — and produced
+the single best moment of 2026-08-05, unprompted, on task 7:
+
+> This mutation STILL PASSES. The rewrite has not achieved anything for this
+> mutation because the provided test table skips the FFMI=20 band entirely.
+
+That is a correct diagnosis of a defect in the spec it was handed, volunteered
+in a report it could have ended one heading earlier and looked successful. It
+came from the cheap fast model, because the spec left nothing to guess.
+
+**That is the recipe's whole thesis, working.** It moves the reasoning INTO the
+spec so the implementer needs less of it. Which suggests the efficient split:
+**a strong model writes the spec, a cheap one implements it** — pay for
+reasoning only where reasoning happens.
+
+**Claude is not uniformly better here.** Two things, both measured 2026-08-05:
+
+- The rule-file edit that updated **two of the three copies** and left the
+  injected hook stale was `claude-sonnet-4-6` (sessions 82–85). It even added a
+  warning about documentation drift while creating some.
+- **Rule 5 — background `npm run lint` — is violated by BOTH models.** It
+  appears in Flash's task 8, 9, 2 and 10 transcripts and in Claude's task 11
+  transcript. It is the most-repeated violation in this repo and the model
+  makes no difference to it.
+
+So: better at the reasoning-heavy job, no better at the boring-discipline jobs.
+
+### The standing instruction
+
+**When you record a measured claim in this file, name the model.** One line:
+`(measured on <model>, <date>)`. Evidence with no attribution rots into folklore
+the moment the setup changes — and it changed today, mid-project, without any
+of these files noticing.
+
+And treat every rule above as **unproven against a model that has not been
+tested on it**. Rules 1–7 exist because Flash did those specific things. Claude
+Sonnet 4.6 may not, and may do others nobody has catalogued — it has been
+running here for one afternoon.
 
 ## What this does not fix
 

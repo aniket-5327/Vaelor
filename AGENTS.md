@@ -539,7 +539,10 @@ cancelled subscriber is actually persisted and what a hand-forged
 
 **When you add behaviour to those five files, add a test.** Verified 2026-08-05
 by reintroducing five real defects and watching each turn the suite red — the
-only reason to trust it when it is green:
+only reason to trust it when it is green. (Mutations applied and measured by
+Claude Code; the suites themselves were written by `gemini-3.6-flash-high` from
+hand-written specs. See `.agents/PROMPT_PREAMBLE.md` § "Which model produced
+this evidence" — attribution matters now that more than one model runs here.)
 
 | Defect reintroduced | Caught by |
 |---|---|

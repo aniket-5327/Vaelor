@@ -7,6 +7,24 @@ checklist transfers where a person does not.
 
 **Read this before writing a spec. Follow it in order. Do not skip step 2.**
 
+**HOW FAR THIS HAS BEEN PROVEN, as of 2026-08-05.** Validated exactly once: it
+produced task 11, on `claude-sonnet-4-6`, on a file that model had never seen —
+and that spec found a real user-facing defect nobody had pointed it at. Whether
+`gemini-3.6-flash-high` can write a spec from this file is **untested**; do not
+assume it transfers downward without checking.
+
+The other half IS proven on Flash. Tasks 6, 7, 8, 9, 2 and 10 were all
+implemented on Flash from specs written by hand, every mutation caught, and on
+task 7 it volunteered that one of the spec's own mutations fired nothing —
+correctly diagnosing why, in a report it could have ended early and looked
+successful. That is this file's thesis working: the reasoning lives in the
+spec, so the implementer needs less of it. The efficient split is a strong
+model writing and a cheap one implementing.
+
+Attribution matters here. See `.agents/PROMPT_PREAMBLE.md` § "Which model
+produced this evidence" — and when you add a measured claim to THIS file, name
+the model that produced it.
+
 ---
 
 ## The one idea
@@ -113,8 +131,8 @@ file.** A table with one representative per band proves each band's middle
 works. It cannot see a band EDGE move, because a moved edge only changes
 answers inside the range it crossed.
 
-Measured 2026-08-05: task 7 delivered a complete five-band FFMI table, both
-genders, all measured. Moving the female "Advanced" ceiling from `< 21` to
+Measured 2026-08-05: task 7 (`gemini-3.6-flash-high`) delivered a complete
+five-band FFMI table, both genders, all measured. Moving the female "Advanced" ceiling from `< 21` to
 `< 20` left the whole suite green — because the table had a row at 19 and a row
 at 21, and both keep their category either way. The fix was one more row at
 adjusted FFMI 20.49, inside the range the edit crossed.
@@ -134,8 +152,9 @@ Good mutations flip a comparison (`< 7` → `< 7.5`), change a constant
 (`= 7` → `= 6`), swap an operator (`||` → `&&`), or reorder an operation.
 
 **A mutation only bites where its change is REACHABLE and STRADDLED.** Both
-halves were learned the hard way on 2026-08-05, on task 11, by an agent
-applying its own spec's mutations and finding two of them fired nothing:
+halves were learned the hard way on 2026-08-05, on task 11 (`claude-sonnet-4-6`),
+by an agent applying its own spec's mutations and finding two of them fired
+nothing:
 
 - **Straddled.** Moving a threshold only changes answers for values in the gap
   it crossed. M5 moved a confidence cutoff `0.3 → 0.5` against a fixture at
