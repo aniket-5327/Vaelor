@@ -382,41 +382,49 @@ const parseOFFProduct = (data: any): OFFProduct | null => {
   if (import.meta.env.DEV) {
     console.log("Raw nutriments payload for " + name + ":", JSON.stringify(nut));
   }
+  
+  const isValidNum = (v: any) => v !== undefined && v !== null && v !== "" && !isNaN(Number(v));
 
   let calories = 0;
-  if (nut["energy-kcal_100g"] !== undefined && !isNaN(Number(nut["energy-kcal_100g"]))) {
+  if (isValidNum(nut["energy-kcal_100g"])) {
     calories = Number(nut["energy-kcal_100g"]);
-  } else if (nut["energy-kcal"] !== undefined && !isNaN(Number(nut["energy-kcal"]))) {
+  } else if (isValidNum(nut["energy-kcal"])) {
     calories = Number(nut["energy-kcal"]);
-  } else if (nut["energy_100g"] !== undefined && !isNaN(Number(nut["energy_100g"]))) {
+  } else if (isValidNum(nut["energy_100g"])) {
     // The generic `energy` field carries whatever unit `energy_unit` names — it
     // is kJ on most EU entries but kcal on many US ones. Converting blind meant
     // kcal-denominated products were divided by 4.184 anyway and rendered at
     // roughly a quarter of their real calories.
     calories = fromEnergyField(nut["energy_100g"], nut["energy_unit"]);
-  } else if (nut["energy"] !== undefined && !isNaN(Number(nut["energy"]))) {
+  } else if (isValidNum(nut["energy"])) {
     calories = fromEnergyField(nut["energy"], nut["energy_unit"]);
-  } else if (nut["energy-kj_100g"] !== undefined && !isNaN(Number(nut["energy-kj_100g"]))) {
+  } else if (isValidNum(nut["energy-kj_100g"])) {
     calories = Math.round(Number(nut["energy-kj_100g"]) / KJ_PER_KCAL);
-  } else if (nut["energy-kj"] !== undefined && !isNaN(Number(nut["energy-kj"]))) {
+  } else if (isValidNum(nut["energy-kj"])) {
     calories = Math.round(Number(nut["energy-kj"]) / KJ_PER_KCAL);
   }
 
-  const protein = Number(nut["proteins_100g"] ?? nut["proteins"] ?? 0) || 0;
-  const carbs = Number(nut["carbohydrates_100g"] ?? nut["carbohydrates"] ?? 0) || 0;
-  const fat = Number(nut["fat_100g"] ?? nut["fat"] ?? 0) || 0;
+  const parseMacro = (v1: any, v2: any) => {
+    if (isValidNum(v1)) return Number(v1);
+    if (isValidNum(v2)) return Number(v2);
+    return 0;
+  };
 
-  // Track availability per field â€” OFF entries are frequently incomplete,
-  // so a missing field must render as "â€”", not a fabricated 0.
-  const hasCalories = nut["energy-kcal_100g"] !== undefined ||
-                       nut["energy-kcal"] !== undefined ||
-                       nut["energy_100g"] !== undefined ||
-                       nut["energy"] !== undefined ||
-                       nut["energy-kj_100g"] !== undefined ||
-                       nut["energy-kj"] !== undefined;
-  const hasProtein = nut["proteins_100g"] !== undefined || nut["proteins"] !== undefined;
-  const hasCarbs = nut["carbohydrates_100g"] !== undefined || nut["carbohydrates"] !== undefined;
-  const hasFat = nut["fat_100g"] !== undefined || nut["fat"] !== undefined;
+  const protein = parseMacro(nut["proteins_100g"], nut["proteins"]);
+  const carbs = parseMacro(nut["carbohydrates_100g"], nut["carbohydrates"]);
+  const fat = parseMacro(nut["fat_100g"], nut["fat"]);
+
+  // Track availability per field — OFF entries are frequently incomplete,
+  // so a missing field must render as "—", not a fabricated 0.
+  const hasCalories = isValidNum(nut["energy-kcal_100g"]) ||
+                       isValidNum(nut["energy-kcal"]) ||
+                       isValidNum(nut["energy_100g"]) ||
+                       isValidNum(nut["energy"]) ||
+                       isValidNum(nut["energy-kj_100g"]) ||
+                       isValidNum(nut["energy-kj"]);
+  const hasProtein = isValidNum(nut["proteins_100g"]) || isValidNum(nut["proteins"]);
+  const hasCarbs = isValidNum(nut["carbohydrates_100g"]) || isValidNum(nut["carbohydrates"]);
+  const hasFat = isValidNum(nut["fat_100g"]) || isValidNum(nut["fat"]);
 
   // Treat implausible data exactly like absent data: the UI already has a
   // trustworthy "nutrition unavailable" path, and routing corrupt entries into
