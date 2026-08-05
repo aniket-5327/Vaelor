@@ -64,9 +64,9 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
    2026-08-05 and none of their statuses were updated, so the next session was
    told to redo all three. A file nobody trusts is worth less than no file.
 
-   `npm test` is ~2s and runs 209 tests across 9 files — the storage layer,
+   `npm test` is ~2s and runs 236 tests across 9 files — the storage layer,
    entitlement resolution, the calorie and macro maths, the recovery scoring
-   engine and training volume. It is
+   engine, training volume and progress diagnosis. It is
    the only check that catches a WRONG answer rather than a malformed one. If
    it fails, fix the code — never edit a test to make it pass, and never delete
    one. Those tests are written-down incidents, not scaffolding.

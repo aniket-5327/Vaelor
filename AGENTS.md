@@ -37,7 +37,7 @@ rule.
    for each to finish; never run a check in the background or start a second
    while the first runs. Seven stacked `npx tsc --noEmit` processes took the
    machine to 94 °C on 2026-08-04. Use `npm run lint`, not a bare `npx tsc`.
-   The set: `npm test` (vitest, 209 tests, ~2s) · `npm run build` · `npm run lint` (tsc) ·
+   The set: `npm test` (vitest, 236 tests, ~2s) · `npm run build` · `npm run lint` (tsc) ·
    `npm run lint:code` (eslint) · `npm run deadcode` (knip) ·
    `npm run android:compile` / `npm run android:release`. Never invoke
    `./gradlew` directly — it lives in `android/` and needs `JAVA_HOME`.
@@ -498,7 +498,7 @@ Read it before writing a spec. Do not skip its step 2.
 
 ## The test suite is a record of real incidents — do not edit tests to pass
 
-Added 2026-08-05. `npm test` (vitest, 209 tests across 9 files, ~2s). It covers
+Added 2026-08-05. `npm test` (vitest, 236 tests across 9 files, ~2s). It covers
 the storage layer — `storageSync.ts`, `templates.ts`, `recentFoods.ts`,
 `usageLimits.ts` — entitlement resolution (`subscription.ts`), the calorie and
 macro maths (`bioCalculators.ts`), the recovery scoring engine
