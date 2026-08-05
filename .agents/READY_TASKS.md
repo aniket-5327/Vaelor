@@ -2426,7 +2426,8 @@ historical record; do not delete it.
 
 ## Task 11 — test `computeProgressDiagnosis`
 
-**Status:** open, READY · **Priority:** high (this is the function that tells
+**Status:** DONE · `src/utils/progressDiagnosisEngine.test.ts` created 2026-08-05.
+27 tests (236 total), all mutations caught. · **Priority:** high (this is the function that tells
 the user WHY their log and scale disagree — zero test coverage today)
 **Written 2026-08-05, measured not calculated.** Every expected value in this
 spec came from running a probe against the current code and reading its output.
