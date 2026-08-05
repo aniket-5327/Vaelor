@@ -2421,3 +2421,478 @@ is module-level state and will leak into whatever runs next.
 Update this task's status to DONE with the commit hash, in the same commit —
 `AGENTS.md` rule 4. The original task-2 triage table above stays as the
 historical record; do not delete it.
+
+---
+
+## Task 11 — test `computeProgressDiagnosis`
+
+**Status:** open, READY · **Priority:** high (this is the function that tells
+the user WHY their log and scale disagree — zero test coverage today)
+**Written 2026-08-05, measured not calculated.** Every expected value in this
+spec came from running a probe against the current code and reading its output.
+Do not recalculate any of them.
+
+---
+
+### OBJECTIVE
+
+Add a test suite for `computeProgressDiagnosis` in a new file
+`src/utils/progressDiagnosisEngine.test.ts`, covering all five diagnosis
+branches and their confidence-promotion rules. The function must not be
+modified.
+
+---
+
+### FILES IN SCOPE
+
+```
+src/utils/progressDiagnosisEngine.test.ts   (create — does not exist today)
+```
+
+Nothing else. Do not edit `progressDiagnosisEngine.ts`, `recoveryEngine.ts`,
+or any other source file.
+
+---
+
+### WHY
+
+`src/utils/progressDiagnosisEngine.ts` — 302 lines, one exported function
+(`computeProgressDiagnosis`), zero tests. This function decides the copy the
+user reads when the scale and the log disagree. It has six branches, two
+threshold constants, and a confidence-promotion helper (`applyReviewEvidence`)
+that are untested. An edit to any threshold constant (lines 54 or 62) or branch
+condition (lines 166, 196–218, 221, 237, 254, 271) would pass all existing
+checks silently.
+
+---
+
+### TRAPS
+
+**Trap 1 — do not build `RecoveryData` from `computeRecoveryData`.**
+The engine only reads a small slice of `RecoveryData`:
+`confidence`, `avgDailyCals`, `weeklyWeightDelta`, `ratePct`, `expMinPct`,
+`expMaxPct`, `hasReliableWeightTrend`, and `recentWeight.length`.
+Build a minimal literal object. Importing `computeRecoveryData` couples this
+test to the recovery engine's own test-data shape, makes fixtures 10× longer,
+and was confirmed unnecessary — the probe used plain objects throughout.
+
+**Trap 2 — the 6% intake gap threshold is of `targetCalories`, not a fixed
+kcal figure.**
+`intakeGapThreshold = targetCalories * 0.06` (line 177). For a 2000 kcal
+target that is exactly 120 kcal. Gap of 120 is on-target (`<= 120`); gap of
+121 is not. The boundary shifts with `targetCalories` — probe fixtures used
+2000 kcal targets throughout to keep arithmetic stable.
+
+**Trap 3 — `withinBand` is not the same as `!offPlan`.**
+`withinBand` = in-band. `offPlan` = `wrongWay || slowerThanPlan`. These are not
+complements. A cutter whose `ratePct = -1.0` is exactly ON the band edge
+(`>= expMinPct`) and is classified as `withinBand` (measured: Strong
+Alignment). A cutter at `-1.1` (outside the band in the fast direction) hits
+`trendBelowPlan` → `fasterThanPlan`, NOT `offPlan`. The hierarchy is:
+Insufficient Data → Strong Alignment (withinBand + intakeOnTarget) →
+Trend Ahead of Plan (fasterThanPlan) → Intake Off Target (offPlan +
+intakeExplainsDrift) → Logging Mismatch (offPlan) → fallback Strong Alignment.
+
+**Trap 4 — `slowerThanPlan` does NOT set `intakeExplainsDrift` if intake is
+below target.**
+For a cutter who is losing but too slowly (`ratePct = -0.2`, `expMaxPct = -0.3`
+→ `trendAbovePlan`), `intakeExplainsDrift` = `(trendAbovePlan && intakeAbove)
+|| (trendBelowPlan && intakeBelow)`. `trendAbovePlan && intakeBelow` is
+`false`, so the case falls through to Logging Mismatch — not Intake Off Target.
+Measured: `loggingMismatch_cutSlowIntakeBelow` = `'Logging Mismatch'`.
+
+**Trap 5 — `adaptiveTargetReview.evidenceLoggedDays` appears in the
+`Insufficient Data` signal string.**
+The `signal` field is `Logged weigh-ins: ${loggedWeightDays} · ${adaptiveTargetReview.evidenceLoggedDays}`.
+`loggedWeightDays` is `recoveryData.recentWeight.length`, NOT a field of
+`RecoveryData`. Fixtures must set `recentWeight` correctly (an array of at
+least one entry to avoid the insufficient-data gate, or empty to trigger it).
+
+---
+
+### TARGET SET
+
+All values measured from the probe. Build the `RecoveryData` mock with only
+the fields the engine reads; pass `null` for `classification` unless the test
+specifically covers that path.
+
+#### Helper shapes
+
+```ts
+// Minimal RecoveryData mock — only fields progressDiagnosisEngine reads.
+function makeRD(overrides: Partial<RecoveryData>): RecoveryData {
+  return {
+    confidence: 'High',
+    avgDailyCals: 2000,
+    weeklyWeightDelta: -0.5,
+    ratePct: -0.625,
+    expMinPct: -1.0,
+    expMaxPct: -0.3,
+    hasReliableWeightTrend: true,
+    recentWeight: [{ timestamp: Date.now(), weight: 80, unit: 'kg' } as any],
+    // everything else unused — fill with safe defaults
+    ...overrides,
+  } as RecoveryData;
+}
+
+// Minimal AdaptiveTargetReviewResult mock.
+function makeAR(overrides: Partial<AdaptiveTargetReviewResult>): AdaptiveTargetReviewResult {
+  return {
+    isAvailable: true,
+    severity: 'GREEN',
+    evidenceLoggedDays: 'Logged days: 7/28',
+    // other fields unused — fill with empty strings / defaults
+    ...overrides,
+  } as AdaptiveTargetReviewResult;
+}
+```
+
+---
+
+#### Group 1 — Insufficient Data
+
+Both conditions that trigger the gate, measured separately.
+
+| case | `isAvailable` | `recentWeight.length` | expected `diagnosis` | `confidence` |
+|---|---|---|---|---|
+| review unavailable | `false` | 1 | `'Insufficient Data'` | `'Low'` |
+| no weigh-ins | `true` | 0 | `'Insufficient Data'` | `'Low'` |
+
+For `review unavailable`:
+- `signal` = `"Logged weigh-ins: 1 · Logged days: 7/28"` (the `evidenceLoggedDays` value from the mock review)
+- `what` = `"There isn't enough paired food and weight history to reconcile your intake against the scale."`
+
+For `no weigh-ins`:
+- `signal` = `"Logged weigh-ins: 0 · Logged days: 7/28"`
+
+Both: `confidence` = `'Low'` (hardcoded, not driven by review severity).
+
+---
+
+#### Group 2 — Strong Alignment (primary branch: `withinBand && intakeOnTarget`)
+
+Cut: `expMinPct = -1.0`, `expMaxPct = -0.3`, `targetCalories = 2000`.
+6% boundary = **120 kcal exactly**.
+
+| fixture | `avgDailyCals` | gap | `ratePct` | expected `diagnosis` | `confidence` |
+|---|---|---|---|---|---|
+| exact match | 2000 | 0 | -0.625 | `'Strong Alignment'` | `'High'` (severity=GREEN) |
+| gap exactly at boundary | 2120 | +120 | -0.625 | `'Strong Alignment'` | `'High'` |
+| gap just over boundary | 2121 | +121 | -0.625 | `'Strong Alignment'` (fallback) | `'High'` |
+| severity AMBER, confidence Medium | 2000 | 0 | -0.625 | `'Strong Alignment'` | `'Medium'` |
+
+**TRAP**: gap of 121 lands in the FALLBACK Strong Alignment branch (line 292),
+not the primary (line 221). The `what` strings differ:
+- Primary (line 224): `"Your logged intake and your weight trend agree."`
+- Fallback (line 294): `"Your logged intake and your weight trend broadly agree."`
+
+Assert both strings. They are the observable signal that each branch is
+actually exercised.
+
+For gap=120 (boundary), primary branch `why`:
+```
+"You're averaging 2120 kcal against a 2000 kcal target and weight is moving -0.50 kg/week — right where a Cut should put it."
+```
+
+For gap=121 (fallback), `why`:
+```
+"Weight is tracking -0.50 kg/week within the expected Cut range while intake averages 2121 kcal (+121 vs target)."
+```
+
+For severity=AMBER with `dataConfidence='Medium'` (line 230 / 300):
+- Strong Alignment primary: `confidence` = `toConfidence('Medium')` = `'Medium'`
+
+---
+
+#### Group 3 — ratePct band edges (Strong Alignment vs Trend Ahead of Plan)
+
+Cut band: `[-1.0, -0.3]`. `withinBand` = `ratePct >= -1.0 && ratePct <= -0.3`.
+
+| fixture | `ratePct` | `intakeOnTarget` | expected `diagnosis` | branch |
+|---|---|---|---|---|
+| ratePct = -0.3 (slow edge, on band) | -0.3 | true | `'Strong Alignment'` primary | line 221 |
+| ratePct = -1.0 (fast edge, ON band) | -1.0 | true | `'Strong Alignment'` primary | line 221 |
+| ratePct = -1.001 (just outside fast edge) | -1.001 | any | `'Trend Ahead of Plan'` | line 237 |
+
+For `ratePct = -1.0`, measured `what` = `"Your logged intake and your weight trend agree."`.
+For `ratePct = -1.001`, measured diagnosis = `'Trend Ahead of Plan'`.
+
+These rows prove the band edges at lines 196 (withinBand) and 199 (trendBelowPlan).
+
+---
+
+#### Group 4 — Trend Ahead of Plan
+
+**Cut losing faster than band** (`ratePct < -1.0`, `expectLoss && trendBelowPlan`):
+
+| field | measured value |
+|---|---|
+| `diagnosis` | `'Trend Ahead of Plan'` |
+| `what` | `"Weight is moving faster than your logged intake predicts."` |
+| `why` (cut path) | `"You're logging ~1900 kcal but losing -0.88 kg/week — quicker than that deficit alone explains. Early in a cut this is usually water and glycogen and tends to settle within a week or two. Hold the current target unless the recommendation below says otherwise."` |
+| `signal` | `"Observed -0.88 kg/week is beyond the fast edge of the expected Cut band (intake -100 kcal/day vs target)."` |
+| `confidence` (severity=AMBER, base=High) | `'High'` |
+
+Fixture: `avgDailyCals=1900`, `targetCalories=2000`, `ratePct=-1.1`,
+`weeklyWeightDelta=-0.88`, Cut.
+
+**Lean Bulk gaining faster than band** (`ratePct > 0.5`, `expectGain && trendAbovePlan`):
+
+| field | measured value |
+|---|---|
+| `diagnosis` | `'Trend Ahead of Plan'` |
+| `why` (bulk path) | `"You're logging ~2500 kcal but gaining +0.56 kg/week — faster than a lean bulk should, so more of it may be water or fat. Hold the current target unless the recommendation below says otherwise."` |
+| `signal` | `"Observed +0.56 kg/week is beyond the fast edge of the expected Lean Bulk band (intake +0 kcal/day vs target)."` |
+
+Fixture: `avgDailyCals=2500`, `targetCalories=2500`, `ratePct=0.7`,
+`weeklyWeightDelta=0.56`, Lean Bulk, `expMinPct=0.1`, `expMaxPct=0.5`.
+
+---
+
+#### Group 5 — `applyReviewEvidence` (confidence promotion)
+
+The helper at line 77: RED → always `'High'`; AMBER bumps one step
+(Low→Medium, Medium→High, High→High); GREEN/GRAY → passthrough.
+
+Use `fasterThanPlan` path (line 246) since it always calls `applyReviewEvidence`.
+
+| base `dataConfidence` | review `severity` | expected `confidence` |
+|---|---|---|
+| `'Low'` | `'RED'` | `'High'` |
+| `'Low'` | `'AMBER'` | `'Medium'` |
+| `'Medium'` | `'AMBER'` | `'High'` |
+| `'High'` | `'GREEN'` | `'High'` |
+
+All measured. Fixture: `ratePct=-1.1`, `avgDailyCals=1900`, `targetCalories=2000`, Cut.
+
+---
+
+#### Group 6 — Intake Off Target
+
+Triggered when `offPlan && intakeExplainsDrift`.
+
+`intakeExplainsDrift` = `(trendAbovePlan && intakeAbove) || (trendBelowPlan && intakeBelow)`.
+
+**Cut, cutter gaining, intake above target** (`wrongWay + intakeAbove`):
+
+| field | measured value |
+|---|---|
+| `diagnosis` | `'Intake Off Target'` |
+| `what` | `"Your weight trend matches what you are actually eating — not your plan."` |
+| `why` | `"You're averaging 2300 kcal, about +300 kcal over your 2000 target, and the scale (+0.08 kg/week) reflects that surplus rather than a metabolic issue. Bringing intake back toward target should realign the trend."` |
+| `signal` | `"Calorie gap +300 kcal/day — large enough to account for the trend on its own."` |
+| `confidence` (severity=RED) | `'High'` |
+
+Fixture: `avgDailyCals=2300`, `targetCalories=2000`, `ratePct=0.1`,
+`weeklyWeightDelta=0.08`, `expMaxPct=-0.3`, Cut (so `trendAbovePlan=true`),
+severity=RED.
+
+**Lean Bulk, bulker losing, intake below target** (`wrongWay + intakeBelow`):
+
+| field | measured value |
+|---|---|
+| `diagnosis` | `'Intake Off Target'` |
+| `why` | `"You're averaging 1700 kcal, about -500 kcal under your 2200 target, and the scale (-0.16 kg/week) reflects that shortfall. Bringing intake back toward target should realign the trend."` |
+| `signal` | `"Calorie gap -500 kcal/day — large enough to account for the trend on its own."` |
+
+Fixture: `avgDailyCals=1700`, `targetCalories=2200`, `ratePct=-0.2`,
+`weeklyWeightDelta=-0.16`, Lean Bulk, `expMinPct=0.1`, `expMaxPct=0.5`
+(so `trendBelowPlan=true`, NOT `slowerThanPlan` since `ratePct` is not > 0).
+
+---
+
+#### Group 7 — Logging Mismatch
+
+Triggered when `offPlan && !intakeExplainsDrift`. Three copy variants (line 273–278).
+
+**Cut: cutter gaining but intake on target** (wrongWay, intake=target, no surplus to explain it):
+
+| field | measured value |
+|---|---|
+| `diagnosis` | `'Logging Mismatch'` |
+| `what` | `"Your scale isn't moving the way your logged intake predicts."` |
+| `why` | `"You're logging ~2000 kcal — a deficit against your 2000 target — yet weight is at +0.08 kg/week. The most common explanation is unlogged calories: bites, oils, drinks, or underestimated portions. The calorie recommendation below shows the adjustment."` |
+| `signal` | `"Logged intake says +0 kcal/day vs target while the scale shows +0.08 kg/week."` |
+| `confidence` (severity=RED) | `'High'` |
+
+Fixture: `avgDailyCals=2000`, `targetCalories=2000`, `ratePct=0.1`,
+`weeklyWeightDelta=0.08`, Cut. Gaining while eating at target = intake doesn't explain it.
+
+**Lean Bulk: stalling but intake on target** (slowerThanPlan, intake=target):
+
+| field | measured value |
+|---|---|
+| `why` | `"You're logging ~2200 kcal — a surplus against your 2200 target — yet weight is stalling at +0.04 kg/week. Either the log overstates intake or your daily burn is higher than estimated. The calorie recommendation below shows the adjustment."` |
+
+Fixture: `avgDailyCals=2200`, `targetCalories=2200`, `ratePct=0.05`,
+`weeklyWeightDelta=0.04`, Lean Bulk, `expMinPct=0.1`, `expMaxPct=0.5`,
+severity=AMBER.
+(`ratePct=0.05 < expMinPct=0.1`, `ratePct > 0` → `slowerThanPlan=true`.)
+
+**Maintain / Recomp: weight drifting while intake on target** (wrongWay):
+
+| field | measured value |
+|---|---|
+| `why` | `"You're logging ~2000 kcal near your 2000 maintenance target, yet weight is drifting +0.40 kg/week. That points to intake the log isn't fully capturing. The calorie recommendation below shows the adjustment."` |
+
+Fixture: `avgDailyCals=2000`, `targetCalories=2000`, `ratePct=0.5`,
+`weeklyWeightDelta=0.4`, Maintain, `expMinPct=-0.25`, `expMaxPct=0.25`.
+(`ratePct=0.5 > expMaxPct=0.25` → `trendAbovePlan=true`, `expectLoss=false`,
+`expectGain=false` → not `slowerThanPlan` → `wrongWay=true`.)
+
+**Cut: slowerThanPlan + intake BELOW target → Logging Mismatch, NOT Intake Off Target**
+(TRAP 4 enforcer):
+
+`ratePct=-0.2` (above `expMaxPct=-0.3` → `trendAbovePlan`, `< 0` → `slowerThanPlan=true`).
+`intakeBelow=true` but `trendAbovePlan && intakeAbove = false` → `intakeExplainsDrift=false`.
+
+| field | measured value |
+|---|---|
+| `diagnosis` | `'Logging Mismatch'` |
+| `why` | `"You're logging ~1700 kcal — a deficit against your 2000 target — yet weight is at -0.16 kg/week. The most common explanation is unlogged calories: bites, oils, drinks, or underestimated portions. The calorie recommendation below shows the adjustment."` |
+
+Fixture: `avgDailyCals=1700`, `targetCalories=2000`, `ratePct=-0.2`,
+`weeklyWeightDelta=-0.16`, Cut.
+
+---
+
+#### Group 8 — `classificationFlavor` (additive copy, does not alter diagnosis)
+
+The flavor function runs only when `classification.confidence >= 0.3` (line 91).
+It appends a sentence to `why`; everything else is unchanged.
+
+**Logging Mismatch + high adiposity + confidence ≥ 0.3:**
+
+```ts
+classification = {
+  quadrant: 'HighFat_LowMuscle',
+  axes: {
+    muscularity: { relative: 'low', ... },
+    adiposity: { relative: 'high', ... },
+  },
+  confidence: 0.8,
+}
+```
+
+Measured `why`:
+```
+"You're logging ~2000 kcal — a deficit against your 2000 target — yet weight is at +0.08 kg/week. The most common explanation is unlogged calories: bites, oils, drinks, or underestimated portions. The calorie recommendation below shows the adjustment. Given your current composition there's real fat to lose here — closing the logging gap should show on the scale quickly."
+```
+
+**Same fixture but `classification.confidence = 0.29`** (just below threshold):
+`why` must NOT contain the flavor sentence. It must equal the base `why` without the final sentence.
+
+Use `expect(result.why).not.toContain("Given your current composition")` for the
+below-threshold case — that text only appears in the high-adiposity flavor clause.
+
+Fixture for both: same Logging Mismatch setup from Group 7 (Cut, gaining, intake on target, severity=RED).
+
+---
+
+### FINDINGS
+
+**FINDING 1 — `loggingMismatch_cut` copy calls a deficit "a deficit" even when
+intake exactly matches target.**
+
+When `avgDailyCals === targetCalories` (gap = 0), the copy string for Cut reads:
+> `"You're logging ~2000 kcal — a deficit against your 2000 target — yet weight is at +0.08 kg/week."`
+
+The phrase "a deficit against your 2000 target" is present even though there is
+no deficit (gap = 0). This is a copy/logic mismatch: when intake exactly
+matches target, it cannot simultaneously be described as "a deficit."
+
+**IT IS WORSE THAN THE ZERO CASE — extended 2026-08-05 after independent
+measurement.** `:274` hardcodes the word "deficit" for every Cut that reaches
+this branch, so the gap's SIGN is never consulted. A cutter eating *above*
+target is told they are in a deficit:
+
+| avgDailyCals | target | actual gap | what the app says |
+|---|---|---|---|
+| 2000 | 2000 | 0 | "logging ~2000 kcal — **a deficit** against your 2000 target" |
+| 2119 | 2000 | **+119** | "logging ~2119 kcal — **a deficit** against your 2000 target" |
+| 2120 | 2000 | **+120** | "logging ~2120 kcal — **a deficit** against your 2000 target" |
+
+All three measured. The gap can be positive right up to the 6 % threshold
+(`INTAKE_GAP_THRESHOLD_PCT`, `:62`) before `intakeAbove` routes the case to
+Intake Off Target instead — so any cutter logging between 0 and +120 kcal over
+target, who is also gaining, gets told they are in a deficit and that the
+explanation is "unlogged calories: bites, oils, drinks". The log already shows
+a surplus. The advice points away from the answer.
+
+Include all three rows in the test table. Assert them as-is and report them —
+**do not fix the copy here.** It is a one-line change to a user-facing string
+and it deserves its own task and its own decision about wording.
+
+---
+
+### DO NOT
+
+- Do not edit `progressDiagnosisEngine.ts` — the function is not changing.
+- Do not call `computeRecoveryData` to build fixtures — use plain objects.
+- Do not use `vi.mock` — the engine imports only TypeScript types from
+  `recoveryEngine.ts` (not the runtime module) and nothing from Firebase.
+- Do not add tests for `classificationFlavor`'s other match cases (strong lean,
+  `Trend Ahead of Plan` with leanness) beyond what is listed — the spec covers
+  the confidence threshold gate and one flavor path; the rest add breadth
+  without finding new defects.
+- Do not assert `signal` strings by exact match if they interpolate the
+  `weeklyWeightDelta` or `calGap` — those use `toFixed(2)` and string
+  templates; assert `diagnosis` and `confidence` fields for correctness, and
+  check `signal` with `toContain` for the key numeric fragment where the format
+  could plausibly drift.
+
+---
+
+### ACCEPTANCE
+
+Re-verify every line number with `sed -n '<L>p' src/utils/progressDiagnosisEngine.ts`
+(or equivalent `view_file` call) before editing, and state in your report that
+you did. Line numbers in this spec were verified against the 303-line file on
+2026-08-05; any edit to the file since then may have shifted them.
+
+#### Mutations (verify `file:line` before applying each one)
+
+| ID | file:line | mutation | expected failing test |
+|---|---|---|---|
+| M1 | `progressDiagnosisEngine.ts:62` | `INTAKE_GAP_THRESHOLD_PCT = 0.06` → `= 0.20` | Group 2 boundary row: gap=121 should become Strong Alignment primary, not fallback |
+| M2 | `progressDiagnosisEngine.ts:166` | `loggedWeightDays === 0` → `loggedWeightDays < 0` | Group 1 no-weigh-ins: `'Insufficient Data'` must not fire |
+| M3 | `progressDiagnosisEngine.ts:196` | `ratePct <= expMaxPct` → `ratePct < expMaxPct` | Group 3 slow-edge row: `ratePct=-0.3` should no longer be withinBand |
+| M4 | `progressDiagnosisEngine.ts:199` | `ratePct < expMinPct` → `ratePct <= expMinPct` | Group 3 fast-edge row: `ratePct=-1.0` should now become `trendBelowPlan` |
+| M5 | `progressDiagnosisEngine.ts:54` | `CLASSIFICATION_CONFIDENCE_THRESHOLD = 0.3` → `= 0.5` | Group 8: confidence=0.8 fixture's flavor sentence must disappear |
+| M6 | `progressDiagnosisEngine.ts:78` | `severity === 'RED'` → `severity === 'GRAY'` | Group 5 RED→High row: should drop to passthrough (High stays High from `toConfidence`, but base='Low' row becomes 'Low') |
+| M7 | `progressDiagnosisEngine.ts:221` | `withinBand && intakeOnTarget` → `withinBand` | Group 2 fallback row (gap=121): now routes to primary Strong Alignment, `what` changes |
+
+Apply one at a time. Revert before the next. For each, paste:
+- the mutated line
+- the test name that failed
+- the assertion diff
+
+#### npm test
+```
+<paste>
+```
+
+#### npm run lint
+```
+<paste>
+```
+
+#### npm run build
+```
+<paste>
+```
+
+#### Mutations
+```
+<one block per mutation>
+```
+
+#### git status --short
+```
+<paste — only src/utils/progressDiagnosisEngine.test.ts and .agents/READY_TASKS.md should appear>
+```
+
+### After this lands
+
+Update this task's status to DONE with the commit hash, in the same commit —
+`AGENTS.md` rule 4.
