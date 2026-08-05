@@ -627,8 +627,23 @@ by the RevenueCat webhook → Cloud Function, not by changing this function.
 
 ## Task 5 — tell the user once when this device stops saving
 
-**Status:** open, READY · **Priority:** high (silent data loss for guests)
+**Status:** **DONE 2026-08-04 — `b80dc88`.** Both parts shipped in one commit,
+two files, exactly as specified below: `setStorageFailureHandler` +
+`hasReportedFailure` in `src/utils/storageSync.ts:175-211`, and the
+registration effect at `src/App.tsx:530-536` with the wording unchanged.
+Verified 2026-08-05 by reading both files, not by trusting the commit subject.
+
+The once-per-session guarantee is now pinned by a test —
+`src/utils/storageSync.test.ts`, "tells the user exactly once, no matter how
+many writes fail after that" — so a refactor that resets `hasReportedFailure`
+turns the suite red instead of quietly spamming the user.
+
 **Decided 2026-08-04.** This supersedes the open question in task 2 below.
+
+*(The priority line here used to read "silent data loss for guests". Corrected
+2026-08-05: it contradicted this task's own body, which establishes at length
+that there is no guest mode in Vaelor. The risk was real; the word for who it
+affected was wrong.)*
 
 ### Why once, and not per site
 
@@ -755,9 +770,10 @@ be exercised in a browser by disabling site data, which is worth doing since
 
 **Status:** open, not yet specified to the level above · **Priority:** after task 1
 
-`safeSetItem` (`storageSync.ts:180`) returns `false` when a write fails. It is
-called 87 times; exactly two check the result, at `src/App.tsx:1836-1837`,
-which do it correctly by surfacing `showSyncError`. The other 85 discard it.
+`safeSetItem` (`storageSync.ts:193`) returns `false` when a write fails. It is
+called 87 times; exactly two check the result, at `src/App.tsx:1878-1879`,
+which do it correctly by surfacing `showSyncError` at `:1881`. The other 85
+discard it.
 
 **Triage done 2026-08-04, so this is closer to ready.** An Antigravity sweep
 filtered the 87 down to the calls where a silent failure loses something the
@@ -767,15 +783,15 @@ user made. It returned 10; verification here found it had missed
 | Site | What is lost |
 |---|---|
 | `storageSync.ts:172` | workout logs |
-| `storageSync.ts:197` | food logs |
-| `storageSync.ts:202` | sleep logs |
-| `storageSync.ts:207` | weight logs |
-| `storageSync.ts:348` | weekly recovery reports — **the one the sweep missed** |
-| `storageSync.ts:385` | notification preferences |
-| `App.tsx:1869` | onboarding analysis — *already checks the return value* |
-| `App.tsx:1870` | onboarding answers — *already checks the return value* |
-| `App.tsx:2199` | edited profile answers/goals |
-| `App.tsx:2230` | recalculated analysis after a profile edit |
+| `storageSync.ts:215` | food logs |
+| `storageSync.ts:220` | sleep logs |
+| `storageSync.ts:225` | weight logs |
+| `storageSync.ts:366` | weekly recovery reports — **the one the sweep missed** |
+| `storageSync.ts:403` | notification preferences |
+| `App.tsx:1878` | onboarding analysis — *already checks the return value* |
+| `App.tsx:1879` | onboarding answers — *already checks the return value* |
+| `App.tsx:2208` | edited profile answers/goals |
+| `App.tsx:2239` | recalculated analysis after a profile edit |
 | `OnboardingFlow.tsx:270` | in-progress onboarding draft |
 
 The other 76 write session flags, intro markers, cache uid/email, or dev
@@ -794,6 +810,35 @@ revisited.
 
 Line numbers above were re-verified against source on 2026-08-04; two of the
 sweep's originals were off by one.
+
+**Re-verified again 2026-08-05, and six of them had moved.** Closing task 5
+inserted 18 lines into `storageSync.ts` and 10 into `App.tsx`, which shifted
+every reference below the insertion point:
+
+| Was | Now | |
+|---|---|---|
+| `storageSync.ts:180` | `:193` | `safeSetItem` itself |
+| `storageSync.ts:197` | `:215` | food logs |
+| `storageSync.ts:202` | `:220` | sleep logs |
+| `storageSync.ts:207` | `:225` | weight logs |
+| `storageSync.ts:348` | `:366` | weekly reports |
+| `storageSync.ts:385` | `:403` | notification prefs |
+| `App.tsx:1836-1837` / `:1869-1870` | `:1878-1879` | the two that check the result |
+| `App.tsx:2199` | `:2208` | profile answers |
+| `App.tsx:2230` | `:2239` | recalculated analysis |
+
+`storageSync.ts:172` and `OnboardingFlow.tsx:270` were unaffected — both sit
+above the inserted block. The count is unchanged: still 87 call sites, still
+two that check. (The 8 new `safeSetItem(` calls in
+`src/utils/storageSync.test.ts` are test code and are deliberately not counted.)
+
+**The lesson, which is worth more than the corrections.** A spec whose whole
+value is precise `file:line` decays every time a neighbouring line lands, and
+it decays silently — nothing fails, the numbers just start pointing at the
+wrong code. `AGENTS.md` rule 4 says "is this used?" is a tool call, not a
+judgement; the same applies to a line number in a spec you did not write today.
+**Re-verify every `file:line` in a task before implementing it**, and say in
+your report that you did. It costs one `sed -n '<L>p' <file>` per reference.
 
 ---
 
