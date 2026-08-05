@@ -159,13 +159,41 @@ describe("calculatePhysiqueCore", () => {
     });
 
     it("2. FFMI categories are gendered", () => {
-      const male = calculatePhysiqueCore(80, 180, 30, "male", "Sedentary", 15, "Recomp", "1–2 Years", "Lean aesthetic", undefined, "12 Weeks");
-      const female = calculatePhysiqueCore(80, 180, 30, "female", "Sedentary", 15, "Recomp", "1–2 Years", "Lean aesthetic", undefined, "12 Weeks");
-      
-      // Both should have identical adjustedFfmi because weight, height, and bf% are identical
-      expect(male.adjustedFfmi).toBe(female.adjustedFfmi);
-      // But categories are different at ~21 FFMI (Male is Average, Female is Excellent/Superior depending on exact band)
-      expect(male.ffmiCategory).not.toBe(female.ffmiCategory);
+      // Adjusted FFMI categories: Beginner / Average / Athletic / Advanced / Elite
+      //
+      // Height 180 and body fat 20 make adjustedFfmi === ffmi === lbm / 3.24, so
+      // weight alone selects the band. The weights are deliberately unround and
+      // were each measured, not calculated — floating point puts some tidier
+      // values on the wrong side of a threshold. Weight 81 looks like it should
+      // give exactly 20.0, but produces 19.999999999999996 and classifies a man
+      // as "Average" rather than "Athletic".
+      //
+      // ROW 83 EXISTS TO CATCH A MOVED THRESHOLD, not to cover a band. One
+      // fixture per band tests only that each band's middle works; it cannot
+      // see a boundary shift, because both the value below and the value above
+      // keep their old category. Measured 2026-08-05: with only the band rows,
+      // changing the female "Advanced" ceiling from `< 21` to `< 20` left the
+      // whole suite green. Weight 83 lands at adjusted FFMI 20.49 — inside the
+      // range that edit moves — so it now fails. Any new band added here needs
+      // its own such row.
+      const fixtures = [
+        [52.65, "Beginner", "Beginner"],
+        [60.75, "Average", "Beginner"],
+        [68.85, "Athletic", "Beginner"],
+        [76.95, "Advanced", "Average"],
+        [83.00, "Advanced", "Athletic"],   // adjusted FFMI 20.49 — boundary guard
+        [85.05, "Elite", "Athletic"],
+        [89.10, "Elite", "Advanced"],
+        [105.30, "Elite", "Elite"],
+      ] as const;
+
+      for (const [weight, femaleCategory, maleCategory] of fixtures) {
+        const female = calculatePhysiqueCore(weight, 180, 30, "female", "Very Active", 20, "Muscle Gain", "0–1 Years", "Lean aesthetic", undefined, "12 Weeks");
+        const male = calculatePhysiqueCore(weight, 180, 30, "male", "Very Active", 20, "Muscle Gain", "0–1 Years", "Lean aesthetic", undefined, "12 Weeks");
+        
+        expect(female.ffmiCategory).toBe(femaleCategory);
+        expect(male.ffmiCategory).toBe(maleCategory);
+      }
     });
 
     it("3. Normalised FFMI adjustments", () => {
@@ -198,21 +226,23 @@ describe("calculatePhysiqueCore", () => {
     });
 
     it("5. Timeline parsing", () => {
-      const week8 = calculatePhysiqueCore(80, 180, 30, "male", "Sedentary", 15, "Muscle Gain", "1–2 Years", "Lean aesthetic", undefined, "8 Weeks");
-      const month2 = calculatePhysiqueCore(80, 180, 30, "male", "Sedentary", 15, "Muscle Gain", "1–2 Years", "Lean aesthetic", undefined, "2 months");
-      expect(week8.targetCalories).toBe(month2.targetCalories);
+      const fixtures = [
+        ["8 Weeks", 4092],
+        ["2 months", 4092],
+        ["12 Weeks", 4077],
+        ["10 weeks", 4077],
+        ["16 Weeks", 4013],
+        ["24 Weeks", 3945],
+        ["5 months", 3945],
+        ["1 Year", 3859],
+        ["30 weeks", 3859],
+        ["gibberish", 4077],
+      ] as const;
 
-      const week10 = calculatePhysiqueCore(80, 180, 30, "male", "Sedentary", 15, "Muscle Gain", "1–2 Years", "Lean aesthetic", undefined, "10 weeks");
-      const week12 = calculatePhysiqueCore(80, 180, 30, "male", "Sedentary", 15, "Muscle Gain", "1–2 Years", "Lean aesthetic", undefined, "12 Weeks");
-      expect(week10.targetCalories).toBe(week12.targetCalories);
-
-      const week30 = calculatePhysiqueCore(80, 180, 30, "male", "Sedentary", 15, "Muscle Gain", "1–2 Years", "Lean aesthetic", undefined, "30 weeks");
-      const year1 = calculatePhysiqueCore(80, 180, 30, "male", "Sedentary", 15, "Muscle Gain", "1–2 Years", "Lean aesthetic", undefined, "1 Year");
-      expect(week30.targetCalories).toBe(year1.targetCalories);
-      
-      const month5 = calculatePhysiqueCore(80, 180, 30, "male", "Sedentary", 15, "Muscle Gain", "1–2 Years", "Lean aesthetic", undefined, "5 months");
-      const week24 = calculatePhysiqueCore(80, 180, 30, "male", "Sedentary", 15, "Muscle Gain", "1–2 Years", "Lean aesthetic", undefined, "24 Weeks");
-      expect(month5.targetCalories).toBe(week24.targetCalories);
+      for (const [timeline, expected] of fixtures) {
+        const result = calculatePhysiqueCore(100, 180, 30, "male", "Very Active", 15, "Muscle Gain", "0–1 Years", "Lean aesthetic", undefined, timeline);
+        expect(result.targetCalories).toBe(expected);
+      }
     });
 
     it("6. The macro identity holds (excluding fixture G)", () => {

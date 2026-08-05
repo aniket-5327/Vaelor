@@ -570,6 +570,39 @@ When writing a spec, ask for the expected value, not the expected relationship
 — and if you catch yourself writing "assert that X differs from Y", write down
 what X and Y actually are instead.
 
+### One fixture per band tests the middles, not the boundaries
+
+Same day, one layer deeper, and this one survived the first fix. Task 7
+replaced both weak assertions with measured value tables — a row per FFMI
+category, both genders, all five bands. The timeline mutation started failing
+immediately. **The FFMI mutation still passed**, and the implementer said so
+plainly rather than reporting the task complete:
+
+> This mutation STILL PASSES (142/142 passing). The rewrite has not achieved
+> anything for this mutation because the provided test table skips the FFMI=20
+> band entirely.
+
+That diagnosis is correct. Changing the female "Advanced" ceiling from `< 21`
+to `< 20` only reclassifies an adjusted FFMI **between 20 and 21**. The table
+had a row at 19 and a row at 21; both keep their category either way, so
+nothing moved. Full band coverage, zero boundary coverage.
+
+**The rule:** a table with one representative per band proves each band's
+middle works. It cannot detect a threshold that moved, because a moved
+threshold only changes answers inside the range it crossed. **To catch a
+boundary, you need a fixture inside the boundary** — `bioCalculators.test.ts`
+now carries a row at weight 83 (adjusted FFMI 20.49) for exactly that, labelled
+as a boundary guard so it does not look redundant and get "tidied" away. Add
+one whenever you add a band.
+
+**And the honest-failure report is the point.** `.agents/PROMPT_PREAMBLE.md`
+records that across 200 commits, the number of times this repo's agent
+volunteered "could not verify", "untested" or "I was wrong" was **zero**. Here
+it volunteered "the rewrite has not achieved anything", unprompted, in a report
+it could have ended one heading earlier and looked successful. That is rule 7
+working, and it is the only reason this gap was found on the same day rather
+than by a user with a misclassified physique.
+
 ## Before every commit
 
 1. `npm test` — vitest, ~2s. Cheapest check here and the only one that catches

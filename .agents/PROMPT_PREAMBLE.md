@@ -223,6 +223,16 @@ Five things make it work:
   supplied (`expect(a / b).toBeCloseTo(1.65 / 1.2, 2)` is fine — the constant is
   the anchor).
 
+- **For anything banded, give boundary values, not just one per band.** The
+  fix above was not enough on its own. Task 7 handed over a full five-band FFMI
+  table with measured categories, and the band mutation *still* passed: moving
+  the female "Advanced" ceiling from `< 21` to `< 20` only reclassifies values
+  between 20 and 21, and the table jumped from 19 straight to 21. One
+  representative per band proves the middles work and says nothing about the
+  edges. Pick a fixture that sits just inside each threshold, and label it in
+  the spec as a boundary guard so it does not read as a duplicate row and get
+  removed by the next person tidying up.
+
 - **Ask for output under fixed headings, not "paste the output".** Rule 3 says
   never claim a check passed without pasting what it printed; task 6's
   acceptance said "paste the real output of each" and got "npm run lint and
