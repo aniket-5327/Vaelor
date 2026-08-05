@@ -1,3 +1,5 @@
+import { safeSetItem } from "./storageSync";
+
 // ─── Schema version — increment when WorkoutTemplateItem or WorkoutTemplate shape changes ──
 const SCHEMA_VERSION = 1;
 
@@ -125,7 +127,7 @@ export function saveWorkoutTemplates(templates: WorkoutTemplate[]): void {
     const tombstones = existing.filter((e) => !!e._deletedAt);
     const liveIds = new Set(templates.map((t) => t.id));
     const keptTombstones = tombstones.filter((t) => !liveIds.has(t.id));
-    localStorage.setItem(WORKOUT_TEMPLATES_KEY, JSON.stringify([...templates, ...keptTombstones]));
+    safeSetItem(WORKOUT_TEMPLATES_KEY, JSON.stringify([...templates, ...keptTombstones]));
   } catch {
     // Non-fatal — storage full or private mode
   }
@@ -181,7 +183,7 @@ export function markWorkoutTemplateDeletedLocally(id: string): void {
     const updated = cached.map((e) =>
       e.id === id ? { ...e, _deletedAt: now } : e
     );
-    localStorage.setItem(WORKOUT_TEMPLATES_KEY, JSON.stringify(updated));
+    safeSetItem(WORKOUT_TEMPLATES_KEY, JSON.stringify(updated));
   } catch {
     // Non-fatal
   }
@@ -193,7 +195,7 @@ export function removeWorkoutTombstone(id: string): void {
     // Never write a list derived from a read that failed.
     if (!cached) return;
     const updated = cached.filter((e) => e.id !== id);
-    localStorage.setItem(WORKOUT_TEMPLATES_KEY, JSON.stringify(updated));
+    safeSetItem(WORKOUT_TEMPLATES_KEY, JSON.stringify(updated));
   } catch {
     // Non-fatal
   }

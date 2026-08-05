@@ -1,4 +1,5 @@
 import { NIFood } from "../types";
+import { safeSetItem } from "./storageSync";
 
 // ─── Schema version — increment when TemplateItem or MealTemplate shape changes ──
 const SCHEMA_VERSION = 1;
@@ -138,7 +139,7 @@ export function saveTemplates(templates: MealTemplate[]): void {
     const liveIds = new Set(templates.map((t) => t.id));
     // Drop tombstones whose ID has re-appeared as a live entry (resurrection wins)
     const keptTombstones = tombstones.filter((t) => !liveIds.has(t.id));
-    localStorage.setItem(MEAL_TEMPLATES_KEY, JSON.stringify([...templates, ...keptTombstones]));
+    safeSetItem(MEAL_TEMPLATES_KEY, JSON.stringify([...templates, ...keptTombstones]));
   } catch {
     // Non-fatal — storage full or private mode
   }
@@ -201,7 +202,7 @@ export function markTemplateDeletedLocally(id: string): void {
     const updated = cached.map((e) =>
       e.id === id ? { ...e, _deletedAt: now } : e
     );
-    localStorage.setItem(MEAL_TEMPLATES_KEY, JSON.stringify(updated));
+    safeSetItem(MEAL_TEMPLATES_KEY, JSON.stringify(updated));
   } catch {
     // Non-fatal
   }
@@ -218,7 +219,7 @@ export function removeTombstone(id: string): void {
     // from a read that failed.
     if (!cached) return;
     const updated = cached.filter((e) => e.id !== id);
-    localStorage.setItem(MEAL_TEMPLATES_KEY, JSON.stringify(updated));
+    safeSetItem(MEAL_TEMPLATES_KEY, JSON.stringify(updated));
   } catch {
     // Non-fatal
   }

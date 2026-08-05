@@ -332,7 +332,7 @@ export function addToDeletedLogs(id: string): void {
       if (oldest === undefined) break;
       ids.delete(oldest);
     }
-    localStorage.setItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, JSON.stringify(Array.from(ids)));
+    safeSetItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, JSON.stringify(Array.from(ids)));
   } catch {
     // Non-fatal
   }

@@ -43,7 +43,7 @@
 import { db, auth, CLOUD_SYNC_ENABLED, ensureFirestoreReady } from "./firebase";
 import { DailyUsage, MeteredFeature } from "../types";
 import { FREE_TIER_DAILY_LIMITS } from "./subscription";
-import { LOCAL_STORAGE_KEYS } from "./storageSync";
+import { LOCAL_STORAGE_KEYS, safeSetItem } from "./storageSync";
 
 const LOCAL_CACHE_PREFIX = "vaelor_daily_usage_";
 
@@ -149,7 +149,7 @@ function guardDateKey(uid: string, computed: string): string {
 
   if (seen !== effective) {
     try {
-      localStorage.setItem(storageKey, effective);
+      safeSetItem(storageKey, effective);
     } catch {
       // Best-effort only — never block a usage check on the guard.
     }
@@ -183,7 +183,7 @@ function readLocalCache(uid: string, dateKey: string): DailyUsage {
 
 function writeLocalCache(uid: string, usage: DailyUsage): void {
   try {
-    localStorage.setItem(cacheKey(uid, usage.date), JSON.stringify(usage));
+    safeSetItem(cacheKey(uid, usage.date), JSON.stringify(usage));
   } catch {
     // Best-effort cache only — never block on it.
   }

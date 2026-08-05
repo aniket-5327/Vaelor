@@ -23,6 +23,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeLocalStorage, installFakeLocalStorage } from "../test/fakeLocalStorage";
+import { setStorageFailureHandler } from "./storageSync";
 import {
   CachedEntry,
   MEAL_TEMPLATES_KEY,
@@ -232,3 +233,20 @@ describe("mergeTemplates — a local delete must not be undone by a stale cloud 
     expect(mergeTemplates(cloud, local).map((t) => t.id)).toEqual(["a", "b"]);
   });
 });
+
+describe("safeSetItem integration — write failures report via storage failure handler", () => {
+  it("saveTemplates reports write failure when storage.failure is write", () => {
+    storage.seed(MEAL_TEMPLATES_KEY, []);
+    storage.failure = "write";
+    const handler = vi.fn();
+    setStorageFailureHandler(handler);
+    try {
+      saveTemplates([makeTemplate("a")]);
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(handler).toHaveBeenCalledWith(MEAL_TEMPLATES_KEY, expect.anything());
+    } finally {
+      setStorageFailureHandler(null);
+    }
+  });
+});
+

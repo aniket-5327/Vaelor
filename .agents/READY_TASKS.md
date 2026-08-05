@@ -2014,7 +2014,7 @@ their score was, what it is now, and what they notice. The numbers in the Group
 
 ## Task 10 — test the other half of the recovery engine
 
-**Status:** open, READY · **Priority:** high (the two functions task 8 left out;
+**Status:** **DONE 2026-08-05** · **Priority:** high (the two functions task 8 left out;
 between them they decide what the app *tells the user to do*)
 **Written 2026-08-05, measured not calculated.** Every value and every string
 below came from running the current code against these exact fixtures.
@@ -2252,7 +2252,7 @@ now, with a real example.
 
 ## Task 2 (RESPECCED) — ten writes never reach `safeSetItem` at all
 
-**Status:** open, READY · **Priority:** high (silent data loss on user-authored
+**Status:** **DONE 2026-08-05** · **Priority:** high (silent data loss on user-authored
 content, and it is the last unaddressed piece of `CLAUDE.md` priority 3)
 **Respecced 2026-08-05.** The original task 2 above asked whether the 85
 callers that discard `safeSetItem`'s return value should each warn the user.

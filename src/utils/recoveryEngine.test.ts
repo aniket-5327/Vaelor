@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { FoodLog, SleepLog, WeightLog } from "../types";
 import { getAdherenceDateStr } from "./timeTracker";
-import { computeCalibration, computeRecoveryData } from "./recoveryEngine";
+import { computeCalibration, computeRecoveryData, computeTopActionFacts, computeAdaptiveTargetReview } from "./recoveryEngine";
 
 const NOW = Date.UTC(2026, 7, 5, 12, 0, 0);   // midday — clear of the 4:30 AM rollover
 const DAY = 24 * 60 * 60 * 1000;
@@ -336,6 +336,252 @@ describe("recoveryEngine", () => {
       for (let i = 1; i < scores.length; i++) {
         expect(scores[i]).toBeGreaterThan(scores[i - 1]);
       }
+    });
+  });
+
+  describe("Group 10 — computeTopActionFacts", () => {
+    // TRAP 1: Weekend fixture days are 3 (Sun Aug 2 2026) and 4 (Sat Aug 1 2026)
+    // TRAP 2: Do NOT assert missingDayNames (wall clock dependent)
+
+    const facts = (recoveryData: ReturnType<typeof run>, strategy = "Cut") =>
+      computeTopActionFacts({ recoveryData, targetCals: 2000, targetPro: 150, strategy });
+
+    it("short-circuits when locked", () => {
+      const result = facts(run([perfectFood(0)], [sleep(0, 480)], []));
+      expect(result).toEqual([]);
+    });
+
+    it("protein patterns", () => {
+      // (2000, 100) consistent
+      const res1 = facts(run(DAYS7.map(d => food(d, 2000, 100, 200, 60)), DAYS7.map(d => sleep(d, 480)), []));
+      const proFact1 = res1.find(f => f.type === "protein");
+      expect(proFact1).toBeDefined();
+      expect(proFact1).toMatchObject({
+        pattern: "consistent",
+        lowProDaysCount: 7,
+        trackedProDays: 7,
+        wkdayProAvg: 100,
+        wkendProAvg: 100,
+        avgDailyPro: 100,
+        deficit: 50,
+        foodHint: "meal",
+        impact: 75,
+      });
+
+      // (1800, 100) lowIntake
+      const res2 = facts(run(DAYS7.map(d => food(d, 1800, 100, 200, 60)), DAYS7.map(d => sleep(d, 480)), []));
+      const proFact2 = res2.find(f => f.type === "protein");
+      expect(proFact2).toBeDefined();
+      expect(proFact2).toMatchObject({
+        pattern: "lowIntake",
+        lowProDaysCount: 7,
+        trackedProDays: 7,
+        wkdayProAvg: 100,
+        wkendProAvg: 100,
+        avgDailyPro: 100,
+        deficit: 50,
+        foodHint: "meal",
+        impact: 75,
+      });
+
+      // 145 protein on weekdays, 100 on weekend (days 3 and 4)
+      const weekendDropFood = DAYS7.map(d => (d === 3 || d === 4) ? food(d, 2000, 100, 200, 60) : food(d, 2000, 145, 200, 60));
+      const res3 = facts(run(weekendDropFood, DAYS7.map(d => sleep(d, 480)), []));
+      const proFact3 = res3.find(f => f.type === "protein");
+      expect(proFact3).toBeDefined();
+      expect(proFact3?.pattern).toBe("weekendDrop");
+      expect(proFact3?.lowProDaysCount).toBe(2);
+      expect(proFact3?.wkdayProAvg).toBe(145);
+      expect(proFact3?.wkendProAvg).toBe(100);
+      expect(proFact3?.avgDailyPro).toBeCloseTo(132.14285714285714, 4);
+      expect(proFact3?.deficit).toBeCloseTo(17.85714285714286, 4);
+    });
+
+    it("calorie facts", () => {
+      // (1700, 150) deficit
+      const res1 = facts(run(DAYS7.map(d => food(d, 1700, 150, 200, 60)), DAYS7.map(d => sleep(d, 480)), []));
+      const calFact1 = res1.find(f => f.type === "calorieDeficit");
+      expect(calFact1).toBeDefined();
+      expect(calFact1).toMatchObject({
+        pattern: "general",
+        wkdayCalAvg: 1700,
+        wkendCalAvg: 1700,
+        calDiff: 300,
+        trackedCalDays: 7,
+        impact: 45,
+      });
+
+      // (2400, 150) surplus
+      const res2 = facts(run(DAYS7.map(d => food(d, 2400, 150, 200, 60)), DAYS7.map(d => sleep(d, 480)), []));
+      const calFact2 = res2.find(f => f.type === "calorieSurplus");
+      expect(calFact2).toBeDefined();
+      expect(calFact2).toMatchObject({
+        surplus: 400,
+        avgDailyCals: 2400,
+        impact: 60,
+      });
+    });
+
+    it("sleep fact", () => {
+      const res = facts(run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 360)), []));
+      const sleepFact = res.find(f => f.type === "sleep");
+      expect(sleepFact).toBeDefined();
+      expect(sleepFact).toMatchObject({
+        pattern: "duration",
+        sleepVariance: 0,
+        avgSleepHours: 6,
+        sleepDeficit: 1,
+        impact: 45,
+      });
+    });
+
+    it("weight-trend facts", () => {
+      // cutGain
+      const weightLogsGain = [weigh(6, 79), weigh(4, 79.3), weigh(2, 79.6), weigh(0, 80)];
+      const resGain = facts(run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogsGain, "Cut"));
+      const wtFact1 = resGain.find(f => f.type === "weightTrend");
+      expect(wtFact1).toBeDefined();
+      expect(wtFact1?.pattern).toBe("cutGain");
+      expect(wtFact1?.weeklyWeightDelta).toBeCloseTo(1.1549999999999991, 4);
+      expect(wtFact1?.impact).toBeCloseTo(46.64999999999998, 4);
+
+      // cutLossFast
+      const weightLogsLoss = [weigh(6, 80), weigh(4, 79.4), weigh(2, 78.8), weigh(0, 78.2)];
+      const resLoss = facts(run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogsLoss, "Cut"));
+      const wtFact2 = resLoss.find(f => f.type === "weightTrend");
+      expect(wtFact2).toBeDefined();
+      expect(wtFact2?.pattern).toBe("cutLossFast");
+      expect(wtFact2?.weeklyWeightDelta).toBeCloseTo(-2.1, 4);
+      expect(wtFact2?.impact).toBeCloseTo(51.00000000000001, 4);
+    });
+
+    it("consistency fact", () => {
+      const HISTORY = [14, 15, 16, 17, 18, 19, 20];
+      const establishedData = run(
+        [...HISTORY.map(perfectFood), ...DAYS7.slice(0, 3).map(perfectFood)],
+        [...HISTORY.map(d => sleep(d, 480)), ...DAYS7.map(d => sleep(d, 480))],
+        [],
+        "Cut"
+      );
+      expect(establishedData.isLocked).toBe(false);
+      expect(establishedData.consistencyScore).toBe(43);
+
+      const res = facts(establishedData);
+      const conFact = res.find(f => f.type === "consistency");
+      expect(conFact).toBeDefined();
+      expect(conFact).toMatchObject({
+        type: "consistency",
+        missingDays: 4,
+        consistencyScore: 43,
+        impact: 11.4,
+      });
+      // Do NOT assert missingDayNames - Trap 2
+    });
+
+    it("ordering and slice limit (tie-breaking is insertion order)", () => {
+      // 7 days (1800, 100), sleep 480 -> protein (75), calorieDeficit (30)
+      const res1 = facts(run(DAYS7.map(d => food(d, 1800, 100, 200, 60)), DAYS7.map(d => sleep(d, 480)), []));
+      expect(res1.map(f => f.type)).toEqual(["protein", "calorieDeficit"]);
+
+      // 7 days (1700, 100), sleep 360 -> protein (75), calorieDeficit (45), sleep (45)
+      // Insertion order tie-break for 45: calorieDeficit pushed before sleep
+      const res2 = facts(run(DAYS7.map(d => food(d, 1700, 100, 200, 60)), DAYS7.map(d => sleep(d, 360)), []));
+      expect(res2.map(f => f.type)).toEqual(["protein", "calorieDeficit", "sleep"]);
+    });
+  });
+
+  describe("Group 11 — computeAdaptiveTargetReview", () => {
+    it("no weigh-ins at all (GRAY)", () => {
+      const recoveryData = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), []);
+      const review = computeAdaptiveTargetReview(recoveryData, "Cut", 2000);
+
+      expect(review.isAvailable).toBe(false);
+      expect(review.severity).toBe("GRAY");
+      expect(review.verdict).toBe("Tracking data is insufficient");
+      expect(review.recommendationText).toBe("Maintain 2000 kcal");
+      expect(review.recommendedCalories).toBe(2000);
+      expect([
+        review.evidenceWeightTrend,
+        review.evidenceCalorieAdherence,
+        review.evidenceRecoveryScore,
+        review.evidenceLoggedDays,
+      ]).toEqual([
+        "Weight trend: No trend data",
+        "Calorie adherence: 100%",
+        "Recovery score: 93%",
+        "Logged days: 7/28",
+      ]);
+    });
+
+    it("80, 80, 80, 80 — Cut (RED)", () => {
+      const weightLogs = [weigh(6, 80), weigh(4, 80), weigh(2, 80), weigh(0, 80)];
+      const recoveryData = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Cut");
+      const review = computeAdaptiveTargetReview(recoveryData, "Cut", 2000);
+
+      expect(review.isAvailable).toBe(true);
+      expect(review.severity).toBe("RED");
+      expect(review.verdict).toBe("Fat loss has stalled");
+      expect(review.recommendationText).toBe("Reduce to 1850 kcal");
+      expect(review.recommendedCalories).toBe(1850);
+      expect(review.evidenceWeightTrend).toBe("Weight trend: +0.00 kg/week");
+      expect(review.evidenceRecoveryScore).toBe("Recovery score: 96%");
+      expect(review.reasonText).toBe(
+        "Your weight is stagnant at +0.00 kg/week while calorie adherence is high (100%), indicating your current caloric floor is too close to maintenance."
+      );
+    });
+
+    it("80, 79.4, 78.8, 78.2 — Cut, sleep 360 (AMBER losing fast)", () => {
+      const weightLogs = [weigh(6, 80), weigh(4, 79.4), weigh(2, 78.8), weigh(0, 78.2)];
+      const recoveryData = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 360)), weightLogs, "Cut");
+      const review = computeAdaptiveTargetReview(recoveryData, "Cut", 2000);
+
+      expect(review.isAvailable).toBe(true);
+      expect(review.severity).toBe("AMBER");
+      expect(review.verdict).toBe("Recovery suggests calories are too low");
+      expect(review.recommendationText).toBe("Increase to 2150 kcal");
+      expect(review.recommendedCalories).toBe(2150);
+      expect(review.evidenceWeightTrend).toBe("Weight trend: -2.10 kg/week");
+      expect(review.evidenceRecoveryScore).toBe("Recovery score: 77%");
+    });
+
+    it("80, 80.01, 80.02, 80.03 — Lean Bulk (AMBER bulk slow)", () => {
+      const weightLogs = [weigh(6, 80), weigh(4, 80.01), weigh(2, 80.02), weigh(0, 80.03)];
+      const recoveryData = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Lean Bulk");
+      const review = computeAdaptiveTargetReview(recoveryData, "Lean Bulk", 2000);
+
+      expect(review.isAvailable).toBe(true);
+      expect(review.severity).toBe("AMBER");
+      expect(review.verdict).toBe("Bulk progress is slower than expected");
+      expect(review.recommendationText).toBe("Increase to 2150 kcal");
+      expect(review.recommendedCalories).toBe(2150);
+      expect(review.evidenceWeightTrend).toBe("Weight trend: +0.03 kg/week");
+      expect(review.evidenceRecoveryScore).toBe("Recovery score: 96%");
+    });
+
+    it("80, 79.85, 79.7, 79.55 — Cut (GREEN)", () => {
+      const weightLogs = [weigh(6, 80), weigh(4, 79.85), weigh(2, 79.7), weigh(0, 79.55)];
+      const recoveryData = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Cut");
+      const review = computeAdaptiveTargetReview(recoveryData, "Cut", 2000);
+
+      expect(review.isAvailable).toBe(true);
+      expect(review.severity).toBe("GREEN");
+      expect(review.verdict).toBe("Target is correctly calibrated");
+      expect(review.recommendationText).toBe("Target Appears Correct");
+      expect(review.recommendedCalories).toBe(2000);
+      expect([
+        review.evidenceWeightTrend,
+        review.evidenceCalorieAdherence,
+        review.evidenceRecoveryScore,
+        review.evidenceLoggedDays,
+      ]).toEqual([
+        "Weight trend: -0.53 kg/week",
+        "Calorie adherence: 100%",
+        "Recovery score: 100%",
+        "Logged days: 7/28",
+      ]);
+      expect(review.reasonText).toBe(
+        "Your weight is decreasing at 0.53 kg/week while recovery remains above 80%, which matches your target range."
+      );
     });
   });
 });
