@@ -2902,7 +2902,8 @@ Update this task's status to DONE with the commit hash, in the same commit —
 
 ## Task 12 — test `workoutTemplates.ts`
 
-**Status:** open, READY · **Priority:** high (twin of `templates.ts` — handles saved workout templates, tombstones, and merge logic; zero test coverage today)
+**Status:** DONE · `src/utils/workoutTemplates.test.ts` created 2026-08-05.
+27 tests (263 total), all mutations caught. · **Priority:** high (twin of `templates.ts` — handles saved workout templates, tombstones, and merge logic; zero test coverage today)
 **Written 2026-08-05, measured not calculated.** Every expected value in this spec came from running a probe against the current code and reading its output. Do not recalculate any of them.
 
 ---
@@ -3113,8 +3114,15 @@ Re-verify every line number with `view_file` (or `sed`) before editing. Line num
 | M3 | `workoutTemplates.ts:94` | `if (!raw) return [];` → `if (!raw) return null;` | Group 2 `loadCached_empty`: missing key should return `[]`, but returns `null` |
 | M4 | `workoutTemplates.ts:126` | `if (!existing) return;` → `const existing2 = existing ?? [];` and use `existing2` below — i.e. reintroduce the historical `?? []` defect | Group 3 failed-read guard: writes go 0 → **1**. **Do NOT simply delete the guard** — `existing` is then `null`, `existing.filter` throws, the surrounding `catch {}` swallows it, and writes stay 0. Measured: deleting the guard changes nothing. |
 | M5 | `workoutTemplates.ts:152` | `withNew.length - WORKOUT_TEMPLATES_MAX` → `withNew.length - 1` | Group 4 10-to-10 capacity test: drops wrong number of items |
-| M6 | `workoutTemplates.ts:181` | `if (!cached) return;` → remove guard | Group 6 failed read guard: `markWorkoutTemplateDeletedLocally` under `failure = "read"` should attempt 1 write instead of 0 |
+| M6 | `workoutTemplates.ts:178` | `const cached = loadCachedWorkoutTemplates();` → `... ?? [];` — the historical `?? []` defect | Group 6 failed-read guard: writes go 0 → **1**. **Do NOT delete the guard at :181** — `cached` is then `null`, `cached.map` throws, the surrounding `catch {}` swallows it, and writes stay 0. Measured 2026-08-05: deleting the guard leaves the whole suite green at 263. Same shape as M4. |
 | M7 | `workoutTemplates.ts:225` | `entry._deletedAt > existing.updatedAt` → `>=` | Group 7 **equal-timestamp row only** — `["Cloud"]` becomes `[]`. The other two tombstone rows (2000 vs 1000, 2000 vs 3000) are unchanged by this mutation and cannot detect it. |
+
+**M4 and M6 are the same shape, and it is worth naming.** Both guards sit
+inside a `try`/`catch`. Deleting either one does not produce a write — it
+produces a `TypeError` on `null`, which the catch swallows, so the suite stays
+green and the mutation proves nothing. Both had to be mutated into the
+*historical defect* instead (`?? []`), which is the thing the guard actually
+exists to prevent. Measured both ways on 2026-08-05.
 
 Apply one at a time. Revert before the next. For each, paste:
 - the mutated line
