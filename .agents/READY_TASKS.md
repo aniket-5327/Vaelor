@@ -2897,3 +2897,256 @@ Apply one at a time. Revert before the next. For each, paste:
 
 Update this task's status to DONE with the commit hash, in the same commit —
 `AGENTS.md` rule 4.
+
+---
+
+## Task 12 — test `workoutTemplates.ts`
+
+**Status:** open, READY · **Priority:** high (twin of `templates.ts` — handles saved workout templates, tombstones, and merge logic; zero test coverage today)
+**Written 2026-08-05, measured not calculated.** Every expected value in this spec came from running a probe against the current code and reading its output. Do not recalculate any of them.
+
+---
+
+### OBJECTIVE
+
+Add a comprehensive unit test suite for `src/utils/workoutTemplates.ts` in a new file `src/utils/workoutTemplates.test.ts`. The target file must not be modified.
+
+---
+
+### FILES IN SCOPE
+
+```
+src/utils/workoutTemplates.test.ts   (create — does not exist today)
+```
+
+Nothing else. Do not edit `workoutTemplates.ts` or any other source or test file.
+
+---
+
+### WHY
+
+`src/utils/workoutTemplates.ts` (256 lines) is the structural twin of `templates.ts`. It manages the user's saved workout templates, handles validation, raw cache parsing, live template filtering, tombstones for offline sync/delete, upsert with capacity enforcement (`WORKOUT_TEMPLATES_MAX = 10`), and Firestore cloud merge.
+
+The worst defect this repository ever had was in `templates.ts` (the meal template equivalent): a loader that failed to read `localStorage` (e.g. JSON syntax error, SecurityError in private mode) returned `[]` instead of `null`. Callers could not tell the difference between "user has no templates" and "read failed", so a delete operation written as `cached.map(...)` wrote `[]` back to storage — wiping out every template the user owned. `workoutTemplates.ts` was written to avoid this defect, but has **zero unit tests** proving that corrupt storage, failed reads, tombstones, and capacity bounds behave safely under storage failures or edits.
+
+---
+
+### TRAPS
+
+**Trap 1 — `loadCachedWorkoutTemplates` vs `loadWorkoutTemplates` returns on unreadable storage:**
+- On corrupt JSON or `getItem` error, `loadCachedWorkoutTemplates()` returns `null` (line 100), while on missing key (`!raw`) or non-array JSON (`!Array.isArray(parsed)`) it returns `[]` (lines 94, 96).
+- `loadWorkoutTemplates()` returns `null` when `loadCachedWorkoutTemplates()` returns `null` (line 112).
+- Assert `null` vs `[]` distinction explicitly — returning `[]` on read failure was the data-loss bug.
+
+**Trap 2 — Never write on a failed read (`NEVER DERIVE A WRITE FROM A READ THAT FAILED`):**
+- `saveWorkoutTemplates(templates)` aborts if `loadCachedWorkoutTemplates()` returns `null` (line 126).
+- `saveWorkoutTemplate(template)` returns `null` if `loadWorkoutTemplates()` returns `null` (line 143).
+- `deleteWorkoutTemplate(id)` returns `null` if `loadWorkoutTemplates()` returns `null` (line 168).
+- `markWorkoutTemplateDeletedLocally(id)` aborts if `loadCachedWorkoutTemplates()` returns `null` (line 181).
+- `removeWorkoutTombstone(id)` aborts if `loadCachedWorkoutTemplates()` returns `null` (line 196).
+- When `storage.failure = "read"` is set using `FakeLocalStorage`, all write functions MUST make 0 write attempts (`storage.writesTo(WORKOUT_TEMPLATES_KEY) === 0`). Asserting `peek()` or store contents is NOT enough because a throwing write also leaves store untouched.
+
+**Trap 3 — Preserving tombstones across `saveWorkoutTemplates`:**
+- `saveWorkoutTemplates` re-appends existing tombstones (`_deletedAt` set) from `loadCachedWorkoutTemplates()`.
+- If a live template has the same ID as a tombstone, `keptTombstones` filters it out (line 129).
+
+**Trap 4 — `saveWorkoutTemplate` capacity enforcement (`WORKOUT_TEMPLATES_MAX = 10`):**
+- When adding an 11th template, `withNew.length > 10` slices the LAST 10 items (`withNew.slice(withNew.length - 10)`), dropping the OLDEST template (index 0 of array).
+- Updating an existing template does NOT trim capacity, even if 10 items exist.
+
+**Trap 5 — Validation failure drops individual entries:**
+- `validateWorkoutTemplates` drops entries where `exerciseName` is missing/empty, or `targetSets` is not a positive number (`<= 0`, `NaN`, non-number), or `items` is empty array.
+- Whole template is dropped if even ONE item inside `items` fails validation.
+
+**Trap 6 — Merge conflict resolution and tombstone resurrection:**
+- `mergeWorkoutTemplates` compares `updatedAt` for live entries, higher `updatedAt` wins.
+- If local entry has `_deletedAt`: if `!existing || entry._deletedAt > existing.updatedAt`, the template is deleted from index.
+- BUT if cloud template exists with `existing.updatedAt >= entry._deletedAt`, the cloud template wins (resurrected/restored!).
+- Merge results are sorted by `createdAt` ascending and sliced to last `WORKOUT_TEMPLATES_MAX` (10).
+
+---
+
+### TARGET SET
+
+All values measured from the probe. Use `installFakeLocalStorage()` from `src/test/fakeLocalStorage`.
+
+#### Helper shape
+
+```ts
+function makeTemplate(id: string, overrides: Partial<WorkoutTemplate> = {}): WorkoutTemplate {
+  return {
+    id,
+    name: `Workout ${id}`,
+    createdAt: 1_700_000_000_000,
+    updatedAt: 1_700_000_000_000,
+    schemaVersion: WORKOUT_TEMPLATE_SCHEMA_VERSION,
+    items: [
+      { exerciseName: "Bench Press", targetSets: 4 },
+    ],
+    ...overrides,
+  };
+}
+```
+
+---
+
+#### Group 1 — `validateWorkoutTemplates`
+
+| Case | Input | Expected Output | console.warn |
+|---|---|---|---|
+| valid template | valid `t1` | `[t1]` | no warning |
+| `null` entry | `null` | dropped (`[]`) | `Dropping entry from testSource: not an object null` |
+| non-object | `"not an object"` | dropped (`[]`) | `Dropping entry from testSource: not an object not an object` |
+| missing name/items | `{ id: "t2" }` | dropped (`[]`) | `Dropping template "t2" from testSource: missing or empty name` |
+| empty items array | `{ id: "t3", items: [] }` | dropped (`[]`) | `Dropping template "t3" from testSource: items must be a non-empty array` |
+| item missing `exerciseName` | `{ items: [{ exerciseName: "", targetSets: 3 }] }` | dropped (`[]`) | `item[0] in "t4": exerciseName missing or not a string` |
+| item `targetSets` = 0 | `{ items: [{ exerciseName: "Squat", targetSets: 0 }] }` | dropped (`[]`) | `targetSets "0" is not a positive number` |
+| item `targetSets` = -1 | `{ items: [{ exerciseName: "Squat", targetSets: -1 }] }` | dropped (`[]`) | `targetSets "-1" is not a positive number` |
+| item `targetSets` = NaN | `{ items: [{ exerciseName: "Squat", targetSets: NaN }] }` | dropped (`[]`) | `targetSets "NaN" is not a positive number` |
+| item `targetSets` = "3" (string) | `{ items: [{ exerciseName: "Squat", targetSets: "3" }] }` | dropped (`[]`) | `targetSets "3" is not a positive number` |
+
+---
+
+#### Group 2 — `loadCachedWorkoutTemplates` & `loadWorkoutTemplates`
+
+| Storage Content / State | `loadCachedWorkoutTemplates()` | `loadWorkoutTemplates()` |
+|---|---|---|
+| Key missing / empty | `[]` | `[]` |
+| Invalid JSON (`"invalid json {"`) | `null` | `null` |
+| Non-array JSON (`"{\"a\":1}"`) | `[]` | `[]` |
+| Array with 1 live template + 1 tombstoned (`_deletedAt` set) | `[t1, t2_tombstone]` (length 2) | `[t1]` (length 1, tombstone filtered out) |
+
+---
+
+#### Group 3 — `saveWorkoutTemplates` (tombstone preservation & read failure guard)
+
+| Scenario | Actions | `storage.writesTo(KEY)` | Stored Content |
+|---|---|---|---|
+| Storage contains tombstone `old_tomb` | Call `saveWorkoutTemplates([t1])` | `1` | `[t1, old_tomb]` (tombstone preserved) |
+| Read fails (`storage.failure = "read"`) | Call `saveWorkoutTemplates([t1])` | `0` | Store untouched (abort on failed read) |
+
+---
+
+#### Group 4 — `saveWorkoutTemplate` (upsert & capacity bounds)
+
+| Scenario | Initial Cache | Added Template | Resulting Array Length | Resulting IDs |
+|---|---|---|---|---|
+| Read fails (`failure = "read"`) | any | `t1` | `null` | N/A (0 write attempts) |
+| Update existing | `[t1(name: "Old")]` | `t1(name: "New")` | `1` | `["t1"]` (name updated to "New") |
+| 9 templates -> add 10th | 9 templates (`t_1`..`t_9`) | `t_10` | `10` | `["t_1" ... "t_10"]` (no drop) |
+| 10 templates -> add 11th | 10 templates (`t_1`..`t_10`) | `t_11` | `10` | `["t_2" ... "t_11"]` (`t_1` oldest dropped) |
+
+---
+
+#### Group 5 — `deleteWorkoutTemplate`
+
+| Scenario | Initial Cache | Operation | Return Value | `storage.writesTo(KEY)` |
+|---|---|---|---|---|
+| Read fails (`failure = "read"`) | `[t1, t2]` | `deleteWorkoutTemplate("t1")` | `null` | `0` |
+| Normal delete | `[t1, t2]` | `deleteWorkoutTemplate("t1")` | `[t2]` | `1` |
+
+---
+
+#### Group 6 — `markWorkoutTemplateDeletedLocally` & `removeWorkoutTombstone`
+
+| Function | Scenario | `storage.writesTo(KEY)` | Resulting Stored JSON |
+|---|---|---|---|
+| `markWorkoutTemplateDeletedLocally("t1")` | Read fails (`failure = "read"`) | `0` | Store untouched |
+| `markWorkoutTemplateDeletedLocally("t1")` | `[t1]` in store | `1` | `[{ ...t1, _deletedAt: <timestamp> }]` |
+| `removeWorkoutTombstone("t1")` | Read fails (`failure = "read"`) | `0` | Store untouched |
+| `removeWorkoutTombstone("t1")` | `[t1_tombstone, t2]` in store | `1` | `[t2]` |
+
+---
+
+#### Group 7 — `mergeWorkoutTemplates`
+
+| Conflict Scenario | Cloud | Local Cached | Merge Result |
+|---|---|---|---|
+| Local newer | `t1` (updatedAt: 1000, name: "Cloud") | `t1` (updatedAt: 2000, name: "Local") | `[t1(name: "Local")]` |
+| Cloud newer | `t1` (updatedAt: 3000, name: "Cloud") | `t1` (updatedAt: 2000, name: "Local") | `[t1(name: "Cloud")]` |
+| Local tombstone newer | `t1` (updatedAt: 1000) | `t1` (updatedAt: 1000, `_deletedAt`: 2000) | `[]` (deleted) |
+| Cloud newer than tombstone | `t1` (updatedAt: 3000, name: "Cloud Restored") | `t1` (updatedAt: 1000, `_deletedAt`: 2000) | `[t1(name: "Cloud Restored")]` |
+| **Tombstone EQUALS cloud updatedAt** | `t1` (updatedAt: 2000, name: "Cloud") | `t1` (updatedAt: 1000, `_deletedAt`: **2000**) | `[t1(name: "Cloud")]` — **cloud wins on a tie** |
+| 11 Cloud templates | 11 templates with decreasing `createdAt` (2000 down to 1990) | `[]` | 10 templates sorted by `createdAt` ascending (`t_10`..`t_1`) |
+
+The equal-timestamp row was added 2026-08-05 after review. It is the ONLY row
+M7 can be observed through: the other two tombstone rows (2000 vs 1000, and
+2000 vs 3000) give identical results under `>` and `>=`. Measured both ways —
+with `>` the cloud entry survives (`["Cloud"]`), with `>=` it is deleted
+(`[]`).
+
+---
+
+#### Group 8 — `createWorkoutTemplateId`
+
+| Function | Check | Expected |
+|---|---|---|
+| `createWorkoutTemplateId()` | Starts with `"wtpl_"` | `true` |
+
+---
+
+### FINDINGS
+
+No defects or copy mismatches found in `workoutTemplates.ts` during probe analysis. The code correctly handles null checks on storage read failures across all 6 mutation points (`loadCachedWorkoutTemplates`, `loadWorkoutTemplates`, `saveWorkoutTemplates`, `saveWorkoutTemplate`, `deleteWorkoutTemplate`, `markWorkoutTemplateDeletedLocally`, `removeWorkoutTombstone`). Assert all behaviors as specified without alteration.
+
+---
+
+### DO NOT
+
+- Do not edit `workoutTemplates.ts` or any other source file.
+- Do not use real `window.localStorage` — use `installFakeLocalStorage()` from `src/test/fakeLocalStorage`.
+- Do not assert store contents after a failed read — assert `storage.writesTo(WORKOUT_TEMPLATES_KEY) === 0`.
+- Do not omit tombstone preservation checks in `saveWorkoutTemplates`.
+
+---
+
+### ACCEPTANCE
+
+Re-verify every line number with `view_file` (or `sed`) before editing. Line numbers verified on 2026-08-05 against 256-line file.
+
+#### Mutations (verify `file:line` before applying each one)
+
+| ID | file:line | mutation | expected failing test |
+|---|---|---|---|
+| M1 | `workoutTemplates.ts:7` | `WORKOUT_TEMPLATES_MAX = 10` → `= 5` | Group 4 9-to-10 capacity test (should trim to 5 instead of 10) AND Group 7 11-template merge (should trim to 5) |
+| M2 | `workoutTemplates.ts:39` | `targetSets <= 0` → `targetSets < 0` | Group 1 item validation: `targetSets = 0` should now pass instead of being dropped |
+| M3 | `workoutTemplates.ts:94` | `if (!raw) return [];` → `if (!raw) return null;` | Group 2 `loadCached_empty`: missing key should return `[]`, but returns `null` |
+| M4 | `workoutTemplates.ts:126` | `if (!existing) return;` → `const existing2 = existing ?? [];` and use `existing2` below — i.e. reintroduce the historical `?? []` defect | Group 3 failed-read guard: writes go 0 → **1**. **Do NOT simply delete the guard** — `existing` is then `null`, `existing.filter` throws, the surrounding `catch {}` swallows it, and writes stay 0. Measured: deleting the guard changes nothing. |
+| M5 | `workoutTemplates.ts:152` | `withNew.length - WORKOUT_TEMPLATES_MAX` → `withNew.length - 1` | Group 4 10-to-10 capacity test: drops wrong number of items |
+| M6 | `workoutTemplates.ts:181` | `if (!cached) return;` → remove guard | Group 6 failed read guard: `markWorkoutTemplateDeletedLocally` under `failure = "read"` should attempt 1 write instead of 0 |
+| M7 | `workoutTemplates.ts:225` | `entry._deletedAt > existing.updatedAt` → `>=` | Group 7 **equal-timestamp row only** — `["Cloud"]` becomes `[]`. The other two tombstone rows (2000 vs 1000, 2000 vs 3000) are unchanged by this mutation and cannot detect it. |
+
+Apply one at a time. Revert before the next. For each, paste:
+- the mutated line
+- the test name that failed
+- the assertion diff
+
+#### npm test
+```
+<paste>
+```
+
+#### npm run lint
+```
+<paste>
+```
+
+#### npm run build
+```
+<paste>
+```
+
+#### Mutations
+```
+<one block per mutation>
+```
+
+#### git status --short
+```
+<paste — only src/utils/workoutTemplates.test.ts and .agents/READY_TASKS.md should appear>
+```
+
+### After this lands
+
+Update this task's status to DONE with the commit hash, in the same commit —
+`AGENTS.md` rule 4.

@@ -178,6 +178,34 @@ out which of the two above it is, and add a fixture that isolates it. Never
 quietly drop the mutation — a mutation you cannot make fail is a hole you have
 just measured.
 
+**DO NOT REASON ABOUT WHETHER A MUTATION BITES. MEASURE IT, IN THE PROBE.**
+Added 2026-08-05 after task 12, where two of seven mutations were dead on
+arrival and analysis alone had not caught it — by a model that had read the two
+paragraphs above.
+
+You already have the probe open at step 2. Before deleting it, apply each
+mutation to the source, re-run the probe, and check the measured value actually
+moves. It costs one extra run per mutation and it is the difference between a
+mutation list and a mutation list that works.
+
+The two that were dead, and why analysis missed them:
+
+- **M7** flipped `entry._deletedAt > existing.updatedAt` to `>=`. Every
+  tombstone fixture in the spec used 2000 vs 1000 or 2000 vs 3000 — neither is
+  a tie, so both give identical answers under `>` and `>=`. Measured, the
+  mutation changed nothing. The spec needed an equal-timestamp row, which is
+  now in it.
+- **M4** deleted a `if (!existing) return;` guard, expecting a write to appear.
+  It did not. `existing` becomes `null`, `existing.filter(...)` throws, and the
+  surrounding `catch {}` swallows the throw — so the write count stays 0 and
+  the test still passes. **A guard wrapped in a try/catch cannot be tested by
+  deleting the guard.** The mutation that works is the historical defect
+  itself: `const existing2 = existing ?? [];`. Measured, writes go 0 → 1.
+
+That second one generalises: **when the code you are mutating sits inside a
+`try`/`catch`, deleting a guard usually just moves the failure into the catch.**
+Mutate it into the WRONG BEHAVIOUR you are guarding against, not into a crash.
+
 **Then verify every line number you are about to write down:**
 
 ```
