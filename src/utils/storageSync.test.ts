@@ -1,0 +1,286 @@
+/**
+ * Tests for the storage layer every screen in the app reads through.
+ *
+ * Two distinct rules are being pinned here, and they pull in opposite
+ * directions on purpose:
+ *
+ *  1. A loader that COULD NOT READ returns `null` — "unknown". A key that was
+ *     simply never written returns `[]` — "empty, and I am sure". Callers act
+ *     on that difference; collapsing the two is what caused the data loss
+ *     documented in templates.test.ts.
+ *  2. A loader that read fine but found garbage INSIDE the payload drops the
+ *     garbage and keeps the rest. Corruption in one food log must not cost the
+ *     user the other 400.
+ *
+ * The nutrient ceilings are not arbitrary. Before they existed, a fat-fingered
+ * `999999999` or a forged cloud document was accepted verbatim and wrecked
+ * daily totals, macro bars, the adherence score and every chart's scaling.
+ */
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FakeLocalStorage, installFakeLocalStorage } from "../test/fakeLocalStorage";
+import {
+  DEFAULT_NOTIFICATION_PREFS,
+  LOCAL_STORAGE_KEYS,
+  addToDeletedLogs,
+  cleanFoodLogs,
+  cleanSleepLogs,
+  cleanWeightLogs,
+  loadDeletedLogIds,
+  loadFoodLogs,
+  loadNotificationPrefs,
+  loadSleepLogs,
+  loadWeeklySnapshots,
+  loadWeightLogs,
+  loadWorkoutLogs,
+  mergeLogs,
+  safeSetItem,
+  saveFoodLogs,
+} from "./storageSync";
+
+let storage: FakeLocalStorage;
+
+const validFoodLog = (id: string, timestamp = 1_700_000_000_000) => ({
+  id,
+  name: "Dal",
+  calories: 200,
+  protein: 12,
+  carbs: 30,
+  fats: 4,
+  timestamp,
+});
+
+beforeEach(() => {
+  storage = installFakeLocalStorage();
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+describe("loaders distinguish 'empty' from 'could not read'", () => {
+  // Table-driven so a new loader added without this contract is obvious.
+  const loaders: Array<[string, () => unknown, string]> = [
+    ["loadFoodLogs", loadFoodLogs, LOCAL_STORAGE_KEYS.FOOD_LOGS],
+    ["loadSleepLogs", loadSleepLogs, LOCAL_STORAGE_KEYS.SLEEP_LOGS],
+    ["loadWeightLogs", loadWeightLogs, LOCAL_STORAGE_KEYS.WEIGHT_LOGS],
+    ["loadWorkoutLogs", loadWorkoutLogs, LOCAL_STORAGE_KEYS.WORKOUT_LOGS],
+    ["loadWeeklySnapshots", loadWeeklySnapshots, LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS],
+  ];
+
+  it.each(loaders)("%s returns [] when the key was never written", (_name, load) => {
+    expect(load()).toEqual([]);
+  });
+
+  it.each(loaders)("%s returns null when storage throws", (_name, load) => {
+    storage.failure = "read";
+    expect(load()).toBeNull();
+  });
+
+  it.each(loaders)("%s returns null when the payload is corrupt", (_name, load, key) => {
+    storage.seed(key, "{{{ truncated write");
+    expect(load()).toBeNull();
+  });
+});
+
+describe("notification prefs", () => {
+  it("returns the defaults when nothing was ever saved", () => {
+    expect(loadNotificationPrefs()).toEqual(DEFAULT_NOTIFICATION_PREFS);
+  });
+
+  it("returns null — not the defaults — when storage is unreadable", () => {
+    // This distinction matters: silently handing back defaults would let a
+    // caller persist them over the user's real, still-intact settings.
+    storage.failure = "read";
+    expect(loadNotificationPrefs()).toBeNull();
+  });
+
+  it("repairs individual bad fields instead of discarding the whole object", () => {
+    storage.seed(LOCAL_STORAGE_KEYS.NOTIFICATION_PREFS, {
+      breakfast: { enabled: false, hour: 7, minute: 30 },
+      lunch: { enabled: true, hour: 99, minute: 15 },   // hour out of range
+      dinner: "not an object",
+    });
+
+    const prefs = loadNotificationPrefs();
+
+    expect(prefs?.breakfast).toEqual({ enabled: false, hour: 7, minute: 30 });
+    expect(prefs?.lunch).toEqual({ enabled: true, hour: DEFAULT_NOTIFICATION_PREFS.lunch.hour, minute: 15 });
+    expect(prefs?.dinner).toEqual(DEFAULT_NOTIFICATION_PREFS.dinner);
+  });
+});
+
+describe("cleanFoodLogs rejects impossible nutrition without dropping the good rows", () => {
+  it("keeps a valid log", () => {
+    expect(cleanFoodLogs([validFoodLog("a")])).toHaveLength(1);
+  });
+
+  it.each([
+    ["calories above the 19,000 kcal ceiling", { calories: 999_999_999 }],
+    ["negative protein", { protein: -1 }],
+    ["macros above the 2,020 g ceiling", { carbs: 5_000 }],
+    ["Infinity", { fats: Number.POSITIVE_INFINITY }],
+    ["NaN timestamp", { timestamp: Number.NaN }],
+    ["a numeric id", { id: 7 }],
+  ])("drops a log with %s", (_label, patch) => {
+    const logs = cleanFoodLogs([{ ...validFoodLog("bad"), ...patch }, validFoodLog("good")]);
+    expect(logs.map((l) => l.id)).toEqual(["good"]);
+  });
+
+  it("survives null, undefined and primitives in the array", () => {
+    expect(cleanFoodLogs([null, undefined, 42, "x", validFoodLog("good")]).map((l) => l.id)).toEqual(["good"]);
+  });
+
+  it("returns [] rather than throwing when handed a non-array", () => {
+    expect(cleanFoodLogs("not an array" as unknown as unknown[])).toEqual([]);
+  });
+});
+
+describe("cleanSleepLogs", () => {
+  it("migrates the legacy durationHours field to totalMinutes", () => {
+    const [log] = cleanSleepLogs([
+      { id: "a", durationHours: 7.5, quality: "Good", timestamp: 1_700_000_000_000 },
+    ]);
+    expect(log.totalMinutes).toBe(450);
+  });
+
+  it("rejects durations outside 30–960 minutes and unknown quality values", () => {
+    const logs = cleanSleepLogs([
+      { id: "short", totalMinutes: 10, quality: "Good", timestamp: 1 },
+      { id: "long", totalMinutes: 1_500, quality: "Good", timestamp: 1 },
+      { id: "quality", totalMinutes: 400, quality: "Amazing", timestamp: 1 },
+      { id: "ok", totalMinutes: 400, quality: "Optimal", timestamp: 1 },
+    ]);
+    expect(logs.map((l) => l.id)).toEqual(["ok"]);
+  });
+});
+
+describe("cleanWeightLogs", () => {
+  it("rejects weights outside 20–500 and keeps plausible ones", () => {
+    const logs = cleanWeightLogs([
+      { id: "low", weight: 5, timestamp: 1 },
+      { id: "high", weight: 900, timestamp: 1 },
+      { id: "ok", weight: 74.5, timestamp: 1 },
+    ]);
+    expect(logs.map((l) => l.id)).toEqual(["ok"]);
+  });
+});
+
+describe("safeSetItem never throws, and says whether it worked", () => {
+  it("returns true on success and actually stores the value", () => {
+    expect(safeSetItem("k", "v")).toBe(true);
+    expect(storage.peek("k")).toBe("v");
+  });
+
+  it("returns false instead of throwing when the write fails", () => {
+    storage.failure = "write";
+    expect(() => safeSetItem("k", "v")).not.toThrow();
+    expect(safeSetItem("k", "v")).toBe(false);
+  });
+
+  it("saveFoodLogs cleans before persisting, so corruption cannot round-trip", () => {
+    saveFoodLogs([validFoodLog("good"), { ...validFoodLog("bad"), calories: 999_999_999 }]);
+    expect(storage.peekJson<Array<{ id: string }>>(LOCAL_STORAGE_KEYS.FOOD_LOGS)?.map((l) => l.id)).toEqual(["good"]);
+  });
+
+  it("tells the user exactly once, no matter how many writes fail after that", async () => {
+    // The handler is one-shot by design (App.tsx shows a toast). A fresh module
+    // instance is required because `hasReportedFailure` is module-level state
+    // that survives between tests in the same file.
+    vi.resetModules();
+    const fresh = await import("./storageSync");
+    const onFailure = vi.fn();
+    fresh.setStorageFailureHandler(onFailure);
+
+    storage.failure = "write";
+    fresh.safeSetItem("a", "1");
+    fresh.safeSetItem("b", "2");
+    fresh.safeSetItem("c", "3");
+
+    expect(onFailure).toHaveBeenCalledTimes(1);
+    expect(onFailure.mock.calls[0][0]).toBe("a");
+  });
+
+  it("a throwing handler cannot break the write path", async () => {
+    vi.resetModules();
+    const fresh = await import("./storageSync");
+    fresh.setStorageFailureHandler(() => {
+      throw new Error("the toast component blew up");
+    });
+
+    storage.failure = "write";
+    expect(() => fresh.safeSetItem("k", "v")).not.toThrow();
+    expect(fresh.safeSetItem("k", "v")).toBe(false);
+  });
+});
+
+describe("tombstones — a deleted log must not come back from the cloud", () => {
+  it("loadDeletedLogIds returns an empty Set when nothing was deleted", () => {
+    expect(loadDeletedLogIds()).toEqual(new Set());
+  });
+
+  it("returns null when storage is unreadable, not an empty Set", () => {
+    // An empty Set would tell mergeLogs nothing was ever deleted, and every
+    // deleted log would be resurrected on the next sync.
+    storage.failure = "read";
+    expect(loadDeletedLogIds()).toBeNull();
+  });
+
+  it("returns null when the payload is not an array", () => {
+    storage.seed(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, { id: "a" });
+    expect(loadDeletedLogIds()).toBeNull();
+  });
+
+  it("mergeLogs drops tombstoned ids from both sides", () => {
+    storage.seed(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, ["dead"]);
+
+    const merged = mergeLogs(
+      [validFoodLog("local", 1_000), validFoodLog("dead", 900)],
+      [validFoodLog("cloud", 2_000), validFoodLog("dead", 3_000)],
+    );
+
+    expect(merged.map((l) => l.id)).toEqual(["local", "cloud"]);
+  });
+
+  it("mergeLogs returns local-only when the tombstone list is unreadable", () => {
+    // Fail closed: without the tombstone list we cannot tell which cloud entries
+    // were deleted offline, so we admit none of them rather than resurrect them.
+    storage.seed(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, "{corrupt");
+
+    const merged = mergeLogs([validFoodLog("local", 1_000)], [validFoodLog("cloud", 2_000)]);
+
+    expect(merged.map((l) => l.id)).toEqual(["local"]);
+  });
+
+  it("mergeLogs dedupes by id, keeping the newer timestamp, sorted ascending", () => {
+    const merged = mergeLogs(
+      [validFoodLog("a", 3_000), validFoodLog("both", 1_000)],
+      [validFoodLog("b", 2_000), { ...validFoodLog("both", 5_000), name: "newer" }],
+    );
+
+    expect(merged.map((l) => l.id)).toEqual(["b", "a", "both"]);
+    expect(merged.find((l) => l.id === "both")?.name).toBe("newer");
+  });
+
+  it("addToDeletedLogs preserves a corrupt payload instead of overwriting it", () => {
+    storage.seed(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, "{corrupt");
+
+    addToDeletedLogs("x");
+
+    expect(storage.writesTo(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS)).toBe(0);
+    expect(storage.peek(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS)).toBe("{corrupt");
+  });
+
+  it("addToDeletedLogs caps the list at 500 ids, evicting the oldest", () => {
+    // Unbounded, this list is JSON-parsed on every mergeLogs call at every login
+    // and grows forever for a long-lived account.
+    storage.seed(
+      LOCAL_STORAGE_KEYS.DELETED_LOG_IDS,
+      Array.from({ length: 500 }, (_, i) => `id-${i}`),
+    );
+
+    addToDeletedLogs("newest");
+
+    const ids = loadDeletedLogIds();
+    expect(ids?.size).toBe(500);
+    expect(ids?.has("id-0")).toBe(false);
+    expect(ids?.has("newest")).toBe(true);
+  });
+});
