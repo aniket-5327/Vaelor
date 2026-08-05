@@ -121,8 +121,39 @@ export function computeRecommendedSets(
   }
 
   // Safety brake: only ever reduces, never increases, and only when a real
-  // (calibrated, unlocked, populated) Recovery Score is available.
-  if (recoveryData && recoveryData.calibrationComplete && !recoveryData.isLocked && recoveryData.hasData) {
+  // (calibrated, unlocked, populated, CONFIDENT) Recovery Score is available.
+  //
+  // The confidence gate was added 2026-08-05 because the brake was firing on a
+  // score that mostly measured how much the user had logged, not how recovered
+  // they were. Measured on an established user who sleeps 8 hours every night:
+  //
+  //   food days logged this week    0     1     2     3     7
+  //   Recovery Score               85    50    57    64    93
+  //
+  // Every one of those food days is perfectly on target. Logging the FIRST one
+  // dropped the score 35 points, under the 60 cutoff, and this brake then took
+  // a set away and told them "your Recovery Score is currently low". It was
+  // not low — they had simply started telling the app what they ate. The 0-day
+  // user, who logged nothing at all, sailed through at 85.
+  //
+  // `confidence` is already computed for exactly this question: it is 'Low'
+  // when fewer than 3 days of sleep OR food exist in the window (see
+  // recoveryEngine.ts:325-329). Gating on it removes the false brake at 1 and 2
+  // food days and changes nothing for a genuinely low score built on real data
+  // — at 3+ days confidence is Medium or High and the brake applies as before.
+  //
+  // This treats the symptom. The score itself still misreports missing data as
+  // poor recovery; that fix is tracked separately and is pinned by
+  // recoveryEngine.test.ts "Group 9". `hasData` is kept as well: it is a
+  // different check (any logged day at all) and it is what excludes a stale
+  // score, whose 7-day window is empty.
+  if (
+    recoveryData &&
+    recoveryData.calibrationComplete &&
+    !recoveryData.isLocked &&
+    recoveryData.hasData &&
+    recoveryData.confidence !== 'Low'
+  ) {
     if (recoveryData.finalScore < 60) {
       sets -= 1;
       basis.push("reduced — your Recovery Score is currently low");
