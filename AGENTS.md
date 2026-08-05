@@ -31,6 +31,10 @@ rule.
    for each to finish; never run a check in the background or start a second
    while the first runs. Seven stacked `npx tsc --noEmit` processes took the
    machine to 94 °C on 2026-08-04. Use `npm run lint`, not a bare `npx tsc`.
+   The set: `npm test` (vitest, ~2s) · `npm run build` · `npm run lint` (tsc) ·
+   `npm run lint:code` (eslint) · `npm run deadcode` (knip) ·
+   `npm run android:compile` / `npm run android:release`. Never invoke
+   `./gradlew` directly — it lives in `android/` and needs `JAVA_HOME`.
 6. **DISCLOSE** at the end, every time: every file changed (including any
    changed then reverted), anything you set up that **outlives this session**
    (a scheduled task, a background job, a config or settings change), anything
@@ -458,12 +462,49 @@ and compute the toggled/derived value fresh *inside* that updater (`!prev.x`,
 not a value computed outside it) so the write itself can't be corrupted by a
 concurrent update to unrelated state.
 
+## The test suite is a record of real incidents — do not edit tests to pass
+
+Added 2026-08-05. `npm test` (vitest, 89 tests, ~2s). It covers the storage
+layer: `src/utils/storageSync.ts`, `templates.ts`, `recentFoods.ts`,
+`usageLimits.ts`.
+
+**Why it exists.** `tsc` and `eslint` can only catch a malformed answer. They
+cannot catch a *wrong* one. `loadCachedTemplates() ?? []` type-checks
+perfectly, lints clean, builds green — and erased a paying customer's saved
+meals on every delete. Every test in `templates.test.ts` is that bug, or one of
+its siblings, written down so it cannot come back quietly.
+
+**The rule the suite encodes**, which matters more than any individual test:
+
+> **Never derive a write from a read that failed.**
+
+A loader that could not read storage returns `null` ("unknown"), never `[]`
+("empty, and I'm sure"). Any caller that gets `null` must write nothing at all.
+The assertion is `writesTo(key) === 0`, not "the stored value is still right" —
+a write that throws also leaves the value right, and would hide the bug.
+
+**If a test fails, fix the code.** These are not style preferences and they are
+not scaffolding. If you genuinely believe a test asserts the wrong thing, say
+so explicitly and stop — do not edit it and report the work as done. Deleting
+or weakening a test to get a green run is the single worst thing that can
+happen to this repository, because it removes the only check that survives
+after the reviewer stops reviewing.
+
+**When you add behaviour to those four files, add a test.** Verified 2026-08-05
+by reintroducing two real defects (the `?? []` in `markTemplateDeletedLocally`,
+and the degraded-path `enforcement: "local"` flag): both turned the suite red,
+which is the only reason to trust it when it is green.
+
 ## Before every commit
 
-1. `npm run build` (web) — and `./gradlew` build(s) if `android/` changed.
-2. `npx tsc --noEmit` — report errors honestly; don't claim clean if it wasn't.
-3. State exactly which files changed and why, including incidental changes.
-4. Only commit after the above are shown to pass, not assumed to pass.
+1. `npm test` — vitest, ~2s. Cheapest check here and the only one that catches
+   a wrong answer rather than a malformed one.
+2. `npm run build` (web) — and `npm run android:compile` / `android:release`
+   if `android/` changed. Never `./gradlew` directly.
+3. `npm run lint` (tsc `--noEmit`) — report errors honestly; don't claim clean
+   if it wasn't.
+4. State exactly which files changed and why, including incidental changes.
+5. Only commit after the above are shown to pass, not assumed to pass.
 
 ## The R8 runtime risk — CLOSED 2026-08-04
 

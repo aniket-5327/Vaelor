@@ -50,8 +50,15 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
 
 4. LOOK, DO NOT ASSUME. "Is this used?", "does this exist?", "what does this
    return?" are questions you answer by opening the file and reading it. A
-   grep hit on a filename is not an answer. Tools: `npm run lint` (tsc),
-   `npm run lint:code` (eslint), `npm run deadcode` (knip).
+   grep hit on a filename is not an answer. Tools: `npm test` (vitest),
+   `npm run lint` (tsc), `npm run lint:code` (eslint), `npm run deadcode`
+   (knip).
+
+   `npm test` is ~2s and covers the storage layer (storageSync, templates,
+   recentFoods, usageLimits). It is the only check that catches a WRONG answer
+   rather than a malformed one. If it fails, fix the code — never edit a test
+   to make it pass, and never delete one. Those tests are written-down
+   incidents, not scaffolding.
 
 5. COMMANDS run from the repo root, IN THE FOREGROUND, ONE AT A TIME. Wait for
    each to finish before starting the next. Never run a check in the
@@ -139,6 +146,7 @@ DO NOT TOUCH
 <adjacent things that look related and aren't>
 
 ACCEPTANCE
+npm test
 npm run build
 npm run lint
 Paste the real output of each.
@@ -240,5 +248,20 @@ is marked as such — do not let it dilute the claim the others carry.
 
 Judgment on ambiguous code. The preamble raises floor behaviour; it does not
 make the agent right. Its one non-trivial call on real source code during that
-session was the one it got wrong. Review still matters, and tests — of which
-this repo currently has zero — matter more.
+session was the one it got wrong.
+
+This section used to end "tests — of which this repo currently has zero —
+matter more." **That is no longer true as of 2026-08-05**: `npm test` is 89
+vitest tests over the storage layer, and the post-edit hook runs them
+automatically. The point behind the old sentence stands and is worth restating,
+because it is the reason the suite was written at all:
+
+A rule is something an agent has to *choose* to obey, and this file exists
+because every rule in it was disobeyed at least once. A failing test is not a
+rule. It cannot be forgotten on a tired day, it does not depend on the preamble
+being pasted, and it does not care whether anyone reviews the diff. That makes
+it the only guardrail here that keeps working when nobody is watching — which
+is the normal case, not the exception.
+
+So: extend the suite when you touch behaviour it covers. A rule added to this
+file protects the next session. A test protects every session after that.

@@ -135,6 +135,39 @@ if echo "$CHANGED" | grep -qE '\.tsx?$'; then
     ) </dev/null >/dev/null 2>&1 &
     disown 2>/dev/null || true
   fi
+
+  # Vitest on the whole suite — the only check here that can catch a WRONG
+  # ANSWER rather than a malformed one. tsc and eslint both pass happily on
+  # `loadCachedTemplates() ?? []`, which is the exact line that erased a paying
+  # customer's templates: correct types, correct syntax, destroys user data.
+  # The suite is the machine-checkable form of "never derive a write from a
+  # read that failed" (src/utils/templates.test.ts).
+  #
+  # Measured 1.9s wall for the full run on this machine, versus ~39s for tsc.
+  # Detached anyway, for the reason in this file's header — a hook blocks the
+  # agent loop, and 1.9s after every single edit is a tax paid all day. Same
+  # directory-lock single-flight as above; do not replace it with a bare `&`.
+  TEST_LOCKDIR="$REPO/.agents/.vitest-check.lock.d"
+  if [ -d "$TEST_LOCKDIR" ] && [ -n "$(find "$TEST_LOCKDIR" -maxdepth 0 -mmin +5 2>/dev/null)" ]; then
+    rm -rf "$TEST_LOCKDIR"
+  fi
+
+  if mkdir "$TEST_LOCKDIR" 2>/dev/null; then
+    (
+      # `npm test` is `vitest run` — single run, never a watcher. A watcher
+      # started from a detached hook would survive the session and never exit.
+      if ! TEST_OUT="$(npm test 2>&1)"; then
+        {
+          echo "TESTS FAILING after a recent edit (npm test):"
+          # The failure block is what matters; the pass list is noise.
+          echo "$TEST_OUT" | grep -E "FAIL|AssertionError|Expected|Received|✕|×|Tests +[0-9]+ failed" | head -25
+          echo "These tests encode real incidents from this repository, not style preferences. Fix the code, not the test. If you believe a test is genuinely wrong, say so explicitly and stop — do not edit it and report the work as done."
+        } >> "$PENDING" 2>/dev/null
+      fi
+      rm -rf "$TEST_LOCKDIR"
+    ) </dev/null >/dev/null 2>&1 &
+    disown 2>/dev/null || true
+  fi
 fi
 
 echo '{}'
