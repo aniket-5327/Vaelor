@@ -2009,3 +2009,241 @@ P3  :533   hasSleepFactorData || hasNutritionFactorData
 Finish with a plain-English BEFORE / AFTER per rule 10, using a real user: what
 their score was, what it is now, and what they notice. The numbers in the Group
 9 table are the example to use.
+
+---
+
+## Task 10 — test the other half of the recovery engine
+
+**Status:** open, READY · **Priority:** high (the two functions task 8 left out;
+between them they decide what the app *tells the user to do*)
+**Written 2026-08-05, measured not calculated.** Every value and every string
+below came from running the current code against these exact fixtures.
+
+**ORDER DOES NOT MATTER.** This can be done before or after task 9. Verified by
+running every fixture below under task 9's change: all five review results are
+byte-identical, because every fixture here logs a full week, so the divisor
+task 9 alters is 7 either way. If you do task 9 first and a value below moves,
+stop and report it.
+
+### OBJECTIVE
+
+Add two groups to the existing `src/utils/recoveryEngine.test.ts` covering
+`computeTopActionFacts` (`:760`) and `computeAdaptiveTargetReview` (`:961`).
+
+### FILES IN SCOPE
+
+```
+src/utils/recoveryEngine.test.ts   (add Group 10 and Group 11)
+```
+
+Nothing else. `src/utils/recoveryEngine.ts` is READ-ONLY except for the
+ACCEPTANCE mutations, each reverted immediately.
+
+**Add to the existing file, do not create a new one.** It already has the
+fixture builders (`sleep`, `food`, `weigh`, `dayStr`, `NOW`, `DAYS7`) and this
+repo keeps one test file per source file. Reuse them; do not redefine them.
+
+### TWO TRAPS — read these before writing a single fixture
+
+**TRAP 1 — which of your fixture days are weekends.** Several branches split
+weekday from weekend using `new Date(dateStr).getDay()` (`:773-776`). With
+`NOW = 2026-08-05` the seven fixture days land like this, and it is not
+guessable:
+
+| `d` (days ago) | date | day | |
+|---|---|---|---|
+| 0 | Wed Aug 05 2026 | Wednesday | |
+| 1 | Tue Aug 04 2026 | Tuesday | |
+| 2 | Mon Aug 03 2026 | Monday | |
+| 3 | Sun Aug 02 2026 | Sunday | **weekend** |
+| 4 | Sat Aug 01 2026 | Saturday | **weekend** |
+| 5 | Fri Jul 31 2026 | Friday | |
+| 6 | Thu Jul 30 2026 | Thursday | |
+
+So a weekend-pattern fixture varies days **3 and 4**. Put that table in a
+comment above the group — the next person will not work it out either.
+
+**TRAP 2 — `missingDayNames` cannot be asserted, and you must not try.**
+`:921` reads `const todayBase = new Date()` — the real wall clock — while every
+other date in this engine comes from the injected `currentTime`. So the day
+names are computed against whatever day the suite happens to run on, and the
+assertion would rot. Assert `missingDays` (which is derived from
+`consistencyScore`) and leave `missingDayNames` alone. Say why in a comment.
+
+### TARGET SET — Group 10: `computeTopActionFacts`
+
+All fixtures use `targetCals: 2000`, `targetPro: 150`, and a full 7 days of
+sleep at 480 minutes unless stated.
+
+**Short-circuits — returns `[]`:**
+
+| fixture | why |
+|---|---|
+| one day of food + one day of sleep (locked) | `:766`, `isLocked` |
+
+**Protein patterns.** Food is `(calories, protein)` on all 7 days:
+
+| fixture | pattern | key measured fields |
+|---|---|---|
+| `(2000, 100)` | `"consistent"` | `lowProDaysCount: 7`, `trackedProDays: 7`, `wkdayProAvg: 100`, `wkendProAvg: 100`, `avgDailyPro: 100`, `deficit: 50`, `foodHint: "meal"`, `impact: 75` |
+| `(1800, 100)` | `"lowIntake"` | same protein numbers; the low-protein days are also low-calorie, which is what `:801-803` detects |
+| 145 protein on weekdays, 100 on days 3 and 4 | `"weekendDrop"` | `lowProDaysCount: 2`, `wkdayProAvg: 145`, `wkendProAvg: 100`, `avgDailyPro: 132.14285714285714`, `deficit: 17.85714285714286` |
+
+`impact` is `deficit * 1.5` — assert it on the first row at least.
+
+**Calorie facts:**
+
+| fixture | fact | measured |
+|---|---|---|
+| `(1700, 150)` | `calorieDeficit` | `pattern: "general"`, `wkdayCalAvg: 1700`, `wkendCalAvg: 1700`, `calDiff: 300`, `trackedCalDays: 7`, `impact: 45` |
+| `(2400, 150)` | `calorieSurplus` | `surplus: 400`, `avgDailyCals: 2400`, `impact: 60` |
+
+**Sleep fact** — 7 days at 360 minutes, food on target:
+
+```
+type: "sleep", pattern: "duration", sleepVariance: 0,
+avgSleepHours: 6, sleepDeficit: 1, impact: 45
+```
+
+**Weight-trend facts.** Food and sleep perfect, strategy `"Cut"`, weigh-ins on
+days 6/4/2/0:
+
+| weights | pattern | measured |
+|---|---|---|
+| 79, 79.3, 79.6, 80 | `"cutGain"` | `weeklyWeightDelta: 1.1549999999999991`, `impact: 46.64999999999998` |
+| 80, 79.4, 78.8, 78.2 | `"cutLossFast"` | `weeklyWeightDelta: -2.1`, `impact: 51.00000000000001` |
+
+Use `toBeCloseTo` on both — they are floats, not round numbers.
+
+**Consistency fact.** It needs an *unlocked* user, or the `:766` short-circuit
+returns `[]` first. Use the established-user shape from Group 9 (7 days of
+history at days 14-20 to complete calibration), then 7 days of sleep and only 3
+days of food in the current week:
+
+```
+isLocked: false, consistencyScore: 43
+fact: { type: "consistency", missingDays: 4, consistencyScore: 43, impact: 11.4 }
+```
+
+**Do not assert `missingDayNames`** — see Trap 2. Measured today it is `[]`,
+which is itself the second finding below.
+
+**Ordering and the slice limit** (`:941-943`):
+
+| fixture | facts returned, in order |
+|---|---|
+| 7 days `(1800, 100)`, sleep 480 | `protein` (impact 75), `calorieDeficit` (impact 30) |
+| 7 days `(1700, 100)`, sleep 360 | `protein` (75), `calorieDeficit` (45), `sleep` (45) |
+
+The second row has a **tie at 45**. `Array.prototype.sort` is stable, so the
+tie resolves to push order — `calorieDeficit` is pushed before `sleep`. Assert
+that order and comment that it is insertion order breaking a tie, not a ranking
+decision, so nobody "fixes" it later by reordering the pushes.
+
+### TARGET SET — Group 11: `computeAdaptiveTargetReview`
+
+Call it as `computeAdaptiveTargetReview(recoveryData, strategy, 2000)`. All
+fixtures use 7 days of perfect food (2000/150/200/60) and 7 days of sleep at
+480 minutes unless stated, with weigh-ins on days 6/4/2/0.
+
+| fixture | severity | verdict | recommendation | recommended kcal |
+|---|---|---|---|---|
+| no weigh-ins at all | `GRAY` | `"Tracking data is insufficient"` | `"Maintain 2000 kcal"` | 2000 |
+| 80, 80, 80, 80 — Cut | `RED` | `"Fat loss has stalled"` | `"Reduce to 1850 kcal"` | 1850 |
+| 80, 79.4, 78.8, 78.2 — Cut, sleep 360 | `AMBER` | `"Recovery suggests calories are too low"` | `"Increase to 2150 kcal"` | 2150 |
+| 80, 80.01, 80.02, 80.03 — Lean Bulk | `AMBER` | `"Bulk progress is slower than expected"` | `"Increase to 2150 kcal"` | 2150 |
+| 80, 79.85, 79.7, 79.55 — Cut | `GREEN` | `"Target is correctly calibrated"` | `"Target Appears Correct"` | 2000 |
+
+`isAvailable` is `false` only on the GRAY row.
+
+**The four evidence strings**, which are what the UI renders — assert them
+verbatim on at least the GRAY and GREEN rows:
+
+```
+GRAY   "Weight trend: No trend data"      "Calorie adherence: 100%"
+       "Recovery score: 93%"              "Logged days: 7/28"
+RED    "Weight trend: +0.00 kg/week"      "Recovery score: 96%"
+AMBER  "Weight trend: -2.10 kg/week"      "Recovery score: 77%"      (losing fast)
+AMBER  "Weight trend: +0.03 kg/week"      "Recovery score: 96%"      (bulk slow)
+GREEN  "Weight trend: -0.53 kg/week"      "Recovery score: 100%"
+```
+
+**`reasonText` is user-facing prose and worth pinning on two rows**, verbatim:
+
+```
+RED    "Your weight is stagnant at +0.00 kg/week while calorie adherence is
+        high (100%), indicating your current caloric floor is too close to
+        maintenance."
+GREEN  "Your weight is decreasing at 0.53 kg/week while recovery remains above
+        80%, which matches your target range."
+```
+
+Note the GREEN copy asserts "recovery remains above 80%" as a fixed sentence —
+it is not computed from the score. That is deliberate in the source; do not
+"fix" it.
+
+### TWO FINDINGS TO REPORT, NOT FIX
+
+**Finding 1 — `missingDayNames` is computed against the wall clock.** `:921`
+uses `new Date()` while the whole rest of the engine threads `currentTime`
+through explicitly, precisely so results do not depend on when they run
+(see `timeTracker.ts:19-27` on why that matters). Consequence: for any
+`currentTime` that is not today, the day names are wrong.
+
+**Finding 2 — `missingDays` and `missingDayNames` measure different things.**
+`missingDays` is derived from `consistencyScore`, which counts days with BOTH a
+sleep and a food log. `missingDayNames` is built from `loggedDays`, which is
+sleep **OR** food. Measured on the consistency fixture above: `missingDays: 4`
+alongside `missingDayNames: []`. A user who logged sleep every day and food on
+three is told four days are missing, and then shown none.
+
+Report both with these numbers. Do not change either.
+
+### DO NOT
+
+- Do not edit `src/utils/recoveryEngine.ts` outside the ACCEPTANCE mutations.
+- Do not create a new test file; add Groups 10 and 11 to the existing one.
+- Do not redefine the fixture helpers that are already at the top of that file.
+- Do not assert `missingDayNames`.
+- Do not assert a float with `toBe`.
+- Do not add an assertion that cannot fail.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output under each,
+nothing summarised.
+
+```
+### Line-reference re-check
+<sed -n output for :766, :796, :813, :842, :887, :919, :942, :995, :1025>
+
+### npm test
+<paste>
+
+### npm run lint
+<paste>
+
+### Mutations
+<one block per mutation: failing test names and assertion diff>
+
+### git status --short
+<paste — only recoveryEngine.test.ts may appear>
+```
+
+**Seven mutations.** Apply, run `npm test`, paste the failures, then
+`git checkout -- src/utils/recoveryEngine.ts` before the next. A mutation that
+breaks no test is a hole — say so rather than moving on.
+
+```
+Q1  :796   if (deficit > 5) {          →   if (deficit > 25) {
+Q2  :813   wkendProAvg < wkdayProAvg - 15   →   wkendProAvg < wkdayProAvg - 50
+Q3  :842   if (calDiff > 50) {         →   if (calDiff > 400) {
+Q4  :887   avgSleepHours < 7           →   avgSleepHours < 6
+Q5  :942   ? 1 : 3;                    →   ? 1 : 2;
+Q6  :995   loggedFoodDays < 4 ||       →   loggedFoodDays < 8 ||
+Q7  :1025  roundTo50(targetCals - 150) →   roundTo50(targetCals - 200)
+```
+
+Finish with a plain-English BEFORE / AFTER per rule 10 — for a test-only task
+that is one short block saying what was unguarded before and what is guarded
+now, with a real example.
