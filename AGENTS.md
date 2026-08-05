@@ -27,6 +27,12 @@ rule.
    proof" below.
 4. **LOOK, DO NOT ASSUME**: "Is this used?" is a tool call, not a judgement.
    Expanded in "Proposals and recommendations need the same proof as code".
+   **This covers status lines too.** A task in `.agents/READY_TASKS.md` marked
+   "open" may already be done — check the code before reporting it as
+   outstanding. And the half that actually fixes it: **when you finish a task,
+   mark it DONE in the same commit, with the hash.** Tasks 6, 7 and 8 were all
+   completed on 2026-08-05 and none were marked, so the next session was told
+   to redo all three.
 5. **COMMANDS** run from the repo root, in the foreground, one at a time. Wait
    for each to finish; never run a check in the background or start a second
    while the first runs. Seven stacked `npx tsc --noEmit` processes took the

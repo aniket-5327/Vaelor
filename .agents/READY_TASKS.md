@@ -19,6 +19,11 @@ enumerated, not described; each site has a stated decision; acceptance is a
 command whose output can be pasted. If you cannot write those, the task is not
 ready — investigate first.
 
+> [!WARNING]
+> **DO NOT BLINDLY TRUST "Status: open".** Tasks may have been completed in a
+> previous session without this file being updated. Always verify against the
+> actual codebase first before reporting that a task is outstanding.
+
 ### How to enumerate call sites without missing three of them
 
 Every spec in this file under-counted at least once on 2026-08-04. All three
@@ -844,7 +849,7 @@ your report that you did. It costs one `sed -n '<L>p' <file>` per reference.
 
 ## Task 6 — test `bioCalculators.ts`, and prove the tests can fail
 
-**Status:** open, READY · **Priority:** high (every user's calorie and macro
+**Status:** **DONE 2026-08-05** · **Priority:** high (every user's calorie and macro
 targets come out of this one function, and nothing checks it today)
 **Written 2026-08-05.** Every expected number below was produced by RUNNING the
 current code, not by reading it. Where the real output disagreed with what the
@@ -1159,7 +1164,7 @@ record of real incidents".
 
 ## Task 7 — two tests in `bioCalculators.test.ts` cannot fail; give them values
 
-**Status:** open, READY · **Priority:** high (small, and it closes a hole in a
+**Status:** **DONE 2026-08-05** · **Priority:** high (small, and it closes a hole in a
 suite that is otherwise trusted)
 **Written 2026-08-05, measured not calculated.** Every number below came from
 running the current code.
@@ -1351,7 +1356,7 @@ before editing, and say in your report that you did.
 
 ## Task 8 — test the recovery scoring engine
 
-**Status:** open, READY · **Priority:** high (1,117 lines, zero tests, and it is
+**Status:** **DONE 2026-08-05** · **Priority:** high (1,117 lines, zero tests, and it is
 the deterministic engine the whole product claims to be built on)
 **Written 2026-08-05, measured not calculated.** Every number and every warning
 string below came from running the current code against the exact fixtures

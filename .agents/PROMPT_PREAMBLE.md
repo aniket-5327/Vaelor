@@ -54,6 +54,14 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
    `npm run lint` (tsc), `npm run lint:code` (eslint), `npm run deadcode`
    (knip).
 
+   THIS APPLIES TO STATUS LINES TOO. A task in `.agents/READY_TASKS.md` marked
+   "open" may already be finished — check whether the file exists or the guard
+   is present before reporting work as outstanding. And the other half, which
+   is the actual fix: WHEN YOU FINISH A TASK, MARK IT DONE IN THE SAME COMMIT,
+   with the hash. The drift exists because tasks 6, 7 and 8 were completed on
+   2026-08-05 and none of their statuses were updated, so the next session was
+   told to redo all three. A file nobody trusts is worth less than no file.
+
    `npm test` is ~2s and covers the storage layer (storageSync, templates,
    recentFoods, usageLimits) and entitlement resolution (subscription). It is
    the only check that catches a WRONG answer rather than a malformed one. If
