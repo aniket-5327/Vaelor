@@ -62,8 +62,9 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
    2026-08-05 and none of their statuses were updated, so the next session was
    told to redo all three. A file nobody trusts is worth less than no file.
 
-   `npm test` is ~2s and covers the storage layer (storageSync, templates,
-   recentFoods, usageLimits) and entitlement resolution (subscription). It is
+   `npm test` is ~2s and runs 209 tests across 9 files — the storage layer,
+   entitlement resolution, the calorie and macro maths, the recovery scoring
+   engine and training volume. It is
    the only check that catches a WRONG answer rather than a malformed one. If
    it fails, fix the code — never edit a test to make it pass, and never delete
    one. Those tests are written-down incidents, not scaffolding.
@@ -311,6 +312,105 @@ written without opening the files transfers that uncertainty straight to an
 agent that will resolve it by guessing, confidently, in whichever file it
 looked at first. Investigate, then write the body; the body is the *output* of
 the investigation, not a substitute for it.
+
+---
+
+## Asking Antigravity to WRITE a spec (rather than implement one)
+
+You do not have to write specs by hand. Antigravity can write them, following
+`.agents/SPEC_RECIPE.md`. It produced task 11 that way on 2026-08-05, on a file
+it had never seen, and found a real user-facing defect nobody had told it about.
+
+There are now three prompt shapes in this workflow. Pick by size of job:
+
+| Job | What to send |
+|---|---|
+| Small, contained, one sitting | Preamble + `"Plan first and show me."` then `"Go."` No spec, no task number. |
+| Needs measured values, or outlives this chat | **Prompt A** below → review → **Prompt B** |
+| A spec already exists | Preamble + `"Implement task N from .agents/READY_TASKS.md. Follow it exactly."` |
+
+**Do not use a spec for a one-line fix.** The training-brake fix on 2026-08-05
+was one condition on one `if` — found, fixed, tested and committed inside a
+single conversation with no spec at all. Ceremony there is pure cost.
+
+### PROMPT A — write me a spec
+
+Paste the preamble as usual, then this. Change only the two lines marked.
+
+```
+Write a new task spec. Do NOT implement anything.
+
+TARGET: src/utils/<FILE>.ts            <-- change this
+WHY IT MATTERS: <one sentence>          <-- change this
+
+Read `.agents/SPEC_RECIPE.md` first and follow its seven steps in order. The
+deliverable is a new "## Task N" appended to `.agents/READY_TASKS.md`, written
+to the standard that file already demonstrates — tasks 8 and 9 are the worked
+examples the recipe points at.
+
+RULE 2 EXCEPTION, and it is the only one: rule 2 says an audit makes no edits.
+This task requires you to create a throwaway probe test, run it, read its
+output, and DELETE it — that is step 2 of the recipe and the whole point. So:
+
+  - you MAY create and delete src/utils/_probe.test.ts
+  - you MAY NOT edit the target file, or any other source or test file
+  - confirm with `git status --short` at the end that the only changed file is
+    .agents/READY_TASKS.md
+
+Do not guess at expected values. If you find yourself calculating one, stop and
+go measure it instead — that is the failure the recipe exists to prevent.
+
+Report at the end:
+  - the probe output you measured from (paste the JSON)
+  - the sed output verifying every file:line your spec cites
+  - `git status --short`
+  - anything the measurement contradicted, which is a FINDING for the spec to
+    record rather than something to fix
+```
+
+**Why the rule 2 exception is spelled out.** Rule 2 says an audit makes no
+edits, and writing a spec is an audit. Without this paragraph the agent has to
+choose between two instructions that contradict each other, and you will not
+know which way it went until the probe is missing.
+
+**Why "do not guess" is stated even though the recipe says it.** It is the one
+failure that produces a spec which looks perfect and is wrong. Cheap to repeat.
+
+### Reading what comes back — five checks, about two minutes
+
+The recipe's own gate, in the order that catches the most:
+
+1. **Are the numbers ugly?** `12.857142857142858` and `20.493827160493826` came
+   out of a probe. A table of round numbers came out of someone's head. This is
+   the single fastest tell.
+2. **Did it paste the probe output?** You asked for the JSON. Compare two or
+   three values in the spec table against it.
+3. **Boundary rows either side of each threshold?** Look for pairs — 120 and
+   121, 480 and 479. One value per band is not enough; a band edge can move and
+   every single-row table still passes.
+4. **Spot-check two line numbers**: `sed -n '<L>p' src/utils/<file>.ts`. They
+   rot silently — twice on 2026-08-05, once within two hours of being written.
+5. **Is ACCEPTANCE last, with named mutations?** If the mutations are missing,
+   the implementer grades their own homework.
+
+If checks 1 and 2 pass, the rest usually does too.
+
+### PROMPT B — now do it
+
+```
+Implement task N from `.agents/READY_TASKS.md`. Follow it exactly.
+```
+
+That is the entire prompt, and it only works because the ambiguity was removed
+in advance rather than at request time.
+
+### Doing two at once
+
+Fine **only if the tasks touch disjoint files**, because that is what keeps
+"change only what this task names" checkable. Tasks 2 and 10 were sent together
+on 2026-08-05 with zero drift. State both file lists in the prompt, require the
+first task's acceptance to be finished and pasted before the second starts, and
+ask for two separately labelled reports.
 
 ---
 
