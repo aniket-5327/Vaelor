@@ -2247,3 +2247,170 @@ Q7  :1025  roundTo50(targetCals - 150) →   roundTo50(targetCals - 200)
 Finish with a plain-English BEFORE / AFTER per rule 10 — for a test-only task
 that is one short block saying what was unguarded before and what is guarded
 now, with a real example.
+
+---
+
+## Task 2 (RESPECCED) — ten writes never reach `safeSetItem` at all
+
+**Status:** open, READY · **Priority:** high (silent data loss on user-authored
+content, and it is the last unaddressed piece of `CLAUDE.md` priority 3)
+**Respecced 2026-08-05.** The original task 2 above asked whether the 85
+callers that discard `safeSetItem`'s return value should each warn the user.
+Task 5 answered that and shipped (`b80dc88`): one message, once per session,
+fired from inside `safeSetItem`. **That half is done.**
+
+Investigating it today found the bigger hole, which the original framing hid:
+**ten writes never call `safeSetItem` in the first place**, so task 5's warning
+can never fire for them and nothing is logged either.
+
+### OBJECTIVE
+
+Route every remaining raw `localStorage.setItem` in `src/utils/` through
+`safeSetItem`. No signature changes, no behaviour changes on the happy path.
+
+### FILES IN SCOPE
+
+```
+src/utils/recentFoods.ts        (1 site + 1 import)
+src/utils/templates.ts          (3 sites + 1 import)
+src/utils/workoutTemplates.ts   (3 sites + 1 import)
+src/utils/usageLimits.ts        (2 sites, extend an existing import)
+src/utils/storageSync.ts        (1 site, no import — safeSetItem is in this file)
+```
+
+Nothing else. No test file changes are required; see ACCEPTANCE.
+
+### THE COUNTED TARGET SET — 11 raw calls, 10 to change
+
+`grep -rn "localStorage.setItem" src --include=*.ts --include=*.tsx | grep -v "\.test\.ts" | grep -v "src/test/"`
+
+returns exactly **11**. Ten get changed. The eleventh is `safeSetItem`'s own
+implementation and must be left alone:
+
+| file:line | what it persists | change |
+|---|---|---|
+| `recentFoods.ts:43` | recent foods list | → `safeSetItem` |
+| `storageSync.ts:195` | — | **LEAVE. This is `safeSetItem` itself.** |
+| `storageSync.ts:335` | deleted-log tombstones | → `safeSetItem` |
+| `templates.ts:141` | meal templates | → `safeSetItem` |
+| `templates.ts:204` | meal template tombstone | → `safeSetItem` |
+| `templates.ts:221` | meal template tombstone removal | → `safeSetItem` |
+| `usageLimits.ts:152` | device-clock guard key | → `safeSetItem` |
+| `usageLimits.ts:186` | daily usage cache | → `safeSetItem` |
+| `workoutTemplates.ts:128` | workout templates | → `safeSetItem` |
+| `workoutTemplates.ts:184` | workout template tombstone | → `safeSetItem` |
+| `workoutTemplates.ts:196` | workout template tombstone removal | → `safeSetItem` |
+
+If your grep returns a number other than 11, say so and show the command
+output — do not silently proceed with a different set.
+
+### WHY IT MATTERS — measured
+
+Every one of those ten sits inside a `try { … } catch { }` with an empty body
+and a comment like `// Non-fatal`. So when the write fails today:
+
+- the user is never told — task 5's handler only fires from inside `safeSetItem`
+- nothing is written to the console either
+- the caller gets no return value to act on
+
+Six of the ten persist **user-authored content** — meal templates and workout
+templates, both Vaelor Plus features — and two more persist tombstones, whose
+loss resurrects deleted entries on the next sync.
+
+Measured with storage forced to fail on write, three of these paths called in
+sequence (`saveTemplates`, `saveRecentFood`, `addToDeletedLogs`):
+
+| | before | after |
+|---|---|---|
+| `console.warn` calls | **0** | **3** |
+| user-facing warning fired | **0** | **1** (first key only, by design) |
+| write attempts | 3 | 3 |
+
+The last row is the point: the writes were always attempted and always failing.
+The change does not alter what happens — it makes it visible.
+
+### THE CHANGE
+
+Replace `localStorage.setItem(` with `safeSetItem(` at the ten sites, and add
+the import where it is missing:
+
+- `recentFoods.ts` — add `import { safeSetItem } from "./storageSync";`
+- `templates.ts` — add the same
+- `workoutTemplates.ts` — add the same. **This file currently has no imports at
+  all**, so the line goes at the very top, above the schema-version comment.
+- `usageLimits.ts` — it already imports from `./storageSync`; extend that line
+  to `import { LOCAL_STORAGE_KEYS, safeSetItem } from "./storageSync";`
+- `storageSync.ts` — no import; `safeSetItem` is declared in the same file.
+
+**No import cycle is created.** `storageSync.ts` imports only `../types`, so
+nothing it depends on imports these files back. Confirm that by reading its
+import block before you rely on it.
+
+**Leave the surrounding `try`/`catch` blocks in place.** They also guard the
+`loadCached*` reads above each write, which still throw. `safeSetItem` never
+throws, so those catches simply stop firing for write failures — which is the
+whole point.
+
+**Do not change any function signature**, and do not start returning or
+checking the boolean. Whether a failed template write should abort the caller
+is a separate decision with its own consequences; this task is about making the
+failure visible, nothing more. Note it at the end if you have a view.
+
+### DO NOT
+
+- Do not touch `storageSync.ts:195` — that IS `safeSetItem`, and rewriting it
+  to call itself is an infinite loop.
+- Do not remove the `try`/`catch` wrappers.
+- Do not change signatures or add return values.
+- Do not touch any `localStorage.getItem` call. Reads are a different problem
+  and are already handled by the loaders returning `null`.
+- Do not touch test files. If a test breaks, that is a finding — report it.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output under each,
+nothing summarised.
+
+```
+### The counted set
+<paste the grep command and its full output — must be 11 before, 1 after>
+
+### npm test
+<paste — 196 passed, unchanged. This change is behaviour-preserving on the
+ happy path, so a failing test means something is wrong.>
+
+### npm run lint
+<paste>
+
+### npm run build
+<paste the final line>
+
+### Mutation
+<see below>
+
+### git status --short
+<paste — only the five files in scope may appear>
+```
+
+**One mutation, and it is a different shape from the usual** — this change adds
+visibility rather than logic, so the test for it is a new one you write:
+
+Add a test to `src/utils/templates.test.ts` proving the failure is now
+reported. Use the existing `FakeLocalStorage` (`src/test/fakeLocalStorage.ts`),
+set `storage.failure = "write"`, register a handler with
+`setStorageFailureHandler`, call `saveTemplates(...)` with a readable cache,
+and assert the handler fired. Measured expectation: it fires **once**, with key
+`"vaelor_meal_templates"`.
+
+Then mutate: change `templates.ts:141` back to `localStorage.setItem` and
+confirm that new test fails. Paste both runs. A test that passes with the raw
+call is not testing anything.
+
+Remember `setStorageFailureHandler(null)` at the end of the test — the handler
+is module-level state and will leak into whatever runs next.
+
+### After this lands
+
+Update this task's status to DONE with the commit hash, in the same commit —
+`AGENTS.md` rule 4. The original task-2 triage table above stays as the
+historical record; do not delete it.
