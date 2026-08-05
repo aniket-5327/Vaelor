@@ -1346,3 +1346,342 @@ line numbers in a spec decay silently whenever a neighbouring line lands. The
 references above (`:66`, `:165`, `:176`, `:161-169`, `:200-216`) were verified
 against source when this was written. Check them with `sed -n '<L>p' <file>`
 before editing, and say in your report that you did.
+
+---
+
+## Task 8 — test the recovery scoring engine
+
+**Status:** open, READY · **Priority:** high (1,117 lines, zero tests, and it is
+the deterministic engine the whole product claims to be built on)
+**Written 2026-08-05, measured not calculated.** Every number and every warning
+string below came from running the current code against the exact fixtures
+described. Where a result looks surprising it is still what the code does —
+see "one finding to report, not fix".
+
+### OBJECTIVE
+
+Create `src/utils/recoveryEngine.test.ts` covering **`computeCalibration` and
+`computeRecoveryData` only**. One new file. No source changes.
+
+### FILES IN SCOPE
+
+```
+src/utils/recoveryEngine.test.ts   (create)
+```
+
+`src/utils/recoveryEngine.ts` is READ-ONLY, except for the ACCEPTANCE
+mutations, each reverted immediately with
+`git checkout -- src/utils/recoveryEngine.ts`.
+
+**Explicitly OUT of scope:** `computeTopActionFacts` (`:761`) and
+`computeAdaptiveTargetReview` (`:962`). They are a separate task. Do not test
+them, and do not "while I am here" them.
+
+### THE ONE THING THAT WILL BREAK YOUR TESTS IF YOU IGNORE IT
+
+Every log is bucketed into a day by `resolveAdherenceDay`
+(`src/utils/timeTracker.ts:28`), which returns `log.adherenceDay` **if the log
+carries one**, and otherwise recomputes it from the raw timestamp against
+whatever timezone the machine is set to right now.
+
+So: **every fixture log you build must carry an explicit `adherenceDay`**,
+produced by `getAdherenceDateStr` from the same base timestamp. Without it the
+suite's results depend on the machine's clock settings, and the adherence day
+also rolls at 4:30 AM local (`timeTracker.ts:1-9`), not midnight — so a
+fixture built at the wrong hour lands on the previous day and every count is
+off by one.
+
+Use these helpers verbatim at the top of the file:
+
+```ts
+import { FoodLog, SleepLog, WeightLog } from "../types";
+import { getAdherenceDateStr } from "./timeTracker";
+
+const NOW = Date.UTC(2026, 7, 5, 12, 0, 0);   // midday — clear of the 4:30 AM rollover
+const DAY = 24 * 60 * 60 * 1000;
+const dayStr = (d: number) => getAdherenceDateStr(NOW - d * DAY);
+
+/** `d` is days ago: 0 = today, 6 = six days ago. */
+const sleep = (d: number, mins: number): SleepLog => ({
+  id: `s${d}`, totalMinutes: mins, quality: "Good",
+  timestamp: NOW - d * DAY, adherenceDay: dayStr(d),
+});
+const food = (d: number, cals: number, pro: number, carbs: number, fats: number): FoodLog => ({
+  id: `f${d}`, name: "meal", calories: cals, protein: pro, carbs: carbs, fats: fats,
+  timestamp: NOW - d * DAY, adherenceDay: dayStr(d),
+});
+const weigh = (d: number, kg: number): WeightLog => ({
+  id: `w${d}`, weight: kg, timestamp: NOW - d * DAY, adherenceDay: dayStr(d),
+});
+
+const TARGETS = { targetCals: 2000, targetPro: 150, targetCarbs: 200, targetFats: 60 };
+const run = (foodLogs: FoodLog[], sleepLogs: SleepLog[], weightLogs: WeightLog[], strategy = "Cut") =>
+  computeRecoveryData({ foodLogs, sleepLogs, weightLogs, currentTime: NOW, strategy, ...TARGETS });
+
+/** A day that is perfectly on target for every macro. */
+const perfectFood = (d: number) => food(d, 2000, 150, 200, 60);
+const DAYS7 = [0, 1, 2, 3, 4, 5, 6];
+```
+
+All expected values below assume exactly these helpers and these targets.
+
+### TARGET SET — 8 groups, all measured
+
+#### Group 1 — the four factor scores and the renormalised final score
+
+| fixture | sleep | nutrition | consistency | weightTrend | final | confidence |
+|---|---|---|---|---|---|---|
+| 7 days perfect sleep (480 min) + 7 days perfect food | 100 | 100 | 100 | 50 | **93** | High |
+| 7 days perfect sleep, NO food | 100 | 0 | 0 | 50 | **85** | Low |
+| 7 days perfect food, NO sleep | 0 | 100 | 0 | 50 | **83** | Low |
+| nothing logged at all | 0 | 0 | 0 | 50 | **8** | Low |
+
+The 85 and 83 rows are the renormalisation path documented at `:518-539`: a
+factor with no data is dropped and the remaining weights are rescaled, so a
+missing factor does not score as a zero. The final row is the legacy fallback
+at `:549-552` — with no sleep and no food there is nothing to renormalise, so
+the unscaled weighted sum runs and `50 × 0.15 = 7.5` rounds to 8.
+
+Also assert on the no-data row: `hasData === false`, `isStale === true`.
+
+#### Group 2 — confidence tiers and the low-confidence warning
+
+`n` days of BOTH perfect sleep and perfect food:
+
+| n | confidence | sleep raw | final | low-confidence warning present |
+|---|---|---|---|---|
+| 2 | `"Low"` | 28.571428571428573 | 32 | yes |
+| 3 | `"Medium"` | 42.857142857142854 | 44 | no |
+| 4 | `"Medium"` | 57.142857142857146 | 56 | no |
+| 5 | `"High"` | 71.42857142857143 | 68 | no |
+
+3 and 4 are the boundary rows — the thresholds are `< 3` → Low and `< 5` →
+Medium (`:325-329`). Assert the raw (unrounded) scores with `toBeCloseTo`, and
+the rounded ones exactly.
+
+The warning text, when present, is exactly:
+
+```
+Low Data Confidence: Less than 3 days of sleep or food logs recorded in the last week. Recovery score may not fully reflect current physiological state.
+```
+severity `"moderate"`.
+
+#### Group 3 — sleep tiers, at the exact minute boundaries
+
+ONE day of sleep plus one day of perfect food. The tier table is at `:341-345`.
+`sleepScoreRaw` is the tier value divided by 7:
+
+| minutes | sleepScoreRaw | sleepScore | avgSleepHours |
+|---|---|---|---|
+| 480 | 14.285714285714286 | 14 | 8 |
+| 479 | 12.142857142857142 | 12 | 7.983333333333333 |
+| 420 | 12.142857142857142 | 12 | 7 |
+| 419 | 8.571428571428571 | 9 | 6.983333333333333 |
+| 360 | 8.571428571428571 | 9 | 6 |
+| 359 | 4.285714285714286 | 4 | 5.983333333333333 |
+| 300 | 4.285714285714286 | 4 | 5 |
+| 299 | 1.4285714285714286 | 1 | 4.983333333333333 |
+
+Every row is one minute either side of a tier edge. **This is the shape the
+whole task needs** — a table with one value per tier would prove the tiers
+exist and would not notice a tier edge moving. See `AGENTS.md`, "one fixture
+per band tests the middles, not the boundaries".
+
+#### Group 4 — calorie tiers, at the exact percentage boundaries
+
+ONE day, sleep 480, and the calorie value varied against a 2000 target. Tiers
+are 4% / 8% / 16% (`:394-395`), i.e. 2080 / 2160 / 2320:
+
+| calories | nutritionScoreRaw | nutritionScore |
+|---|---|---|
+| 2000 | 14.285714285714286 | 14 |
+| 2080 | 14.285714285714286 | 14 |
+| 2081 | 12.857142857142858 | 13 |
+| 2160 | 12.857142857142858 | 13 |
+| 2161 | 10.857142857142858 | 11 |
+| 2320 | 10.857142857142858 | 11 |
+| 2321 | 9.142857142857142 | 9 |
+| 2500 | 9.142857142857142 | 9 |
+
+(Protein, carbs and fats stay at target in every row, so only the calorie
+component moves.)
+
+#### Group 5 — weight trend
+
+**A real trend.** 7 days perfect sleep + food, plus weigh-ins at days ago
+6, 4, 2, 0 of 80, 79.7, 79.4, 79.1 kg, strategy `"Cut"`:
+
+```
+hasReliableWeightTrend   true
+weeklyWeightDelta        -1.050000000000005     (toBeCloseTo, 4 places)
+ratePct                  -1.3274336283185906    (toBeCloseTo, 4 places)
+weightTrendDirection     "down"
+weightTrendScore         40
+finalScore               91
+```
+
+40 rather than 70 because the distance past the band edge is
+`|-1.3274 - (-1.0)| = 0.327`, which is over the 0.3 cutoff at `:512`.
+
+That fixture also produces exactly one warning:
+
+```
+Weight is changing at an excessive rate (-1.1 kg/week, 1.3% bodyweight/week).
+```
+severity `"critical"` (the rate is 1.33 %/week, over the 1.2 cutoff at `:599`).
+
+**No reliable trend** — assert `hasReliableWeightTrend === false`,
+`weightTrendScore === 50`, `weightTrendDirection === "none"`,
+`weeklyWeightDelta === 0` for both of these:
+
+- only two weigh-in days (days 6 and 0) — under `MIN_TREND_POINTS` of 3
+- three weigh-in days spanning only 3 days (days 3, 2, 0) — under
+  `MIN_TREND_SPAN_DAYS` of 4
+
+The three-points-spanning-three-days row is the boundary that matters; the
+span rule is at `:479-486`.
+
+**Strategy bands** (`:443-445`) — these are populated even with no weight data
+at all, so a caller can compare `ratePct` against them:
+
+| strategy | expMinPct | expMaxPct |
+|---|---|---|
+| `"Cut"` | -1 | -0.3 |
+| `"Lean Bulk"` | 0.1 | 0.5 |
+| `"Maintain"` | -0.25 | 0.25 |
+| `"Recomp"` | -0.25 | 0.25 |
+| `"Nonsense"` (unrecognised) | -0.25 | 0.25 |
+
+#### Group 6 — calibration (`computeCalibration`, called directly)
+
+`n` consecutive days with BOTH sleep and food:
+
+| n | complete | progressDays | isLocked |
+|---|---|---|---|
+| 0 | false | 0 | true |
+| 1 | false | 1 | true |
+| 6 | false | 6 | true |
+| 7 | **true** | 7 | **false** |
+| 8 | true | **7** (capped) | false |
+
+Plus two shape rules:
+
+- **A gap breaks the streak.** Days 0,1,2,4,5,6 logged (day 3 missing):
+  `progressDays === 3`, `complete === false`. Not 6.
+- **Sleep alone is not a logged day.** 7 days of sleep with no food at all:
+  `progressDays === 0`.
+
+`calibrationRequiredDays` is always 7.
+
+#### Group 7 — staleness boundary, and future-dated logs
+
+- One food log 14 days ago, nothing else: `isStale === false`.
+- One food log 15 days ago, nothing else: `isStale === true`.
+
+The rule is strictly greater than 14 (`:300`). These two rows are the whole
+test — a single 20-day fixture would pass with the comparison broken.
+
+**Future-dated logs are discarded** (`:259-261`, the clock-skew guard). Give it
+a food log dated `NOW + 2 * DAY` alongside one normal day-0 food log and one
+day-0 sleep log, and assert the future one contributed nothing:
+`calibrationProgressDays === 1`, `loggedDays28Count === 1`,
+`sleepScore === 14`, `nutritionScore === 14`, `finalScore === 20`.
+
+#### Group 8 — the warning engine
+
+Three days (0, 1, 2) of sleep 480 and food `(2400, 100, 200, 60)` — protein 50
+below the 150 target, calories 400 over the 2000 target. Exactly two warnings,
+in this order:
+
+```
+1. "Protein critically low: deficit exceeds 30 g on 3 days this week."          critical
+2. "Sustained calorie drift: intake off target by > 150 kcal on 3 days."        critical
+```
+
+The second is `critical` rather than `moderate` because the average drift is
+400 kcal, over the 300 cutoff at `:592`. Assert the severity, not just the
+message — that branch is invisible otherwise.
+
+Other measured values for this fixture: `nutritionScore === 17`,
+`sleepScore === 43`, `finalScore === 36`, `confidence === "Medium"`.
+
+### ONE FINDING TO REPORT, NOT FIX
+
+Measured while writing this spec, using the same helpers:
+
+| what the user has logged | finalScore |
+|---|---|
+| 7 days of perfect sleep, no food at all | **85** |
+| the same 7 days of sleep, plus 3 days of PERFECT food | **64** |
+| the same 7 days of sleep, plus 7 days of perfect food | **93** |
+
+Starting to log food — perfectly — drops the score by 21 points, and it does
+not recover until the week is fully logged. The cause is that nutrition and
+consistency both divide by a fixed 7 (`:348`, `:413`, `:430`) while the
+renormalisation at `:535-539` only drops a factor when it has *no* data at all.
+Three good days therefore enter as three good days and four zeroes.
+
+Both mechanisms are deliberate and documented. The interaction between them
+probably is not. **Assert the numbers as they are, and report this in your
+DISCLOSURE as a finding.** Do not change the engine, and do not adjust the
+expectations to something that seems fairer.
+
+### DO NOT
+
+- Do not edit `src/utils/recoveryEngine.ts` except for the ACCEPTANCE
+  mutations, each reverted immediately.
+- Do not test `computeTopActionFacts` or `computeAdaptiveTargetReview`.
+- Do not touch the six existing test files.
+- Do not build fixture logs without an explicit `adherenceDay`. See the section
+  above; this is the difference between a suite that passes everywhere and one
+  that passes on your machine this afternoon.
+- Do not assert a float with `toBe`. `weeklyWeightDelta` really is
+  `-1.050000000000005`. Use `toBeCloseTo` for anything unrounded.
+- Do not add assertions that cannot fail. Every one needs a value it rejects.
+
+### ACCEPTANCE
+
+Reply with these headings, real pasted output under each, nothing summarised.
+
+```
+### Line-reference re-check
+<the sed output showing :115, :300, :327, :342, :348, :480, :512 are what this spec says>
+
+### npm test
+<paste>
+
+### npm run lint
+<paste>
+
+### Mutations
+<one block per mutation below>
+
+### git status --short src/utils/recoveryEngine.ts
+<paste — must be empty>
+```
+
+Seven mutations. Apply, run `npm test`, paste the failing test names and the
+assertion diff, then `git checkout -- src/utils/recoveryEngine.ts` before the
+next. Any mutation that breaks no test is a hole in the suite — say so
+explicitly instead of moving on.
+
+```
+N1  :342   else if (hrs >= 7) total += 85;      →   else if (hrs >= 7.5) total += 85;
+N2  :348   sleepScore = Math.min(100, total / 7);
+      →    sleepScore = Math.min(100, total / sleepDayValues.length);
+           (this is the anti-gaming divisor — a 1-day perfect sleep would score 100)
+N3  :327   } else if (sleepDaysCount < 5 || foodDaysCount < 5) {
+      →    } else if (sleepDaysCount < 4 || foodDaysCount < 4) {
+N4  :115   export const CALIBRATION_REQUIRED_DAYS = 7;   →   = 6;
+N5  :480   const MIN_TREND_SPAN_DAYS = 4;               →   = 3;
+N6  :300   ... / msPerDay > 14 : true;                  →   ... / msPerDay >= 14 : true;
+N7  :512   weightTrendScore = distPct <= 0.3 ? 70 : 40; →   distPct <= 0.5 ? 70 : 40;
+```
+
+### Re-verify before you start
+
+Every `file:line` above was checked against source when this was written. They
+decay silently whenever a line lands above them — `AGENTS.md` rule 4, and the
+standing note on task 2. Run `sed -n '<L>p' src/utils/recoveryEngine.ts` for
+each of the seven mutation anchors before editing anything, and paste the
+result under the first heading.
