@@ -1690,3 +1690,322 @@ decay silently whenever a line lands above them — `AGENTS.md` rule 4, and the
 standing note on task 2. Run `sed -n '<L>p' src/utils/recoveryEngine.ts` for
 each of the seven mutation anchors before editing anything, and paste the
 result under the first heading.
+
+---
+
+## Task 9 — stop the Recovery Score punishing people for logging
+
+**Status:** open, READY · **Priority:** high (live defect, visible to every
+unlocked user, and it currently costs them training volume)
+**Written 2026-08-05.** Every "after" number below was produced by applying this
+exact change, running the suite and a probe, recording the output, then
+reverting. Nothing here is arithmetic.
+
+### OBJECTIVE
+
+Change three lines in `src/utils/recoveryEngine.ts` so the Recovery Score
+measures how well someone is doing, not how much they have told the app, and
+update every test expectation the change moves.
+
+### FILES IN SCOPE
+
+```
+src/utils/recoveryEngine.ts          (3 logic lines + 3 comment blocks)
+src/utils/recoveryEngine.test.ts     (update expectations — see the table)
+src/utils/trainingEngine.test.ts     (3 expectations)
+src/types.ts                         (Part B — one optional field)
+src/App.tsx                          (Part B — one line)
+```
+
+Nothing else.
+
+### WHY — measured, not argued
+
+An established, unlocked user who sleeps 8 hours every night, adding perfectly
+on-target food days:
+
+| food days logged | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| score today | **85** | **50** | 57 | 64 | 71 | 78 | 85 | 93 |
+
+Logging the FIRST perfect day costs 35 points. It also drops them under 60,
+where `trainingEngine.ts` removed a set and told them their recovery was low
+(that half is already fixed — `4418aa9` — by requiring confidence). They have to
+log 6 of 7 days to break even against logging nothing.
+
+**The cause is that coverage is counted three times inside one score:**
+
+- `sleepScore` divides by 7 → quality × coverage
+- `nutritionScore` divides by 7 → quality × coverage again
+- `consistencyScore` **is** coverage, by definition
+
+and then the renormalisation at `:518-539` forgives a factor completely when it
+has *zero* data. So logging nothing is free, and logging one day is charged for
+the six days you did not log — twice.
+
+The app already reports coverage separately and honestly. `App.tsx:2406`
+computes `dataConfidencePct = fullyLoggedDays / 7` and the weekly report says
+things like *"Only 43% of days were fully logged, limiting the accuracy of this
+report."* This change does not invent a new idea; it stops the score
+double-counting one the product already has.
+
+### THE CHANGE — three lines
+
+**1. `src/utils/recoveryEngine.ts:348`** — sleep measures quality:
+
+```ts
+    sleepScore = Math.min(100, total / 7);
+→   sleepScore = Math.min(100, total / sleepDayValues.length);
+```
+
+**2. `src/utils/recoveryEngine.ts:413`** — nutrition measures quality:
+
+```ts
+    nutritionScore = Math.min(100, totalNS / 7);
+→   nutritionScore = Math.min(100, totalNS / foodDayKeys.length);
+```
+
+**3. `src/utils/recoveryEngine.ts:533`** — consistency always counts:
+
+```ts
+  const hasConsistencyFactorData = hasSleepFactorData && hasNutritionFactorData;
+→ const hasConsistencyFactorData = hasSleepFactorData || hasNutritionFactorData;
+```
+
+Both divisors are guarded already — each sits inside an `if (length > 0)` block,
+so neither can divide by zero. Check that yourself before editing; do not take
+my word for it.
+
+**YOU MUST ALSO REWRITE THE THREE COMMENTS THAT NOW LIE.** A comment that
+contradicts the code beneath it is worse than no comment, and all three of these
+argue for the behaviour you are removing:
+
+- `:347` and `:412` both read *"Divide by 7 so unlogged days penalize the score
+  (prevents 1-day gaming)."* Replace with the new intent: this factor measures
+  quality on the days that were logged; coverage is `consistencyScore`'s job,
+  and gaming is bounded by calibration (7 consecutive fully-logged days) plus
+  the visible consistency figure and the Low-confidence warning.
+- `:530-532` explains why consistency is excluded when either kind of log is
+  missing. That reasoning is now inverted: consistency is the coverage factor,
+  so 0 of 7 days is a true measurement, not a re-penalty. Say so.
+
+### WHAT MOVES — every changed expectation, measured
+
+`npm test` goes from 196 passing to **35 failing** the moment the change lands.
+That is expected. Every one is listed here with its new value. **If you see a
+failure that is NOT in this table, stop and report it** — that is a real
+disagreement between this spec and the code.
+
+#### `src/utils/recoveryEngine.test.ts`
+
+**Group 1** — final scores:
+
+| case | before | after |
+|---|---|---|
+| 7 days sleep + 7 days food | 93 | **93** (unchanged) |
+| 7 days sleep, NO food | 85 | **61** |
+| 7 days food, NO sleep | 83 | **58** |
+| nothing logged | 8 | **8** (unchanged) |
+
+**Group 2** — `sleepScoreRaw` becomes 100 in every row (the average of perfect
+days is 100 regardless of how many there are). Confidence strings are unchanged:
+
+| n | sleepRaw before | sleepRaw after | final before | final after |
+|---|---|---|---|---|
+| 2 | 28.571428571428573 | **100** | 32 | **78** |
+| 3 | 42.857142857142854 | **100** | 44 | **81** |
+| 4 | 57.142857142857146 | **100** | 56 | **84** |
+| 5 | 71.42857142857143 | **100** | 68 | **87** |
+
+**Group 3** — sleep tiers. `sleepScoreRaw` becomes the tier value itself, and
+the rounded `sleepScore` equals it. `avgSleepHours` is unchanged:
+
+| minutes | raw before | raw/score after |
+|---|---|---|
+| 480 | 14.285714285714286 | **100** |
+| 479 | 12.142857142857142 | **85** |
+| 420 | 12.142857142857142 | **85** |
+| 419 | 8.571428571428571 | **60** |
+| 360 | 8.571428571428571 | **60** |
+| 359 | 4.285714285714286 | **30** |
+| 300 | 4.285714285714286 | **30** |
+| 299 | 1.4285714285714286 | **10** |
+
+The boundary pairs still differ from each other, which is the point of the
+group — do not collapse any rows.
+
+**Group 4** — calorie tiers, same shape:
+
+| calories | raw before | raw/score after |
+|---|---|---|
+| 2000 | 14.285714285714286 | **100** |
+| 2080 | 14.285714285714286 | **100** |
+| 2081 | 12.857142857142858 | **90** |
+| 2160 | 12.857142857142858 | **90** |
+| 2161 | 10.857142857142858 | **76** |
+| 2320 | 10.857142857142858 | **76** |
+| 2321 | 9.142857142857142 | **64** |
+| 2500 | 9.142857142857142 | **64** |
+
+**Group 5** — unchanged entirely. The real-trend fixture logs a full week, so
+every factor already had complete data and nothing renormalises. `finalScore`
+stays **91**. If Group 5 fails, something is wrong with your edit.
+
+**Group 6** — unchanged. Calibration does not touch the score.
+
+**Group 7** — the future-dated-logs case:
+
+| field | before | after |
+|---|---|---|
+| `sleepScore` | 14 | **100** |
+| `nutritionScore` | 14 | **100** |
+| `finalScore` | 20 | **75** |
+
+`loggedDays28Count` stays 1 — the future log is still discarded, which is what
+that test is actually for. The staleness rows (14 vs 15 days) are unchanged.
+
+**Group 8** — the warning fixture. All four warning assertions are unchanged;
+only the scores move:
+
+| field | before | after |
+|---|---|---|
+| `nutritionScore` | 17 | **40** |
+| `sleepScore` | 43 | **100** |
+| `finalScore` | 36 | **63** |
+| `confidence` | Medium | **Medium** (unchanged) |
+
+**Group 9** — this is the defect being fixed, so rewrite the block rather than
+just the numbers. New values, all `isLocked: false`:
+
+| food days | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| after | 61 | 75 | 78 | 81 | 84 | 87 | 90 | 93 |
+
+Monotonic: every extra logged day raises the score. The comment block above
+Group 9 describes a defect that will no longer exist — rewrite it to describe
+what the group now guards: **logging more must never lower the score.** Replace
+the "costs 35 points" test with the inverse assertion, and make it a property
+rather than one pair:
+
+```ts
+it("every additional logged day raises the score", () => {
+  const scores = [0, 1, 2, 3, 4, 5, 6, 7].map(n => establishedUser(n).finalScore);
+  for (let i = 1; i < scores.length; i++) {
+    expect(scores[i]).toBeGreaterThan(scores[i - 1]);
+  }
+});
+```
+
+Keep the exact-value table as well. The property catches a future regression of
+the same shape; the table catches a change in magnitude.
+
+#### `src/utils/trainingEngine.test.ts`
+
+Three expectations move. The behaviour under test does not change — the brake
+still must not fire — but the scores it is checked against do:
+
+| test | assertion | before | after |
+|---|---|---|---|
+| one perfect day | `data.finalScore` | 50 | **75** |
+| two perfect days | `data.finalScore` | 57 | **78** |
+| still in calibration | `finalScore` | `toBeLessThan(60)` | **`toBe(75)`** |
+
+The calibration test's point is that a LOCKED score never brakes, so replace the
+`toBeLessThan(60)` with the measured 75 and keep `expect(data.isLocked).toBe(true)`
+and the `not.toContain(BRAKE_TEXT)` assertion — those are what the test is for.
+
+**Do not weaken the genuinely-braked test.** A full week of 4-hour nights and
+badly off-target food still scores **35** at **High** confidence after this
+change, so it is still braked to 2 sets. Verified. That test must keep passing
+untouched.
+
+### PART B — mark which formula produced a stored score
+
+`finalScore` and the four factor scores are written into every `WeeklySnapshot`
+(`App.tsx:2535-2542`) and rendered by `WeeklyReportScreen`. Old weeks keep
+old-formula numbers, so without a marker a user comparing week 3 against week 4
+sees a jump that never happened.
+
+**1. `src/types.ts`**, inside `WeeklySnapshot` (the interface at `:168`), add:
+
+```ts
+  /**
+   * Which scoring formula produced the scores in this snapshot. Absent on every
+   * snapshot written before 2026-08-05, which used the formula that divided
+   * sleep and nutrition by a fixed 7 and excluded consistency when either log
+   * type was missing. 2 is the quality/coverage split. Do not compare scores
+   * across versions without saying which is which.
+   */
+  scoreVersion?: number;
+```
+
+**2. `src/App.tsx`**, in the `snapshot` object literal that starts at `:2528`,
+alongside `finalScore`:
+
+```ts
+        scoreVersion: 2,
+```
+
+Optional on purpose: `cleanWeeklySnapshots` (`storageSync.ts:341`) validates
+only four fields and ignores the rest, so existing stored snapshots stay valid
+and load unchanged. **Confirm that by reading the function before you rely on
+it.**
+
+No UI work. Nothing has to read this field today; it exists so that whoever
+looks in three months can tell which formula produced a number.
+
+### DO NOT
+
+- Do not touch the weighting constants (0.35 / 0.30 / 0.20 / 0.15). They are
+  not the problem and changing them moves every score again.
+- Do not change `consistencyScore`'s own formula. `daysWithBothLogs / 7` is
+  correct — it is the coverage measurement, and it is the reason the other two
+  no longer need to be.
+- Do not touch the confidence model, the warning engine, calibration, or the
+  weight-trend block. Groups 5 and 6 must pass untouched.
+- Do not "fix" any test by loosening an assertion. Every number you write must
+  come from this table.
+- Do not add a UI change, a migration, or a recompute of old snapshots.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output under each, nothing
+summarised. This is the last instruction in this spec on purpose — it is the one
+that has been skipped before.
+
+```
+### Line-reference re-check
+<sed -n output for :348, :413, :533 of src/utils/recoveryEngine.ts,
+ showing they are what this spec quotes>
+
+### npm test
+<paste — must be 196 passed, 0 failed>
+
+### npm run lint
+<paste>
+
+### npm run build
+<paste the final line>
+
+### Mutations
+<one block per mutation below: the failing test names and assertion diff>
+
+### git status --short
+<paste — only the five files in scope may appear>
+```
+
+**Three mutations.** Each reverses one third of the change. Apply, run
+`npm test`, paste the failures, then `git checkout -- src/utils/recoveryEngine.ts`
+before the next. A mutation that breaks nothing means the new expectations were
+written loosely — say so rather than moving on.
+
+```
+P1  :348   total / sleepDayValues.length   →   total / 7
+P2  :413   totalNS / foodDayKeys.length    →   totalNS / 7
+P3  :533   hasSleepFactorData || hasNutritionFactorData
+      →    hasSleepFactorData && hasNutritionFactorData
+```
+
+Finish with a plain-English BEFORE / AFTER per rule 10, using a real user: what
+their score was, what it is now, and what they notice. The numbers in the Group
+9 table are the example to use.
