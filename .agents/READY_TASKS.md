@@ -1154,3 +1154,195 @@ are what turn "N tests passed" into evidence. This is the same check run on
 2026-08-05 for the storage and entitlement suites (five defects reintroduced,
 all five caught); the results are in `AGENTS.md` under "The test suite is a
 record of real incidents".
+
+---
+
+## Task 7 — two tests in `bioCalculators.test.ts` cannot fail; give them values
+
+**Status:** open, READY · **Priority:** high (small, and it closes a hole in a
+suite that is otherwise trusted)
+**Written 2026-08-05, measured not calculated.** Every number below came from
+running the current code.
+
+### OBJECTIVE
+
+Replace two assertions in `src/utils/bioCalculators.test.ts` that compare one
+output of `calculatePhysiqueCore` to another output of the same function. Both
+stay green when the code they cover is broken.
+
+### FILES IN SCOPE
+
+```
+src/utils/bioCalculators.test.ts   (edit — two tests only)
+```
+
+Nothing else. `src/utils/bioCalculators.ts` is READ-ONLY except for the two
+mutation runs in ACCEPTANCE, each reverted immediately.
+
+### WHY — this is a real hole, measured
+
+Two mutations were applied to `bioCalculators.ts` after this suite shipped.
+The suite stayed **142/142 green on both**:
+
+| Mutation | Suite result |
+|---|---|
+| longest timeline band `0.50` → `0.70`, at `:165` and `:176` | 142 passed |
+| female FFMI "Advanced" band `< 21` → `< 20`, at `:66` | 142 passed |
+
+Both are one-character edits to a lookup table, and both change what real users
+see. The suite could not detect either.
+
+**This is not your mistake — it is the previous spec's.** Task 6 asked for
+"the RELATIVE relationship rather than a magic number", and that is exactly
+what was written. The advice was wrong, and it has been corrected in
+`.agents/PROMPT_PREAMBLE.md`.
+
+### CURRENT BEHAVIOUR
+
+`src/utils/bioCalculators.test.ts:161-169`:
+
+```ts
+    it("2. FFMI categories are gendered", () => {
+      const male = calculatePhysiqueCore(80, 180, 30, "male", "Sedentary", 15, "Recomp", "1–2 Years", "Lean aesthetic", undefined, "12 Weeks");
+      const female = calculatePhysiqueCore(80, 180, 30, "female", "Sedentary", 15, "Recomp", "1–2 Years", "Lean aesthetic", undefined, "12 Weeks");
+
+      // Both should have identical adjustedFfmi because weight, height, and bf% are identical
+      expect(male.adjustedFfmi).toBe(female.adjustedFfmi);
+      // But categories are different at ~21 FFMI (Male is Average, Female is Excellent/Superior depending on exact band)
+      expect(male.ffmiCategory).not.toBe(female.ffmiCategory);
+    });
+```
+
+`not.toBe` holds for every wrong answer except one. The comment is also wrong:
+there are no "Excellent" or "Superior" categories in this codebase. The five
+are `Beginner`, `Average`, `Athletic`, `Advanced`, `Elite`.
+
+`src/utils/bioCalculators.test.ts:200-216` — the timeline test. Every
+assertion in it has this shape:
+
+```ts
+      const week30 = calculatePhysiqueCore(..., "30 weeks");
+      const year1  = calculatePhysiqueCore(..., "1 Year");
+      expect(week30.targetCalories).toBe(year1.targetCalories);
+```
+
+Two outputs of the same function. Break the band and both move together.
+
+There is a second reason this one is toothless: it uses an 80 kg sedentary
+fixture whose surplus is clamped to the 150 kcal floor at every multiplier
+below 1.0, so several bands produce an identical number even when correct.
+
+### REQUIRED BEHAVIOUR
+
+**Both tests assert against literal numbers and literal strings.** No
+`expect(a).toBe(b)` where `a` and `b` are both results of
+`calculatePhysiqueCore`. No `not.toBe`.
+
+#### Test 5 — timeline bands
+
+Use this fixture, which is large enough that the 150 kcal surplus floor never
+binds, so every band is a different number:
+
+```ts
+calculatePhysiqueCore(100, 180, 30, "male", "Very Active", 15, "Muscle Gain", "0–1 Years", "Lean aesthetic", undefined, <timeline>)
+```
+
+`tdee` is **3640** for every row. Assert `targetCalories` exactly:
+
+| timeline argument | targetCalories | band |
+|---|---|---|
+| `"8 Weeks"`   | 4092 | 1.25 |
+| `"2 months"`  | 4092 | 1.25, named form |
+| `"12 Weeks"`  | 4077 | 1.00 |
+| `"10 weeks"`  | 4077 | 1.00, numeric fallback (≤12) |
+| `"16 Weeks"`  | 4013 | 0.85 |
+| `"24 Weeks"`  | 3945 | 0.70 |
+| `"5 months"`  | 3945 | 0.70, numeric fallback (≤6 months) |
+| `"1 Year"`    | 3859 | 0.50 |
+| `"30 weeks"`  | 3859 | 0.50, numeric fallback (>24) |
+| `"gibberish"` | 4077 | unparseable → 1.00 |
+
+Keep the fixture inline and readable — a small array of
+`[timeline, expected]` pairs with `it.each` is fine, a wall of repeated calls
+is also fine. Do not compute the expected values from the multipliers.
+
+#### Test 2 — FFMI category bands
+
+Use height 180 and body fat 20 so `adjustedFfmi === ffmi === lbm / 3.24`, and
+vary weight. All five bands, both genders:
+
+```ts
+calculatePhysiqueCore(<weight>, 180, 30, <gender>, "Very Active", 20, "Muscle Gain", "0–1 Years", "Lean aesthetic", undefined, "12 Weeks")
+```
+
+| weight | adjustedFfmi | female | male |
+|---|---|---|---|
+| 52.65 | 13 | `"Beginner"` | `"Beginner"` |
+| 60.75 | 15 | `"Average"`  | `"Beginner"` |
+| 68.85 | 17 | `"Athletic"` | `"Beginner"` |
+| 76.95 | 19 | `"Advanced"` | `"Average"`  |
+| 85.05 | 21 | `"Elite"`    | `"Athletic"` |
+| 89.10 | 22 | `"Elite"`    | `"Advanced"` |
+| 105.30 | 26 | `"Elite"`   | `"Elite"`    |
+
+Assert the category STRING for both genders at each weight. Keeping the
+`adjustedFfmi` assertion is optional; the category is the point.
+
+**USE THESE EXACT WEIGHTS.** They are not round numbers by accident — each was
+run and its output recorded. Do not substitute your own, and do not
+"tidy" 85.05 to 85. Floating point makes some nearby values land on the wrong
+side of a band: weight 81 produces an adjusted FFMI that PRINTS as 20 but is
+actually 19.999999999999996, so it classifies as male `"Average"`, not
+`"Athletic"`. Every weight in the table above is clear of that.
+
+Also fix the stale comment: the categories are Beginner / Average / Athletic /
+Advanced / Elite. There is no "Excellent" or "Superior".
+
+### DO NOT
+
+- Do not edit `src/utils/bioCalculators.ts`, except for the two ACCEPTANCE
+  mutations, each reverted immediately.
+- Do not touch any other test in this file, or any other test file. The other
+  15 tests here are correct and were verified by mutation.
+- Do not delete the two tests. Rewrite their bodies in place.
+- Do not add `toBeGreaterThan(0)`-style assertions. Every assertion needs a
+  value it would reject.
+
+### ACCEPTANCE
+
+Reply using these exact headings, with real pasted output under each and
+nothing summarised.
+
+```
+### npm test
+<paste>
+
+### npm run lint
+<paste>
+
+### Mutation M7 — timeline band 0.50 -> 0.70
+Applied at src/utils/bioCalculators.ts:165 and :176.
+<paste the FAILING test names and assertion diff>
+
+### Mutation M8 — female FFMI Advanced band < 21 -> < 20
+Applied at src/utils/bioCalculators.ts:66.
+<paste the FAILING test names and assertion diff>
+
+### git status --short src/utils/bioCalculators.ts
+<paste — must be empty>
+```
+
+M7 and M8 are the two mutations that pass today. After this task they must
+FAIL. If either still passes, the rewrite has not achieved anything — say so
+plainly rather than reporting success.
+
+Revert with `git checkout -- src/utils/bioCalculators.ts` between mutations,
+and confirm the final `git status` is clean.
+
+### Re-verify before you start
+
+`AGENTS.md` rule 4, and the standing instruction added to task 2 on 2026-08-05:
+line numbers in a spec decay silently whenever a neighbouring line lands. The
+references above (`:66`, `:165`, `:176`, `:161-169`, `:200-216`) were verified
+against source when this was written. Check them with `sed -n '<L>p' <file>`
+before editing, and say in your report that you did.
