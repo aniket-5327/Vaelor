@@ -464,9 +464,9 @@ concurrent update to unrelated state.
 
 ## The test suite is a record of real incidents — do not edit tests to pass
 
-Added 2026-08-05. `npm test` (vitest, 89 tests, ~2s). It covers the storage
-layer: `src/utils/storageSync.ts`, `templates.ts`, `recentFoods.ts`,
-`usageLimits.ts`.
+Added 2026-08-05. `npm test` (vitest, 125 tests, ~2s). It covers the storage
+layer — `src/utils/storageSync.ts`, `templates.ts`, `recentFoods.ts`,
+`usageLimits.ts` — and entitlement resolution, `subscription.ts`.
 
 **Why it exists.** `tsc` and `eslint` can only catch a malformed answer. They
 cannot catch a *wrong* one. `loadCachedTemplates() ?? []` type-checks
@@ -490,10 +490,30 @@ or weakening a test to get a green run is the single worst thing that can
 happen to this repository, because it removes the only check that survives
 after the reviewer stops reviewing.
 
-**When you add behaviour to those four files, add a test.** Verified 2026-08-05
-by reintroducing two real defects (the `?? []` in `markTemplateDeletedLocally`,
-and the degraded-path `enforcement: "local"` flag): both turned the suite red,
-which is the only reason to trust it when it is green.
+**`subscription.test.ts` is the other half, and it is a different argument.**
+It executes the state table in `subscription.ts`'s own doc comment, case by
+case. That module treats `subscriptionTier` on the user doc as an UNTRUSTED
+CACHE — the client writes it, there is no backend — so it corroborates a stored
+`premium` against `entitlementSource` and a live store check. Each of those
+checks removes either a churn path or a forgery path, and any of them can be
+deleted without the code looking wrong afterwards. Case 4 (`premium` with no
+source → `free`) is the one that matters most: it is simultaneously how a
+cancelled subscriber is actually persisted and what a hand-forged
+`subscriptionTier: "premium"` write looks like.
+
+**When you add behaviour to those five files, add a test.** Verified 2026-08-05
+by reintroducing five real defects and watching each turn the suite red — the
+only reason to trust it when it is green:
+
+| Defect reintroduced | Caught by |
+|---|---|
+| `?? []` in `markTemplateDeletedLocally` | 1 test |
+| degraded path relabelled `enforcement: "cloud"` | 2 tests |
+| corroboration check dropped (any stored `premium` accepted) | 4 tests |
+| `entitlementSource: "none"` allowed to corroborate | 2 tests |
+| `promo` treated as store-backed (comps demoted by the store) | 1 test |
+
+That last one would have silently locked the dev QA account out of Plus.
 
 ## Before every commit
 

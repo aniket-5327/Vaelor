@@ -55,10 +55,10 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
    (knip).
 
    `npm test` is ~2s and covers the storage layer (storageSync, templates,
-   recentFoods, usageLimits). It is the only check that catches a WRONG answer
-   rather than a malformed one. If it fails, fix the code — never edit a test
-   to make it pass, and never delete one. Those tests are written-down
-   incidents, not scaffolding.
+   recentFoods, usageLimits) and entitlement resolution (subscription). It is
+   the only check that catches a WRONG answer rather than a malformed one. If
+   it fails, fix the code — never edit a test to make it pass, and never delete
+   one. Those tests are written-down incidents, not scaffolding.
 
 5. COMMANDS run from the repo root, IN THE FOREGROUND, ONE AT A TIME. Wait for
    each to finish before starting the next. Never run a check in the
@@ -251,9 +251,9 @@ make the agent right. Its one non-trivial call on real source code during that
 session was the one it got wrong.
 
 This section used to end "tests — of which this repo currently has zero —
-matter more." **That is no longer true as of 2026-08-05**: `npm test` is 89
-vitest tests over the storage layer, and the post-edit hook runs them
-automatically. The point behind the old sentence stands and is worth restating,
+matter more." **That is no longer true as of 2026-08-05**: `npm test` is 125
+vitest tests over the storage layer and entitlement resolution, and the
+post-edit hook runs them automatically. The point behind the old sentence stands and is worth restating,
 because it is the reason the suite was written at all:
 
 A rule is something an agent has to *choose* to obey, and this file exists
