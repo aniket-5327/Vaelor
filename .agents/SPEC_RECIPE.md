@@ -133,6 +133,32 @@ a large file, three for a small change.
 Good mutations flip a comparison (`< 7` → `< 7.5`), change a constant
 (`= 7` → `= 6`), swap an operator (`||` → `&&`), or reorder an operation.
 
+**A mutation only bites where its change is REACHABLE and STRADDLED.** Both
+halves were learned the hard way on 2026-08-05, on task 11, by an agent
+applying its own spec's mutations and finding two of them fired nothing:
+
+- **Straddled.** Moving a threshold only changes answers for values in the gap
+  it crossed. M5 moved a confidence cutoff `0.3 → 0.5` against a fixture at
+  `0.8` — which clears both, so nothing moved. The fixture has to sit BETWEEN
+  the old value and the new one: `0.4`. This is the same rule as step 4's
+  boundary rows, applied to the thresholds you MOVE rather than the ones the
+  code already has.
+- **Reachable.** A mutated variable is invisible if an earlier branch returns
+  first. M4 mutated `trendBelowPlan` at `:199`, but at `ratePct == expMinPct`
+  the earlier `withinBand && intakeOnTarget` check at `:221` returns Strong
+  Alignment before `trendBelowPlan` is ever read. Measured: the spec's fixture
+  gave "Strong Alignment" both mutated and not. Moving intake off target made
+  the branch reachable, and then it caught instantly.
+
+So when you name a mutation, name the fixture that reaches it, and check that
+the fixture's value falls inside the change. If you cannot, the mutation is
+decoration.
+
+**When a mutation fires nothing, that is the process working.** Say so, work
+out which of the two above it is, and add a fixture that isolates it. Never
+quietly drop the mutation — a mutation you cannot make fail is a hole you have
+just measured.
+
 **Then verify every line number you are about to write down:**
 
 ```
