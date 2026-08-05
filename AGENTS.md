@@ -44,13 +44,28 @@ rule.
 8. **PLAIN ENGLISH**: Write reports in short sentences, everyday words, one idea per sentence — but keep every file:line, number, quoted line, and raw command output exactly as-is, and keep any hedge you actually mean.
 9. **EDIT IN PLACE**: Never rewrite a whole file to change a few lines — no `(Get-Content f) -replace ... | Set-Content f` or any read-everything/regex/write-everything pass. Use the targeted edit tool. `src/App.tsx` is ~198 KB and rewriting it whole forces a full re-index and antivirus rescan every time.
 10. **IF YOU CHANGED CODE, END WITH BEFORE / AFTER IN PLAIN ENGLISH**, written
-    so a non-programmer can follow it. Four parts: **BEFORE** — what the code
-    did, old line quoted. **AFTER** — what it does now, new line quoted.
-    **WHAT THE USER NOTICES** — the visible difference, or "nothing, this is
-    invisible to them" if that is true; say which. **WHAT THIS COULD BREAK** —
-    the honest risk; "nothing" only with a reason. One block per *change*, not
-    per line — twenty call sites edited the same way is one before/after.
-    Skip it for audits and read-only work; there is no "after".
+    for someone who does not read code. **Use a real example with real
+    numbers, and carry the same example through both halves** — that is the
+    part that gets skipped and the part that matters. "Returns null instead of
+    an empty array" tells a reader nothing; "a user with 8 saved meals who
+    deletes one used to end up with 0" tells them everything.
+
+    Four parts: **BEFORE** — what happened before, as a short story with real
+    values, old line quoted at the end of it. **AFTER** — what happens now,
+    same example run through again, new line quoted. **WHAT THE USER NOTICES**
+    — the visible difference, or "nothing, this is invisible to them" if that
+    is true; say which. **WHAT THIS COULD BREAK** — the honest risk; "nothing"
+    only with a reason.
+
+    Everyday words. If a technical term is unavoidable, explain it in the same
+    sentence — not "the mock violated the interface type", but "the fake test
+    data wrote the age as text ("30") where the code expects a number (30)".
+    A worked example of the expected standard is in
+    `.agents/PROMPT_PREAMBLE.md` under rule 10.
+
+    One block per *change*, not per line — twenty call sites edited the same
+    way is one before/after. Skip it for audits and read-only work; there is
+    no "after".
 
 ## What this project is
 
@@ -514,6 +529,46 @@ only reason to trust it when it is green:
 | `promo` treated as store-backed (comps demoted by the store) | 1 test |
 
 That last one would have silently locked the dev QA account out of Plus.
+
+### An assertion that compares two outputs of the same function proves less than you think
+
+Found 2026-08-05, in `bioCalculators.test.ts`, immediately after that suite was
+delivered with all six of its required mutations caught. Two further mutations
+were applied afterwards and the suite stayed **fully green on both**:
+
+| Mutation | Result |
+|---|---|
+| Longest timeline band `0.50` → `0.70`, in both the named table (`:165`) and the fallback parser (`:176`) | 142 passed |
+| Female FFMI "Advanced" band `< 21` → `< 20` — a whole category shifts | 142 passed |
+
+Neither is exotic. Both are one-character edits to a lookup table, and both
+change what real users see.
+
+**Why they slipped through.** The two tests covering that behaviour assert one
+output against another output of the same function:
+
+```ts
+expect(week30.targetCalories).toBe(year1.targetCalories);   // both moved together
+expect(male.ffmiCategory).not.toBe(female.ffmiCategory);    // passes for any pairing
+```
+
+A mutation that moves both sides keeps the equality true. `not.toBe` is weaker
+still — it holds for every wrong answer except one.
+
+**The rule:** every assertion needs an anchor the code cannot move — a literal
+value you wrote down. Relative assertions are fine *when one side is a
+literal*: `expect(veryActive / sedentary).toBeCloseTo(1.65 / 1.2, 2)` in that
+same file caught its mutation immediately, because `1.65 / 1.2` is a constant,
+not a second call. Comparing two calls to each other, with no literal anywhere,
+tests only that the function is consistent with itself — which it always is.
+
+**This was the spec's fault, not the implementer's.** Task 6 in
+`.agents/READY_TASKS.md` said "assert the RELATIVE relationship rather than a
+magic number where you can", and asked for two fixtures "landing in different
+categories". Both tests follow that instruction exactly. The advice was wrong.
+When writing a spec, ask for the expected value, not the expected relationship
+— and if you catch yourself writing "assert that X differs from Y", write down
+what X and Y actually are instead.
 
 ## Before every commit
 

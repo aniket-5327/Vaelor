@@ -90,14 +90,48 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
    a full language-server re-index and a full antivirus rescan every single
    time, and doing that repeatedly is what overheats the machine.
 
-10. IF YOU CHANGED CODE, END WITH BEFORE / AFTER IN PLAIN ENGLISH. Written so
-    a non-programmer can follow it. Four short parts:
-      BEFORE — what the code did, with the old line quoted.
-      AFTER — what it does now, with the new line quoted.
+10. IF YOU CHANGED CODE, END WITH BEFORE / AFTER IN PLAIN ENGLISH, written for
+    someone who does not read code.
+
+    USE A REAL EXAMPLE WITH REAL NUMBERS. This is the part that gets skipped and
+    it is the part that matters. "The loader now returns null instead of an
+    empty array" tells a reader nothing. "A user with 8 saved meals who deletes
+    one used to end up with 0" tells them everything. Carry the SAME example
+    through both halves so they can be compared side by side.
+
+    Four parts:
+      BEFORE — what happened before, as a short story with real values. Quote
+        the old line at the END of the story, not instead of it.
+      AFTER — what happens now, with that same example run through it again.
+        Quote the new line the same way.
       WHAT THE USER NOTICES — the visible difference, or "nothing, this is
         invisible to them" if that is the truth. Say which.
       WHAT THIS COULD BREAK — the honest risk. "Nothing" is allowed only with
         a reason, and give the reason.
+
+    Everyday words. If a technical term is unavoidable, explain it in the same
+    sentence. Not "the mock violated the interface type and caused tsc
+    failures", but "the fake data used in the test wrote the age as text ("30")
+    where the code expects a number (30), and the type checker rejected it".
+
+    THE STANDARD EXPECTED — copy this shape:
+
+      BEFORE — when the phone could not read its saved data, the app assumed
+      nothing was saved. So deleting one meal wrote "no meals at all" over the
+      top of everything else. A user with 8 saved meals who deleted 1 was left
+      with 0. The line that did it: `const cached = loadCachedTemplates() ?? [];`
+
+      AFTER — when the phone cannot read the data, the app now treats it as
+      "unknown" and refuses to write anything. That same user keeps all 8 meals;
+      the delete simply does not happen. The line now reads: `if (!cached) return;`
+
+      WHAT THE USER NOTICES — nothing at all, unless their phone's storage is
+      broken. In that case their saved meals stay put instead of disappearing.
+
+      WHAT THIS COULD BREAK — a delete can now quietly do nothing when storage
+      is broken, and the user is not told. That is deliberate: doing nothing is
+      better than deleting everything.
+
     One block per CHANGE, not per line. Twenty call sites edited the same way
     is one before/after, not twenty. Skip this entirely for audits and
     read-only work — there is no "after".
@@ -172,6 +206,42 @@ Five things make it work:
 - **Acceptance is commands, not adjectives.** "Make sure nothing breaks" isn't
   checkable and can be claimed for free. `npm run build` produces output that
   either exists or doesn't.
+
+- **Give expected VALUES, never expected relationships.** Added 2026-08-05
+  after a spec written here caused two real coverage holes. Task 6 told the
+  implementer to "assert the RELATIVE relationship rather than a magic number
+  where you can", and to use two fixtures "landing in different categories". It
+  complied exactly, producing `expect(week30.targetCalories).toBe(year1.targetCalories)`
+  and `expect(male.ffmiCategory).not.toBe(female.ffmiCategory)`. Both compare
+  one output of the function to another output of the same function, so a
+  mutation that moves both sides keeps the test green — and two later mutations
+  did exactly that, unnoticed, on a suite that had just caught six others.
+
+  Run the code, write the number down, and put the number in the spec. If you
+  find yourself writing "assert that X differs from Y", stop and go find out
+  what X and Y are. A relationship is only safe when one side is a literal you
+  supplied (`expect(a / b).toBeCloseTo(1.65 / 1.2, 2)` is fine — the constant is
+  the anchor).
+
+- **Ask for output under fixed headings, not "paste the output".** Rule 3 says
+  never claim a check passed without pasting what it printed; task 6's
+  acceptance said "paste the real output of each" and got "npm run lint and
+  npm run build both completed successfully with zero errors" — a summary, the
+  precise thing rule 3 forbids, from an agent otherwise following the spec
+  closely. The commands had genuinely been run, so this was not dishonesty; the
+  instruction simply lost to the habit of summarising. Structure survives where
+  exhortation does not: give the report's skeleton in the spec and require it
+  filled in.
+
+      ACCEPTANCE — reply with these four headings and nothing summarised:
+      ### npm test
+      ```
+      <paste>
+      ```
+      ### npm run lint
+      ```
+      <paste>
+      ```
 - **The counted target set** (audits especially). Count the target set yourself
   before writing the prompt, and put the number in it:
 
