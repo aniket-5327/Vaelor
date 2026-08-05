@@ -344,8 +344,8 @@ export function computeRecoveryData({
       else if (hrs >= 5) total += 30;
       else total += 10;
     });
-    // Divide by 7 so unlogged days penalize the score (prevents 1-day gaming).
-    sleepScore = Math.min(100, total / 7);
+    // Measures quality on logged days; coverage is consistencyScore's job, and 1-day gaming is bounded by calibration.
+    sleepScore = Math.min(100, total / sleepDayValues.length);
     avgSleepHours = (totalMins / sleepDayValues.length) / 60;
   }
 
@@ -409,8 +409,8 @@ export function computeRecoveryData({
       totalNS += calsScore * 0.40 + proScore * 0.30 + carbsScore * 0.15 + fatsScore * 0.15;
     });
 
-    // Divide by 7 so unlogged days penalize the score (prevents 1-day gaming).
-    nutritionScore = Math.min(100, totalNS / 7);
+    // Measures quality on logged days; coverage is consistencyScore's job, and 1-day gaming is bounded by calibration.
+    nutritionScore = Math.min(100, totalNS / foodDayKeys.length);
     avgDailyCals = totalCals / foodDayKeys.length;
     avgDailyPro = totalPro / foodDayKeys.length;
     avgDailyCarbs = totalCarbs / foodDayKeys.length;
@@ -527,10 +527,9 @@ export function computeRecoveryData({
   // a zero penalty, so excluding it would be the distorting choice.
   const hasSleepFactorData = sleepByDay.size > 0;
   const hasNutritionFactorData = foodDayKeys.length > 0;
-  // Consistency counts days carrying BOTH a sleep and a food log, so it is only a real
-  // measurement once both kinds of logs exist in the window; otherwise it is
-  // structurally 0 and would just re-penalize the same missing data.
-  const hasConsistencyFactorData = hasSleepFactorData && hasNutritionFactorData;
+  // Consistency is the coverage factor (days with both logs / 7), so 0 of 7 days is a
+  // true measurement, not a re-penalty. It participates whenever either log type exists.
+  const hasConsistencyFactorData = hasSleepFactorData || hasNutritionFactorData;
 
   const scoredFactors: Array<{ score: number; weight: number }> = [];
   if (hasSleepFactorData) scoredFactors.push({ score: sleepScore, weight: 0.35 });

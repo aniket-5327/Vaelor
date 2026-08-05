@@ -46,7 +46,7 @@ describe("recoveryEngine", () => {
       expect(result.nutritionScore).toBe(0);
       expect(result.consistencyScore).toBe(0);
       expect(result.weightTrendScore).toBe(50);
-      expect(result.finalScore).toBe(85);
+      expect(result.finalScore).toBe(61);
       expect(result.confidence).toBe("Low");
     });
 
@@ -56,7 +56,7 @@ describe("recoveryEngine", () => {
       expect(result.nutritionScore).toBe(100);
       expect(result.consistencyScore).toBe(0);
       expect(result.weightTrendScore).toBe(50);
-      expect(result.finalScore).toBe(83);
+      expect(result.finalScore).toBe(58);
       expect(result.confidence).toBe("Low");
     });
 
@@ -75,10 +75,10 @@ describe("recoveryEngine", () => {
 
   describe("Group 2 — confidence tiers and the low-confidence warning", () => {
     const fixtures = [
-      { n: 2, confidence: "Low", sleepRaw: 28.571428571428573, final: 32, warning: true },
-      { n: 3, confidence: "Medium", sleepRaw: 42.857142857142854, final: 44, warning: false },
-      { n: 4, confidence: "Medium", sleepRaw: 57.142857142857146, final: 56, warning: false },
-      { n: 5, confidence: "High", sleepRaw: 71.42857142857143, final: 68, warning: false },
+      { n: 2, confidence: "Low", sleepRaw: 100, final: 78, warning: true },
+      { n: 3, confidence: "Medium", sleepRaw: 100, final: 81, warning: false },
+      { n: 4, confidence: "Medium", sleepRaw: 100, final: 84, warning: false },
+      { n: 5, confidence: "High", sleepRaw: 100, final: 87, warning: false },
     ] as const;
 
     for (const { n, confidence, sleepRaw, final, warning } of fixtures) {
@@ -103,14 +103,14 @@ describe("recoveryEngine", () => {
 
   describe("Group 3 — sleep tiers, at the exact minute boundaries", () => {
     const fixtures = [
-      [480, 14.285714285714286, 14, 8],
-      [479, 12.142857142857142, 12, 7.983333333333333],
-      [420, 12.142857142857142, 12, 7],
-      [419, 8.571428571428571, 9, 6.983333333333333],
-      [360, 8.571428571428571, 9, 6],
-      [359, 4.285714285714286, 4, 5.983333333333333],
-      [300, 4.285714285714286, 4, 5],
-      [299, 1.4285714285714286, 1, 4.983333333333333],
+      [480, 100, 100, 8],
+      [479, 85, 85, 7.983333333333333],
+      [420, 85, 85, 7],
+      [419, 60, 60, 6.983333333333333],
+      [360, 60, 60, 6],
+      [359, 30, 30, 5.983333333333333],
+      [300, 30, 30, 5],
+      [299, 10, 10, 4.983333333333333],
     ] as const;
 
     for (const [minutes, raw, score, avgHrs] of fixtures) {
@@ -125,14 +125,14 @@ describe("recoveryEngine", () => {
 
   describe("Group 4 — calorie tiers, at the exact percentage boundaries", () => {
     const fixtures = [
-      [2000, 14.285714285714286, 14],
-      [2080, 14.285714285714286, 14],
-      [2081, 12.857142857142858, 13],
-      [2160, 12.857142857142858, 13],
-      [2161, 10.857142857142858, 11],
-      [2320, 10.857142857142858, 11],
-      [2321, 9.142857142857142, 9],
-      [2500, 9.142857142857142, 9],
+      [2000, 100, 100],
+      [2080, 100, 100],
+      [2081, 90, 90],
+      [2160, 90, 90],
+      [2161, 76, 76],
+      [2320, 76, 76],
+      [2321, 64, 64],
+      [2500, 64, 64],
     ] as const;
 
     for (const [cals, raw, score] of fixtures) {
@@ -250,9 +250,9 @@ describe("recoveryEngine", () => {
 
       const result = run([futureFood, todayFood], [todaySleep], []);
       expect(result.loggedDays28Count).toBe(1);
-      expect(result.sleepScore).toBe(14);
-      expect(result.nutritionScore).toBe(14);
-      expect(result.finalScore).toBe(20);
+      expect(result.sleepScore).toBe(100);
+      expect(result.nutritionScore).toBe(100);
+      expect(result.finalScore).toBe(75);
     });
   });
 
@@ -269,36 +269,44 @@ describe("recoveryEngine", () => {
       expect(result.warnings[1].message).toBe("Sustained calorie drift: intake off target by > 150 kcal on 3 days.");
       expect(result.warnings[1].severity).toBe("critical");
       
-      expect(result.nutritionScore).toBe(17);
-      expect(result.sleepScore).toBe(43);
-      expect(result.finalScore).toBe(36);
+      expect(result.nutritionScore).toBe(40);
+      expect(result.sleepScore).toBe(100);
+      expect(result.finalScore).toBe(63);
       expect(result.confidence).toBe("Medium");
     });
   });
 
-  describe("Group 9 — logging MORE currently lowers the score (known defect, pinned)", () => {
-    // THIS TEST DOCUMENTS A DEFECT. The numbers below are wrong for users, and
-    // they are asserted anyway so that fixing them shows up as a visible diff
-    // rather than a silent change to everyone's score.
+  describe("Group 9 — logging more must never lower the score", () => {
+    // THIS GROUP GUARDS A FIX. It used to pin the defect instead; the comment
+    // was rewritten on 2026-08-05 when the fix landed, because a comment that
+    // contradicts the assertions beneath it is worse than no comment.
     //
     // The user here is established: they finished calibration weeks ago, so
     // nothing is hidden behind the lock, and they sleep 8 hours every night.
     // The only thing that changes across these rows is how many days of food
     // they logged — and every one of those days is perfectly on target.
     //
-    //   0 days of food -> 85    "High Readiness"
-    //   1 day  of food -> 50    drops under 60, and trainingEngine.ts removes
-    //                           a set, telling them their recovery is low
-    //   6 days of food -> 85    back to where they started
-    //   7 days of food -> 93
+    //   what it used to do        what it does now
+    //   0 days of food -> 85      0 days -> 61
+    //   1 day  of food -> 50      1 day  -> 75
+    //   6 days of food -> 85      6 days -> 90
+    //   7 days of food -> 93      7 days -> 93   (unchanged)
     //
-    // Cause: coverage is counted three times inside the score (sleepScore / 7,
-    // nutritionScore / 7, and consistencyScore, which IS coverage), while the
-    // renormalisation at :535-539 forgives a factor completely when it has NO
-    // data. Logging nothing is free; logging one day is punished.
+    // Logging the first perfectly on-target day used to cost 35 points and
+    // drop the user under 60, where trainingEngine.ts removed a training set
+    // and told them their recovery was low. Six of seven days were needed just
+    // to break even against logging nothing at all.
     //
-    // When that is fixed, these expectations MUST change, and the diff on this
-    // block is the record of exactly which user-visible scores moved.
+    // The cause was that coverage was counted three times — sleepScore / 7,
+    // nutritionScore / 7, and consistencyScore, which IS coverage — while the
+    // renormalisation forgave a factor completely when it had NO data. So
+    // logging nothing was free and logging one day was charged twice for the
+    // six days not logged. Sleep and nutrition now measure quality on the days
+    // that were logged; consistency carries coverage on its own.
+    //
+    // The property test below is the durable half: the exact numbers may move
+    // again if the weights are ever retuned, but the curve must never bend
+    // downwards. If it does, someone has reintroduced a reason not to log.
 
     /** Calibration needs 7 consecutive fully-logged days; these sit outside the 7-day window. */
     const HISTORY = [14, 15, 16, 17, 18, 19, 20];
@@ -309,13 +317,13 @@ describe("recoveryEngine", () => {
     );
 
     it.each([
-      [0, 85],
-      [1, 50],
-      [2, 57],
-      [3, 64],
-      [4, 71],
-      [5, 78],
-      [6, 85],
+      [0, 61],
+      [1, 75],
+      [2, 78],
+      [3, 81],
+      [4, 84],
+      [5, 87],
+      [6, 90],
       [7, 93],
     ])("%i perfect food days scores %i", (foodDays, expected) => {
       const result = establishedUser(foodDays);
@@ -323,14 +331,11 @@ describe("recoveryEngine", () => {
       expect(result.finalScore).toBe(expected);
     });
 
-    it("logging one perfect day costs 35 points and drops the user under the training brake", () => {
-      const none = establishedUser(0);
-      const one = establishedUser(1);
-
-      expect(none.finalScore - one.finalScore).toBe(35);
-      // trainingEngine.ts:126 removes a set below 60.
-      expect(none.finalScore).toBeGreaterThanOrEqual(60);
-      expect(one.finalScore).toBeLessThan(60);
+    it("every additional logged day raises the score", () => {
+      const scores = [0, 1, 2, 3, 4, 5, 6, 7].map(n => establishedUser(n).finalScore);
+      for (let i = 1; i < scores.length; i++) {
+        expect(scores[i]).toBeGreaterThan(scores[i - 1]);
+      }
     });
   });
 });

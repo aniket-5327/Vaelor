@@ -182,6 +182,15 @@ export interface WeeklySnapshot {
   nutritionScore: number;
   consistencyScore: number;
   weightTrendScore: number;
+
+  /**
+   * Which scoring formula produced the scores in this snapshot. Absent on every
+   * snapshot written before 2026-08-05, which used the formula that divided
+   * sleep and nutrition by a fixed 7 and excluded consistency when either log
+   * type was missing. 2 is the quality/coverage split. Do not compare scores
+   * across versions without saying which is which.
+   */
+  scoreVersion?: number;
   
   avgDailyCals: number;
   targetCals: number;

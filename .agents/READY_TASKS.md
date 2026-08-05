@@ -1695,7 +1695,7 @@ result under the first heading.
 
 ## Task 9 — stop the Recovery Score punishing people for logging
 
-**Status:** open, READY · **Priority:** high (live defect, visible to every
+**Status:** **DONE 2026-08-05** · **Priority:** high (live defect, visible to every
 unlocked user, and it currently costs them training volume)
 **Written 2026-08-05.** Every "after" number below was produced by applying this
 exact change, running the suite and a probe, recording the output, then

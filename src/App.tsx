@@ -2532,6 +2532,7 @@ function AppInner() {
         label: `Week ${wNum} Complete`,
         dayRange: `Days ${weekStartDayNum}-${weekEndDayNum}`,
         timestamp: Date.now(),
+        scoreVersion: 2,
         finalScore: Math.round(recoveryData.finalScore),
         oneSentence,
         coachParagraph,

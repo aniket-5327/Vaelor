@@ -89,7 +89,7 @@ describe("the Recovery Score safety brake", () => {
       [...HISTORY.map(d => sleep(d, 480)), ...DAYS7.map(d => sleep(d, 480))],
     );
 
-    expect(data.finalScore).toBe(50);
+    expect(data.finalScore).toBe(75);
     expect(data.confidence).toBe("Low");
     expect(data.isLocked).toBe(false);
 
@@ -104,7 +104,7 @@ describe("the Recovery Score safety brake", () => {
       [...HISTORY.map(d => sleep(d, 480)), ...DAYS7.map(d => sleep(d, 480))],
     );
 
-    expect(data.finalScore).toBe(57);
+    expect(data.finalScore).toBe(78);
     expect(data.confidence).toBe("Low");
     expect(sets(data).recommendedSets).toBe(3);
   });
@@ -138,7 +138,7 @@ describe("the Recovery Score safety brake", () => {
     const data = recovery([perfectFood(0)], [sleep(0, 480)]);
 
     expect(data.isLocked).toBe(true);
-    expect(data.finalScore).toBeLessThan(60);
+    expect(data.finalScore).toBe(75);
     expect(sets(data).basis).not.toContain(BRAKE_TEXT);
   });
 });
