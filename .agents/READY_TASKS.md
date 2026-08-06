@@ -3166,7 +3166,7 @@ Update this task's status to DONE with the commit hash, in the same commit —
 
 ## Task 13 — test `classifyPhysique`
 
-**Status:** open, READY · **Priority:** medium (pure, load-bearing — consumed
+**Status:** **DONE 2026-08-06 — `2cf174c`.** Implemented by Antigravity from Task 13 spec. · **Priority:** medium (pure, load-bearing — consumed
 by `bioCalculators.ts`'s classification field and `progressDiagnosisEngine.ts`
 — zero tests today)
 **Written 2026-08-06, measured not calculated.** Written as a worked example of
