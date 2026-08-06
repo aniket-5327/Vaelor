@@ -780,7 +780,10 @@ be exercised in a browser by disabling site data, which is worth doing since
 
 ## Task 2 — 85 of 87 `safeSetItem` callers discard its failure signal
 
-**Status:** open, not yet specified to the level above · **Priority:** after task 1
+**Status:** **SUPERSEDED — see "Task 2 (RESPECCED)" below, DONE 2026-08-05.**
+This entry's triage table stays as the historical record of the 87-site sweep;
+the real defect it led to (writes that never reach `safeSetItem` at all) was
+found, specced and shipped separately. Do not re-open this as a task.
 
 `safeSetItem` (`storageSync.ts:193`) returns `false` when a write fails. It is
 called 87 times; exactly two check the result, at `src/App.tsx:1878-1879`,

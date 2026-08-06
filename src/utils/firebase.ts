@@ -1270,7 +1270,18 @@ export async function logoutUser(): Promise<void> {
 
 // BARCODE CACHE OPERATIONS (shared, cross-user)
 
-export const BARCODE_CACHE_SCHEMA_VERSION = 1;
+// Bumped 1 -> 2 on 2026-08-05 (see offParser.ts / 5d9c052). Every entry cached
+// under schema 1 can be a "0 0 0" false zero: the pre-fix parser read OFF's
+// empty-string/null fields as present valid zeros, and (0,0,0,0) with every
+// hasX flag true legitimately PASSES the plausibility gate — a real
+// zero-calorie item looks identical — so poisoned entries do not self-heal on
+// read. Both cache layers already hard-invalidate on a schema mismatch ahead
+// of their TTL check (getCachedProduct in ProgressScreen.tsx, isBarcodeCacheStale
+// below), so this one-line bump is the existing, designed mechanism for
+// exactly this situation: every schema-1 entry becomes a miss on next scan and
+// is re-fetched fresh through the corrected parser. Do not lower this back to
+// 1 — that would silently un-invalidate every poisoned document again.
+export const BARCODE_CACHE_SCHEMA_VERSION = 2;
 
 // Nutrition values that pass through to the shared cache, independent of provenance.
 export interface BarcodeCacheProduct {
