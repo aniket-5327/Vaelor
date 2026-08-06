@@ -40,11 +40,12 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
  * Upper bounds for a SINGLE food-log entry.
  *
  * These mirror the per-100g physical limits used by the barcode path's
- * `isNutritionPlausible` (ProgressScreen.tsx: MAX_KCAL_PER_100G = 950,
- * MAX_MACRO_GRAMS_PER_100G = 101), scaled to a portion. They are duplicated
- * rather than imported because storageSync is a leaf utility loaded at app
- * boot — importing from a screen component would drag that entire module
- * (and its lazy-chunk graph) onto the startup critical path.
+ * `isNutritionPlausible` (`src/utils/offParser.ts`: MAX_KCAL_PER_100G = 950,
+ * MAX_MACRO_GRAMS_PER_100G = 101), scaled to a portion. Kept duplicated rather
+ * than imported, matching the value of both constants — not because importing
+ * is unsafe (offParser.ts, unlike the screen component this used to live in,
+ * has no imports of its own, so it would add no weight to the startup path).
+ * If the two ever need to move in lockstep, importing here is safe now.
  *
  * The portion cap is 2 kg: larger than any single food anyone plausibly logs
  * in one entry (a whole family-size dish), while still finite. Everything
