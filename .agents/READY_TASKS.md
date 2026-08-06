@@ -3161,3 +3161,179 @@ Apply one at a time. Revert before the next. For each, paste:
 
 Update this task's status to DONE with the commit hash, in the same commit —
 `AGENTS.md` rule 4.
+
+---
+
+## Task 13 — test `classifyPhysique`
+
+**Status:** open, READY · **Priority:** medium (pure, load-bearing — consumed
+by `bioCalculators.ts`'s classification field and `progressDiagnosisEngine.ts`
+— zero tests today)
+**Written 2026-08-06, measured not calculated.** Written as a worked example of
+`.agents/SPEC_RECIPE.md` for the repo owner; every number below came from
+running the current code, including two mistakes in the first probe draft that
+the probe itself caught before they could reach this table.
+
+### OBJECTIVE
+
+Create `src/utils/physiqueClassification.test.ts` covering `classifyPhysique`,
+the sole exported function.
+
+### FILES IN SCOPE
+
+```
+src/utils/physiqueClassification.test.ts   (create)
+```
+
+Nothing else. `src/utils/physiqueClassification.ts` is READ-ONLY except for
+the three ACCEPTANCE mutations, each reverted immediately.
+
+### WHY THIS FILE
+
+Zero imports, one function, fully deterministic — the cheapest kind of test in
+this codebase. It sorts a user into a 2×2 quadrant (muscle × fat, each "low" or
+"high" relative to a population-average threshold) and produces a 0–1
+confidence score. Both `bioCalculators.ts` (the `classification` field
+returned by `calculatePhysiqueCore`) and `progressDiagnosisEngine.ts` consume
+its output. Nothing currently proves the thresholds are where the code claims,
+or that confidence saturates where the constant says it should.
+
+### A MISTAKE THE PROBE CAUGHT — worth reading before you write your own
+
+`confidence = Math.min(axisConfidence(muscularity), axisConfidence(adiposity))`
+(`:100-103`) — the OVERALL confidence is the smaller of the two per-axis
+values. The first probe draft tried to test muscularity's saturation point by
+holding adiposity exactly AT its own threshold "to isolate the axis under
+test". That pins the adiposity axis's confidence to exactly 0, which forces
+`Math.min` to return 0 regardless of what muscularity does — every "saturation"
+fixture came back `confidence: 0`, identical to the "at threshold" fixture,
+telling me nothing.
+
+**To test one axis's confidence in isolation, the OTHER axis must be pushed
+away from its own threshold too** — comfortably past its own saturation point,
+so it can never be the governing (minimum) value. Every confidence fixture
+below does this; if you write new ones, do the same or you will silently get
+0 back every time and not notice.
+
+### TARGET SET — measured
+
+All fixtures call `classifyPhysique(adjustedFfmi, bodyFatPercentage, gender)`.
+
+**Group 1 — the muscularity boundary is inclusive (`>=`), for both genders.**
+Adiposity held exactly at ITS OWN threshold in these rows on purpose — the
+point here is only the label, not confidence, which is why every row in this
+group shows `confidence: 0` and that is correct, not a bug to chase.
+
+| adjustedFfmi | gender | relative | distance |
+|---|---|---|---|
+| 20 (exactly the male/other threshold) | male | `"high"` | `0` |
+| 19.999 | male | `"low"` | `-0.0010000000000012221` |
+| 16 (exactly the female threshold) | female | `"high"` | `0` |
+| 15.999 | female | `"low"` | `-0.0009999999999994458` |
+
+Use `toBeCloseTo(x, 4)` for the two non-zero distances — they are floats, not
+round numbers.
+
+**Group 2 — the adiposity boundary, same shape, other axis.**
+
+| bodyFatPercentage | gender | relative | distance |
+|---|---|---|---|
+| 15 (exactly the male/other threshold) | male | `"high"` | `0` |
+| 14.999 | male | `"low"` | `-0.0009999999999994458` |
+| 22 (exactly the female threshold) | female | `"high"` | `0` |
+| 21.999 | female | `"low"` | `-0.0010000000000012221` |
+
+**Group 3 — `'other'` is grouped with `'male'`, not tested separately anywhere
+else in the codebase.** `classifyPhysique(20, 15, "other")` and
+`classifyPhysique(20, 15, "male")` must produce byte-identical results —
+assert with `toEqual`, not by checking one field.
+
+**Group 4 — all four quadrants, away from every threshold, with real
+confidence values (this is where the isolation mistake above would bite you):**
+
+| adjustedFfmi | bodyFatPercentage | quadrant | confidence |
+|---|---|---|---|
+| 17 | 12 | `"LowMuscleLowFat"` | `0.6` |
+| 17 | 20 | `"LowMuscleHighFat"` | `0.6` |
+| 24 | 12 | `"HighMuscleLowFat"` | `0.8` |
+| 24 | 20 | `"HighMuscleHighFat"` | `0.8` |
+
+**Group 5 — confidence saturation, `CONFIDENCE_SENSITIVITY = 0.25` (`:68`).**
+Both axes pushed away from threshold so muscularity is the governing
+(smaller) value in all three rows:
+
+| adjustedFfmi | bodyFatPercentage | confidence | why |
+|---|---|---|---|
+| 25 | 20 | `1` | muscularity distance is exactly `5` = `0.25 × 20` — saturates exactly at the boundary |
+| 24.999 | 20 | `0.9997999999999998` | one thousandth short of saturating — use `toBeCloseTo(x, 6)` |
+| 20 | 20 | `0` | adjustedFfmi exactly AT its own threshold |
+
+### FINDINGS — assert what the code does, do not fix
+
+**Finding 1 — no input validation on either axis.** `classifyPhysique(20, -5,
+"male")` (a physiologically impossible negative body-fat percentage) does not
+throw, clamp, or flag anything — it produces a coherent-looking
+`"HighMuscleLowFat"` result as if -5% were a real, low body-fat reading.
+Same for `classifyPhysique(0, 15, "male")` (FFMI of exactly 0, also
+impossible for a living person) — silently produces `"LowMuscleHighFat"`.
+Assert both as they currently behave (no throw, a real quadrant string comes
+back) and report this in your DISCLOSURE. Whether upstream callers already
+guard against this, and whether this function should, is a separate decision —
+`calculatePhysiqueCore` in `bioCalculators.ts` does clamp its own inputs before
+computing `adjustedFfmi`/body fat, so the practical exposure may already be
+zero; that is worth stating in your report, not assuming.
+
+### DO NOT
+
+- Do not edit `physiqueClassification.ts` outside the three ACCEPTANCE
+  mutations, each reverted immediately.
+- Do not add input validation/clamping to close Finding 1. This is a test
+  task; a behavior change is a different task with its own decision.
+- Do not write a confidence fixture that pins the OTHER axis at its own
+  threshold — see "A mistake the probe caught" above.
+- Do not add a test that cannot fail.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing
+summarized.
+
+```
+### Line-reference re-check
+<sed -n output for :68, :92, :93, :100 — re-verify, they may have shifted>
+
+### npm test
+<paste>
+
+### npm run lint
+<paste>
+
+### Mutations
+<one block per mutation below>
+
+### git status --short
+<paste — only physiqueClassification.test.ts may appear>
+```
+
+Three mutations, each already measured once while writing this spec — you are
+re-confirming, not discovering blind. Apply, run `npm test`, paste the failing
+test names and the assertion diff, then `git checkout -- src/utils/physiqueClassification.ts`
+before the next.
+
+```
+N1  :92   adjustedFfmi >= muscularityThreshold   →   adjustedFfmi > muscularityThreshold
+          Measured: Group 1's "20 exactly, male" row flips "high" -> "low".
+
+N2  :68   const CONFIDENCE_SENSITIVITY = 0.25;   →   = 0.5;
+          Measured: Group 5's saturation row drops confidence 1 -> 0.5, AND
+          Group 4's first row drops 0.6 -> 0.3. Two independent fixtures catch
+          this one mutation — expect both to fail, not just one.
+
+N3  :100  const confidence = Math.min(           →   const confidence = Math.max(
+          Measured: Group 4's first row (17, 12) changes confidence 0.6 -> 0.8.
+```
+
+### After this lands
+
+Update this task's status to DONE with the commit hash, in the same commit —
+`AGENTS.md` rule 4.
