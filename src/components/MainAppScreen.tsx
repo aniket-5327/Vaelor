@@ -362,7 +362,7 @@ export function MainAppScreen({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15 }}
-              className={`w-full h-full absolute inset-0 ${pendingFlow !== null && activeTab === 'nutrition' ? 'pointer-events-none z-50' : ''}`}
+              className="w-full h-full absolute inset-0 z-50"
             >
               <ScreenErrorBoundary screenName="progress">
                 <Suspense fallback={<ScreenFallback />}>
