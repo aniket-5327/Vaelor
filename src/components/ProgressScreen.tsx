@@ -267,6 +267,7 @@ interface ProgressScreenProps {
   onDeleteTemplate: (id: string) => void;
   subscriptionState?: SubscriptionState | null;
   onNavigateToVaelorPlus?: () => void;
+  hideDashboardBody?: boolean;
 }
 
 export function ProgressScreen({
@@ -290,6 +291,7 @@ export function ProgressScreen({
   onDeleteTemplate,
   subscriptionState,
   onNavigateToVaelorPlus,
+  hideDashboardBody = false,
 }: ProgressScreenProps) {
   const isVaelorPlus = isPremiumAccess(subscriptionState, undefined, getCachedPaidEntitlementVerification());
   // Resolve initialFlow synchronously via lazy state initializers so a
@@ -2214,8 +2216,8 @@ export function ProgressScreen({
   if (!metrics) return <div className={`flex flex-col h-full ${BACKGROUND.canvas}`} />;
 
   return (
-    <div onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative overflow-y-auto w-full ${LAYOUT.screenGutter}`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
-      {dashboardBody}
+    <div onScroll={onScroll} className={`flex flex-col h-full ${hideDashboardBody ? '' : BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative ${hideDashboardBody ? '' : 'overflow-y-auto'} w-full ${LAYOUT.screenGutter}`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
+      {!hideDashboardBody && dashboardBody}
 
       {/* Modal */}
       <AnimatePresence>

@@ -260,15 +260,10 @@ export function MainAppScreen({
 
   const handleOpenFlow = (flow: FoodFlow) => {
     setPendingFlow(flow);
-    setLastValidTab('progress'); // mount ProgressScreen this render, not after useEffect round-trip
-    const basePath = isPreview ? "/preview-" : "/";
-    navigate(`${basePath}progress`);
   };
 
   const handleFlowClosed = () => {
-    setLastValidTab('nutrition');
-    const basePath = isPreview ? "/preview-" : "/";
-    navigate(`${basePath}nutrition`);
+    setPendingFlow(null);
   };
 
   const handleOpenWeeklyReport = () => {
@@ -360,14 +355,14 @@ export function MainAppScreen({
             </motion.div>
           )}
 
-          {activeTab === 'progress' && (
+          {(activeTab === 'progress' || pendingFlow !== null) && (
             <motion.div
-              key="progress"
+              key={activeTab === 'progress' ? "progress" : "progress-overlay"}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15 }}
-              className="w-full h-full absolute inset-0"
+              className={`w-full h-full absolute inset-0 ${pendingFlow !== null && activeTab === 'nutrition' ? 'pointer-events-none z-50' : ''}`}
             >
               <ScreenErrorBoundary screenName="progress">
                 <Suspense fallback={<ScreenFallback />}>
@@ -385,13 +380,14 @@ export function MainAppScreen({
                   onScroll={handleScroll}
                   biomechanics={biomechanics}
                   initialFlow={pendingFlow}
-                  onFlowConsumed={() => setPendingFlow(null)}
+                  onFlowConsumed={() => {}}
                   onFlowClosed={handleFlowClosed}
                   templates={templates}
                   onAddTemplate={onAddTemplate}
                   onDeleteTemplate={onDeleteTemplate}
                   subscriptionState={subscriptionState}
                   onNavigateToVaelorPlus={goToVaelorPlus}
+                  hideDashboardBody={pendingFlow !== null && activeTab === 'nutrition'}
                 />
                 </Suspense>
               </ScreenErrorBoundary>

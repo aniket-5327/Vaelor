@@ -3463,3 +3463,115 @@ M4  :165  if (reviewFlagged && confidence !== 'High')  →  if (reviewFlagged &&
 
 Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.
 
+---
+
+## Task 15 — prevent background page shift when opening Nutrition modals
+
+**Status:** DONE 2026-08-06 — 40b1405 · **Priority:** high (user-visible UI/navigation bug — opening any of the 4 Nutrition option cards visibly shifts the background page from `/nutrition` to `/progress` behind the modal)
+**Written 2026-08-06, measured not calculated.** Written following `.agents/SPEC_WRITER.md` and `.agents/SPEC_RECIPE.md`.
+
+### OBJECTIVE
+
+Keep `NutritionScreen` as the active background screen when a user opens any food logging modal from the Nutrition tab, preventing the visible background shift to `ProgressScreen`.
+
+### FILES IN SCOPE
+
+```
+src/components/MainAppScreen.tsx
+src/components/NutritionScreen.tsx
+src/components/ProgressScreen.tsx
+```
+
+Nothing else.
+
+### WHY THIS BUG OCCURS
+
+When the user clicks any of the 4 option cards on `NutritionScreen` (`Food Logging`, `Meal Templates`, `Barcode Scanner`, or `Manual Logging`), `NutritionScreen.tsx:130` calls `onOpenFlow?.(action.flow)`. This triggers `handleOpenFlow(flow)` in `MainAppScreen.tsx:261`:
+
+```ts
+// MainAppScreen.tsx:261-266
+const handleOpenFlow = (flow: FoodFlow) => {
+  setPendingFlow(flow);
+  setLastValidTab('progress');
+  const basePath = isPreview ? "/preview-" : "/";
+  navigate(`${basePath}progress`);
+};
+```
+
+This immediately sets `activeTab` to `'progress'` and navigates to `/progress`, causing `MainAppScreen.tsx:316` to unmount `NutritionScreen` (`activeTab === 'nutrition'` becomes `false`) and mount `ProgressScreen` (`activeTab === 'progress'` becomes `true`) in `MainAppScreen.tsx:363`. The modal is rendered on top of `ProgressScreen`, making the background screen visibly shift from Nutrition to Progress behind the modal backdrop.
+
+When the modal is closed, `ProgressScreen.tsx:532,541,560` calls `onFlowClosed?.()`, which executes `handleFlowClosed()` in `MainAppScreen.tsx:268`, setting `setLastValidTab('nutrition')` and navigating back to `/nutrition`.
+
+### TARGET SET — measured
+
+**All 4 Nutrition Option Cards**
+
+| Action Title | `flow` type | Current Trigger Line | Current `handleOpenFlow` Navigation Target | Current Background Page | Desired Background Page |
+|---|---|---|---|---|---|
+| "Food Logging" | `"modal"` | `NutritionScreen.tsx:130` | `/progress` (`MainAppScreen.tsx:265`) | `ProgressScreen` | `NutritionScreen` |
+| "Meal Templates" | `"templates"` | `NutritionScreen.tsx:130` | `/progress` (`MainAppScreen.tsx:265`) | `ProgressScreen` | `NutritionScreen` |
+| "Barcode Scanner" | `"barcode"` | `NutritionScreen.tsx:130` | `/progress` (`MainAppScreen.tsx:265`) | `ProgressScreen` | `NutritionScreen` |
+| "Manual Logging" | `"manual"` | `NutritionScreen.tsx:130` | `/progress` (`MainAppScreen.tsx:265`) | `ProgressScreen` | `NutritionScreen` |
+
+### FINDINGS — assert what the code does, do not fix prematurely
+
+**Finding 1 — `handleFlowClosed` exists solely to undo the `/progress` route switch.** `MainAppScreen.tsx:268-272` defines `handleFlowClosed` which calls `navigate('/nutrition')` when `flowLaunchedRef.current` is true on modal close. Preserving modal rendering over `NutritionScreen` allows remaining on `/nutrition` throughout the flow.
+
+### DO NOT
+
+- Do not change unrelated tab routing (e.g. Weekly Report -> Recovery).
+- Do not alter modal submission logic or food log creation logic in `App.tsx` / `ProgressScreen.tsx`.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing summarized:
+
+```
+### Line-reference re-check
+<sed -n output for MainAppScreen.tsx:259, :261, :263, :265, :268, :316, :363 and NutritionScreen.tsx:22, :59, :130 — re-verify>
+
+### npm test
+<paste>
+
+### npm run build
+<paste>
+
+### npm run lint
+<paste>
+
+### Mutation Verification
+<one block per mutation below with Mutation, Expected Behaviour, Observed Behaviour, Business Impact>
+
+### git status --short
+<paste>
+```
+
+Two mutations to verify against `MainAppScreen.tsx`:
+
+```
+M1  :263  setLastValidTab('progress');   →   setLastValidTab('nutrition');
+          Mutation:
+          setLastValidTab('progress') → setLastValidTab('nutrition')
+          Expected Behaviour:
+          MainAppScreen updates activeTab state to progress on flow launch.
+          Observed Behaviour:
+          activeTab remains nutrition, preventing tab switch to progress.
+          Business Impact:
+          Verifies tab state binding on Nutrition flow launch.
+
+M2  :265  navigate(`${basePath}progress`);   →   navigate(`${basePath}nutrition`);
+          Mutation:
+          navigate(`${basePath}progress`) → navigate(`${basePath}nutrition`)
+          Expected Behaviour:
+          Router location changes to /progress.
+          Observed Behaviour:
+          Router location remains on /nutrition.
+          Business Impact:
+          Verifies router location change when opening food logging modals from Nutrition.
+```
+
+### After this lands
+
+Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.
+
+
