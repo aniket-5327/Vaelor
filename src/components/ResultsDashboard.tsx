@@ -627,9 +627,9 @@ export default function ResultsDashboard({
               aria-label="What is TDEE Score?"
               onClick={(e) => openInfo("tdee", e)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("tdee", e); }}
-              className={`relative z-10 self-start inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
+              className={`relative z-10 self-end inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
             >
-              <Info className="w-6 h-6 shrink-0" />
+              <Info className="w-5 h-5 shrink-0" />
             </span>
           </motion.button>
 
@@ -658,9 +658,9 @@ export default function ResultsDashboard({
               aria-label="What is FFMI Level?"
               onClick={(e) => openInfo("muscle", e)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("muscle", e); }}
-              className={`relative z-10 self-start inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
+              className={`relative z-10 self-end inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
             >
-              <Info className="w-6 h-6 shrink-0" />
+              <Info className="w-5 h-5 shrink-0" />
             </span>
           </motion.button>
 
@@ -689,9 +689,9 @@ export default function ResultsDashboard({
               aria-label="What is BMI Reading?"
               onClick={(e) => openInfo("massIndex", e)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("massIndex", e); }}
-              className={`relative z-10 self-start inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
+              className={`relative z-10 self-end inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
             >
-              <Info className="w-6 h-6 shrink-0" />
+              <Info className="w-5 h-5 shrink-0" />
             </span>
           </motion.button>
 
@@ -722,9 +722,9 @@ export default function ResultsDashboard({
               aria-label="What is Body Fat Range?"
               onClick={(e) => openInfo("bodyFat", e)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("bodyFat", e); }}
-              className={`relative z-10 self-start inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
+              className={`relative z-10 self-end inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
             >
-              <Info className="w-6 h-6 shrink-0" />
+              <Info className="w-5 h-5 shrink-0" />
             </span>
           </motion.button>
 

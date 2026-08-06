@@ -483,26 +483,24 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             >
               <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
               <div className={`relative z-10 space-y-2 ${TEXT.tertiary} w-full`}>
-                <div className="flex justify-between items-center">
-                  {factor.icon}
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`What is ${factor.label}?`}
-                    onClick={(e) => openFactorInfo(factor.key, e)}
-                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo(factor.key, e); }}
-                    className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
-                  >
-                    <Info className="w-6 h-6 shrink-0" />
-                  </span>
-                </div>
+                {factor.icon}
                 <span className={`${TYPE.label} whitespace-nowrap block`}>{factor.label}</span>
               </div>
-              <div className="space-y-1 mt-auto pt-4 flex flex-col z-10 relative">
-                <span className={`text-3xl md:text-4xl font-semibold tracking-tight ${FONT.display} ${TEXT.primary}`}>
+              <div className="relative z-10 space-y-1">
+                <span className={`text-3xl md:text-4xl font-semibold tracking-tight ${FONT.display} ${TEXT.primary} block`}>
                   {!recoveryData.isLocked ? formatPercentage(factor.score) : '--'}
                 </span>
               </div>
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label={`What is ${factor.label}?`}
+                onClick={(e) => openFactorInfo(factor.key, e)}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo(factor.key, e); }}
+                className={`relative z-10 self-end inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
+              >
+                <Info className="w-5 h-5 shrink-0" />
+              </span>
             </button>
           ))}
         </div>
