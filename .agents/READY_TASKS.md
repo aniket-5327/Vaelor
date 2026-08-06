@@ -3337,3 +3337,129 @@ N3  :100  const confidence = Math.min(           →   const confidence = Math.m
 
 Update this task's status to DONE with the commit hash, in the same commit —
 `AGENTS.md` rule 4.
+
+---
+
+## Task 14 — test `computeProgressExplanation`
+
+**Status:** DONE 2026-08-06 — 31c0f63 · **Priority:** medium (pure, load-bearing — consumed
+by `RecoveryScreen.tsx` for progress driver badges and explanation copy — zero tests today)
+**Written 2026-08-06, measured not calculated.** Written following `.agents/SPEC_RECIPE.md`;
+every number and text string below came from running probe measurements on the current source.
+
+### OBJECTIVE
+
+Create `src/utils/progressExplanationEngine.test.ts` covering `computeProgressExplanation`,
+the sole exported function in `src/utils/progressExplanationEngine.ts`.
+
+### FILES IN SCOPE
+
+```
+src/utils/progressExplanationEngine.test.ts   (create)
+```
+
+Nothing else. `src/utils/progressExplanationEngine.ts` is READ-ONLY except for
+the four ACCEPTANCE mutations, each reverted immediately.
+
+### WHY THIS FILE
+
+184 lines, one exported function, fully deterministic — consumed by `RecoveryScreen.tsx`
+(line 8, line 103) to select the primary progress driver (`Insufficient Data`, `Recovery Bottleneck`,
+`Nutrition Bottleneck`, `Weight Trend Mismatch`, or `Strong Momentum`) and assemble human-readable
+explanation copy (flavored by `physiqueClassification`). Zero test coverage exists today.
+
+### TARGET SET — measured
+
+All fixtures call `computeProgressExplanation(inputs)`.
+
+**Group 1 — Insufficient Data gate (`adaptiveTargetReview.isAvailable === false`)**
+
+| adaptiveTargetReview.isAvailable | primaryDriver | explanation | confidence |
+|---|---|---|---|
+| `false` | `"Insufficient Data"` | `"Not enough tracking data yet to identify what's driving your progress. Keep logging sleep, food, and weight consistently to unlock a clear signal."` | `"Low"` |
+
+**Group 2 — Recovery Bottleneck (`sleepScoreRaw < 75` and lowest among scores)**
+
+| sleepScoreRaw | sleepIssueType | primaryDriver | explanation | confidence |
+|---|---|---|---|---|
+| `74` | `"duration"` | `"Recovery Bottleneck"` | `"Sleep is the primary limiter right now — averaging 6.2 hrs against a 7+ hr target, which is constraining recovery capacity."` | `"High"` |
+| `74` | `"consistency"` | `"Recovery Bottleneck"` | `"Sleep schedule inconsistency is the primary limiter right now — nightly duration is varying enough to disrupt the recovery cycles that drive adaptation."` | `"High"` |
+| `75` (boundary guard) | `"duration"` | `"Strong Momentum"` | `"All tracked systems — recovery, nutrition, consistency, and weight trend — are aligned with your Cut strategy. Current approach is working."` | `"High"` |
+
+**Group 3 — Nutrition Bottleneck (`nutritionScoreRaw < 75` and lowest/strictly less than sleep)**
+
+| nutritionScoreRaw | avgDailyCals | targetCalories | avgDailyPro | targetProteinGrams | classification confidence | primaryDriver | explanation |
+|---|---|---|---|---|---|---|---|
+| `74` | `2200` | `2000` | `150` | `150` | N/A | `"Nutrition Bottleneck"` | `"Calorie intake is averaging 2200 kcal against a 2000 kcal target — this gap is the main factor limiting progress this week."` |
+| `74` | `2050` | `2000` | `100` | `150` | `0.8` (high muscle) | `"Nutrition Bottleneck"` | `"Protein intake is averaging 100g against a 150g target (≈67%) — this gap is the main factor limiting progress this week. With your current muscle mass, consistent protein is what protects that muscle during a Cut."` |
+| `74` | `2050` | `2000` | `100` | `150` | `0.8` (low muscle) | `"Nutrition Bottleneck"` | `"Protein intake is averaging 100g against a 150g target (≈67%) — this gap is the main factor limiting progress this week. With muscle mass currently a limiting factor for your physique, hitting protein consistently matters for building toward your goal."` |
+| `74` | `2050` | `2000` | `100` | `150` | `0.29` (< 0.3 threshold) | `"Nutrition Bottleneck"` | `"Protein intake is averaging 100g against a 150g target (≈67%) — this gap is the main factor limiting progress this week."` |
+| `74` | `2050` | `2000` | `140` | `150` | N/A | `"Nutrition Bottleneck"` | `"Macro adherence is the main factor limiting progress this week — carb and fat targets are drifting enough to affect recovery and performance."` |
+
+**Group 4 — Weight Trend Mismatch (`weightTrendScoreRaw < 75` or review severity `RED`/`AMBER`)**
+
+| weightTrendScoreRaw | weightTrendDirection | weeklyWeightDelta | review.severity | dataConfidence | primaryDriver | explanation | confidence |
+|---|---|---|---|---|---|---|---|
+| `74` | `"up"` | `0.75` | `"GREEN"` | `"High"` | `"Weight Trend Mismatch"` | `"Weight is gaining at +0.75 kg/week while your strategy is Cut — Weight gain is faster than cut target. Given your current composition, this change is more likely fat than muscle."` | `"High"` |
+| `85` | `"down"` | `-0.5` | `"AMBER"` | `"Low"` | `"Weight Trend Mismatch"` | `"Weight is losing at -0.50 kg/week while your strategy is Bulk — Pace is slow."` | `"Medium"` (bumped from Low) |
+
+**Group 5 — Strong Momentum (default when no bottleneck/mismatch)**
+
+| recommendedStrategy | review.severity | classification | primaryDriver | explanation | confidence |
+|---|---|---|---|---|---|
+| `"Recomp"` | `"GREEN"` | `undefined` | `"Strong Momentum"` | `"All tracked systems — recovery, nutrition, consistency, and weight trend — are aligned with your Recomp strategy. Current approach is working."` | `"High"` |
+| `"Cut"` | `"NONE"` | `HighMuscleHighFat` | `"Strong Momentum"` | `"All tracked systems — recovery, nutrition, consistency, and weight trend — are aligned with your Cut strategy. Current approach is working. Your current Cut is well-matched to your composition — there's meaningful fat to lose with muscle largely preserved."` | `"Medium"` |
+| `"Bulk"` | `"NONE"` | `LowMuscleLowFat` | `"Strong Momentum"` | `"All tracked systems — recovery, nutrition, consistency, and weight trend — are aligned with your Bulk strategy. Current approach is working. Your current Bulk is well-matched to your composition — there's real room to build muscle while staying lean."` | `"Medium"` |
+
+### FINDINGS — assert what the code does, do not fix
+
+**Finding 1 — proRatio handles zero targetProteinGrams gracefully.** Line 130 computes `const proRatio = targetProteinGrams > 0 ? avgDailyPro / targetProteinGrams : 1;`. When `targetProteinGrams` is `0`, `proRatio` evaluates to `1`, falling through to the macro adherence fallback explanation without throwing or dividing by zero. Assert as-is.
+
+### DO NOT
+
+- Do not edit `progressExplanationEngine.ts` outside the four ACCEPTANCE mutations, each reverted immediately.
+- Do not alter explanation text strings or driver names.
+- Do not fix Findings.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing summarized:
+
+```
+### Line-reference re-check
+<sed -n output for :29, :111, :120, :128, :134, :136, :158, :165 — re-verify>
+
+### npm test
+<paste>
+
+### npm run lint
+<paste>
+
+### Mutations
+<one block per mutation below>
+
+### git status --short
+<paste — only progressExplanationEngine.test.ts may appear>
+```
+
+Four mutations, each verified against `progressExplanationEngine.ts`:
+
+```
+M1  :111  if (!adaptiveTargetReview.isAvailable)   →   if (adaptiveTargetReview.isAvailable)
+          Measured: Insufficient Data gate flips; recoveryDuration fixture flips primaryDriver
+          "Recovery Bottleneck" -> "Insufficient Data".
+
+M2  :120  if (sleepScoreRaw < 75 && ...            →   if (sleepScoreRaw < 70 && ...
+          Measured: Recovery duration fixture (sleepScoreRaw=74) falls through to Strong Momentum.
+
+M3  :134  if (Math.abs(calDelta) > 150)            →   if (Math.abs(calDelta) > 200)
+          Measured: Calorie bottleneck fixture (calDelta=200) drops to proRatio branch explanation.
+
+M4  :165  if (reviewFlagged && confidence !== 'High')  →  if (reviewFlagged && confidence === 'High')
+          Measured: AMBER review mismatch fixture drops confidence "Medium" -> "Low" (unbumped).
+```
+
+### After this lands
+
+Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.
+
