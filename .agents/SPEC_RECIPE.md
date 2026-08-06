@@ -310,14 +310,18 @@ These are real and all three were found by measurement:
 
 ## The gate: is this spec ready?
 
-All five, or it is not ready:
+The READY_TASK is NOT complete until:
 
-1. Every number came from a probe you ran, not arithmetic.
-2. Every threshold has a fixture either side of it.
-3. Every `file:line` was checked with `sed` today.
-4. Acceptance is fixed headings plus mutations, and it is the LAST thing.
-5. Every assertion has a value it would reject. `toBeGreaterThan(0)` is not a
-   test.
+- every exported function is accounted for
+- every caller is enumerated
+- every consumer is enumerated
+- every branch is represented
+- every threshold is measured
+- every mutation candidate has been identified
+- acceptance commands are executable
+- every file:line reference has been re-verified immediately before writing
+
+If any requirement cannot be completed, explain why and stop.
 
 If you cannot fill in the target-set table with real measured values, **the
 spec is not ready and the investigation has not been done.** A spec written
@@ -330,6 +334,20 @@ two days because 87 call sites could not be decided in one pass, and when it
 was finally specced the real defect turned out to be a different one — ten
 writes that never reached `safeSetItem` at all. A file where every task looks
 ready is a file where nobody checked.
+
+---
+
+## Prioritization
+
+Before writing the READY_TASK, answer one question:
+
+**Why is THIS the next READY_TASK?**
+
+Explain why this defect should be addressed before any other defect discovered during the investigation. Support the answer with measured evidence.
+
+If another defect has greater user impact, crash risk, data-loss risk, revenue risk, Play Store risk, or maintenance risk, THAT defect becomes the READY_TASK instead.
+
+Only ONE READY_TASK may be produced.
 
 ---
 

@@ -254,12 +254,22 @@ Five things make it work:
   exhortation does not: give the report's skeleton in the spec and require it
   filled in.
 
-      ACCEPTANCE — reply with these four headings and nothing summarised:
+      ACCEPTANCE — reply with these five headings and nothing summarised:
       ### npm test
       ```
       <paste>
       ```
       ### npm run lint
+      ```
+      <paste>
+      ```
+      ### Mutation Verification
+      For EVERY mutation listed in the READY_TASK:
+      Mutation
+      Expected Behaviour
+      Observed Behaviour
+      Business Impact
+      ### git status --short
       ```
       <paste>
       ```
