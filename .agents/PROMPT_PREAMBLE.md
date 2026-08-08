@@ -50,11 +50,30 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
    turn and pasted the real output. Not a summary, not "(0 errors)" — the
    actual text it printed.
 
+   Explicitly distinguish between:
+   - Verified manually
+   - Verified automatically
+   - Not verified
+   Never imply manual testing that was not performed.
+
 4. LOOK, DO NOT ASSUME. "Is this used?", "does this exist?", "what does this
    return?" are questions you answer by opening the file and reading it. A
    grep hit on a filename is not an answer. Tools: `npm test` (vitest),
    `npm run lint` (tsc), `npm run lint:code` (eslint), `npm run deadcode`
    (knip).
+
+   ARCHITECTURAL IMPACT ANALYSIS. Required whenever implementation changes
+   application behaviour, business logic, state management, lifecycle, navigation,
+   storage, Firestore, async behaviour, scoring systems, or business-rule
+   calculations. Trace entry points, ownership, call/data/state flow, and
+   storage/lifecycle interactions before editing. Fix root causes, not symptoms.
+   NOT required for purely visual UI work (spacing, margins, padding, colors,
+   typography, icons, sizing, positioning, border radius, shadows, animation
+   timing, visual polish).
+
+   REDUCE UNCERTAINTY. Every implementation should reduce uncertainty. Never
+   replace one unknown with another. If uncertainty cannot be eliminated: report
+   it explicitly. Never hide uncertainty.
 
    THIS APPLIES TO STATUS LINES TOO. A task in `.agents/READY_TASKS.md` marked
    "open" may already be finished — check whether the file exists or the guard
@@ -72,13 +91,22 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
    one. Those tests are written-down incidents, not scaffolding.
 
 5. COMMANDS run from the repo root, IN THE FOREGROUND, ONE AT A TIME. Wait for
-   each to finish before starting the next. Never run a check in the
-   background, and never start a second one while the first is still going —
-   on 2026-08-04 seven `npx tsc --noEmit` processes stacked up at ~380 MB
-   each, about 2.5 GB together, and took the laptop to 94 °C twice. Use
-   `npm run lint`, not a bare `npx tsc`. Never invoke `./gradlew` directly —
-   it lives in `android/` and a plain shell has no JAVA_HOME; use
-   `npm run android:compile` or `npm run android:release`.
+   each to finish before starting the next. Never run a check in the background,
+   never launch a command through `schedule`, background tasks, parallel execution,
+   or any other asynchronous mechanism, and never start a second check while the
+   first is still going — on 2026-08-04 seven `npx tsc --noEmit` processes stacked
+   up at ~380 MB each, about 2.5 GB together, and took the laptop to 94 °C twice.
+   Never delegate verification commands to a background agent/task merely to save time.
+   If a verification command is already running in the background, do not start
+   another verification command; stop and report the violation immediately.
+   The required verification sequence for implementation tasks is:
+   1. `npm test`
+   2. `npm run lint`
+   3. `npm run build`
+   Each command must finish in the foreground before the next begins. Use `npm run lint`,
+   not a bare `npx tsc`. Never invoke `./gradlew` directly — it lives in `android/`
+   and a plain shell has no JAVA_HOME; use `npm run android:compile` or
+   `npm run android:release`.
 
 6. DISCLOSE at the end, every time: every file you changed (including any you
    changed and then reverted), anything you set up that OUTLIVES this session
@@ -88,6 +116,31 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
 
 7. "I COULD NOT VERIFY" IS A GOOD ANSWER. A false claim is not. Not knowing is
    reportable. Guessing to fill the gap is not.
+
+   PRODUCTION DATASETS ARE NOT SOURCE CODE. Examples: food databases, workout
+   libraries, exercise libraries, educational content, translations, legal
+   documents. Whenever production data is created or expanded, require an
+   authoritative source specified in the READY_TASK (e.g. USDA FoodData Central,
+   IFCT, OpenFoodFacts), dataset versioning (e.g., "April 2025 Snapshot"), and
+   multi-source attribution (every record attributable to its source). Do NOT
+   invent production data from model knowledge. If no authoritative source is
+   specified in the task for production data: STOP and report "Blocked:
+   production data provenance is unspecified."
+
+   SCORING ENGINE DISCIPLINE. Applies ONLY when modifying an EXISTING scoring or
+   business-rule calculation system (e.g., Recovery Engine, Progress Diagnosis,
+   Progress Explanation, Adaptive Targets, Physique Classification, TDEE, FFMI,
+   confidence/threshold/weighting systems). Identify all thresholds, weightings,
+   clamps, and consumers. Measure baseline outputs with probe fixtures before
+   editing and measure again after. Never describe score changes qualitatively —
+   report exact measured BEFORE / AFTER values. Does NOT apply to CSS
+   percentages, layout math, animation timing, styling calculations, helper
+   arithmetic, icon sizing, or one-off expressions.
+
+   EVIDENCE-BACKED REPORTING. Every statement made in an implementation report
+   must be supported by measured data, source code, command output, or manual
+   verification. Do not include unsupported claims or infer user-visible
+   behaviour without evidence.
 
 8. PLAIN ENGLISH. Short sentences, one idea each. Everyday words — "the app
    closes", not "the process terminates". Wording only: keep every file:line,

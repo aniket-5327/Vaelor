@@ -34,9 +34,16 @@ rule.
    completed on 2026-08-05 and none were marked, so the next session was told
    to redo all three.
 5. **COMMANDS** run from the repo root, in the foreground, one at a time. Wait
-   for each to finish; never run a check in the background or start a second
-   while the first runs. Seven stacked `npx tsc --noEmit` processes took the
-   machine to 94 °C on 2026-08-04. Use `npm run lint`, not a bare `npx tsc`.
+   for each to finish; never run a check in the background, never launch via
+   `schedule`, background tasks, parallel execution, or any other asynchronous
+   mechanism, and never start a second while the first runs. Seven stacked
+   `npx tsc --noEmit` processes took the machine to 94 °C on 2026-08-04. Never
+   delegate verification commands to a background agent/task merely to save time.
+   If a verification command is already running in the background, do not start
+   another verification command; stop and report the violation immediately.
+   Required verification sequence for implementation tasks: 1. `npm test`,
+   2. `npm run lint`, 3. `npm run build` (each finishing in the foreground before the
+   next begins). Use `npm run lint`, not a bare `npx tsc`.
    The set: `npm test` (vitest, 236 tests, ~2s) · `npm run build` · `npm run lint` (tsc) ·
    `npm run lint:code` (eslint) · `npm run deadcode` (knip) ·
    `npm run android:compile` / `npm run android:release`. Never invoke
