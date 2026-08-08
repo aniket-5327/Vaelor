@@ -86,8 +86,8 @@ export function TemplateSessionModal({
   };
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center p-4">
-      <div className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
+      <div className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)]" onClick={onCancel} />
       <div
         className={`relative z-[110] w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${ELEVATION.raised}`}
         style={{ maxHeight: "min(85vh, 640px)" }}

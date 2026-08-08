@@ -68,8 +68,8 @@ export function WorkoutTemplateBuilder({ onSave, onCancel }: WorkoutTemplateBuil
   }
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center p-4">
-      <div className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)] backdrop-blur-sm" onClick={onCancel} />
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
+      <div className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)]" onClick={onCancel} />
 
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 12 }}

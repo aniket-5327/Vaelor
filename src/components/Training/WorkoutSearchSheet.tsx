@@ -63,9 +63,9 @@ export function WorkoutSearchSheet({ onSelect, onCancel }: WorkoutSearchSheetPro
   }, [query, hasQuery, activeCategory]);
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       <div
-        className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+        className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)]"
         onClick={onCancel}
       />
       <div

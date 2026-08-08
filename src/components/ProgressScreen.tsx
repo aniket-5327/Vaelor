@@ -2255,7 +2255,7 @@ export function ProgressScreen({
               exit={{ opacity: 0 }} 
               transition={{ duration: 0.22, ease: "easeOut" }}
               style={{ willChange: "opacity, backdrop-filter" }}
-              className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+              className="absolute inset-0 bg-[var(--backdrop-scrim)]"
               onClick={closeModal}
             />
             <motion.div 
@@ -2552,7 +2552,7 @@ export function ProgressScreen({
               exit={{ opacity: 0 }} 
               transition={{ duration: 0.22, ease: "easeOut" }}
               style={{ willChange: "opacity, backdrop-filter" }}
-              className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+              className="absolute inset-0 bg-[var(--backdrop-scrim)]"
               onClick={() => setShowSleepModal(false)}
             />
             <motion.div 
@@ -2640,7 +2640,7 @@ export function ProgressScreen({
               exit={{ opacity: 0 }} 
               transition={{ duration: 0.22, ease: "easeOut" }}
               style={{ willChange: "opacity, backdrop-filter" }}
-              className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+              className="absolute inset-0 bg-[var(--backdrop-scrim)]"
               onClick={() => setShowWeightModal(false)}
             />
             <motion.div 
@@ -2709,7 +2709,7 @@ export function ProgressScreen({
       <AnimatePresence>
         {isScanning && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm" />
+            <div className="absolute inset-0 bg-[var(--backdrop-scrim)]" />
             <div className={`relative z-[110] w-full max-w-sm bg-[var(--bg-surface)] border border-[var(--border-default)] ${CARD_RADIUS} p-6 shadow-[var(--shadow-raised)] flex flex-col gap-4 items-center`}>
               <div className={`flex justify-between items-center w-full pb-4 border-b ${BORDER.hairline}`}>
                 <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-[var(--chip-gradient-from)] to-[var(--chip-gradient-to)] border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 self-start shadow-[0_0_15px_var(--chip-glow-warning)]`}>
@@ -2777,7 +2777,7 @@ export function ProgressScreen({
       <AnimatePresence>
         {isLookingUp && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm" />
+            <div className="absolute inset-0 bg-[var(--backdrop-scrim)]" />
             <div className={`relative z-[110] w-full max-w-xs bg-[var(--bg-surface)] border border-[var(--border-default)] ${CARD_RADIUS} p-6 shadow-[var(--shadow-raised)] flex flex-col items-center justify-center gap-5`}>
               <div className={`w-10 h-10 border-2 ${BORDER.default} border-t-[var(--color-intelligence)] ${RADIUS.full} animate-spin`} />
               <span className={`${TEXT.primary} ${FONT.body} text-xs tracking-wider uppercase font-semibold`}>
@@ -2807,7 +2807,7 @@ export function ProgressScreen({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.22, ease: "easeOut" }}
-              className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+              className="absolute inset-0 bg-[var(--backdrop-scrim)]"
               onClick={() => { setLookupTimedOut(false); closeBarcodeScanner(); }}
             />
             <motion.div
@@ -2866,7 +2866,7 @@ export function ProgressScreen({
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 
               exit={{ opacity: 0 }} 
-              className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+              className="absolute inset-0 bg-[var(--backdrop-scrim)]"
               onClick={closeScannedProduct}
             />
             <motion.div 
@@ -3027,7 +3027,7 @@ export function ProgressScreen({
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 
               exit={{ opacity: 0 }} 
-              className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+              className="absolute inset-0 bg-[var(--backdrop-scrim)]"
               onClick={() => { setProductNotFound(false); closeBarcodeScanner(); }}
             />
             <motion.div 
@@ -3088,7 +3088,7 @@ export function ProgressScreen({
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               transition={{ duration: 0.22, ease: "easeOut" }}
               style={{ willChange: "opacity, backdrop-filter" }}
-              className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+              className="absolute inset-0 bg-[var(--backdrop-scrim)]"
               onClick={closeTemplatesManager}
             />
             <motion.div
@@ -3198,7 +3198,7 @@ export function ProgressScreen({
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               transition={{ duration: 0.22, ease: "easeOut" }}
               style={{ willChange: "opacity, backdrop-filter" }}
-              className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+              className="absolute inset-0 bg-[var(--backdrop-scrim)]"
               onClick={() => { setTemplatePreviewVisible(false); setActiveTemplate(null); }}
             />
             <motion.div

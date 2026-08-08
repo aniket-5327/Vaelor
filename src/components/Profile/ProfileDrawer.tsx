@@ -242,7 +242,7 @@ export function ProfileDrawer({
              exit={{ opacity: 0 }}
              transition={{ duration: 0.25, ease: "easeOut" }}
              onClick={handleClose}
-             className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[100]`}
+             className={`fixed inset-0 ${BACKDROP.scrim} z-[100]`}
           />
           
           {/* Drawer Panel */}

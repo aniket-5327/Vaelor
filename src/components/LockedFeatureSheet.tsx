@@ -36,7 +36,7 @@ export function LockedFeatureSheet({ feature, isOpen, onDismiss, onUnlock }: Loc
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={onDismiss}
-            className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+            className="absolute inset-0 bg-[var(--backdrop-scrim)]"
           />
           <motion.div
             initial={{ y: "100%" }}

@@ -592,7 +592,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               onClick={() => setShowIntelligenceModal(false)}
-              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[100]`}
+              className={`fixed inset-0 ${BACKDROP.scrim} z-[100]`}
             />
 
             {/* Bottom-Sheet Panel */}
@@ -677,7 +677,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               onClick={() => setShowTargetReviewModal(false)}
-              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[100]`}
+              className={`fixed inset-0 ${BACKDROP.scrim} z-[100]`}
             />
 
             {/* Bottom-Sheet Panel */}
@@ -803,7 +803,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               onClick={() => setShowWarningsInfoModal(false)}
-              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[100]`}
+              className={`fixed inset-0 ${BACKDROP.scrim} z-[100]`}
             />
             <motion.div
               initial={{ opacity: 0, y: 50, scale: 0.98 }}
@@ -873,7 +873,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               onClick={() => setExpandedFactor(null)}
-              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[100]`}
+              className={`fixed inset-0 ${BACKDROP.scrim} z-[100]`}
             />
             <motion.div
               initial={{ opacity: 0, y: 50, scale: 0.98 }}
@@ -931,7 +931,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               exit={{ opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               onClick={() => setInfoFactor(null)}
-              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-[100]`}
+              className={`fixed inset-0 ${BACKDROP.scrim} z-[100]`}
             />
             <motion.div
               initial={{ opacity: 0, y: 50, scale: 0.98 }}
