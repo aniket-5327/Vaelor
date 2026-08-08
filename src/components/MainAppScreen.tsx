@@ -170,12 +170,10 @@ export function MainAppScreen({
     'profile/logout_confirm',
     'profile/settings',
     'profile/account',
-    'profile/about',
     'profile/legal',
     'profile/premium',
     'settings',
-    'account',
-    'about'
+    'account'
   ];
   const isProfileOpen = profilePaths.includes(cleanPath);
   

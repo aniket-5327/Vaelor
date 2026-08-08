@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { User, Edit3, Settings, Shield, LogOut, ArrowLeft, FileText, Mail, Trash2, Sun, Moon, Check, Bell } from "lucide-react";
+import { User, Edit3, LogOut, ArrowLeft, FileText, Mail, Trash2, Sun, Moon, Check, Bell } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
@@ -301,12 +301,8 @@ export function ProfileDrawer({
                     <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Account Management</span>
                   </button>
                   <button onClick={() => onSectionChange("settings")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-[var(--surface-default)] transition-colors group`}>
-                    <Settings className="w-5 h-5 text-[var(--text-primary)] transition-colors group-hover:drop-shadow-[0_0_6px_var(--text-glow-white)]" />
-                    <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>App Settings</span>
-                  </button>
-                  <button onClick={() => onSectionChange("about")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-[var(--surface-default)] transition-colors group`}>
-                    <Shield className="w-5 h-5 text-[var(--text-primary)] transition-colors group-hover:drop-shadow-[0_0_6px_var(--text-glow-white)]" />
-                    <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>About Vaelor</span>
+                    <Bell className="w-5 h-5 text-[var(--text-primary)] transition-colors group-hover:drop-shadow-[0_0_6px_var(--text-glow-white)]" />
+                    <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Meal Reminders</span>
                   </button>
                   <button onClick={() => onSectionChange("legal")} className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} hover:bg-[var(--surface-default)] transition-colors group`}>
                     <FileText className="w-5 h-5 text-[var(--text-primary)] transition-colors group-hover:drop-shadow-[0_0_6px_var(--text-glow-white)]" />
@@ -367,14 +363,6 @@ export function ProfileDrawer({
                     {user ? (
                       // Dynamic Logged-in Cloud Account state
                       <div className="space-y-4">
-                        <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
-                          <span className={`block mb-1 ${TYPE.label}`}>Registration Status</span>
-                          <span className={statusDot("success")}>
-                            <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.success.solid} animate-pulse shadow-[0_0_8px_var(--status-dot-glow)]`} />
-                            Cloud Synced Profile
-                          </span>
-                        </div>
-
                         <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} space-y-3`}>
                           <span className={`block ${TYPE.label}`}>User Details</span>
                           <div className="space-y-1">
@@ -398,13 +386,6 @@ export function ProfileDrawer({
                     ) : (
                       // Guest/Offline state
                       <div className="space-y-4">
-                        <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
-                          <span className={`block mb-1 ${TYPE.label}`}>Registration Status</span>
-                          <span className={`block text-xs ${TEXT.secondary} font-medium`}>Local Guest Profile</span>
-                          <p className={`text-xs ${TEXT.tertiary} leading-relaxed mt-1`}>
-                            All your assessments, food records, weight history, and fitness data reside securely in the browser's persistent sandbox.
-                          </p>
-                        </div>
 
                         {!CLOUD_SYNC_ENABLED ? (
                           <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} space-y-2`}>
@@ -564,19 +545,9 @@ export function ProfileDrawer({
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Back
                     </button>
-                    <span className={`text-sm font-semibold ${TEXT.primary}`}>App Settings</span>
+                    <span className={`text-sm font-semibold ${TEXT.primary}`}>Meal Reminders</span>
                   </div>
                   <div className="p-6 flex flex-col gap-4 flex-grow">
-                    <div className={`p-4 ${RADIUS.md} border ${COLOR.success.border} ${COLOR.success.tint}`}>
-                       <span className={`block mb-1 text-xs font-semibold uppercase tracking-wider ${COLOR.success.text}`}>Theme Selection</span>
-                       <span className={`block text-xs ${TEXT.primary}`}>Vaelor High-Contrast Cinematic Dark</span>
-                    </div>
-                    
-                    <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
-                       <span className={`block mb-1 ${TYPE.label}`}>Daily Reset Time</span>
-                       <span className={`block text-xs ${TEXT.primary} font-sans`}>04:30 AM (Standard UTC)</span>
-                    </div>
-
                     <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} flex flex-col gap-3`}>
                       <div className="flex items-center gap-2 mb-1">
                         <Bell className={`w-3.5 h-3.5 ${TEXT.secondary}`} />
@@ -681,30 +652,6 @@ export function ProfileDrawer({
                          </button>
                        </div>
                      )}
-                  </div>
-                </div>
-             )}
-
-              {activeSection === "about" && (
-                <div className={`flex flex-col h-full ${BACKGROUND.raised} font-sans`}>
-                  <div className={`p-4 border-b ${BORDER.hairline} flex items-center justify-between`}>
-                    <button onClick={handleBack} className={`text-xs uppercase tracking-wider ${TEXT.disabled} hover:${TEXT.primary} transition-colors flex items-center gap-1`}>
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                      Back
-                    </button>
-                    <span className={`text-sm font-semibold ${TEXT.primary}`}>About Vaelor</span>
-                  </div>
-                  <div className="p-8 flex flex-col items-center justify-center text-center h-full gap-6">
-                    <div className="flex items-center gap-2">
-                       <span className={TYPE.heading.title}>Vaelor</span>
-                    </div>
-                    <p className={`text-xs ${TEXT.secondary} font-light leading-relaxed max-w-[240px]`}>
-                      VAELOR is an adaptive physique tracking system designed to simplify optimization through measurable recovery, nutrition, and structural adherence tracking.
-                    </p>
-                    <div className={`space-y-1 ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} px-4 py-3`}>
-                      <span className={`block ${TYPE.label}`}>Version: Vaelor 1.0</span>
-                      <span className={`block ${TYPE.label}`}>Build Stamp: 5042A</span>
-                    </div>
                   </div>
                 </div>
              )}

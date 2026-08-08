@@ -33,7 +33,7 @@ export const MEAL_DETAILS: Record<MealType, { id: number; title: string; body: s
  * with a notification toggle or setting, NEVER on cold app launch.
  */
 export async function requestNotificationPermission(): Promise<boolean> {
-  if (!Capacitor.isNativePlatform()) return false;
+  if (!Capacitor.isNativePlatform()) return true;
   try {
     const status = await LocalNotifications.checkPermissions();
     if (status.display === "granted") {
