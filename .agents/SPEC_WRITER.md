@@ -26,6 +26,31 @@ Do not implement anything.
 
 --------------------------------------------------
 
+# DEFECT VS PRODUCT ENHANCEMENT
+
+Explicitly distinguish between:
+
+A. Engineering defects
+- crashes
+- races
+- state corruption
+- lifecycle bugs
+- incorrect calculations
+
+B. Product enhancements
+- expanding the food database
+- adding workouts
+- adding templates
+- educational content
+- legal content
+- translations
+
+Both engineering defects and product enhancements produce a READY_TASK.
+
+Do NOT silently convert product enhancement requests into defect investigations.
+
+--------------------------------------------------
+
 # TARGET
 
 <TARGET FEATURE>
@@ -46,6 +71,8 @@ Investigate ONLY this feature.
 --------------------------------------------------
 
 # INVESTIGATION
+
+For an Engineering Defect:
 
 Read every file involved in the target feature.
 
@@ -71,16 +98,25 @@ Produce evidence for:
 - Data integrity
 - Every write path
 - Every read path
+- For scoring or business-rule calculation engines (e.g. Recovery Engine, Progress Diagnosis, Progress Explanation, Adaptive Targets, Physique Classification, TDEE, FFMI): enumerate all thresholds, weightings, normalizations, clamps, confidence calculations, and downstream consumers.
 
 Every statement must include file:line.
 
-Never assume.
+Never assume. Trace everything.
 
-Trace everything.
+For a Product Enhancement:
+
+- Measure current state (record count, category distribution, storage size).
+- Identify gaps.
+- Estimate implementation impact (bundle size, search responsiveness, memory).
+- Identify authoritative data sources (e.g., USDA FoodData Central, IFCT, OpenFoodFacts, Government datasets, Manufacturer nutrition labels).
+- Produce a READY_TASK.
 
 --------------------------------------------------
 
 # FAILURE ANALYSIS
+
+For Engineering Defects:
 
 Attempt to make the feature fail.
 
@@ -103,17 +139,19 @@ Look for:
 - duplicate requests
 - inconsistent UI
 
-Do not speculate.
-
-Every claim must be proven from the code.
+Do not speculate. Every claim must be proven from the code.
 
 Trace every defect from trigger → propagation → root cause.
+
+For Product Enhancements:
+
+Skip failure analysis. Do not search for non-existent bugs when evaluating product enhancements.
 
 --------------------------------------------------
 
 # ROOT CAUSE
 
-If a defect exists:
+If an engineering defect exists:
 
 Trace it upstream.
 
@@ -125,9 +163,22 @@ Do not recommend fixes.
 
 --------------------------------------------------
 
+# ENGINEERING DECISION
+
+Whenever multiple technically valid implementations exist, the READY_TASK must include an Engineering Decision section documenting:
+
+- Rejected options
+- Reason each option was rejected
+- Chosen approach
+- Reason it was selected
+
+This ensures future engineers understand why a solution exists rather than only what it does.
+
+--------------------------------------------------
+
 # READY_TASK
 
-If a defect exists:
+For an engineering defect or product enhancement:
 
 Follow `.agents/SPEC_RECIPE.md` exactly.
 
@@ -137,7 +188,7 @@ Measure.
 
 Delete probes.
 
-Measure mutations.
+Measure mutations (for defect tasks).
 
 Verify line numbers immediately before writing.
 
@@ -148,11 +199,15 @@ The READY_TASK is NOT complete until:
 - every exported function is accounted for
 - every caller is enumerated
 - every consumer is enumerated
-- every branch is represented
+- every branch is represented (or gap measured for product enhancements)
 - every threshold is measured
-- every mutation candidate has been identified
+- every mutation candidate has been identified (for defect tasks)
+- authoritative data sources are explicitly identified (for dataset/content creation or expansion)
+- Engineering Decision section is included if multiple valid options existed
 - acceptance commands are executable
 - every file:line reference has been re-verified immediately before writing
+
+For dataset expansion or content addition, the READY_TASK MUST specify the authoritative source(s) (e.g., USDA FoodData Central, IFCT, OpenFoodFacts, Government datasets, Manufacturer nutrition labels).
 
 The READY_TASK must contain only measured values.
 
@@ -160,7 +215,7 @@ Do not calculate.
 
 Do not estimate.
 
-Do not invent expected behaviour.
+Do not invent expected behaviour or model-knowledge production data.
 
 If measurement is impossible, explain why and stop.
 

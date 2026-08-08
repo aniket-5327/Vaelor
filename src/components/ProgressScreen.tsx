@@ -535,9 +535,17 @@ export function ProgressScreen({
     }
   };
 
-  /** Close the barcode scanner; navigate back to /nutrition if launched from there. */
   const closeBarcodeScanner = () => {
     setIsScanning(false);
+    if (flowLaunchedRef.current) {
+      flowLaunchedRef.current = false;
+      onFlowClosed?.();
+    }
+  };
+
+  /** Close the product modal; navigate back to /nutrition if launched from there. */
+  const closeScannedProduct = () => {
+    setScannedProduct(null);
     if (flowLaunchedRef.current) {
       flowLaunchedRef.current = false;
       onFlowClosed?.();
@@ -983,6 +991,27 @@ export function ProgressScreen({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Escape key exit path
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (lookupTimedOut) { setLookupTimedOut(false); closeBarcodeScanner(); }
+        else if (productNotFound) { setProductNotFound(false); closeBarcodeScanner(); }
+        else if (isScanning) closeBarcodeScanner();
+        else if (scannedProduct) closeScannedProduct();
+        else if (showTemplateBuilder) closeTemplateBuilderOverlay();
+        else if (showTemplatesManager) closeTemplatesManager();
+        else if (showModal) closeModal();
+        else if (showBarcodeLimitSheet) setShowBarcodeLimitSheet(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    lookupTimedOut, productNotFound, isScanning, !!scannedProduct,
+    showTemplateBuilder, showTemplatesManager, showModal, showBarcodeLimitSheet
+  ]);
+
   /**
    * Normalise one manual macro/calorie field. `""` means "not entered" and is a
    * legitimate 0; anything non-finite, negative, or past the manual-entry ceiling
@@ -1166,7 +1195,7 @@ export function ProgressScreen({
     saveRecentFood(syntheticNIFood, qty, recentUnit);
     setRecentFoods(loadRecentFoods() ?? []);
 
-    setScannedProduct(null);
+    closeScannedProduct();
     releaseSubmitLock(isLoggingScannedRef, setLoggingScanned);
   };
 
@@ -1553,26 +1582,23 @@ export function ProgressScreen({
           </motion.p>
         </div>
 
-        {/* Biological Trajectory â€” green premium card, same family as Nutrition Hub */}
+        {/* ── Progress Hub hero card ── */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.15 }}
+          transition={{ duration: 0.5, delay: 0.12 }}
           className={`${CARD_RADIUS} border ${COLOR.success.border} ${COLOR.success.tint} ${LAYOUT.cardPadding} flex items-start gap-4 relative overflow-hidden`}
         >
           <div className="absolute inset-0 bg-gradient-to-br from-[var(--card-sheen-success)] to-transparent pointer-events-none" />
-          <div className={`w-11 h-11 ${RADIUS.md} ${COLOR.success.tint} border ${COLOR.success.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_var(--success-icon-glow)] relative z-10`}>
+          <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-[var(--color-success-tint)] to-transparent border ${COLOR.success.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_var(--icon-badge-glow-success-soft)] relative z-10`}>
             <TrendingUp className={`w-5 h-5 ${COLOR.success.text}`} />
           </div>
           <div className="flex flex-col gap-2 min-w-0 pt-0.5 relative z-10 flex-1">
-            <div className="flex items-center justify-between flex-wrap gap-x-2 gap-y-1">
-              <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.success.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-success)]`}>
-                Biological Trajectory
-              </span>
-              <span className={`${FONT.body} text-xs font-medium uppercase tracking-[0.08em] ${adherence.paceColor}`}>{adherence.pace}</span>
-            </div>
+            <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.success.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-success)]`}>
+              Progress Hub
+            </span>
             <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
-              {adherence.paceSub}
+              All logged nutrition and training data automatically powers your daily performance and adherence analytics.
             </p>
           </div>
         </motion.div>
@@ -2782,7 +2808,7 @@ export function ProgressScreen({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.22, ease: "easeOut" }}
               className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
-              onClick={() => setLookupTimedOut(false)}
+              onClick={() => { setLookupTimedOut(false); closeBarcodeScanner(); }}
             />
             <motion.div
               initial={{ opacity: 0, y: 15 }}
@@ -2795,7 +2821,7 @@ export function ProgressScreen({
                 <span className={SECTION_BADGE_CLASS}>
                   Lookup Timeout
                 </span>
-                <button onClick={() => setLookupTimedOut(false)} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors p-3`}>
+                <button onClick={() => { setLookupTimedOut(false); closeBarcodeScanner(); }} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors p-3`}>
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -2821,7 +2847,7 @@ export function ProgressScreen({
                   Manual Entry
                 </button>
                 <button
-                  onClick={() => setLookupTimedOut(false)}
+                  onClick={() => { setLookupTimedOut(false); closeBarcodeScanner(); }}
                   className={`w-full py-3.5 bg-transparent hover:bg-[var(--surface-default)] ${TEXT.tertiary} hover:${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.hairline}`}
                 >
                   Dismiss
@@ -2841,7 +2867,7 @@ export function ProgressScreen({
               animate={{ opacity: 1 }} 
               exit={{ opacity: 0 }} 
               className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
-              onClick={() => setScannedProduct(null)}
+              onClick={closeScannedProduct}
             />
             <motion.div 
               initial={{ opacity: 0, y: 15 }} 
@@ -2854,7 +2880,7 @@ export function ProgressScreen({
                   Product Scanned
                 </span>
                 <button
-                  onClick={() => setScannedProduct(null)}
+                  onClick={closeScannedProduct}
                   className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors p-3 shrink-0`}
                 >
                   <X className="w-5 h-5" />
@@ -2982,7 +3008,7 @@ export function ProgressScreen({
                   {loggingScanned ? "Logging…" : "Log Item"}
                 </button>
                 <button
-                  onClick={() => setScannedProduct(null)}
+                  onClick={closeScannedProduct}
                   className={`w-full py-3.5 bg-transparent hover:bg-[var(--surface-default)] ${TEXT.tertiary} hover:${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.hairline}`}
                 >
                   Cancel
@@ -3002,7 +3028,7 @@ export function ProgressScreen({
               animate={{ opacity: 1 }} 
               exit={{ opacity: 0 }} 
               className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
-              onClick={() => setProductNotFound(false)}
+              onClick={() => { setProductNotFound(false); closeBarcodeScanner(); }}
             />
             <motion.div 
               initial={{ opacity: 0, y: 15 }} 
@@ -3014,7 +3040,7 @@ export function ProgressScreen({
                 <span className={SECTION_BADGE_CLASS}>
                   Product Not Found
                 </span>
-                <button onClick={() => setProductNotFound(false)} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors p-3`}>
+                <button onClick={() => { setProductNotFound(false); closeBarcodeScanner(); }} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors p-3`}>
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -3043,7 +3069,7 @@ export function ProgressScreen({
                   Manual Entry
                 </button>
                 <button
-                  onClick={() => setProductNotFound(false)}
+                  onClick={() => { setProductNotFound(false); closeBarcodeScanner(); }}
                   className={`w-full py-3.5 bg-transparent hover:bg-[var(--surface-default)] ${TEXT.tertiary} hover:${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.hairline}`}
                 >
                   Cancel

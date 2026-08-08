@@ -139,6 +139,7 @@ export function MainAppScreen({
     if (['dashboard', 'nutrition', 'training', 'progress', 'recovery', 'weekly-report'].includes(firstPart)) {
       setLastValidTab(firstPart as 'dashboard' | 'nutrition' | 'training' | 'progress' | 'recovery' | 'weekly-report');
     }
+    setPendingFlow(null);
   }, [cleanPath]);
 
   const activeTab = lastValidTab;

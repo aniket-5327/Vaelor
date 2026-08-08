@@ -230,6 +230,7 @@ Sections, in this order:
 OBJECTIVE          one sentence, one outcome
 FILES IN SCOPE     exact paths. "Nothing else."
 WHY                the defect or gap, with real quoted code
+ENGINEERING DECISION alternatives considered, rejected options + reasons, chosen implementation + reasoning
 TRAPS              anything that will silently break their work (see below)
 TARGET SET         the measured tables — this is the bulk
 FINDINGS           anything measurement contradicted; assert-as-is, do not fix
@@ -315,11 +316,15 @@ The READY_TASK is NOT complete until:
 - every exported function is accounted for
 - every caller is enumerated
 - every consumer is enumerated
-- every branch is represented
+- every branch is represented (or gap measured for product enhancements)
 - every threshold is measured
-- every mutation candidate has been identified
+- every mutation candidate has been identified (for engineering defects)
+- for production dataset/content expansion, authoritative source(s) are explicitly specified (e.g. USDA FoodData Central, IFCT, OpenFoodFacts, Government datasets, Manufacturer nutrition labels)
+- Engineering Decision section included if multiple valid implementation options existed (documenting alternatives considered, rejected options, chosen implementation, and reasoning)
 - acceptance commands are executable
 - every file:line reference has been re-verified immediately before writing
+
+Note: Product enhancements (expanding databases, adding workouts/templates, educational content, translations, legal content) must NOT be converted into defect investigations or searched for non-existent bugs. Measure current state, identify gaps, estimate implementation impact, identify authoritative data sources, and produce a READY_TASK.
 
 If any requirement cannot be completed, explain why and stop.
 

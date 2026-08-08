@@ -472,35 +472,38 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             with the much wider desktop column. */}
         <div className="grid grid-cols-2 gap-3 @[768px]:max-w-xs">
           {([
-            { key: "sleep" as FactorKey, label: "Sleep", score: recoveryData.sleepScore, icon: <Moon className={`w-4 h-4 ${TEXT.primary} shrink-0`} /> },
-            { key: "consistency" as FactorKey, label: "Consistency", score: recoveryData.consistencyScore, icon: <ShieldCheck className={`w-4 h-4 ${TEXT.primary} shrink-0`} /> }
+            { key: "sleep" as FactorKey, label: "Sleep", sublabel: "Quality", score: recoveryData.sleepScore, icon: <Moon className={`w-4 h-4 ${TEXT.primary} shrink-0`} /> },
+            { key: "consistency" as FactorKey, label: "Consistency", sublabel: "Adherence", score: recoveryData.consistencyScore, icon: <ShieldCheck className={`w-4 h-4 ${TEXT.primary} shrink-0`} /> }
           ]).map((factor) => (
             <button
               key={factor.key}
               type="button"
               onClick={() => setExpandedFactor(factor.key)}
-              className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between aspect-square hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99]`}
+              className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99] p-3.5`}
             >
               <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-              <div className={`relative z-10 space-y-2 ${TEXT.tertiary} w-full`}>
+              <div className="relative z-10 flex items-center gap-1.5">
                 {factor.icon}
                 <span className={`${TYPE.label} whitespace-nowrap block`}>{factor.label}</span>
               </div>
-              <div className="relative z-10 space-y-1">
+              <div className="relative z-10 space-y-1 mt-2">
                 <span className={`text-3xl md:text-4xl font-semibold tracking-tight ${FONT.display} ${TEXT.primary} block`}>
                   {!recoveryData.isLocked ? formatPercentage(factor.score) : '--'}
                 </span>
+                <div className="flex items-center gap-1.5 pt-0.5">
+                  <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>{factor.sublabel}</span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`What is ${factor.label}?`}
+                    onClick={(e) => openFactorInfo(factor.key, e)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo(factor.key, e); }}
+                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all`}
+                  >
+                    <Info className="w-3.5 h-3.5 shrink-0" />
+                  </span>
+                </div>
               </div>
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label={`What is ${factor.label}?`}
-                onClick={(e) => openFactorInfo(factor.key, e)}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo(factor.key, e); }}
-                className={`relative z-10 self-end inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
-              >
-                <Info className="w-5 h-5 shrink-0" />
-              </span>
             </button>
           ))}
         </div>

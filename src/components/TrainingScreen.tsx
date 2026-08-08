@@ -10,7 +10,7 @@
 
 import { useState, useMemo } from "react";
 import { motion } from "motion/react";
-import { Search, LayoutTemplate, History, ChevronRight, Plus, Lock, Trash2, X } from "lucide-react";
+import { Search, LayoutTemplate, History, ChevronRight, Plus, Lock, Trash2, X, Dumbbell } from "lucide-react";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { ELEVATION } from "../styles/elevation";
@@ -124,8 +124,32 @@ export function TrainingScreen({
         </motion.p>
       </div>
 
-      {/* ── Action cards ── */}
-      <div className={`${LAYOUT.screenGutter} pt-0 grid grid-cols-1 @[768px]:grid-cols-2 gap-2 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}>
+      {/* ── Main content ── */}
+      <div className={`${LAYOUT.screenGutter} pt-0 flex flex-col ${LAYOUT.stackGap} max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}>
+
+        {/* ── Training Hub hero card ── */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
+          className={`${CARD_RADIUS} border ${COLOR.info.border} ${COLOR.info.tint} ${LAYOUT.cardPadding} flex items-start gap-4 relative overflow-hidden`}
+        >
+          <div className="absolute inset-0 bg-gradient-to-br from-[var(--card-sheen-info)] to-transparent pointer-events-none" />
+          <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-[var(--color-info-tint)] to-transparent border ${COLOR.info.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_var(--icon-badge-glow-info-soft)] relative z-10`}>
+            <Dumbbell className={`w-5 h-5 ${COLOR.info.text}`} />
+          </div>
+          <div className="flex flex-col gap-2 min-w-0 pt-0.5 relative z-10 flex-1">
+            <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-info)]`}>
+              Training Hub
+            </span>
+            <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
+              Log training sessions, browse your templates, and see set recommendations built from your biometrics.
+            </p>
+          </div>
+        </motion.div>
+
+        {/* ── Action cards ── */}
+        <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-2">
         {[
           { key: "search" as const, Icon: Search, title: "Search Workout", subtitle: "Find an exercise and log your sets", locked: false },
           { key: "templates" as const, Icon: LayoutTemplate, title: "Workout Templates", subtitle: "Save training-day splits like Chest Day", locked: !isPremium },
@@ -154,6 +178,7 @@ export function TrainingScreen({
               : <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} shrink-0`} />}
           </motion.button>
         ))}
+        </div>
       </div>
 
       {/* ── Search flow ── */}

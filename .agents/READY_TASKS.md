@@ -3574,4 +3574,106 @@ M2  :265  navigate(`${basePath}progress`);   →   navigate(`${basePath}nutritio
 
 Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.
 
+---
 
+## Task 16 — fix Nutrition flow lifecycle leaks & scanner freeze
+
+**Status:** DONE · **Priority:** high (Scanner freeze blocks interaction; floating nav leaks flows across tabs)
+**Written 2026-08-07, measured not calculated.** Written following `.agents/SPEC_WRITER.md` and `.agents/SPEC_RECIPE.md`.
+
+### OBJECTIVE
+
+Close two lifecycle leaks in the Nutrition flow that cause UI freezes and cross-tab UI pollution:
+1. Fix the post-scan freeze: Upon successful barcode lookup, dismissing either the "Product Found" modal (Premium/Free) or the `LockedFeatureSheet` (Free-tier limit) fails to unmount `ProgressScreen`. This leaves an invisible `z-[50]` layer active that blocks all interactions on the Nutrition tab.
+2. Fix the navigation leak: Switching tabs via `TopNavigation` changes `activeTab` but fails to clear `pendingFlow` in `MainAppScreen.tsx`, causing `ProgressScreen` to remain mounted and overlap other tabs.
+
+### FILES IN SCOPE
+
+```
+src/components/MainAppScreen.tsx
+src/components/ProgressScreen.tsx
+```
+
+Nothing else.
+
+### WHY THIS BUG OCCURS
+
+**Bug 1 (The Freeze):**
+When any user successfully scans a barcode, the camera UI is destroyed (`isScanning = false`) and a lookup begins.
+- If a Premium user dismisses the resulting "Product Found" modal or clicks "Cancel", `setScannedProduct(null)` is called.
+- If a Free-tier user hits their usage limit, `LockedFeatureSheet` is shown. Dismissing it checks `if (initialFlow === "barcode" && !flowLaunchedRef.current)`, which fails because the scanner had successfully opened (`flowLaunchedRef.current === true`), skipping `onFlowClosed`.
+
+In all these teardown paths, `onFlowClosed()` is never called to signal the parent. As a result, `MainAppScreen` retains `pendingFlow = "barcode"`. `ProgressScreen` stays mounted but `hideDashboardBody` forces it to render as an empty, transparent `z-[50]` container that intercepts all pointer events, freezing the screen.
+
+**Bug 2 (The Navigation Leak):**
+When a user opens any Nutrition flow (e.g., Barcode Scanner), `pendingFlow` becomes `"barcode"`. If they click the floating `TopNavigation` to switch to the Training tab, `activeTab` becomes `"training"`. However, `handleTabChange` (`MainAppLayout.tsx:32`) only calls `navigate()` and never clears `pendingFlow`. 
+Because `pendingFlow` is still `"barcode"`, `MainAppScreen.tsx:358` keeps `ProgressScreen` mounted (`activeTab === 'progress' || pendingFlow !== null`). The `hideDashboardBody` condition (`pendingFlow !== null && activeTab === 'nutrition'`) evaluates to `false`, causing the Progress dashboard and the scanner modal to render directly on top of the Training tab.
+
+### TARGET SET — measured
+
+- `ProgressScreen.tsx`: `<LockedFeatureSheet feature="barcodeScan"` `onDismiss` handler.
+- `ProgressScreen.tsx`: `handleLogScannedProduct` and `setScannedProduct(null)` dismissal paths for the Product Found modal.
+- `MainAppScreen.tsx`: Floating navigation tab change effect or `pendingFlow` cleanup.
+
+### FINDINGS — assert what the code does, do not fix prematurely
+
+**Finding 1 — limit sheet onDismiss skip.** `ProgressScreen.tsx:3297` skips `onFlowClosed` if `flowLaunchedRef.current` is true, which is the state for any scanner that opened successfully before the limit was enforced.
+**Finding 2 — product modal dismissal leak.** `ProgressScreen.tsx:2857`, `:2985` and `handleLogScannedProduct` clear the product state but never signal flow closure.
+**Finding 3 — TopNavigation leak.** `MainAppLayout.tsx` handles floating navigation but has no callback into `MainAppScreen.tsx` to clear `pendingFlow`.
+
+### DO NOT
+
+- Do not rewrite `html5-qrcode` initialization.
+- Do not change how `pendingFlow` works natively, just ensure it gets cleared.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing summarized:
+
+```
+### Line-reference re-check
+<sed -n output for ProgressScreen.tsx:1169, :2857, :3297, MainAppScreen.tsx:140 — re-verify>
+
+### npm test
+<paste>
+
+### npm run build
+<paste>
+
+### npm run lint
+<paste>
+
+### Mutation Verification
+<one block per mutation below with Mutation, Expected Behaviour, Observed Behaviour, Business Impact>
+
+### git status --short
+<paste>
+```
+
+Two mutations to verify:
+
+```
+M1  ProgressScreen.tsx:3297  if (initialFlow === "barcode" && !flowLaunchedRef.current)  →  if (initialFlow === "barcode")
+          Mutation:
+          Remove !flowLaunchedRef.current gate from onDismiss.
+          Expected Behaviour:
+          ProgressScreen unmounts when dismissing the barcode limit sheet.
+          Observed Behaviour:
+          Nutrition screen no longer freezes.
+          Business Impact:
+          Verifies the limit sheet cleanup closes the flow.
+
+M2  MainAppScreen.tsx:142    }, [cleanPath]);  →  }, [cleanPath]); setPendingFlow(null);
+          Mutation:
+          Clear pendingFlow when cleanPath changes.
+          Expected Behaviour:
+          pendingFlow resets when tab navigation occurs.
+          Observed Behaviour:
+          Nutrition flow modals close automatically when switching tabs.
+          Business Impact:
+          Verifies cross-tab navigation cleanup.
+```
+
+### After this lands
+
+Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.
