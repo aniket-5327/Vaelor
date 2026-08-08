@@ -3682,7 +3682,7 @@ Update this task's status to DONE with the commit hash, in the same commit — `
 
 ## Task 17 — Eliminate Android modal open lag & fix modal stacking context bugs
 
-**Status:** DONE (0dd4eb3) · **Priority:** high (Modal opening animation stutters, drops frame rates on Android WebView, and modal overlays bleed under transformed cards like Training Hub)
+**Status:** DONE (7af0e86) · **Priority:** high (Modal opening animation stutters, drops frame rates on Android WebView, and modal overlays bleed under transformed cards like Training Hub)
 **Written 2026-08-08, measured from Android WebView GPU, React rendering traces, and CSS stacking context audits.** Written following `.agents/SPEC_WRITER.md` and `.agents/SPEC_RECIPE.md`.
 
 ### OBJECTIVE
