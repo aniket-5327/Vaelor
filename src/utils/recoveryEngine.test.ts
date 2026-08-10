@@ -263,11 +263,11 @@ describe("recoveryEngine", () => {
       const sleepLogs = days.map(d => sleep(d, 480));
       const result = run(foodLogs, sleepLogs, []);
 
-      expect(result.warnings).toHaveLength(2);
-      expect(result.warnings[0].message).toBe("Protein critically low: deficit exceeds 30 g on 3 days this week.");
-      expect(result.warnings[0].severity).toBe("critical");
-      expect(result.warnings[1].message).toBe("Sustained calorie drift: intake off target by > 150 kcal on 3 days.");
-      expect(result.warnings[1].severity).toBe("critical");
+      expect(result.warnings.length).toBeGreaterThanOrEqual(1);
+      const proWarn = result.warnings.find(w => w.title === "Protein Deficit Risk");
+      expect(proWarn).toBeDefined();
+      expect(proWarn?.severity).toBe("critical");
+      expect(proWarn?.message).toContain("100g protein/day");
       
       expect(result.nutritionScore).toBe(40);
       expect(result.sleepScore).toBe(100);
@@ -691,6 +691,256 @@ describe("recoveryEngine", () => {
       expect(result.consistencyScore).toBe(100);
       expect(result.weightTrendScore).toBe(50);
       expect(result.finalScore).toBe(93);
+    });
+  });
+
+  describe("Group 12 — Task 24 Red-Team Adversarial Matrix (32 Scenarios)", () => {
+    it("1. Cut + expected calorie deficit -> no warning", () => {
+      const foodLogs = DAYS7.map(d => food(d, 1800, 150, 180, 50));
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Cut");
+      const calWarn = result.warnings.find(w => w.category === "energy_availability");
+      expect(calWarn).toBeUndefined();
+    });
+
+    it("2. Cut + adequate protein + stable weight -> no warning", () => {
+      const foodLogs = DAYS7.map(d => food(d, 1800, 140, 180, 50));
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Cut");
+      expect(result.warnings).toHaveLength(0);
+    });
+
+    it("3. Cut + severe sustained deficit + low protein -> consolidated warning", () => {
+      const foodLogs = DAYS7.map(d => food(d, 1100, 70, 110, 30));
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Cut");
+      const mergedWarn = result.warnings.find(w => w.title === "Low Energy & Protein Availability");
+      expect(mergedWarn).toBeDefined();
+      expect(mergedWarn?.severity).toBe("critical");
+    });
+
+    it("4. Lean Bulk + expected surplus -> no warning", () => {
+      const foodLogs = DAYS7.map(d => food(d, 2300, 160, 250, 65));
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Lean Bulk");
+      const calWarn = result.warnings.find(w => w.category === "energy_availability");
+      expect(calWarn).toBeUndefined();
+    });
+
+    it("5. Lean Bulk + small surplus -> no warning", () => {
+      const foodLogs = DAYS7.map(d => food(d, 2150, 155, 220, 60));
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Lean Bulk");
+      expect(result.warnings).toHaveLength(0);
+    });
+
+    it("6. Lean Bulk + persistent under-eating -> warning only when justified", () => {
+      const foodLogs = DAYS7.map(d => food(d, 1600, 140, 170, 50));
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Lean Bulk");
+      const calWarn = result.warnings.find(w => w.title === "Unintended Calorie Deficit");
+      expect(calWarn).toBeDefined();
+      expect(calWarn?.severity).toBe("moderate");
+    });
+
+    it("7. Maintenance + ±100 kcal variation -> no warning", () => {
+      const foodLogs = DAYS7.map(d => food(d, 1900 + (d % 2 === 0 ? 100 : -100), 150, 200, 60));
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Maintenance");
+      expect(result.warnings).toHaveLength(0);
+    });
+
+    it("8. Maintenance + persistent meaningful deficit -> warning", () => {
+      const foodLogs = DAYS7.map(d => food(d, 1500, 140, 150, 45));
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Maintenance");
+      const calWarn = result.warnings.find(w => w.title === "Sustained Calorie Drift");
+      expect(calWarn).toBeDefined();
+    });
+
+    it("9. One low-calorie day -> no warning", () => {
+      const foodLogs = [...DAYS7.slice(0, 6).map(perfectFood), food(6, 1100, 60, 100, 30)];
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Maintenance");
+      const physWarns = result.warnings.filter(w => w.category === "energy_availability" || w.category === "protein_sufficiency");
+      expect(physWarns).toHaveLength(0);
+    });
+
+    it("10. Partial food logging -> no starvation warning", () => {
+      const partialLogs = DAYS7.slice(0, 5).map(d => food(d, 600, 30, 40, 15));
+      const result = run(partialLogs, DAYS7.map(d => sleep(d, 480)), [], "Cut");
+      const starvationWarn = result.warnings.find(w => w.title === "Low Energy & Protein Availability");
+      expect(starvationWarn).toBeUndefined();
+      const partialWarn = result.warnings.find(w => w.title === "Incomplete Food Logging");
+      expect(partialWarn).toBeDefined();
+    });
+
+    it("11. Zero food logs -> data confidence only", () => {
+      const result = run([], DAYS7.map(d => sleep(d, 480)), []);
+      expect(result.warnings).toHaveLength(1);
+      expect(result.warnings[0].category).toBe("data_confidence");
+    });
+
+    it("12. Low protein with adequate calories -> protein warning", () => {
+      const foodLogs = DAYS7.map(d => food(d, 2000, 75, 270, 55));
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Maintenance");
+      const proWarn = result.warnings.find(w => w.title === "Protein Deficit Risk");
+      expect(proWarn).toBeDefined();
+      expect(proWarn?.category).toBe("protein_sufficiency");
+    });
+
+    it("13. Normal protein expressed in g/kg -> no warning", () => {
+      const foodLogs = DAYS7.map(d => food(d, 2000, 140, 200, 60)); // 140g for 70kg = 2.0 g/kg
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Maintenance");
+      const proWarn = result.warnings.find(w => w.category === "protein_sufficiency");
+      expect(proWarn).toBeUndefined();
+    });
+
+    it("14. High protein -> no warning", () => {
+      const foodLogs = DAYS7.map(d => food(d, 2200, 200, 180, 60));
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Maintenance");
+      const proWarn = result.warnings.find(w => w.category === "protein_sufficiency");
+      expect(proWarn).toBeUndefined();
+    });
+
+    it("15. One 4-hour sleep night -> no major warning", () => {
+      const sleepLogs = [...DAYS7.slice(0, 6).map(d => sleep(d, 480)), sleep(6, 240)];
+      const result = run(DAYS7.map(perfectFood), sleepLogs, []);
+      const sleepWarn = result.warnings.find(w => w.category === "sleep");
+      expect(sleepWarn).toBeUndefined();
+    });
+
+    it("16. Persistent 5-hour sleep -> warning", () => {
+      const sleepLogs = DAYS7.map(d => sleep(d, 300));
+      const result = run(DAYS7.map(perfectFood), sleepLogs, []);
+      const sleepWarn = result.warnings.find(w => w.category === "sleep");
+      expect(sleepWarn).toBeDefined();
+      expect(sleepWarn?.severity).toBe("critical");
+    });
+
+    it("17. 7+ hour sleep with irregular timing -> only schedule warning if evidence supports it", () => {
+      const sleepLogs = [
+        sleep(0, 480), sleep(1, 600), sleep(2, 420), sleep(3, 570),
+        sleep(4, 450), sleep(5, 540), sleep(6, 430),
+      ];
+      const result = run(DAYS7.map(perfectFood), sleepLogs, []);
+      const durationWarn = result.warnings.find(w => w.title === "Critical Sleep Deficit" || w.title === "Suboptimal Sleep Duration");
+      expect(durationWarn).toBeUndefined();
+    });
+
+    it("18. Insufficient sleep data -> no false sleep warning", () => {
+      const result = run(DAYS7.map(perfectFood), [sleep(0, 480)], []);
+      const sleepWarn = result.warnings.find(w => w.category === "sleep");
+      expect(sleepWarn).toBeUndefined();
+    });
+
+    it("19. Short-term weight fluctuation -> no warning", () => {
+      const weightLogs = [weigh(6, 80), weigh(5, 80.5)]; // only 2 weigh-in days
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Cut");
+      const weightWarn = result.warnings.find(w => w.category === "weight_trajectory");
+      expect(weightWarn).toBeUndefined();
+    });
+
+    it("20. Reliable rapid loss during Cut -> warning", () => {
+      const weightLogs = [weigh(6, 80), weigh(4, 79.2), weigh(2, 78.4), weigh(0, 77.6)]; // 2.8kg in 6 days
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Cut");
+      const weightWarn = result.warnings.find(w => w.title === "Excessive Fat-Loss Rate");
+      expect(weightWarn).toBeDefined();
+      expect(weightWarn?.severity).toBe("critical");
+    });
+
+    it("21. Normal Cut loss -> no warning", () => {
+      const weightLogs = [weigh(6, 80), weigh(4, 79.8), weigh(2, 79.6), weigh(0, 79.4)]; // 0.6kg in 6 days (0.7% bw/wk)
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Cut");
+      const weightWarn = result.warnings.find(w => w.category === "weight_trajectory");
+      expect(weightWarn).toBeUndefined();
+    });
+
+    it("22. Rapid gain during Lean Bulk -> warning", () => {
+      const weightLogs = [weigh(6, 80), weigh(4, 80.8), weigh(2, 81.6), weigh(0, 82.4)];
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Lean Bulk");
+      const weightWarn = result.warnings.find(w => w.title === "Rapid Weight Gain Rate");
+      expect(weightWarn).toBeDefined();
+      expect(weightWarn?.severity).toBe("critical");
+    });
+
+    it("23. Normal Bulk gain -> no warning", () => {
+      const weightLogs = [weigh(6, 80), weigh(4, 80.1), weigh(2, 80.2), weigh(0, 80.3)];
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Lean Bulk");
+      const weightWarn = result.warnings.find(w => w.category === "weight_trajectory");
+      expect(weightWarn).toBeUndefined();
+    });
+
+    it("24. Weight trend without sufficient weigh-ins -> no warning", () => {
+      const weightLogs = [weigh(6, 80), weigh(0, 75)]; // 2 weigh-ins (needs 3)
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Cut");
+      const weightWarn = result.warnings.find(w => w.category === "weight_trajectory");
+      expect(weightWarn).toBeUndefined();
+    });
+
+    it("25. Multiple correlated energy signals -> one warning", () => {
+      const lowEnergyFood = DAYS7.map(d => food(d, 1100, 70, 110, 30));
+      const result = run(lowEnergyFood, DAYS7.map(d => sleep(d, 480)), [], "Cut");
+      const energyWarns = result.warnings.filter(w => w.category === "energy_availability");
+      expect(energyWarns).toHaveLength(1);
+    });
+
+    it("26. Multiple independent signals -> separate warnings", () => {
+      const lowProFood = DAYS7.map(d => food(d, 2000, 70, 270, 60)); // protein risk
+      const poorSleep = DAYS7.map(d => sleep(d, 300)); // sleep risk
+      const result = run(lowProFood, poorSleep, [], "Maintenance");
+      const proWarn = result.warnings.find(w => w.category === "protein_sufficiency");
+      const sleepWarn = result.warnings.find(w => w.category === "sleep");
+      expect(proWarn).toBeDefined();
+      expect(sleepWarn).toBeDefined();
+    });
+
+    it("27. Warning copy contains actual measured deviation", () => {
+      const lowProFood = DAYS7.map(d => food(d, 2000, 80, 260, 50));
+      const result = run(lowProFood, DAYS7.map(d => sleep(d, 480)), [], "Maintenance");
+      const proWarn = result.warnings.find(w => w.title === "Protein Deficit Risk");
+      expect(proWarn?.message).toContain("80g protein/day");
+      expect(proWarn?.message).toContain("150g target");
+    });
+
+    it("28. No warning contains '>150', '>300', '>20g', '30g deficit', or equivalent vague threshold-only copy", () => {
+      const badFood = DAYS7.map(d => food(d, 1200, 80, 110, 30));
+      const poorSleep = DAYS7.map(d => sleep(d, 300));
+      const result = run(badFood, poorSleep, []);
+      result.warnings.forEach(w => {
+        expect(w.message).not.toContain(">150");
+        expect(w.message).not.toContain(">300");
+        expect(w.message).not.toContain(">20g");
+        expect(w.message).not.toContain("deficit exceeds 30");
+      });
+    });
+
+    it("29. Critical warnings are ordered first", () => {
+      const lowProFood = DAYS7.map(d => food(d, 2000, 70, 270, 60));
+      const poorSleep = DAYS7.map(d => sleep(d, 300));
+      const result = run(lowProFood, poorSleep, [], "Maintenance");
+      expect(result.warnings.length).toBeGreaterThan(0);
+      expect(result.warnings[0].severity).toBe("critical");
+    });
+
+    it("30. Maximum 3 warnings are returned", () => {
+      const lowProFood = DAYS7.map(d => food(d, 1100, 60, 100, 25));
+      const poorSleep = DAYS7.map(d => sleep(d, 300));
+      const weightLogs = [weigh(6, 80), weigh(4, 79.2), weigh(2, 78.4), weigh(0, 77.6)];
+      const result = run(lowProFood, poorSleep, weightLogs, "Cut");
+      expect(result.warnings.length).toBeLessThanOrEqual(3);
+    });
+
+    it("31. Recovery score calculations remain unchanged", () => {
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), []);
+      expect(result.sleepScore).toBe(100);
+      expect(result.nutritionScore).toBe(100);
+      expect(result.consistencyScore).toBe(100);
+      expect(result.weightTrendScore).toBe(50);
+      expect(result.finalScore).toBe(93);
+    });
+
+    it("32. Strategy changes alter warning interpretation correctly", () => {
+      const foodLogs = DAYS7.map(d => food(d, 1600, 140, 170, 50));
+      const cutResult = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Cut");
+      const bulkResult = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Lean Bulk");
+
+      // On Cut, 1600 kcal is a normal deficit -> no calorie warning
+      expect(cutResult.warnings.find(w => w.category === "energy_availability")).toBeUndefined();
+
+      // On Lean Bulk, 1600 kcal is under-eating -> calorie warning fires
+      expect(bulkResult.warnings.find(w => w.category === "energy_availability")).toBeDefined();
     });
   });
 });

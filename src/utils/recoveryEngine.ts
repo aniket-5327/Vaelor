@@ -558,10 +558,10 @@ export function computeRecoveryData({
   const finalScore = Math.min(100, Math.max(0, baseScore));
 
   // ===== WARNING ENGINE =====
-  // Evidence-grounded, goal-contextualized, actual-value warning pipeline.
+  // Red-team audited evidence-grounded, goal-contextualized warning pipeline.
   const warnings: RecoveryWarning[] = [];
 
-  // Rule 1: Low Confidence Guard
+  // Rule 1: Low Confidence Guard (Finding 5)
   // When total tracking days (sleep or food) is < 3, data is too sparse to support physiological conclusions.
   if (confidence === 'Low') {
     warnings.push({
@@ -572,7 +572,7 @@ export function computeRecoveryData({
     });
   }
 
-  // Rule 2: Sleep & CNS Recovery (Category: 'sleep')
+  // Rule 2: Sleep & CNS Recovery (Finding 6)
   if (confidence !== 'Low' && sleepDayValues.length >= 2) {
     if (avgSleepHours < 5.5 || sleepScore < 40) {
       warnings.push({
@@ -588,35 +588,42 @@ export function computeRecoveryData({
         severity: 'moderate',
         message: `Averaging ${avgSleepHours.toFixed(1)} hrs sleep/night across ${sleepDayValues.length} nights logged (target 7.0–9.0 hrs).`
       });
-    } else if (sleepIssueType === 'consistency' && sleepVariance >= 1.5 && sleepDayValues.length >= 4) {
-      warnings.push({
-        category: 'sleep',
-        title: 'Sleep Schedule Variance',
-        severity: 'moderate',
-        message: `Sleep schedule variability: day-to-day variance (${sleepVariance.toFixed(1)} hrs) across ${sleepDayValues.length} logged nights disrupts recovery.`
-      });
+    } else if (sleepIssueType === 'consistency' && sleepDayValues.length >= 4) {
+      const sleepDayMinsArr = Array.from(sleepByDay.values());
+      const sleepRangeHours = sleepDayMinsArr.length >= 2
+        ? (Math.max(...sleepDayMinsArr) - Math.min(...sleepDayMinsArr)) / 60
+        : 0;
+      if (sleepRangeHours >= 1.5) {
+        warnings.push({
+          category: 'sleep',
+          title: 'Sleep Schedule Variance',
+          severity: 'moderate',
+          message: `Sleep schedule variability: day-to-day range (${sleepRangeHours.toFixed(1)} hrs) across ${sleepDayValues.length} logged nights disrupts recovery.`
+        });
+      }
     }
   }
 
-  // Rule 3: Energy Availability & Protein Sufficiency (Evaluated ONLY when confidence !== 'Low' & foodDayKeys.length >= 3)
+  // Rule 3: Energy Availability & Protein Sufficiency (Finding 1, 2, 3, 4, 5, 8, 9, 10)
   if (confidence !== 'Low' && foodDayKeys.length >= 3) {
     let partialLoggingDays = 0;
     let lowProteinDays = 0;
     let calorieDeviateDays = 0;
 
     const bodyweight = bodyweightFallback && bodyweightFallback > 0 ? bodyweightFallback : (currentWeight > 0 ? currentWeight : 70);
-    const proPerKg = avgDailyPro / bodyweight;
 
     foodDayKeys.forEach(day => {
       const cals = calsByDay.get(day) || 0;
       const pro = proByDay.get(day) || 0;
 
       if (cals > 0 && cals < targetCals * 0.40) partialLoggingDays++;
-      if (pro < targetPro - 30 || proPerKg < 1.4) lowProteinDays++;
+      // Day-level bodyweight relative protein check (Finding 2)
+      if (pro / bodyweight < 1.6 || pro < targetPro - 30) lowProteinDays++;
       if (Math.abs(cals - targetCals) > 150) calorieDeviateDays++;
     });
 
     if (partialLoggingDays >= 3) {
+      // Finding 5: Incomplete logging suppresses downstream energy/protein warnings
       warnings.push({
         category: 'data_confidence',
         title: 'Incomplete Food Logging',
@@ -625,57 +632,120 @@ export function computeRecoveryData({
       });
     } else {
       const isCut = strategy === 'Cut';
+      const isBulk = strategy === 'Lean Bulk' || strategy === 'Bulk';
+      const isMaintenance = strategy === 'Maintenance' || strategy === 'Recomp' || !strategy;
 
-      if (isCut && avgDailyCals < targetCals * 0.65 && lowProteinDays >= 3 && foodDayKeys.length >= 4) {
+      const proPerKg = avgDailyPro / bodyweight;
+      const avgCalsRound = Math.round(avgDailyCals);
+      const targetCalsRound = Math.round(targetCals);
+      const calDiff = Math.abs(avgCalsRound - targetCalsRound);
+      const calDirStr = avgDailyCals < targetCals ? 'below target' : 'above target';
+      const avgProRound = Math.round(avgDailyPro);
+      const targetProRound = Math.round(targetPro);
+      const proDiff = Math.abs(avgProRound - targetProRound);
+      const proDirStr = avgDailyPro < targetPro ? 'below target' : 'above target';
+
+      // Finding 8: Corroborated Converging Signal on Cut (Severe deficit + low protein + rapid weight loss)
+      const hasRapidWeightLossOnCut = isCut && hasReliableWeightTrend && currentWeight > 0 && weeklyWeightDelta < 0 && (Math.abs(weeklyWeightDelta) / currentWeight) * 100 > 1.4;
+
+      if (isCut && (avgDailyCals < targetCals * 0.65 || (avgDailyCals < targetCals - 500 && hasRapidWeightLossOnCut)) && lowProteinDays >= 3 && foodDayKeys.length >= 4) {
         warnings.push({
           category: 'energy_availability',
           title: 'Low Energy & Protein Availability',
           severity: 'critical',
-          message: `Averaging ${Math.round(avgDailyCals)} kcal/day against ${Math.round(targetCals)} kcal target (${Math.round(targetCals - avgDailyCals)} kcal below target) and ${Math.round(avgDailyPro)}g protein/day (${proPerKg.toFixed(2)} g/kg). Severe deficit during a Cut risks muscle mass loss.`
+          message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal ${calDirStr}) and ${avgProRound}g protein/day (${proPerKg.toFixed(2)} g/kg) across ${foodDayKeys.length} logged days. Severe deficit during a Cut risks muscle mass loss.`
         });
       } else {
+        // Protein Sufficiency Warning (Finding 2)
         if (lowProteinDays >= 3) {
+          const severity: RecoveryWarning['severity'] = proPerKg < 1.2 ? 'critical' : (isCut ? 'critical' : 'moderate');
           warnings.push({
             category: 'protein_sufficiency',
             title: 'Protein Deficit Risk',
-            severity: 'critical',
-            message: `Protein critically low: deficit exceeds 30 g on ${lowProteinDays} days this week.`
+            severity,
+            message: `Averaging ${avgProRound}g protein/day (${proPerKg.toFixed(2)} g/kg) against a ${targetProRound}g target (${proDiff}g ${proDirStr}) across ${foodDayKeys.length} logged days. Suboptimal for muscle recovery.`
           });
         }
-        if (calorieDeviateDays >= 3 && Math.abs(avgDailyCals - targetCals) > 150) {
-          const calorieDriftMagnitude = Math.abs(avgDailyCals - targetCals);
-          const severity: RecoveryWarning['severity'] = calorieDriftMagnitude >= 300 ? 'critical' : 'moderate';
+
+        // Calorie Strategy Context Warning (Finding 1 & 4)
+        if (isBulk && avgDailyCals < targetCals - 250 && foodDayKeys.length >= 4) {
+          warnings.push({
+            category: 'energy_availability',
+            title: 'Unintended Calorie Deficit',
+            severity: 'moderate',
+            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal below target) across ${foodDayKeys.length} logged days. Intake is below the surplus required for Lean Bulk muscle growth.`
+          });
+        } else if (isMaintenance && calorieDeviateDays >= 3 && Math.abs(avgDailyCals - targetCals) >= 300 && foodDayKeys.length >= 4) {
+          const severity: RecoveryWarning['severity'] = Math.abs(avgDailyCals - targetCals) >= 500 ? 'critical' : 'moderate';
           warnings.push({
             category: 'energy_availability',
             title: 'Sustained Calorie Drift',
             severity,
-            message: `Sustained calorie drift: intake off target by > 150 kcal on ${calorieDeviateDays} days.`
+            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal ${calDirStr}) across ${foodDayKeys.length} logged days.`
           });
         }
       }
     }
   }
 
-  // Rule 4: Weight Trajectory (Category: 'weight_trajectory')
+  // Rule 4: Strategy-Aware Weight Trajectory (Finding 7)
   if (hasReliableWeightTrend && currentWeight > 0) {
     const weeklyWeightRatePct = (Math.abs(weeklyWeightDelta) / currentWeight) * 100;
-    if (weeklyWeightRatePct >= 0.8) {
-      const severity: RecoveryWarning['severity'] = weeklyWeightRatePct > 1.2 ? 'critical' : 'moderate';
-      const kgStr = `${weeklyWeightDelta > 0 ? '+' : ''}${weeklyWeightDelta.toFixed(1)} kg/week`;
-      const pctStr = `${weeklyWeightRatePct.toFixed(1)}% bodyweight/week`;
-      const message = severity === 'critical'
-        ? `Weight is changing at an excessive rate (${kgStr}, ${pctStr}).`
-        : `Weight is changing at an elevated rate (${kgStr}, ${pctStr}).`;
-      warnings.push({
-        category: 'weight_trajectory',
-        title: severity === 'critical' ? 'Excessive Weight Rate' : 'Elevated Weight Rate',
-        severity,
-        message
-      });
+    const isCut = strategy === 'Cut';
+    const isBulk = strategy === 'Lean Bulk' || strategy === 'Bulk';
+    const isMaintenance = strategy === 'Maintenance' || strategy === 'Recomp' || !strategy;
+
+    const kgStr = `${weeklyWeightDelta > 0 ? '+' : ''}${weeklyWeightDelta.toFixed(1)} kg/week`;
+    const pctStr = `${weeklyWeightRatePct.toFixed(1)}% bodyweight/week`;
+
+    if (isCut) {
+      if (weeklyWeightDelta < 0 && weeklyWeightRatePct >= 1.0) {
+        const severity: RecoveryWarning['severity'] = weeklyWeightRatePct >= 1.25 ? 'critical' : 'moderate';
+        warnings.push({
+          category: 'weight_trajectory',
+          title: severity === 'critical' ? 'Excessive Fat-Loss Rate' : 'Elevated Fat-Loss Rate',
+          severity,
+          message: severity === 'critical'
+            ? `Weight is changing at an excessive rate (${kgStr}, ${pctStr}).`
+            : `Weight is changing at an elevated rate (${kgStr}, ${pctStr}).`
+        });
+      } else if (weeklyWeightDelta > 0.4) {
+        warnings.push({
+          category: 'weight_trajectory',
+          title: 'Weight Loss Stagnation',
+          severity: 'moderate',
+          message: `Weight is trending upward (+${weeklyWeightDelta.toFixed(1)} kg/week, ${pctStr}) during a Cut strategy.`
+        });
+      }
+    } else if (isBulk) {
+      if (weeklyWeightDelta > 0 && weeklyWeightRatePct > 1.0) {
+        warnings.push({
+          category: 'weight_trajectory',
+          title: 'Rapid Weight Gain Rate',
+          severity: 'critical',
+          message: `Weight is rising at +${weeklyWeightDelta.toFixed(1)} kg/week (${pctStr}), faster than the target rate for your Lean Bulk strategy.`
+        });
+      } else if (weeklyWeightDelta < -0.4) {
+        warnings.push({
+          category: 'weight_trajectory',
+          title: 'Unintended Weight Loss',
+          severity: 'moderate',
+          message: `Weight is falling (-${kgStr}, ${pctStr}) during a Lean Bulk strategy.`
+        });
+      }
+    } else if (isMaintenance) {
+      if (weeklyWeightRatePct >= 1.0) {
+        warnings.push({
+          category: 'weight_trajectory',
+          title: 'Weight Instability',
+          severity: 'moderate',
+          message: `Weight is changing at ${kgStr} (${pctStr}) during Maintenance.`
+        });
+      }
     }
   }
 
-  // Deduplication & Priority Sorting
+  // Deduplication & Deterministic Severity Priority Sorting (Finding 11)
   const categoryMap = new Map<string, RecoveryWarning>();
   warnings.forEach(w => {
     const catKey = `${w.category || 'data_confidence'}:${w.title || ''}`;
