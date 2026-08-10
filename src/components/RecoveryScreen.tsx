@@ -465,10 +465,17 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
                       <AlertTriangle className={`w-4 h-4 ${isCritical ? COLOR.danger.text : COLOR.warning.text}`} />
                     </div>
                     <div className="flex flex-col gap-0.5 relative z-10 flex-1 min-w-0">
-                      <span className={`${FONT.body} text-xs font-semibold uppercase tracking-wider ${isCritical ? COLOR.danger.text : COLOR.warning.text}`}>
-                        {isCritical ? "Critical Alert" : "Adherence Drift"}
-                      </span>
-                      <p className={`${FONT.body} text-xs ${TEXT.secondary} leading-relaxed`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`${FONT.body} text-xs font-semibold uppercase tracking-wider ${isCritical ? COLOR.danger.text : COLOR.warning.text}`}>
+                          {w.title || (isCritical ? "Critical Alert" : "Adherence Drift")}
+                        </span>
+                        {w.category && (
+                          <span className={`text-[10px] uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} border ${BORDER.hairline} ${SURFACE.subtle} ${TEXT.tertiary}`}>
+                            {w.category.replace('_', ' ')}
+                          </span>
+                        )}
+                      </div>
+                      <p className={`${FONT.body} text-xs ${TEXT.secondary} leading-relaxed mt-0.5`}>
                         {w.message}
                       </p>
                     </div>

@@ -4217,6 +4217,118 @@ Reply with these headings, in this order, real pasted output, nothing summarized
 ### npm run lint
 <paste>
 
+### ## Task 23 — Evidence-Grounded, Goal-Contextualized & Converging-Signal Active Physiological Warning Engine Redesign
+
+**Status:** DONE 2026-08-10 — Pending commit · **Priority:** high (Complete first-principles redesign of warning criteria, scientific evidence grounding, goal-strategy context, converging signal model, actual-value messaging, and 22-scenario false positive matrix)
+**Written 2026-08-10, measured during warning engine investigation.** Written following `.agents/SPEC_WRITER.md` and `.agents/SPEC_RECIPE.md`.
+
+### OBJECTIVE
+
+Completely redesign the Active Physiological Warning engine in `src/utils/recoveryEngine.ts` and `src/components/RecoveryScreen.tsx`. The new engine replaces arbitrary threshold-driven checks (e.g. `protein < targetPro - 30`, `cals < targetCals * 0.4`, `carbs ±20g`, `sleep < 5h`) with an evidence-grounded, goal-sensitive, converging-signal risk model. The redesigned engine evaluates strategy context (`Cut`, `Lean Bulk`, `Maintenance`), relative bodyweight metrics ($g/kg$ protein per ISSN/ACSM consensus), multi-day signal persistence, and formats actual observed metrics in user-facing messages (e.g. *"Averaging 1,720 kcal/day against a 2,050 kcal target — 330 kcal below target across 4 logged days"*).
+
+### FILES IN SCOPE
+
+```
+src/utils/recoveryEngine.ts
+src/components/RecoveryScreen.tsx
+```
+
+Nothing else.
+
+### CORE ARCHITECTURAL PRINCIPLE
+
+The warning engine must **NOT** follow:
+`Target deviation → physiological warning`
+
+It **MUST** follow:
+`Reliable Data` $\rightarrow$ `Strategy Context` $\rightarrow$ `Magnitude` $\rightarrow$ `Persistence` $\rightarrow$ `Physiological Relevance` $\rightarrow$ `Corroborating Signals` $\rightarrow$ `Confidence` $\rightarrow$ `Active Warning`
+
+A user being away from a Vaelor-generated target does **NOT** automatically constitute a physiological warning:
+- A 200 kcal deficit during a `Cut` is expected goal adherence, not a warning.
+- A 150 kcal surplus during a `Lean Bulk` is expected goal adherence, not a warning.
+- Carbohydrate or fat ratio shifts within total calories represent normal dietary variation, not physiological risk signals.
+- A single bad night's sleep or a single anomalous weigh-in is noise, not a multi-day recovery risk.
+
+### SCIENTIFIC EVIDENCE GROUNDING & DOMAIN CITATIONS
+
+- **ISSN (International Society of Sports Nutrition)**: Protein recommendations for exercising individuals are bodyweight-relative ($1.4 - 2.0\text{ g/kg/day}$, extending to $1.6 - 2.2\text{ g/kg/day}$ during caloric restriction to preserve fat-free mass). Fixed gram deficits (e.g. 30g) do not scale across body weights.
+- **ACSM (American College of Sports Medicine)**: Relative Energy Availability ($> 30\text{ kcal/kg FFM/day}$) is the primary determinant of tissue repair and endocrine safety. Calorie deficits aligned with structured fat-loss strategies do not constitute Low Energy Availability (LEA).
+- **AASM / Sleep Research Society**: Adults require $\ge 7$ hours of sleep per night regularly for optimal metabolic and cognitive recovery. The consensus acknowledges uncertainty around the 6–7 hour range and does NOT establish an arbitrary universal 90-minute schedule variance cap as a medical diagnostic rule.
+- **Resistance-Trained Fat-Loss & Hypertrophy Literature (Garthe et al. 2011; Helms et al. 2014; Slater et al. 2019)**: Weekly bodyweight loss rates of $0.5 - 1.0\%$/week optimize fat-free mass and strength preservation compared to rapid loss rates ($> 1.4\%$/week). Hypertrophy phases yield optimal muscle-to-fat gains at $0.25 - 0.5\%$/week weight gain.
+
+### AUDIT OF CURRENT RULES & PROPOSED VERDICTS
+
+1. **Rule 1 (`confidence === 'Low'`)**: `KEEP` — When tracking days $< 3$, surface `Low Data Confidence` and suppress all downstream physiological nutrition warnings.
+2. **Rule 2 (`partialLoggingDays >= 3`)**: `MODIFY` — Require calorie total $< 40\%$ target AND meal count $< 2$ meals/day; surface `Incomplete Food Logging` under `data_confidence` and suppress false starvation alerts.
+3. **Rule 3 (`Sleep Duration & Variance`)**: `REPLACE` — A single bad night does NOT trigger a physiological warning. Require $\ge 3$ logged nights averaging $< 5.5\text{h}$ for `Critical Sleep Deficit` and $< 6.5\text{h}$ for `Suboptimal Sleep Duration`. Require $\ge 4$ logged nights with schedule variance $> 90\text{ min}$ for `Sleep Schedule Variance`. Include actual average hours in message.
+4. **Rule 4 (`Energy Availability & Calorie Intake`)**: `REPLACE` — Evaluate goal context (`Cut` vs `Maintenance` vs `Bulk`). On `Cut`, calorie deficit is expected adherence; trigger an `Energy Availability Risk` warning only if caloric deficit exceeds $35\%$ of estimated TDEE or is corroborated by rapid weight loss ($> 1.4\%$/week) AND low protein intake ($< 1.4\text{ g/kg}$). On `Maintenance/Bulk`, trigger if intake is $> 20\%$ below target for $\ge 4$ days. Report exact kcal values.
+5. **Rule 5 (`Protein Sufficiency`)**: `REPLACE` — Eliminate fixed 30g deficit. Evaluate protein relative to bodyweight based on ISSN/ACSM consensus ($1.6 - 2.2\text{ g/kg}$ for active individuals). Trigger `critical` if protein $< 1.2\text{ g/kg}$ ($< 1.4\text{ g/kg}$ on `Cut`) for $\ge 3$ days, `moderate` if protein $< 1.6\text{ g/kg}$ for $\ge 4$ days. Report exact observed $g/kg$ and $g/\text{day}$ vs target.
+6. **Rule 6 (`Carbohydrate & Fat Deviations`)**: `REMOVE` — Standalone macro ratio shifts within overall energy intake do NOT constitute physiological warnings. Exclude from Active Physiological Warnings.
+7. **Rule 7 (`Weight Trajectory`)**: `REPLACE` — Incorporate strategy context and resistance-training literature (Garthe et al. 2011; Helms et al. 2014):
+   - On `Cut`: Weight loss between $0.5 - 1.0\%$/week is target. Loss $> 1.4\%$/week triggers `Excessive Fat-Loss Rate` (risk of lean mass loss). Weight gain triggers `Weight Loss Stagnation`.
+   - On `Bulk`: Weight gain between $0.25 - 0.5\%$/week is target. Weight gain $> 1.0\%$/week triggers `Rapid Weight Gain Rate`. Weight loss triggers `Unintended Weight Deficit`.
+   - Require trend duration of $\ge 3$ weigh-in days spanning $\ge 4$ days (`hasReliableWeightTrend === true`). Report actual % bodyweight/week and kg/week.
+
+### CONVERGING-SIGNAL & DEDUPLICATION MODEL
+
+To prevent redundant card spam, correlated observations merge into single root-cause warnings:
+- **Low Calories + Low Protein + Rapid Weight Loss**: Merges into 1 primary `Severe Energy & Recovery Deficit` warning.
+- **Low Calories alone on Cut**: Suppressed (expected strategy behavior).
+- **Independent Risks (e.g. Severe Sleep Deficit + Low Protein)**: Preserved as 2 distinct cards (`sleep` and `protein_sufficiency`).
+
+### ACTUAL-VALUE MESSAGE FORMATTING CONTRACT
+
+- Calorie warning: `"Averaging 1,720 kcal/day against a 2,050 kcal target — 330 kcal below target across 4 logged days."`
+- Protein warning: `"Averaging 118g protein/day against 150g target (1.47 g/kg bodyweight) — 32g below target."`
+- Sleep warning: `"Averaging 5.2 hrs sleep/night across 5 nights logged (target 7.0–9.0 hrs)."`
+- Weight warning: `"Weight is falling at 1.1 kg/week (1.4% bodyweight/week), exceeding the target rate for your Cut strategy."`
+
+### NON-DIAGNOSTIC MEDICAL BOUNDARY RULES
+
+Vaelor is an athletic recovery intelligence product. Warnings describe observable tracking patterns and recovery implications. They MUST NEVER diagnose clinical conditions (RED-S, eating disorders, sleep apnea, hormonal failure, clinical deficiencies). Use non-clinical phrasing:
+- *"may affect muscle tissue recovery"*
+- *"could suggest suboptimal energy availability"*
+- *"tracking pattern indicates persistent sleep deficit"*
+
+### 22-SCENARIO FALSE POSITIVE & BOUNDARY MATRIX
+
+1. **Intentional calorie deficit during Cut (20% deficit)**: No warning. (Expected strategy adherence).
+2. **Intentional surplus during Bulk (15% surplus)**: No warning. (Expected strategy adherence).
+3. **Maintenance with normal daily calorie fluctuation (±100 kcal)**: No warning.
+4. **Small daily macro variations (carbs ±25g, fat ±15g)**: No warning. (Macro shifts within calories are normal).
+5. **Single-day 800 kcal calorie drop**: No warning. (Filtered by 3-day persistence gate).
+6. **Sustained calorie deficit on Maintenance (>20% deficit for 4 days)**: `Energy Availability Risk` with actual kcal deviation.
+7. **Partial food logging (1 meal logged, 600 kcal)**: `Incomplete Food Logging` under `data_confidence`.
+8. **Complete food logging with true starvation (1100 kcal logged across 4 meals/day)**: `Low Energy Availability Risk`.
+9. **Low intake + rapid weight loss (>1.4%/week) on Cut**: `Excessive Fat-Loss Rate` warning.
+10. **Low intake + stable weight on Cut**: No warning. (TDEE adapting or intake appropriate).
+11. **Low protein (1.1 g/kg) with adequate calories**: `Protein Deficit Risk` with actual g/kg value.
+12. **Low protein + high training load**: `Protein Deficit Risk` (Critical severity).
+13. **High protein (2.5 g/kg) with adequate calories**: No warning. (High protein is safe and non-hazardous).
+14. **One night of poor sleep (4h sleep)**: No warning. (Filtered by multi-night persistence gate).
+15. **Persistent short sleep (5.2h across 5 nights)**: `Critical Sleep Deficit` with actual hrs/night.
+16. **Irregular sleep schedule (>1.8h variance) with 7.5h average**: `Sleep Schedule Variance`.
+17. **Rapid short-term weight fluctuation (2 days)**: No warning. (Filtered by `hasReliableWeightTrend`).
+18. **Persistent weight trend (>1.4%/week loss on Cut)**: `Excessive Fat-Loss Rate`.
+19. **Multiple correlated signals (Cut + low protein + rapid weight loss)**: Merged into 1 primary warning.
+20. **Multiple independent signals (Persistent sleep deficit + low protein)**: 2 distinct cards (`sleep` and `protein_sufficiency`).
+21. **Insufficient data (<3 logged days)**: Single `Low Data Confidence` card, all physiological warnings suppressed.
+22. **User intentionally deviating from app targets**: Warning fires only if deviation constitutes genuine physiological risk.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing summarized:
+
+```
+### Line-reference re-check
+<sed -n output for recoveryEngine.ts:559, RecoveryScreen.tsx:434 — re-verify>
+
+### npm test
+<paste>
+
+### npm run lint
+<paste>
+
 ### npm run build
 <paste>
 
@@ -4227,23 +4339,49 @@ Reply with these headings, in this order, real pasted output, nothing summarized
 Two mutations to verify:
 
 ```
-M1  src/utils/recoveryEngine.ts:555  // ===== WARNING ENGINE =====  →  [Implement Category-Based Signal Merging Engine]
+M1  src/utils/recoveryEngine.ts:559  // ===== WARNING ENGINE =====  →  [Implement Goal-Aware & Actual-Value Warning Engine]
           Mutation:
-          Replace ad-hoc warning pushes with category-based signal deduplication and macro merging.
+          Replace fixed-threshold warning pushes with goal-sensitive, relative-bodyweight, actual-value formatted warnings.
           Expected Behaviour:
-          Correlated calorie and macro failures merge into 1 unified Energy Availability warning.
+          Strategy context suppresses false warnings on Cut/Bulk; actual values are formatted in user-facing messages.
           Observed Behaviour:
-          Single merged warning generated instead of 4 redundant items.
+          Goal-aligned diets yield no false warnings; messages include exact observed metrics.
           Business Impact:
-          Eliminates warning spam and improves user clarity.
+          Eliminates false physiological alerts and delivers high-utility recovery intelligence.
 
-M2  src/components/RecoveryScreen.tsx:434  {!recoveryData.isLocked && recoveryData.warnings.length > 0 && (  →  [Render Category-Badge Warning Cards]
+M2  src/components/RecoveryScreen.tsx:434  {!recoveryData.isLocked && recoveryData.warnings.length > 0 && (  →  [Render Actual-Value Warning Cards]
           Mutation:
-          Render warning cards grouped by category with clear severity badges.
+          Render warning cards displaying actual observed values and category badges.
           Expected Behaviour:
-          Warnings display cleanly with category badges.
+          Cards display exact metric differences clearly.
           Observed Behaviour:
-          Category-grouped warning cards render correctly.
+          Cards render actual-value copy accurately.
+          Business Impact:
+          Verifies UI contract.
+```
+
+### After this lands
+
+Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.utations to verify:
+
+```
+M1  src/utils/recoveryEngine.ts:559  // ===== WARNING ENGINE =====  →  [Implement Goal-Aware & Actual-Value Warning Engine]
+          Mutation:
+          Replace fixed-threshold warning pushes with goal-sensitive, relative-bodyweight, actual-value formatted warnings.
+          Expected Behaviour:
+          Strategy context suppresses false warnings on Cut/Bulk; actual values are formatted in user-facing messages.
+          Observed Behaviour:
+          Goal-aligned diets yield no false warnings; messages include exact observed metrics.
+          Business Impact:
+          Eliminates false physiological alerts and delivers high-utility recovery intelligence.
+
+M2  src/components/RecoveryScreen.tsx:434  {!recoveryData.isLocked && recoveryData.warnings.length > 0 && (  →  [Render Actual-Value Warning Cards]
+          Mutation:
+          Render warning cards displaying actual observed values and category badges.
+          Expected Behaviour:
+          Cards display exact metric differences clearly.
+          Observed Behaviour:
+          Cards render actual-value copy accurately.
           Business Impact:
           Verifies UI contract.
 ```
@@ -4251,6 +4389,7 @@ M2  src/components/RecoveryScreen.tsx:434  {!recoveryData.isLocked && recoveryDa
 ### After this lands
 
 Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.
+
 
 
 

@@ -203,13 +203,13 @@ describe("barcodeCache.ts", () => {
       const complete90Days = makeDoc({
         lastVerifiedAt: { toMillis: () => now - 90 * dayMs } as Timestamp,
       });
-      expect(isBarcodeCacheStale(complete90Days)).toBe(false);
+      expect(isBarcodeCacheStale(complete90Days, now)).toBe(false);
 
       // 90 days + 1 ms old (outside 90-day TTL)
       const complete90DaysPlus1 = makeDoc({
         lastVerifiedAt: { toMillis: () => now - (90 * dayMs + 1) } as Timestamp,
       });
-      expect(isBarcodeCacheStale(complete90DaysPlus1)).toBe(true);
+      expect(isBarcodeCacheStale(complete90DaysPlus1, now)).toBe(true);
     });
 
     it("checks 14-day TTL boundary for incomplete entries", () => {
@@ -221,14 +221,14 @@ describe("barcodeCache.ts", () => {
         hasCarbs: false,
         lastVerifiedAt: { toMillis: () => now - 13 * dayMs } as Timestamp,
       });
-      expect(isBarcodeCacheStale(incomplete13Days)).toBe(false);
+      expect(isBarcodeCacheStale(incomplete13Days, now)).toBe(false);
 
       // Exactly 14 days old (at 14-day boundary)
       const incomplete14Days = makeDoc({
         hasCarbs: false,
         lastVerifiedAt: { toMillis: () => now - 14 * dayMs } as Timestamp,
       });
-      expect(isBarcodeCacheStale(incomplete14Days)).toBe(false);
+      expect(isBarcodeCacheStale(incomplete14Days, now)).toBe(false);
 
       // 14 days + 1 ms old (outside 14-day TTL)
       const incomplete14DaysPlus1 = makeDoc({

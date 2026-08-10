@@ -649,7 +649,7 @@ describe("recoveryEngine", () => {
       // 6 perfect days, 1 bad day
       const foodLogs = [...DAYS7.slice(0, 6).map(perfectFood), food(6, 1200, 70, 100, 30)];
       const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), []);
-      const physWarns = result.warnings.filter(w => w.category === "energy_availability" || w.category === "macro_balance");
+      const physWarns = result.warnings.filter(w => w.category === "energy_availability" || w.category === "protein_sufficiency");
       expect(physWarns).toHaveLength(0);
     });
 

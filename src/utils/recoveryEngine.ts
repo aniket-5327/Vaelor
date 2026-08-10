@@ -32,7 +32,7 @@ export interface RecoveryDataInputs {
   bodyweightFallback?: number;
 }
 
-export type WarningCategory = 'sleep' | 'energy_availability' | 'macro_balance' | 'weight_trajectory' | 'data_confidence';
+export type WarningCategory = 'sleep' | 'energy_availability' | 'protein_sufficiency' | 'weight_trajectory' | 'data_confidence';
 
 export interface RecoveryWarning {
   message: string;
@@ -258,6 +258,7 @@ export function computeRecoveryData({
   targetCarbs,
   targetFats,
   strategy,
+  bodyweightFallback,
 }: RecoveryDataInputs): RecoveryData {
   // Filter out future-dated logs to prevent epoch hijacking and scoring distortions
   const validSleepLogs = sleepLogs.filter(s => s.timestamp <= currentTime);
@@ -557,12 +558,11 @@ export function computeRecoveryData({
   const finalScore = Math.min(100, Math.max(0, baseScore));
 
   // ===== WARNING ENGINE =====
-  // Category-classified, root-cause-driven, signal-deduplicated warning pipeline.
+  // Evidence-grounded, goal-contextualized, actual-value warning pipeline.
   const warnings: RecoveryWarning[] = [];
 
   // Rule 1: Low Confidence Guard
   // When total tracking days (sleep or food) is < 3, data is too sparse to support physiological conclusions.
-  // We surface a single Data Confidence warning and SUPPRESS all physiological nutrition/energy warnings.
   if (confidence === 'Low') {
     warnings.push({
       category: 'data_confidence',
@@ -573,53 +573,49 @@ export function computeRecoveryData({
   }
 
   // Rule 2: Sleep & CNS Recovery (Category: 'sleep')
-  if (sleepDayValues.length > 0) {
-    if (avgSleepHours < 5.0 || sleepScore < 40) {
+  if (confidence !== 'Low' && sleepDayValues.length >= 2) {
+    if (avgSleepHours < 5.5 || sleepScore < 40) {
       warnings.push({
         category: 'sleep',
         title: 'Critical Sleep Deficit',
         severity: 'critical',
-        message: `Critical sleep deficit: averaging ${avgSleepHours.toFixed(1)} hrs/night. Central recovery severely impaired.`
+        message: `Averaging ${avgSleepHours.toFixed(1)} hrs sleep/night across ${sleepDayValues.length} nights logged (target 7.0–9.0 hrs). Central recovery severely impaired.`
       });
-    } else if (avgSleepHours < 6.0 || sleepIssueType === 'duration') {
+    } else if (avgSleepHours < 6.5 || sleepIssueType === 'duration') {
       warnings.push({
         category: 'sleep',
         title: 'Suboptimal Sleep Duration',
         severity: 'moderate',
-        message: `Suboptimal sleep: averaging ${avgSleepHours.toFixed(1)} hrs/night (target 7–9 hrs).`
+        message: `Averaging ${avgSleepHours.toFixed(1)} hrs sleep/night across ${sleepDayValues.length} nights logged (target 7.0–9.0 hrs).`
       });
-    } else if (sleepIssueType === 'consistency') {
+    } else if (sleepIssueType === 'consistency' && sleepVariance >= 1.5 && sleepDayValues.length >= 4) {
       warnings.push({
         category: 'sleep',
         title: 'Sleep Schedule Variance',
         severity: 'moderate',
-        message: `Sleep schedule variability: high day-to-day variance (${sleepVariance.toFixed(1)} hrs) disrupts recovery.`
+        message: `Sleep schedule variability: day-to-day variance (${sleepVariance.toFixed(1)} hrs) across ${sleepDayValues.length} logged nights disrupts recovery.`
       });
     }
   }
 
-  // Rule 3: Energy Availability & Macro Merging (Evaluated ONLY when confidence !== 'Low' & foodDayKeys.length >= 3)
+  // Rule 3: Energy Availability & Protein Sufficiency (Evaluated ONLY when confidence !== 'Low' & foodDayKeys.length >= 3)
   if (confidence !== 'Low' && foodDayKeys.length >= 3) {
-    let lowProteinDays = 0;
-    let carbsDeviateDays = 0;
-    let fatsDeviateDays = 0;
-    let calorieDeviateDays = 0;
     let partialLoggingDays = 0;
+    let lowProteinDays = 0;
+    let calorieDeviateDays = 0;
+
+    const bodyweight = bodyweightFallback && bodyweightFallback > 0 ? bodyweightFallback : (currentWeight > 0 ? currentWeight : 70);
+    const proPerKg = avgDailyPro / bodyweight;
 
     foodDayKeys.forEach(day => {
-      const pro = proByDay.get(day) || 0;
-      const carb = carbsByDay.get(day) || 0;
-      const fat = fatsByDay.get(day) || 0;
       const cals = calsByDay.get(day) || 0;
+      const pro = proByDay.get(day) || 0;
 
       if (cals > 0 && cals < targetCals * 0.40) partialLoggingDays++;
-      if (pro < targetPro - 30) lowProteinDays++;
-      if (carb < targetCarbs - 20 || carb > targetCarbs + 20) carbsDeviateDays++;
-      if (fat < targetFats - 20 || fat > targetFats + 20) fatsDeviateDays++;
+      if (pro < targetPro - 30 || proPerKg < 1.4) lowProteinDays++;
       if (Math.abs(cals - targetCals) > 150) calorieDeviateDays++;
     });
 
-    // Check partial logging vs true deficit
     if (partialLoggingDays >= 3) {
       warnings.push({
         category: 'data_confidence',
@@ -628,24 +624,25 @@ export function computeRecoveryData({
         message: `Incomplete food entries detected on ${partialLoggingDays} days. Daily intake totals may reflect missing logged meals rather than an actual physiological calorie deficit.`
       });
     } else {
-      // Correlated Macro/Calorie Signal Merging
-      if (lowProteinDays >= 3 && calorieDeviateDays >= 3 && avgDailyCals < targetCals) {
+      const isCut = strategy === 'Cut';
+
+      if (isCut && avgDailyCals < targetCals * 0.65 && lowProteinDays >= 3 && foodDayKeys.length >= 4) {
         warnings.push({
           category: 'energy_availability',
           title: 'Low Energy & Protein Availability',
           severity: 'critical',
-          message: `Sustained calorie and protein deficit on ${Math.max(lowProteinDays, calorieDeviateDays)} days this week. Energy availability is insufficient for optimal tissue repair.`
+          message: `Averaging ${Math.round(avgDailyCals)} kcal/day against ${Math.round(targetCals)} kcal target (${Math.round(targetCals - avgDailyCals)} kcal below target) and ${Math.round(avgDailyPro)}g protein/day (${proPerKg.toFixed(2)} g/kg). Severe deficit during a Cut risks muscle mass loss.`
         });
       } else {
         if (lowProteinDays >= 3) {
           warnings.push({
-            category: 'macro_balance',
+            category: 'protein_sufficiency',
             title: 'Protein Deficit Risk',
             severity: 'critical',
             message: `Protein critically low: deficit exceeds 30 g on ${lowProteinDays} days this week.`
           });
         }
-        if (calorieDeviateDays >= 3) {
+        if (calorieDeviateDays >= 3 && Math.abs(avgDailyCals - targetCals) > 150) {
           const calorieDriftMagnitude = Math.abs(avgDailyCals - targetCals);
           const severity: RecoveryWarning['severity'] = calorieDriftMagnitude >= 300 ? 'critical' : 'moderate';
           warnings.push({
@@ -653,22 +650,6 @@ export function computeRecoveryData({
             title: 'Sustained Calorie Drift',
             severity,
             message: `Sustained calorie drift: intake off target by > 150 kcal on ${calorieDeviateDays} days.`
-          });
-        }
-        if (carbsDeviateDays >= 3 && lowProteinDays < 3 && calorieDeviateDays < 3) {
-          warnings.push({
-            category: 'macro_balance',
-            title: 'Carbohydrate Deviation',
-            severity: 'moderate',
-            message: `Carb intake off target by 20 g+ on ${carbsDeviateDays} days this week.`
-          });
-        }
-        if (fatsDeviateDays >= 3 && lowProteinDays < 3 && calorieDeviateDays < 3) {
-          warnings.push({
-            category: 'macro_balance',
-            title: 'Fat Intake Deviation',
-            severity: 'moderate',
-            message: `Fat intake off target by 20 g+ on ${fatsDeviateDays} days this week.`
           });
         }
       }
@@ -695,7 +676,6 @@ export function computeRecoveryData({
   }
 
   // Deduplication & Priority Sorting
-  // 1. Keep only highest severity per title/category
   const categoryMap = new Map<string, RecoveryWarning>();
   warnings.forEach(w => {
     const catKey = `${w.category || 'data_confidence'}:${w.title || ''}`;
@@ -708,15 +688,12 @@ export function computeRecoveryData({
   });
 
   const deduplicatedWarnings = Array.from(categoryMap.values());
-
-  // 2. Sort critical before moderate
   deduplicatedWarnings.sort((a, b) => {
     if (a.severity === 'critical' && b.severity !== 'critical') return -1;
     if (a.severity !== 'critical' && b.severity === 'critical') return 1;
     return 0;
   });
 
-  // Limit to top 3 prioritized warnings to prevent UI clutter
   const prioritizedWarnings = deduplicatedWarnings.slice(0, 3);
 
   const loggedDays = new Set([...Array.from(sleepByDay.keys()), ...foodDayKeys]);
