@@ -553,11 +553,31 @@ export function computeRecoveryData({
   const finalScore = Math.min(100, Math.max(0, baseScore));
 
   // ===== WARNING ENGINE =====
-  // severity: 'critical' â†’ red (meaningful recovery impact), 'moderate' â†’ amber (adherence drift)
+  // severity: 'critical' → red (meaningful recovery impact), 'moderate' → amber (adherence drift)
   const warnings: RecoveryWarning[] = [];
 
   if (confidence === 'Low') {
     warnings.push({ message: "Low Data Confidence: Less than 3 days of sleep or food logs recorded in the last week. Recovery score may not fully reflect current physiological state.", severity: 'moderate' });
+  }
+
+  // Sleep Warnings (evaluates sleep duration deficits & high schedule variance)
+  if (sleepDayValues.length > 0) {
+    if (avgSleepHours < 5.0 || sleepScore < 40) {
+      warnings.push({
+        message: `Critical sleep deficit: averaging ${avgSleepHours.toFixed(1)} hrs/night. Central recovery severely impaired.`,
+        severity: 'critical'
+      });
+    } else if (avgSleepHours < 6.0 || sleepIssueType === 'duration') {
+      warnings.push({
+        message: `Suboptimal sleep: averaging ${avgSleepHours.toFixed(1)} hrs/night (target 7–9 hrs).`,
+        severity: 'moderate'
+      });
+    } else if (sleepIssueType === 'consistency') {
+      warnings.push({
+        message: `Sleep schedule variability: high day-to-day variance (${sleepVariance.toFixed(1)} hrs) disrupts recovery.`,
+        severity: 'moderate'
+      });
+    }
   }
 
   let lowProteinDays = 0;
@@ -605,6 +625,16 @@ export function computeRecoveryData({
     }
   }
 
+  // Sort critical before moderate to ensure severe physiological risks lead the section
+  warnings.sort((a, b) => {
+    if (a.severity === 'critical' && b.severity !== 'critical') return -1;
+    if (a.severity !== 'critical' && b.severity === 'critical') return 1;
+    return 0;
+  });
+
+  // Limit to top 3 prioritized warnings to prevent UI clutter
+  const prioritizedWarnings = warnings.slice(0, 3);
+
   const loggedDays = new Set([...Array.from(sleepByDay.keys()), ...foodDayKeys]);
 
   let nightsAbove7 = 0;
@@ -634,7 +664,7 @@ export function computeRecoveryData({
     calibrationRequiredDays: calibration.calibrationRequiredDays,
     hasSleepData, hasFoodData, hasWeightData,
     recentSleep, recentFood, recentWeight, loggedDays,
-    warnings,
+    warnings: prioritizedWarnings,
     weeklyWeightDelta,
     weightTrendDirection,
     ratePct,

@@ -4045,4 +4045,108 @@ Reply with these headings, in this order, real pasted output, nothing summarized
 
 Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.
 
+---
+
+## Task 21 — Recovery Page Active Physiological Warnings Model & UI Optimization
+
+**Status:** DONE 2026-08-10 — 2d1fb3c · **Priority:** medium (Add sleep warning rules, severity-based ranking, and structured UI presentation)
+**Written 2026-08-10, measured from recoveryEngine and RecoveryScreen investigation.** Written following `.agents/SPEC_WRITER.md` and `.agents/SPEC_RECIPE.md`.
+
+### OBJECTIVE
+
+Redesign the Recovery Page Active Physiological Warnings engine and UI rendering to include sleep duration/consistency warnings, enforce critical-first severity ranking, consolidate macro/calorie noise into prioritized warnings, and render clean structured warning cards.
+
+### FILES IN SCOPE
+
+```
+src/utils/recoveryEngine.ts
+src/components/RecoveryScreen.tsx
+```
+
+Nothing else.
+
+### WHY THIS TASK MATTERS
+
+1. **Missing Sleep Warning Rules**:
+   In `src/utils/recoveryEngine.ts:555-606`, warnings are generated for low data confidence, protein deficit, carb deviation, fat deviation, calorie drift, and weight rate, but **zero warnings** are generated for sleep duration deficits or high schedule variance. A user sleeping 3 hours per night (`sleepScoreRaw = 10`) receives 0 physiological warnings despite severe overtraining risk.
+
+2. **Unsorted Severity & UI Clutter**:
+   Warnings are currently pushed in fixed execution order (`Low confidence` $\rightarrow$ `Protein` $\rightarrow$ `Carbs` $\rightarrow$ `Fats` $\rightarrow$ `Calories` $\rightarrow$ `Weight`). `critical` (red) warnings are not sorted above `moderate` (amber) warnings, and a shift in diet triggers up to 4 separate bullet points.
+
+3. **Unstructured List Render**:
+   In `RecoveryScreen.tsx:446`, warnings are rendered in a plain HTML `<ul>` list with a misaligned `<Info>` icon button.
+
+### COMPLETE ENUMERATION & CALL GRAPH
+
+- **`computeRecoveryData(inputs)`** (`src/utils/recoveryEngine.ts:247`):
+  - *Callers*: `RecoveryScreen.tsx:72`, `WeeklyReportScreen.tsx`, `ResultsDashboard.tsx`.
+  - *Output*: `warnings: RecoveryWarning[]` array containing `{ message: string, severity: 'critical' | 'moderate' }`.
+- **`RecoveryWarning` interface** (`src/utils/recoveryEngine.ts:35`):
+  - *Properties*: `message: string`, `severity: 'critical' | 'moderate'`.
+
+### TARGET SET — measured
+
+- `Scenario 1 (3 hrs/night sleep)`: `sleepScore = 10`, `warningsCount = 0` (Missing sleep warning).
+- `Scenario 2 (Diet drift)`: `warningsCount = 4` (`Protein critical`, `Carbs moderate`, `Fats moderate`, `Calorie critical`), pushed in arbitrary order.
+- Target behavior:
+  1. Add `sleep` warning rule: if `avgSleepHours < 6.0` or `sleepIssueType === 'duration'` or `sleepIssueType === 'consistency'`, push sleep warning (`critical` if `avgSleepHours < 5.0`, `moderate` otherwise).
+  2. Sort `critical` warnings before `moderate` warnings.
+  3. Cap displayed warnings to top 3 prioritized items.
+
+### ENGINEERING DECISION
+
+**Alternatives Considered:**
+1. *Keep existing 6-item un-sorted warnings list without sleep rules*: Rejected. Fails to flag severe sleep overtraining risks and creates UI clutter.
+2. *Add sleep warning rules, sort by critical severity first, and cap at top 3 prioritized warnings*: **Selected.** Ensures critical overtraining/protein/calorie risks lead the section while keeping the layout concise.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing summarized:
+
+```
+### Line-reference re-check
+<sed -n output for recoveryEngine.ts:555, RecoveryScreen.tsx:434 — re-verify>
+
+### npm test
+<paste>
+
+### npm run lint
+<paste>
+
+### npm run build
+<paste>
+
+### git status --short
+<paste>
+```
+
+Two mutations to verify:
+
+```
+M1  src/utils/recoveryEngine.ts:557  const warnings: RecoveryWarning[] = [];  →  [Include sleep warning rule & severity sort]
+          Mutation:
+          Add sleep warning evaluation and sort warnings by severity (critical first).
+          Expected Behaviour:
+          A user with 3 hrs/night sleep gets a critical sleep warning, and critical warnings sort to the top.
+          Observed Behaviour:
+          Sleep warning is generated and placed at index 0.
+          Business Impact:
+          Verifies overtraining risk detection.
+
+M2  src/components/RecoveryScreen.tsx:446  <ul className="list-disc list-inside ...">  →  [Render structured warning cards]
+          Mutation:
+          Render warning cards with critical/moderate styling instead of a plain bullet list.
+          Expected Behaviour:
+          Warnings display as clean structured cards.
+          Observed Behaviour:
+          Warnings section renders with structured cards.
+          Business Impact:
+          Verifies UI design optimization.
+```
+
+### After this lands
+
+Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.
+
+
 

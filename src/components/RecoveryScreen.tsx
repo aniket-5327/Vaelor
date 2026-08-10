@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Moon, Activity, ShieldCheck, FileText, ChevronRight, X, Brain, Target, Info } from "lucide-react";
+import { Moon, Activity, ShieldCheck, FileText, ChevronRight, X, Brain, Target, Info, AlertTriangle } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
 
 import { resolveAdherenceDay } from "../utils/timeTracker";
@@ -430,7 +430,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           </motion.div>
         )}
 
-        {/* SECTION: Active Physiological Warnings — recovery-theme, heading outside the card */}
+        {/* SECTION: Active Physiological Warnings — recovery-theme, structured cards */}
         {!recoveryData.isLocked && recoveryData.warnings.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -438,30 +438,43 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
             transition={{ duration: 0.6, delay: 0.25 }}
             className="flex flex-col gap-3"
           >
-            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-[var(--surface-hover)] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_var(--badge-glow)] self-start`}>
-              Active Physiological Warnings
-            </span>
-            <div className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${COLOR.intelligence.border} ${COLOR.intelligence.tint} flex flex-col gap-3 relative overflow-hidden`}>
-              <div className="absolute inset-0 bg-gradient-to-br from-[var(--card-sheen-accent)] to-transparent pointer-events-none" />
-              <ul className={`list-disc list-inside ${FONT.body} text-xs ${TEXT.tertiary} space-y-2 relative z-10`}>
-                {recoveryData.warnings.map((w, idx) => (
-                  <li key={idx} className="leading-relaxed">
-                    <span className={w.severity === 'critical' ? COLOR.danger.text : COLOR.warning.text}>{w.message}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="flex justify-start relative z-10">
-                <span
-                  role="button"
-                  tabIndex={0}
-                  aria-label="What data powers these warnings?"
-                  onClick={() => setShowWarningsInfoModal(true)}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setShowWarningsInfoModal(true); }}
-                  className={`relative inline-flex items-center justify-center w-4 h-4 shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all before:absolute before:-inset-4 before:content-['']`}
-                >
-                  <Info className="w-6 h-6 shrink-0" />
-                </span>
-              </div>
+            <div className="flex items-center justify-between">
+              <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-[var(--surface-hover)] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_var(--badge-glow)]`}>
+                Active Physiological Warnings
+              </span>
+              <button
+                type="button"
+                aria-label="What data powers these warnings?"
+                onClick={() => setShowWarningsInfoModal(true)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.hairline} ${TEXT.tertiary} hover:${TEXT.primary} transition-all text-xs ${FONT.body}`}
+              >
+                <Info className="w-3.5 h-3.5" />
+                <span>Info</span>
+              </button>
+            </div>
+            <div className="flex flex-col gap-2.5">
+              {recoveryData.warnings.map((w, idx) => {
+                const isCritical = w.severity === "critical";
+                return (
+                  <div
+                    key={idx}
+                    className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${isCritical ? COLOR.danger.border : COLOR.warning.border} ${isCritical ? COLOR.danger.tint : COLOR.warning.tint} flex items-start gap-3 relative overflow-hidden`}
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-br from-[var(--card-sheen-accent)] to-transparent pointer-events-none" />
+                    <div className={`w-7 h-7 ${RADIUS.md} ${isCritical ? COLOR.danger.tint : COLOR.warning.tint} border ${isCritical ? COLOR.danger.border : COLOR.warning.border} flex items-center justify-center shrink-0 mt-0.5 relative z-10`}>
+                      <AlertTriangle className={`w-4 h-4 ${isCritical ? COLOR.danger.text : COLOR.warning.text}`} />
+                    </div>
+                    <div className="flex flex-col gap-0.5 relative z-10 flex-1 min-w-0">
+                      <span className={`${FONT.body} text-xs font-semibold uppercase tracking-wider ${isCritical ? COLOR.danger.text : COLOR.warning.text}`}>
+                        {isCritical ? "Critical Alert" : "Adherence Drift"}
+                      </span>
+                      <p className={`${FONT.body} text-xs ${TEXT.secondary} leading-relaxed`}>
+                        {w.message}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </motion.div>
         )}
