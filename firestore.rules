@@ -257,7 +257,7 @@ service cloud.firestore {
       allow create: if request.auth != null
         && barcode.matches('^[0-9]{8,14}$')
         && request.resource.data.barcode == barcode
-        && request.resource.data.schemaVersion == 1
+        && request.resource.data.schemaVersion in [1, 2]
         && request.resource.data.source in ['off', 'user_correction']
         && barcodeStringsValid()
         && request.resource.data.calories is number
@@ -272,7 +272,7 @@ service cloud.firestore {
       allow update: if request.auth != null
         && barcode.matches('^[0-9]{8,14}$')
         && request.resource.data.barcode == barcode
-        && request.resource.data.schemaVersion == 1
+        && request.resource.data.schemaVersion in [1, 2]
         && request.resource.data.source in ['off', 'user_correction']
         && barcodeStringsValid()
         && request.resource.data.calories is number

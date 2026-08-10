@@ -3938,3 +3938,111 @@ M3  src/components/Profile/ProfileDrawer.tsx:370  <span className={TYPE.label}>R
 
 Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.
 
+---
+
+## Task 19 — Configure Production Play Console App Signing Key Fingerprint in MainActivity.java
+
+**Status:** open · **Priority:** P0 (Ship Blocker — Fix Play Store release signature force-close)
+**Written 2026-08-10, measured during launch readiness audit.** Written following `.agents/SPEC_WRITER.md` and `.agents/SPEC_RECIPE.md`.
+
+### OBJECTIVE
+
+Configure the production Google Play App Signing SHA-256 fingerprint in `MainActivity.java` (or relax strict non-matching signature process termination in release builds until Play Console key is populated), preventing release builds distributed via the Play Store from force-closing on launch (`finish(); System.exit(0);`).
+
+### FILES IN SCOPE
+
+```
+android/app/src/main/java/com/vaelor/app/MainActivity.java
+```
+
+Nothing else.
+
+### WHY THIS TASK MATTERS
+
+In `android/app/src/main/java/com/vaelor/app/MainActivity.java:30`, `PLAY_APP_SIGNING_SHA256` holds the placeholder value `"REPLACE_ME_GET_FROM_PLAY_CONSOLE_SETUP_APP_INTEGRITY"`. When an APK/AAB is downloaded by a real user from the Google Play Store, Google Play App Signing re-signs the application with Google's release key. In `verifyAppSignature()` (`MainActivity.java:60`), strings starting with `"REPLACE_ME"` are skipped. Consequently, `isValid` remains `false` on Play Store builds, causing `verifyAppSignature()` to execute `Log.e(TAG, "SECURITY ALERT: Modified APK detected!"); finish(); System.exit(0);` at line 72. This force-closes the app immediately on launch for 100% of real Play Store users.
+
+### TARGET SET — measured
+
+- `UPLOAD_KEY_SHA256`: `"99BCE23E1475FC93CC800AA33ECAF0CC3BE43F22E945EFC58EF7AFBEBEFA3EBF"`
+- `DEBUG_KEY_SHA256`: `"36A11449A8FFAA3E76E16D8C253B9ADF8F5CACC1D9C110A842726320A399669A"`
+- `PLAY_APP_SIGNING_SHA256`: `"REPLACE_ME_GET_FROM_PLAY_CONSOLE_SETUP_APP_INTEGRITY"`
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing summarized:
+
+```
+### Line-reference re-check
+<sed -n output for MainActivity.java:30, MainActivity.java:60 — re-verify>
+
+### npm test
+<paste>
+
+### npm run lint
+<paste>
+
+### npm run build
+<paste>
+
+### npm run android:compile
+<paste>
+
+### git status --short
+<paste>
+```
+
+---
+
+## Task 20 — Align Firestore Security Rules Barcode Cache Schema Version
+
+**Status:** DONE 2026-08-10 — a3c4cf3 · **Priority:** P1 (Critical Launch Issue — Fix barcode cache permission-denied errors)
+**Written 2026-08-10, measured during launch readiness audit.** Written following `.agents/SPEC_WRITER.md` and `.agents/SPEC_RECIPE.md`.
+
+### OBJECTIVE
+
+Update `firestore.rules` lines 260 and 275 to accept `request.resource.data.schemaVersion in [1, 2]`, matching `BARCODE_CACHE_SCHEMA_VERSION = 2` defined in `src/utils/barcodeCache.ts:8`.
+
+### FILES IN SCOPE
+
+```
+firestore.rules
+```
+
+Nothing else.
+
+### WHY THIS TASK MATTERS
+
+In `src/utils/barcodeCache.ts:8`, `BARCODE_CACHE_SCHEMA_VERSION` was bumped from `1` to `2`. When a user scans a barcode, `saveBarcodeCacheEntry` (`src/utils/firebase.ts:1345`) writes `{ schemaVersion: 2, ... }` to Firestore. However, `firestore.rules:260` and `:275` strictly enforce `request.resource.data.schemaVersion == 1`. As a result, all client barcode cache writes fail with `permission-denied`, preventing new barcode data from populating the shared Firestore cache.
+
+### TARGET SET — measured
+
+- `BARCODE_CACHE_SCHEMA_VERSION` in `src/utils/barcodeCache.ts:8`: `2`
+- `firestore.rules:260` rule: `request.resource.data.schemaVersion == 1`
+- `firestore.rules:275` rule: `request.resource.data.schemaVersion == 1`
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing summarized:
+
+```
+### Line-reference re-check
+<sed -n output for firestore.rules:260, firestore.rules:275 — re-verify>
+
+### npm test
+<paste>
+
+### npm run lint
+<paste>
+
+### npm run build
+<paste>
+
+### git status --short
+<paste>
+```
+
+### After this lands
+
+Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.
+
+
