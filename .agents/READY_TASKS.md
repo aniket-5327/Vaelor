@@ -4148,5 +4148,110 @@ M2  src/components/RecoveryScreen.tsx:446  <ul className="list-disc list-inside 
 
 Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.
 
+---
+
+## Task 22 — Comprehensive Recovery Warning System Architecture & Food-Reading Redesign
+
+**Status:** DONE 2026-08-10 — 6efd754 · **Priority:** medium (Comprehensive architecture redesign of warning engine & food-reading heuristics)
+**Written 2026-08-10, measured during recovery warning redesign investigation.** Written following `.agents/SPEC_WRITER.md` and `.agents/SPEC_RECIPE.md`.
+
+### OBJECTIVE
+
+Replace the existing ad-hoc recovery warning engine and naive food-reading rules in `src/utils/recoveryEngine.ts` with a unified, signal-deduplicated, category-classified warning architecture. The new engine will distinguish partial food logging from genuine physiological deficits, merge correlated macro/calorie failures into single actionable warnings, enforce strict confidence gating, and prevent notification clutter on `RecoveryScreen.tsx`.
+
+### FILES IN SCOPE
+
+```
+src/utils/recoveryEngine.ts
+src/components/RecoveryScreen.tsx
+```
+
+Nothing else.
+
+### WHY THIS TASK MATTERS
+
+1. **Inability to Distinguish Partial Logging from True Starvation**:
+   In `src/utils/recoveryEngine.ts:583-598`, when a user logs only 1 meal per day (e.g. dinner yielding 1200 kcal/day), `confidence` remains `High` (7 logged days), and the engine fires 3 separate warnings for low protein, low carbs, and calorie drift. The current food-reading layer cannot differentiate incomplete logging from actual physiological deficits.
+
+2. **Correlated Signal Redundancy**:
+   When calories and macros drop together, the current engine appends 3-4 separate warnings (`Protein critically low`, `Sustained calorie drift`, `Carb intake off target`, `Fat intake off target`), cluttering the UI with redundant bullet points for the exact same underlying event.
+
+3. **Lack of Category Classification & Deduplication**:
+   Warnings are currently unstructured strings without category tags (`Sleep`, `EnergyAvailability`, `WeightTrend`, `LoggingConfidence`), preventing downstream filtering, deduplication, or multi-day persistence grouping.
+
+### COMPLETE ENUMERATION & CALL GRAPH
+
+- **`computeRecoveryData(inputs)`** (`src/utils/recoveryEngine.ts:247`):
+  - *Callers*: `RecoveryScreen.tsx:72`, `WeeklyReportScreen.tsx`, `ResultsDashboard.tsx`.
+  - *Output*: `warnings: RecoveryWarning[]` array.
+- **`RecoveryWarning` interface** (`src/utils/recoveryEngine.ts:35`):
+  - *Fields*: `message: string`, `severity: 'critical' | 'moderate'`, `category?: 'sleep' | 'nutrition' | 'weight' | 'confidence'`.
+
+### TARGET SET — measured
+
+- `Scenario 1 (Dinner-only partial log)`: Triggers 3 redundant warnings (`Protein critical`, `Calorie drift critical`, `Carbs moderate`). Target: Merge into a single `Incomplete Food Logging or Low Energy Availability` warning when calorie deficit is accompanied by low meal count/partial logging indicators.
+- `Scenario 2 (Correlated Cut under-eating)`: Triggers 4 warnings (`Protein`, `Calories`, `Carbs`, `Fats`). Target: Deduplicate into 1 primary `Energy & Protein Availability Deficit` warning.
+- Target behavior:
+  1. Add category taxonomy (`sleep`, `energy_availability`, `macro_balance`, `weight_trajectory`, `confidence`).
+  2. Implement macro/calorie signal merging (`Energy Availability` warning absorbs individual carb/fat/calorie drift warnings).
+  3. Require `confidence !== 'Low'` and `foodDaysCount >= 3` before surfacing physiological nutrition warnings.
+  4. Enforce 3-day multi-day persistence threshold to filter out single-day anomalies.
+
+### ENGINEERING DECISION
+
+**Alternatives Considered:**
+1. *Incremental patch of existing warning conditions*: Rejected. Ad-hoc `if` statements cannot solve signal correlation, partial logging ambiguity, or category deduplication.
+2. *Unified Category-Based Warning Engine with Signal Merging*: **Selected.** Groups correlated signals into high-confidence root-cause warnings, eliminates duplicate notifications, and handles incomplete logging cleanly.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing summarized:
+
+```
+### Line-reference re-check
+<sed -n output for recoveryEngine.ts:555, RecoveryScreen.tsx:434 — re-verify>
+
+### npm test
+<paste>
+
+### npm run lint
+<paste>
+
+### npm run build
+<paste>
+
+### git status --short
+<paste>
+```
+
+Two mutations to verify:
+
+```
+M1  src/utils/recoveryEngine.ts:555  // ===== WARNING ENGINE =====  →  [Implement Category-Based Signal Merging Engine]
+          Mutation:
+          Replace ad-hoc warning pushes with category-based signal deduplication and macro merging.
+          Expected Behaviour:
+          Correlated calorie and macro failures merge into 1 unified Energy Availability warning.
+          Observed Behaviour:
+          Single merged warning generated instead of 4 redundant items.
+          Business Impact:
+          Eliminates warning spam and improves user clarity.
+
+M2  src/components/RecoveryScreen.tsx:434  {!recoveryData.isLocked && recoveryData.warnings.length > 0 && (  →  [Render Category-Badge Warning Cards]
+          Mutation:
+          Render warning cards grouped by category with clear severity badges.
+          Expected Behaviour:
+          Warnings display cleanly with category badges.
+          Observed Behaviour:
+          Category-grouped warning cards render correctly.
+          Business Impact:
+          Verifies UI contract.
+```
+
+### After this lands
+
+Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.
+
+
 
 

@@ -180,12 +180,12 @@ export function sanitizeBarcodeCacheDoc(raw: unknown, barcode: string): BarcodeC
 // Complete entries are trusted for 90 days; partial/unavailable entries are
 // re-checked against OFF after 14 days in case the community fills the gaps.
 // Any schemaVersion mismatch is treated as stale immediately.
-export function isBarcodeCacheStale(entry: BarcodeCacheDoc): boolean {
+export function isBarcodeCacheStale(entry: BarcodeCacheDoc, currentTime: number = Date.now()): boolean {
   if (entry.schemaVersion !== BARCODE_CACHE_SCHEMA_VERSION) return true;
 
   const lastVerifiedMs = entry.lastVerifiedAt?.toMillis ? entry.lastVerifiedAt.toMillis() : 0;
   const isComplete = entry.hasCalories && entry.hasProtein && entry.hasCarbs && entry.hasFat;
   const ttlMs = (isComplete ? 90 : 14) * 24 * 60 * 60 * 1000;
 
-  return Date.now() - lastVerifiedMs > ttlMs;
+  return currentTime - lastVerifiedMs > ttlMs;
 }

@@ -584,4 +584,113 @@ describe("recoveryEngine", () => {
       );
     });
   });
+
+  describe("Group 11 — Complete Recovery Warning System Redesign Architecture", () => {
+    it("1. Complete healthy nutrition data -> no unnecessary warnings", () => {
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), []);
+      expect(result.warnings).toHaveLength(0);
+    });
+
+    it("2. Partial food logging -> no false starvation warning", () => {
+      // 6 days of logging dinner only (700 kcal / 40g pro)
+      const partialLogs = DAYS7.slice(0, 6).map(d => food(d, 700, 40, 50, 20));
+      const result = run(partialLogs, DAYS7.map(d => sleep(d, 480)), []);
+      const starvationWarn = result.warnings.find(w => w.title === "Low Energy & Protein Availability");
+      expect(starvationWarn).toBeUndefined();
+      const partialWarn = result.warnings.find(w => w.title === "Incomplete Food Logging");
+      expect(partialWarn).toBeDefined();
+      expect(partialWarn?.category).toBe("data_confidence");
+    });
+
+    it("3. Missing food data -> appropriate confidence handling", () => {
+      const result = run([], DAYS7.map(d => sleep(d, 480)), []);
+      expect(result.confidence).toBe("Low");
+      expect(result.warnings).toHaveLength(1);
+      expect(result.warnings[0].category).toBe("data_confidence");
+      expect(result.warnings[0].title).toBe("Low Data Confidence");
+    });
+
+    it("4. Genuine sustained nutrition problem -> meaningful root-cause warning", () => {
+      const badFood = DAYS7.map(d => food(d, 1200, 80, 110, 30));
+      const result = run(badFood, DAYS7.map(d => sleep(d, 480)), []);
+      expect(result.warnings.length).toBeGreaterThan(0);
+      const mergedWarn = result.warnings.find(w => w.category === "energy_availability");
+      expect(mergedWarn).toBeDefined();
+      expect(mergedWarn?.severity).toBe("critical");
+    });
+
+    it("5. Correlated calorie + protein deviations -> consolidated warning", () => {
+      const lowEnergyFood = DAYS7.map(d => food(d, 1200, 80, 110, 30));
+      const result = run(lowEnergyFood, DAYS7.map(d => sleep(d, 480)), []);
+      const mergedWarn = result.warnings.find(w => w.title === "Low Energy & Protein Availability");
+      expect(mergedWarn).toBeDefined();
+      expect(mergedWarn?.category).toBe("energy_availability");
+    });
+
+    it("6. Independent macro issue -> does not incorrectly merge with unrelated issues", () => {
+      // Protein deficit alone (calories on target 2000 kcal, protein low 80g)
+      const lowProFood = DAYS7.map(d => food(d, 2000, 80, 260, 50));
+      const result = run(lowProFood, DAYS7.map(d => sleep(d, 480)), []);
+      const mergedWarn = result.warnings.find(w => w.title === "Low Energy & Protein Availability");
+      expect(mergedWarn).toBeUndefined();
+      const proWarn = result.warnings.find(w => w.title === "Protein Deficit Risk");
+      expect(proWarn).toBeDefined();
+    });
+
+    it("7. Severe/persistent sleep problem -> appropriate warning", () => {
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 180)), []); // 3 hrs sleep
+      const sleepWarn = result.warnings.find(w => w.category === "sleep");
+      expect(sleepWarn).toBeDefined();
+      expect(sleepWarn?.severity).toBe("critical");
+      expect(sleepWarn?.title).toBe("Critical Sleep Deficit");
+    });
+
+    it("8. Isolated bad day -> does not automatically become a major physiological warning", () => {
+      // 6 perfect days, 1 bad day
+      const foodLogs = [...DAYS7.slice(0, 6).map(perfectFood), food(6, 1200, 70, 100, 30)];
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), []);
+      const physWarns = result.warnings.filter(w => w.category === "energy_availability" || w.category === "macro_balance");
+      expect(physWarns).toHaveLength(0);
+    });
+
+    it("9. Persistent weight trend -> appropriate warning", () => {
+      const weightLogs = [weigh(6, 80), weigh(4, 79.7), weigh(2, 79.4), weigh(0, 79.1)];
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Cut");
+      const weightWarn = result.warnings.find(w => w.category === "weight_trajectory");
+      expect(weightWarn).toBeDefined();
+    });
+
+    it("10. Multiple simultaneous risks -> deterministic severity ordering", () => {
+      // Severe sleep deficit (critical) + Moderate carb deviation (moderate)
+      const foodLogs = DAYS7.map(d => food(d, 2000, 150, 140, 60)); // carb deviation
+      const sleepLogs = DAYS7.map(d => sleep(d, 180)); // severe sleep deficit
+      const result = run(foodLogs, sleepLogs, []);
+      expect(result.warnings.length).toBeGreaterThan(0);
+      expect(result.warnings[0].severity).toBe("critical");
+    });
+
+    it("11. Duplicate/correlated signals -> deduplicated", () => {
+      const lowEnergyFood = DAYS7.map(d => food(d, 1200, 80, 110, 30));
+      const result = run(lowEnergyFood, DAYS7.map(d => sleep(d, 480)), []);
+      const categories = result.warnings.map(w => w.category);
+      const uniqueCategories = new Set(categories);
+      expect(categories.length).toBe(uniqueCategories.size);
+    });
+
+    it("12. Low confidence -> downstream physiological warnings are appropriately suppressed", () => {
+      const result = run([food(0, 800, 50, 70, 20)], [sleep(0, 480)], []);
+      expect(result.confidence).toBe("Low");
+      expect(result.warnings).toHaveLength(1);
+      expect(result.warnings[0].category).toBe("data_confidence");
+    });
+
+    it("13. Existing recovery score calculations remain unchanged", () => {
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), []);
+      expect(result.sleepScore).toBe(100);
+      expect(result.nutritionScore).toBe(100);
+      expect(result.consistencyScore).toBe(100);
+      expect(result.weightTrendScore).toBe(50);
+      expect(result.finalScore).toBe(93);
+    });
+  });
 });
