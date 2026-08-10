@@ -3799,3 +3799,142 @@ M3  MainAppScreen.tsx:359    (activeTab === 'progress' || pendingFlow !== null) 
 ### After this lands
 
 Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.
+
+---
+
+## Task 18 — Profile Drawer & Meal Reminders UI & Behavior Optimization
+
+**Status:** DONE 2026-08-10 — 3079461 · **Priority:** medium (Fix Meal Reminders toggle, remove obsolete App Settings/About cards, and simplify Profile Drawer)
+**Written 2026-08-10, measured from storageSync, notificationEngine, and ProfileDrawer investigation.** Written following `.agents/SPEC_WRITER.md` and `.agents/SPEC_RECIPE.md`.
+
+### OBJECTIVE
+
+Fix the Meal Reminders master/per-meal toggle behavior, ensure bidirectional ON $\leftrightarrow$ OFF persistence across web and native platforms, replace App Settings with a direct Meal Reminders entry, remove redundant App Settings/About Vaelor content, and simplify Account status displays.
+
+### FILES IN SCOPE
+
+```
+src/utils/notificationEngine.ts
+src/utils/storageSync.ts
+src/components/Profile/ProfileDrawer.tsx
+src/components/MainAppScreen.tsx
+```
+
+Nothing else.
+
+### WHY THIS TASK MATTERS
+
+1. **Defect (Permission Gating & Web Branching)**:
+   In `src/utils/notificationEngine.ts:35`, `requestNotificationPermission()` previously returned `false` on non-native (web) environments (`if (!Capacitor.isNativePlatform()) return false;`). When a user attempted to re-enable a meal reminder (`nextEnabled = true`), `handleToggleMeal` in `ProfileDrawer.tsx:125` called `requestNotificationPermission()`, received `false`, and aborted execution (`if (!granted) return;`). Consequently, turning a meal reminder OFF worked, but turning it back ON was permanently blocked on non-native platforms. Returning `true` on non-native environments allows settings to persist on web while retaining native OS permission checks on Capacitor mobile builds.
+
+2. **Product Enhancement (UI Simplification & Dead Code Elimination)**:
+   The previous "App Settings" drawer section (`ProfileDrawer.tsx:560`) contained a Theme Selection card that duplicated the primary Theme Toggle already present in the main Profile Drawer menu (`ProfileDrawer.tsx:315`), alongside an uneditable 04:30 AM Daily Reset Time card. Replacing "App Settings" with "Meal Reminders" (`ProfileDrawer.tsx:303`) and removing the obsolete "About Vaelor" screen (`ProfileDrawer.tsx:688`) streamlines drawer navigation and removes non-actionable UI clutter.
+
+### COMPLETE ENUMERATION & CALL GRAPH
+
+- **`requestNotificationPermission()`** (`src/utils/notificationEngine.ts:35`):
+  - *Callers*: `ProfileDrawer.tsx:92` (initial drawer open check), `ProfileDrawer.tsx:125` (per-meal toggle handler).
+  - *Behavior*: Returns `true` on web (`!Capacitor.isNativePlatform()`). On native devices, checks `LocalNotifications.checkPermissions()` and requests permissions if ungranted.
+- **`cancelMealReminder(id)`** (`src/utils/notificationEngine.ts:53`):
+  - *Callers*: `scheduleMealReminder` (`:75`), `syncMealReminders` (`:111`).
+  - *Behavior*: Cancels OS scheduled notification by ID on native platforms.
+- **`scheduleMealReminder(id, hour, minute, title, body)`** (`src/utils/notificationEngine.ts:66`):
+  - *Callers*: `syncMealReminders` (`:109`).
+  - *Behavior*: Cancels existing ID schedule and registers daily repeating notification on native platforms.
+- **`syncMealReminders(prefs)`** (`src/utils/notificationEngine.ts:102`):
+  - *Callers*: `ProfileDrawer.tsx:94, :97, :137, :164`, `initAppBootReminders` (`:126`).
+  - *Behavior*: Iterates `["breakfast", "lunch", "dinner"]` and schedules or cancels each meal reminder based on `setting.enabled`.
+- **`initAppBootReminders()`** (`src/utils/notificationEngine.ts:120`):
+  - *Callers*: Cold app boot initialization sequence.
+  - *Behavior*: Checks notification permission and synchronizes schedules if granted.
+- **`cleanNotificationPrefs(raw)`** (`src/utils/storageSync.ts:382`):
+  - *Callers*: `loadNotificationPrefs` (`:395`), `saveNotificationPrefs` (`:403`).
+  - *Behavior*: Validates `breakfast`, `lunch`, `dinner` sub-objects. Clamps out-of-bounds `hour` (`0–23`) or `minute` (`0–59`) to default values.
+- **`loadNotificationPrefs()`** (`src/utils/storageSync.ts:391`):
+  - *Callers*: `ProfileDrawer.tsx:78, :117, :150`, `notificationEngine.ts:125`.
+  - *Behavior*: Reads `LOCAL_STORAGE_KEYS.NOTIFICATION_PREFS` ("vaelor_notification_prefs"). Returns `DEFAULT_NOTIFICATION_PREFS` if empty, sanitized prefs object if valid, or `null` if JSON parse fails.
+- **`saveNotificationPrefs(prefs)`** (`src/utils/storageSync.ts:402`):
+  - *Callers*: `ProfileDrawer.tsx:135, :161`.
+  - *Behavior*: Sanitizes `prefs` via `cleanNotificationPrefs` and writes to `localStorage` via `safeSetItem`.
+
+### TARGET SET — measured
+
+- `DEFAULT_NOTIFICATION_PREFS`:
+  - `breakfast`: `{ enabled: true, hour: 9, minute: 0 }`
+  - `lunch`: `{ enabled: true, hour: 14, minute: 0 }`
+  - `dinner`: `{ enabled: true, hour: 20, minute: 0 }`
+- `MEAL_NOTIFICATION_IDS`:
+  - `breakfast`: `101`
+  - `lunch`: `102`
+  - `dinner`: `103`
+- `cleanNotificationPrefs(null)` $\rightarrow$ returns default prefs object `{ breakfast: { enabled: true, hour: 9, minute: 0 }, lunch: { enabled: true, hour: 14, minute: 0 }, dinner: { enabled: true, hour: 20, minute: 0 } }`.
+- `cleanNotificationPrefs({ lunch: { enabled: true, hour: 25, minute: 15 } })` $\rightarrow$ clamps invalid hour 25 to default 14 (`{ enabled: true, hour: 14, minute: 15 }`).
+- `requestNotificationPermission()` on web $\rightarrow$ returns `true`.
+- `loadNotificationPrefs()` without storage $\rightarrow$ returns default prefs.
+- `saveNotificationPrefs(...)` followed by `loadNotificationPrefs()` $\rightarrow$ returns exact saved `hour`, `minute`, `enabled` structure.
+
+### ENGINEERING DECISION
+
+**Alternatives Considered:**
+1. *Maintain separate "App Settings" and "Meal Reminders" drawer sub-menus*: Rejected. "App Settings" only contained duplicate Theme Selection and uneditable Reset Time cards, making it an empty shell once redundant cards were removed.
+2. *Replace "App Settings" with direct "Meal Reminders" entry*: **Selected.** Provides direct 1-tap access to Meal Reminders from the Profile Drawer while eliminating dead sub-menus.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing summarized:
+
+```
+### Line-reference re-check
+<sed -n output for notificationEngine.ts:35, storageSync.ts:391, ProfileDrawer.tsx:116, ProfileDrawer.tsx:303 — re-verify>
+
+### npm test
+<paste>
+
+### npm run lint
+<paste>
+
+### npm run build
+<paste>
+
+### git status --short
+<paste>
+```
+
+Three mutations to verify:
+
+```
+M1  src/utils/notificationEngine.ts:36  if (!Capacitor.isNativePlatform()) return false;  →  if (!Capacitor.isNativePlatform()) return true;
+          Mutation:
+          Return true on non-native platform in requestNotificationPermission.
+          Expected Behaviour:
+          Meal Reminders toggle can be re-enabled (OFF → ON) in browser/web environments without being blocked by missing native permissions.
+          Observed Behaviour:
+          Toggle state transitions from false to true and persists to localStorage.
+          Business Impact:
+          Verifies bidirectional toggle persistence across web and mobile builds.
+
+M2  src/components/Profile/ProfileDrawer.tsx:303  <span ...>App Settings</span>  →  <span ...>Meal Reminders</span>
+          Mutation:
+          Replace App Settings menu button with Meal Reminders.
+          Expected Behaviour:
+          Tapping the third menu option in Profile Drawer opens the Meal Reminders section directly.
+          Observed Behaviour:
+          Meal Reminders section opens cleanly.
+          Business Impact:
+          Verifies menu navigation streamlining.
+
+M3  src/components/Profile/ProfileDrawer.tsx:370  <span className={TYPE.label}>Registration Status</span>  →  [Removed]
+          Mutation:
+          Remove Registration Status card from Account section.
+          Expected Behaviour:
+          Account section displays User Details, Cloud Sync, Erase All Data, Delete Account, Vaelor Plus status, and Legal & Support without Registration Status card.
+          Observed Behaviour:
+          Account section renders without Registration Status card.
+          Business Impact:
+          Verifies Account screen simplification.
+```
+
+### After this lands
+
+Update this task's status to DONE with the commit hash, in the same commit — `AGENTS.md` rule 4.
+
