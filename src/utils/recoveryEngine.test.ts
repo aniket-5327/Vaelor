@@ -607,14 +607,14 @@ describe("recoveryEngine", () => {
       expect(result.confidence).toBe("Low");
       expect(result.warnings).toHaveLength(1);
       expect(result.warnings[0].category).toBe("data_confidence");
-      expect(result.warnings[0].title).toBe("Low Data Confidence");
+      expect(result.warnings[0].title).toBe("Low Food Data Confidence");
     });
 
     it("4. Genuine sustained nutrition problem -> meaningful root-cause warning", () => {
       const badFood = DAYS7.map(d => food(d, 1200, 80, 110, 30));
       const result = run(badFood, DAYS7.map(d => sleep(d, 480)), []);
       expect(result.warnings.length).toBeGreaterThan(0);
-      const mergedWarn = result.warnings.find(w => w.category === "energy_availability");
+      const mergedWarn = result.warnings.find(w => w.category === "energy_intake");
       expect(mergedWarn).toBeDefined();
       expect(mergedWarn?.severity).toBe("critical");
     });
@@ -622,16 +622,16 @@ describe("recoveryEngine", () => {
     it("5. Correlated calorie + protein deviations -> consolidated warning", () => {
       const lowEnergyFood = DAYS7.map(d => food(d, 1200, 80, 110, 30));
       const result = run(lowEnergyFood, DAYS7.map(d => sleep(d, 480)), []);
-      const mergedWarn = result.warnings.find(w => w.title === "Low Energy & Protein Availability");
+      const mergedWarn = result.warnings.find(w => w.title === "Low Caloric & Protein Intake");
       expect(mergedWarn).toBeDefined();
-      expect(mergedWarn?.category).toBe("energy_availability");
+      expect(mergedWarn?.category).toBe("energy_intake");
     });
 
     it("6. Independent macro issue -> does not incorrectly merge with unrelated issues", () => {
       // Protein deficit alone (calories on target 2000 kcal, protein low 80g)
       const lowProFood = DAYS7.map(d => food(d, 2000, 80, 260, 50));
       const result = run(lowProFood, DAYS7.map(d => sleep(d, 480)), []);
-      const mergedWarn = result.warnings.find(w => w.title === "Low Energy & Protein Availability");
+      const mergedWarn = result.warnings.find(w => w.title === "Low Caloric & Protein Intake");
       expect(mergedWarn).toBeUndefined();
       const proWarn = result.warnings.find(w => w.title === "Protein Deficit Risk");
       expect(proWarn).toBeDefined();
@@ -649,7 +649,7 @@ describe("recoveryEngine", () => {
       // 6 perfect days, 1 bad day
       const foodLogs = [...DAYS7.slice(0, 6).map(perfectFood), food(6, 1200, 70, 100, 30)];
       const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), []);
-      const physWarns = result.warnings.filter(w => w.category === "energy_availability" || w.category === "protein_sufficiency");
+      const physWarns = result.warnings.filter(w => w.category === "energy_intake" || w.category === "protein_sufficiency");
       expect(physWarns).toHaveLength(0);
     });
 
@@ -698,7 +698,7 @@ describe("recoveryEngine", () => {
     it("1. Cut + expected calorie deficit -> no warning", () => {
       const foodLogs = DAYS7.map(d => food(d, 1800, 150, 180, 50));
       const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Cut");
-      const calWarn = result.warnings.find(w => w.category === "energy_availability");
+      const calWarn = result.warnings.find(w => w.category === "energy_intake");
       expect(calWarn).toBeUndefined();
     });
 
@@ -711,7 +711,7 @@ describe("recoveryEngine", () => {
     it("3. Cut + severe sustained deficit + low protein -> consolidated warning", () => {
       const foodLogs = DAYS7.map(d => food(d, 1100, 70, 110, 30));
       const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Cut");
-      const mergedWarn = result.warnings.find(w => w.title === "Low Energy & Protein Availability");
+      const mergedWarn = result.warnings.find(w => w.title === "Low Caloric & Protein Intake");
       expect(mergedWarn).toBeDefined();
       expect(mergedWarn?.severity).toBe("critical");
     });
@@ -719,7 +719,7 @@ describe("recoveryEngine", () => {
     it("4. Lean Bulk + expected surplus -> no warning", () => {
       const foodLogs = DAYS7.map(d => food(d, 2300, 160, 250, 65));
       const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Lean Bulk");
-      const calWarn = result.warnings.find(w => w.category === "energy_availability");
+      const calWarn = result.warnings.find(w => w.category === "energy_intake");
       expect(calWarn).toBeUndefined();
     });
 
@@ -753,14 +753,14 @@ describe("recoveryEngine", () => {
     it("9. One low-calorie day -> no warning", () => {
       const foodLogs = [...DAYS7.slice(0, 6).map(perfectFood), food(6, 1100, 60, 100, 30)];
       const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Maintenance");
-      const physWarns = result.warnings.filter(w => w.category === "energy_availability" || w.category === "protein_sufficiency");
+      const physWarns = result.warnings.filter(w => w.category === "energy_intake" || w.category === "protein_sufficiency");
       expect(physWarns).toHaveLength(0);
     });
 
     it("10. Partial food logging -> no starvation warning", () => {
       const partialLogs = DAYS7.slice(0, 5).map(d => food(d, 600, 30, 40, 15));
       const result = run(partialLogs, DAYS7.map(d => sleep(d, 480)), [], "Cut");
-      const starvationWarn = result.warnings.find(w => w.title === "Low Energy & Protein Availability");
+      const starvationWarn = result.warnings.find(w => w.title === "Low Caloric & Protein Intake");
       expect(starvationWarn).toBeUndefined();
       const partialWarn = result.warnings.find(w => w.title === "Incomplete Food Logging");
       expect(partialWarn).toBeDefined();
@@ -872,7 +872,7 @@ describe("recoveryEngine", () => {
     it("25. Multiple correlated energy signals -> one warning", () => {
       const lowEnergyFood = DAYS7.map(d => food(d, 1100, 70, 110, 30));
       const result = run(lowEnergyFood, DAYS7.map(d => sleep(d, 480)), [], "Cut");
-      const energyWarns = result.warnings.filter(w => w.category === "energy_availability");
+      const energyWarns = result.warnings.filter(w => w.category === "energy_intake");
       expect(energyWarns).toHaveLength(1);
     });
 
@@ -937,19 +937,19 @@ describe("recoveryEngine", () => {
       const bulkResult = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Lean Bulk");
 
       // On Cut, 1600 kcal is a normal deficit -> no calorie warning
-      expect(cutResult.warnings.find(w => w.category === "energy_availability")).toBeUndefined();
+      expect(cutResult.warnings.find(w => w.category === "energy_intake")).toBeUndefined();
 
       // On Lean Bulk, 1600 kcal is under-eating -> calorie warning fires
-      expect(bulkResult.warnings.find(w => w.category === "energy_availability")).toBeDefined();
+      expect(bulkResult.warnings.find(w => w.category === "energy_intake")).toBeDefined();
     });
   });
 
   describe("Group 13 — Task 25 Implementation Mutation Verification Fixtures", () => {
-    it("M1: norm_pro_127 protein deficit boundary (0.85 * targetPro)", () => {
+    it("M1: norm_pro_110 protein deficit boundary (0.85 * targetPro && < 1.6 g/kg)", () => {
       // 2000 kcal, 150g pro target, 75kg BW, Cut.
-      // 6 logged days: 3 days 127g pro (1.693 g/kg, 15.3% deficit < 0.85 threshold), 3 days 150g pro.
+      // 6 logged days: 3 days 110g pro (1.467 g/kg < 1.6 g/kg AND 110g < 127.5g), 3 days 150g pro.
       const foodLogs = [
-        food(0, 2000, 127, 200, 60), food(1, 2000, 127, 200, 60), food(2, 2000, 127, 200, 60),
+        food(0, 2000, 110, 200, 60), food(1, 2000, 110, 200, 60), food(2, 2000, 110, 200, 60),
         food(3, 2000, 150, 200, 60), food(4, 2000, 150, 200, 60), food(5, 2000, 150, 200, 60),
       ];
       const result = computeRecoveryData({
@@ -960,14 +960,10 @@ describe("recoveryEngine", () => {
       const proWarn = result.warnings.find(w => w.title === "Protein Deficit Risk");
       expect(proWarn).toBeDefined();
       expect(proWarn?.severity).toBe("critical");
-      expect(proWarn?.message).toContain("Averaging 139g protein/day (1.85 g/kg)");
+      expect(proWarn?.message).toContain("Averaging 130g protein/day (1.73 g/kg)");
     });
 
     it("M2: norm_cal_m2_isolated day-level calorie deviation boundary (0.10 * targetCals)", () => {
-      // 2000 kcal target, Maintenance. 6 logged days: 3 days 1790 kcal (10.5% dev), 3 days 1900 kcal (5% dev).
-      // Total cals = 3*1790 + 3*1900 = 11070 / 6 = 1845 kcal (7.75% avg dev).
-      // Wait, 3 days 1790 kcal (dev 210 > 200) and 3 days 1750 kcal (dev 250 > 200).
-      // Total cals = 3*1790 + 3*1608 = 10194 / 6 = 1699 kcal (15.05% avg dev).
       const foodLogs = [
         food(0, 1790, 150, 200, 60), food(1, 1790, 150, 200, 60), food(2, 1790, 150, 200, 60),
         food(3, 1608, 150, 200, 60), food(4, 1608, 150, 200, 60), food(5, 1608, 150, 200, 60),
@@ -984,8 +980,6 @@ describe("recoveryEngine", () => {
     });
 
     it("M3: small_drift_avg1010 average calorie drift boundary (0.15 * targetCals)", () => {
-      // 1200 kcal target, Maintenance. 7 days logged: 3 days 756 kcal, 4 days 1200 kcal.
-      // Total cals = 3*756 + 4*1200 = 7068 / 7 = 1010 kcal/day (15.83% deficit).
       const foodLogs = [
         food(0, 756, 90, 100, 30), food(1, 756, 90, 100, 30), food(2, 756, 90, 100, 30),
         food(3, 1200, 90, 100, 30), food(4, 1200, 90, 100, 30), food(5, 1200, 90, 100, 30), food(6, 1200, 90, 100, 30),
@@ -999,6 +993,109 @@ describe("recoveryEngine", () => {
       expect(calWarn).toBeDefined();
       expect(calWarn?.severity).toBe("moderate");
       expect(calWarn?.message).toContain("Averaging 1010 kcal/day");
+    });
+  });
+
+  describe("Group 14 — Task 27 Implementation Regression Fixtures", () => {
+    it("1. 7 food days + 1 sleep day: Nutrition evaluated, sleep warnings suppressed with Low Sleep Data Confidence", () => {
+      const foodLogs = DAYS7.map(d => food(d, 1100, 60, 100, 25));
+      const sleepLogs = [sleep(0, 180)]; // only 1 sleep day (3 hours sleep)
+      const result = computeRecoveryData({
+        foodLogs, sleepLogs, weightLogs: [],
+        currentTime: NOW, targetCals: 2000, targetPro: 150, targetCarbs: 200, targetFats: 60, strategy: "Cut", bodyweightFallback: 75
+      });
+
+      // Nutrition warning is evaluated cleanly
+      const nutWarn = result.warnings.find(w => w.category === "energy_intake");
+      expect(nutWarn).toBeDefined();
+
+      // Sleep warning is NOT evaluated, but Low Sleep Data Confidence is emitted
+      const sleepWarn = result.warnings.find(w => w.category === "sleep");
+      expect(sleepWarn).toBeUndefined();
+      const confWarn = result.warnings.find(w => w.title === "Low Sleep Data Confidence");
+      expect(confWarn).toBeDefined();
+    });
+
+    it("2. 7 sleep days + 1 food day: Sleep evaluated, nutrition warnings suppressed with Low Food Data Confidence", () => {
+      const foodLogs = [food(0, 2000, 150, 200, 60)]; // only 1 food day
+      const sleepLogs = DAYS7.map(d => sleep(d, 300)); // 7 nights of 5 hours sleep
+      const result = computeRecoveryData({
+        foodLogs, sleepLogs, weightLogs: [],
+        currentTime: NOW, targetCals: 2000, targetPro: 150, targetCarbs: 200, targetFats: 60, strategy: "Cut", bodyweightFallback: 75
+      });
+
+      // Sleep warning is evaluated cleanly
+      const sleepWarn = result.warnings.find(w => w.category === "sleep");
+      expect(sleepWarn).toBeDefined();
+      expect(sleepWarn?.title).toBe("Critical Sleep Deficit");
+
+      // Nutrition warning is NOT evaluated, but Low Food Data Confidence is emitted
+      const nutWarn = result.warnings.find(w => w.category === "energy_intake");
+      expect(nutWarn).toBeUndefined();
+      const confWarn = result.warnings.find(w => w.title === "Low Food Data Confidence");
+      expect(confWarn).toBeDefined();
+    });
+
+    it("3. 45 kg athlete: 100g target, 84g actual (1.87 g/kg/day) produces NO physiological protein warning", () => {
+      const foodLogs = DAYS7.slice(0, 5).map(d => food(d, 2000, 84, 200, 60));
+      const result = computeRecoveryData({
+        foodLogs, sleepLogs: DAYS7.map(d => sleep(d, 480)), weightLogs: [],
+        currentTime: NOW, targetCals: 2000, targetPro: 100, targetCarbs: 200, targetFats: 60, strategy: "Maintenance", bodyweightFallback: 45
+      });
+
+      const proWarn = result.warnings.find(w => w.category === "protein_sufficiency");
+      expect(proWarn).toBeUndefined();
+    });
+
+    it("4. 80 kg Cut: Exactly 1.0% bodyweight/week loss produces NO elevated fat-loss warning", () => {
+      // 80 kg user, Cut. Exactly -0.8000000 kg/wk loss on 80.00kg basis = 1.0000000000% BW/wk.
+      const weightLogs = [weigh(6, 80.68571428571428), weigh(4, 80.45714285714286), weigh(2, 80.22857142857143), weigh(0, 80.0)];
+      const result = computeRecoveryData({
+        foodLogs: DAYS7.map(perfectFood), sleepLogs: DAYS7.map(d => sleep(d, 480)), weightLogs,
+        currentTime: NOW, targetCals: 2000, targetPro: 150, targetCarbs: 200, targetFats: 60, strategy: "Cut", bodyweightFallback: 80
+      });
+
+      const weightWarn = result.warnings.find(w => w.category === "weight_trajectory");
+      expect(weightWarn).toBeUndefined();
+    });
+
+    it("5. Protein below physiological threshold: <1.6 g/kg/day produces Protein Deficit Risk warning", () => {
+      // 70 kg user, 150g target (2.14 g/kg). Eats 95g pro/day (1.36 g/kg < 1.6 g/kg AND 95g < 127.5g).
+      const foodLogs = DAYS7.map(d => food(d, 2000, 95, 200, 60));
+      const result = computeRecoveryData({
+        foodLogs, sleepLogs: DAYS7.map(d => sleep(d, 480)), weightLogs: [],
+        currentTime: NOW, targetCals: 2000, targetPro: 150, targetCarbs: 200, targetFats: 60, strategy: "Maintenance", bodyweightFallback: 70
+      });
+
+      const proWarn = result.warnings.find(w => w.title === "Protein Deficit Risk");
+      expect(proWarn).toBeDefined();
+      expect(proWarn?.category).toBe("protein_sufficiency");
+    });
+
+    it("6. Protein above physiological threshold but below personalized target: 110kg user eating 1.77 g/kg (195g) on 220g target produces no physiological protein warning", () => {
+      const foodLogs = DAYS7.map(d => food(d, 2500, 195, 250, 70));
+      const result = computeRecoveryData({
+        foodLogs, sleepLogs: DAYS7.map(d => sleep(d, 480)), weightLogs: [],
+        currentTime: NOW, targetCals: 2500, targetPro: 220, targetCarbs: 250, targetFats: 70, strategy: "Maintenance", bodyweightFallback: 110
+      });
+
+      const proWarn = result.warnings.find(w => w.category === "protein_sufficiency");
+      expect(proWarn).toBeUndefined();
+    });
+
+    it("7. Energy warning terminology: Returned category is energy_intake and contains no legacy energy_availability", () => {
+      const lowEnergyFood = DAYS7.map(d => food(d, 1100, 70, 110, 30));
+      const result = computeRecoveryData({
+        foodLogs: lowEnergyFood, sleepLogs: DAYS7.map(d => sleep(d, 480)), weightLogs: [],
+        currentTime: NOW, targetCals: 2000, targetPro: 150, targetCarbs: 200, targetFats: 60, strategy: "Cut", bodyweightFallback: 75
+      });
+
+      const energyWarn = result.warnings.find(w => w.category === "energy_intake");
+      expect(energyWarn).toBeDefined();
+      expect(energyWarn?.title).toBe("Low Caloric & Protein Intake");
+
+      const legacyWarn = result.warnings.find(w => (w.category as string) === "energy_availability");
+      expect(legacyWarn).toBeUndefined();
     });
   });
 });

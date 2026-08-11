@@ -4566,3 +4566,20 @@ Logs with `timestamp > (currentTime - 7 * 86400000)` are included. Test fixtures
 - Temporary audit probe file `scratch/reprobe_task25.ts` executed via `tsx` and deleted immediately after recording empirical probe outputs.
 - Verification commands (`npm test`, `npm run lint`, `npm run build`) executed sequentially in the foreground.
 - Zero application code files (`src/`), tests, or production datasets modified.
+
+---
+
+## Task 27 - Implement Red-Team Corrections to Physiological Warning Model
+
+**Status:** **DONE 2026-08-11**
+· **Priority:** Highest (Launch Blocker)
+**Discovered:** 2026-08-11, by red-team audit Task 26.
+
+### 1. Objective
+Implement the 4 red-team corrections from Task 26: decouple sleep and food data confidence, gate protein warnings on both personal target deficit and absolute 1.6 g/kg sufficiency, replace clinical "Energy Availability" terminology with non-diagnostic "Energy Intake", and adjust Cut weight loss rate boundary to strictly `> 1.0%` BW/week.
+
+### 2. Scope
+Primary Files:
+- `src/utils/recoveryEngine.ts`
+- `src/utils/recoveryEngine.test.ts`
+

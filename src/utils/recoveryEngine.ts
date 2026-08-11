@@ -32,7 +32,7 @@ export interface RecoveryDataInputs {
   bodyweightFallback?: number;
 }
 
-export type WarningCategory = 'sleep' | 'energy_availability' | 'protein_sufficiency' | 'weight_trajectory' | 'data_confidence';
+export type WarningCategory = 'sleep' | 'energy_intake' | 'protein_sufficiency' | 'weight_trajectory' | 'data_confidence';
 
 export interface RecoveryWarning {
   message: string;
@@ -326,10 +326,14 @@ export function computeRecoveryData({
   // ===== CONFIDENCE MODEL =====
   const sleepDaysCount = sleepByDay.size;
   const foodDaysCount = calsByDay.size;
+
+  const sleepConfidence = sleepDaysCount < 3 ? 'Low' : (sleepDaysCount < 5 ? 'Medium' : 'High');
+  const foodConfidence = foodDaysCount < 3 ? 'Low' : (foodDaysCount < 5 ? 'Medium' : 'High');
+
   let confidence = 'High';
-  if (sleepDaysCount < 3 || foodDaysCount < 3) {
+  if (sleepConfidence === 'Low' || foodConfidence === 'Low') {
     confidence = 'Low';
-  } else if (sleepDaysCount < 5 || foodDaysCount < 5) {
+  } else if (sleepConfidence === 'Medium' || foodConfidence === 'Medium') {
     confidence = 'Medium';
   }
 
@@ -561,19 +565,33 @@ export function computeRecoveryData({
   // Red-team audited evidence-grounded, goal-contextualized warning pipeline.
   const warnings: RecoveryWarning[] = [];
 
-  // Rule 1: Low Confidence Guard (Finding 5)
-  // When total tracking days (sleep or food) is < 3, data is too sparse to support physiological conclusions.
-  if (confidence === 'Low') {
+  // Rule 1: Low Confidence Guard (Task 27 Decoupled Domain Confidence)
+  // Surfaced independently per domain so sparse logging in one area (e.g. food) does not suppress valid warnings in another (e.g. sleep).
+  if (sleepConfidence === 'Low' && foodConfidence === 'Low') {
     warnings.push({
       category: 'data_confidence',
       title: 'Low Data Confidence',
       severity: 'moderate',
       message: "Low Data Confidence: Less than 3 days of sleep or food logs recorded in the last week. Recovery score may not fully reflect current physiological state."
     });
+  } else if (sleepConfidence === 'Low') {
+    warnings.push({
+      category: 'data_confidence',
+      title: 'Low Sleep Data Confidence',
+      severity: 'moderate',
+      message: "Low Sleep Data Confidence: Less than 3 days of sleep logs recorded in the last week. Sleep recovery warnings are suppressed."
+    });
+  } else if (foodConfidence === 'Low') {
+    warnings.push({
+      category: 'data_confidence',
+      title: 'Low Food Data Confidence',
+      severity: 'moderate',
+      message: "Low Food Data Confidence: Less than 3 days of food logs recorded in the last week. Nutrition recovery warnings are suppressed."
+    });
   }
 
-  // Rule 2: Sleep & CNS Recovery (Finding 6)
-  if (confidence !== 'Low' && sleepDayValues.length >= 2) {
+  // Rule 2: Sleep & CNS Recovery (Gated strictly by sleepConfidence)
+  if (sleepConfidence !== 'Low' && sleepDayValues.length >= 2) {
     if (avgSleepHours < 5.5 || sleepScore < 40) {
       warnings.push({
         category: 'sleep',
@@ -604,8 +622,8 @@ export function computeRecoveryData({
     }
   }
 
-  // Rule 3 & 4: Energy Availability & Protein Sufficiency (Finding 1, 2, 4, 5)
-  if (confidence !== 'Low' && foodDayKeys.length >= 3) {
+  // Rule 3 & 4: Energy Intake & Protein Sufficiency (Gated strictly by foodConfidence)
+  if (foodConfidence !== 'Low' && foodDayKeys.length >= 3) {
     let partialLoggingDays = 0;
     let lowProteinDays = 0;
     let calorieDeviateDays = 0;
@@ -617,8 +635,11 @@ export function computeRecoveryData({
       const pro = proByDay.get(day) || 0;
 
       if (cals > 0 && cals < targetCals * 0.40) partialLoggingDays++;
-      // Day-level proportional protein deficit check (Rule 3)
-      if (pro < targetPro * 0.85 || pro / bodyweight < 1.6) lowProteinDays++;
+      // Day-level proportional protein deficit check (Task 27)
+      // Evaluates BOTH personal target deficit AND physiological intake sufficiency (1.6 g/kg).
+      // An intake of >= 1.6 g/kg/day satisfies physiological requirement (Morton et al. 2018),
+      // so a personalized high target (e.g. 2.2 g/kg) shortfall above 1.6 g/kg does NOT count as a physiological deficit.
+      if (pro < targetPro * 0.85 && pro / bodyweight < 1.6) lowProteinDays++;
       // Day-level proportional calorie deviation check (Rule 4)
       if (Math.abs(cals - targetCals) > targetCals * 0.10) calorieDeviateDays++;
     });
@@ -651,8 +672,8 @@ export function computeRecoveryData({
 
     if (partialLoggingDays < 3 && isCut && (avgDailyCals < targetCals * 0.65 || (avgDailyCals < targetCals - 500 && hasRapidWeightLossOnCut)) && lowProteinDays >= 3 && foodDayKeys.length >= 4) {
       warnings.push({
-        category: 'energy_availability',
-        title: 'Low Energy & Protein Availability',
+        category: 'energy_intake',
+        title: 'Low Caloric & Protein Intake',
         severity: 'critical',
         message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal ${calDirStr}) and ${avgProRound}g protein/day (${proPerKg.toFixed(2)} g/kg) across ${foodDayKeys.length} logged days. Severe deficit during a Cut risks muscle mass loss.`
       });
@@ -672,14 +693,14 @@ export function computeRecoveryData({
       if (isCut) {
         if (partialLoggingDays < 3 && avgDailyCals < targetCals * 0.65 && foodDayKeys.length >= 4) {
           warnings.push({
-            category: 'energy_availability',
-            title: 'Severe Energy Deficit',
+            category: 'energy_intake',
+            title: 'Severe Caloric Intake Deficit',
             severity: 'critical',
             message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal below target) across ${foodDayKeys.length} logged days. Intake is severely below safety threshold for Cut strategy.`
           });
         } else if (avgDailyCals > targetCals * 1.10 && foodDayKeys.length >= 4) {
           warnings.push({
-            category: 'energy_availability',
+            category: 'energy_intake',
             title: 'Unintended Calorie Surplus',
             severity: 'moderate',
             message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal above target) across ${foodDayKeys.length} logged days.`
@@ -688,14 +709,14 @@ export function computeRecoveryData({
       } else if (isBulk) {
         if (partialLoggingDays < 3 && avgDailyCals < targetCals * 0.90 && foodDayKeys.length >= 4) {
           warnings.push({
-            category: 'energy_availability',
+            category: 'energy_intake',
             title: 'Unintended Calorie Deficit',
             severity: 'moderate',
             message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal below target) across ${foodDayKeys.length} logged days. Intake is below the surplus required for Lean Bulk muscle growth.`
           });
         } else if (avgDailyCals > targetCals * 1.20 && foodDayKeys.length >= 4) {
           warnings.push({
-            category: 'energy_availability',
+            category: 'energy_intake',
             title: 'Excessive Calorie Surplus',
             severity: 'moderate',
             message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal above target) across ${foodDayKeys.length} logged days.`
@@ -706,7 +727,7 @@ export function computeRecoveryData({
         if (calorieDeviateDays >= 3 && avgDiffPct >= 0.15 && foodDayKeys.length >= 4) {
           const severity: RecoveryWarning['severity'] = avgDiffPct >= 0.25 ? 'critical' : 'moderate';
           warnings.push({
-            category: 'energy_availability',
+            category: 'energy_intake',
             title: 'Sustained Calorie Drift',
             severity,
             message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal ${calDirStr}) across ${foodDayKeys.length} logged days.`
@@ -727,7 +748,7 @@ export function computeRecoveryData({
     const pctStr = `${weeklyWeightRatePct.toFixed(1)}% bodyweight/week`;
 
     if (isCut) {
-      if (weeklyWeightDelta < 0 && weeklyWeightRatePct >= 1.0) {
+      if (weeklyWeightDelta < 0 && weeklyWeightRatePct > 1.0) {
         const severity: RecoveryWarning['severity'] = weeklyWeightRatePct >= 1.25 ? 'critical' : 'moderate';
         warnings.push({
           category: 'weight_trajectory',
