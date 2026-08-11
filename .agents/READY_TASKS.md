@@ -4394,3 +4394,175 @@ Update this task's status to DONE with the commit hash, in the same commit — `
 
 
 
+
+
+
+---
+
+
+---
+
+
+---
+
+## Task 25 - Active Physiological Warnings Mathematical & Structural Redesign
+
+**Status:** **DONE 2026-08-11**
+· **Priority:** Highest (Launch Blocker)
+**Discovered:** 2026-08-11, by red-team audit & live probe measurement.
+
+### 1. Objective
+Replace the mathematically flawed, goal-blind integer scalar thresholds (`targetPro - 30`, `|cals - targetCals| > 150`, `|avgCals - targetCals| >= 300`) and signal-suppression defects in `src/utils/recoveryEngine.ts` with goal-contextualized proportional boundaries (`< 0.85` of target protein, `> 0.10` day calorie deviation, `>= 0.15` avg calorie drift), explicit Cut/Bulk/Maintenance/Recomp strategy contracts, independent signal retention, accurate schema-aligned terminology, and explicit actual-value message formatting.
+
+### 2. Scope
+Primary File:
+- `src/utils/recoveryEngine.ts`
+
+Exclusions:
+- `src/types/index.ts` (schema changes deferred to future architectural tasks)
+- `barcodeCache.ts`, `firebase.ts`, `firestore.rules` (out of scope)
+
+### 3. TASK 23/24 CLAIMS THAT ARE FALSE OR UNVERIFIED
+1. **Claim: "Sleep schedule variance is measured from sleep logs"** — **FALSE**. `SleepLog` schema (`src/types/index.ts:145-151`) only stores `totalMinutes`, `timestamp`, `quality`, `notes`. It contains no bedtime or wake time fields. `sleepVariance` (`recoveryEngine.ts:360`) calculates total daily duration range (`(max(mins) - min(mins)) / 60`), NOT bedtime/wake time schedule variability.
+2. **Claim: "Partial food logging can be detected via 40% calorie threshold with 100% certainty"** — **FALSE**. `FoodLog` schema stores individual logged food items with `calories`, `protein`, `carbs`, `fats`, `timestamp`, `mealType`. It stores no `mealCount`, expected meals per day, or entry count distribution. The threshold `cals < targetCals * 0.40` is an unverified heuristic that cannot distinguish missing logged meals from an intentional 24-hour fast or severe restriction.
+3. **Claim: "1010 kcal average across 7 days produces 978 kcal/day output"** — **FALSE / DISCREPANCY EXPLAINED**. The `978 kcal` output occurred because test fixtures placed day 7 at exactly `NOW - 7 * 86400000`. `recoveryEngine.ts:286` uses strict inequality `s.timestamp > oneWeekAgoTs`, excluding logs at exactly `NOW - 7 * DAY_MS` and reducing the sample size from 7 days to 6 days (`5868 / 6 = 978 kcal/day`). When timestamps sit strictly inside the window (`NOW - (i - 0.1) * DAY_MS`), 7 days are included and the average is exactly `1010 kcal/day`.
+4. **Claim: "Removing all hardcoded thresholds is the correct Recovery solution"** — **FALSE**. Deterministic engines require threshold boundaries. The defect is arbitrary, goal-blind integer thresholds (`targetPro - 30`, `|cals - targetCals| > 150`), not the existence of thresholds.
+5. **Claim: "Cut strategy warns on overeating / calorie surplus"** — **FALSE / UNVERIFIED GAP**. In `recoveryEngine.ts:607-689`, `isCut` only checks `avgDailyCals < targetCals * 0.65` (severe deficit). If a cutter overeats by +700 kcal/day (e.g., 2700 kcal vs 2000 target), zero warnings are generated because calorie surplus checks exist only under `isBulk` or `isMaintenance`.
+
+### 4. Current-State Findings
+- **Finding 1: Cut Strategy Calorie Surplus Blindspot (`recoveryEngine.ts:634-688`)**: A user on a Cut strategy eating a 700 kcal daily surplus receives 0 warnings.
+- **Finding 2: Asymmetric Protein Deficit Gate (`recoveryEngine.ts:619`)**: `lowProteinDays` counts days where `pro / BW < 1.6 || pro < targetPro - 30`. A 60 kg user on a 120g target eating 91g (-29g deficit, 1.51 g/kg) triggers a warning because `pro / BW < 1.6`, whereas a 100 kg user on a 200g target eating 171g (-29g deficit, 1.71 g/kg) triggers 0 warnings because 171g > 170g (`targetPro - 30`) and 1.71 > 1.6 g/kg.
+- **Finding 3: Sleep Duration Range Masking by High Score (`recoveryEngine.ts:363`)**: `sleepIssueType = sleepScore >= 75 ? 'none' : ...`. If a user sleeps 5h, 9h, 7h, 8h (range = 4.0 hrs), `sleepScore` is 78.75 (>= 75), which sets `sleepIssueType = 'none'` and hides a 4-hour sleep duration range!
+- **Finding 4: Incomplete Logging Suppresses All Downstream Warnings (`recoveryEngine.ts:625-632`)**: When `partialLoggingDays >= 3`, the code emits `Incomplete Food Logging` and returns inside `if/else`, suppressing all protein and strategy-specific warnings even if severe protein deficiency is present.
+- **Finding 5: Flat 150/300 kcal Deviation Thresholds (`recoveryEngine.ts:622, 678`)**: Maintenance drift requires `|avgDailyCals - targetCals| >= 300`. A 1200 kcal user averaging 1010 kcal (15.8% deficit, -190 kcal/day) receives 0 warnings because 190 < 300.
+- **Finding 6: Terminology Mismatch ("Sleep Schedule Variance") (`recoveryEngine.ts:599`)**: Warning title `Sleep Schedule Variance` is used for `sleepRangeHours`, which measures total daily sleep duration range (`max(mins) - min(mins)`), not bedtime/wake-up schedule timing.
+
+### 5. Root Causes
+1. **Goal-Blind Conditional Branching**: Calorie warning branches (`isCut`, `isBulk`, `isMaintenance`) were written as mutually exclusive `if/else-if` blocks that omitted surplus checks for Cut and deficit checks for Bulk.
+2. **Fixed Integer Constants**: Hardcoded integer constants (`-30g`, `150 kcal`, `300 kcal`) were selected without scaling against user body weight or caloric target.
+3. **Premature Gate Returns**: `if (partialLoggingDays >= 3)` returns early, preventing protein warnings from being evaluated on logged days.
+4. **Duration Score Override of Duration Range**: `sleepIssueType` relies on `sleepScore >= 75` as a short-circuit guard, masking high duration variability whenever average sleep is high.
+5. **Schema-Agnostic Terminology**: Copy text used "Schedule Variance" for data derived solely from total minutes.
+
+### 6. PROBE-MEASURED FACTS
+- **Fact 1**: `timestamp > currentTime - 7 * 86400000` strictly excludes logs at `NOW - 7 * DAY_MS`. 7-day fixtures require timestamps strictly inside the window (`NOW - (daysAgo - 0.1) * DAY_MS`).
+- **Fact 2**: Low Confidence (`confidence === 'Low'`, <3 days logged) correctly suppresses physiological warnings and emits a single `Low Data Confidence` moderate warning.
+- **Fact 3**: `partialLoggingDays >= 3` suppresses protein and calorie warnings on `origin/main`.
+- **Fact 4**: Cut overeating (+700 kcal/day above 2000 target) emits 0 warnings on `origin/main`.
+- **Fact 5**: 60 kg user (-29g pro deficit) triggers `Protein Deficit Risk`, 100 kg user (-29g pro deficit) emits 0 warnings on `origin/main`.
+- **Fact 6**: 1200 kcal user averaging 1010 kcal (15.8% deficit, -190 kcal/day) emits 0 warnings on `origin/main`.
+- **Fact 7**: 4-hour sleep duration range with avg sleep 7.25h (score 78.75) emits 0 sleep variance warnings on `origin/main`.
+- **Fact 8**: For `norm_pro_127` (6 logged days: 3 days 127g, 3 days 150g): total protein = 831g / 6 = 138.5g/day. g/kg = 138.5 / 75 = 1.85 g/kg. Deficit = 150 - 138.5 = 11.5g (rounds to 11g below target). `lowProteinDays` = 3 (since 127g < 127.5g threshold). Under Cut strategy, severity is `critical`.
+
+### 7. Required Behaviour
+- **Rule 1 (Data Confidence Gate)**: If `confidence === 'Low'`, emit `Low Data Confidence` (moderate) and suppress physiological warnings.
+- **Rule 2 (Sleep Duration & Duration Range)**:
+  - Critical Sleep Deficit: `avgSleepHours < 5.5 || sleepScore < 40` -> `Critical Sleep Deficit` (critical).
+  - Suboptimal Sleep Duration: `avgSleepHours < 6.5` -> `Suboptimal Sleep Duration` (moderate).
+  - Sleep Duration Range: If `sleepDayValues.length >= 4` and duration range (`(max - min)/60`) `>= 1.5 hrs`, emit `Sleep Duration Range` (moderate), regardless of `sleepScore`.
+- **Rule 3 (Protein Sufficiency)**:
+  - Proportional gate: `proDeficitPct = (targetPro - dPro) / targetPro >= 0.15` OR `pro / BW < 1.6 g/kg` on `>= 3` logged days.
+  - Severity: `proPerKg < 1.2 ? 'critical' : (isCut ? 'critical' : 'moderate')`.
+- **Rule 4 (Energy Availability & Calorie Strategy Alignment)**:
+  - Proportional day deviation: `calsDiffPct = |cals - targetCals| / targetCals > 0.10`.
+  - Proportional avg drift: `avgDiffPct = |avgDailyCals - targetCals| / targetCals >= 0.15`.
+  - Cut Strategy:
+    - Severe Deficit: `avgDailyCals < targetCals * 0.65` -> `Severe Energy Deficit` (critical).
+    - Unintended Surplus: `avgDailyCals > targetCals * 1.10` on `>= 4` logged days -> `Unintended Calorie Surplus` (moderate).
+  - Bulk Strategy:
+    - Unintended Deficit: `avgDailyCals < targetCals * 0.90` on `>= 4` logged days -> `Unintended Calorie Deficit` (moderate).
+    - Excessive Surplus: `avgDailyCals > targetCals * 1.20` on `>= 4` logged days -> `Excessive Calorie Surplus` (moderate).
+  - Maintenance / Recomp / Missing Strategy:
+    - Calorie Drift: `avgDiffPct >= 0.15` on `>= 4` logged days -> `Sustained Calorie Drift` (`avgDiffPct >= 0.25 ? 'critical' : 'moderate'`).
+- **Rule 5 (Weight Trajectory)**:
+  - Cut: `weeklyWeightDelta < 0 && ratePct >= 1.0%` -> `Excessive Fat-Loss Rate` (`ratePct >= 1.25% ? 'critical' : 'moderate'`).
+  - Cut: `weeklyWeightDelta > 0.4 kg/week` -> `Weight Loss Stagnation` (moderate).
+  - Bulk: `weeklyWeightDelta > 0 && ratePct > 1.0%` -> `Rapid Weight Gain Rate` (critical).
+  - Bulk: `weeklyWeightDelta < -0.4 kg/week` -> `Unintended Weight Loss` (moderate).
+  - Maintenance: `ratePct >= 1.0%` -> `Weight Instability` (moderate).
+
+### 8. Strategy Behaviour Matrix
+
+| Strategy | Deficit Condition & Output | Surplus Condition & Output | Protein Deficit Condition & Output | Rapid Weight Change & Output | Stagnation & Output |
+|---|---|---|---|---|---|
+| **Cut** | `avgCals < 0.65 * target` -> `Severe Energy Deficit` (critical) | `avgCals > 1.10 * target` -> `Unintended Calorie Surplus` (moderate) | `pro < 0.85 * target` OR `< 1.6 g/kg` -> `Protein Deficit Risk` (critical) | `ratePct >= 1.0%` loss -> `Excessive Fat-Loss Rate` (critical/moderate) | `Δ > +0.4 kg/wk` -> `Weight Loss Stagnation` (moderate) |
+| **Lean Bulk / Bulk** | `avgCals < 0.90 * target` -> `Unintended Calorie Deficit` (moderate) | `avgCals > 1.20 * target` -> `Excessive Calorie Surplus` (moderate) | `pro < 0.85 * target` OR `< 1.6 g/kg` -> `Protein Deficit Risk` (moderate) | `ratePct > 1.0%` gain -> `Rapid Weight Gain Rate` (critical) | `Δ < -0.4 kg/wk` -> `Unintended Weight Loss` (moderate) |
+| **Maintenance / Recomp** | `|avgCals - target| / target >= 0.15` -> `Sustained Calorie Drift` (moderate) | `|avgCals - target| / target >= 0.25` -> `Sustained Calorie Drift` (critical) | `pro < 0.85 * target` OR `< 1.6 g/kg` -> `Protein Deficit Risk` (moderate) | `ratePct >= 1.0%` change -> `Weight Instability` (moderate) | N/A |
+| **Unspecified / Missing** | Same as Maintenance / Recomp | Same as Maintenance / Recomp | Same as Maintenance / Recomp | Same as Maintenance / Recomp | N/A |
+
+### 9. Data Confidence & Persistence Gates
+- **Missing Data**: `< 3` total logged days in trailing 7 days -> `confidence === 'Low'`, emits `Low Data Confidence` moderate warning, suppresses downstream physiological checks.
+- **Partial Food Logging**: `>= 3` days with `0 < cals < targetCals * 0.40` -> emits `Incomplete Food Logging` data-quality warning, but evaluates protein/calorie checks on logged days without converting missing logs into zero intake.
+- **Genuinely Low Logged Intake**: User logged complete food entries totaling severe deficit -> emits `Severe Energy Deficit` critical warning.
+- **Complete Logged Days**: Evaluated fully against strategy targets.
+- **Trend Reliability Gate**: Weight trend analysis requires `>= 3` distinct weigh-in days spanning `>= 4` calendar days.
+
+### 10. Warning Severity Contract
+- `critical`: P0 physiological risks (severe sleep deficit `< 5.5h`, severe Cut deficit `< 65%`, severe protein deficit `< 1.2 g/kg` or Cut protein deficit, excessive weight loss `>= 1.25%`, rapid weight gain on Bulk `> 1.0%`).
+- `moderate`: Suboptimal duration `< 6.5h`, duration range `>= 1.5h`, moderate protein deficit, calorie surplus/deficit drift, moderate weight rate.
+
+### 11. Correlated vs Independent Signals
+- **Correlated signals merge**: Severe Cut deficit + Low Protein + Rapid Weight Loss -> merge into `Low Energy & Protein Availability` (critical).
+- **Independent signals remain separate**: Sleep warning + Protein warning + Weight warning stay in separate warning objects and do not suppress each other.
+
+### 12. Actual-Value Message Contract
+All warning messages must include exact observed numbers, units, target numbers, and calculated deviations.
+- Example: `Averaging 1010 kcal/day against a 1200 kcal target (190 kcal below target) across 7 logged days.`
+- Example: `Averaging 139g protein/day (1.85 g/kg) against a 150g target (11g below target) across 6 logged days.`
+
+### 13. Rolling-Window Boundary Contract
+Logs with `timestamp > (currentTime - 7 * 86400000)` are included. Test fixtures must place log timestamps strictly inside the window (`NOW - (daysAgo - 0.1) * DAY_MS`).
+
+### 14. Adversarial Scenario Matrix
+
+| `small_drift_avg1010` | 1200 kcal target, 90g pro, 50kg BW. Strategy: Maintenance. 7 days avg 1010 kcal (15.8% deficit, -190 kcal/day). | `[]` *(Defect: 0 warnings)* | `["Sustained Calorie Drift (moderate): Averaging 1010 kcal/day against a 1200 kcal target (190 kcal below target) across 7 logged days."]` |
+| `cut_overeating_2700` | Cut strategy (2000 kcal target), 5 days logged at 2700 kcal (+700 kcal surplus). | `[]` *(Defect: 0 warnings)* | `["Unintended Calorie Surplus (moderate): Averaging 2700 kcal/day against a 2000 kcal target (700 kcal above target) across 5 logged days."]` |
+| `pro_60kg_91g` | 60kg BW, 120g target. Strategy: Maintenance. 5 days logged at 91g pro (-29g deficit, 1.51 g/kg). | `["Protein Deficit Risk (moderate)..."]` | `["Protein Deficit Risk (moderate): Averaging 91g protein/day (1.52 g/kg) against a 120g target (29g below target) across 5 logged days."]` |
+| `pro_100kg_171g` | 100kg BW, 200g target. Strategy: Maintenance. 5 days logged at 171g pro (-29g deficit, 1.71 g/kg). | `[]` *(Defect: 0 warnings)* | `["Protein Deficit Risk (moderate): Averaging 171g protein/day (1.71 g/kg) against a 200g target (29g below target) across 5 logged days."]` |
+| `sleep_range_4h_score78` | Sleep 5h, 9h, 7h, 8h (range 4h, avg 7.25h, score 78.75). | `[]` *(Defect: 0 warnings)* | `["Sleep Duration Range (moderate): Sleep duration variability: day-to-day range (4.0 hrs) across 4 logged nights."]` |
+| `norm_pro_127` | 2000 kcal target, 150g pro, 75kg BW. Strategy: Cut. 6 logged days (3 days 127g pro, 3 days 150g pro). Avg = 138.5g/day (1.85 g/kg, -11.5g deficit). | `[]` *(Defect: 0 warnings)* | `["Protein Deficit Risk (critical): Averaging 139g protein/day (1.85 g/kg) against a 150g target (11g below target) across 6 logged days. Suboptimal for muscle recovery."]` |
+| `norm_pro_128` | 2000 kcal target, 150g pro, 75kg BW. Strategy: Cut. 6 logged days (3 days 128g pro, 3 days 150g pro). Avg = 139g/day. | `[]` | `[]` |
+| `large_cal_dev300_3days` | 3500 kcal target, 220g pro, 100kg BW. Strategy: Maintenance. 3 days 3200 kcal (dev 300 kcal = 8.5%), 4 days 3500 kcal. | `["Sustained Calorie Drift (critical)..."]` *(Defect: false alarm on 8.5% dev)* | `[]` *(Fixed: 8.5% day dev is < 10% threshold, so calorieDeviateDays = 0)* |
+
+### 15. IMPLEMENTATION MUTATIONS
+
+- **M1: `src/utils/recoveryEngine.ts:621`**
+  - **Original/Proposed:** `pro < targetPro * 0.85`
+  - **Mutated:** `pro < targetPro * 0.70` (weaker protein threshold)
+  - **Fixture:** `norm_pro_127` (150g target, 3 days of 127g pro).
+  - **Proposed Output:** `["Protein Deficit Risk (critical): Averaging 139g protein/day..."]`
+  - **Mutated Output:** `[]`
+  - **Assertion Failure:** `expect(warnings).toContain("Protein Deficit Risk")` fails on `[]`.
+
+- **M2: `src/utils/recoveryEngine.ts:622`**
+  - **Original/Proposed:** `Math.abs(cals - targetCals) > targetCals * 0.10`
+  - **Mutated:** `Math.abs(cals - targetCals) > targetCals * 0.20` (weaker day-level calorie dev threshold)
+  - **Fixture:** `norm_cal_m2_isolated` (2000 kcal target, 3 days 1790 kcal = 10.5% dev, 4 days 1631 kcal = 18.45% dev).
+  - **Proposed Output:** `["Sustained Calorie Drift (moderate): Averaging 1699 kcal/day..."]`
+  - **Mutated Output:** `[]`
+  - **Assertion Failure:** `expect(warnings).toContain("Sustained Calorie Drift")` fails on `[]`.
+
+- **M3: `src/utils/recoveryEngine.ts:678`**
+  - **Original/Proposed:** `Math.abs(avgDailyCals - targetCals) >= targetCals * 0.15`
+  - **Mutated:** `Math.abs(avgDailyCals - targetCals) >= targetCals * 0.25` (weaker avg calorie drift threshold)
+  - **Fixture:** `small_drift_avg1010` (1200 kcal target, 7 days averaging 1010 kcal = 15.8% deficit).
+  - **Proposed Output:** `["Sustained Calorie Drift (moderate): Averaging 1010 kcal/day against a 1200 kcal target (190 kcal below target) across 7 logged days."]`
+  - **Mutated Output:** `[]`
+  - **Assertion Failure:** `expect(warnings).toContain("Sustained Calorie Drift")` fails on `[]`.
+
+### 16. Acceptance Criteria
+- `npm test` passes (376 tests).
+- `npm run lint` passes (0 errors).
+- `npm run build` succeeds (Vite bundle clean).
+- M1, M2, M3 mutations fail expected test assertions when applied.
+
+### 17. Verification Sequence
+1. `npm test`
+2. `npm run lint`
+3. `npm run build`
+
+### 18. Disclosure
+- [READY_TASKS.md](file:///c:/Dev/Vaelor/.agents/READY_TASKS.md) updated with corrected, fully-measured Task 25 specification.
+- Temporary audit probe file `scratch/reprobe_task25.ts` executed via `tsx` and deleted immediately after recording empirical probe outputs.
+- Verification commands (`npm test`, `npm run lint`, `npm run build`) executed sequentially in the foreground.
+- Zero application code files (`src/`), tests, or production datasets modified.

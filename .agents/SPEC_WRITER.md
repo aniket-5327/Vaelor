@@ -6,6 +6,23 @@ Read these files first, in order:
 
 Do NOT implement anything.
 
+# AUDIT / SPEC MODE GATE
+
+This is strictly an AUDIT / SPECIFICATION task.
+- Read source code and trace architecture.
+- Create and run temporary probes when measurement is required.
+- Do NOT edit application source code.
+- Do NOT modify production tests.
+- Do NOT implement fixes.
+- May append or update `.agents/READY_TASKS.md` with the resulting specification.
+- Stop immediately after producing the requested specification.
+
+# SOURCE OF TRUTH & MEASUREMENT CONSISTENCY
+
+- Previous assistant messages, model summaries, READY_TASKS entries, and memory files are CONTEXT, NOT EVIDENCE.
+- Read actual source files, run probes, and verify current repo state.
+- **Measurement Consistency Gate**: If arithmetic and probe output disagree, STOP. Investigate the cause and document the true measured result before writing the specification.
+
 # OBJECTIVE
 
 Perform one bounded engineering investigation of the target feature.

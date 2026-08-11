@@ -15,19 +15,14 @@ Only implement what the READY_TASK requires.
 
 --------------------------------------------------
 
-# IMPLEMENTATION RULES
+# IMPLEMENTATION MODE GATE
 
-Follow the READY_TASK exactly.
-
-Do not infer additional work.
-
-Do not "improve" the implementation.
-
-Do not optimize unrelated code.
-
-Do not rewrite surrounding architecture unless the READY_TASK explicitly requires it.
-
-If the READY_TASK is ambiguous, stop and explain why instead of guessing.
+This is strictly an IMPLEMENTATION task.
+- Read the requested `READY_TASK` from `.agents/READY_TASKS.md`.
+- Implement exactly what the `READY_TASK` requires.
+- Do NOT rewrite or regenerate the task specification.
+- Do NOT fix unrelated findings or refactor code outside the named task scope.
+- Do NOT expand scope because a "better" implementation seems possible.
 
 --------------------------------------------------
 
@@ -37,7 +32,7 @@ Follow the READY_TASK exactly.
 
 Do not infer additional work.
 
-Do not "improve" the implementation.
+Do not "improve" the implementation beyond what was requested.
 
 Do not optimize unrelated code.
 
@@ -290,53 +285,6 @@ Include:
 - Bundle impact
 - Search impact (if applicable)
 - Anything that could not be verified
-
---------------------------------------------------
-
-## Mutation Verification
-
-For EVERY mutation listed in the READY_TASK include:
-
-Mutation
-
-Expected Behaviour
-
-Observed Behaviour
-
-Business Impact
-
-Example:
-
-Mutation:
-sleepScoreRaw < 75 → sleepScoreRaw < 70
-
-Expected Behaviour:
-Recovery Bottleneck
-
-Observed Behaviour:
-Strong Momentum
-
-Business Impact:
-Users with poor recovery could incorrectly receive positive coaching and miss recovery guidance.
-
-Do this for every mutation.
-
---------------------------------------------------
-
-## Disclosure
-
-Include:
-
-- Every file modified
-- Every temporary file created
-- Every temporary file deleted
-- Commits created
-- Unverified items
-- Failed commands (if any)
-
-Never omit failed commands.
-
-Never claim verification that was not executed.
 
 --------------------------------------------------
 

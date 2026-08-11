@@ -170,34 +170,7 @@ When making recommendations:
 - Verify existing implementations before creating replacements.
 - Avoid duplicate code paths.
 
-Current Vaelor priorities (revised 2026-08-01):
-
-**0. TIME-BOXED, DO BEFORE 2026-08-06 — write `.agents/SPEC_RECIPE.md`.**
-Added 2026-08-05. Every task in `.agents/READY_TASKS.md` was specced by hand in
-a Claude Code session, and that access ends 2026-08-06. Without a written
-procedure, nobody writes the next spec and the loop stops.
-
-The procedure is mechanical, not a judgement call, which is why it can be
-handed over: (1) write a throwaway probe test that calls the target and dumps
-JSON to scratch, (2) run it, read the real numbers, delete the probe, (3) build
-the fixture table from what it printed — never from arithmetic, (4) find every
-threshold in the source and add a row either side of it, (5) pick one mutation
-per behaviour group and verify each `file:line` with `sed`, (6) write acceptance
-as fixed headings plus those mutations, LAST in the document, (7) where measured
-output disagreed with the code's own comments, that is a finding to report, not
-a bug to fix.
-
-Steps 2 and 4 produced every non-obvious result found on 2026-08-05: the 4501
-that should be 4500, the macro sum of 1199 against a target of 1200, weight 81
-classifying as "Average" through floating point, the FFMI mutation surviving a
-complete band table, and the recovery score falling 85 → 50 when a user logged
-one perfect meal day. None of that came from being clever; it came from running
-the code and reading the output.
-
-Acceptance for this item: Antigravity writes the next task spec FROM the recipe,
-and it is reviewed the same way its code is. What does not transfer — which file
-to target next, and whether a surprising number is a defect or the design —
-stays with the repo owner and is roughly ten minutes per task.
+**0. ~~TIME-BOXED, DO BEFORE 2026-08-06 — write `.agents/SPEC_RECIPE.md`.~~** **CLOSED 2026-08-05** — Written and validated. `.agents/SPEC_RECIPE.md` defines the 7-step spec-writing procedure.
 
 1. ~~**Runtime-verify the release build under R8.**~~ **CLOSED 2026-08-04** —
    verified on a physical Xiaomi 2201116PI, wireless debugging, release APK

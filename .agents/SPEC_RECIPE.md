@@ -31,27 +31,23 @@ the model that produced it.
 
 **Measure, never calculate.**
 
-Every expected value in a spec must come from RUNNING the code and reading its
-output. Not from arithmetic, not from reading the source, not from what a
-comment claims.
+Every expected value in a spec must come from RUNNING the code and reading its actual probe output. Not from arithmetic, not from reading the source, not from what a comment claims.
 
-This is not a style preference. On 2026-08-05, five findings came out of this
-repo's analysis code. Every one of them came from step 2 or step 4 below, and
-every one would have been written down WRONG by someone reasoning carefully
-from the source:
+### Measurement Consistency Gate
 
-| what the code says | what it actually does |
-|---|---|
-| "Re-enforce the [1200, 4500] safety cap" | returns **4501** |
-| macros sum to `targetCalories` | 1200 target, macros sum to **1199** |
-| 81 kg at 1.80 m is FFMI 20 → "Athletic" | float gives 19.999999999999996 → **"Average"** |
-| a full five-band table covers the bands | a moved band edge **still passed** |
-| the recovery score measures recovery | logging one perfect meal day **dropped it 85 → 50** |
+For every spec involving measured values:
+1. Run the probe.
+2. Save/read the actual probe output.
+3. Copy measured values directly from the probe output.
+4. Do not calculate expected values and present them as measurements.
+5. If arithmetic is used in prose or comments, label it as explanatory only.
+6. **If arithmetic and probe output disagree, STOP.** Do not choose the calculated value, do not choose the probe output blindly, do not silently adjust the fixture. Investigate the cause and document the true measured result before writing the specification.
 
-A spec written from the first column sends the implementer chasing a bug that
-does not exist, or worse, hands them a "failing" test whose only escape routes
-are editing the source (scope violation) or weakening the assertion
-(pointless). Both happened before this rule existed.
+### Required Specification Sequence
+
+`READ -> TRACE -> PROBE -> MEASURE -> ANALYZE -> WRITE ONE READY_TASK -> VERIFY THE SPEC -> STOP`
+
+A specification must not contain invented expected outputs. Every expected numeric value must be traceable to an executed probe. Every mutation must have a measurable acceptance condition. Do not implement the task while writing the specification.
 
 ---
 

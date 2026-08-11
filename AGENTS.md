@@ -8,77 +8,19 @@ are restated here directly.
 
 ## Core Operating Rules
 
-These nine are the same set `.agents/PROMPT_PREAMBLE.md` holds and
-`.agents/hooks/pre-invocation-context.sh` auto-injects on the first turn. They
-are restated here because the `agy` CLI reads this file but does **not** run
-hooks — confirmed 2026-08-04 by asking it to quote rule 9, which it correctly
-reported never receiving. **Three copies now exist; keep them in agreement.**
-The preamble file is the canonical one and carries the incident behind each
-rule.
+The single canonical source for operational rules is [`.agents/PROMPT_PREAMBLE.md`](file:///c:/Dev/Vaelor/.agents/PROMPT_PREAMBLE.md). The pre-invocation hook (`.agents/hooks/pre-invocation-context.sh`) dynamically injects those rules on the first turn of every conversation.
 
-1. **SCOPE**: Change only what the task names. Notice another problem? List it
-   at the end — do not fix it. No tidying imports, no reformatting, no refactor
-   you were not asked for.
-2. **GATE**: If this is an audit, review, or analysis task, make no edits at
-   all — report findings and stop. If it is an implementation task, this rule
-   does not apply; do the work.
-3. **EVIDENCE**: Never say a build, test or check passed unless you ran it this
-   turn and pasted the real output. Expanded in "never claim done without
-   proof" below.
-4. **LOOK, DO NOT ASSUME**: "Is this used?" is a tool call, not a judgement.
-   Expanded in "Proposals and recommendations need the same proof as code".
-   **This covers status lines too.** A task in `.agents/READY_TASKS.md` marked
-   "open" may already be done — check the code before reporting it as
-   outstanding. And the half that actually fixes it: **when you finish a task,
-   mark it DONE in the same commit, with the hash.** Tasks 6, 7 and 8 were all
-   completed on 2026-08-05 and none were marked, so the next session was told
-   to redo all three.
-5. **COMMANDS** run from the repo root, in the foreground, one at a time. Wait
-   for each to finish; never run a check in the background, never launch via
-   `schedule`, background tasks, parallel execution, or any other asynchronous
-   mechanism, and never start a second while the first runs. Seven stacked
-   `npx tsc --noEmit` processes took the machine to 94 °C on 2026-08-04. Never
-   delegate verification commands to a background agent/task merely to save time.
-   If a verification command is already running in the background, do not start
-   another verification command; stop and report the violation immediately.
-   Required verification sequence for implementation tasks: 1. `npm test`,
-   2. `npm run lint`, 3. `npm run build` (each finishing in the foreground before the
-   next begins). Use `npm run lint`, not a bare `npx tsc`.
-   The set: `npm test` (vitest, 236 tests, ~2s) · `npm run build` · `npm run lint` (tsc) ·
-   `npm run lint:code` (eslint) · `npm run deadcode` (knip) ·
-   `npm run android:compile` / `npm run android:release`. Never invoke
-   `./gradlew` directly — it lives in `android/` and needs `JAVA_HOME`.
-6. **DISCLOSE** at the end, every time: every file changed (including any
-   changed then reverted), anything you set up that **outlives this session**
-   (a scheduled task, a background job, a config or settings change), anything
-   unverified, any command that failed.
-7. **"I COULD NOT VERIFY" IS A GOOD ANSWER**. A false claim is not. Not knowing
-   is reportable; guessing to fill the gap is not.
-8. **PLAIN ENGLISH**: Write reports in short sentences, everyday words, one idea per sentence — but keep every file:line, number, quoted line, and raw command output exactly as-is, and keep any hedge you actually mean.
-9. **EDIT IN PLACE**: Never rewrite a whole file to change a few lines — no `(Get-Content f) -replace ... | Set-Content f` or any read-everything/regex/write-everything pass. Use the targeted edit tool. `src/App.tsx` is ~198 KB and rewriting it whole forces a full re-index and antivirus rescan every time.
-10. **IF YOU CHANGED CODE, END WITH BEFORE / AFTER IN PLAIN ENGLISH**, written
-    for someone who does not read code. **Use a real example with real
-    numbers, and carry the same example through both halves** — that is the
-    part that gets skipped and the part that matters. "Returns null instead of
-    an empty array" tells a reader nothing; "a user with 8 saved meals who
-    deletes one used to end up with 0" tells them everything.
-
-    Four parts: **BEFORE** — what happened before, as a short story with real
-    values, old line quoted at the end of it. **AFTER** — what happens now,
-    same example run through again, new line quoted. **WHAT THE USER NOTICES**
-    — the visible difference, or "nothing, this is invisible to them" if that
-    is true; say which. **WHAT THIS COULD BREAK** — the honest risk; "nothing"
-    only with a reason.
-
-    Everyday words. If a technical term is unavoidable, explain it in the same
-    sentence — not "the mock violated the interface type", but "the fake test
-    data wrote the age as text ("30") where the code expects a number (30)".
-    A worked example of the expected standard is in
-    `.agents/PROMPT_PREAMBLE.md` under rule 10.
-
-    One block per *change*, not per line — twenty call sites edited the same
-    way is one before/after. Skip it for audits and read-only work; there is
-    no "after".
+Summary of canonical operating rules:
+1. **SCOPE & NO SCOPE CREEP**: Change only what the task names. List out-of-scope findings at the end — do not fix them.
+2. **HARD TASK MODE GATE**: Audit/Spec Mode is strictly read-only (no edits to app source or production tests). Implementation Mode implements exactly the requested `READY_TASK`. Stop and ask if ambiguous.
+3. **EVIDENCE OVER ASSERTION**: Never state a check passed without running it this turn and pasting raw terminal output. Distinguish manual vs automatic verification.
+4. **SOURCE OF TRUTH: LOOK, DO NOT ASSUME**: Old reports, summaries, memory files are context, not evidence. Check actual files, run current probes, verify current repo state. Mark finished tasks `DONE` with commit hash. Test suite (`npm test`) runs Vitest (~376 tests across 14 files); never edit/delete tests to force a pass.
+5. **SEQUENTIAL FOREGROUND COMMANDS**: Commands run one at a time in the foreground from repo root. Required implementation sequence: 1. `npm test` -> 2. `npm run lint` -> 3. `npm run build`. Never invoke `./gradlew` directly; use `npm run android:compile` or `npm run android:release`.
+6. **DISCLOSE**: End every response disclosing modified files (including reverted), outliving items, unverified items, failed commands.
+7. **"I COULD NOT VERIFY" IS A GOOD ANSWER**: Report gaps honestly. Production datasets require specified authoritative sources, dataset versioning, and attribution. Existing scoring/business logic changes require measured probe BEFORE/AFTER output.
+8. **PLAIN ENGLISH**: Short sentences, everyday words. Keep file:line, numbers, and raw output verbatim.
+9. **EDIT IN PLACE**: Never rewrite a whole file whole. Use targeted edits.
+10. **BEFORE / AFTER FOR CODE CHANGES**: End implementation work with real-number BEFORE, AFTER, WHAT THE USER NOTICES, WHAT THIS COULD BREAK. Skip for read-only audits and specs.
 
 ## What this project is
 

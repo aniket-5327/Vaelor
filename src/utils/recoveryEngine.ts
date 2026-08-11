@@ -581,7 +581,7 @@ export function computeRecoveryData({
         severity: 'critical',
         message: `Averaging ${avgSleepHours.toFixed(1)} hrs sleep/night across ${sleepDayValues.length} nights logged (target 7.0–9.0 hrs). Central recovery severely impaired.`
       });
-    } else if (avgSleepHours < 6.5 || sleepIssueType === 'duration') {
+    } else if (avgSleepHours < 6.5) {
       warnings.push({
         category: 'sleep',
         title: 'Suboptimal Sleep Duration',
@@ -596,15 +596,15 @@ export function computeRecoveryData({
       if (sleepRangeHours >= 1.5) {
         warnings.push({
           category: 'sleep',
-          title: 'Sleep Schedule Variance',
+          title: 'Sleep Duration Range',
           severity: 'moderate',
-          message: `Sleep schedule variability: day-to-day range (${sleepRangeHours.toFixed(1)} hrs) across ${sleepDayValues.length} logged nights disrupts recovery.`
+          message: `Sleep duration variability: day-to-day range (${sleepRangeHours.toFixed(1)} hrs) across ${sleepDayValues.length} logged nights disrupts recovery.`
         });
       }
     }
   }
 
-  // Rule 3: Energy Availability & Protein Sufficiency (Finding 1, 2, 3, 4, 5, 8, 9, 10)
+  // Rule 3 & 4: Energy Availability & Protein Sufficiency (Finding 1, 2, 4, 5)
   if (confidence !== 'Low' && foodDayKeys.length >= 3) {
     let partialLoggingDays = 0;
     let lowProteinDays = 0;
@@ -617,66 +617,94 @@ export function computeRecoveryData({
       const pro = proByDay.get(day) || 0;
 
       if (cals > 0 && cals < targetCals * 0.40) partialLoggingDays++;
-      // Day-level bodyweight relative protein check (Finding 2)
-      if (pro / bodyweight < 1.6 || pro < targetPro - 30) lowProteinDays++;
-      if (Math.abs(cals - targetCals) > 150) calorieDeviateDays++;
+      // Day-level proportional protein deficit check (Rule 3)
+      if (pro < targetPro * 0.85 || pro / bodyweight < 1.6) lowProteinDays++;
+      // Day-level proportional calorie deviation check (Rule 4)
+      if (Math.abs(cals - targetCals) > targetCals * 0.10) calorieDeviateDays++;
     });
 
     if (partialLoggingDays >= 3) {
-      // Finding 5: Incomplete logging suppresses downstream energy/protein warnings
       warnings.push({
         category: 'data_confidence',
         title: 'Incomplete Food Logging',
         severity: 'moderate',
         message: `Incomplete food entries detected on ${partialLoggingDays} days. Daily intake totals may reflect missing logged meals rather than an actual physiological calorie deficit.`
       });
+    }
+
+    const isCut = strategy === 'Cut';
+    const isBulk = strategy === 'Lean Bulk' || strategy === 'Bulk';
+    const isMaintenance = strategy === 'Maintenance' || strategy === 'Recomp' || !strategy;
+
+    const proPerKg = avgDailyPro / bodyweight;
+    const avgCalsRound = Math.round(avgDailyCals);
+    const targetCalsRound = Math.round(targetCals);
+    const calDiff = Math.abs(avgCalsRound - targetCalsRound);
+    const calDirStr = avgDailyCals < targetCals ? 'below target' : 'above target';
+    const avgProRound = Math.round(avgDailyPro);
+    const targetProRound = Math.round(targetPro);
+    const proDiff = Math.abs(avgProRound - targetProRound);
+    const proDirStr = avgDailyPro < targetPro ? 'below target' : 'above target';
+
+    // Corroborated Converging Signal on Cut (Severe deficit + low protein + rapid weight loss)
+    const hasRapidWeightLossOnCut = isCut && hasReliableWeightTrend && currentWeight > 0 && weeklyWeightDelta < 0 && (Math.abs(weeklyWeightDelta) / currentWeight) * 100 > 1.4;
+
+    if (partialLoggingDays < 3 && isCut && (avgDailyCals < targetCals * 0.65 || (avgDailyCals < targetCals - 500 && hasRapidWeightLossOnCut)) && lowProteinDays >= 3 && foodDayKeys.length >= 4) {
+      warnings.push({
+        category: 'energy_availability',
+        title: 'Low Energy & Protein Availability',
+        severity: 'critical',
+        message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal ${calDirStr}) and ${avgProRound}g protein/day (${proPerKg.toFixed(2)} g/kg) across ${foodDayKeys.length} logged days. Severe deficit during a Cut risks muscle mass loss.`
+      });
     } else {
-      const isCut = strategy === 'Cut';
-      const isBulk = strategy === 'Lean Bulk' || strategy === 'Bulk';
-      const isMaintenance = strategy === 'Maintenance' || strategy === 'Recomp' || !strategy;
-
-      const proPerKg = avgDailyPro / bodyweight;
-      const avgCalsRound = Math.round(avgDailyCals);
-      const targetCalsRound = Math.round(targetCals);
-      const calDiff = Math.abs(avgCalsRound - targetCalsRound);
-      const calDirStr = avgDailyCals < targetCals ? 'below target' : 'above target';
-      const avgProRound = Math.round(avgDailyPro);
-      const targetProRound = Math.round(targetPro);
-      const proDiff = Math.abs(avgProRound - targetProRound);
-      const proDirStr = avgDailyPro < targetPro ? 'below target' : 'above target';
-
-      // Finding 8: Corroborated Converging Signal on Cut (Severe deficit + low protein + rapid weight loss)
-      const hasRapidWeightLossOnCut = isCut && hasReliableWeightTrend && currentWeight > 0 && weeklyWeightDelta < 0 && (Math.abs(weeklyWeightDelta) / currentWeight) * 100 > 1.4;
-
-      if (isCut && (avgDailyCals < targetCals * 0.65 || (avgDailyCals < targetCals - 500 && hasRapidWeightLossOnCut)) && lowProteinDays >= 3 && foodDayKeys.length >= 4) {
+      // Protein Sufficiency Warning (Rule 3)
+      if (lowProteinDays >= 3) {
+        const severity: RecoveryWarning['severity'] = proPerKg < 1.2 ? 'critical' : (isCut ? 'critical' : 'moderate');
         warnings.push({
-          category: 'energy_availability',
-          title: 'Low Energy & Protein Availability',
-          severity: 'critical',
-          message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal ${calDirStr}) and ${avgProRound}g protein/day (${proPerKg.toFixed(2)} g/kg) across ${foodDayKeys.length} logged days. Severe deficit during a Cut risks muscle mass loss.`
+          category: 'protein_sufficiency',
+          title: 'Protein Deficit Risk',
+          severity,
+          message: `Averaging ${avgProRound}g protein/day (${proPerKg.toFixed(2)} g/kg) against a ${targetProRound}g target (${proDiff}g ${proDirStr}) across ${foodDayKeys.length} logged days. Suboptimal for muscle recovery.`
         });
-      } else {
-        // Protein Sufficiency Warning (Finding 2)
-        if (lowProteinDays >= 3) {
-          const severity: RecoveryWarning['severity'] = proPerKg < 1.2 ? 'critical' : (isCut ? 'critical' : 'moderate');
+      }
+
+      // Calorie Strategy Context Warnings (Rule 4)
+      if (isCut) {
+        if (partialLoggingDays < 3 && avgDailyCals < targetCals * 0.65 && foodDayKeys.length >= 4) {
           warnings.push({
-            category: 'protein_sufficiency',
-            title: 'Protein Deficit Risk',
-            severity,
-            message: `Averaging ${avgProRound}g protein/day (${proPerKg.toFixed(2)} g/kg) against a ${targetProRound}g target (${proDiff}g ${proDirStr}) across ${foodDayKeys.length} logged days. Suboptimal for muscle recovery.`
+            category: 'energy_availability',
+            title: 'Severe Energy Deficit',
+            severity: 'critical',
+            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal below target) across ${foodDayKeys.length} logged days. Intake is severely below safety threshold for Cut strategy.`
+          });
+        } else if (avgDailyCals > targetCals * 1.10 && foodDayKeys.length >= 4) {
+          warnings.push({
+            category: 'energy_availability',
+            title: 'Unintended Calorie Surplus',
+            severity: 'moderate',
+            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal above target) across ${foodDayKeys.length} logged days.`
           });
         }
-
-        // Calorie Strategy Context Warning (Finding 1 & 4)
-        if (isBulk && avgDailyCals < targetCals - 250 && foodDayKeys.length >= 4) {
+      } else if (isBulk) {
+        if (partialLoggingDays < 3 && avgDailyCals < targetCals * 0.90 && foodDayKeys.length >= 4) {
           warnings.push({
             category: 'energy_availability',
             title: 'Unintended Calorie Deficit',
             severity: 'moderate',
             message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal below target) across ${foodDayKeys.length} logged days. Intake is below the surplus required for Lean Bulk muscle growth.`
           });
-        } else if (isMaintenance && calorieDeviateDays >= 3 && Math.abs(avgDailyCals - targetCals) >= 300 && foodDayKeys.length >= 4) {
-          const severity: RecoveryWarning['severity'] = Math.abs(avgDailyCals - targetCals) >= 500 ? 'critical' : 'moderate';
+        } else if (avgDailyCals > targetCals * 1.20 && foodDayKeys.length >= 4) {
+          warnings.push({
+            category: 'energy_availability',
+            title: 'Excessive Calorie Surplus',
+            severity: 'moderate',
+            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal above target) across ${foodDayKeys.length} logged days.`
+          });
+        }
+      } else if (isMaintenance) {
+        const avgDiffPct = Math.abs(avgDailyCals - targetCals) / targetCals;
+        if (calorieDeviateDays >= 3 && avgDiffPct >= 0.15 && foodDayKeys.length >= 4) {
+          const severity: RecoveryWarning['severity'] = avgDiffPct >= 0.25 ? 'critical' : 'moderate';
           warnings.push({
             category: 'energy_availability',
             title: 'Sustained Calorie Drift',

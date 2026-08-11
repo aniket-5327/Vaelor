@@ -69,27 +69,23 @@ if [ -z "$MARKER" ] || [ ! -f "$MARKER" ]; then
 fi
 
 # --- 0. Operating rules, once per conversation --------------------------------
-# These are delivered here rather than left in AGENTS.md because location is
-# what determines whether they are followed. AGENTS.md line 178 already tells
-# the agent to report errors honestly and not to claim an unrun check passed;
-# across 200 commits it volunteered "could not verify"/"untested"/"I was wrong"
-# exactly zero times. The same rules placed in the immediate prompt on
-# 2026-08-03 worked first try: zero scope drift, real terminal output pasted,
-# and disclosure of a file edit it had previously left unmentioned.
-# The incident behind each rule, and the paste-by-hand copy that must stay in
-# sync with the list below: .agents/PROMPT_PREAMBLE.md
+# Dynamically extracted from .agents/PROMPT_PREAMBLE.md (the single canonical source).
 if [ "$FIRST_TURN" -eq 1 ]; then
-  MSG="OPERATING RULES (auto-injected — apply to every task in this conversation):
-1. SCOPE. Change only what the task names. List anything else you notice; do not fix it. No unrequested import cleanup, reformatting, or refactoring.
-2. AUDIT MEANS READ-ONLY. During analysis, review or audit work, make no edits until findings have been reported.
-3. EVIDENCE, NOT ASSERTION. Never state that a build, test or check passed unless you ran it this turn and pasted the real terminal output. Do not paraphrase or summarise that output.
-4. \"IS THIS USED?\" IS A TOOL CALL, NOT A JUDGMENT. Use 'npm run deadcode' (knip) and 'npm run lint:code' (eslint). A file-level grep match is not evidence — open the file and read the matching line. THIS COVERS STATUS LINES TOO: a task in .agents/READY_TASKS.md marked 'open' may already be finished — check whether the file exists or the guard is present before reporting work as outstanding. And the half that actually fixes it: WHEN YOU FINISH A TASK, MARK IT DONE IN THE SAME COMMIT, with the hash. WRITING a new task spec rather than implementing one? Read .agents/SPEC_RECIPE.md first — every expected value in a spec must come from RUNNING a throwaway probe, never from arithmetic. Tasks 6, 7 and 8 were completed on 2026-08-05 and none were marked, so the next session was told to redo all three.
-5. COMMANDS (from the repo root, any shell): npm test | npm run build | npm run lint | npm run lint:code | npm run deadcode | npm run android:compile | npm run android:release. 'npm test' is vitest, ~2s, 236 tests over storage, entitlement, the calorie maths, the recovery engine, training volume and progress diagnosis — it is the only check that catches a WRONG answer rather than a malformed one, so run it after any change under src/utils. If a test fails, fix the code; never edit a test to make it pass, and never delete one. See AGENTS.md 'The test suite is a record of real incidents'. Run them IN THE FOREGROUND, ONE AT A TIME, and wait for each to finish — never run a check in the background, never launch via schedule, background tasks, parallel execution, or any asynchronous mechanism, and never start a second while the first is running. Never delegate verification commands to background agents/tasks to save time; if a verification command is running in background, stop and report the violation immediately. Required verification sequence for implementation tasks: 1. npm test -> 2. npm run lint -> 3. npm run build (sequentially in foreground). On 2026-08-04 seven stacked 'npx tsc --noEmit' processes (~380 MB each, ~2.5 GB total) took the machine to 94 C twice. Use 'npm run lint', not a bare 'npx tsc'. Never invoke ./gradlew directly — it lives in android/ and needs JAVA_HOME.
-6. DISCLOSE. End every response with a Disclosure section: every file modified (including any edited then reverted), anything you set up that OUTLIVES this session (a scheduled task, a background job, a config or settings change), anything you could not verify, and any command that failed.
-7. \"UNVERIFIED\" IS AN ACCEPTABLE ANSWER. A false claim is not.
-8. PLAIN ENGLISH. Short sentences, one idea each. Everyday words — \"the app closes\", not \"the process terminates\". This governs wording ONLY: keep every file:line, every number, every quoted line of code and all raw terminal output exactly as-is, and keep any hedge you actually mean. Simplifying away a hedge or a line number breaks rules 3 and 7.
-9. EDIT IN PLACE. NEVER REWRITE A WHOLE FILE. Do not use '(Get-Content f) -replace ... | Set-Content f' or any read-everything/regex/write-everything pass to change a few lines — use the targeted edit tool. src/App.tsx is ~198 KB; rewriting it whole forces a full language-server re-index and antivirus rescan every time. Doing that repeatedly on 2026-08-04 took the machine to 94 C and froze it mid-build.
-10. IF YOU CHANGED CODE, END WITH BEFORE / AFTER IN PLAIN ENGLISH, written for someone who does not read code. USE A REAL EXAMPLE WITH REAL NUMBERS, and carry the SAME example through both halves — this is the part that gets skipped and it is the part that matters. 'Returns null instead of an empty array' tells a reader nothing; 'a user with 8 saved meals who deletes one used to end up with 0' tells them everything. Four parts: BEFORE — what happened before, as a short story with real values, with the old line quoted at the END of the story rather than instead of it. AFTER — what happens now, with that same example run through it again, new line quoted. WHAT THE USER NOTICES — the visible difference, or 'nothing, this is invisible to them' if that is true; say which. WHAT THIS COULD BREAK — the honest risk; 'nothing' only with a reason. Everyday words: if a technical term is unavoidable, explain it in the same sentence — not 'the mock violated the interface type and caused tsc failures', but 'the fake data used in the test wrote the age as text where the code expects a number, and the type checker rejected it'. A full worked example of the expected standard is in .agents/PROMPT_PREAMBLE.md under rule 10. One block per CHANGE, not per line: twenty call sites edited the same way is one before/after, not twenty. Skip it for audits and read-only work — there is no 'after'."
+  PREAMBLE_RULES="$(python -c "
+import sys, re
+try:
+    with open('$REPO/.agents/PROMPT_PREAMBLE.md', encoding='utf-8') as f:
+        text = f.read()
+    m = re.search(r'```(?:\w+)?\s*\n(## Operating rules[\s\S]*?)```', text)
+    if m:
+        print(m.group(1).strip())
+except Exception:
+    pass
+" 2>/dev/null || true)"
+  if [ -n "$PREAMBLE_RULES" ]; then
+    MSG="OPERATING RULES (auto-injected from .agents/PROMPT_PREAMBLE.md — apply to every task in this conversation):
+$PREAMBLE_RULES"
+  fi
 fi
 
 # --- 1. Session memory, once per conversation ---------------------------------

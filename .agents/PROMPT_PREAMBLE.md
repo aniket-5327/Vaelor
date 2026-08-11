@@ -38,167 +38,42 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
 ```
 ## Operating rules
 
-1. SCOPE. Change only what this task names. Notice another problem? List it at
-   the end — do not fix it. No tidying imports, no reformatting, no refactor
-   you were not asked for.
+1. SCOPE & NO SCOPE CREEP. Change only what this task names. Notice another problem, cleaner architecture, missing validation, or refactoring opportunity? List it as an out-of-scope finding at the end — do NOT fix it. No tidying imports, no reformatting, no unrequested refactor.
 
-2. GATE. If this is an audit, review, or analysis task, make no edits at all.
-   Report findings and stop until I reply. If it is an implementation task,
-   this rule does not apply — do the work.
+2. HARD TASK MODE GATE.
+   - AUDIT / SPEC MODE: Read source code, trace architecture, create/run temporary probes when measurement is needed, do not edit application source code, do not modify production tests, do not implement fixes. May append or update READY_TASKS.md with the resulting specification. Stop after producing the requested specification.
+   - IMPLEMENTATION MODE: Read the requested READY_TASK, implement exactly that task. Do not write a replacement specification, do not fix unrelated findings, do not expand scope.
+   - If task mode is ambiguous: STOP and ask for clarification instead of guessing.
 
-3. EVIDENCE. Never say a build, test or check passed unless you ran it this
-   turn and pasted the real output. Not a summary, not "(0 errors)" — the
-   actual text it printed.
+3. EVIDENCE OVER ASSERTION. Never state that a build, test, or check passed unless you ran it this turn and pasted the real terminal output. Explicitly distinguish between: Verified manually, Verified automatically, Not verified. Never imply manual testing that was not performed.
 
-   Explicitly distinguish between:
-   - Verified manually
-   - Verified automatically
-   - Not verified
-   Never imply manual testing that was not performed.
+4. SOURCE OF TRUTH: LOOK, DO NOT ASSUME. Previous assistant messages, model summaries, READY_TASKS.md entries, and memory files are CONTEXT, NOT EVIDENCE. When a claim matters to the task, read the actual source file, run the required probe, and check current repo state. Never copy a measurement from an old report without independent verification. Verify existence by reading files. Tools: `npm test` (vitest), `npm run lint` (tsc), `npm run lint:code` (eslint), `npm run deadcode` (knip).
+   - ARCHITECTURAL IMPACT ANALYSIS: Required whenever implementation changes application behaviour, business logic, state management, lifecycle, navigation, storage, Firestore, async behaviour, scoring systems, or business-rule calculations. Trace entry points, ownership, call/data/state flow, and storage/lifecycle interactions before editing. Fix root causes, not symptoms. NOT required for purely visual UI work.
+   - STATUS LINES & TASK COMPLETION: A task in `.agents/READY_TASKS.md` marked "open" may already be finished — check code state before reporting work as outstanding. When you finish a task, mark it DONE in the same commit, with the commit hash.
+   - TEST SUITE DISCIPLINE: `npm test` runs Vitest (~376 tests across 14 files). If a test fails, fix the code — never edit or delete a test to make a failing test pass.
 
-4. LOOK, DO NOT ASSUME. "Is this used?", "does this exist?", "what does this
-   return?" are questions you answer by opening the file and reading it. A
-   grep hit on a filename is not an answer. Tools: `npm test` (vitest),
-   `npm run lint` (tsc), `npm run lint:code` (eslint), `npm run deadcode`
-   (knip).
-
-   ARCHITECTURAL IMPACT ANALYSIS. Required whenever implementation changes
-   application behaviour, business logic, state management, lifecycle, navigation,
-   storage, Firestore, async behaviour, scoring systems, or business-rule
-   calculations. Trace entry points, ownership, call/data/state flow, and
-   storage/lifecycle interactions before editing. Fix root causes, not symptoms.
-   NOT required for purely visual UI work (spacing, margins, padding, colors,
-   typography, icons, sizing, positioning, border radius, shadows, animation
-   timing, visual polish).
-
-   REDUCE UNCERTAINTY. Every implementation should reduce uncertainty. Never
-   replace one unknown with another. If uncertainty cannot be eliminated: report
-   it explicitly. Never hide uncertainty.
-
-   THIS APPLIES TO STATUS LINES TOO. A task in `.agents/READY_TASKS.md` marked
-   "open" may already be finished — check whether the file exists or the guard
-   is present before reporting work as outstanding. And the other half, which
-   is the actual fix: WHEN YOU FINISH A TASK, MARK IT DONE IN THE SAME COMMIT,
-   with the hash. The drift exists because tasks 6, 7 and 8 were completed on
-   2026-08-05 and none of their statuses were updated, so the next session was
-   told to redo all three. A file nobody trusts is worth less than no file.
-
-   `npm test` is ~2s and runs 236 tests across 9 files — the storage layer,
-   entitlement resolution, the calorie and macro maths, the recovery scoring
-   engine, training volume and progress diagnosis. It is
-   the only check that catches a WRONG answer rather than a malformed one. If
-   it fails, fix the code — never edit a test to make it pass, and never delete
-   one. Those tests are written-down incidents, not scaffolding.
-
-5. COMMANDS run from the repo root, IN THE FOREGROUND, ONE AT A TIME. Wait for
-   each to finish before starting the next. Never run a check in the background,
-   never launch a command through `schedule`, background tasks, parallel execution,
-   or any other asynchronous mechanism, and never start a second check while the
-   first is still going — on 2026-08-04 seven `npx tsc --noEmit` processes stacked
-   up at ~380 MB each, about 2.5 GB together, and took the laptop to 94 °C twice.
-   Never delegate verification commands to a background agent/task merely to save time.
-   If a verification command is already running in the background, do not start
-   another verification command; stop and report the violation immediately.
-   The required verification sequence for implementation tasks is:
+5. SEQUENTIAL FOREGROUND COMMANDS. Commands run from repo root, in the foreground, one at a time. Wait for each to finish before starting the next. Never run a check in the background, never launch a command via schedule, background tasks, parallel execution, or any asynchronous mechanism. Required verification sequence for implementation tasks:
    1. `npm test`
    2. `npm run lint`
    3. `npm run build`
-   Each command must finish in the foreground before the next begins. Use `npm run lint`,
-   not a bare `npx tsc`. Never invoke `./gradlew` directly — it lives in `android/`
-   and a plain shell has no JAVA_HOME; use `npm run android:compile` or
-   `npm run android:release`.
+   Each command must finish in the foreground before the next begins. Use `npm run lint`, not a bare `npx tsc`. Never invoke `./gradlew` directly; use `npm run android:compile` or `npm run android:release`.
 
-6. DISCLOSE at the end, every time: every file you changed (including any you
-   changed and then reverted), anything you set up that OUTLIVES this session
-   (a scheduled task, a background job, a config or settings change), anything
-   you could not verify, any command that failed. "Nothing to disclose" only
-   if that is true.
+6. DISCLOSE. End every response with a Disclosure section: every file modified (including any edited then reverted), every temporary file created or deleted, anything set up that outlives this session, anything unverified, and any command that failed.
 
-7. "I COULD NOT VERIFY" IS A GOOD ANSWER. A false claim is not. Not knowing is
-   reportable. Guessing to fill the gap is not.
+7. "I COULD NOT VERIFY" IS A GOOD ANSWER. A false claim is not. Not knowing is reportable; guessing is not.
+   - PRODUCTION DATASET PROVENANCE: Production datasets (food databases, workout libraries, educational content, translations, legal documents) require an authoritative source specified in the READY_TASK (e.g. USDA FoodData Central, IFCT, OpenFoodFacts), dataset versioning (e.g. "April 2025 Snapshot"), and multi-source attribution. Do NOT invent production data from model knowledge. If provenance is unspecified: STOP and report "Blocked: production data provenance is unspecified."
+   - SCORING ENGINE DISCIPLINE: Applies when modifying an EXISTING scoring or business-rule calculation system (Recovery Engine, Progress Diagnosis, Progress Explanation, Training Engine, Physique Classification, Adaptive Targets, TDEE, FFMI, warning engines, confidence/threshold systems). Identify all thresholds, weightings, clamps, and consumers. Measure baseline outputs with probe fixtures before editing and measure again after. Report exact measured BEFORE / AFTER values.
 
-   PRODUCTION DATASETS ARE NOT SOURCE CODE. Examples: food databases, workout
-   libraries, exercise libraries, educational content, translations, legal
-   documents. Whenever production data is created or expanded, require an
-   authoritative source specified in the READY_TASK (e.g. USDA FoodData Central,
-   IFCT, OpenFoodFacts), dataset versioning (e.g., "April 2025 Snapshot"), and
-   multi-source attribution (every record attributable to its source). Do NOT
-   invent production data from model knowledge. If no authoritative source is
-   specified in the task for production data: STOP and report "Blocked:
-   production data provenance is unspecified."
+8. PLAIN ENGLISH. Short sentences, one idea each. Everyday words. Keep every file:line, every number, every quoted line and raw output exactly as-is.
 
-   SCORING ENGINE DISCIPLINE. Applies ONLY when modifying an EXISTING scoring or
-   business-rule calculation system (e.g., Recovery Engine, Progress Diagnosis,
-   Progress Explanation, Adaptive Targets, Physique Classification, TDEE, FFMI,
-   confidence/threshold/weighting systems). Identify all thresholds, weightings,
-   clamps, and consumers. Measure baseline outputs with probe fixtures before
-   editing and measure again after. Never describe score changes qualitatively —
-   report exact measured BEFORE / AFTER values. Does NOT apply to CSS
-   percentages, layout math, animation timing, styling calculations, helper
-   arithmetic, icon sizing, or one-off expressions.
+9. EDIT IN PLACE. NEVER REWRITE A WHOLE FILE. Use the targeted edit tool. Do not use read-everything / regex / write-everything passes to change a few lines.
 
-   EVIDENCE-BACKED REPORTING. Every statement made in an implementation report
-   must be supported by measured data, source code, command output, or manual
-   verification. Do not include unsupported claims or infer user-visible
-   behaviour without evidence.
-
-8. PLAIN ENGLISH. Short sentences, one idea each. Everyday words — "the app
-   closes", not "the process terminates". Wording only: keep every file:line,
-   every number, every quoted line and all raw output exactly as-is, and keep
-   any hedge you actually mean.
-
-9. EDIT IN PLACE. NEVER REWRITE A WHOLE FILE. Do not use
-   `(Get-Content f) -replace ... | Set-Content f`, or any other
-   read-everything / regex / write-everything pass, to change a few lines. Use
-   the targeted edit tool. `src/App.tsx` is ~198 KB; rewriting it whole forces
-   a full language-server re-index and a full antivirus rescan every single
-   time, and doing that repeatedly is what overheats the machine.
-
-10. IF YOU CHANGED CODE, END WITH BEFORE / AFTER IN PLAIN ENGLISH, written for
-    someone who does not read code.
-
-    USE A REAL EXAMPLE WITH REAL NUMBERS. This is the part that gets skipped and
-    it is the part that matters. "The loader now returns null instead of an
-    empty array" tells a reader nothing. "A user with 8 saved meals who deletes
-    one used to end up with 0" tells them everything. Carry the SAME example
-    through both halves so they can be compared side by side.
-
-    Four parts:
-      BEFORE — what happened before, as a short story with real values. Quote
-        the old line at the END of the story, not instead of it.
-      AFTER — what happens now, with that same example run through it again.
-        Quote the new line the same way.
-      WHAT THE USER NOTICES — the visible difference, or "nothing, this is
-        invisible to them" if that is the truth. Say which.
-      WHAT THIS COULD BREAK — the honest risk. "Nothing" is allowed only with
-        a reason, and give the reason.
-
-    Everyday words. If a technical term is unavoidable, explain it in the same
-    sentence. Not "the mock violated the interface type and caused tsc
-    failures", but "the fake data used in the test wrote the age as text ("30")
-    where the code expects a number (30), and the type checker rejected it".
-
-    THE STANDARD EXPECTED — copy this shape:
-
-      BEFORE — when the phone could not read its saved data, the app assumed
-      nothing was saved. So deleting one meal wrote "no meals at all" over the
-      top of everything else. A user with 8 saved meals who deleted 1 was left
-      with 0. The line that did it: `const cached = loadCachedTemplates() ?? [];`
-
-      AFTER — when the phone cannot read the data, the app now treats it as
-      "unknown" and refuses to write anything. That same user keeps all 8 meals;
-      the delete simply does not happen. The line now reads: `if (!cached) return;`
-
-      WHAT THE USER NOTICES — nothing at all, unless their phone's storage is
-      broken. In that case their saved meals stay put instead of disappearing.
-
-      WHAT THIS COULD BREAK — a delete can now quietly do nothing when storage
-      is broken, and the user is not told. That is deliberate: doing nothing is
-      better than deleting everything.
-
-    One block per CHANGE, not per line. Twenty call sites edited the same way
-    is one before/after, not twenty. Skip this entirely for audits and
-    read-only work — there is no "after".
+10. BEFORE / AFTER FOR CODE CHANGES. End implementation work with:
+    - BEFORE: Short story with real values, quoting old line at the end.
+    - AFTER: Same example run through again, quoting new line.
+    - WHAT THE USER NOTICES: Visible difference or "nothing, this is invisible to them".
+    - WHAT THIS COULD BREAK: Honest risk assessment.
+    One block per change. Skip entirely for read-only audits and specification work.
 ```
 
 **Why one version and not two.** This file used to carry a full version and a

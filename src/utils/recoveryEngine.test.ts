@@ -943,4 +943,62 @@ describe("recoveryEngine", () => {
       expect(bulkResult.warnings.find(w => w.category === "energy_availability")).toBeDefined();
     });
   });
+
+  describe("Group 13 — Task 25 Implementation Mutation Verification Fixtures", () => {
+    it("M1: norm_pro_127 protein deficit boundary (0.85 * targetPro)", () => {
+      // 2000 kcal, 150g pro target, 75kg BW, Cut.
+      // 6 logged days: 3 days 127g pro (1.693 g/kg, 15.3% deficit < 0.85 threshold), 3 days 150g pro.
+      const foodLogs = [
+        food(0, 2000, 127, 200, 60), food(1, 2000, 127, 200, 60), food(2, 2000, 127, 200, 60),
+        food(3, 2000, 150, 200, 60), food(4, 2000, 150, 200, 60), food(5, 2000, 150, 200, 60),
+      ];
+      const result = computeRecoveryData({
+        foodLogs, sleepLogs: DAYS7.slice(0, 6).map(d => sleep(d, 480)), weightLogs: [],
+        currentTime: NOW, targetCals: 2000, targetPro: 150, targetCarbs: 200, targetFats: 60, strategy: "Cut", bodyweightFallback: 75
+      });
+
+      const proWarn = result.warnings.find(w => w.title === "Protein Deficit Risk");
+      expect(proWarn).toBeDefined();
+      expect(proWarn?.severity).toBe("critical");
+      expect(proWarn?.message).toContain("Averaging 139g protein/day (1.85 g/kg)");
+    });
+
+    it("M2: norm_cal_m2_isolated day-level calorie deviation boundary (0.10 * targetCals)", () => {
+      // 2000 kcal target, Maintenance. 6 logged days: 3 days 1790 kcal (10.5% dev), 3 days 1900 kcal (5% dev).
+      // Total cals = 3*1790 + 3*1900 = 11070 / 6 = 1845 kcal (7.75% avg dev).
+      // Wait, 3 days 1790 kcal (dev 210 > 200) and 3 days 1750 kcal (dev 250 > 200).
+      // Total cals = 3*1790 + 3*1608 = 10194 / 6 = 1699 kcal (15.05% avg dev).
+      const foodLogs = [
+        food(0, 1790, 150, 200, 60), food(1, 1790, 150, 200, 60), food(2, 1790, 150, 200, 60),
+        food(3, 1608, 150, 200, 60), food(4, 1608, 150, 200, 60), food(5, 1608, 150, 200, 60),
+      ];
+      const result = computeRecoveryData({
+        foodLogs, sleepLogs: DAYS7.slice(0, 6).map(d => sleep(d, 480)), weightLogs: [],
+        currentTime: NOW, targetCals: 2000, targetPro: 150, targetCarbs: 200, targetFats: 60, strategy: "Maintenance", bodyweightFallback: 75
+      });
+
+      const calWarn = result.warnings.find(w => w.title === "Sustained Calorie Drift");
+      expect(calWarn).toBeDefined();
+      expect(calWarn?.severity).toBe("moderate");
+      expect(calWarn?.message).toContain("Averaging 1699 kcal/day");
+    });
+
+    it("M3: small_drift_avg1010 average calorie drift boundary (0.15 * targetCals)", () => {
+      // 1200 kcal target, Maintenance. 7 days logged: 3 days 756 kcal, 4 days 1200 kcal.
+      // Total cals = 3*756 + 4*1200 = 7068 / 7 = 1010 kcal/day (15.83% deficit).
+      const foodLogs = [
+        food(0, 756, 90, 100, 30), food(1, 756, 90, 100, 30), food(2, 756, 90, 100, 30),
+        food(3, 1200, 90, 100, 30), food(4, 1200, 90, 100, 30), food(5, 1200, 90, 100, 30), food(6, 1200, 90, 100, 30),
+      ];
+      const result = computeRecoveryData({
+        foodLogs, sleepLogs: DAYS7.map(d => sleep(d, 480)), weightLogs: [],
+        currentTime: NOW, targetCals: 1200, targetPro: 90, targetCarbs: 100, targetFats: 30, strategy: "Maintenance", bodyweightFallback: 50
+      });
+
+      const calWarn = result.warnings.find(w => w.title === "Sustained Calorie Drift");
+      expect(calWarn).toBeDefined();
+      expect(calWarn?.severity).toBe("moderate");
+      expect(calWarn?.message).toContain("Averaging 1010 kcal/day");
+    });
+  });
 });
