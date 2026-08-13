@@ -56,11 +56,15 @@ nutrition lookups), and is distributed via Google Play. Your use of those servic
 also governed by their terms. We are not responsible for third-party data accuracy
 (including nutrition values returned by external sources).
 
-## 9. Subscriptions
+## 9. Subscriptions and Vaelor Plus
 
-Vaelor is currently provided **free of charge** and has **no paid subscription**. If we
-introduce paid features in future, separate **Subscription** and **Refund** terms and
-in-purchase disclosures will apply and will be presented before any charge.
+Vaelor offers two service levels: a **Free tier** and a paid **Vaelor Plus** tier.
+
+* **App-granted free trial:** New accounts automatically receive a 45-day Vaelor Plus trial upon completing onboarding. This trial requires **no payment method** and **does not automatically convert** into a paid subscription. When the 45-day trial period elapses, your account returns to the Free tier unless you choose to purchase a subscription.
+* **Paid subscriptions:** You may choose to purchase Vaelor Plus through **Google Play Billing**. Paid subscriptions are offered as **monthly** or **yearly** plans.
+* **Auto-renewal:** Paid subscriptions automatically renew for successive billing periods (monthly or yearly) unless cancelled. Your Google Play account will be charged at the start of each renewal period.
+* **Cancellation:** You can cancel auto-renewal at any time through your Google Play account settings. Cancelling stops future renewal charges; your Vaelor Plus access will continue through the end of the already-paid billing period.
+* **Disclosures and policies:** Purchase prices, billing frequency, renewal terms, and required purchase disclosures are presented before purchase. For complete details regarding billing, auto-renewal, cancellation, and refunds, see our separate **Subscription Policy** and **Refund Policy**, which form part of these Terms.
 
 ## 10. Disclaimers and limitation of liability
 
