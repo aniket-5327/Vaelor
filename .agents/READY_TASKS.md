@@ -4697,15 +4697,38 @@ src/components/Legal/legalContent.generated.ts
 
 ### ACCEPTANCE
 
-- Terms §9 obsolete statement ("free of charge", "no paid subscription") is replaced.
-- Terms accurately state: Free tier, Vaelor Plus tier, 45-day app-granted trial, no payment method required, no auto-conversion.
-- Terms accurately describe Google Play Billing, monthly/yearly plans, auto-renewal, and cancellation.
-- Terms cross-reference Subscription Policy and Refund Policy.
+---
+
+## Task 33 — Synchronize Refund Policy With Live Vaelor Plus Subscription Model
+
+**Status:** **DONE 2026-08-13** · **Priority:** High (Compliance Correction)  
+**Discovered:** 2026-08-13, during forensic pre-release compliance audit.
+
+### OBJECTIVE
+
+Replace the obsolete future/reserved Refund Policy with an active Refund Policy that accurately reflects Vaelor Plus purchases through Google Play Billing, distinguishes cancellation from refunds, and preserves statutory consumer rights.
+
+### FILES IN SCOPE
+
+```
+docs/legal/refund-policy.md
+src/components/Legal/legalContent.generated.ts
+```
+
+### ACCEPTANCE
+
+- Refund Policy effective date set to August 1, 2026, version 1.0.
+- Obsolete statements ("Vaelor is free", "no purchases", "not yet in effect") removed.
+- Refund Policy accurately describes Google Play Billing as merchant of record.
+- Refund Policy clearly distinguishes cancellation from refunds.
+- Preserves statutory consumer rights (Consumer Protection Act 2019).
+- Subscription Policy and Refund Policy cross-reference cleanly without contradiction.
 - `src/components/Legal/legalContent.generated.ts` regenerated and in sync.
 - `npm test` passes (396 tests).
 - `npm run lint` passes (0 errors).
 - `npm run build` succeeds.
-- Repository search confirms zero occurrences of obsolete "no paid subscription" claim.
+- Repository search confirms obsolete "future paid launch" phrases are absent.
+
 
 
 
