@@ -33,7 +33,7 @@ The trial is granted once per account.
 ## 3. Paid subscription and billing
 
 If you choose to subscribe, Vaelor Plus is sold **exclusively through Google
-Play Billing**. Google is the merchant of record for every transaction; we never
+Play Billing**. Transactions are processed through Google Play's billing framework; we never
 receive or store your payment details.
 
 Two plans are offered:

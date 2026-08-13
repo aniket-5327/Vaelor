@@ -43,7 +43,7 @@ import { Capacitor } from "@capacitor/core";
 import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
 import { getAdherenceDateStr, getAdherenceDate, resolveAdherenceDay } from "./utils/timeTracker";
 import { initAppBootReminders } from "./utils/notificationEngine";
-import { clearHealthDataConsent } from "./utils/consent";
+import { clearHealthDataConsent, saveHealthDataConsent, createHealthDataConsentRecord } from "./utils/consent";
 import {
   db,
   auth,
@@ -1963,10 +1963,14 @@ function AppInner() {
     setAuthError(null);
     try {
       await loginWithGoogle();
+      // Auth succeeded! Commit health data consent for the authenticated user session.
+      saveHealthDataConsent(createHealthDataConsentRecord(true));
       // We do not navigate or manually set states here because onAuthStateChanged listener
       // is the absolute single-source-of-truth. It will detect the login, securely sync
       // the Firestore profile, update our local AppState, and trigger the route redirection.
     } catch (err) {
+      // Auth failed or was cancelled. Clear consent so no pre-auth record is left behind.
+      clearHealthDataConsent();
       console.error("Vaelor Google auth trigger failure: ", err);
       const errMsg = err instanceof Error ? err.message : String(err);
       if (errMsg.includes("api-key-not-valid") || errMsg.includes("invalid-api-key") || errMsg.includes("invalid api-key")) {

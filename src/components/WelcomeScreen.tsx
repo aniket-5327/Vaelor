@@ -7,7 +7,7 @@ import { COLOR, TEXT, BORDER, SURFACE, BACKGROUND } from "../styles/colors";
 import { RADIUS } from "../styles/radii";
 import { button } from "../styles/buttons";
 import { LEGAL_ROUTES } from "../config/legal";
-import { createHealthDataConsentRecord, saveHealthDataConsent, HEALTH_DATA_CATEGORIES } from "../utils/consent";
+import { HEALTH_DATA_CATEGORIES } from "../utils/consent";
 
 interface WelcomeScreenProps {
   onStart: () => void;
@@ -61,7 +61,6 @@ export default function WelcomeScreen({
 
   const handleSignInClick = () => {
     if (!canSignIn) return;
-    saveHealthDataConsent(createHealthDataConsentRecord(true));
     onGoogleSignIn();
   };
   return (

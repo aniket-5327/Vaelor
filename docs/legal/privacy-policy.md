@@ -83,6 +83,8 @@ applicable basis.
 |---|---|---|
 | Google Firebase (Auth, Firestore) | Authentication and database | Account + tracking data |
 | Google Sign-In | Login | Google account authentication |
+| Google Play Billing | In-app billing & subscription administration | Google account ID, product transaction details |
+| RevenueCat | Subscription entitlement verification & SDK analytics (when configured on native Android) | Firebase UID / App User ID, active subscription status, product IDs, purchase dates, device/OS metadata |
 | Open Food Facts | Nutrition lookup | Barcode number only |
 | Google Fonts | Fonts | Standard network info (IP, user-agent) |
 | Vercel | App hosting | Standard request logs (IP) |
@@ -97,25 +99,27 @@ erase all your tracking data at any time in-app (Section 9). Anonymous search
 telemetry and the shared barcode cache contain no personal data and are retained to
 operate the service.
 
+To prevent free-trial abuse (repeatedly creating and deleting accounts to claim multiple 45-day trials), an immutable anti-fraud ledger entry containing a normalized key derived from your authenticated email address (`trialClaims`) is retained after account deletion. This record is used solely for fraud prevention and trial eligibility verification.
+
 ## 9. Your choices and rights
 
 - **Erase your data:** In the app, **Profile ▸ Erase All Data** permanently deletes
   your logs, meal templates, and profile details. Your login remains active so you can
   start fresh.
 - **Delete your account entirely** (including your email): in the app, **Profile ▸
-  Account Management ▸ Delete Account** permanently deletes your account and all
-  associated data immediately. If you no longer have the app installed, contact our
-  Grievance Officer (Section 12) and we will delete your account record within 30 days.
+  Account Management ▸ Delete Account** permanently deletes your profile, logs, templates,
+  and authentication account immediately. If you no longer have the app installed, contact our
+  Grievance Officer (Section 12) and we will delete your account record within 30 days. As
+  noted in Section 8, an append-only trial redemption record is retained solely for trial-abuse prevention.
 - **Access / correct:** you can view and edit your profile in-app, or request a copy
   by contacting us.
 - Depending on your location (e.g. India's DPDP Act, or the EU/UK GDPR), you may have
   additional rights to access, correction, erasure, portability, and to withdraw
   consent. To exercise them, contact the Grievance Officer.
 
-## 10. Children
+## 10. Children's Privacy
 
-Vaelor is not directed to children under 18. Do not use Vaelor if you are under that
-age. If you believe a child has provided us data, contact us for deletion.
+Vaelor is intended for a general audience and is not directed to children under 13 (or under the applicable age of digital consent in your jurisdiction, such as 16 in the EU/UK). We do not knowingly collect personal data from children. If you believe a child has provided us with personal data, please contact us at vaelorlabs.dev@gmail.com and we will take steps to delete such information.
 
 ## 11. Security
 

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { User, Edit3, LogOut, ArrowLeft, FileText, Mail, Trash2, Sun, Moon, Check, Bell } from "lucide-react";
+import { User, Edit3, LogOut, ArrowLeft, FileText, Mail, Trash2, Sun, Moon, Check, Bell, AlertTriangle } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
@@ -22,7 +22,7 @@ import { TYPE } from "../../styles/typography";
 import { badge, statusDot } from "../../styles/badges";
 import { button } from "../../styles/buttons";
 import { SUPPORT_EMAIL, LEGAL_ROUTES } from "../../config/legal";
-import { createHealthDataConsentRecord, saveHealthDataConsent, loadHealthDataConsent, hasValidHealthConsent } from "../../utils/consent";
+import { createHealthDataConsentRecord, saveHealthDataConsent, loadHealthDataConsent, hasValidHealthConsent, clearHealthDataConsent } from "../../utils/consent";
 import { loadNotificationPrefs, saveNotificationPrefs, NotificationPrefs, DEFAULT_NOTIFICATION_PREFS } from "../../utils/storageSync";
 import { requestNotificationPermission, syncMealReminders, MealType } from "../../utils/notificationEngine";
 
@@ -171,16 +171,26 @@ export function ProfileDrawer({
   const [agreedToHealthConsent, setAgreedToHealthConsent] = useState(false);
   const [hasGrantedHealthConsent, setHasGrantedHealthConsent] = useState(() => hasValidHealthConsent(loadHealthDataConsent()));
 
-  const handleConnectGoogleWithConsent = () => {
+  const handleConnectGoogleWithConsent = async () => {
     if (!agreedToTerms || !agreedToHealthConsent) return;
-    saveHealthDataConsent(createHealthDataConsentRecord(true));
-    setHasGrantedHealthConsent(true);
-    onGoogleSignIn?.();
+    try {
+      await onGoogleSignIn?.();
+      saveHealthDataConsent(createHealthDataConsentRecord(true));
+      setHasGrantedHealthConsent(true);
+    } catch {
+      clearHealthDataConsent();
+      setHasGrantedHealthConsent(false);
+    }
   };
 
   const handleExplicitGrantHealthConsent = () => {
     saveHealthDataConsent(createHealthDataConsentRecord(true));
     setHasGrantedHealthConsent(true);
+  };
+
+  const handleWithdrawHealthConsent = () => {
+    clearHealthDataConsent();
+    setHasGrantedHealthConsent(false);
   };
 
   // Delete Account flow state. Distinct from erase: escalated (typed DELETE),
@@ -500,14 +510,36 @@ export function ProfileDrawer({
                           </div>
                         )}
 
-                        {!hasGrantedHealthConsent && (
+                        {hasGrantedHealthConsent ? (
                           <div className={`p-4 ${RADIUS.md} bg-[var(--surface-subtle)] border border-[var(--border-hairline)] space-y-2 mt-4`}>
-                            <div className="flex items-center gap-2">
-                              <Check className="w-4 h-4 text-[var(--color-intelligence-text)]" />
-                              <span className={`text-xs font-semibold ${TEXT.primary}`}>Health Data Consent Pending</span>
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <Check className="w-4 h-4 text-[var(--color-intelligence-text)]" />
+                                <span className={`text-xs font-semibold ${TEXT.primary}`}>Health Data Consent Granted</span>
+                              </div>
+                              <span className={`text-[10px] uppercase tracking-wider px-2 py-0.5 ${RADIUS.full} bg-emerald-500/10 text-emerald-400 border border-emerald-500/20`}>Active</span>
                             </div>
                             <p className={`text-xs ${TEXT.secondary} leading-relaxed`}>
-                              Vaelor requires explicit consent to process your bodyweight, nutrition, sleep, and recovery metrics.
+                              You have authorized Vaelor to process bodyweight, nutrition, sleep, and recovery metrics for personalized tracking features.
+                            </p>
+                            <button
+                              onClick={handleWithdrawHealthConsent}
+                              className={`w-full ${button("danger", "sm")} text-xs uppercase tracking-wider mt-1`}
+                            >
+                              Withdraw Health Data Consent
+                            </button>
+                          </div>
+                        ) : (
+                          <div className={`p-4 ${RADIUS.md} bg-[var(--surface-subtle)] border border-[var(--border-hairline)] space-y-2 mt-4`}>
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <AlertTriangle className="w-4 h-4 text-amber-400" />
+                                <span className={`text-xs font-semibold ${TEXT.primary}`}>Health Data Consent Pending / Withdrawn</span>
+                              </div>
+                              <span className={`text-[10px] uppercase tracking-wider px-2 py-0.5 ${RADIUS.full} bg-amber-500/10 text-amber-400 border border-amber-500/20`}>Inactive</span>
+                            </div>
+                            <p className={`text-xs ${TEXT.secondary} leading-relaxed`}>
+                              Vaelor requires explicit consent to process your bodyweight, nutrition, sleep, and recovery metrics. Personalized analytics remain paused while consent is inactive.
                             </p>
                             <button
                               onClick={handleExplicitGrantHealthConsent}

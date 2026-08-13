@@ -22,7 +22,7 @@
 
 | Path | Owner model | Fields |
 |---|---|---|
-| `users/{uid}` | owner-only (`uid == auth.uid`) | `uid`, `name`, `email`, `createdAt`, `profileCompleted`, `onboardingAnswers` (object), `onboardingAnalysis` (object), `subscriptionTier`, `trialStartedAt?`, `trialEndsAt?`, `entitlementSource?` |
+| `users/{uid}` | owner-only (`uid == auth.uid`) | `uid`, `name`, `email`, `createdAt`, `profileCompleted`, `onboardingAnswers` (object), `onboardingAnalysis` (object), `subscriptionTier`, `trialStartedAt?`, `trialEndsAt?`, `entitlementSource?`, `healthDataConsent?` (object) |
 | `users/{uid}/mealTemplates/{id}` | owner-only | `id`, `name`, `createdAt`, `updatedAt`, `items[]` (`food`,`qty`,`unit`), `schemaVersion`, `syncVersion` |
 | `foodLogs/{id}` | owner via `resource.data.userId` (update pinned to unchanged `userId`) | `id`, `userId`, `name`, `calories`, `protein`, `carbs`, `fats`, `timestamp` |
 | `sleepLogs/{id}` | owner via `userId` (update pinned to unchanged `userId`) | `id`, `userId`, `totalMinutes`, `quality`, `timestamp` |
@@ -30,8 +30,11 @@
 | `workoutLogs/{id}` | owner via `userId` (update pinned to unchanged `userId`) | `id`, `userId`, `exerciseName`, `setsPerformed`, `recommendedSets`, `timestamp`, `adherenceDay?` |
 | `users/{uid}/workoutTemplates/{id}` | owner-only | `id`, `name`, `createdAt`, `updatedAt`, `items[]` (`exerciseName`, `targetSets`), `schemaVersion` |
 | `users/{uid}/dailyUsage/{date}` | owner-only | `date` (YYYY-MM-DD, doc ID mirrors it), `foodLogCount`, `barcodeScanCount` — free-tier daily caps, reset by date rollover |
+| `trialClaims/{emailKey}` | **append-only, immutable anti-fraud ledger** | `emailKey` (normalized email), `claimedByUid`, `claimedAt` (ISO timestamp), `trialType` — **create-only; update & delete denied** to prevent trial abuse via account recreation |
 | `searchAnalytics/{id}` | **write-only, ANONYMOUS** | `event`, `query`, `resultCount`, `selectedFood?`, `selectedCategory?`, `selectedRank?`, `timestamp` — **no userId** |
 | `barcodeCache/{barcode}` | shared, any authed user reads; bounded writes | barcode + nutrition fields, `schemaVersion`, `source`, `offStatus`, timestamps, `verifiedCount` — **no PII** |
+
+`healthDataConsent` (nested on `users/{uid}`): `granted` (boolean), `version` ("1.0"), `timestamp` (ISO string), `type` ("health_data_processing"). Recorded explicitly upon user consent.
 
 `onboardingAnswers` (nested): `firstName`, `goal`, `gender`, `age`, `height` (cm), `weight` (kg), `activityLevel`, `bodyFatPercentage`, `trainingExperience`, `biggestFrustrations[]`, `desiredPhysiqueStyle`, `targetTimeline?`, `targetWeight?`, `weightUnit?`, `heightUnit?`. (`src/types.ts`)
 
@@ -41,10 +44,10 @@
 
 ## 3. localStorage keys
 
-Health/personal: `vaelor_food_logs`, `vaelor_sleep_logs`, `vaelor_weight_logs`, `vaelor_workout_logs`, `vaelor_weekly_snapshots`, `vaelor_onboarding_answers`, `vaelor_onboarding_analysis`, `vaelor_meal_templates`, `vaelor_workout_templates`, `vaelor_recent_foods`, `vaelor_cache_owner_email` (email, plaintext).
+Health/personal: `vaelor_health_data_consent`, `vaelor_food_logs`, `vaelor_sleep_logs`, `vaelor_weight_logs`, `vaelor_workout_logs`, `vaelor_weekly_snapshots`, `vaelor_onboarding_answers`, `vaelor_onboarding_analysis`, `vaelor_meal_templates`, `vaelor_workout_templates`, `vaelor_recent_foods`, `vaelor_cache_owner_email` (email, plaintext).
 Operational: `vaelor_barcode_{barcode}`, `vaelor_journey_start`, `vaelor_last_active_date`, `vaelor_last_reset_date`, `vaelor_deleted_log_ids`, `vaelor_session_active`, `vaelor_cache_owner_uid`, `hasSeenIntro`, `hasCompletedOnboarding`, `hasCreatedProfile`.
 
-All cleared on logout/erase (except `vaelor_meal_templates`/`vaelor_workout_templates`, intentionally kept across logout for offline re-login; cleared on account switch and erase).
+All cleared on logout / erase / account deletion / account switch.
 
 ## 4. Third-party processors / external calls
 
@@ -83,7 +86,8 @@ Client SDKs with **no data egress**: `html5-qrcode` (camera decode, local only),
 | Data | Retention |
 |---|---|
 | `users` doc + logs + templates | Life of account; wiped by in-app "Erase All Data" |
+| `trialClaims/{emailKey}` | Retained after account deletion as an immutable anti-fraud ledger to prevent trial abuse |
 | `searchAnalytics` | Anonymous; no erasure obligation. Recommend a TTL policy (e.g. 90d) |
 | `barcodeCache` | Indefinite (non-personal); self-stales at 90/14 days |
-| localStorage | Cleared on logout / erase |
-| Auth record + `users` email | Removed on full account-deletion request (Grievance Officer flow) |
+| localStorage | Cleared on logout / erase / account deletion / account switch |
+| Auth record + `users` email | Removed on full account-deletion request |

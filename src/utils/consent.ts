@@ -122,6 +122,13 @@ export function clearHealthDataConsent(): void {
 }
 
 /**
+ * Explicitly withdraw health-data consent by clearing local consent state.
+ */
+export function withdrawHealthDataConsent(): void {
+  clearHealthDataConsent();
+}
+
+/**
  * Verifies that Terms acceptance or Privacy Policy acknowledgement alone
  * does NOT imply health-data consent.
  */

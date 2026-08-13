@@ -4737,16 +4737,50 @@ src/components/Legal/legalContent.generated.ts
 
 ### ACCEPTANCE
 
-- Universal merchant-of-record claim ("Google Play is the merchant of record for all in-app purchases") is replaced with accurate billing framework description.
-- Statement claiming Google Play exclusively executes every refund transaction is replaced with accurate developer-assisted refund handling wording.
-- Vaelor's own refund policy responsibility and support path (`vaelorlabs.dev@gmail.com`) are explicitly stated.
-- Official Google Play refund process URL (`https://support.google.com/googleplay/answer/2479637`) is provided.
-- Cancellation remains explicitly distinct from refunds.
-- Statutory consumer rights remain preserved (Consumer Protection Act 2019).
-- `src/components/Legal/legalContent.generated.ts` regenerated and in sync.
-- `npm test` passes (396 tests).
+---
+
+## Task 35 — Final Pre-Release Compliance & Security Cleanup
+
+**Status:** **DONE 2026-08-13** · **Priority:** High (Compliance & Security)  
+**Discovered:** 2026-08-13, during final pre-release compliance and security audit.
+
+### OBJECTIVE
+
+Fix every remaining compliance, consent, age-policy, trial-abuse, billing-language, and data-inventory issue identified in the final pre-release audit without changing unrelated product behavior.
+
+### FILES IN SCOPE
+
+```
+docs/legal/terms-of-service.md
+docs/legal/privacy-policy.md
+docs/legal/subscription-policy.md
+docs/legal/refund-policy.md
+docs/legal/data-inventory.md
+public/account-deletion.html
+src/App.tsx
+src/components/WelcomeScreen.tsx
+src/components/Profile/ProfileDrawer.tsx
+src/components/Legal/legalContent.generated.ts
+src/utils/consent.ts
+src/utils/consent.test.ts
+```
+
+### ACCEPTANCE
+
+- Age policy synchronized across Terms §1 and Privacy §10 (general audience, binding contract eligibility, no artificial 18+ gate).
+- `trialClaims` anti-fraud ledger disclosed in Privacy Policy §8/§9, Data Inventory §2/§8, and `account-deletion.html`.
+- RevenueCat SDK and Google Play Billing accurately disclosed in Privacy Policy §7 and Data Inventory §4.
+- Universal merchant-of-record claims removed across legal documents, Subscription Policy §3, and `account-deletion.html`.
+- Pre-auth consent bug fixed in `WelcomeScreen` & `ProfileDrawer` (consent committed ONLY after Google Auth succeeds; cleared if auth fails/cancels).
+- Consent withdrawal flow implemented in `ProfileDrawer` with explicit toggle, local/cloud clearance, and re-grant support.
+- Data inventory updated with complete collections, subcollections, storage keys, retention, and third-party processors.
+- `legalContent.generated.ts` regenerated and synchronized.
+- `account-deletion.html` updated with accurate retained ledger details and billing guidance.
+- `firestore.rules` audited and verified intact.
+- `npm test` passes (399 tests).
 - `npm run lint` passes (0 errors).
 - `npm run build` succeeds.
+
 
 
 

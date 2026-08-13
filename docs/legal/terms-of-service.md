@@ -9,8 +9,7 @@ not use Vaelor.
 
 ## 1. Eligibility
 
-You must be at least 18 years old and able to form a binding contract to use Vaelor.
-By using Vaelor you confirm you meet this requirement.
+You must be able to form a binding contract under applicable law in your jurisdiction to use Vaelor. Vaelor is intended for a general audience and is not directed to children. By using Vaelor, you confirm that you meet these eligibility requirements.
 
 ## 2. The service
 

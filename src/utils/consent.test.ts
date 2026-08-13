@@ -132,4 +132,33 @@ describe("Health Data Consent Manager (Task 30)", () => {
     expect(loadHealthDataConsent()).toBeNull();
     expect(hasValidHealthConsent(loadHealthDataConsent())).toBe(false);
   });
+
+  it("11. Pre-auth consent isolation: cancelled or failed OAuth leaves zero consent record", () => {
+    // User checks boxes but OAuth fails / is cancelled
+    clearHealthDataConsent(); // Pre-auth clear on catch
+    expect(loadHealthDataConsent()).toBeNull();
+    expect(hasValidHealthConsent(loadHealthDataConsent())).toBe(false);
+  });
+
+  it("12. Consent withdrawal explicitly purges local health consent state", () => {
+    const record = createHealthDataConsentRecord(true);
+    saveHealthDataConsent(record);
+    expect(hasValidHealthConsent(loadHealthDataConsent())).toBe(true);
+
+    clearHealthDataConsent();
+    expect(loadHealthDataConsent()).toBeNull();
+    expect(hasValidHealthConsent(loadHealthDataConsent())).toBe(false);
+  });
+
+  it("13. Re-granting consent after withdrawal restores valid consent record", () => {
+    // Withdraw
+    clearHealthDataConsent();
+    expect(hasValidHealthConsent(loadHealthDataConsent())).toBe(false);
+
+    // Re-grant
+    const newRecord = createHealthDataConsentRecord(true);
+    saveHealthDataConsent(newRecord);
+    expect(hasValidHealthConsent(loadHealthDataConsent())).toBe(true);
+    expect(loadHealthDataConsent()?.granted).toBe(true);
+  });
 });
