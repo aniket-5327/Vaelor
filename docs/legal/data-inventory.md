@@ -9,12 +9,12 @@
 > tier defaults to `free`) and **after** the Training feature and Vaelor Plus
 > trial/RevenueCat build-out (`workoutLogs`, `users/{uid}/workoutTemplates`,
 > `users/{uid}/dailyUsage`, RevenueCat integration — see §2, §4, §7). Last verified
-> against code: 2026-07-22 — see git blame of this file for anything since.
+> against code: 2026-08-13 — see git blame of this file for anything since.
 
 ## 1. Architecture facts
 
 - **Client-only React + Vite SPA.** No backend server, **no Cloud Functions**, no SSR.
-- **Auth:** Firebase Auth, **Google Sign-In only** (`GoogleAuthProvider`, `signInWithPopup`). Persistence: `browserLocalPersistence` → `inMemoryPersistence` fallback. (`src/utils/firebase.ts`)
+- **Auth:** Firebase Auth, **Google Sign-In only** (`GoogleAuthProvider`, `signInWithPopup` on web, `FirebaseAuthentication` native plugin on Android). Persistence: `browserLocalPersistence` → `inMemoryPersistence` fallback. (`src/utils/firebase.ts`)
 - **Database:** Cloud Firestore, accessed directly from the client SDK.
 - **Not used:** Firebase Storage (bucket configured, zero code references), Firebase Analytics / GA4, Crashlytics, Firebase Cloud Messaging / push, any AI/LLM/Gemini endpoint.
 
@@ -58,9 +58,8 @@ All cleared on logout / erase / account deletion / account switch.
 | Google Sign-In (OAuth) | Auth | Google account auth |
 | OpenFoodFacts (`world.openfoodfacts.org`) | Nutrition lookup | **barcode number only** (`src/components/ProgressScreen.tsx`) |
 | Google Fonts (`fonts.googleapis.com`) | Font CDN | IP + User-Agent (standard CDN) |
-| Vercel | Static hosting | Request logs / IP |
-| RevenueCat (`@revenuecat/purchases-capacitor`) | Subscription/billing management | Firebase `uid` (as RevenueCat's `appUserID`), purchase/entitlement events, device attributes RevenueCat's SDK collects by default. **Native (Android) only** — never initialized on web (`Capacitor.isNativePlatform()` gate, `src/utils/revenuecat.ts`). **Integrated in code but not yet live**: `REVENUECAT_CONFIGURED` is false until a real API key is set, so no purchase/entitlement data has actually been sent as of this writing — update this row's status once a key is configured. |
-| Google Play Billing | Payment processing | Standard Play Billing purchase data, once RevenueCat is configured — Vaelor itself never receives card/payment details |
+| RevenueCat (`@revenuecat/purchases-capacitor`) | Subscription/billing management | Firebase `uid` (as RevenueCat's `appUserID`), purchase/entitlement events, device attributes RevenueCat's SDK collects by default. **Native (Android) only** — never initialized on web (`Capacitor.isNativePlatform()` gate, `src/utils/revenuecat.ts`). Controlled by `VITE_REVENUECAT_API_KEY_ANDROID` environment variable. |
+| Google Play Billing | Payment processing | Standard Play Billing purchase data, once RevenueCat API key is set and products are configured — Vaelor itself never receives card/payment details |
 
 Client SDKs with **no data egress**: `html5-qrcode` (camera decode, local only), `lucide-react`, `motion`, `recharts`, `react-router-dom`. `puppeteer` is a devDependency, not shipped.
 
@@ -77,17 +76,17 @@ Client SDKs with **no data egress**: `html5-qrcode` (camera decode, local only),
 
 ## 7. Subscriptions
 
-- `subscriptionTier` ∈ `free | trial | premium`, stored on `users/{uid}` alongside `trialStartedAt`/`trialEndsAt`/`entitlementSource`/`hasUsedTrial` (booleans/ISO strings, no payment data). Resolver: `src/utils/subscription.ts`.
+- `subscriptionTier` ∈ `free | trial | premium`, stored on `users/{uid}` alongside `trialStartedAt`/`trialEndsAt`/`entitlementSource` (booleans/ISO strings, no payment data). Resolver: `src/utils/subscription.ts`.
 - **Trial is live**: every account is granted a 45-day `trial` tier automatically at onboarding completion (no card, no billing SDK involved) via `startVaelorPlusTrial()`, shown once via a dedicated activation screen.
-- **Paid subscription is integrated but not yet live**: the app→RevenueCat→Firestore purchase/restore chain is fully implemented (`src/utils/revenuecat.ts`, `src/components/Profile/VaelorPlusSection.tsx`), but no real RevenueCat API key is configured yet (`REVENUECAT_CONFIGURED` is false), so no real purchase can currently succeed — see §4's RevenueCat/Play Billing rows and `docs/project/KNOWN_BUGS.md` B2. Update this section once a key is configured for a real launch.
+- **Paid subscription integration**: the app→RevenueCat→Firestore purchase/restore chain is implemented (`src/utils/revenuecat.ts`, `src/components/Profile/VaelorPlusSection.tsx`). `REVENUECAT_CONFIGURED` evaluates dynamically based on whether `VITE_REVENUECAT_API_KEY_ANDROID` is present in the build environment.
 
 ## 8. Retention
 
 | Data | Retention |
 |---|---|
-| `users` doc + logs + templates | Life of account; wiped by in-app "Erase All Data" |
-| `trialClaims/{emailKey}` | Retained after account deletion as an immutable anti-fraud ledger to prevent trial abuse |
-| `searchAnalytics` | Anonymous; no erasure obligation. Recommend a TTL policy (e.g. 90d) |
+| `users` doc + logs + templates | Life of account; wiped by in-app "Erase All Data" or "Delete Account" |
+| `trialClaims/{emailKey}` | Retained after account deletion as an immutable anti-fraud ledger (`emailKey`, `claimedByUid`, `claimedAt`, `trialType`) to prevent trial abuse via account recreation |
+| `searchAnalytics` | Anonymous; no erasure obligation |
 | `barcodeCache` | Indefinite (non-personal); self-stales at 90/14 days |
 | localStorage | Cleared on logout / erase / account deletion / account switch |
 | Auth record + `users` email | Removed on full account-deletion request |

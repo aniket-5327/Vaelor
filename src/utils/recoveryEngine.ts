@@ -1318,7 +1318,7 @@ export function computeAdaptiveTargetReview(
       evidenceLoggedDays,
       recommendationText: `Increase to ${recommendedCalories} kcal`,
       expectedImpactText: 'Expected recovery improvement: Moderate',
-      reasonText: `Your weight is decreasing rapidly at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week, which is causing CNS recovery markers to drop to ${finalScore}%.`,
+      reasonText: `Your weight is decreasing rapidly at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week, which is causing overall recovery markers to drop to ${finalScore}%.`,
       currentCalories: targetCals,
       recommendedCalories,
     };

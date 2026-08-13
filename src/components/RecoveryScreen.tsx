@@ -555,7 +555,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
               </div>
               <div className="flex flex-col gap-0.5 flex-1 min-w-0">
                 <span className={`${FONT.body} text-sm ${TEXT.primary}`}>Primary Limiter</span>
-                <span className={TYPE.body.secondary}>Calorie–weight diagnosis &amp; coaching insight</span>
+                <span className={TYPE.body.secondary}>Calorie–weight assessment &amp; coaching insight</span>
               </div>
               <ChevronRight className={`w-4 h-4 ${TEXT.disabled} shrink-0`} />
             </button>
