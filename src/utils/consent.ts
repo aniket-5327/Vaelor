@@ -72,15 +72,27 @@ export function createHealthDataConsentRecord(granted = true): HealthDataConsent
 /**
  * Validate that a consent record is well-formed and granted.
  */
-export function hasValidHealthConsent(record: HealthDataConsentRecord | null | undefined): boolean {
-  if (!record || typeof record !== "object") return false;
+export function hasValidHealthConsent(record: unknown): record is HealthDataConsentRecord {
   return (
-    record.granted === true &&
-    typeof record.version === "string" &&
-    record.version.length > 0 &&
-    typeof record.timestamp === "string" &&
-    record.timestamp.length > 0 &&
-    record.type === HEALTH_DATA_CONSENT_TYPE
+    typeof record === "object" &&
+    record !== null &&
+    (record as HealthDataConsentRecord).granted === true &&
+    (record as HealthDataConsentRecord).version === HEALTH_DATA_CONSENT_VERSION &&
+    typeof (record as HealthDataConsentRecord).timestamp === "string" &&
+    (record as HealthDataConsentRecord).timestamp.length > 0 &&
+    (record as HealthDataConsentRecord).type === HEALTH_DATA_CONSENT_TYPE
+  );
+}
+
+export function hasValidConsentRecordFormat(record: unknown): record is HealthDataConsentRecord {
+  return (
+    typeof record === "object" &&
+    record !== null &&
+    typeof (record as HealthDataConsentRecord).granted === "boolean" &&
+    (record as HealthDataConsentRecord).version === HEALTH_DATA_CONSENT_VERSION &&
+    typeof (record as HealthDataConsentRecord).timestamp === "string" &&
+    (record as HealthDataConsentRecord).timestamp.length > 0 &&
+    (record as HealthDataConsentRecord).type === HEALTH_DATA_CONSENT_TYPE
   );
 }
 
@@ -89,15 +101,15 @@ export function hasValidHealthConsent(record: HealthDataConsentRecord | null | u
  */
 export function loadHealthDataConsent(): HealthDataConsentRecord | null {
   try {
+    if (typeof localStorage === "undefined") return null;
     const raw = localStorage.getItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (hasValidHealthConsent(parsed)) {
+    if (hasValidConsentRecordFormat(parsed)) {
       return parsed;
     }
     return null;
-  } catch (e) {
-    console.warn(`[Vaelor Storage] Payload for "${LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT}" could not be read. Treating state as unknown.`, e);
+  } catch {
     return null;
   }
 }
@@ -106,7 +118,7 @@ export function loadHealthDataConsent(): HealthDataConsentRecord | null {
  * Persist health-data consent record to localStorage.
  */
 export function saveHealthDataConsent(record: HealthDataConsentRecord): boolean {
-  if (!hasValidHealthConsent(record)) return false;
+  if (!hasValidConsentRecordFormat(record)) return false;
   return safeSetItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT, JSON.stringify(record));
 }
 
@@ -115,17 +127,30 @@ export function saveHealthDataConsent(record: HealthDataConsentRecord): boolean 
  */
 export function clearHealthDataConsent(): void {
   try {
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT);
+    if (typeof localStorage !== "undefined") {
+      localStorage.removeItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT);
+    }
   } catch {
     // Non-fatal
   }
 }
 
 /**
- * Explicitly withdraw health-data consent by clearing local consent state.
+ * Explicitly withdraw health-data consent by persisting a granted=false consent record.
  */
 export function withdrawHealthDataConsent(): void {
-  clearHealthDataConsent();
+  const record = createHealthDataConsentRecord(false);
+  saveHealthDataConsent(record);
+}
+
+/**
+ * Authoritative check whether explicit health-data consent is currently active.
+ * MUST return true ONLY when a valid health-data consent record exists with granted === true.
+ * Returns false if consent record is missing, null, malformed, expired/invalid, or has granted === false.
+ */
+export function isHealthConsentActive(): boolean {
+  const record = loadHealthDataConsent();
+  return hasValidHealthConsent(record);
 }
 
 /**

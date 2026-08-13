@@ -28,6 +28,7 @@ import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog,
 import { DEFAULT_TIER } from "./subscription";
 import { cleanWeeklySnapshots } from "./storageSync";
 import { MealTemplate } from "./templates";
+import { isHealthConsentActive } from "./consent";
 import { WorkoutTemplate } from "./workoutTemplates";
 
 export const TEMPLATE_SYNC_VERSION = 1;
@@ -598,7 +599,7 @@ export async function fetchUserFoodLogs(userId: string): Promise<FoodLog[]> {
 }
 
 export async function saveUserFoodLog(userId: string, foodLog: FoodLog): Promise<void> {
-  if (!CLOUD_SYNC_ENABLED) return;
+  if (!CLOUD_SYNC_ENABLED || !isHealthConsentActive()) return;
 
   await ensureFirestoreReady();
   const path = `foodLogs/${foodLog.id}`;
@@ -641,7 +642,7 @@ export async function fetchUserSleepLogs(userId: string): Promise<SleepLog[]> {
 }
 
 export async function saveUserSleepLog(userId: string, sleepLog: SleepLog): Promise<void> {
-  if (!CLOUD_SYNC_ENABLED) return;
+  if (!CLOUD_SYNC_ENABLED || !isHealthConsentActive()) return;
 
   await ensureFirestoreReady();
   const path = `sleepLogs/${sleepLog.id}`;
@@ -684,7 +685,7 @@ export async function fetchUserWeightLogs(userId: string): Promise<WeightLog[]> 
 }
 
 export async function saveUserWeightLog(userId: string, weightLog: WeightLog): Promise<void> {
-  if (!CLOUD_SYNC_ENABLED) return;
+  if (!CLOUD_SYNC_ENABLED || !isHealthConsentActive()) return;
 
   await ensureFirestoreReady();
   const path = `weightLogs/${weightLog.id}`;
@@ -727,7 +728,7 @@ export async function fetchUserWorkoutLogs(userId: string): Promise<WorkoutLog[]
 }
 
 export async function saveUserWorkoutLog(userId: string, workoutLog: WorkoutLog): Promise<void> {
-  if (!CLOUD_SYNC_ENABLED) return;
+  if (!CLOUD_SYNC_ENABLED || !isHealthConsentActive()) return;
 
   await ensureFirestoreReady();
   const path = `workoutLogs/${workoutLog.id}`;
@@ -982,7 +983,7 @@ export async function fetchUserTemplates(uid: string): Promise<MealTemplate[] | 
 }
 
 export async function saveUserTemplate(uid: string, template: MealTemplate): Promise<void> {
-  if (!CLOUD_SYNC_ENABLED) return;
+  if (!CLOUD_SYNC_ENABLED || !isHealthConsentActive()) return;
 
   await ensureFirestoreReady();
   const path = `users/${uid}/mealTemplates/${template.id}`;
@@ -1024,7 +1025,7 @@ export async function fetchUserWorkoutTemplates(uid: string): Promise<WorkoutTem
 }
 
 export async function saveUserWorkoutTemplate(uid: string, template: WorkoutTemplate): Promise<void> {
-  if (!CLOUD_SYNC_ENABLED) return;
+  if (!CLOUD_SYNC_ENABLED || !isHealthConsentActive()) return;
 
   await ensureFirestoreReady();
   const path = `users/${uid}/workoutTemplates/${template.id}`;
@@ -1140,7 +1141,7 @@ export async function fetchUserWeeklySnapshots(uid: string): Promise<WeeklySnaps
  * the doc id is derived from `weekNumber`, so a re-run overwrites in place.
  */
 export async function saveUserWeeklySnapshot(uid: string, snapshot: WeeklySnapshot): Promise<void> {
-  if (!CLOUD_SYNC_ENABLED) return;
+  if (!CLOUD_SYNC_ENABLED || !isHealthConsentActive()) return;
   if (!isValidWeekNumber(snapshot?.weekNumber)) return;
 
   await ensureFirestoreReady();
@@ -1169,7 +1170,7 @@ export async function saveUserWeeklySnapshot(uid: string, snapshot: WeeklySnapsh
  * Snapshots with an invalid week number are skipped rather than failing the batch.
  */
 export async function saveUserWeeklySnapshots(uid: string, snapshots: WeeklySnapshot[]): Promise<void> {
-  if (!CLOUD_SYNC_ENABLED) return;
+  if (!CLOUD_SYNC_ENABLED || !isHealthConsentActive()) return;
 
   const valid = (snapshots || []).filter((s) => isValidWeekNumber(s?.weekNumber));
   if (valid.length === 0) return;
@@ -1220,8 +1221,10 @@ export async function restoreNativeAuthSession(): Promise<boolean> {
   return false;
 }
 
-export async function loginWithGoogle(): Promise<void> {
-  if (!CLOUD_SYNC_ENABLED || !googleProvider) return;
+export async function loginWithGoogle(): Promise<boolean> {
+  if (!CLOUD_SYNC_ENABLED || !googleProvider) {
+    throw new Error("api-key-not-valid: Cloud sync is not configured (missing Firebase credentials).");
+  }
 
   try {
     if (Capacitor.isNativePlatform()) {
@@ -1236,10 +1239,12 @@ export async function loginWithGoogle(): Promise<void> {
         throw new Error("Native Google Sign-In returned no idToken");
       }
       const credential = GoogleAuthProvider.credential(idToken);
-      await signInWithCredential(auth, credential);
+      const userCred = await signInWithCredential(auth, credential);
+      return !!userCred.user;
     } else {
       // Web: unchanged popup flow.
-      await signInWithPopup(auth, googleProvider);
+      const userCred = await signInWithPopup(auth, googleProvider);
+      return !!userCred.user;
     }
   } catch (err) {
     console.error("Authentication failed: ", err);

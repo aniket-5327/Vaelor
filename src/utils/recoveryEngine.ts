@@ -17,6 +17,7 @@
 
 import { FoodLog, SleepLog, WeightLog } from "../types";
 import { getAdherenceDate, resolveAdherenceDay } from "./timeTracker";
+import { isHealthConsentActive } from "./consent";
 
 export interface RecoveryDataInputs {
   foodLogs: FoodLog[];
@@ -260,6 +261,56 @@ export function computeRecoveryData({
   strategy,
   bodyweightFallback,
 }: RecoveryDataInputs): RecoveryData {
+  if (!isHealthConsentActive()) {
+    return {
+      sleepScore: 0,
+      nutritionScore: 0,
+      consistencyScore: 0,
+      weightTrendScore: 0,
+      sleepScoreRaw: 0,
+      nutritionScoreRaw: 0,
+      consistencyScoreRaw: 0,
+      weightTrendScoreRaw: 0,
+      confidence: "insufficient",
+      finalScore: 0,
+      hasData: false,
+      isLocked: true,
+      calibrationComplete: false,
+      calibrationProgressDays: 0,
+      calibrationRequiredDays: 7,
+      hasSleepData: false,
+      hasFoodData: false,
+      hasWeightData: false,
+      recentSleep: [],
+      recentFood: [],
+      recentWeight: [],
+      loggedDays: new Set<string>(),
+      warnings: [],
+      weeklyWeightDelta: 0,
+      weightTrendDirection: "stable",
+      ratePct: 0,
+      expMinPct: 0,
+      expMaxPct: 0,
+      hasReliableWeightTrend: false,
+      isStale: false,
+      avgSleepHours: 0,
+      avgDailyCals: 0,
+      avgDailyPro: 0,
+      avgDailyCarbs: 0,
+      avgDailyFats: 0,
+      oneWeekAgoTs: currentTime - 7 * 24 * 60 * 60 * 1000,
+      calsByDay: new Map(),
+      proByDay: new Map(),
+      carbsByDay: new Map(),
+      fatsByDay: new Map(),
+      sleepByDay: new Map(),
+      sleepVariance: 0,
+      sleepIssueType: "none",
+      nightsAbove7: 0,
+      loggedDays28Count: 0,
+    };
+  }
+
   // Filter out future-dated logs to prevent epoch hijacking and scoring distortions
   const validSleepLogs = sleepLogs.filter(s => s.timestamp <= currentTime);
   const validFoodLogs = foodLogs.filter(f => f.timestamp <= currentTime);

@@ -43,7 +43,7 @@ import { Capacitor } from "@capacitor/core";
 import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
 import { getAdherenceDateStr, getAdherenceDate, resolveAdherenceDay } from "./utils/timeTracker";
 import { initAppBootReminders } from "./utils/notificationEngine";
-import { clearHealthDataConsent, saveHealthDataConsent, createHealthDataConsentRecord } from "./utils/consent";
+import { clearHealthDataConsent, saveHealthDataConsent, createHealthDataConsentRecord, isHealthConsentActive } from "./utils/consent";
 import {
   db,
   auth,
@@ -2685,6 +2685,10 @@ function AppInner() {
   }
 
   const handleAddFoodLog = async (log: FoodLog) => {
+    if (!isHealthConsentActive()) {
+      showSyncError("Health data consent is required to log food or nutrition data. Please enable consent in Profile ▸ Settings.");
+      return;
+    }
     // Free-tier daily cap (10/day; Plus/trial unlimited). Checked per entry, so
     // a multi-item meal template logged while near the cap may only partially
     // apply (known limitation — see final report; a batch-reserve variant of
@@ -2733,6 +2737,10 @@ function AppInner() {
   // Local-first: localStorage + state commit immediately; Firestore sync is a
   // background best-effort. ProgressScreen calls these via props.
   const handleAddTemplate = (template: MealTemplate) => {
+    if (!isHealthConsentActive()) {
+      showSyncError("Health data consent is required to save meal templates. Please enable consent in Profile ▸ Settings.");
+      return;
+    }
     const updated = saveTemplate(template);  // localStorage (enforces cap + tombstone preservation)
     if (updated === null) {
       showSyncError("This template could not be saved on this device.");
@@ -2764,6 +2772,10 @@ function AppInner() {
   // respect the same 4:30 AM local-time day boundary as food/sleep/weight
   // logs — required for any future Recovery Engine correlation with training.
   const handleAddWorkoutLog = (log: WorkoutLog) => {
+    if (!isHealthConsentActive()) {
+      showSyncError("Health data consent is required to log workout data. Please enable consent in Profile ▸ Settings.");
+      return;
+    }
     const stampedLog: WorkoutLog = { ...log, adherenceDay: log.adherenceDay ?? getAdherenceDateStr(log.timestamp) };
     const localWorkout = loadWorkoutLogs();
     if (localWorkout === null) {
@@ -2784,6 +2796,10 @@ function AppInner() {
   };
 
   const handleAddWorkoutTemplate = (template: WorkoutTemplate) => {
+    if (!isHealthConsentActive()) {
+      showSyncError("Health data consent is required to save workout templates. Please enable consent in Profile ▸ Settings.");
+      return;
+    }
     const updated = saveWorkoutTemplate(template); // localStorage (enforces cap)
     if (updated === null) {
       showSyncError("This template could not be saved on this device.");
@@ -2830,6 +2846,10 @@ function AppInner() {
   };
 
   const handleAddSleepLog = async (log: SleepLog) => {
+    if (!isHealthConsentActive()) {
+      showSyncError("Health data consent is required to log sleep data. Please enable consent in Profile ▸ Settings.");
+      return;
+    }
     // Stamp adherenceDay HERE (see FoodLog's doc comment / handleAddFoodLog).
     const stampedLog: SleepLog = { ...log, adherenceDay: log.adherenceDay ?? getAdherenceDateStr(log.timestamp) };
     const localSleep = loadSleepLogs();
@@ -2851,6 +2871,10 @@ function AppInner() {
   };
 
   const handleAddWeightLog = async (log: WeightLog) => {
+    if (!isHealthConsentActive()) {
+      showSyncError("Health data consent is required to log weight data. Please enable consent in Profile ▸ Settings.");
+      return;
+    }
     // Stamp adherenceDay HERE (see FoodLog's doc comment / handleAddFoodLog).
     const stampedLog: WeightLog = { ...log, adherenceDay: log.adherenceDay ?? getAdherenceDateStr(log.timestamp) };
     const localWeight = loadWeightLogs();

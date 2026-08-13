@@ -21,11 +21,13 @@
  * must never reduce someone's training.**
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, beforeEach } from "vitest";
 import { FoodLog, OnboardingAnswers, SleepLog } from "../types";
 import { computeRecoveryData } from "./recoveryEngine";
 import { getAdherenceDateStr } from "./timeTracker";
 import { computeRecommendedSets } from "./trainingEngine";
+import { installFakeLocalStorage } from "../test/fakeLocalStorage";
+import { createHealthDataConsentRecord, saveHealthDataConsent } from "./consent";
 
 const NOW = Date.UTC(2026, 7, 5, 12, 0, 0);
 const DAY = 24 * 60 * 60 * 1000;
@@ -75,6 +77,11 @@ const sets = (recoveryData: ReturnType<typeof recovery> | null) =>
   computeRecommendedSets("Bench Press", ANSWERS, [], recoveryData);
 
 describe("the Recovery Score safety brake", () => {
+  beforeEach(() => {
+    installFakeLocalStorage();
+    saveHealthDataConsent(createHealthDataConsentRecord(true));
+  });
+
   it("recommends 3 sets with no Recovery data at all", () => {
     const result = sets(null);
     expect(result.recommendedSets).toBe(3);

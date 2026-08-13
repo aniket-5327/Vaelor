@@ -4781,6 +4781,24 @@ src/utils/consent.test.ts
 - `npm run lint` passes (0 errors).
 - `npm run build` succeeds.
 
+---
+
+### Task 36 — Final Launch Blocker Fixes
+**Status:** DONE
+**Commit:** Pending
+
+**Summary of Changes:**
+- Fixed pre-auth health-consent timing: `loginWithGoogle` in `src/utils/firebase.ts` now returns `Promise<boolean>` and throws on missing credentials or failure. `App.tsx` and `ProfileDrawer.tsx` persist health consent ONLY when auth succeeds and `auth.currentUser` is present.
+- Enforced actual consent withdrawal across collection, processing, and cloud sync:
+  - Centralized consent gate `isHealthConsentActive()` in `src/utils/consent.ts` returns `false` when consent is explicitly withdrawn (`granted === false`).
+  - Log/template creation handlers in `src/App.tsx` check `isHealthConsentActive()` and block creation when consent is inactive.
+  - Cloud save functions (`saveUserFoodLog`, `saveUserSleepLog`, `saveUserWeightLog`, `saveUserWorkoutLog`, `saveUserTemplate`, `saveUserWorkoutTemplate`, `saveUserWeeklySnapshot`, `saveUserWeeklySnapshots`) in `src/utils/firebase.ts` abort cloud writes when consent is inactive.
+  - Recovery engine (`computeRecoveryData` & `computeAdaptiveTargetReview`) in `src/utils/recoveryEngine.ts` returns calibration/paused state when consent is inactive.
+- Preserved existing data on withdrawal: Local and cloud logs are not deleted upon withdrawal, and re-granting consent restores normal operation.
+- Fixed deletion-page wording in `public/account-deletion.html`: Replaced "Both remove the same data." with accurate wording acknowledging the anti-fraud `trialClaims` retention.
+- Added unit tests 14–21 to `src/utils/consent.test.ts` covering all required regression test scenarios.
+- Verification passed: `npm test` (407 passed), `npm run lint` (0 errors), `npm run build` succeeded.
+
 
 
 

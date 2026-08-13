@@ -9,8 +9,12 @@ import {
   loadHealthDataConsent,
   saveHealthDataConsent,
   clearHealthDataConsent,
+  withdrawHealthDataConsent,
+  isHealthConsentActive,
   verifyConsentIsolation,
 } from "./consent";
+import { computeRecoveryData } from "./recoveryEngine";
+import { saveUserFoodLog, saveUserSleepLog, saveUserWeightLog, saveUserWorkoutLog, saveUserTemplate, saveUserWorkoutTemplate, saveUserWeeklySnapshot } from "./firebase";
 import { OnboardingAnswers } from "../types";
 import { LOCAL_STORAGE_KEYS } from "./storageSync";
 
@@ -159,6 +163,93 @@ describe("Health Data Consent Manager (Task 30)", () => {
     const newRecord = createHealthDataConsentRecord(true);
     saveHealthDataConsent(newRecord);
     expect(hasValidHealthConsent(loadHealthDataConsent())).toBe(true);
+    expect(loadHealthDataConsent()?.granted).toBe(true);
+  });
+
+  it("14. Missing health-data consent record means consent is inactive", () => {
+    clearHealthDataConsent();
+    expect(loadHealthDataConsent()).toBeNull();
+    expect(isHealthConsentActive()).toBe(false);
+  });
+
+  it("15. Successful authentication produces a valid granted health consent record", () => {
+    const record = createHealthDataConsentRecord(true);
+    saveHealthDataConsent(record);
+    expect(loadHealthDataConsent()?.granted).toBe(true);
+    expect(isHealthConsentActive()).toBe(true);
+  });
+
+  it("16. Explicit withdrawal updates consent status to ungranted/inactive", () => {
+    const record = createHealthDataConsentRecord(true);
+    saveHealthDataConsent(record);
+    expect(isHealthConsentActive()).toBe(true);
+
+    withdrawHealthDataConsent();
+    expect(loadHealthDataConsent()?.granted).toBe(false);
+    expect(isHealthConsentActive()).toBe(false);
+  });
+
+  it("17. Malformed consent record in storage evaluates to inactive", () => {
+    localStorage.setItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT, JSON.stringify({ granted: true, badField: 123 }));
+    expect(loadHealthDataConsent()).toBeNull();
+    expect(isHealthConsentActive()).toBe(false);
+  });
+
+  it("18. Logout/account-switch consent purge leaves missing consent, evaluating to inactive", () => {
+    saveHealthDataConsent(createHealthDataConsentRecord(true));
+    expect(isHealthConsentActive()).toBe(true);
+
+    clearHealthDataConsent();
+    expect(loadHealthDataConsent()).toBeNull();
+    expect(isHealthConsentActive()).toBe(false);
+  });
+
+  it("19. Health data processing (computeRecoveryData) returns paused/calibration state when consent is inactive", () => {
+    clearHealthDataConsent();
+    expect(isHealthConsentActive()).toBe(false);
+
+    const result = computeRecoveryData({
+      foodLogs: [],
+      sleepLogs: [],
+      weightLogs: [],
+      currentTime: Date.now(),
+      targetCals: 2000,
+      targetPro: 150,
+      targetCarbs: 200,
+      targetFats: 65,
+      strategy: "cut",
+      bodyweightFallback: 75,
+    });
+    expect(result.finalScore).toBe(0);
+    expect(result.confidence).toBe("insufficient");
+    expect(result.isLocked).toBe(true);
+  });
+
+  it("20. Cloud sync functions return early without syncing when health consent is inactive", async () => {
+    clearHealthDataConsent();
+    expect(isHealthConsentActive()).toBe(false);
+
+    await expect(saveUserFoodLog("user1", { id: "f1", name: "Apple", calories: 95, protein: 0.5, carbs: 25, fats: 0.3, timestamp: Date.now(), adherenceDay: "2026-08-13" })).resolves.toBeUndefined();
+    await expect(saveUserSleepLog("user1", { id: "s1", totalMinutes: 480, quality: "Good", timestamp: Date.now(), adherenceDay: "2026-08-13" })).resolves.toBeUndefined();
+    await expect(saveUserWeightLog("user1", { id: "w1", weight: 75, timestamp: Date.now(), adherenceDay: "2026-08-13" })).resolves.toBeUndefined();
+    await expect(saveUserWorkoutLog("user1", { id: "wk1", exerciseName: "Bench Press", setsPerformed: 3, recommendedSets: 3, timestamp: Date.now(), adherenceDay: "2026-08-13" })).resolves.toBeUndefined();
+    await expect(saveUserTemplate("user1", { id: "t1", name: "Breakfast", items: [], createdAt: Date.now(), updatedAt: Date.now(), schemaVersion: 1 })).resolves.toBeUndefined();
+    await expect(saveUserWorkoutTemplate("user1", { id: "wt1", name: "Legs", items: [], createdAt: Date.now(), updatedAt: Date.now(), schemaVersion: 1 })).resolves.toBeUndefined();
+    await expect(saveUserWeeklySnapshot("user1", { weekNumber: 32, weekStartDay: 20260810, weekEndDay: 20260816, label: "Week 32", dayRange: "Aug 10 - Aug 16", timestamp: Date.now(), finalScore: 85, oneSentence: "Good recovery", coachParagraph: "Keep it up" } as any)).resolves.toBeUndefined();
+  });
+
+  it("21. Existing health data is NOT deleted from storage upon consent withdrawal", () => {
+    localStorage.setItem("vaelor_food_logs", JSON.stringify([{ id: "f1", name: "Oats" }]));
+    withdrawHealthDataConsent();
+    expect(localStorage.getItem("vaelor_food_logs")).toContain("Oats");
+  });
+
+  it("22. Explicit re-granting restores active consent status and normal processing", () => {
+    withdrawHealthDataConsent();
+    expect(isHealthConsentActive()).toBe(false);
+
+    saveHealthDataConsent(createHealthDataConsentRecord(true));
+    expect(isHealthConsentActive()).toBe(true);
     expect(loadHealthDataConsent()?.granted).toBe(true);
   });
 });

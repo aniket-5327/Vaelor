@@ -1,7 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { FoodLog, SleepLog, WeightLog } from "../types";
 import { getAdherenceDateStr } from "./timeTracker";
 import { computeCalibration, computeRecoveryData, computeTopActionFacts, computeAdaptiveTargetReview } from "./recoveryEngine";
+import { installFakeLocalStorage } from "../test/fakeLocalStorage";
+import { createHealthDataConsentRecord, saveHealthDataConsent } from "./consent";
 
 const NOW = Date.UTC(2026, 7, 5, 12, 0, 0);   // midday — clear of the 4:30 AM rollover
 const DAY = 24 * 60 * 60 * 1000;
@@ -29,6 +31,11 @@ const perfectFood = (d: number) => food(d, 2000, 150, 200, 60);
 const DAYS7 = [0, 1, 2, 3, 4, 5, 6];
 
 describe("recoveryEngine", () => {
+  beforeEach(() => {
+    installFakeLocalStorage();
+    saveHealthDataConsent(createHealthDataConsentRecord(true));
+  });
+
   describe("Group 1 — the four factor scores and the renormalised final score", () => {
     it("7 days perfect sleep + 7 days perfect food", () => {
       const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), []);
