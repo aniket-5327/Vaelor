@@ -4583,3 +4583,33 @@ Primary Files:
 - `src/utils/recoveryEngine.ts`
 - `src/utils/recoveryEngine.test.ts`
 
+---
+
+## Task 29 — Remove DRAFT Status Banners from User-Facing Legal Documents
+
+**Status:** **DONE 2026-08-13** · **Priority:** High (Compliance / Launch Blocker)  
+**Discovered:** 2026-08-13, during forensic pre-release compliance audit (Task 28).
+
+### OBJECTIVE
+
+Remove all visible DRAFT and NOT YET IN EFFECT development-status indicators from Vaelor's six user-facing legal documents so the documents are production-ready.
+
+### FILES IN SCOPE
+
+```
+docs/legal/privacy-policy.md
+docs/legal/terms-of-service.md
+docs/legal/medical-disclaimer.md
+docs/legal/contact-grievance-policy.md
+docs/legal/subscription-policy.md
+docs/legal/refund-policy.md
+```
+
+### ACCEPTANCE
+
+- `npm test` passes (386 tests).
+- `npm run lint` passes (0 errors).
+- `npm run build` succeeds.
+- Generated legal HTML string `src/components/Legal/legalContent.generated.ts` contains zero DRAFT banners.
+
+

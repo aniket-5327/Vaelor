@@ -1,6 +1,5 @@
 # Vaelor — Subscription Policy
 
-**Status: DRAFT for review by qualified counsel before publication.**
 **Effective date:** August 1, 2026 · **Version:** 1.0
 
 This policy describes Vaelor Plus: the free trial, the paid subscription, how

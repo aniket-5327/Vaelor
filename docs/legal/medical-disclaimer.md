@@ -1,6 +1,5 @@
 # Vaelor — Medical & Health Disclaimer
 
-**Status: DRAFT for review by qualified counsel before publication.**
 **Effective date:** August 1, 2026 · **Version:** 1.0
 
 This disclaimer is part of the Vaelor Terms of Service. Please read it carefully.

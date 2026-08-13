@@ -1,6 +1,5 @@
 # Vaelor — Refund Policy
 
-**Status: NOT YET IN EFFECT (v1 has no paid product). DRAFT for review by counsel.**
 **Effective date:** Not yet in effect — reserved for whenever paid subscriptions launch · **Version:** 0.1 (reserved)
 
 ## 1. Current state
