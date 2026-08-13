@@ -6,7 +6,7 @@ This policy describes how refunds work for paid Vaelor Plus subscriptions purcha
 
 ## 1. Purchases via Google Play Billing
 
-Paid Vaelor Plus subscriptions are sold exclusively through **Google Play Billing**. Google Play is the merchant of record for all in-app purchases. Consequently, refunds for Vaelor Plus purchases are primarily subject to and processed under **Google Play's refund policies** and applicable terms.
+Paid Vaelor Plus subscriptions are offered in-app and processed through **Google Play Billing**. Payments are processed through Google Play's billing framework, and transactions are subject to Google Play's terms of service and applicable policies.
 
 For detailed information on subscription tiers, pricing, free trials, auto-renewal, and cancellation, see our separate **Subscription Policy**.
 
@@ -15,14 +15,14 @@ For detailed information on subscription tiers, pricing, free trials, auto-renew
 Cancellation and refunds are separate mechanisms:
 
 - **Cancellation:** You can cancel auto-renewal at any time through Google Play account settings. Cancelling stops future renewal charges; your Vaelor Plus access continues through the end of the current billing period that you have already paid for.
-- **Refunds:** Cancelling a subscription does **not** automatically issue a refund for the current billing period or past payments. Refund eligibility for already-billed periods is evaluated separately under Google Play's refund policy and applicable law.
+- **Refunds:** Cancelling a subscription does **not** automatically issue a refund for the current billing period or past payments. Refund eligibility for already-billed periods is evaluated separately under applicable refund policies and law.
 
-## 3. How to request a refund
+## 3. Refund processing and how to request a refund
 
-You can request a refund through Google Play's standard refund process:
+Refund requests for Google Play purchases may be submitted directly through Google Play or by contacting Vaelor support:
 
-- **Google Play Help Center:** Visit Google Play's refund request page at <https://support.google.com/googleplay/answer/2479637> or navigate to **Google Play ▸ Account ▸ Purchase history** to request a refund directly from Google.
-- **Contacting Vaelor Support:** If you believe you were charged in error or need assistance with your request, contact us at **vaelorlabs.dev@gmail.com**. While the refund transaction itself is executed by Google Play, we will assist you in reviewing your purchase details.
+- **Google Play refund process:** Google Play maintains its own refund policies and self-service refund request system. You can request a refund directly from Google Play by visiting the official Google Play Help Center page at <https://support.google.com/googleplay/answer/2479637> or through your Google Play account order history.
+- **Vaelor support & policy:** Vaelor maintains its own refund policy and will review refund requests submitted to us at **vaelorlabs.dev@gmail.com**. Where appropriate under our policy, Google Play developer rules, or applicable consumer law, Vaelor may process or assist in issuing refunds for valid requests.
 
 ## 4. Statutory consumer rights
 

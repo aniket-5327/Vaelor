@@ -4717,17 +4717,37 @@ src/components/Legal/legalContent.generated.ts
 
 ### ACCEPTANCE
 
-- Refund Policy effective date set to August 1, 2026, version 1.0.
-- Obsolete statements ("Vaelor is free", "no purchases", "not yet in effect") removed.
-- Refund Policy accurately describes Google Play Billing as merchant of record.
-- Refund Policy clearly distinguishes cancellation from refunds.
-- Preserves statutory consumer rights (Consumer Protection Act 2019).
-- Subscription Policy and Refund Policy cross-reference cleanly without contradiction.
+---
+
+## Task 34 — Correct Refund Responsibility & Define Vaelor Refund Policy
+
+**Status:** **DONE 2026-08-13** · **Priority:** High (Compliance Correction)  
+**Discovered:** 2026-08-13, during forensic pre-release compliance audit.
+
+### OBJECTIVE
+
+Correct the Refund Policy so it accurately describes the relationship between Google Play refund processes and Vaelor's own refund responsibilities without making unsupported universal merchant-of-record or refund-processing claims.
+
+### FILES IN SCOPE
+
+```
+docs/legal/refund-policy.md
+src/components/Legal/legalContent.generated.ts
+```
+
+### ACCEPTANCE
+
+- Universal merchant-of-record claim ("Google Play is the merchant of record for all in-app purchases") is replaced with accurate billing framework description.
+- Statement claiming Google Play exclusively executes every refund transaction is replaced with accurate developer-assisted refund handling wording.
+- Vaelor's own refund policy responsibility and support path (`vaelorlabs.dev@gmail.com`) are explicitly stated.
+- Official Google Play refund process URL (`https://support.google.com/googleplay/answer/2479637`) is provided.
+- Cancellation remains explicitly distinct from refunds.
+- Statutory consumer rights remain preserved (Consumer Protection Act 2019).
 - `src/components/Legal/legalContent.generated.ts` regenerated and in sync.
 - `npm test` passes (396 tests).
 - `npm run lint` passes (0 errors).
 - `npm run build` succeeds.
-- Repository search confirms obsolete "future paid launch" phrases are absent.
+
 
 
 
