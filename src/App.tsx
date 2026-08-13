@@ -133,7 +133,7 @@ interface StandardAppScreenProps {
   onAddWorkoutTemplate: (template: WorkoutTemplate) => void;
   onDeleteWorkoutLog: (id: string) => void;
   onDeleteWorkoutTemplate: (id: string) => void;
-  onGoogleSignIn?: () => Promise<void>;
+  onGoogleSignIn?: () => Promise<boolean>;
   /** Non-null when a Firestore write has failed. Shown as a dismissible banner. */
   syncError: string | null;
   onDismissSyncError: () => void;
@@ -1958,18 +1958,22 @@ function AppInner() {
     }
   };
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = async (): Promise<boolean> => {
     setIsAuthLoading(true);
     setAuthError(null);
     try {
-      await loginWithGoogle();
-      // Auth succeeded! Commit health data consent for the authenticated user session.
-      saveHealthDataConsent(createHealthDataConsentRecord(true));
-      // We do not navigate or manually set states here because onAuthStateChanged listener
-      // is the absolute single-source-of-truth. It will detect the login, securely sync
-      // the Firestore profile, update our local AppState, and trigger the route redirection.
+      const success = await loginWithGoogle();
+      if (success && auth.currentUser) {
+        // Auth succeeded! Commit health data consent for the authenticated user session.
+        saveHealthDataConsent(createHealthDataConsentRecord(true));
+        return true;
+      }
+      // Auth failed or was cancelled (no authenticated user).
+      clearHealthDataConsent();
+      setIsAuthLoading(false);
+      return false;
     } catch (err) {
-      // Auth failed or was cancelled. Clear consent so no pre-auth record is left behind.
+      // Auth failed or was cancelled with an exception. Clear consent so no pre-auth record is left behind.
       clearHealthDataConsent();
       console.error("Vaelor Google auth trigger failure: ", err);
       const errMsg = err instanceof Error ? err.message : String(err);
@@ -1981,6 +1985,7 @@ function AppInner() {
         setAuthError(`Authentication failed: ${errMsg}`);
       }
       setIsAuthLoading(false);
+      return false;
     }
   };
 

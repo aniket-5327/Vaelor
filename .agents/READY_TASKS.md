@@ -4785,7 +4785,7 @@ src/utils/consent.test.ts
 
 ### Task 36 — Final Launch Blocker Fixes
 **Status:** DONE
-**Commit:** `a1a2d48`
+**Commit:** `90dcf82`
 
 **Summary of Changes:**
 - Fixed pre-auth health-consent timing: `loginWithGoogle` in `src/utils/firebase.ts` now returns `Promise<boolean>` and throws on missing credentials or failure. `App.tsx` and `ProfileDrawer.tsx` persist health consent ONLY when auth succeeds and `auth.currentUser` is present.

@@ -13,7 +13,7 @@ interface WelcomeScreenProps {
   onStart: () => void;
   onRestore: () => void;
   hasSavedProfile: boolean;
-  onGoogleSignIn: () => void;
+  onGoogleSignIn: () => Promise<boolean> | void;
   isAuthed: boolean;
   autherName?: string;
   isAuthLoading: boolean;

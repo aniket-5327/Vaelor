@@ -40,7 +40,7 @@ interface ProfileDrawerProps {
   onDeleteAccount?: () => Promise<void>;
   activeSection: string | null;
   onSectionChange: (section: string | null) => void;
-  onGoogleSignIn?: () => Promise<void>;
+  onGoogleSignIn?: () => Promise<boolean>;
   biomechanics: any;
   subscriptionState?: SubscriptionState | null;
   onEntitlementChange?: (info: CustomerInfo) => void | Promise<void>;
@@ -174,12 +174,14 @@ export function ProfileDrawer({
   const handleConnectGoogleWithConsent = async () => {
     if (!agreedToTerms || !agreedToHealthConsent) return;
     try {
-      await onGoogleSignIn?.();
-      saveHealthDataConsent(createHealthDataConsentRecord(true));
-      setHasGrantedHealthConsent(true);
+      const success = await onGoogleSignIn?.();
+      if (success) {
+        setHasGrantedHealthConsent(true);
+      } else {
+        setHasGrantedHealthConsent(hasValidHealthConsent(loadHealthDataConsent()));
+      }
     } catch {
-      clearHealthDataConsent();
-      setHasGrantedHealthConsent(false);
+      setHasGrantedHealthConsent(hasValidHealthConsent(loadHealthDataConsent()));
     }
   };
 

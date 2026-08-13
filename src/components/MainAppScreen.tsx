@@ -51,7 +51,7 @@ interface MainAppScreenProps {
   onDeleteFoodLog: (id: string) => void;
   onEraseAllData?: () => Promise<void>;
   onDeleteAccount?: () => Promise<void>;
-  onGoogleSignIn?: () => Promise<void>;
+  onGoogleSignIn?: () => Promise<boolean>;
   templates: MealTemplate[];
   onAddTemplate: (template: MealTemplate) => void;
   onDeleteTemplate: (id: string) => void;

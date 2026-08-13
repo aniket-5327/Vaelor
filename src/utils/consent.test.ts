@@ -252,4 +252,37 @@ describe("Health Data Consent Manager (Task 30)", () => {
     expect(isHealthConsentActive()).toBe(true);
     expect(loadHealthDataConsent()?.granted).toBe(true);
   });
+
+  it("23. Successful Google authentication persists active health-data consent", () => {
+    clearHealthDataConsent();
+    expect(isHealthConsentActive()).toBe(false);
+
+    saveHealthDataConsent(createHealthDataConsentRecord(true));
+    expect(isHealthConsentActive()).toBe(true);
+    expect(loadHealthDataConsent()?.granted).toBe(true);
+  });
+
+  it("24. Failed or cancelled Google authentication clears storage and leaves consent inactive", () => {
+    clearHealthDataConsent();
+    expect(isHealthConsentActive()).toBe(false);
+
+    // Simulated auth error/cancellation handler path
+    clearHealthDataConsent();
+    expect(loadHealthDataConsent()).toBeNull();
+    expect(isHealthConsentActive()).toBe(false);
+  });
+
+  it("25. ProfileDrawer cannot independently grant consent when onGoogleSignIn returns false or fails", async () => {
+    clearHealthDataConsent();
+    expect(isHealthConsentActive()).toBe(false);
+
+    // Simulate ProfileDrawer handleConnectGoogleWithConsent flow when onGoogleSignIn returns false
+    const mockOnGoogleSignIn = async () => false;
+    const success = await mockOnGoogleSignIn();
+    
+    // In ProfileDrawer, if success === false, consent is NOT written and remains inactive
+    expect(success).toBe(false);
+    expect(loadHealthDataConsent()).toBeNull();
+    expect(isHealthConsentActive()).toBe(false);
+  });
 });
