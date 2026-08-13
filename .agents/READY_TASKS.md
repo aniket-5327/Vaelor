@@ -4646,5 +4646,44 @@ docs/legal/privacy-policy.md
 - Existing users without recorded consent receive an explicit consent prompt without silent auto-consenting.
 - No 18+ age restriction added.
 
+---
+
+## Task 31 — Cross-Account Health-Consent Isolation & Session Cleanup
+
+**Status:** **DONE 2026-08-13** · **Priority:** High (Compliance / Privacy Defect)  
+**Discovered:** 2026-08-13, during Task 30 red-team audit & probe measurement.
+
+### OBJECTIVE
+
+Wipe local health-data consent (`LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT` / `vaelor_health_data_consent`) across session cleanup choke points (`handleLogout`, `handleEraseAllData`, `handleDeleteAccount`, and stored UID mismatch account switches) to prevent cross-account consent bleed and unauthorized consent retention.
+
+### FILES IN SCOPE
+
+```
+src/App.tsx (L908-927, L2046-2057, L2115-2126, L2166-2188)
+src/utils/consent.ts
+src/utils/consent.test.ts
+```
+
+### MEASURED EVIDENCE
+
+- `task30_probe_output.json`:
+  - `initialConsentGranted`: `true`
+  - `consentSurvivesLogoutKeysWipe`: `true`
+  - `consentBleedsToUserB`: `true`
+  - `crossAccountWipeIncludesHealthConsentKey`: `false`
+  - `healthConsentStorageKey`: `"vaelor_health_data_consent"`
+  - `clearHealthDataConsentExported`: `true`
+
+### ACCEPTANCE CRITERIA
+
+1. Calling `handleLogout()` clears `LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT` from `localStorage` so a subsequent user on the same device does not inherit previous consent (`consentSurvivesLogoutKeysWipe: false`).
+2. Cross-account UID mismatch detection in `App.tsx:908-927` removes `LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT` alongside `vaelor_cache_owner_uid` and log caches (`crossAccountWipeIncludesHealthConsentKey: true`).
+3. `handleEraseAllData()` and `handleDeleteAccount()` purge `vaelor_health_data_consent` from local storage.
+4. `npm test` passes with regression tests covering cross-account consent isolation.
+5. `npm run lint` (`tsc --noEmit`) passes with 0 errors.
+6. `npm run build` succeeds cleanly.
+
+
 
 

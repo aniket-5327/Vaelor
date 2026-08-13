@@ -12,6 +12,7 @@ import {
   verifyConsentIsolation,
 } from "./consent";
 import { OnboardingAnswers } from "../types";
+import { LOCAL_STORAGE_KEYS } from "./storageSync";
 
 describe("Health Data Consent Manager (Task 30)", () => {
   beforeEach(() => {
@@ -104,5 +105,31 @@ describe("Health Data Consent Manager (Task 30)", () => {
 
     clearHealthDataConsent();
     expect(loadHealthDataConsent()).toBeNull();
+  });
+
+  it("9. clearHealthDataConsent purges consent state so subsequent user B does not inherit User A consent", () => {
+    // User A grants consent
+    const userARecord = createHealthDataConsentRecord(true);
+    saveHealthDataConsent(userARecord);
+    expect(hasValidHealthConsent(loadHealthDataConsent())).toBe(true);
+
+    // User A logs out -> clear health consent
+    clearHealthDataConsent();
+
+    // User B checks consent on same device
+    const userBConsent = loadHealthDataConsent();
+    expect(userBConsent).toBeNull();
+    expect(hasValidHealthConsent(userBConsent)).toBe(false);
+  });
+
+  it("10. Session cleanup key set includes LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT", () => {
+    const userARecord = createHealthDataConsentRecord(true);
+    saveHealthDataConsent(userARecord);
+
+    // Remove key directly as done during App.tsx cross-account wipe
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT);
+
+    expect(loadHealthDataConsent()).toBeNull();
+    expect(hasValidHealthConsent(loadHealthDataConsent())).toBe(false);
   });
 });

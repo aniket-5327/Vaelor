@@ -43,6 +43,7 @@ import { Capacitor } from "@capacitor/core";
 import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
 import { getAdherenceDateStr, getAdherenceDate, resolveAdherenceDay } from "./utils/timeTracker";
 import { initAppBootReminders } from "./utils/notificationEngine";
+import { clearHealthDataConsent } from "./utils/consent";
 import {
   db,
   auth,
@@ -917,6 +918,8 @@ function AppInner() {
             localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
             localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
+            localStorage.removeItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT);
+            clearHealthDataConsent();
             localStorage.removeItem("vaelor_meal_templates");
             localStorage.removeItem("vaelor_cache_owner_uid");
             localStorage.removeItem("vaelor_cache_owner_email");
@@ -2053,6 +2056,8 @@ function AppInner() {
     localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT);
+    clearHealthDataConsent();
     localStorage.removeItem("vaelor_meal_templates");
 
     localStorage.removeItem("hasSeenIntro");
@@ -2123,6 +2128,8 @@ function AppInner() {
     localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT);
+    clearHealthDataConsent();
     // Literal rather than importing ONBOARDING_DRAFT_KEY from OnboardingFlow:
     // that module is lazy-loaded (App.tsx:18) and importing a value from it here
     // would pull the whole onboarding chunk into the main bundle. Keep in sync
@@ -2173,6 +2180,8 @@ function AppInner() {
     localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT);
+    clearHealthDataConsent();
     // Meal templates + subscription state MUST be cleared on logout. Preserving
     // them previously leaked account A's templates into account B's Firestore
     // (the next login read them from the local cache and synced them up) and let
