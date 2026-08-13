@@ -12,7 +12,7 @@ The single canonical source for operational rules is [`.agents/PROMPT_PREAMBLE.m
 
 Summary of canonical operating rules:
 1. **SCOPE & NO SCOPE CREEP**: Change only what the task names. List out-of-scope findings at the end — do not fix them.
-2. **HARD TASK MODE GATE**: Audit/Spec Mode is strictly read-only (no edits to app source or production tests). Implementation Mode implements exactly the requested `READY_TASK`. Stop and ask if ambiguous.
+2. **HARD TASK MODE GATE & AUDIT BEFORE IMPLEMENTATION**: Audit/Spec Mode is strictly read-only for application code (`src/`, `android/`, `firestore.rules`, production tests). Temporary measurement probes must be deleted after use. Workflow: AUDIT → MEASURE → DOCUMENT FINDINGS → WRITE SPEC → STOP → IMPLEMENTATION TASK → VERIFY. Implementation Mode implements exactly the requested `READY_TASK` without expanding scope. Stop and ask if ambiguous.
 3. **EVIDENCE OVER ASSERTION**: Never state a check passed without running it this turn and pasting raw terminal output. Distinguish manual vs automatic verification.
 4. **SOURCE OF TRUTH: LOOK, DO NOT ASSUME**: Old reports, summaries, memory files are context, not evidence. Check actual files, run current probes, verify current repo state. Mark finished tasks `DONE` with commit hash. Test suite (`npm test`) runs Vitest (~376 tests across 14 files); never edit/delete tests to force a pass.
 5. **SEQUENTIAL FOREGROUND COMMANDS**: Commands run one at a time in the foreground from repo root. Required implementation sequence: 1. `npm test` -> 2. `npm run lint` -> 3. `npm run build`. Never invoke `./gradlew` directly; use `npm run android:compile` or `npm run android:release`.

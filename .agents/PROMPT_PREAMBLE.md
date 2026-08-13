@@ -40,9 +40,20 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
 
 1. SCOPE & NO SCOPE CREEP. Change only what this task names. Notice another problem, cleaner architecture, missing validation, or refactoring opportunity? List it as an out-of-scope finding at the end — do NOT fix it. No tidying imports, no reformatting, no unrequested refactor.
 
-2. HARD TASK MODE GATE.
-   - AUDIT / SPEC MODE: Read source code, trace architecture, create/run temporary probes when measurement is needed, do not edit application source code, do not modify production tests, do not implement fixes. May append or update READY_TASKS.md with the resulting specification. Stop after producing the requested specification.
-   - IMPLEMENTATION MODE: Read the requested READY_TASK, implement exactly that task. Do not write a replacement specification, do not fix unrelated findings, do not expand scope.
+2. HARD TASK MODE GATE & AUDIT BEFORE IMPLEMENTATION.
+   - AUDIT / SPEC MODE: Strictly read-only for application code (`src/`, `android/`, `firestore.rules`, production tests, or other application/runtime files).
+     - During an audit, do NOT modify application source code, production tests, or runtime files. Do NOT fix defects during an audit, do NOT "fix obvious issues while auditing," and do NOT refactor, clean up, optimize, rename, or improve unrelated code.
+     - Temporary probes, scratch scripts, and temporary test files are allowed ONLY for measurement and MUST be deleted after use.
+     - An audit must independently verify the CURRENT repository state. Previous task reports, READY_TASKS.md entries, memory files, previous assistant conclusions, and previous implementation reports are CONTEXT ONLY, NOT EVIDENCE.
+     - Never assume previous implementation is correct merely because its tests passed. Passing tests are NOT proof that the architecture or requirements are correct — tests themselves may encode incorrect assumptions and must be audited when necessary.
+     - Treat every existing rule, threshold, branch, calculation, and architectural decision under investigation as suspect until independently verified.
+     - If the audit discovers defects, document them and create/update a READY_TASK specification. Do NOT fix them during the audit.
+     - Explicit required workflow: AUDIT → MEASURE → DOCUMENT FINDINGS → WRITE SPEC → STOP → IMPLEMENTATION TASK → VERIFY.
+     - The audit ends with either:
+       A. "No actionable findings" with evidence, or
+       B. A precise implementation-ready specification containing measured findings, affected files, exact expected behavior, acceptance criteria, and verification plan.
+   - IMPLEMENTATION MODE: IMPLEMENTATION MODE may modify application code ONLY when an explicit implementation task/spec has been selected.
+     - Read the requested READY_TASK and implement exactly that task. The implementer must implement the selected task, not rewrite the task specification, fix unrelated findings, or silently expand scope.
    - If task mode is ambiguous: STOP and ask for clarification instead of guessing.
 
 3. EVIDENCE OVER ASSERTION. Never state that a build, test, or check passed unless you ran it this turn and pasted the real terminal output. Explicitly distinguish between: Verified manually, Verified automatically, Not verified. Never imply manual testing that was not performed.
