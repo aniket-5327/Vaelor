@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
-import { Heart, Brain, Shield, Check } from "lucide-react";
+import { Heart, Brain, Shield, Check, Info, X } from "lucide-react";
 import { FONT, TYPE } from "../styles/typography";
 import { COLOR, TEXT, BORDER, SURFACE, BACKGROUND } from "../styles/colors";
 import { RADIUS } from "../styles/radii";
 import { button } from "../styles/buttons";
 import { LEGAL_ROUTES } from "../config/legal";
+import { createHealthDataConsentRecord, saveHealthDataConsent, HEALTH_DATA_CATEGORIES } from "../utils/consent";
 
 interface WelcomeScreenProps {
   onStart: () => void;
@@ -18,7 +19,7 @@ interface WelcomeScreenProps {
   isAuthLoading: boolean;
   authError?: string | null;
   onClearError?: () => void;
-  onLogout: () => void;
+  onLogout?: () => void;
 }
 
 /**
@@ -51,9 +52,18 @@ export default function WelcomeScreen({
   onLogout
 }: WelcomeScreenProps) {
   const navigate = useNavigate();
-  // Gate Google Sign-In behind an explicit legal-agreement tick.
-  const [agreedToLegal, setAgreedToLegal] = useState(false);
-  const canSignIn = agreedToLegal;
+  // Gate Google Sign-In behind explicit Terms acceptance and separate Health Data Consent (Task 30).
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [agreedToHealthConsent, setAgreedToHealthConsent] = useState(false);
+  const [showCategoriesModal, setShowCategoriesModal] = useState(false);
+
+  const canSignIn = agreedToTerms && agreedToHealthConsent;
+
+  const handleSignInClick = () => {
+    if (!canSignIn) return;
+    saveHealthDataConsent(createHealthDataConsentRecord(true));
+    onGoogleSignIn();
+  };
   return (
     <div id="welcome-screen" className={`flex flex-col justify-between h-full p-8 relative overflow-hidden ${BACKGROUND.canvas} font-sans pb-12`}>
       {/* Background ambient luxury glow — one ambient wash (radial gradient) instead of
@@ -243,7 +253,7 @@ SIGN-IN STATUS
         {!isAuthed ? (
           <>
             <button
-              onClick={onGoogleSignIn}
+              onClick={handleSignInClick}
               disabled={isAuthLoading || !canSignIn}
               className={`w-full ${button("primary", "lg")} font-normal uppercase tracking-[0.2em] text-xs gap-2.5`}
             >
@@ -259,22 +269,19 @@ SIGN-IN STATUS
               )}
             </button>
 
-            {/* Legal agreement gate — the tick must be checked before the
-                Google Sign-In button above is enabled. The Privacy Policy linked
-                below states the 18+ minimum age; there is no separate in-app
-                attestation checkbox. */}
+            {/* Checkbox 1: Terms acceptance & Privacy Policy acknowledgement */}
             <div className="flex items-start gap-2.5 w-full px-1">
               <button
                 type="button"
                 role="checkbox"
-                aria-checked={agreedToLegal}
+                aria-checked={agreedToTerms}
                 aria-label="I have read and agree to the Privacy Policy and Terms"
-                onClick={() => setAgreedToLegal((v) => !v)}
+                onClick={() => setAgreedToTerms((v) => !v)}
                 className={`mt-px shrink-0 w-4 h-4 rounded-[5px] border flex items-center justify-center transition-colors ${
-                  agreedToLegal ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]" : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
+                  agreedToTerms ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]" : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
                 }`}
               >
-                {agreedToLegal && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
+                {agreedToTerms && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
               </button>
               <p className={`text-xs leading-relaxed ${TEXT.tertiary} text-left`}>
                 I have read and agree to the{" "}
@@ -296,6 +303,71 @@ SIGN-IN STATUS
                 .
               </p>
             </div>
+
+            {/* Checkbox 2: Explicit Health Data Processing Consent (Task 30 / DPDP Act 2023) */}
+            <div className="flex items-start gap-2.5 w-full px-1 mt-1">
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={agreedToHealthConsent}
+                aria-label="I consent to Vaelor processing my health and fitness data"
+                onClick={() => setAgreedToHealthConsent((v) => !v)}
+                className={`mt-px shrink-0 w-4 h-4 rounded-[5px] border flex items-center justify-center transition-colors ${
+                  agreedToHealthConsent ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]" : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
+                }`}
+              >
+                {agreedToHealthConsent && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
+              </button>
+              <div className="flex-1 text-left">
+                <p className={`text-xs leading-relaxed ${TEXT.tertiary}`}>
+                  I consent to Vaelor processing my health & fitness data (bodyweight, body composition, food/nutrition logs, calories/macros, sleep, workouts, and derived recovery analytics) to provide app features.{" "}
+                  <button
+                    type="button"
+                    onClick={() => setShowCategoriesModal(true)}
+                    className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} inline-flex items-center gap-0.5`}
+                  >
+                    View Details <Info className="w-3 h-3 inline" />
+                  </button>
+                </p>
+              </div>
+            </div>
+
+            {/* Modal for Disclosed Health Data Categories */}
+            {showCategoriesModal && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+                <div className={`w-full max-w-md max-h-[80vh] flex flex-col p-6 ${RADIUS.lg} ${BACKGROUND.canvas} border ${BORDER.default} shadow-2xl relative overflow-hidden`}>
+                  <div className="flex justify-between items-center pb-3 border-b border-[var(--border-hairline)] mb-4">
+                    <h3 className={`text-sm font-semibold ${TEXT.primary} uppercase tracking-wider`}>Health Data Processing Consent</h3>
+                    <button
+                      onClick={() => setShowCategoriesModal(false)}
+                      className={`p-1 ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <p className={`text-xs ${TEXT.secondary} mb-4 leading-relaxed`}>
+                    In accordance with applicable privacy laws (including India's DPDP Act 2023), Vaelor requires your explicit consent to collect, store, and process the following categories of health and fitness data solely to provide app features:
+                  </p>
+                  <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+                    {HEALTH_DATA_CATEGORIES.map((cat) => (
+                      <div key={cat.key} className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+                        <div className={`text-xs font-semibold ${TEXT.primary} mb-1`}>{cat.label}</div>
+                        <div className={`text-xs ${TEXT.tertiary} leading-normal`}>{cat.description}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    onClick={() => {
+                      setAgreedToHealthConsent(true);
+                      setShowCategoriesModal(false);
+                    }}
+                    className={`w-full mt-4 ${button("primary", "md")} text-xs font-semibold uppercase tracking-wider`}
+                  >
+                    I Agree & Grant Consent
+                  </button>
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <>

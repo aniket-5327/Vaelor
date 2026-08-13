@@ -47,6 +47,8 @@ identifier and are not linked to your account.**
 **f. Barcode lookups.** When you scan a product barcode, the **barcode number** is
 sent to Open Food Facts (Section 7) to retrieve nutrition information.
 
+**g. Health data processing consent.** In accordance with applicable laws (including India's DPDP Act 2023), Vaelor collects separate, explicit consent before processing your personal health and fitness data (bodyweight, body composition, food/nutrition logs, calories/macros, sleep, workouts, recovery metrics, and derived analytics). Each consent record includes the consent status, version, timestamp, and processing type.
+
 **We do not collect:** precise or background location, contacts, photos or media
 files, microphone audio, or any health-sensor/wearable data.
 

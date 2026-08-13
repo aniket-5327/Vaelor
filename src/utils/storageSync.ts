@@ -13,7 +13,8 @@ export const LOCAL_STORAGE_KEYS = {
   JOURNEY_START: "vaelor_journey_start",
   SUBSCRIPTION_STATE: "vaelor_subscription_state",
   USAGE_REFERENCE_TIMEZONE: "vaelor_usage_reference_timezone",
-  NOTIFICATION_PREFS: "vaelor_notification_prefs"
+  NOTIFICATION_PREFS: "vaelor_notification_prefs",
+  HEALTH_DATA_CONSENT: "vaelor_health_data_consent"
 };
 
 export interface NotificationMealSetting {

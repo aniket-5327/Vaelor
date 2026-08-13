@@ -22,6 +22,7 @@ import { TYPE } from "../../styles/typography";
 import { badge, statusDot } from "../../styles/badges";
 import { button } from "../../styles/buttons";
 import { SUPPORT_EMAIL, LEGAL_ROUTES } from "../../config/legal";
+import { createHealthDataConsentRecord, saveHealthDataConsent, loadHealthDataConsent, hasValidHealthConsent } from "../../utils/consent";
 import { loadNotificationPrefs, saveNotificationPrefs, NotificationPrefs, DEFAULT_NOTIFICATION_PREFS } from "../../utils/storageSync";
 import { requestNotificationPermission, syncMealReminders, MealType } from "../../utils/notificationEngine";
 
@@ -165,13 +166,22 @@ export function ProfileDrawer({
     }
   };
 
-  // Legal-consent gate for the SECOND Google Sign-In entry point (Account →
-  // Cloud Sync → Connect Google Account). The primary entry point on the Welcome
-  // screen gates the identical OAuth action behind this tick; this surface used
-  // to call onGoogleSignIn directly with no consent, no links, and no disabled
-  // state — an unGated data-collection consent path. Same wording, same links,
-  // same real `disabled` attribute as WelcomeScreen.
-  const [agreedToLegal, setAgreedToLegal] = useState(false);
+  // Legal-consent gates for Google Sign-In (Task 30).
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [agreedToHealthConsent, setAgreedToHealthConsent] = useState(false);
+  const [hasGrantedHealthConsent, setHasGrantedHealthConsent] = useState(() => hasValidHealthConsent(loadHealthDataConsent()));
+
+  const handleConnectGoogleWithConsent = () => {
+    if (!agreedToTerms || !agreedToHealthConsent) return;
+    saveHealthDataConsent(createHealthDataConsentRecord(true));
+    setHasGrantedHealthConsent(true);
+    onGoogleSignIn?.();
+  };
+
+  const handleExplicitGrantHealthConsent = () => {
+    saveHealthDataConsent(createHealthDataConsentRecord(true));
+    setHasGrantedHealthConsent(true);
+  };
 
   // Delete Account flow state. Distinct from erase: escalated (typed DELETE),
   // re-authenticates, and removes the account entirely.
@@ -422,24 +432,21 @@ export function ProfileDrawer({
                               Link your local physique reports with Google Auth to sync calories and tracking metrics globally across screens.
                             </p>
 
-                            {/* Legal agreement gate — mirrors WelcomeScreen. The tick must be
-                                checked before the Google button below is enabled. The Privacy
-                                Policy linked here states the 18+ minimum age; there is no
-                                separate in-app attestation checkbox. */}
+                            {/* Checkbox 1: Terms acceptance & Privacy Policy acknowledgement */}
                             <div className="flex items-start gap-2.5">
                               <button
                                 type="button"
                                 role="checkbox"
-                                aria-checked={agreedToLegal}
+                                aria-checked={agreedToTerms}
                                 aria-label="I have read and agree to the Privacy Policy and Terms"
-                                onClick={() => setAgreedToLegal((v) => !v)}
+                                onClick={() => setAgreedToTerms((v) => !v)}
                                 className={`mt-px shrink-0 w-4 h-4 ${RADIUS.sm} border flex items-center justify-center transition-colors ${
-                                  agreedToLegal
+                                  agreedToTerms
                                     ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]"
                                     : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
                                 }`}
                               >
-                                {agreedToLegal && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
+                                {agreedToTerms && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
                               </button>
                               <p className={`text-xs leading-relaxed ${TEXT.tertiary} text-left`}>
                                 I have read and agree to the{" "}
@@ -462,12 +469,51 @@ export function ProfileDrawer({
                               </p>
                             </div>
 
+                            {/* Checkbox 2: Explicit Health Data Processing Consent (Task 30) */}
+                            <div className="flex items-start gap-2.5 mt-2">
+                              <button
+                                type="button"
+                                role="checkbox"
+                                aria-checked={agreedToHealthConsent}
+                                aria-label="I consent to Vaelor processing my health and fitness data"
+                                onClick={() => setAgreedToHealthConsent((v) => !v)}
+                                className={`mt-px shrink-0 w-4 h-4 ${RADIUS.sm} border flex items-center justify-center transition-colors ${
+                                  agreedToHealthConsent
+                                    ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]"
+                                    : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
+                                }`}
+                              >
+                                {agreedToHealthConsent && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
+                              </button>
+                              <p className={`text-xs leading-relaxed ${TEXT.tertiary} text-left`}>
+                                I consent to Vaelor processing my health & fitness data (bodyweight, body composition, food/nutrition logs, calories/macros, sleep, workouts, and derived recovery analytics) to provide app features.
+                              </p>
+                            </div>
+
                             <button
-                              onClick={onGoogleSignIn}
-                              disabled={!agreedToLegal}
-                              className={`w-full ${button("secondary", "md")} mt-2 text-xs uppercase tracking-wider`}
+                              onClick={handleConnectGoogleWithConsent}
+                              disabled={!agreedToTerms || !agreedToHealthConsent}
+                              className={`w-full ${button("secondary", "md")} mt-3 text-xs uppercase tracking-wider`}
                             >
                               Connect Google Account
+                            </button>
+                          </div>
+                        )}
+
+                        {!hasGrantedHealthConsent && (
+                          <div className={`p-4 ${RADIUS.md} bg-[var(--surface-subtle)] border border-[var(--border-hairline)] space-y-2 mt-4`}>
+                            <div className="flex items-center gap-2">
+                              <Check className="w-4 h-4 text-[var(--color-intelligence-text)]" />
+                              <span className={`text-xs font-semibold ${TEXT.primary}`}>Health Data Consent Pending</span>
+                            </div>
+                            <p className={`text-xs ${TEXT.secondary} leading-relaxed`}>
+                              Vaelor requires explicit consent to process your bodyweight, nutrition, sleep, and recovery metrics.
+                            </p>
+                            <button
+                              onClick={handleExplicitGrantHealthConsent}
+                              className={`w-full ${button("primary", "sm")} text-xs uppercase tracking-wider mt-1`}
+                            >
+                              Grant Health Data Consent
                             </button>
                           </div>
                         )}

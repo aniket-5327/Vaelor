@@ -21,6 +21,13 @@ export interface OnboardingAnswers {
   heightUnit?: 'cm' | 'ft';
 }
 
+export interface HealthDataConsentRecord {
+  granted: boolean;
+  version: string;
+  timestamp: string;
+  type: 'health_data_processing';
+}
+
 export type PhysiqueGoal = 'Fat Loss' | 'Muscle Gain' | 'Recomp' | 'Athletic Performance';
 
 export type ActivityLevel = 'Sedentary' | 'Lightly Active' | 'Moderately Active' | 'Very Active' | 'Extra Active';

@@ -24,7 +24,7 @@ import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 // type-only import costs nothing at runtime.
 import type { Firestore } from "firebase/firestore";
 import firebaseConfigImport from "../../firebase-applet-config.json";
-import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionTier, EntitlementSource, SubscriptionState } from "../types";
+import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionTier, EntitlementSource, SubscriptionState, HealthDataConsentRecord } from "../types";
 import { DEFAULT_TIER } from "./subscription";
 import { cleanWeeklySnapshots } from "./storageSync";
 import { MealTemplate } from "./templates";
@@ -240,6 +240,8 @@ export interface VaelorUserDoc {
   entitlementSource?: EntitlementSource;
   hasUsedTrial?: boolean;
   hasSeenTrialExpiry?: boolean;
+  /** Explicit health data processing consent record (DPDP Act 2023 / Task 30) */
+  healthDataConsent?: HealthDataConsentRecord | null;
   /**
    * TRANSIENT — set in memory by syncUserOnLogin, NEVER written to Firestore
    * (it is always assigned after any setDoc call, never before).

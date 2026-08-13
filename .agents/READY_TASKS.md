@@ -4612,4 +4612,39 @@ docs/legal/refund-policy.md
 - `npm run build` succeeds.
 - Generated legal HTML string `src/components/Legal/legalContent.generated.ts` contains zero DRAFT banners.
 
+---
+
+## Task 30 — Explicit Health Data Processing Consent Flow (DPDP Act 2023 / SPDI Compliance)
+
+**Status:** **DONE 2026-08-13** · **Priority:** High (Compliance / Launch Blocker)  
+**Discovered:** 2026-08-13, during forensic pre-release compliance audit (Task 28).
+
+### OBJECTIVE
+
+Add a clear, explicit health-data consent flow to Vaelor's onboarding without changing unrelated onboarding behavior or imposing an artificial 18+ restriction.
+
+### FILES IN SCOPE
+
+```
+src/types.ts
+src/utils/consent.ts
+src/utils/consent.test.ts
+src/utils/storageSync.ts
+src/utils/firebase.ts
+src/components/WelcomeScreen.tsx
+src/components/Profile/ProfileDrawer.tsx
+docs/legal/privacy-policy.md
+```
+
+### ACCEPTANCE
+
+- `npm test` passes (394 tests).
+- `npm run lint` passes (0 errors).
+- `npm run build` succeeds.
+- Explicit health-data consent record (`HealthDataConsentRecord`) is stored with version `"1.0"`, ISO timestamp, and type `"health_data_processing"`.
+- Terms acceptance and Privacy Policy acknowledgement do not automatically grant health consent.
+- Existing users without recorded consent receive an explicit consent prompt without silent auto-consenting.
+- No 18+ age restriction added.
+
+
 
