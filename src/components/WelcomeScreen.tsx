@@ -63,12 +63,12 @@ export default function WelcomeScreen({
     if (!canSignIn) return;
     onGoogleSignIn();
   };
-  const renderAuthControls = (isDesktop: boolean) => (
-    <div className={isDesktop ? "flex flex-col gap-2.5 w-full" : "flex flex-col items-center gap-3 w-full"}>
+  const renderAuthControls = () => (
+    <div className="flex flex-col gap-3 w-full">
       <button
         onClick={handleSignInClick}
         disabled={isAuthLoading || !canSignIn}
-        className={`w-full ${button("primary", isDesktop ? "md" : "lg")} font-normal uppercase tracking-[0.2em] text-xs gap-2.5`}
+        className={`w-full ${button("primary", "lg")} font-normal uppercase tracking-[0.2em] text-xs gap-2.5`}
       >
         {isAuthLoading ? (
           <span className={`animate-pulse tracking-widest ${FONT.body} text-xs`}>Connecting...</span>
@@ -149,73 +149,31 @@ export default function WelcomeScreen({
   );
 
   return (
-    <div id="welcome-screen" className={`flex flex-col justify-between h-full p-8 relative overflow-hidden ${BACKGROUND.canvas} font-sans pb-12`}>
+    <div id="welcome-screen" className={`flex flex-col justify-between h-full min-h-screen p-6 lg:p-8 relative overflow-hidden ${BACKGROUND.canvas} font-sans`}>
       {/* Background ambient luxury glow — one ambient wash (radial gradient) instead of
           stacking a second blurred orb hotspot on top of it; keeps the first-impression
           screen calm rather than competing for focus. */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[var(--card-sheen)] via-[var(--bg-canvas)] to-[var(--bg-canvas)] pointer-events-none" />
       <div className="absolute inset-x-0 top-0 h-[30vh] bg-gradient-to-b from-[var(--card-sheen)] to-transparent pointer-events-none" />
 
-      {/* Top Brand Tag Subtlety & Desktop Header */}
+      {/* Top Brand Tag Subtlety */}
       <motion.div 
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-        className="flex justify-between items-center z-30 w-full pb-4 relative min-h-[56px]"
+        className="flex justify-between items-center z-20 w-full pb-2"
       >
-        {/* Biometric Sync & Version badges on left */}
-        <div className="flex items-center gap-2.5 z-10">
-          <div className={`flex items-center gap-2 px-3 py-1.5 ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.hairline} text-xs font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:${SURFACE.default} transition-colors cursor-default`}>
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--surface-hover)] to-transparent skew-x-[-20deg] animate-shine pointer-events-none" />
-            <span className={`w-1.5 h-1.5 ${RADIUS.full} ${TEXT.disabled} bg-current relative z-10 shadow-[0_0_8px_var(--glow-white)]`} />
-            <span className={`relative z-10 ${TEXT.primary} font-medium ${FONT.body}`}>Cloud Sync</span>
-          </div>
-
-          <div className={`flex items-center gap-2 px-3 py-1.5 ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.hairline} text-xs font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:${SURFACE.default} transition-colors cursor-default`}>
-            <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} relative z-10 shadow-[0_0_8px_var(--icon-badge-glow-warning)] animate-pulse`} />
-            <span className={`relative z-10 ${TEXT.primary} font-medium ${FONT.body}`}>v1.2</span>
-          </div>
+        {/* Biometric Sync badge in top-left */}
+        <div className={`flex items-center gap-2 px-3 py-1.5 ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.hairline} text-xs font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:${SURFACE.default} transition-colors cursor-default`}>
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--surface-hover)] to-transparent skew-x-[-20deg] animate-shine pointer-events-none" />
+          <span className={`w-1.5 h-1.5 ${RADIUS.full} ${TEXT.disabled} bg-current relative z-10 shadow-[0_0_8px_var(--glow-white)]`} />
+          <span className={`relative z-10 ${TEXT.primary} font-medium ${FONT.body}`}>Cloud Sync</span>
         </div>
 
-        {/* Desktop Header Center Logo */}
-        <div className="hidden lg:flex items-center absolute left-1/2 -translate-x-1/2 top-1 z-10 pointer-events-none">
-          <img
-            src="/vaelor-logo.png"
-            alt="Vaelor"
-            style={{
-              display: 'block',
-              width: '160px',
-              height: '40px',
-              objectFit: 'cover',
-              objectPosition: 'center 42%',
-            }}
-          />
-        </div>
-
-        {/* Desktop Header Center-Right Controls: Login button & Checkboxes beside centered logo */}
-        <div className="hidden lg:flex items-center gap-4 z-30 ml-auto">
-          {!isAuthed ? (
-            <div className={`p-4 ${RADIUS.lg} ${SURFACE.subtle} border ${BORDER.hairline} backdrop-blur-md shadow-xl w-84 shrink-0`}>
-              {renderAuthControls(true)}
-            </div>
-          ) : (
-            <div className="flex items-center gap-3">
-              {autherName && (
-                <div className={`px-3 py-2 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} text-xs font-sans ${TEXT.tertiary} uppercase`}>
-                  ATHLETE : <span className={`${TEXT.primary} font-semibold ml-1`}>{autherName}</span>
-                </div>
-              )}
-              {hasSavedProfile ? (
-                <button onClick={onRestore} className={`${button("primary", "md")} text-xs uppercase tracking-wider`}>
-                  Enter Dashboard
-                </button>
-              ) : (
-                <button onClick={onStart} className={`${button("primary", "md")} text-xs uppercase tracking-wider`}>
-                  Begin Onboarding
-                </button>
-              )}
-            </div>
-          )}
+        {/* v1.2 version badge in top-right */}
+        <div className={`flex items-center gap-2 px-3 py-1.5 ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.hairline} text-xs font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:${SURFACE.default} transition-colors cursor-default`}>
+          <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} relative z-10 shadow-[0_0_8px_var(--icon-badge-glow-warning)] animate-pulse`} />
+          <span className={`relative z-10 ${TEXT.primary} font-medium ${FONT.body}`}>v1.2</span>
         </div>
       </motion.div>
 
@@ -247,176 +205,177 @@ SIGN-IN STATUS
         </motion.div>
       )}
 
-      {/* Center Cinematic Branding */}
-      <div className="flex-1 flex flex-col justify-center items-center text-center px-4 z-10 w-full mt-2 pb-10">
-        {/* VAE Symbol */}
-        <motion.div
-           initial={{ opacity: 0, scale: 0.95 }}
-           animate={{ opacity: 1, scale: 1 }}
-           transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-           style={{ marginTop: HERO_RHYTHM.symbolDrop, marginBottom: HERO_RHYTHM.symbolToWordmark }}
-        >
-          <img
-            src="/vaelor-logo.png"
-            aria-hidden="true"
-            alt=""
-            style={{
-              display: 'block',
-              width: '288px',
-              maxWidth: '90vw',
-              height: '72px',
-              objectFit: 'cover',
-              objectPosition: 'center 42%',
-              margin: '0 auto',
-            }}
-          />
-        </motion.div>
+      {/* Center Section: Responsive Side-by-Side layout on Desktop, Stacked on Mobile */}
+      <div className="flex-1 flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-14 px-4 z-10 w-full max-w-5xl mx-auto my-auto py-4">
+        {/* Left Column: Original Centered Hero Branding (The ONE and ONLY VAELOR logo) */}
+        <div className="flex flex-col items-center text-center">
+          {/* VAE Symbol */}
+          <motion.div
+             initial={{ opacity: 0, scale: 0.95 }}
+             animate={{ opacity: 1, scale: 1 }}
+             transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+             style={{ marginTop: HERO_RHYTHM.symbolDrop, marginBottom: HERO_RHYTHM.symbolToWordmark }}
+          >
+            <img
+              src="/vaelor-logo.png"
+              aria-hidden="true"
+              alt=""
+              style={{
+                display: 'block',
+                width: '288px',
+                maxWidth: '90vw',
+                height: '72px',
+                objectFit: 'cover',
+                objectPosition: 'center 42%',
+                margin: '0 auto',
+              }}
+            />
+          </motion.div>
 
-        {/* VAELOR Wordmark — the logo's own typography, cropped from the brand PNG. */}
-        <motion.div
-           initial={{ opacity: 0, y: 8 }}
-           animate={{ opacity: 1, y: 0 }}
-           transition={{ duration: 1.2, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-           style={{ marginBottom: HERO_RHYTHM.wordmarkToTagline }}
-        >
-          <img
-            src="/vaelor-logo.png"
-            alt="Vaelor"
-            style={{
-              display: 'block',
-              width: '352px',
-              maxWidth: '90vw',
-              height: '26px',
-              objectFit: 'cover',
-              objectPosition: 'center 65%',
-              margin: '0 auto',
-            }}
-          />
-        </motion.div>
+          {/* VAELOR Wordmark */}
+          <motion.div
+             initial={{ opacity: 0, y: 8 }}
+             animate={{ opacity: 1, y: 0 }}
+             transition={{ duration: 1.2, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+             style={{ marginBottom: HERO_RHYTHM.wordmarkToTagline }}
+          >
+            <img
+              src="/vaelor-logo.png"
+              alt="Vaelor"
+              style={{
+                display: 'block',
+                width: '352px',
+                maxWidth: '90vw',
+                height: '26px',
+                objectFit: 'cover',
+                objectPosition: 'center 65%',
+                margin: '0 auto',
+              }}
+            />
+          </motion.div>
 
-        {isAuthed && autherName ? (
-          <motion.div 
+          {isAuthed && autherName ? (
+            <motion.div 
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 1.4, delay: 0.4 }}
+              className={`flex items-center justify-center px-4 py-2.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} text-xs font-sans tracking-[0.2em] ${TEXT.disabled} uppercase backdrop-blur-md shadow-sm`}
+            >
+              ATHLETE ACCOUNT : <span className={`${TEXT.primary} font-semibold ml-1.5`}>{autherName}</span>
+            </motion.div>
+          ) : (
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 1.4, delay: 0.4 }}
+              className={`text-xs ${TEXT.primary} font-sans font-medium tracking-[0.4em] uppercase text-center ml-[0.4em] max-w-[280px]`}
+            >
+              Precision Physique Tracking
+            </motion.p>
+          )}
+          
+          {/* Subtle Luxury Features Row */}
+          <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1.4, delay: 0.4 }}
-            className={`flex items-center justify-center px-4 py-2.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} text-xs font-sans tracking-[0.2em] ${TEXT.disabled} uppercase backdrop-blur-md shadow-sm`}
+            transition={{ duration: 1.2, delay: 0.5 }}
+            className={`grid grid-cols-3 gap-3 w-full max-w-sm mt-8 border-t border-b ${BORDER.hairline} py-5 bg-gradient-to-r from-transparent via-[var(--card-sheen)] to-transparent`}
           >
-            ATHLETE ACCOUNT : <span className={`${TEXT.primary} font-semibold ml-1.5`}>{autherName}</span>
+            {/* Performance */}
+            <div className="flex flex-col items-center">
+              <motion.div
+                animate={{ opacity: [0.6, 1, 0.6] }}
+                transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+                style={{ filter: "drop-shadow(0 0 4px rgba(245,158,11,0.5))" }}
+              >
+                <Heart className={`w-3.5 h-3.5 ${COLOR.warning.text} mb-2`} />
+              </motion.div>
+              <span className={`text-xs uppercase font-sans tracking-widest ${TEXT.primary} font-medium`}>Performance</span>
+            </div>
+
+            {/* Insights */}
+            <div className={`flex flex-col items-center border-l border-r ${BORDER.hairline} px-2`}>
+              <motion.div
+                animate={{ opacity: [0.6, 1, 0.6] }}
+                transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
+                style={{ filter: "drop-shadow(0 0 4px rgba(129,140,248,0.5))" }}
+              >
+                <Brain className={`w-3.5 h-3.5 ${COLOR.intelligence.text} mb-2`} />
+              </motion.div>
+              <span className={`text-xs uppercase font-sans tracking-widest ${TEXT.primary} font-medium`}>Insights</span>
+            </div>
+
+            {/* Recovery */}
+            <div className="flex flex-col items-center">
+              <motion.div
+                animate={{ opacity: [0.6, 1, 0.6] }}
+                transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+                style={{ filter: "drop-shadow(0 0 4px rgba(16,185,129,0.5))" }}
+              >
+                <Shield className={`w-3.5 h-3.5 ${COLOR.success.text} mb-2`} />
+              </motion.div>
+              <span className={`text-xs uppercase font-sans tracking-widest ${TEXT.primary} font-medium`}>Recovery</span>
+            </div>
           </motion.div>
+        </div>
+
+        {/* Right Column: Desktop Authentication Controls (visible beside hero branding on lg+ screens) */}
+        {!isAuthed ? (
+          <div className="hidden lg:flex flex-col w-full max-w-sm p-6 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-hairline)] backdrop-blur-md shadow-2xl shrink-0">
+            {renderAuthControls()}
+          </div>
         ) : (
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 1.4, delay: 0.4 }}
-            className={`text-xs ${TEXT.primary} font-sans font-medium tracking-[0.4em] uppercase text-center ml-[0.4em] max-w-[280px]`}
-          >
-            Precision Physique Tracking
-          </motion.p>
+          <div className="hidden lg:flex flex-col items-center gap-3 w-full max-w-sm p-6 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-hairline)] backdrop-blur-md shadow-2xl shrink-0">
+            {hasSavedProfile ? (
+              <>
+                <button
+                  onClick={onRestore}
+                  className={`w-full ${button("primary", "lg")} font-normal uppercase tracking-[0.2em] text-xs`}
+                >
+                  Enter Dashboard
+                </button>
+                <button
+                  id="btn-start-analysis"
+                  onClick={onStart}
+                  className={`w-full ${button("secondary", "lg")} font-light uppercase tracking-[0.2em] text-xs`}
+                >
+                  New Core Assessment
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  id="btn-start-analysis"
+                  onClick={onStart}
+                  className={`w-full ${button("primary", "lg")} font-light uppercase tracking-[0.2em] text-xs`}
+                >
+                  Begin Onboarding UI
+                </button>
+                <button
+                  onClick={onLogout}
+                  className={`w-full ${button("ghost", "md")} font-light uppercase tracking-[0.2em] text-xs`}
+                >
+                  Logout
+                </button>
+              </>
+            )}
+          </div>
         )}
-        
-        {/* Subtle Luxury Features Row */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1.2, delay: 0.5 }}
-          className={`grid grid-cols-3 gap-3 w-full max-w-sm mt-8 border-t border-b ${BORDER.hairline} py-5 bg-gradient-to-r from-transparent via-[var(--card-sheen)] to-transparent`}
-        >
-          {/* Performance */}
-          <div className="flex flex-col items-center">
-            <motion.div
-              animate={{
-                opacity: [0.6, 1, 0.6]
-              }}
-              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-              style={{ filter: "drop-shadow(0 0 4px rgba(245,158,11,0.5))" }}
-            >
-              <Heart className={`w-3.5 h-3.5 ${COLOR.warning.text} mb-2`} />
-            </motion.div>
-            <span className={`text-xs uppercase font-sans tracking-widest ${TEXT.primary} font-medium`}>Performance</span>
-          </div>
-
-          {/* Insights */}
-          <div className={`flex flex-col items-center border-l border-r ${BORDER.hairline} px-2`}>
-            <motion.div
-              animate={{
-                opacity: [0.6, 1, 0.6]
-              }}
-              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
-              style={{ filter: "drop-shadow(0 0 4px rgba(129,140,248,0.5))" }}
-            >
-              <Brain className={`w-3.5 h-3.5 ${COLOR.intelligence.text} mb-2`} />
-            </motion.div>
-            <span className={`text-xs uppercase font-sans tracking-widest ${TEXT.primary} font-medium`}>Insights</span>
-          </div>
-
-          {/* Recovery */}
-          <div className="flex flex-col items-center">
-            <motion.div
-              animate={{
-                opacity: [0.6, 1, 0.6]
-              }}
-              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 1 }}
-              style={{ filter: "drop-shadow(0 0 4px rgba(16,185,129,0.5))" }}
-            >
-              <Shield className={`w-3.5 h-3.5 ${COLOR.success.text} mb-2`} />
-            </motion.div>
-            <span className={`text-xs uppercase font-sans tracking-widest ${TEXT.primary} font-medium`}>Recovery</span>
-          </div>
-        </motion.div>
       </div>
 
-      {/* Bottom Launch Button */}
+      {/* Mobile Launch Section & Footer */}
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 1.2, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        className="flex flex-col items-center gap-3 z-10 w-full max-w-[280px] mx-auto pb-4 mt-2"
+        className="flex flex-col items-center gap-3 z-10 w-full max-w-[280px] mx-auto pb-2 mt-auto"
       >
         {!isAuthed ? (
-          <>
-            <div className="lg:hidden w-full">
-              {renderAuthControls(false)}
-            </div>
-            
-            {/* Modal for Disclosed Health Data Categories */}
-            {showCategoriesModal && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-                <div className={`w-full max-w-md max-h-[80vh] flex flex-col p-6 ${RADIUS.lg} ${BACKGROUND.canvas} border ${BORDER.default} shadow-2xl relative overflow-hidden`}>
-                  <div className="flex justify-between items-center pb-3 border-b border-[var(--border-hairline)] mb-4">
-                    <h3 className={`text-sm font-semibold ${TEXT.primary} uppercase tracking-wider`}>Health Data Processing Consent</h3>
-                    <button
-                      onClick={() => setShowCategoriesModal(false)}
-                      className={`p-1 ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <p className={`text-xs ${TEXT.secondary} mb-4 leading-relaxed`}>
-                    In accordance with applicable privacy laws (including India's DPDP Act 2023), Vaelor requires your explicit consent to collect, store, and process the following categories of health and fitness data solely to provide app features:
-                  </p>
-                  <div className="flex-1 overflow-y-auto space-y-3 pr-1">
-                    {HEALTH_DATA_CATEGORIES.map((cat) => (
-                      <div key={cat.key} className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
-                        <div className={`text-xs font-semibold ${TEXT.primary} mb-1`}>{cat.label}</div>
-                        <div className={`text-xs ${TEXT.tertiary} leading-normal`}>{cat.description}</div>
-                      </div>
-                    ))}
-                  </div>
-                  <button
-                    onClick={() => {
-                      setAgreedToHealthConsent(true);
-                      setShowCategoriesModal(false);
-                    }}
-                    className={`w-full mt-4 ${button("primary", "md")} text-xs font-semibold uppercase tracking-wider`}
-                  >
-                    I Agree & Grant Consent
-                  </button>
-                </div>
-              </div>
-            )}
-          </>
+          <div className="lg:hidden w-full">
+            {renderAuthControls()}
+          </div>
         ) : (
-          <>
+          <div className="lg:hidden w-full flex flex-col gap-3">
             {hasSavedProfile ? (
               <>
                 <button
@@ -446,7 +405,6 @@ SIGN-IN STATUS
                   className={`w-full ${button("primary", "lg")} relative group overflow-hidden font-light uppercase tracking-[0.2em] text-xs`}
                 >
                   <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--surface-hover)] to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 ease-in-out" />
-
                   <span className="relative z-10 flex items-center justify-center gap-2">
                     Begin Onboarding UI
                   </span>
@@ -462,28 +420,20 @@ SIGN-IN STATUS
                 </button>
               </>
             )}
-          </>
+          </div>
         )}
 
-        <div className="flex flex-col items-center gap-1.5 text-center mt-4">
+        <div className="flex flex-col items-center gap-1.5 text-center mt-2">
           <div className="flex flex-col items-center">
             <div className={`text-xs ${TEXT.primary} font-sans font-medium tracking-[0.4em] uppercase text-center ml-[0.4em]`}>
               Designed and built in India
             </div>
-            {/* Minimalist Flag Stripe with luxury dynamic breathing glow.
-                Flag colors (#FF9933/#138808) are the real Indian tricolor,
-                not brand accents — intentionally left as raw hex. */}
+            {/* Minimalist Flag Stripe with luxury dynamic breathing glow */}
             <motion.div
-              animate={{
-                opacity: [0.6, 1, 0.6]
-              }}
-              transition={{
-                duration: 2.5,
-                repeat: Infinity,
-                ease: "easeInOut"
-              }}
+              animate={{ opacity: [0.6, 1, 0.6] }}
+              transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
               style={{ filter: "drop-shadow(0 0 6px rgba(255,255,255,0.5))" }}
-              className={`mt-3 flex w-14 h-[2px] ${RADIUS.full} overflow-hidden`}
+              className={`mt-2 flex w-14 h-[2px] ${RADIUS.full} overflow-hidden`}
             >
               <div className="flex-1 bg-[#FF9933] shadow-[0_0_6px_#FF9933]"></div>
               <div className="flex-1 bg-white shadow-[0_0_6px_#ffffff]"></div>
@@ -492,6 +442,43 @@ SIGN-IN STATUS
           </div>
         </div>
       </motion.div>
+
+      {/* Modal for Disclosed Health Data Categories */}
+      {showCategoriesModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className={`w-full max-w-md max-h-[80vh] flex flex-col p-6 ${RADIUS.lg} ${BACKGROUND.canvas} border ${BORDER.default} shadow-2xl relative overflow-hidden`}>
+            <div className="flex justify-between items-center pb-3 border-b border-[var(--border-hairline)] mb-4">
+              <h3 className={`text-sm font-semibold ${TEXT.primary} uppercase tracking-wider`}>Health Data Processing Consent</h3>
+              <button
+                onClick={() => setShowCategoriesModal(false)}
+                className={`p-1 ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className={`text-xs ${TEXT.secondary} mb-4 leading-relaxed`}>
+              In accordance with applicable privacy laws (including India's DPDP Act 2023), Vaelor requires your explicit consent to collect, store, and process the following categories of health and fitness data solely to provide app features:
+            </p>
+            <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+              {HEALTH_DATA_CATEGORIES.map((cat) => (
+                <div key={cat.key} className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+                  <div className={`text-xs font-semibold ${TEXT.primary} mb-1`}>{cat.label}</div>
+                  <div className={`text-xs ${TEXT.tertiary} leading-normal`}>{cat.description}</div>
+                </div>
+              ))}
+            </div>
+            <button
+              onClick={() => {
+                setAgreedToHealthConsent(true);
+                setShowCategoriesModal(false);
+              }}
+              className={`w-full mt-4 ${button("primary", "md")} text-xs font-semibold uppercase tracking-wider`}
+            >
+              I Agree & Grant Consent
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
