@@ -2983,13 +2983,21 @@ function AppInner() {
   // standalone branch — outside the auth/loader gate and the app's
   // AnimatePresence screen-transition system — so they load instantly for
   // anyone (Play Store / compliance require a public, unauthenticated URL).
-  if (location.pathname === "/legal/privacy" || location.pathname === "/legal/terms") {
-    const doc = location.pathname === "/legal/terms" ? "terms" : "privacy";
+  const legalDocMap: Record<string, "privacy" | "terms" | "medical" | "grievance" | "subscription" | "refund"> = {
+    "/legal/privacy": "privacy",
+    "/legal/terms": "terms",
+    "/legal/medical-disclaimer": "medical",
+    "/legal/contact": "grievance",
+    "/legal/subscription": "subscription",
+    "/legal/refund": "refund",
+  };
+  const matchedLegalDoc = legalDocMap[location.pathname];
+  if (matchedLegalDoc) {
     return (
       <div className={`w-full h-full relative overflow-hidden ${BACKGROUND.canvas} ${FONT.body}`}>
-        <ScreenErrorBoundary screenName={`legal-${doc}`}>
+        <ScreenErrorBoundary screenName={`legal-${matchedLegalDoc}`}>
           <Suspense fallback={<ScreenFallback />}>
-            <LegalPage doc={doc} />
+            <LegalPage doc={matchedLegalDoc} />
           </Suspense>
         </ScreenErrorBoundary>
       </div>

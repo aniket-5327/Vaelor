@@ -764,12 +764,44 @@ export function ProfileDrawer({
                         <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Terms & Conditions</span>
                       </button>
 
+                      <button
+                        onClick={() => navigate(LEGAL_ROUTES.medical)}
+                        className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-[var(--surface-default)] transition-colors group`}
+                      >
+                        <FileText className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
+                        <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Medical Disclaimer</span>
+                      </button>
+
+                      <button
+                        onClick={() => navigate(LEGAL_ROUTES.subscription)}
+                        className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-[var(--surface-default)] transition-colors group`}
+                      >
+                        <FileText className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
+                        <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Subscription Policy</span>
+                      </button>
+
+                      <button
+                        onClick={() => navigate(LEGAL_ROUTES.refund)}
+                        className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-[var(--surface-default)] transition-colors group`}
+                      >
+                        <FileText className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
+                        <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Refund Policy</span>
+                      </button>
+
+                      <button
+                        onClick={() => navigate(LEGAL_ROUTES.grievance)}
+                        className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-[var(--surface-default)] transition-colors group`}
+                      >
+                        <FileText className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
+                        <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Contact & Grievance</span>
+                      </button>
+
                       <a
                         href={`mailto:${SUPPORT_EMAIL}`}
                         className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-[var(--surface-default)] transition-colors group`}
                       >
                         <Mail className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
-                        <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Contact Support</span>
+                        <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Email Support</span>
                       </a>
                     </div>
 
