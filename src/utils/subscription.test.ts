@@ -173,33 +173,31 @@ describe("hasRunningAppGrantedTrial", () => {
   });
 });
 
-describe("isPremiumAccess and feature gating", () => {
-  it("trial and premium unlock Plus; free does not", () => {
+describe("isPremiumAccess and feature gating (temporary all-access override)", () => {
+  it("grants premium access to all states during temporary open access override", () => {
     expect(isPremiumAccess(runningTrial(), NOW)).toBe(true);
     expect(isPremiumAccess(state({ subscriptionTier: "premium", entitlementSource: "promo" }), NOW)).toBe(true);
-    expect(isPremiumAccess(state({ subscriptionTier: "free" }), NOW)).toBe(false);
-    expect(isPremiumAccess(null, NOW)).toBe(false);
+    expect(isPremiumAccess(state({ subscriptionTier: "free" }), NOW)).toBe(true);
+    expect(isPremiumAccess(null, NOW)).toBe(true);
   });
 
-  it("locks every listed Plus feature for a free user and unlocks all of them for a trial", () => {
-    // Iterating the real feature list means a feature added to the type without
-    // being gated shows up here rather than shipping unlocked.
+  it("unlocks every listed Plus feature for free, trial, and store-verified users during temporary override", () => {
     const features = Object.keys(VAELOR_PLUS_FEATURES) as VaelorPlusFeature[];
     expect(features.length).toBeGreaterThan(0);
 
     for (const feature of features) {
-      expect(isVaelorPlusFeatureLocked(feature, state({ subscriptionTier: "free" }), NOW)).toBe(true);
+      expect(isVaelorPlusFeatureLocked(feature, state({ subscriptionTier: "free" }), NOW)).toBe(false);
       expect(isVaelorPlusFeatureLocked(feature, runningTrial(), NOW)).toBe(false);
     }
   });
 
-  it("unlocks features on a live store check even when the document says free", () => {
+  it("unlocks features regardless of store check or document tier during temporary override", () => {
     expect(isVaelorPlusFeatureLocked("recoveryScore", state({ subscriptionTier: "free" }), NOW, "active")).toBe(false);
   });
 
-  it("re-locks features for a cancelled subscriber", () => {
+  it("does not lock features even for a cancelled subscriber during temporary override", () => {
     const churned = state({ subscriptionTier: "premium", entitlementSource: "revenuecat" });
-    expect(isVaelorPlusFeatureLocked("mealTemplates", churned, NOW, "inactive")).toBe(true);
+    expect(isVaelorPlusFeatureLocked("mealTemplates", churned, NOW, "inactive")).toBe(false);
   });
 });
 
@@ -290,8 +288,8 @@ describe("the trial lifecycle, end to end", () => {
 });
 
 describe("the one-time trial expiry screen", () => {
-  it("shows once a trial has lapsed and not before", () => {
-    expect(shouldShowTrialExpiryScreen(lapsedTrial(), NOW)).toBe(true);
+  it("is bypassed during temporary all-access override so lapsed trials do not block users", () => {
+    expect(shouldShowTrialExpiryScreen(lapsedTrial(), NOW)).toBe(false);
     expect(shouldShowTrialExpiryScreen(runningTrial(), NOW)).toBe(false);
   });
 

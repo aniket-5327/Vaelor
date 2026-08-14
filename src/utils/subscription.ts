@@ -234,12 +234,22 @@ export function resolveEffectiveTier(
   return DEFAULT_TIER;
 }
 
+/**
+ * TODO / FUTURE-MONETIZATION:
+ * Temporary access override. When true, all users receive Vaelor Plus (Premium)
+ * access regardless of subscription, trial, or expiry status, and daily usage
+ * limits are bypassed. Set to false to re-enable subscription paywalls and gating.
+ */
+export const TEMPORARY_ALL_ACCESS_OVERRIDE = true;
+
 /** True when the resolved tier unlocks Vaelor Plus surfaces (trial or paid). */
 export function isPremiumAccess(
   state: SubscriptionState | null | undefined,
   now: number = Date.now(),
   verification: PaidEntitlementVerification = "unknown"
 ): boolean {
+  // TODO / FUTURE-MONETIZATION: Gating disabled temporarily for open access.
+  if (TEMPORARY_ALL_ACCESS_OVERRIDE) return true;
   return PLUS_TIERS.has(resolveEffectiveTier(state, now, verification));
 }
 
@@ -250,9 +260,8 @@ export function isVaelorPlusFeatureLocked(
   now: number = Date.now(),
   verification: PaidEntitlementVerification = "unknown"
 ): boolean {
-  // Every listed feature is gated identically today (no per-feature tiers yet);
-  // the feature param exists so a future split (e.g. Plus vs Plus+) is a
-  // one-line change here, not a UI-wide refactor.
+  // TODO / FUTURE-MONETIZATION: Feature locking disabled temporarily for open access.
+  if (TEMPORARY_ALL_ACCESS_OVERRIDE) return false;
   return !isPremiumAccess(state, now, verification);
 }
 
@@ -317,6 +326,8 @@ export function shouldShowTrialExpiryScreen(
   state: SubscriptionState | null | undefined,
   now: number = Date.now()
 ): boolean {
+  // TODO / FUTURE-MONETIZATION: Disabled during temporary open-access override so users are not blocked by expiry screen.
+  if (TEMPORARY_ALL_ACCESS_OVERRIDE) return false;
   if (!state) return false;
   const effective = resolveEffectiveTier(state, now);
   const trialLapsed = state.subscriptionTier === "trial" && effective === "free";

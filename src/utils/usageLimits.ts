@@ -42,7 +42,7 @@
 // import defeats that file's own lazy-loading of the ~93 kB gzip SDK chunk.
 import { db, auth, CLOUD_SYNC_ENABLED, ensureFirestoreReady } from "./firebase";
 import { DailyUsage, MeteredFeature } from "../types";
-import { FREE_TIER_DAILY_LIMITS } from "./subscription";
+import { FREE_TIER_DAILY_LIMITS, TEMPORARY_ALL_ACCESS_OVERRIDE } from "./subscription";
 import { LOCAL_STORAGE_KEYS, safeSetItem } from "./storageSync";
 
 const LOCAL_CACHE_PREFIX = "vaelor_daily_usage_";
@@ -204,10 +204,14 @@ export function getCachedUsage(uid: string, now: number = Date.now()): DailyUsag
 }
 
 export function isLimitReached(usage: DailyUsage, feature: MeteredFeature): boolean {
+  // TODO / FUTURE-MONETIZATION: Usage limits disabled temporarily for open access.
+  if (TEMPORARY_ALL_ACCESS_OVERRIDE) return false;
   return usage[countField[feature]] >= FREE_TIER_DAILY_LIMITS[feature];
 }
 
 export function remainingToday(usage: DailyUsage, feature: MeteredFeature): number {
+  // TODO / FUTURE-MONETIZATION: Unlimited usage during temporary open-access override.
+  if (TEMPORARY_ALL_ACCESS_OVERRIDE) return Infinity;
   return Math.max(0, FREE_TIER_DAILY_LIMITS[feature] - usage[countField[feature]]);
 }
 

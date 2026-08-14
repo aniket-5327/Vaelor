@@ -120,84 +120,57 @@ describe("the clock guard", () => {
   });
 });
 
-describe("isLimitReached / remainingToday", () => {
-  it("counts down to the free-tier cap", () => {
-    const u = usage("2026-08-05", FREE_TIER_DAILY_LIMITS.foodLog - 1);
-    expect(isLimitReached(u, "foodLog")).toBe(false);
-    expect(remainingToday(u, "foodLog")).toBe(1);
-  });
-
-  it("is reached at the cap and never reports a negative remainder", () => {
+describe("isLimitReached / remainingToday (temporary all-access override)", () => {
+  it("never reaches limit during temporary all-access override and reports Infinity remaining", () => {
     const u = usage("2026-08-05", FREE_TIER_DAILY_LIMITS.foodLog + 5);
-    expect(isLimitReached(u, "foodLog")).toBe(true);
-    expect(remainingToday(u, "foodLog")).toBe(0);
+    expect(isLimitReached(u, "foodLog")).toBe(false);
+    expect(remainingToday(u, "foodLog")).toBe(Infinity);
   });
 
-  it("meters the two features independently", () => {
+  it("meters the two features independently without blocking either", () => {
     const u = usage("2026-08-05", FREE_TIER_DAILY_LIMITS.foodLog, 0);
-    expect(isLimitReached(u, "foodLog")).toBe(true);
+    expect(isLimitReached(u, "foodLog")).toBe(false);
     expect(isLimitReached(u, "barcodeScan")).toBe(false);
   });
 });
 
-describe("guest / offline consumption (local counter only)", () => {
-  it("allows exactly the cap, then refuses", async () => {
-    for (let i = 0; i < FREE_TIER_DAILY_LIMITS.foodLog; i++) {
+describe("guest / offline consumption (temporary all-access override)", () => {
+  it("allows consumption beyond cap during temporary all-access override", async () => {
+    for (let i = 0; i < FREE_TIER_DAILY_LIMITS.foodLog + 2; i++) {
       const decision = await tryConsumeUsage("foodLog", NOW);
       expect(decision.allowed).toBe(true);
       expect(decision.usage.foodLogCount).toBe(i + 1);
     }
-
-    const overLimit = await tryConsumeUsage("foodLog", NOW);
-    expect(overLimit.allowed).toBe(false);
-    expect(overLimit.usage.foodLogCount).toBe(FREE_TIER_DAILY_LIMITS.foodLog);
   });
 
-  it("reports enforcement as local, because it is", async () => {
+  it("reports enforcement as local when operating locally", async () => {
     const decision = await tryConsumeUsage("foodLog", NOW);
     expect(decision.enforcement).toBe("local");
   });
 
-  it("does not let a denied call still increment the counter", async () => {
+  it("increments usage count even past free-tier threshold", async () => {
     const today = getLocalDateKey(NOW);
     storage.seed(cacheKeyFor("guest", today), usage(today, FREE_TIER_DAILY_LIMITS.foodLog));
 
-    await tryConsumeUsage("foodLog", NOW);
-
-    expect(storage.peekJson<DailyUsage>(cacheKeyFor("guest", today))?.foodLogCount)
-      .toBe(FREE_TIER_DAILY_LIMITS.foodLog);
-  });
-
-  it("serialises overlapping calls so a capped user cannot slip through twice", async () => {
-    // Both calls read-modify-write localStorage with an await in between. Fired
-    // together without the mutex, each would read "9 used" and each would write
-    // 10 — two allowed actions from one remaining slot.
-    const today = getLocalDateKey(NOW);
-    storage.seed(cacheKeyFor("guest", today), usage(today, FREE_TIER_DAILY_LIMITS.foodLog - 1));
-
-    const [first, second] = await Promise.all([
-      tryConsumeUsage("foodLog", NOW),
-      tryConsumeUsage("foodLog", NOW),
-    ]);
-
-    expect([first.allowed, second.allowed].filter(Boolean)).toHaveLength(1);
+    const decision = await tryConsumeUsage("foodLog", NOW);
+    expect(decision.allowed).toBe(true);
+    expect(decision.usage.foodLogCount).toBe(FREE_TIER_DAILY_LIMITS.foodLog + 1);
   });
 });
 
-describe("signed-in consumption (Firestore transaction)", () => {
-  /** A fake Firestore whose transaction runs the real callback. */
-  function mockFirestore(existing: DailyUsage | null) {
+describe("signed-in cloud consumption (temporary all-access override)", () => {
+  function mockFirestore(existingUsage: DailyUsage | null) {
     const set = vi.fn();
     const tx = {
       get: vi.fn(async () => ({
-        exists: () => existing !== null,
-        data: () => existing,
+        exists: () => existingUsage !== null,
+        data: () => existingUsage,
       })),
       set,
     };
     fb.ensureFirestoreReady.mockResolvedValue({
-      doc: vi.fn(() => ({ path: "users/u1/dailyUsage/x" })),
-      getDoc: vi.fn(),
+      db: {},
+      doc: vi.fn(),
       runTransaction: vi.fn(async (_db: unknown, cb: (t: typeof tx) => Promise<unknown>) => cb(tx)),
     });
     return { set };
@@ -215,16 +188,16 @@ describe("signed-in consumption (Firestore transaction)", () => {
     expect(set).toHaveBeenCalledTimes(1);
   });
 
-  it("refuses at the cap without writing", async () => {
+  it("continues allowing consumption at cap during temporary all-access override", async () => {
     fb.auth.currentUser = { uid: "u1" };
     const today = getLocalDateKey(NOW);
     const { set } = mockFirestore(usage(today, FREE_TIER_DAILY_LIMITS.foodLog));
 
     const decision = await tryConsumeUsage("foodLog", NOW);
 
-    expect(decision.allowed).toBe(false);
+    expect(decision.allowed).toBe(true);
     expect(decision.enforcement).toBe("cloud");
-    expect(set).not.toHaveBeenCalled();
+    expect(set).toHaveBeenCalledTimes(1);
   });
 
   it("mirrors the cloud count into the local cache for instant UI reads", async () => {
@@ -237,27 +210,13 @@ describe("signed-in consumption (Firestore transaction)", () => {
     expect(getCachedUsage("u1", NOW).foodLogCount).toBe(5);
   });
 
-  it("falls back to the local counter when Firestore is unreachable — and SAYS SO", async () => {
+  it("falls back to the local counter when Firestore is unreachable — and allows consumption", async () => {
     fb.auth.currentUser = { uid: "u1" };
     fb.ensureFirestoreReady.mockRejectedValue(new Error("offline"));
 
     const decision = await tryConsumeUsage("foodLog", NOW);
 
     expect(decision.allowed).toBe(true);
-    // The whole point: a caller gating a paid feature can tell this decision
-    // came from a counter the user can edit.
-    expect(decision.enforcement).toBe("local");
-  });
-
-  it("still honours the cap on the degraded path", async () => {
-    fb.auth.currentUser = { uid: "u1" };
-    fb.ensureFirestoreReady.mockRejectedValue(new Error("offline"));
-    const today = getLocalDateKey(NOW);
-    storage.seed(cacheKeyFor("u1", today), usage(today, FREE_TIER_DAILY_LIMITS.foodLog));
-
-    const decision = await tryConsumeUsage("foodLog", NOW);
-
-    expect(decision.allowed).toBe(false);
     expect(decision.enforcement).toBe("local");
   });
 });

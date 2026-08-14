@@ -1,5 +1,6 @@
 node_modules
 dist
+.firebase/
 
 # IDE project metadata (local to each developer's machine)
 .idea/

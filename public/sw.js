@@ -3,7 +3,7 @@
 // Vaelor's PWA was removed in commit 8b28875, but browsers that had already
 // registered the old vite-plugin-pwa / Workbox service worker at /sw.js keep
 // serving a STALE cached app shell (old logo, typography, UI) — independent of
-// what Vercel deploys. Deleting the worker server-side does not help: a 404 on
+// what Firebase Hosting deploys. Deleting the worker server-side does not help: a 404 on
 // the script does not reliably unregister an installed worker.
 //
 // Shipping THIS file at the same /sw.js path forces every browser carrying the

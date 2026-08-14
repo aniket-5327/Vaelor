@@ -87,7 +87,7 @@ applicable basis.
 | RevenueCat | Subscription entitlement verification & SDK analytics (when configured on native Android) | Firebase UID / App User ID, active subscription status, product IDs, purchase dates, device/OS metadata |
 | Open Food Facts | Nutrition lookup | Barcode number only |
 | Google Fonts | Fonts | Standard network info (IP, user-agent) |
-| Vercel | App hosting | Standard request logs (IP) |
+| Google Firebase Hosting | App hosting | Standard request logs (IP) |
 
 These providers act as our processors/sub-processors or as independent services for
 the limited purposes above. We have no other data-sharing arrangements.
