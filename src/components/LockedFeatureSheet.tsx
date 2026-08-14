@@ -26,6 +26,11 @@ interface LockedFeatureSheetProps {
 export function LockedFeatureSheet({ feature, isOpen, onDismiss, onUnlock }: LockedFeatureSheetProps) {
   const copy = VAELOR_PLUS_FEATURES[feature];
 
+  const handleUnlock = () => {
+    onDismiss();
+    onUnlock();
+  };
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -54,7 +59,7 @@ export function LockedFeatureSheet({ feature, isOpen, onDismiss, onUnlock }: Loc
               <h3 className={`text-base font-semibold ${TEXT.primary} mb-2`}>{copy.title}</h3>
               <p className={`text-xs ${TEXT.tertiary} leading-relaxed mb-6 max-w-[280px]`}>{copy.benefit}</p>
 
-              <button onClick={onUnlock} className={`w-full ${button("premium", "lg")} uppercase tracking-[0.15em] text-xs mb-3`}>
+              <button onClick={handleUnlock} className={`w-full ${button("premium", "lg")} uppercase tracking-[0.15em] text-xs mb-3`}>
                 Unlock with Vaelor Plus
               </button>
               <button onClick={onDismiss} className={`text-xs ${TEXT.disabled} hover:${TEXT.secondary} transition-colors py-1`}>

@@ -311,23 +311,24 @@ SIGN-IN STATUS
                 aria-checked={agreedToHealthConsent}
                 aria-label="I consent to Vaelor processing my health and fitness data"
                 onClick={() => setAgreedToHealthConsent((v) => !v)}
-                className={`mt-px shrink-0 w-4 h-4 rounded-[5px] border flex items-center justify-center transition-colors ${
+                className={`mt-0.5 shrink-0 w-4 h-4 rounded-[5px] border flex items-center justify-center transition-colors ${
                   agreedToHealthConsent ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]" : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
                 }`}
               >
                 {agreedToHealthConsent && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
               </button>
               <div className="flex-1 text-left">
-                <p className={`text-xs leading-relaxed ${TEXT.tertiary}`}>
-                  I consent to Vaelor processing my health & fitness data (bodyweight, body composition, food/nutrition logs, calories/macros, sleep, workouts, and derived recovery analytics) to provide app features.{" "}
-                  <button
-                    type="button"
-                    onClick={() => setShowCategoriesModal(true)}
-                    className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} inline-flex items-center gap-0.5`}
-                  >
-                    View Details <Info className="w-3 h-3 inline" />
-                  </button>
+                <span className={`text-xs font-semibold ${TEXT.primary} block`}>Health &amp; fitness data</span>
+                <p className={`text-xs leading-relaxed ${TEXT.tertiary} mt-0.5`}>
+                  I consent to Vaelor processing my health &amp; fitness data to provide app features.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setShowCategoriesModal(true)}
+                  className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} text-xs inline-flex items-center gap-0.5 mt-1`}
+                >
+                  View details <Info className="w-3 h-3 inline" />
+                </button>
               </div>
             </div>
 
