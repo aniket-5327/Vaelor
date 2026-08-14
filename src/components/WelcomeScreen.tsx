@@ -63,6 +63,91 @@ export default function WelcomeScreen({
     if (!canSignIn) return;
     onGoogleSignIn();
   };
+  const renderAuthControls = (isDesktop: boolean) => (
+    <div className={isDesktop ? "flex flex-col gap-2.5 w-full" : "flex flex-col items-center gap-3 w-full"}>
+      <button
+        onClick={handleSignInClick}
+        disabled={isAuthLoading || !canSignIn}
+        className={`w-full ${button("primary", isDesktop ? "md" : "lg")} font-normal uppercase tracking-[0.2em] text-xs gap-2.5`}
+      >
+        {isAuthLoading ? (
+          <span className={`animate-pulse tracking-widest ${FONT.body} text-xs`}>Connecting...</span>
+        ) : (
+          <>
+            <svg className="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24">
+              <path d="M12.24 10.285V13.4h6.86c-.277 1.56-1.602 4.585-6.86 4.585-4.54 0-8.24-3.765-8.24-8.4s3.7-8.4 8.24-8.4c2.58 0 4.307 1.095 5.298 2.045l2.465-2.37C18.435 1.21 15.62 0 12.24 0 5.58 0 0 5.37 0 12s5.58 12 12.24 12c6.96 0 11.57-4.89 11.57-11.79 0-.795-.085-1.4-.195-1.925H12.24z"/>
+            </svg>
+            Sign In with Google
+          </>
+        )}
+      </button>
+
+      {/* Checkbox 1: Terms acceptance & Privacy Policy acknowledgement */}
+      <div className="flex items-start gap-2.5 w-full px-1">
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={agreedToTerms}
+          aria-label="I have read and agree to the Privacy Policy and Terms"
+          onClick={() => setAgreedToTerms((v) => !v)}
+          className={`mt-px shrink-0 w-4 h-4 rounded-[5px] border flex items-center justify-center transition-colors ${
+            agreedToTerms ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]" : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
+          }`}
+        >
+          {agreedToTerms && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
+        </button>
+        <p className={`text-xs leading-relaxed ${TEXT.tertiary} text-left`}>
+          I have read and agree to the{" "}
+          <button
+            type="button"
+            onClick={() => navigate(LEGAL_ROUTES.privacy)}
+            className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} transition-colors`}
+          >
+            Privacy Policy
+          </button>{" "}
+          and{" "}
+          <button
+            type="button"
+            onClick={() => navigate(LEGAL_ROUTES.terms)}
+            className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} transition-colors`}
+          >
+            Terms
+          </button>
+          .
+        </p>
+      </div>
+
+      {/* Checkbox 2: Explicit Health Data Processing Consent (Task 30 / DPDP Act 2023) */}
+      <div className="flex items-start gap-2.5 w-full px-1 mt-0.5">
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={agreedToHealthConsent}
+          aria-label="I consent to Vaelor processing my health and fitness data"
+          onClick={() => setAgreedToHealthConsent((v) => !v)}
+          className={`mt-0.5 shrink-0 w-4 h-4 rounded-[5px] border flex items-center justify-center transition-colors ${
+            agreedToHealthConsent ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]" : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
+          }`}
+        >
+          {agreedToHealthConsent && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
+        </button>
+        <div className="flex-1 text-left">
+          <span className={`text-xs font-semibold ${TEXT.primary} block`}>Health &amp; fitness data</span>
+          <p className={`text-xs leading-relaxed ${TEXT.tertiary} mt-0.5`}>
+            I consent to Vaelor processing my health &amp; fitness data to provide app features.
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowCategoriesModal(true)}
+            className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} text-xs inline-flex items-center gap-0.5 mt-1`}
+          >
+            View details <Info className="w-3 h-3 inline" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div id="welcome-screen" className={`flex flex-col justify-between h-full p-8 relative overflow-hidden ${BACKGROUND.canvas} font-sans pb-12`}>
       {/* Background ambient luxury glow — one ambient wash (radial gradient) instead of
@@ -71,25 +156,66 @@ export default function WelcomeScreen({
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[var(--card-sheen)] via-[var(--bg-canvas)] to-[var(--bg-canvas)] pointer-events-none" />
       <div className="absolute inset-x-0 top-0 h-[30vh] bg-gradient-to-b from-[var(--card-sheen)] to-transparent pointer-events-none" />
 
-      {/* Top Brand Tag Subtlety */}
+      {/* Top Brand Tag Subtlety & Desktop Header */}
       <motion.div 
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-        className="flex justify-between items-center z-10 w-full pb-4"
+        className="flex justify-between items-center z-30 w-full pb-4 relative min-h-[56px]"
       >
-        {/* Biometric Sync badge in top-left */}
-        <div className={`flex items-center gap-2 px-3 py-1.5 ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.hairline} text-xs font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:${SURFACE.default} transition-colors cursor-default`}>
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--surface-hover)] to-transparent skew-x-[-20deg] animate-shine pointer-events-none" />
-          <span className={`w-1.5 h-1.5 ${RADIUS.full} ${TEXT.disabled} bg-current relative z-10 shadow-[0_0_8px_var(--glow-white)]`} />
-          <span className={`relative z-10 ${TEXT.primary} font-medium ${FONT.body}`}>Cloud Sync</span>
+        {/* Biometric Sync & Version badges on left */}
+        <div className="flex items-center gap-2.5 z-10">
+          <div className={`flex items-center gap-2 px-3 py-1.5 ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.hairline} text-xs font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:${SURFACE.default} transition-colors cursor-default`}>
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--surface-hover)] to-transparent skew-x-[-20deg] animate-shine pointer-events-none" />
+            <span className={`w-1.5 h-1.5 ${RADIUS.full} ${TEXT.disabled} bg-current relative z-10 shadow-[0_0_8px_var(--glow-white)]`} />
+            <span className={`relative z-10 ${TEXT.primary} font-medium ${FONT.body}`}>Cloud Sync</span>
+          </div>
+
+          <div className={`flex items-center gap-2 px-3 py-1.5 ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.hairline} text-xs font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:${SURFACE.default} transition-colors cursor-default`}>
+            <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} relative z-10 shadow-[0_0_8px_var(--icon-badge-glow-warning)] animate-pulse`} />
+            <span className={`relative z-10 ${TEXT.primary} font-medium ${FONT.body}`}>v1.2</span>
+          </div>
         </div>
 
-        {/* v1.2 version badge in top-right (shine sweep intentionally omitted here —
-            only one badge keeps the shine loop, per DS v2 visual-noise guidance) */}
-        <div className={`flex items-center gap-2 px-3 py-1.5 ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.hairline} text-xs font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:${SURFACE.default} transition-colors cursor-default`}>
-          <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} relative z-10 shadow-[0_0_8px_var(--icon-badge-glow-warning)] animate-pulse`} />
-          <span className={`relative z-10 ${TEXT.primary} font-medium ${FONT.body}`}>v1.2</span>
+        {/* Desktop Header Center Logo */}
+        <div className="hidden lg:flex items-center absolute left-1/2 -translate-x-1/2 top-1 z-10 pointer-events-none">
+          <img
+            src="/vaelor-logo.png"
+            alt="Vaelor"
+            style={{
+              display: 'block',
+              width: '160px',
+              height: '40px',
+              objectFit: 'cover',
+              objectPosition: 'center 42%',
+            }}
+          />
+        </div>
+
+        {/* Desktop Header Center-Right Controls: Login button & Checkboxes beside centered logo */}
+        <div className="hidden lg:flex items-center gap-4 z-30 ml-auto">
+          {!isAuthed ? (
+            <div className={`p-4 ${RADIUS.lg} ${SURFACE.subtle} border ${BORDER.hairline} backdrop-blur-md shadow-xl w-84 shrink-0`}>
+              {renderAuthControls(true)}
+            </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              {autherName && (
+                <div className={`px-3 py-2 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} text-xs font-sans ${TEXT.tertiary} uppercase`}>
+                  ATHLETE : <span className={`${TEXT.primary} font-semibold ml-1`}>{autherName}</span>
+                </div>
+              )}
+              {hasSavedProfile ? (
+                <button onClick={onRestore} className={`${button("primary", "md")} text-xs uppercase tracking-wider`}>
+                  Enter Dashboard
+                </button>
+              ) : (
+                <button onClick={onStart} className={`${button("primary", "md")} text-xs uppercase tracking-wider`}>
+                  Begin Onboarding
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </motion.div>
 
@@ -146,9 +272,7 @@ SIGN-IN STATUS
           />
         </motion.div>
 
-        {/* VAELOR Wordmark — the logo's own typography, cropped from the brand PNG.
-            Slightly expanded (was 320×24) for presence; objectFit:cover keeps the
-            exact lettering with no distortion. */}
+        {/* VAELOR Wordmark — the logo's own typography, cropped from the brand PNG. */}
         <motion.div
            initial={{ opacity: 0, y: 8 }}
            animate={{ opacity: 1, y: 0 }}
@@ -197,8 +321,7 @@ SIGN-IN STATUS
           transition={{ duration: 1.2, delay: 0.5 }}
           className={`grid grid-cols-3 gap-3 w-full max-w-sm mt-8 border-t border-b ${BORDER.hairline} py-5 bg-gradient-to-r from-transparent via-[var(--card-sheen)] to-transparent`}
         >
-          {/* Performance: Heart + Amber Glow. (The old per-dot pulsing boxShadow
-              indicator was removed — redundant with the icon's own glow.) */}
+          {/* Performance */}
           <div className="flex flex-col items-center">
             <motion.div
               animate={{
@@ -212,7 +335,7 @@ SIGN-IN STATUS
             <span className={`text-xs uppercase font-sans tracking-widest ${TEXT.primary} font-medium`}>Performance</span>
           </div>
 
-          {/* Insights: Brain + Cyan Glow */}
+          {/* Insights */}
           <div className={`flex flex-col items-center border-l border-r ${BORDER.hairline} px-2`}>
             <motion.div
               animate={{
@@ -226,7 +349,7 @@ SIGN-IN STATUS
             <span className={`text-xs uppercase font-sans tracking-widest ${TEXT.primary} font-medium`}>Insights</span>
           </div>
 
-          {/* Recovery: Shield + Emerald Glow */}
+          {/* Recovery */}
           <div className="flex flex-col items-center">
             <motion.div
               animate={{
@@ -251,87 +374,10 @@ SIGN-IN STATUS
       >
         {!isAuthed ? (
           <>
-            <button
-              onClick={handleSignInClick}
-              disabled={isAuthLoading || !canSignIn}
-              className={`w-full ${button("primary", "lg")} font-normal uppercase tracking-[0.2em] text-xs gap-2.5`}
-            >
-              {isAuthLoading ? (
-                <span className={`animate-pulse tracking-widest ${FONT.body} text-xs`}>Connecting...</span>
-              ) : (
-                <>
-                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                    <path d="M12.24 10.285V13.4h6.86c-.277 1.56-1.602 4.585-6.86 4.585-4.54 0-8.24-3.765-8.24-8.4s3.7-8.4 8.24-8.4c2.58 0 4.307 1.095 5.298 2.045l2.465-2.37C18.435 1.21 15.62 0 12.24 0 5.58 0 0 5.37 0 12s5.58 12 12.24 12c6.96 0 11.57-4.89 11.57-11.79 0-.795-.085-1.4-.195-1.925H12.24z"/>
-                  </svg>
-                  Sign In with Google
-                </>
-              )}
-            </button>
-
-            {/* Checkbox 1: Terms acceptance & Privacy Policy acknowledgement */}
-            <div className="flex items-start gap-2.5 w-full px-1">
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={agreedToTerms}
-                aria-label="I have read and agree to the Privacy Policy and Terms"
-                onClick={() => setAgreedToTerms((v) => !v)}
-                className={`mt-px shrink-0 w-4 h-4 rounded-[5px] border flex items-center justify-center transition-colors ${
-                  agreedToTerms ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]" : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
-                }`}
-              >
-                {agreedToTerms && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
-              </button>
-              <p className={`text-xs leading-relaxed ${TEXT.tertiary} text-left`}>
-                I have read and agree to the{" "}
-                <button
-                  type="button"
-                  onClick={() => navigate(LEGAL_ROUTES.privacy)}
-                  className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} transition-colors`}
-                >
-                  Privacy Policy
-                </button>{" "}
-                and{" "}
-                <button
-                  type="button"
-                  onClick={() => navigate(LEGAL_ROUTES.terms)}
-                  className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} transition-colors`}
-                >
-                  Terms
-                </button>
-                .
-              </p>
+            <div className="lg:hidden w-full">
+              {renderAuthControls(false)}
             </div>
-
-            {/* Checkbox 2: Explicit Health Data Processing Consent (Task 30 / DPDP Act 2023) */}
-            <div className="flex items-start gap-2.5 w-full px-1 mt-1">
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={agreedToHealthConsent}
-                aria-label="I consent to Vaelor processing my health and fitness data"
-                onClick={() => setAgreedToHealthConsent((v) => !v)}
-                className={`mt-0.5 shrink-0 w-4 h-4 rounded-[5px] border flex items-center justify-center transition-colors ${
-                  agreedToHealthConsent ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]" : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
-                }`}
-              >
-                {agreedToHealthConsent && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
-              </button>
-              <div className="flex-1 text-left">
-                <span className={`text-xs font-semibold ${TEXT.primary} block`}>Health &amp; fitness data</span>
-                <p className={`text-xs leading-relaxed ${TEXT.tertiary} mt-0.5`}>
-                  I consent to Vaelor processing my health &amp; fitness data to provide app features.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setShowCategoriesModal(true)}
-                  className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} text-xs inline-flex items-center gap-0.5 mt-1`}
-                >
-                  View details <Info className="w-3 h-3 inline" />
-                </button>
-              </div>
-            </div>
-
+            
             {/* Modal for Disclosed Health Data Categories */}
             {showCategoriesModal && (
               <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
