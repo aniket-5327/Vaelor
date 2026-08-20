@@ -269,6 +269,98 @@ export interface VaelorUserDoc {
   // cap. Captured once per account (first login after this field existed) so
   // every device's cap-check anchors to the SAME timezone instead of its own.
   referenceTimeZone?: string;
+  /** Permanent, unique 8-digit numeric Vaelor ID (range: 10000000..99999999) */
+  vaelorId?: number;
+}
+
+// ─── VAELOR ID UTILITIES ───────────────────────────────────────────────────
+
+export function getVaelorIdCacheKey(uid: string): string {
+  return `vaelor_id_${uid}`;
+}
+
+export function cacheVaelorId(uid: string, vaelorId: number): void {
+  try {
+    localStorage.setItem(getVaelorIdCacheKey(uid), vaelorId.toString());
+  } catch (e) {
+    console.warn("[Vaelor ID] Local storage caching failed:", e);
+  }
+}
+
+export function getCachedVaelorId(uid?: string | null): number | null {
+  if (!uid) return null;
+  try {
+    const stored = localStorage.getItem(getVaelorIdCacheKey(uid));
+    if (stored) {
+      const parsed = parseInt(stored, 10);
+      if (!isNaN(parsed) && parsed >= 10000000 && parsed <= 99999999) {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    console.warn("[Vaelor ID] Local storage reading failed:", e);
+  }
+  return null;
+}
+
+/**
+ * Generates a cryptographically random 8-digit positive integer in [10000000, 99999999].
+ */
+export function generateCandidateVaelorId(): number {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return 10000000 + Math.floor((buf[0] / 4294967296) * 90000000);
+}
+
+/**
+ * Reserves an 8-digit Vaelor ID in top-level vaelorIds/{idString} collection.
+ * Retries up to 5 times on collision.
+ */
+export async function reserveVaelorId(uid: string): Promise<number> {
+  const MAX_ATTEMPTS = 5;
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const candidate = generateCandidateVaelorId();
+    const candidateStr = candidate.toString();
+    const reservationRef = doc(db, "vaelorIds", candidateStr);
+    try {
+      await setDoc(reservationRef, {
+        uid,
+        createdAt: new Date().toISOString()
+      });
+      return candidate;
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      if (code === "permission-denied" || code === "already-exists") {
+        console.warn(`[Vaelor ID] Collision on candidate ${candidateStr}, retrying (attempt ${attempt + 1}/${MAX_ATTEMPTS})...`);
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error(`Failed to reserve a unique Vaelor ID after ${MAX_ATTEMPTS} attempts due to collisions.`);
+}
+
+/**
+ * Fetches user's Vaelor ID from users/{uid} or local cache.
+ */
+export async function fetchVaelorId(uid: string): Promise<number | null> {
+  const cached = getCachedVaelorId(uid);
+  if (cached) return cached;
+  if (!CLOUD_SYNC_ENABLED) return null;
+  try {
+    await ensureFirestoreReady();
+    const snap = await getDoc(doc(db, "users", uid));
+    if (snap.exists()) {
+      const data = snap.data() as VaelorUserDoc;
+      if (data.vaelorId) {
+        cacheVaelorId(uid, data.vaelorId);
+        return data.vaelorId;
+      }
+    }
+  } catch (e) {
+    console.warn("[Vaelor ID] fetchVaelorId failed:", e);
+  }
+  return null;
 }
 
 /**
@@ -339,6 +431,18 @@ export async function syncUserOnLogin(
           console.warn("[Vaelor] referenceTimeZone backfill failed (non-fatal):", e)
         );
       }
+      if (!data.vaelorId && !fromCache) {
+        try {
+          const assignedId = await reserveVaelorId(firebaseUser.uid);
+          data.vaelorId = assignedId;
+          await setDoc(userRef, { vaelorId: assignedId }, { merge: true });
+          cacheVaelorId(firebaseUser.uid, assignedId);
+        } catch (e) {
+          console.warn("[Vaelor] vaelorId backfill failed (non-fatal):", e);
+        }
+      } else if (data.vaelorId) {
+        cacheVaelorId(firebaseUser.uid, data.vaelorId);
+      }
       data.__profileReadAuthoritative = !fromCache;
       return data;
     }
@@ -355,6 +459,7 @@ export async function syncUserOnLogin(
         "[Vaelor Profile Sync] User doc read was served from cache (server unreachable at this moment) — " +
         "treating as INCONCLUSIVE rather than 'no profile'. Not creating/overwriting the cloud doc."
       );
+      const cachedId = getCachedVaelorId(firebaseUser.uid);
       return {
         uid: firebaseUser.uid,
         name: firebaseUser.displayName || "Elite Athlete",
@@ -364,11 +469,19 @@ export async function syncUserOnLogin(
         onboardingAnswers: onboardingAnswersBackup,
         onboardingAnalysis: onboardingAnalysisBackup || null,
         subscriptionTier: DEFAULT_TIER,
+        ...(cachedId ? { vaelorId: cachedId } : {}),
         __profileReadAuthoritative: false
       };
     }
 
     // Authoritative "this account has no doc" — a genuinely new user.
+    let assignedVaelorId: number | undefined;
+    try {
+      assignedVaelorId = await reserveVaelorId(firebaseUser.uid);
+    } catch (e) {
+      console.warn("[Vaelor] vaelorId reservation failed during new user creation:", e);
+    }
+
     const newDoc: VaelorUserDoc = {
       uid: firebaseUser.uid,
       name: firebaseUser.displayName || "Elite Athlete",
@@ -378,10 +491,14 @@ export async function syncUserOnLogin(
       onboardingAnswers: onboardingAnswersBackup,
       onboardingAnalysis: onboardingAnalysisBackup || null,
       subscriptionTier: DEFAULT_TIER,
-      referenceTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+      referenceTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      ...(assignedVaelorId ? { vaelorId: assignedVaelorId } : {})
     };
     console.warn("[Vaelor Write Trace] syncUserOnLogin CREATING users/" + firebaseUser.uid + " (full setDoc, no merge)");
     await setDoc(userRef, newDoc);
+    if (assignedVaelorId) {
+      cacheVaelorId(firebaseUser.uid, assignedVaelorId);
+    }
     // Assigned only AFTER the write so the transient flag is never persisted.
     newDoc.__profileReadAuthoritative = true;
     return newDoc;
@@ -907,7 +1024,26 @@ export async function deleteUserAccountData(userId: string): Promise<void> {
     await deleteDoc(doc(db, "users", userId, "weeklySnapshots", d.id));
   }
 
-  // 6. The user document itself — removed last.
+  // 6. Delete vaelorIds reservation document if present
+  try {
+    const userSnap = await getDoc(doc(db, "users", userId));
+    if (userSnap.exists()) {
+      const uData = userSnap.data() as VaelorUserDoc;
+      if (uData.vaelorId) {
+        await deleteDoc(doc(db, "vaelorIds", uData.vaelorId.toString()));
+      }
+    }
+  } catch (e) {
+    console.warn("[Vaelor Account Deletion] Could not delete vaelorIds reservation:", e);
+  }
+
+  try {
+    localStorage.removeItem(getVaelorIdCacheKey(userId));
+  } catch (e) {
+    // Ignore storage errors on deletion
+  }
+
+  // 7. The user document itself — removed last.
   await deleteDoc(doc(db, "users", userId));
 }
 

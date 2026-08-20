@@ -65,11 +65,28 @@ service cloud.firestore {
       );
     }
 
+    function vaelorIdCreateAllowed() {
+      return !('vaelorId' in request.resource.data)
+        || (request.resource.data.vaelorId is int
+            && request.resource.data.vaelorId >= 10000000
+            && request.resource.data.vaelorId <= 99999999);
+    }
+
+    function vaelorIdWriteAllowed() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return !changed.hasAny(['vaelorId'].toSet())
+        || (!('vaelorId' in resource.data)
+            && request.resource.data.vaelorId is int
+            && request.resource.data.vaelorId >= 10000000
+            && request.resource.data.vaelorId <= 99999999)
+        || (request.resource.data.vaelorId == resource.data.vaelorId);
+    }
+
     match /users/{userId} {
       allow read: if isOwner(userId);
       allow delete: if isOwner(userId);
-      allow create: if isOwner(userId) && entitlementCreateAllowed();
-      allow update: if isOwner(userId) && entitlementWriteAllowed();
+      allow create: if isOwner(userId) && entitlementCreateAllowed() && vaelorIdCreateAllowed();
+      allow update: if isOwner(userId) && entitlementWriteAllowed() && vaelorIdWriteAllowed();
 
       // Meal templates live in a subcollection. The /users match above does NOT
       // cascade into subcollections, so it needs its own rule. Without this,
@@ -143,6 +160,16 @@ service cloud.firestore {
         && request.resource.data.claimedAt is string
         && request.resource.data.uid == request.auth.uid;
       allow update, delete: if false;
+    }
+
+    match /vaelorIds/{idStr} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if request.auth != null
+                    && idStr.matches('^[1-9][0-9]{7}$')
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.createdAt is string;
+      allow update: if false;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
     // Value bounds mirror ProgressScreen.tsx's own client-side validation

@@ -65,6 +65,7 @@ interface MainAppScreenProps {
   subscriptionState?: SubscriptionState | null;
   onEntitlementChange?: (info: CustomerInfo) => void | Promise<void>;
   showSyncError?: (msg: string) => void;
+  vaelorId?: number | null;
 }
 
 export function MainAppScreen({
@@ -96,7 +97,8 @@ export function MainAppScreen({
   onDeleteWorkoutTemplate = () => {},
   subscriptionState,
   onEntitlementChange,
-  showSyncError
+  showSyncError,
+  vaelorId
 }: MainAppScreenProps) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -475,6 +477,7 @@ export function MainAppScreen({
           subscriptionState={subscriptionState}
           onEntitlementChange={onEntitlementChange}
           showSyncError={showSyncError}
+          vaelorId={vaelorId}
         />
       </ScreenErrorBoundary>
     </MainAppLayout>

@@ -9,7 +9,7 @@ import type { CustomerInfo } from "@revenuecat/purchases-capacitor";
 import { EditProfileMenu } from "./EditProfileMenu";
 import { VaelorPlusSection } from "./VaelorPlusSection";
 import { User as FirebaseUser } from "firebase/auth";
-import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED } from "../../utils/firebase";
+import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED, getCachedVaelorId, fetchVaelorId } from "../../utils/firebase";
 import { safeSetItem } from "../../utils/storageSync";
 import { resolveEffectiveTier, trialDaysRemaining } from "../../utils/subscription";
 import { getCachedPaidEntitlementVerification } from "../../utils/revenuecat";
@@ -45,6 +45,7 @@ interface ProfileDrawerProps {
   subscriptionState?: SubscriptionState | null;
   onEntitlementChange?: (info: CustomerInfo) => void | Promise<void>;
   showSyncError?: (msg: string) => void;
+  vaelorId?: number | null;
 }
 
 export function ProfileDrawer({ 
@@ -65,12 +66,30 @@ export function ProfileDrawer({
   biomechanics: _biomechanics,
   subscriptionState,
   onEntitlementChange,
-  showSyncError
+  showSyncError,
+  vaelorId
 }: ProfileDrawerProps) {
 
   const navigate = useNavigate();
   const { resolvedTheme, setPreference: setThemePreference } = useTheme();
   const isLight = resolvedTheme === "light";
+
+  const [resolvedVaelorId, setResolvedVaelorId] = useState<number | null>(() => vaelorId ?? getCachedVaelorId(user?.uid));
+
+  useEffect(() => {
+    if (vaelorId) {
+      setResolvedVaelorId(vaelorId);
+    } else if (user?.uid) {
+      const cached = getCachedVaelorId(user.uid);
+      if (cached) {
+        setResolvedVaelorId(cached);
+      } else {
+        fetchVaelorId(user.uid).then((id) => {
+          if (id) setResolvedVaelorId(id);
+        });
+      }
+    }
+  }, [vaelorId, user?.uid]);
 
   // Local state for erase confirmation modal
   const [showEraseConfirm, setShowEraseConfirm] = useState(false);
@@ -391,6 +410,11 @@ export function ProfileDrawer({
                             <span className={`block text-xs font-semibold ${TEXT.primary} leading-none`}>
                               {user.displayName || "Elite User"}
                             </span>
+                            {resolvedVaelorId && (
+                              <span className={`block text-[11px] font-mono ${TEXT.tertiary}`}>
+                                UID: {resolvedVaelorId}
+                              </span>
+                            )}
                             <span className={`block text-xs ${TEXT.secondary}`}>
                               {user.email || "no-email-linked@google.com"}
                             </span>
