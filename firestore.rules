@@ -69,7 +69,9 @@ service cloud.firestore {
       return !('vaelorId' in request.resource.data)
         || (request.resource.data.vaelorId is int
             && request.resource.data.vaelorId >= 10000000
-            && request.resource.data.vaelorId <= 99999999);
+            && request.resource.data.vaelorId <= 99999999
+            && exists(/databases/$(database)/documents/vaelorIds/$(string(request.resource.data.vaelorId)))
+            && get(/databases/$(database)/documents/vaelorIds/$(string(request.resource.data.vaelorId))).data.uid == request.auth.uid);
     }
 
     function vaelorIdWriteAllowed() {
@@ -78,7 +80,9 @@ service cloud.firestore {
         || (!('vaelorId' in resource.data)
             && request.resource.data.vaelorId is int
             && request.resource.data.vaelorId >= 10000000
-            && request.resource.data.vaelorId <= 99999999)
+            && request.resource.data.vaelorId <= 99999999
+            && exists(/databases/$(database)/documents/vaelorIds/$(string(request.resource.data.vaelorId)))
+            && get(/databases/$(database)/documents/vaelorIds/$(string(request.resource.data.vaelorId))).data.uid == request.auth.uid)
         || (request.resource.data.vaelorId == resource.data.vaelorId);
     }
 
