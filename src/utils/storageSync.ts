@@ -14,8 +14,21 @@ export const LOCAL_STORAGE_KEYS = {
   SUBSCRIPTION_STATE: "vaelor_subscription_state",
   USAGE_REFERENCE_TIMEZONE: "vaelor_usage_reference_timezone",
   NOTIFICATION_PREFS: "vaelor_notification_prefs",
-  HEALTH_DATA_CONSENT: "vaelor_health_data_consent"
+  HEALTH_DATA_CONSENT: "vaelor_health_data_consent",
+  BARCODE_BETA_ACKNOWLEDGED: "vaelor_barcode_beta_ack"
 };
+
+export function hasAcknowledgedBarcodeBeta(): boolean {
+  try {
+    return localStorage.getItem(LOCAL_STORAGE_KEYS.BARCODE_BETA_ACKNOWLEDGED) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function setBarcodeBetaAcknowledged(): void {
+  safeSetItem(LOCAL_STORAGE_KEYS.BARCODE_BETA_ACKNOWLEDGED, "true");
+}
 
 export interface NotificationMealSetting {
   enabled: boolean;

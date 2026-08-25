@@ -33,6 +33,8 @@ import {
   loadWeeklySnapshots,
   loadWeightLogs,
   loadWorkoutLogs,
+  hasAcknowledgedBarcodeBeta,
+  setBarcodeBetaAcknowledged,
   mergeLogs,
   safeSetItem,
   saveFoodLogs,
@@ -282,5 +284,16 @@ describe("tombstones — a deleted log must not come back from the cloud", () =>
     expect(ids?.size).toBe(500);
     expect(ids?.has("id-0")).toBe(false);
     expect(ids?.has("newest")).toBe(true);
+  });
+});
+
+describe("Barcode Scanner Beta First-Use Persistence", () => {
+  it("defaults to unacknowledged (false)", () => {
+    expect(hasAcknowledgedBarcodeBeta()).toBe(false);
+  });
+
+  it("persists acknowledgement cleanly via setBarcodeBetaAcknowledged", () => {
+    setBarcodeBetaAcknowledged();
+    expect(hasAcknowledgedBarcodeBeta()).toBe(true);
   });
 });

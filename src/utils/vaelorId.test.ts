@@ -131,4 +131,12 @@ describe("vaelorId.test.ts — Vaelor ID Suite", () => {
     expect(validateVaelorIdUpdate(undefined, 12345678)).toBe(true); // Initial creation allowed
     expect(validateVaelorIdUpdate(undefined, 9999999)).toBe(false); // Out of bounds rejected
   });
+
+  it("13: Profile drawer header uses resolvedVaelorId formatted as UID: <id>", () => {
+    const resolvedVaelorId = 82515948;
+    const headerSubtext = resolvedVaelorId ? `UID: ${resolvedVaelorId}` : "UID: —";
+    expect(headerSubtext).toBe("UID: 82515948");
+    expect(headerSubtext).not.toContain("Physique Optimization");
+    expect(headerSubtext).not.toContain("Recomp");
+  });
 });

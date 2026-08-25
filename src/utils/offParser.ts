@@ -38,6 +38,16 @@ export interface OFFProduct {
 
 const KJ_PER_KCAL = 4.184;
 
+export function cleanServingDisplay(raw: string): string {
+  if (!raw) return "";
+  return String(raw)
+    .replace(/[\uFFFD\u00C5\u00C2\u00C3ï½]/g, "")
+    .replace(/[ÅÂÃï½]/g, "")
+    .replace(/[^\x20-\x7E\u00A0-\u024F]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
  * Resolve OFF's generic `energy` / `energy_100g` field to kcal, honouring the
  * sibling `energy_unit` rather than assuming kJ. Unknown/missing units fall back
@@ -236,7 +246,7 @@ export function parseOFFProduct(data: any, schemaVersion: number): OFFProduct | 
   let hasServingSize = false;
 
   if (p.serving_size) {
-    servingSizeDisplay = p.serving_size;
+    servingSizeDisplay = cleanServingDisplay(p.serving_size);
     const unitMatch = String(p.serving_size).match(/(\d+(?:\.\d+)?)\s*(g|ml|oz|fl\.?\s?oz)/i);
     if (unitMatch) {
       const val = parseFloat(unitMatch[1]);

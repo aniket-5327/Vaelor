@@ -14,7 +14,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { isNutritionPlausible, parseOFFProduct } from "./offParser";
+import { cleanServingDisplay, isNutritionPlausible, parseOFFProduct } from "./offParser";
 
 describe("Group 1 — the incident: empty/null fields must not become a present zero", () => {
   it("OFF sending every field as an empty string parses as fully unavailable", () => {
@@ -327,5 +327,18 @@ describe("Group 8 — schemaVersion is a caller-supplied parameter, not an impor
       product: { product_name: "X", nutriments: { "energy-kcal_100g": 42 } },
     }, 99);
     expect(result?.schemaVersion).toBe(99);
+  });
+});
+
+describe("Group 9 — cleanServingDisplay sanitizes malformed/corrupted serving text", () => {
+  it("strips mojibake characters like Å, Â, Ã, and replacement symbols", () => {
+    expect(cleanServingDisplay("1 serving Å ~150g")).toBe("1 serving ~150g");
+    expect(cleanServingDisplay("100g Â· per portion")).toBe("100g · per portion");
+    expect(cleanServingDisplay("ï½\uFFFD 1 portion")).toBe("1 portion");
+  });
+
+  it("handles empty or valid serving strings gracefully", () => {
+    expect(cleanServingDisplay("")).toBe("");
+    expect(cleanServingDisplay("150 g")).toBe("150 g");
   });
 });

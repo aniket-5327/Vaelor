@@ -308,7 +308,7 @@ export function ProfileDrawer({
                         {answers.firstName || "Physique User"}
                       </span>
                       <span className={TYPE.label}>
-                        {answers.goal || "Physique Optimization"}
+                        {resolvedVaelorId ? `UID: ${resolvedVaelorId}` : "UID: —"}
                       </span>
                    </div>
                 </div>

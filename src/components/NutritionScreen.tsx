@@ -7,13 +7,14 @@
  * requested modal on mount.
  */
 
-import React from "react";
-import { motion } from "motion/react";
+import React, { useState } from "react";
+import { motion, AnimatePresence } from "motion/react";
 import { Utensils, Zap, LayoutTemplate, ScanBarcode, PenLine, ChevronRight } from "lucide-react";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { FONT } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
+import { hasAcknowledgedBarcodeBeta, setBarcodeBetaAcknowledged } from "../utils/storageSync";
 
 export type FoodFlow = "modal" | "barcode" | "templates" | "manual";
 
@@ -29,6 +30,7 @@ const ACTIONS: {
   Icon: React.ElementType;
   title: string;
   subtitle: string;
+  isBeta?: boolean;
 }[] = [
   {
     flow: "modal",
@@ -47,6 +49,7 @@ const ACTIONS: {
     Icon: ScanBarcode,
     title: "Barcode Scanner",
     subtitle: "Log food instantly with barcode lookup",
+    isBeta: true,
   },
   {
     flow: "manual",
@@ -57,6 +60,16 @@ const ACTIONS: {
 ];
 
 export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) {
+  const [showBetaModal, setShowBetaModal] = useState(false);
+
+  const handleActionClick = (flow: FoodFlow) => {
+    if (flow === "barcode" && !hasAcknowledgedBarcodeBeta()) {
+      setShowBetaModal(true);
+    } else {
+      onOpenFlow?.(flow);
+    }
+  };
+
   return (
     <div
       className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body}`}
@@ -127,7 +140,7 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, ease: EASE, delay: 0.22 + i * 0.07 }}
-              onClick={() => onOpenFlow?.(action.flow)}
+              onClick={() => handleActionClick(action.flow)}
               className={`flex items-center gap-4 w-full ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:${BORDER.strong} ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-all duration-150`}
             >
               {/* Icon badge */}
@@ -140,9 +153,16 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
 
               {/* Text */}
               <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                <span className={`text-sm font-semibold ${TEXT.primary} leading-snug tracking-wide`}>
-                  {action.title}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className={`text-sm font-semibold ${TEXT.primary} leading-snug tracking-wide`}>
+                    {action.title}
+                  </span>
+                  {action.isBeta && (
+                    <span className={`text-[10px] font-bold tracking-widest uppercase px-1.5 py-0.5 ${RADIUS.full} ${COLOR.warning.tint} ${COLOR.warning.text} border ${COLOR.warning.border} shadow-[0_0_8px_var(--icon-badge-glow-warning)]`}>
+                      BETA
+                    </span>
+                  )}
+                </div>
                 <span className={`text-xs ${TEXT.tertiary} leading-snug`}>
                   {action.subtitle}
                 </span>
@@ -156,6 +176,76 @@ export function NutritionScreen({ onScroll, onOpenFlow }: NutritionScreenProps) 
         </div>
 
       </div>
+
+      {/* ── Barcode Scanner Beta Modal ── */}
+      <AnimatePresence>
+        {showBetaModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/75 backdrop-blur-xs"
+              onClick={() => {
+                setBarcodeBetaAcknowledged();
+                setShowBetaModal(false);
+              }}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className={`relative w-full max-w-sm ${SURFACE.default} border ${COLOR.warning.border} ${CARD_RADIUS} p-6 shadow-2xl flex flex-col gap-4 z-10 font-sans`}
+            >
+              <div className="flex items-center gap-3">
+                <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center shrink-0 shadow-[0_0_12px_var(--icon-badge-glow-warning)]`}>
+                  <ScanBarcode className={`w-5 h-5 ${COLOR.warning.text}`} />
+                </div>
+                <div className="flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className={`text-base font-semibold ${TEXT.primary}`}>Barcode Scanner</span>
+                    <span className={`text-[10px] font-bold tracking-widest uppercase px-1.5 py-0.5 ${RADIUS.full} ${COLOR.warning.tint} ${COLOR.warning.text} border ${COLOR.warning.border}`}>
+                      BETA
+                    </span>
+                  </div>
+                  <span className={`text-xs ${TEXT.secondary}`}>First-Use Notice</span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 pt-1">
+                <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
+                  Barcode Scanner is currently under beta testing. Some products may not be recognized, and some items may not have complete or usable nutrition information.
+                </p>
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBarcodeBetaAcknowledged();
+                    setShowBetaModal(false);
+                  }}
+                  className={`flex-1 py-2.5 text-xs ${FONT.body} uppercase tracking-wider ${TEXT.tertiary} hover:${TEXT.primary} ${RADIUS.md} border ${BORDER.default} transition-all font-medium`}
+                >
+                  Go Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBarcodeBetaAcknowledged();
+                    setShowBetaModal(false);
+                    onOpenFlow?.("barcode");
+                  }}
+                  className={`flex-1 py-2.5 text-xs ${FONT.body} uppercase tracking-wider text-black bg-[var(--color-warning-text)] hover:brightness-110 ${RADIUS.md} transition-all font-semibold shadow-[0_0_12px_var(--chip-glow-warning)]`}
+                >
+                  Continue
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

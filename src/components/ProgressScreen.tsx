@@ -5,6 +5,7 @@ import { Capacitor } from "@capacitor/core";
 import type { Html5Qrcode } from "html5-qrcode";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood, SubscriptionState } from "../types";
 import { calcNI } from "../utils/niHelpers";
+import { cleanServingDisplay } from "../utils/offParser";
 import { RecentFoodEntry, loadRecentFoods, saveRecentFood } from "../utils/recentFoods";
 import { safeSetItem } from "../utils/storageSync";
 import { NISearchBox } from "./NISearchBox";
@@ -2308,7 +2309,7 @@ export function ProgressScreen({
                           >
                             <div className="flex flex-col gap-0.5 min-w-0 flex-1">
                               <span className={`text-xs ${TEXT.primary} font-light truncate`}>{entry.food.name}</span>
-                              <span className={TYPE.body.secondary}>{entry.food.cal} kcal Â· {entry.food.pro}g P per 100g</span>
+                              <span className={TYPE.body.secondary}>{entry.food.cal} kcal • {entry.food.pro}g P per 100g</span>
                             </div>
                             <span className={`text-xs ${TEXT.disabled} ${FONT.body} ml-3 shrink-0 bg-[var(--surface-default)] px-2 py-1 ${RADIUS.sm} border ${BORDER.hairline}`}>
                               {entry.lastQty}{entry.lastUnit}
@@ -2389,15 +2390,24 @@ export function ProgressScreen({
                         {niPreview && (
                           <div className={`${CARD_RADIUS} border ${COLOR.warning.border} ${COLOR.warning.tint} p-4 flex flex-col gap-3`}>
                             <div className="flex items-center justify-between">
-                              <span className={`${FONT.body} text-xs uppercase tracking-[0.15em] ${COLOR.warning.textMuted}`}>Calculated Nutrition</span>
-                              <span className={`text-xs ${TEXT.disabled} ${FONT.body}`}>{niQty}{niUnit} Â· ~{niPreview.grams}g</span>
+                              <span className={`${FONT.body} text-xs uppercase tracking-[0.15em] ${COLOR.warning.textMuted}`}>CALCULATED NUTRITION</span>
+                              <span className={`text-xs ${TEXT.disabled} ${FONT.body}`}>
+                                {(() => {
+                                  const q = typeof niQty === "string" ? parseFloat(niQty) : niQty;
+                                  const safeQ = isNaN(q) || q <= 0 ? 1 : q;
+                                  const uLabel = niUnit === "serving" ? (safeQ === 1 ? "serving" : "servings") : niUnit === "piece" ? (safeQ === 1 ? "piece" : "pieces") : niUnit;
+                                  if (niUnit === "g" || niUnit === "kg") return `${safeQ} ${uLabel}`;
+                                  const hasValidGram = niPreview.grams > 0 && ((niUnit === "serving" && !!niSelected?.gramsPerServing && niSelected.gramsPerServing > 0) || (niUnit === "piece" && !!niSelected?.gramsPerPiece && niSelected.gramsPerPiece > 0));
+                                  return hasValidGram ? `${safeQ} ${uLabel} • ~${Math.round(niPreview.grams)} g` : `${safeQ} ${uLabel}`;
+                                })()}
+                              </span>
                             </div>
                             <div className="grid grid-cols-4 gap-2">
                               {[
-                                { label: "Calories", value: `${Math.round(niPreview.calories)}`, unit: "kcal", color: TEXT.primary },
-                                { label: "Protein", value: `${formatScore(niPreview.protein)}`, unit: "g", color: COLOR.success.text },
-                                { label: "Carbs", value: `${formatScore(niPreview.carbs)}`, unit: "g", color: COLOR.intelligence.text },
-                                { label: "Fat", value: `${formatScore(niPreview.fat)}`, unit: "g", color: COLOR.warning.text },
+                                { label: "Calories", value: niPreview && !isNaN(niPreview.calories) && isFinite(niPreview.calories) ? `${Math.round(niPreview.calories)}` : "—", unit: "kcal", color: TEXT.primary },
+                                { label: "Protein", value: niPreview && !isNaN(niPreview.protein) && isFinite(niPreview.protein) ? `${formatScore(niPreview.protein)}` : "—", unit: "g", color: COLOR.success.text },
+                                { label: "Carbs", value: niPreview && !isNaN(niPreview.carbs) && isFinite(niPreview.carbs) ? `${formatScore(niPreview.carbs)}` : "—", unit: "g", color: COLOR.intelligence.text },
+                                { label: "Fat", value: niPreview && !isNaN(niPreview.fat) && isFinite(niPreview.fat) ? `${formatScore(niPreview.fat)}` : "—", unit: "g", color: COLOR.warning.text },
                               ].map((m) => (
                                 <div key={m.label} className={`flex flex-col items-center gap-0.5 bg-[var(--recessed-chip)] ${RADIUS.md} py-2.5 px-1`}>
                                   <span className={`text-base font-light leading-none ${m.color}`}>{m.value}</span>
@@ -2893,11 +2903,15 @@ export function ProgressScreen({
                 </h3>
                 {scannedProduct.hasServingSize ? (
                   <span className={`text-xs ${TEXT.tertiary} font-light mt-0.5`}>
-                    Serving Size: {scannedProduct.servingSizeDisplay} ({scannedProduct.servingSizeGrams}g)
+                    {(() => {
+                      const cleanDisplay = cleanServingDisplay(scannedProduct.servingSizeDisplay);
+                      const hasGram = cleanDisplay.toLowerCase().includes("g") || cleanDisplay.toLowerCase().includes("oz") || cleanDisplay.toLowerCase().includes("ml");
+                      return `Serving Size: ${cleanDisplay}${!hasGram && scannedProduct.servingSizeGrams > 0 ? ` (${scannedProduct.servingSizeGrams} g)` : ""}`;
+                    })()}
                   </span>
                 ) : (
                   <span className={`text-xs ${COLOR.warning.text}/80 font-light mt-0.5`}>
-                    No serving size on package â€” values shown per 100g
+                    No serving size on package — values shown per 100g
                   </span>
                 )}
               </div>
@@ -2912,25 +2926,25 @@ export function ProgressScreen({
                   {[
                     {
                       label: "Calories",
-                      value: scannedPreview && scannedPreview.calories !== null ? Math.round(scannedPreview.calories) : "â€”",
+                      value: scannedPreview && scannedPreview.calories !== null && !isNaN(scannedPreview.calories) && isFinite(scannedPreview.calories) ? Math.round(scannedPreview.calories) : "—",
                       unit: "kcal",
                       color: TEXT.primary
                     },
                     {
                       label: "Protein",
-                      value: scannedPreview && scannedPreview.protein !== null ? formatScore(scannedPreview.protein) : "â€”",
+                      value: scannedPreview && scannedPreview.protein !== null && !isNaN(scannedPreview.protein) && isFinite(scannedPreview.protein) ? formatScore(scannedPreview.protein) : "—",
                       unit: "g",
                       color: COLOR.success.text
                     },
                     {
                       label: "Carbs",
-                      value: scannedPreview && scannedPreview.carbs !== null ? formatScore(scannedPreview.carbs) : "â€”",
+                      value: scannedPreview && scannedPreview.carbs !== null && !isNaN(scannedPreview.carbs) && isFinite(scannedPreview.carbs) ? formatScore(scannedPreview.carbs) : "—",
                       unit: "g",
                       color: COLOR.intelligence.text
                     },
                     {
                       label: "Fat",
-                      value: scannedPreview && scannedPreview.fat !== null ? formatScore(scannedPreview.fat) : "â€”",
+                      value: scannedPreview && scannedPreview.fat !== null && !isNaN(scannedPreview.fat) && isFinite(scannedPreview.fat) ? formatScore(scannedPreview.fat) : "—",
                       unit: "g",
                       color: COLOR.warning.text
                     },
