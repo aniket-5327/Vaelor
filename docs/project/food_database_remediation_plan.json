@@ -1,0 +1,1251 @@
+{
+  "database_file": "src/utils/niDatabase.ts",
+  "total_current_records": 1586,
+  "summary_metrics": {
+    "records_recommended_keep": 1575,
+    "records_recommended_merge": 11,
+    "records_recommended_fix": 32,
+    "records_recommended_delete": 11,
+    "records_requiring_review": 28,
+    "calculation_bugs_requiring_code_fixes": 3,
+    "records_for_indb_reconciliation": 835
+  },
+  "duplicate_group_classifications": [
+    {
+      "matching_records": [
+        "Beef (T-bone steak, cooked)",
+        "Beef (brisket, cooked)",
+        "Beef (lean mince, cooked)",
+        "Beef (ribeye, cooked)",
+        "Beef (tenderloin, cooked)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Beef (T-bone steak, cooked)', 'Beef (brisket, cooked)', 'Beef (lean mince, cooked)', 'Beef (ribeye, cooked)', 'Beef (tenderloin, cooked)']"
+    },
+    {
+      "matching_records": [
+        "Tofu (extra firm)",
+        "Tofu (firm)",
+        "Tofu (silken)"
+      ],
+      "classification": "REVIEW",
+      "canonical_record": "Requires Domain Review",
+      "reason": "Ambiguous overlap requiring secondary review before consolidation decision",
+      "evidence": "Near-matching food names ['Tofu (extra firm)', 'Tofu (firm)', 'Tofu (silken)']"
+    },
+    {
+      "matching_records": [
+        "Milk (2%)",
+        "Milk (skim/toned)",
+        "Milk (whole)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Milk (2%)', 'Milk (skim/toned)', 'Milk (whole)']"
+    },
+    {
+      "matching_records": [
+        "Ghee",
+        "Ghee (clarified butter)"
+      ],
+      "classification": "MERGE",
+      "canonical_record": "Ghee",
+      "reason": "Redundant duplicate records representing identical food item 'Ghee'",
+      "evidence": "Identical nutrient profiles and food identity between ['Ghee', 'Ghee (clarified butter)']"
+    },
+    {
+      "matching_records": [
+        "Lassi (plain, unsweetened)",
+        "Lassi (sweet)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Lassi (plain, unsweetened)', 'Lassi (sweet)']"
+    },
+    {
+      "matching_records": [
+        "Buttermilk (Chaas)",
+        "Buttermilk (salted, thin)"
+      ],
+      "classification": "MERGE",
+      "canonical_record": "Buttermilk (Chaas)",
+      "reason": "Redundant duplicate records representing identical food item 'Buttermilk (Chaas)'",
+      "evidence": "Identical nutrient profiles and food identity between ['Buttermilk (Chaas)', 'Buttermilk (salted, thin)']"
+    },
+    {
+      "matching_records": [
+        "Phulka",
+        "Roti (whole wheat)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Phulka', 'Roti (whole wheat)']"
+    },
+    {
+      "matching_records": [
+        "Paratha (aloo stuffed)",
+        "Paratha (plain)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Paratha (aloo stuffed)', 'Paratha (plain)']"
+    },
+    {
+      "matching_records": [
+        "Biryani (chicken, cooked)",
+        "Biryani (mutton, cooked)",
+        "Biryani (veg, cooked)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Biryani (chicken, cooked)', 'Biryani (mutton, cooked)', 'Biryani (veg, cooked)']"
+    },
+    {
+      "matching_records": [
+        "Chicken Curry (boneless, cooked)",
+        "Chicken Curry (with bone, cooked)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Chicken Curry (boneless, cooked)', 'Chicken Curry (with bone, cooked)']"
+    },
+    {
+      "matching_records": [
+        "Egg Curry (South Indian, Coconut)",
+        "Egg Curry (cooked)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Egg Curry (South Indian, Coconut)', 'Egg Curry (cooked)']"
+    },
+    {
+      "matching_records": [
+        "Aloo Tikki",
+        "Aloo Tikki (with chole, chaat)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Aloo Tikki', 'Aloo Tikki (with chole, chaat)']"
+    },
+    {
+      "matching_records": [
+        "White Bread",
+        "White Bread (thick-sliced)"
+      ],
+      "classification": "REVIEW",
+      "canonical_record": "Requires Domain Review",
+      "reason": "Ambiguous overlap requiring secondary review before consolidation decision",
+      "evidence": "Near-matching food names ['White Bread', 'White Bread (thick-sliced)']"
+    },
+    {
+      "matching_records": [
+        "Lentils (cooked)",
+        "Lentils (red, cooked)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Lentils (cooked)', 'Lentils (red, cooked)']"
+    },
+    {
+      "matching_records": [
+        "Coconut (desiccated, unsweetened)",
+        "Coconut (fresh flesh)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Coconut (desiccated, unsweetened)', 'Coconut (fresh flesh)']"
+    },
+    {
+      "matching_records": [
+        "Pizza (cheese, 1 slice)",
+        "Pizza (pepperoni, 1 slice)",
+        "Pizza (veg, 1 slice)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Pizza (cheese, 1 slice)', 'Pizza (pepperoni, 1 slice)', 'Pizza (veg, 1 slice)']"
+    },
+    {
+      "matching_records": [
+        "Dark Chocolate (70%)",
+        "Dark Chocolate (85%)",
+        "Dark Chocolate (95%)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Dark Chocolate (70%)', 'Dark Chocolate (85%)', 'Dark Chocolate (95%)']"
+    },
+    {
+      "matching_records": [
+        "Hummus",
+        "Hummus (commercial)"
+      ],
+      "classification": "REVIEW",
+      "canonical_record": "Requires Domain Review",
+      "reason": "Ambiguous overlap requiring secondary review before consolidation decision",
+      "evidence": "Near-matching food names ['Hummus', 'Hummus (commercial)']"
+    },
+    {
+      "matching_records": [
+        "Popcorn (air-popped)",
+        "Popcorn (butter flavour)"
+      ],
+      "classification": "REVIEW",
+      "canonical_record": "Requires Domain Review",
+      "reason": "Ambiguous overlap requiring secondary review before consolidation decision",
+      "evidence": "Near-matching food names ['Popcorn (air-popped)', 'Popcorn (butter flavour)']"
+    },
+    {
+      "matching_records": [
+        "Trail Mix",
+        "Trail Mix (nuts + raisins)"
+      ],
+      "classification": "REVIEW",
+      "canonical_record": "Requires Domain Review",
+      "reason": "Ambiguous overlap requiring secondary review before consolidation decision",
+      "evidence": "Near-matching food names ['Trail Mix', 'Trail Mix (nuts + raisins)']"
+    },
+    {
+      "matching_records": [
+        "Coconut Water",
+        "Coconut Water (packaged, real)"
+      ],
+      "classification": "MERGE",
+      "canonical_record": "Coconut Water",
+      "reason": "Redundant duplicate records representing identical food item 'Coconut Water'",
+      "evidence": "Identical nutrient profiles and food identity between ['Coconut Water', 'Coconut Water (packaged, real)']"
+    },
+    {
+      "matching_records": [
+        "Whey Protein Shake (chocolate)",
+        "Whey Protein Shake (mixed)"
+      ],
+      "classification": "MERGE",
+      "canonical_record": "Whey Protein Shake (chocolate)",
+      "reason": "Redundant duplicate records representing identical food item 'Whey Protein Shake (chocolate)'",
+      "evidence": "Identical nutrient profiles and food identity between ['Whey Protein Shake (chocolate)', 'Whey Protein Shake (mixed)']"
+    },
+    {
+      "matching_records": [
+        "Soy Milk (chocolate flavored)",
+        "Soy Milk (unsweetened)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Soy Milk (chocolate flavored)', 'Soy Milk (unsweetened)']"
+    },
+    {
+      "matching_records": [
+        "Tomato Soup",
+        "Tomato Soup (creamy)"
+      ],
+      "classification": "REVIEW",
+      "canonical_record": "Requires Domain Review",
+      "reason": "Ambiguous overlap requiring secondary review before consolidation decision",
+      "evidence": "Near-matching food names ['Tomato Soup', 'Tomato Soup (creamy)']"
+    },
+    {
+      "matching_records": [
+        "Tandoori Roti (butter)",
+        "Tandoori Roti (plain)"
+      ],
+      "classification": "MERGE",
+      "canonical_record": "Tandoori Roti (butter)",
+      "reason": "Redundant duplicate records representing identical food item 'Tandoori Roti (butter)'",
+      "evidence": "Identical nutrient profiles and food identity between ['Tandoori Roti (butter)', 'Tandoori Roti (plain)']"
+    },
+    {
+      "matching_records": [
+        "Egg Biryani (cooked)",
+        "Egg Biryani (home-style)"
+      ],
+      "classification": "MERGE",
+      "canonical_record": "Egg Biryani (cooked)",
+      "reason": "Redundant duplicate records representing identical food item 'Egg Biryani (cooked)'",
+      "evidence": "Identical nutrient profiles and food identity between ['Egg Biryani (cooked)', 'Egg Biryani (home-style)']"
+    },
+    {
+      "matching_records": [
+        "Kathi Roll (chicken breast, wheat)",
+        "Kathi Roll (paneer, wheat)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Kathi Roll (chicken breast, wheat)', 'Kathi Roll (paneer, wheat)']"
+    },
+    {
+      "matching_records": [
+        "Soya Chaap Tikka (grilled)",
+        "Soya Chaap Tikka (tandoori)"
+      ],
+      "classification": "REVIEW",
+      "canonical_record": "Requires Domain Review",
+      "reason": "Ambiguous overlap requiring secondary review before consolidation decision",
+      "evidence": "Near-matching food names ['Soya Chaap Tikka (grilled)', 'Soya Chaap Tikka (tandoori)']"
+    },
+    {
+      "matching_records": [
+        "Chicken Tikka (British-Indian)",
+        "Chicken Tikka (grilled, breast)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Chicken Tikka (British-Indian)', 'Chicken Tikka (grilled, breast)']"
+    },
+    {
+      "matching_records": [
+        "Chicken Biryani (boneless)",
+        "Chicken Biryani (restaurant, medium portion)"
+      ],
+      "classification": "MERGE",
+      "canonical_record": "Chicken Biryani (boneless)",
+      "reason": "Redundant duplicate records representing identical food item 'Chicken Biryani (boneless)'",
+      "evidence": "Identical nutrient profiles and food identity between ['Chicken Biryani (boneless)', 'Chicken Biryani (restaurant, medium portion)']"
+    },
+    {
+      "matching_records": [
+        "Poha Chivda (Maharashtrian)",
+        "Poha Chivda (dry)"
+      ],
+      "classification": "MERGE",
+      "canonical_record": "Poha Chivda (Maharashtrian)",
+      "reason": "Redundant duplicate records representing identical food item 'Poha Chivda (Maharashtrian)'",
+      "evidence": "Identical nutrient profiles and food identity between ['Poha Chivda (Maharashtrian)', 'Poha Chivda (dry)']"
+    },
+    {
+      "matching_records": [
+        "Thekua",
+        "Thekua (Bihari festival sweet)"
+      ],
+      "classification": "MERGE",
+      "canonical_record": "Thekua",
+      "reason": "Redundant duplicate records representing identical food item 'Thekua'",
+      "evidence": "Identical nutrient profiles and food identity between ['Thekua', 'Thekua (Bihari festival sweet)']"
+    },
+    {
+      "matching_records": [
+        "Thalipeeth",
+        "Thalipeeth (Maharashtrian, with ghee)"
+      ],
+      "classification": "MERGE",
+      "canonical_record": "Thalipeeth",
+      "reason": "Redundant duplicate records representing identical food item 'Thalipeeth'",
+      "evidence": "Identical nutrient profiles and food identity between ['Thalipeeth', 'Thalipeeth (Maharashtrian, with ghee)']"
+    },
+    {
+      "matching_records": [
+        "Papad (Fried)",
+        "Papad (Roasted)"
+      ],
+      "classification": "REVIEW",
+      "canonical_record": "Requires Domain Review",
+      "reason": "Ambiguous overlap requiring secondary review before consolidation decision",
+      "evidence": "Near-matching food names ['Papad (Fried)', 'Papad (Roasted)']"
+    },
+    {
+      "matching_records": [
+        "Manchow Soup (Chicken)",
+        "Manchow Soup (Veg)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Manchow Soup (Chicken)', 'Manchow Soup (Veg)']"
+    },
+    {
+      "matching_records": [
+        "Hot and Sour Soup (Chicken)",
+        "Hot and Sour Soup (Veg)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Hot and Sour Soup (Chicken)', 'Hot and Sour Soup (Veg)']"
+    },
+    {
+      "matching_records": [
+        "Fig (dried)",
+        "Fig (fresh)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Fig (dried)', 'Fig (fresh)']"
+    },
+    {
+      "matching_records": [
+        "Apricot (dried)",
+        "Apricot (fresh)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Apricot (dried)', 'Apricot (fresh)']"
+    },
+    {
+      "matching_records": [
+        "Tortilla (corn)",
+        "Tortilla (flour)"
+      ],
+      "classification": "REVIEW",
+      "canonical_record": "Requires Domain Review",
+      "reason": "Ambiguous overlap requiring secondary review before consolidation decision",
+      "evidence": "Near-matching food names ['Tortilla (corn)', 'Tortilla (flour)']"
+    },
+    {
+      "matching_records": [
+        "Sparkling Water (flavoured, 0 cal)",
+        "Sparkling Water (plain)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Sparkling Water (flavoured, 0 cal)', 'Sparkling Water (plain)']"
+    },
+    {
+      "matching_records": [
+        "Thali (non-veg, restaurant, standard)",
+        "Thali (veg, restaurant, standard)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Thali (non-veg, restaurant, standard)', 'Thali (veg, restaurant, standard)']"
+    },
+    {
+      "matching_records": [
+        "MTR Ready Meals (dal makhani)",
+        "MTR Ready Meals (palak paneer)"
+      ],
+      "classification": "REVIEW",
+      "canonical_record": "Requires Domain Review",
+      "reason": "Ambiguous overlap requiring secondary review before consolidation decision",
+      "evidence": "Near-matching food names ['MTR Ready Meals (dal makhani)', 'MTR Ready Meals (palak paneer)']"
+    },
+    {
+      "matching_records": [
+        "Tzatziki",
+        "Tzatziki (Greek yogurt dip)"
+      ],
+      "classification": "REVIEW",
+      "canonical_record": "Requires Domain Review",
+      "reason": "Ambiguous overlap requiring secondary review before consolidation decision",
+      "evidence": "Near-matching food names ['Tzatziki', 'Tzatziki (Greek yogurt dip)']"
+    },
+    {
+      "matching_records": [
+        "Mayonnaise (light/eggless)",
+        "Mayonnaise (regular)"
+      ],
+      "classification": "KEEP_SEPARATE",
+      "canonical_record": "N/A (Retain All)",
+      "reason": "Distinct food preparations, subtypes, or fat/flavor variations (e.g. cooked vs raw, whole vs skim, chicken vs mutton)",
+      "evidence": "Different nutritional densities per 100g across entries ['Mayonnaise (light/eggless)', 'Mayonnaise (regular)']"
+    },
+    {
+      "matching_records": [
+        "Curd Vada",
+        "Dahi Vada (chaat)"
+      ],
+      "classification": "MERGE",
+      "canonical_record": "Curd Vada",
+      "reason": "Redundant duplicate records representing identical food item 'Curd Vada'",
+      "evidence": "Identical nutrient profiles and food identity between ['Curd Vada', 'Dahi Vada (chaat)']"
+    }
+  ],
+  "nutrition_anomaly_classifications": [
+    {
+      "food_name": "Corn (cooked)",
+      "classification": "REVIEW",
+      "reported_cal": 86,
+      "calculated_494_cal": 101.8,
+      "difference_kcal": 15.8,
+      "reason": "Calorie math discrepancy: reported 86 kcal vs calculated 4-9-4 sum 101.8 kcal (diff: 15.8 kcal, 18.4%)",
+      "confidence": "Medium"
+    },
+    {
+      "food_name": "Almonds",
+      "classification": "FIX",
+      "reported_cal": 579,
+      "calculated_494_cal": 622.0,
+      "difference_kcal": 43.0,
+      "reason": "Calorie math discrepancy: reported 579 kcal vs calculated 4-9-4 sum 622.0 kcal (diff: 43.0 kcal, 7.4%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Peanuts",
+      "classification": "FIX",
+      "reported_cal": 567,
+      "calculated_494_cal": 609.0,
+      "difference_kcal": 42.0,
+      "reason": "Calorie math discrepancy: reported 567 kcal vs calculated 4-9-4 sum 609.0 kcal (diff: 42.0 kcal, 7.4%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Walnuts",
+      "classification": "FIX",
+      "reported_cal": 654,
+      "calculated_494_cal": 701.0,
+      "difference_kcal": 47.0,
+      "reason": "Calorie math discrepancy: reported 654 kcal vs calculated 4-9-4 sum 701.0 kcal (diff: 47.0 kcal, 7.2%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Peanut Butter",
+      "classification": "FIX",
+      "reported_cal": 588,
+      "calculated_494_cal": 630.0,
+      "difference_kcal": 42.0,
+      "reason": "Calorie math discrepancy: reported 588 kcal vs calculated 4-9-4 sum 630.0 kcal (diff: 42.0 kcal, 7.1%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Almond Butter",
+      "classification": "FIX",
+      "reported_cal": 614,
+      "calculated_494_cal": 664.0,
+      "difference_kcal": 50.0,
+      "reason": "Calorie math discrepancy: reported 614 kcal vs calculated 4-9-4 sum 664.0 kcal (diff: 50.0 kcal, 8.1%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Pumpkin Seeds",
+      "classification": "FIX",
+      "reported_cal": 559,
+      "calculated_494_cal": 605.0,
+      "difference_kcal": 46.0,
+      "reason": "Calorie math discrepancy: reported 559 kcal vs calculated 4-9-4 sum 605.0 kcal (diff: 46.0 kcal, 8.2%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Hemp Seeds",
+      "classification": "FIX",
+      "reported_cal": 553,
+      "calculated_494_cal": 603.8,
+      "difference_kcal": 50.8,
+      "reason": "Calorie math discrepancy: reported 553 kcal vs calculated 4-9-4 sum 603.8 kcal (diff: 50.8 kcal, 9.2%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Corn (raw)",
+      "classification": "REVIEW",
+      "reported_cal": 86,
+      "calculated_494_cal": 101.8,
+      "difference_kcal": 15.8,
+      "reason": "Calorie math discrepancy: reported 86 kcal vs calculated 4-9-4 sum 101.8 kcal (diff: 15.8 kcal, 18.4%)",
+      "confidence": "Medium"
+    },
+    {
+      "food_name": "Moringa Leaves (Drumstick)",
+      "classification": "REVIEW",
+      "reported_cal": 64,
+      "calculated_494_cal": 83.4,
+      "difference_kcal": 19.4,
+      "reason": "Calorie math discrepancy: reported 64 kcal vs calculated 4-9-4 sum 83.4 kcal (diff: 19.4 kcal, 30.3%)",
+      "confidence": "Medium"
+    },
+    {
+      "food_name": "Custard Apple (Sitaphal)",
+      "classification": "REVIEW",
+      "reported_cal": 94,
+      "calculated_494_cal": 109.8,
+      "difference_kcal": 15.8,
+      "reason": "Calorie math discrepancy: reported 94 kcal vs calculated 4-9-4 sum 109.8 kcal (diff: 15.8 kcal, 16.8%)",
+      "confidence": "Medium"
+    },
+    {
+      "food_name": "Hazelnuts",
+      "classification": "FIX",
+      "reported_cal": 628,
+      "calculated_494_cal": 677.0,
+      "difference_kcal": 49.0,
+      "reason": "Calorie math discrepancy: reported 628 kcal vs calculated 4-9-4 sum 677.0 kcal (diff: 49.0 kcal, 7.8%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Macadamia Nuts",
+      "classification": "FIX",
+      "reported_cal": 718,
+      "calculated_494_cal": 771.6,
+      "difference_kcal": 53.6,
+      "reason": "Calorie math discrepancy: reported 718 kcal vs calculated 4-9-4 sum 771.6 kcal (diff: 53.6 kcal, 7.5%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Brazil Nuts",
+      "classification": "FIX",
+      "reported_cal": 659,
+      "calculated_494_cal": 707.0,
+      "difference_kcal": 48.0,
+      "reason": "Calorie math discrepancy: reported 659 kcal vs calculated 4-9-4 sum 707.0 kcal (diff: 48.0 kcal, 7.3%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Pecans",
+      "classification": "FIX",
+      "reported_cal": 691,
+      "calculated_494_cal": 740.8,
+      "difference_kcal": 49.8,
+      "reason": "Calorie math discrepancy: reported 691 kcal vs calculated 4-9-4 sum 740.8 kcal (diff: 49.8 kcal, 7.2%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Pine Nuts",
+      "classification": "FIX",
+      "reported_cal": 673,
+      "calculated_494_cal": 720.0,
+      "difference_kcal": 47.0,
+      "reason": "Calorie math discrepancy: reported 673 kcal vs calculated 4-9-4 sum 720.0 kcal (diff: 47.0 kcal, 7.0%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Coconut (desiccated, unsweetened)",
+      "classification": "FIX",
+      "reported_cal": 592,
+      "calculated_494_cal": 643.0,
+      "difference_kcal": 51.0,
+      "reason": "Calorie math discrepancy: reported 592 kcal vs calculated 4-9-4 sum 643.0 kcal (diff: 51.0 kcal, 8.6%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Melon Seeds (Musk)",
+      "classification": "FIX",
+      "reported_cal": 557,
+      "calculated_494_cal": 599.0,
+      "difference_kcal": 42.0,
+      "reason": "Calorie math discrepancy: reported 557 kcal vs calculated 4-9-4 sum 599.0 kcal (diff: 42.0 kcal, 7.5%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Hazelnut Butter",
+      "classification": "FIX",
+      "reported_cal": 628,
+      "calculated_494_cal": 672.0,
+      "difference_kcal": 44.0,
+      "reason": "Calorie math discrepancy: reported 628 kcal vs calculated 4-9-4 sum 672.0 kcal (diff: 44.0 kcal, 7.0%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Roasted Pumpkin Seeds (Pepitas)",
+      "classification": "FIX",
+      "reported_cal": 559,
+      "calculated_494_cal": 605.0,
+      "difference_kcal": 46.0,
+      "reason": "Calorie math discrepancy: reported 559 kcal vs calculated 4-9-4 sum 605.0 kcal (diff: 46.0 kcal, 8.2%)",
+      "confidence": "High"
+    },
+    {
+      "food_name": "Vinegar (white/apple cider)",
+      "classification": "REVIEW",
+      "reported_cal": 20,
+      "calculated_494_cal": 3.6,
+      "difference_kcal": 16.4,
+      "reason": "Calorie math discrepancy: reported 20 kcal vs calculated 4-9-4 sum 3.6 kcal (diff: 16.4 kcal, 82.0%)",
+      "confidence": "Medium"
+    }
+  ],
+  "code_level_calculation_bugs": [
+    {
+      "bug_id": "BUG-01",
+      "file": "src/utils/niHelpers.ts",
+      "line": 12,
+      "function": "resolveGrams",
+      "description": "Fallback gramsPerServing of 150g is used when food.gramsPerServing is undefined and unit is \"serving\". For high-density foods (oils, ghee, butter, nuts, seeds, protein powders), logging \"1 serving\" calculates 150g of oil (1,350 kcal) instead of a standard 15g serving (135 kcal).",
+      "severity": "Critical",
+      "proposed_code_fix": "Ensure all high-density foods have explicit gramsPerServing in NI_DATABASE, and update resolveGrams to throw an explicit error or use category-aware fallbacks rather than an un-scoped 150g fallback."
+    },
+    {
+      "bug_id": "BUG-02",
+      "file": "src/utils/niHelpers.ts",
+      "line": 13,
+      "function": "resolveGrams",
+      "description": "Fallback gramsPerPiece of 100g is used when food.gramsPerPiece is undefined and unit is \"piece\". For small piece items (e.g. almonds, biscuits, dates, small sweets), logging \"1 piece\" calculates 100g of almonds (579 kcal) instead of 1.2g (7 kcal).",
+      "severity": "High",
+      "proposed_code_fix": "Populate explicit gramsPerPiece for all unit-eaten foods in NI_DATABASE and disable \"piece\" selection in UI for foods without explicit piece weight."
+    },
+    {
+      "bug_id": "BUG-03",
+      "file": "src/components/NISearchBox.tsx",
+      "line": 211,
+      "function": "results memo filter",
+      "description": "Hardcoded exclude check: if ((q === \"egg\" || q === \"eggs\" || qSingular === \"egg\") && nameLower.includes(\"veggie\")) return false. Hardcoding specific UI filtering rules directly in search filter loop causes unmaintainable exceptions.",
+      "severity": "Medium",
+      "proposed_code_fix": "Replace hardcoded string check with a structured tagging or search ranking field on NIFood."
+    }
+  ],
+  "proposed_action_items": [
+    {
+      "current_record_name": "Ghee (clarified butter)",
+      "record_identifier": "Ghee (clarified butter)",
+      "proposed_action": "MERGE",
+      "target_canonical_record": "Ghee",
+      "reason": "Consolidate duplicate entry 'Ghee (clarified butter)' into canonical 'Ghee'",
+      "affected_fields": [
+        "name",
+        "cal",
+        "pro",
+        "carb",
+        "fat",
+        "gramsPerServing"
+      ],
+      "evidence": "Duplicate food entry with identical identity in NI_DATABASE",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Buttermilk (salted, thin)",
+      "record_identifier": "Buttermilk (salted, thin)",
+      "proposed_action": "MERGE",
+      "target_canonical_record": "Buttermilk (Chaas)",
+      "reason": "Consolidate duplicate entry 'Buttermilk (salted, thin)' into canonical 'Buttermilk (Chaas)'",
+      "affected_fields": [
+        "name",
+        "cal",
+        "pro",
+        "carb",
+        "fat",
+        "gramsPerServing"
+      ],
+      "evidence": "Duplicate food entry with identical identity in NI_DATABASE",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Coconut Water (packaged, real)",
+      "record_identifier": "Coconut Water (packaged, real)",
+      "proposed_action": "MERGE",
+      "target_canonical_record": "Coconut Water",
+      "reason": "Consolidate duplicate entry 'Coconut Water (packaged, real)' into canonical 'Coconut Water'",
+      "affected_fields": [
+        "name",
+        "cal",
+        "pro",
+        "carb",
+        "fat",
+        "gramsPerServing"
+      ],
+      "evidence": "Duplicate food entry with identical identity in NI_DATABASE",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Whey Protein Shake (mixed)",
+      "record_identifier": "Whey Protein Shake (mixed)",
+      "proposed_action": "MERGE",
+      "target_canonical_record": "Whey Protein Shake (chocolate)",
+      "reason": "Consolidate duplicate entry 'Whey Protein Shake (mixed)' into canonical 'Whey Protein Shake (chocolate)'",
+      "affected_fields": [
+        "name",
+        "cal",
+        "pro",
+        "carb",
+        "fat",
+        "gramsPerServing"
+      ],
+      "evidence": "Duplicate food entry with identical identity in NI_DATABASE",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Tandoori Roti (plain)",
+      "record_identifier": "Tandoori Roti (plain)",
+      "proposed_action": "MERGE",
+      "target_canonical_record": "Tandoori Roti (butter)",
+      "reason": "Consolidate duplicate entry 'Tandoori Roti (plain)' into canonical 'Tandoori Roti (butter)'",
+      "affected_fields": [
+        "name",
+        "cal",
+        "pro",
+        "carb",
+        "fat",
+        "gramsPerServing"
+      ],
+      "evidence": "Duplicate food entry with identical identity in NI_DATABASE",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Egg Biryani (home-style)",
+      "record_identifier": "Egg Biryani (home-style)",
+      "proposed_action": "MERGE",
+      "target_canonical_record": "Egg Biryani (cooked)",
+      "reason": "Consolidate duplicate entry 'Egg Biryani (home-style)' into canonical 'Egg Biryani (cooked)'",
+      "affected_fields": [
+        "name",
+        "cal",
+        "pro",
+        "carb",
+        "fat",
+        "gramsPerServing"
+      ],
+      "evidence": "Duplicate food entry with identical identity in NI_DATABASE",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Chicken Biryani (restaurant, medium portion)",
+      "record_identifier": "Chicken Biryani (restaurant, medium portion)",
+      "proposed_action": "MERGE",
+      "target_canonical_record": "Chicken Biryani (boneless)",
+      "reason": "Consolidate duplicate entry 'Chicken Biryani (restaurant, medium portion)' into canonical 'Chicken Biryani (boneless)'",
+      "affected_fields": [
+        "name",
+        "cal",
+        "pro",
+        "carb",
+        "fat",
+        "gramsPerServing"
+      ],
+      "evidence": "Duplicate food entry with identical identity in NI_DATABASE",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Poha Chivda (dry)",
+      "record_identifier": "Poha Chivda (dry)",
+      "proposed_action": "MERGE",
+      "target_canonical_record": "Poha Chivda (Maharashtrian)",
+      "reason": "Consolidate duplicate entry 'Poha Chivda (dry)' into canonical 'Poha Chivda (Maharashtrian)'",
+      "affected_fields": [
+        "name",
+        "cal",
+        "pro",
+        "carb",
+        "fat",
+        "gramsPerServing"
+      ],
+      "evidence": "Duplicate food entry with identical identity in NI_DATABASE",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Thekua (Bihari festival sweet)",
+      "record_identifier": "Thekua (Bihari festival sweet)",
+      "proposed_action": "MERGE",
+      "target_canonical_record": "Thekua",
+      "reason": "Consolidate duplicate entry 'Thekua (Bihari festival sweet)' into canonical 'Thekua'",
+      "affected_fields": [
+        "name",
+        "cal",
+        "pro",
+        "carb",
+        "fat",
+        "gramsPerServing"
+      ],
+      "evidence": "Duplicate food entry with identical identity in NI_DATABASE",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Thalipeeth (Maharashtrian, with ghee)",
+      "record_identifier": "Thalipeeth (Maharashtrian, with ghee)",
+      "proposed_action": "MERGE",
+      "target_canonical_record": "Thalipeeth",
+      "reason": "Consolidate duplicate entry 'Thalipeeth (Maharashtrian, with ghee)' into canonical 'Thalipeeth'",
+      "affected_fields": [
+        "name",
+        "cal",
+        "pro",
+        "carb",
+        "fat",
+        "gramsPerServing"
+      ],
+      "evidence": "Duplicate food entry with identical identity in NI_DATABASE",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Dahi Vada (chaat)",
+      "record_identifier": "Dahi Vada (chaat)",
+      "proposed_action": "MERGE",
+      "target_canonical_record": "Curd Vada",
+      "reason": "Consolidate duplicate entry 'Dahi Vada (chaat)' into canonical 'Curd Vada'",
+      "affected_fields": [
+        "name",
+        "cal",
+        "pro",
+        "carb",
+        "fat",
+        "gramsPerServing"
+      ],
+      "evidence": "Duplicate food entry with identical identity in NI_DATABASE",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Almonds",
+      "record_identifier": "Almonds",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (579 kcal) with calculated macronutrient energy sum (622.0 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 579, 4*pro(21) + 4*carb(22) + 9*fat(50) = 622.0 kcal (diff: 43.0 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Peanuts",
+      "record_identifier": "Peanuts",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (567 kcal) with calculated macronutrient energy sum (609.0 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 567, 4*pro(26) + 4*carb(16) + 9*fat(49) = 609.0 kcal (diff: 42.0 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Walnuts",
+      "record_identifier": "Walnuts",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (654 kcal) with calculated macronutrient energy sum (701.0 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 654, 4*pro(15) + 4*carb(14) + 9*fat(65) = 701.0 kcal (diff: 47.0 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Peanut Butter",
+      "record_identifier": "Peanut Butter",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (588 kcal) with calculated macronutrient energy sum (630.0 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 588, 4*pro(25) + 4*carb(20) + 9*fat(50) = 630.0 kcal (diff: 42.0 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Almond Butter",
+      "record_identifier": "Almond Butter",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (614 kcal) with calculated macronutrient energy sum (664.0 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 614, 4*pro(21) + 4*carb(19) + 9*fat(56) = 664.0 kcal (diff: 50.0 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Pumpkin Seeds",
+      "record_identifier": "Pumpkin Seeds",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (559 kcal) with calculated macronutrient energy sum (605.0 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 559, 4*pro(30) + 4*carb(11) + 9*fat(49) = 605.0 kcal (diff: 46.0 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Hemp Seeds",
+      "record_identifier": "Hemp Seeds",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (553 kcal) with calculated macronutrient energy sum (603.8 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 553, 4*pro(32) + 4*carb(8.7) + 9*fat(49) = 603.8 kcal (diff: 50.8 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Hazelnuts",
+      "record_identifier": "Hazelnuts",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (628 kcal) with calculated macronutrient energy sum (677.0 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 628, 4*pro(15) + 4*carb(17) + 9*fat(61) = 677.0 kcal (diff: 49.0 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Macadamia Nuts",
+      "record_identifier": "Macadamia Nuts",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (718 kcal) with calculated macronutrient energy sum (771.6 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 718, 4*pro(7.9) + 4*carb(14) + 9*fat(76) = 771.6 kcal (diff: 53.6 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Brazil Nuts",
+      "record_identifier": "Brazil Nuts",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (659 kcal) with calculated macronutrient energy sum (707.0 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 659, 4*pro(14) + 4*carb(12) + 9*fat(67) = 707.0 kcal (diff: 48.0 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Pecans",
+      "record_identifier": "Pecans",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (691 kcal) with calculated macronutrient energy sum (740.8 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 691, 4*pro(9.2) + 4*carb(14) + 9*fat(72) = 740.8 kcal (diff: 49.8 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Pine Nuts",
+      "record_identifier": "Pine Nuts",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (673 kcal) with calculated macronutrient energy sum (720.0 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 673, 4*pro(14) + 4*carb(13) + 9*fat(68) = 720.0 kcal (diff: 47.0 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Coconut (desiccated, unsweetened)",
+      "record_identifier": "Coconut (desiccated, unsweetened)",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (592 kcal) with calculated macronutrient energy sum (643.0 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 592, 4*pro(7.5) + 4*carb(25) + 9*fat(57) = 643.0 kcal (diff: 51.0 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Melon Seeds (Musk)",
+      "record_identifier": "Melon Seeds (Musk)",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (557 kcal) with calculated macronutrient energy sum (599.0 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 557, 4*pro(29) + 4*carb(15) + 9*fat(47) = 599.0 kcal (diff: 42.0 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Hazelnut Butter",
+      "record_identifier": "Hazelnut Butter",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (628 kcal) with calculated macronutrient energy sum (672.0 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 628, 4*pro(14) + 4*carb(19) + 9*fat(60) = 672.0 kcal (diff: 44.0 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Roasted Pumpkin Seeds (Pepitas)",
+      "record_identifier": "Roasted Pumpkin Seeds (Pepitas)",
+      "proposed_action": "FIX",
+      "reason": "Realign calorie value (559 kcal) with calculated macronutrient energy sum (605.0 kcal)",
+      "affected_fields": [
+        "cal"
+      ],
+      "evidence": "Reported cal: 559, 4*pro(30) + 4*carb(11) + 9*fat(49) = 605.0 kcal (diff: 46.0 kcal)",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Red Chilli (dry)",
+      "record_identifier": "Red Chilli (dry)",
+      "proposed_action": "FIX",
+      "reason": "Extreme gramsPerServing value: 2g",
+      "affected_fields": [
+        "gramsPerServing"
+      ],
+      "evidence": "High-density item lacking explicit gramsPerServing, triggering 150g fallback hazard",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Coconut Sugar",
+      "record_identifier": "Coconut Sugar",
+      "proposed_action": "FIX",
+      "reason": "Extreme gramsPerServing value: 4g",
+      "affected_fields": [
+        "gramsPerServing"
+      ],
+      "evidence": "High-density item lacking explicit gramsPerServing, triggering 150g fallback hazard",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Stevia (powder, zero-cal blend)",
+      "record_identifier": "Stevia (powder, zero-cal blend)",
+      "proposed_action": "FIX",
+      "reason": "Extreme gramsPerServing value: 1g",
+      "affected_fields": [
+        "gramsPerServing"
+      ],
+      "evidence": "High-density item lacking explicit gramsPerServing, triggering 150g fallback hazard",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Cooking Oil Spray (zero cal)",
+      "record_identifier": "Cooking Oil Spray (zero cal)",
+      "proposed_action": "FIX",
+      "reason": "Extreme gramsPerServing value: 1g",
+      "affected_fields": [
+        "gramsPerServing"
+      ],
+      "evidence": "High-density item lacking explicit gramsPerServing, triggering 150g fallback hazard",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Boiled Egg Whites",
+      "record_identifier": "Boiled Egg Whites",
+      "proposed_action": "FIX",
+      "reason": "gramsPerPiece (33g) specified for liquid/oil item 'Boiled Egg Whites' where piece unit is unnatural",
+      "affected_fields": [
+        "name",
+        "gramsPerPiece"
+      ],
+      "evidence": "Portion specified in food name or invalid gramsPerPiece assigned to liquid",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Ghee",
+      "record_identifier": "Ghee",
+      "proposed_action": "FIX",
+      "reason": "gramsPerPiece (14g) specified for liquid/oil item 'Ghee' where piece unit is unnatural",
+      "affected_fields": [
+        "name",
+        "gramsPerPiece"
+      ],
+      "evidence": "Portion specified in food name or invalid gramsPerPiece assigned to liquid",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Barfi (milk)",
+      "record_identifier": "Barfi (milk)",
+      "proposed_action": "FIX",
+      "reason": "gramsPerPiece (30g) specified for liquid/oil item 'Barfi (milk)' where piece unit is unnatural",
+      "affected_fields": [
+        "name",
+        "gramsPerPiece"
+      ],
+      "evidence": "Portion specified in food name or invalid gramsPerPiece assigned to liquid",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Potato (boiled)",
+      "record_identifier": "Potato (boiled)",
+      "proposed_action": "FIX",
+      "reason": "gramsPerPiece (150g) specified for liquid/oil item 'Potato (boiled)' where piece unit is unnatural",
+      "affected_fields": [
+        "name",
+        "gramsPerPiece"
+      ],
+      "evidence": "Portion specified in food name or invalid gramsPerPiece assigned to liquid",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Pizza (cheese, 1 slice)",
+      "record_identifier": "Pizza (cheese, 1 slice)",
+      "proposed_action": "FIX",
+      "reason": "Portion specified directly in food name ('Pizza (cheese, 1 slice)') despite database schema defining all entries per 100g",
+      "affected_fields": [
+        "name",
+        "gramsPerPiece"
+      ],
+      "evidence": "Portion specified in food name or invalid gramsPerPiece assigned to liquid",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Pizza (pepperoni, 1 slice)",
+      "record_identifier": "Pizza (pepperoni, 1 slice)",
+      "proposed_action": "FIX",
+      "reason": "Portion specified directly in food name ('Pizza (pepperoni, 1 slice)') despite database schema defining all entries per 100g",
+      "affected_fields": [
+        "name",
+        "gramsPerPiece"
+      ],
+      "evidence": "Portion specified in food name or invalid gramsPerPiece assigned to liquid",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Pizza (veg, 1 slice)",
+      "record_identifier": "Pizza (veg, 1 slice)",
+      "proposed_action": "FIX",
+      "reason": "Portion specified directly in food name ('Pizza (veg, 1 slice)') despite database schema defining all entries per 100g",
+      "affected_fields": [
+        "name",
+        "gramsPerPiece"
+      ],
+      "evidence": "Portion specified in food name or invalid gramsPerPiece assigned to liquid",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Milk Chocolate",
+      "record_identifier": "Milk Chocolate",
+      "proposed_action": "FIX",
+      "reason": "gramsPerPiece (10g) specified for liquid/oil item 'Milk Chocolate' where piece unit is unnatural",
+      "affected_fields": [
+        "name",
+        "gramsPerPiece"
+      ],
+      "evidence": "Portion specified in food name or invalid gramsPerPiece assigned to liquid",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Domino's Margherita Pizza (1 slice regular)",
+      "record_identifier": "Domino's Margherita Pizza (1 slice regular)",
+      "proposed_action": "FIX",
+      "reason": "Portion specified directly in food name ('Domino's Margherita Pizza (1 slice regular)') despite database schema defining all entries per 100g",
+      "affected_fields": [
+        "name",
+        "gramsPerPiece"
+      ],
+      "evidence": "Portion specified in food name or invalid gramsPerPiece assigned to liquid",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Domino's Chicken Tikka Pizza (1 slice)",
+      "record_identifier": "Domino's Chicken Tikka Pizza (1 slice)",
+      "proposed_action": "FIX",
+      "reason": "Portion specified directly in food name ('Domino's Chicken Tikka Pizza (1 slice)') despite database schema defining all entries per 100g",
+      "affected_fields": [
+        "name",
+        "gramsPerPiece"
+      ],
+      "evidence": "Portion specified in food name or invalid gramsPerPiece assigned to liquid",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Pizza Hut Paneer Tikka (1 slice medium)",
+      "record_identifier": "Pizza Hut Paneer Tikka (1 slice medium)",
+      "proposed_action": "FIX",
+      "reason": "Portion specified directly in food name ('Pizza Hut Paneer Tikka (1 slice medium)') despite database schema defining all entries per 100g",
+      "affected_fields": [
+        "name",
+        "gramsPerPiece"
+      ],
+      "evidence": "Portion specified in food name or invalid gramsPerPiece assigned to liquid",
+      "confidence": "High"
+    },
+    {
+      "current_record_name": "Thalipeeth (Maharashtrian, with ghee)",
+      "record_identifier": "Thalipeeth (Maharashtrian, with ghee)",
+      "proposed_action": "FIX",
+      "reason": "gramsPerPiece (90g) specified for liquid/oil item 'Thalipeeth (Maharashtrian, with ghee)' where piece unit is unnatural",
+      "affected_fields": [
+        "name",
+        "gramsPerPiece"
+      ],
+      "evidence": "Portion specified in food name or invalid gramsPerPiece assigned to liquid",
+      "confidence": "High"
+    }
+  ],
+  "reconciliation_plan_with_official_indb": {
+    "authoritative_source": "Indian Food Composition Tables (IFCT 2017) / ICMR-NIN Indian Nutrition Database (INDB)",
+    "total_target_records_for_indb_alignment": 835,
+    "reconciliation_strategy": "In Phase 2, map all 789 Indian regional staples and 149 protein sources against official IFCT 2017 values per 100g sample."
+  }
+}

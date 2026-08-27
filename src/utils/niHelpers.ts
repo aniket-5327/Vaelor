@@ -17,7 +17,19 @@ export function resolveGrams(food: NIFood, qty: number, unit: string): number {
   if (unit === "g")       return qty;
   if (unit === "kg")      return qty * 1000;
   if (unit === "piece")   return qty * (food.gramsPerPiece   ?? 100);
-  if (unit === "serving") return qty * (food.gramsPerServing ?? 150);
+  if (unit === "serving") {
+    if (food.gramsPerServing != null && food.gramsPerServing > 0) {
+      return qty * food.gramsPerServing;
+    }
+    // Safe category-aware fallbacks for missing gramsPerServing
+    if (food.category === "Fats & Nuts" || food.category === "Fats") {
+      return qty * 15; // 15g serving for fats/oils/nuts
+    }
+    if (food.category === "Beverages" || food.category === "Drinks") {
+      return qty * 240; // 240g serving for beverages
+    }
+    return qty * 150; // standard 150g fallback for general meals
+  }
   return qty * (UNIT_SCALE_FALLBACK[unit] ?? 1);
 }
 

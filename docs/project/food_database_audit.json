@@ -1,0 +1,1981 @@
+{
+  "database_file": "src/utils/niDatabase.ts",
+  "total_records": 1586,
+  "unique_records_estimate": 1541,
+  "duplicate_count": 45,
+  "duplicate_groups": [
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Beef (lean mince, cooked)",
+      "matching_records": [
+        "Beef (T-bone steak, cooked)",
+        "Beef (brisket, cooked)",
+        "Beef (lean mince, cooked)",
+        "Beef (ribeye, cooked)",
+        "Beef (tenderloin, cooked)"
+      ],
+      "categories": [
+        "Protein"
+      ],
+      "reason": "Near-duplicate entries for food stem 'beef' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Tofu (firm)",
+      "matching_records": [
+        "Tofu (extra firm)",
+        "Tofu (firm)",
+        "Tofu (silken)"
+      ],
+      "categories": [
+        "Protein"
+      ],
+      "reason": "Near-duplicate entries for food stem 'tofu' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Milk (whole)",
+      "matching_records": [
+        "Milk (2%)",
+        "Milk (skim/toned)",
+        "Milk (whole)"
+      ],
+      "categories": [
+        "Dairy"
+      ],
+      "reason": "Near-duplicate entries for food stem 'milk' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Ghee",
+      "matching_records": [
+        "Ghee",
+        "Ghee (clarified butter)"
+      ],
+      "categories": [
+        "Fats",
+        "Dairy"
+      ],
+      "reason": "Near-duplicate entries for food stem 'ghee' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Lassi (plain, unsweetened)",
+      "matching_records": [
+        "Lassi (plain, unsweetened)",
+        "Lassi (sweet)"
+      ],
+      "categories": [
+        "Dairy"
+      ],
+      "reason": "Near-duplicate entries for food stem 'lassi' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Buttermilk (Chaas)",
+      "matching_records": [
+        "Buttermilk (Chaas)",
+        "Buttermilk (salted, thin)"
+      ],
+      "categories": [
+        "Drinks",
+        "Dairy"
+      ],
+      "reason": "Near-duplicate entries for food stem 'buttermilk' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Roti (whole wheat)",
+      "matching_records": [
+        "Phulka",
+        "Roti (whole wheat)"
+      ],
+      "categories": [
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'roti' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Paratha (plain)",
+      "matching_records": [
+        "Paratha (aloo stuffed)",
+        "Paratha (plain)"
+      ],
+      "categories": [
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'paratha' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Biryani (chicken, cooked)",
+      "matching_records": [
+        "Biryani (chicken, cooked)",
+        "Biryani (mutton, cooked)",
+        "Biryani (veg, cooked)"
+      ],
+      "categories": [
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'biryani' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Chicken Curry (with bone, cooked)",
+      "matching_records": [
+        "Chicken Curry (boneless, cooked)",
+        "Chicken Curry (with bone, cooked)"
+      ],
+      "categories": [
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'chicken curry' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Egg Curry (cooked)",
+      "matching_records": [
+        "Egg Curry (South Indian, Coconut)",
+        "Egg Curry (cooked)"
+      ],
+      "categories": [
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'egg curry' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Aloo Tikki",
+      "matching_records": [
+        "Aloo Tikki",
+        "Aloo Tikki (with chole, chaat)"
+      ],
+      "categories": [
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'aloo tikki' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "White Bread",
+      "matching_records": [
+        "White Bread",
+        "White Bread (thick-sliced)"
+      ],
+      "categories": [
+        "Carbs"
+      ],
+      "reason": "Near-duplicate entries for food stem 'white bread' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Lentils (cooked)",
+      "matching_records": [
+        "Lentils (cooked)",
+        "Lentils (red, cooked)"
+      ],
+      "categories": [
+        "Protein",
+        "Carbs"
+      ],
+      "reason": "Near-duplicate entries for food stem 'lentils' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Coconut (fresh flesh)",
+      "matching_records": [
+        "Coconut (desiccated, unsweetened)",
+        "Coconut (fresh flesh)"
+      ],
+      "categories": [
+        "Fruits",
+        "Fats"
+      ],
+      "reason": "Near-duplicate entries for food stem 'coconut' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Pizza (cheese, 1 slice)",
+      "matching_records": [
+        "Pizza (cheese, 1 slice)",
+        "Pizza (pepperoni, 1 slice)",
+        "Pizza (veg, 1 slice)"
+      ],
+      "categories": [
+        "FastFood"
+      ],
+      "reason": "Near-duplicate entries for food stem 'pizza' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Dark Chocolate (70%)",
+      "matching_records": [
+        "Dark Chocolate (70%)",
+        "Dark Chocolate (85%)",
+        "Dark Chocolate (95%)"
+      ],
+      "categories": [
+        "Snacks",
+        "Fats"
+      ],
+      "reason": "Near-duplicate entries for food stem 'dark chocolate' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Hummus",
+      "matching_records": [
+        "Hummus",
+        "Hummus (commercial)"
+      ],
+      "categories": [
+        "Snacks"
+      ],
+      "reason": "Near-duplicate entries for food stem 'hummus' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Popcorn (air-popped)",
+      "matching_records": [
+        "Popcorn (air-popped)",
+        "Popcorn (butter flavour)"
+      ],
+      "categories": [
+        "Snacks"
+      ],
+      "reason": "Near-duplicate entries for food stem 'popcorn' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Trail Mix",
+      "matching_records": [
+        "Trail Mix",
+        "Trail Mix (nuts + raisins)"
+      ],
+      "categories": [
+        "Snacks"
+      ],
+      "reason": "Near-duplicate entries for food stem 'trail mix' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Coconut Water",
+      "matching_records": [
+        "Coconut Water",
+        "Coconut Water (packaged, real)"
+      ],
+      "categories": [
+        "Drinks"
+      ],
+      "reason": "Near-duplicate entries for food stem 'coconut water' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Whey Protein Shake (mixed)",
+      "matching_records": [
+        "Whey Protein Shake (chocolate)",
+        "Whey Protein Shake (mixed)"
+      ],
+      "categories": [
+        "Drinks"
+      ],
+      "reason": "Near-duplicate entries for food stem 'whey protein shake' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Soy Milk (unsweetened)",
+      "matching_records": [
+        "Soy Milk (chocolate flavored)",
+        "Soy Milk (unsweetened)"
+      ],
+      "categories": [
+        "Dairy"
+      ],
+      "reason": "Near-duplicate entries for food stem 'soy milk' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Tomato Soup",
+      "matching_records": [
+        "Tomato Soup",
+        "Tomato Soup (creamy)"
+      ],
+      "categories": [
+        "Indian",
+        "Vegetables"
+      ],
+      "reason": "Near-duplicate entries for food stem 'tomato soup' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Tandoori Roti (plain)",
+      "matching_records": [
+        "Tandoori Roti (butter)",
+        "Tandoori Roti (plain)"
+      ],
+      "categories": [
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'tandoori roti' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Egg Biryani (cooked)",
+      "matching_records": [
+        "Egg Biryani (cooked)",
+        "Egg Biryani (home-style)"
+      ],
+      "categories": [
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'egg biryani' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Kathi Roll (chicken breast, wheat)",
+      "matching_records": [
+        "Kathi Roll (chicken breast, wheat)",
+        "Kathi Roll (paneer, wheat)"
+      ],
+      "categories": [
+        "FastFood"
+      ],
+      "reason": "Near-duplicate entries for food stem 'kathi roll' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Soya Chaap Tikka (grilled)",
+      "matching_records": [
+        "Soya Chaap Tikka (grilled)",
+        "Soya Chaap Tikka (tandoori)"
+      ],
+      "categories": [
+        "Protein"
+      ],
+      "reason": "Near-duplicate entries for food stem 'soya chaap tikka' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Chicken Tikka (grilled, breast)",
+      "matching_records": [
+        "Chicken Tikka (British-Indian)",
+        "Chicken Tikka (grilled, breast)"
+      ],
+      "categories": [
+        "Protein"
+      ],
+      "reason": "Near-duplicate entries for food stem 'chicken tikka' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Chicken Biryani (boneless)",
+      "matching_records": [
+        "Chicken Biryani (boneless)",
+        "Chicken Biryani (restaurant, medium portion)"
+      ],
+      "categories": [
+        "FastFood",
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'chicken biryani' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Poha Chivda (dry)",
+      "matching_records": [
+        "Poha Chivda (Maharashtrian)",
+        "Poha Chivda (dry)"
+      ],
+      "categories": [
+        "Snacks",
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'poha chivda' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Thekua",
+      "matching_records": [
+        "Thekua",
+        "Thekua (Bihari festival sweet)"
+      ],
+      "categories": [
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'thekua' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Thalipeeth",
+      "matching_records": [
+        "Thalipeeth",
+        "Thalipeeth (Maharashtrian, with ghee)"
+      ],
+      "categories": [
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'thalipeeth' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Papad (Roasted)",
+      "matching_records": [
+        "Papad (Fried)",
+        "Papad (Roasted)"
+      ],
+      "categories": [
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'papad' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Manchow Soup (Veg)",
+      "matching_records": [
+        "Manchow Soup (Chicken)",
+        "Manchow Soup (Veg)"
+      ],
+      "categories": [
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'manchow soup' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Hot and Sour Soup (Veg)",
+      "matching_records": [
+        "Hot and Sour Soup (Chicken)",
+        "Hot and Sour Soup (Veg)"
+      ],
+      "categories": [
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'hot and sour soup' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Fig (fresh)",
+      "matching_records": [
+        "Fig (dried)",
+        "Fig (fresh)"
+      ],
+      "categories": [
+        "Fruits"
+      ],
+      "reason": "Near-duplicate entries for food stem 'fig' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Apricot (fresh)",
+      "matching_records": [
+        "Apricot (dried)",
+        "Apricot (fresh)"
+      ],
+      "categories": [
+        "Fruits"
+      ],
+      "reason": "Near-duplicate entries for food stem 'apricot' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Tortilla (flour)",
+      "matching_records": [
+        "Tortilla (corn)",
+        "Tortilla (flour)"
+      ],
+      "categories": [
+        "Carbs"
+      ],
+      "reason": "Near-duplicate entries for food stem 'tortilla' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Sparkling Water (plain)",
+      "matching_records": [
+        "Sparkling Water (flavoured, 0 cal)",
+        "Sparkling Water (plain)"
+      ],
+      "categories": [
+        "Drinks"
+      ],
+      "reason": "Near-duplicate entries for food stem 'sparkling water' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Thali (veg, restaurant, standard)",
+      "matching_records": [
+        "Thali (non-veg, restaurant, standard)",
+        "Thali (veg, restaurant, standard)"
+      ],
+      "categories": [
+        "FastFood"
+      ],
+      "reason": "Near-duplicate entries for food stem 'thali' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "MTR Ready Meals (dal makhani)",
+      "matching_records": [
+        "MTR Ready Meals (dal makhani)",
+        "MTR Ready Meals (palak paneer)"
+      ],
+      "categories": [
+        "Instant"
+      ],
+      "reason": "Near-duplicate entries for food stem 'mtr ready meals' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Tzatziki",
+      "matching_records": [
+        "Tzatziki",
+        "Tzatziki (Greek yogurt dip)"
+      ],
+      "categories": [
+        "Dairy"
+      ],
+      "reason": "Near-duplicate entries for food stem 'tzatziki' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Mayonnaise (regular)",
+      "matching_records": [
+        "Mayonnaise (light/eggless)",
+        "Mayonnaise (regular)"
+      ],
+      "categories": [
+        "Fats"
+      ],
+      "reason": "Near-duplicate entries for food stem 'mayonnaise' with identical preparation state"
+    },
+    {
+      "type": "spelling_or_alias_duplicate",
+      "primary_name": "Dahi Vada (chaat)",
+      "matching_records": [
+        "Curd Vada",
+        "Dahi Vada (chaat)"
+      ],
+      "categories": [
+        "Indian"
+      ],
+      "reason": "Near-duplicate entries for food stem 'curd vada' with identical preparation state"
+    }
+  ],
+  "suspicious_records": [
+    {
+      "food_name": "Corn (cooked)",
+      "reason": "Calorie math discrepancy: reported 86 kcal vs calculated 4-9-4 sum 101.8 kcal (diff: 15.8 kcal, 18.4%)"
+    },
+    {
+      "food_name": "Almonds",
+      "reason": "Calorie math discrepancy: reported 579 kcal vs calculated 4-9-4 sum 622.0 kcal (diff: 43.0 kcal, 7.4%)"
+    },
+    {
+      "food_name": "Peanuts",
+      "reason": "Calorie math discrepancy: reported 567 kcal vs calculated 4-9-4 sum 609.0 kcal (diff: 42.0 kcal, 7.4%)"
+    },
+    {
+      "food_name": "Walnuts",
+      "reason": "Calorie math discrepancy: reported 654 kcal vs calculated 4-9-4 sum 701.0 kcal (diff: 47.0 kcal, 7.2%)"
+    },
+    {
+      "food_name": "Peanut Butter",
+      "reason": "Calorie math discrepancy: reported 588 kcal vs calculated 4-9-4 sum 630.0 kcal (diff: 42.0 kcal, 7.1%)"
+    },
+    {
+      "food_name": "Almond Butter",
+      "reason": "Calorie math discrepancy: reported 614 kcal vs calculated 4-9-4 sum 664.0 kcal (diff: 50.0 kcal, 8.1%)"
+    },
+    {
+      "food_name": "Pumpkin Seeds",
+      "reason": "Calorie math discrepancy: reported 559 kcal vs calculated 4-9-4 sum 605.0 kcal (diff: 46.0 kcal, 8.2%)"
+    },
+    {
+      "food_name": "Hemp Seeds",
+      "reason": "Calorie math discrepancy: reported 553 kcal vs calculated 4-9-4 sum 603.8 kcal (diff: 50.8 kcal, 9.2%)"
+    },
+    {
+      "food_name": "Corn (raw)",
+      "reason": "Calorie math discrepancy: reported 86 kcal vs calculated 4-9-4 sum 101.8 kcal (diff: 15.8 kcal, 18.4%)"
+    },
+    {
+      "food_name": "Pizza (cheese, 1 slice)",
+      "reason": "Portion specified directly in food name ('Pizza (cheese, 1 slice)') despite database schema defining all entries per 100g"
+    },
+    {
+      "food_name": "Pizza (pepperoni, 1 slice)",
+      "reason": "Portion specified directly in food name ('Pizza (pepperoni, 1 slice)') despite database schema defining all entries per 100g"
+    },
+    {
+      "food_name": "Pizza (veg, 1 slice)",
+      "reason": "Portion specified directly in food name ('Pizza (veg, 1 slice)') despite database schema defining all entries per 100g"
+    },
+    {
+      "food_name": "Moringa Leaves (Drumstick)",
+      "reason": "Calorie math discrepancy: reported 64 kcal vs calculated 4-9-4 sum 83.4 kcal (diff: 19.4 kcal, 30.3%)"
+    },
+    {
+      "food_name": "Custard Apple (Sitaphal)",
+      "reason": "Calorie math discrepancy: reported 94 kcal vs calculated 4-9-4 sum 109.8 kcal (diff: 15.8 kcal, 16.8%)"
+    },
+    {
+      "food_name": "Hazelnuts",
+      "reason": "Calorie math discrepancy: reported 628 kcal vs calculated 4-9-4 sum 677.0 kcal (diff: 49.0 kcal, 7.8%)"
+    },
+    {
+      "food_name": "Macadamia Nuts",
+      "reason": "Calorie math discrepancy: reported 718 kcal vs calculated 4-9-4 sum 771.6 kcal (diff: 53.6 kcal, 7.5%)"
+    },
+    {
+      "food_name": "Brazil Nuts",
+      "reason": "Calorie math discrepancy: reported 659 kcal vs calculated 4-9-4 sum 707.0 kcal (diff: 48.0 kcal, 7.3%)"
+    },
+    {
+      "food_name": "Pecans",
+      "reason": "Calorie math discrepancy: reported 691 kcal vs calculated 4-9-4 sum 740.8 kcal (diff: 49.8 kcal, 7.2%)"
+    },
+    {
+      "food_name": "Pine Nuts",
+      "reason": "Calorie math discrepancy: reported 673 kcal vs calculated 4-9-4 sum 720.0 kcal (diff: 47.0 kcal, 7.0%)"
+    },
+    {
+      "food_name": "Coconut (desiccated, unsweetened)",
+      "reason": "Calorie math discrepancy: reported 592 kcal vs calculated 4-9-4 sum 643.0 kcal (diff: 51.0 kcal, 8.6%)"
+    },
+    {
+      "food_name": "Melon Seeds (Musk)",
+      "reason": "Calorie math discrepancy: reported 557 kcal vs calculated 4-9-4 sum 599.0 kcal (diff: 42.0 kcal, 7.5%)"
+    },
+    {
+      "food_name": "Hazelnut Butter",
+      "reason": "Calorie math discrepancy: reported 628 kcal vs calculated 4-9-4 sum 672.0 kcal (diff: 44.0 kcal, 7.0%)"
+    },
+    {
+      "food_name": "Roasted Pumpkin Seeds (Pepitas)",
+      "reason": "Calorie math discrepancy: reported 559 kcal vs calculated 4-9-4 sum 605.0 kcal (diff: 46.0 kcal, 8.2%)"
+    },
+    {
+      "food_name": "Domino's Margherita Pizza (1 slice regular)",
+      "reason": "Portion specified directly in food name ('Domino's Margherita Pizza (1 slice regular)') despite database schema defining all entries per 100g"
+    },
+    {
+      "food_name": "Domino's Chicken Tikka Pizza (1 slice)",
+      "reason": "Portion specified directly in food name ('Domino's Chicken Tikka Pizza (1 slice)') despite database schema defining all entries per 100g"
+    },
+    {
+      "food_name": "Pizza Hut Paneer Tikka (1 slice medium)",
+      "reason": "Portion specified directly in food name ('Pizza Hut Paneer Tikka (1 slice medium)') despite database schema defining all entries per 100g"
+    },
+    {
+      "food_name": "Vinegar (white/apple cider)",
+      "reason": "Calorie math discrepancy: reported 20 kcal vs calculated 4-9-4 sum 3.6 kcal (diff: 16.4 kcal, 82.0%)"
+    }
+  ],
+  "invalid_records": [],
+  "missing_field_records": [],
+  "unit_inconsistencies": [
+    {
+      "food_name": "Boiled Egg Whites",
+      "reason": "gramsPerPiece (33g) specified for liquid/oil item 'Boiled Egg Whites' where piece unit is unnatural"
+    },
+    {
+      "food_name": "Ghee",
+      "reason": "gramsPerPiece (14g) specified for liquid/oil item 'Ghee' where piece unit is unnatural"
+    },
+    {
+      "food_name": "Barfi (milk)",
+      "reason": "gramsPerPiece (30g) specified for liquid/oil item 'Barfi (milk)' where piece unit is unnatural"
+    },
+    {
+      "food_name": "Potato (boiled)",
+      "reason": "gramsPerPiece (150g) specified for liquid/oil item 'Potato (boiled)' where piece unit is unnatural"
+    },
+    {
+      "food_name": "Pizza (cheese, 1 slice)",
+      "reason": "Portion specified directly in food name ('Pizza (cheese, 1 slice)') despite database schema defining all entries per 100g"
+    },
+    {
+      "food_name": "Pizza (pepperoni, 1 slice)",
+      "reason": "Portion specified directly in food name ('Pizza (pepperoni, 1 slice)') despite database schema defining all entries per 100g"
+    },
+    {
+      "food_name": "Pizza (veg, 1 slice)",
+      "reason": "Portion specified directly in food name ('Pizza (veg, 1 slice)') despite database schema defining all entries per 100g"
+    },
+    {
+      "food_name": "Milk Chocolate",
+      "reason": "gramsPerPiece (10g) specified for liquid/oil item 'Milk Chocolate' where piece unit is unnatural"
+    },
+    {
+      "food_name": "Domino's Margherita Pizza (1 slice regular)",
+      "reason": "Portion specified directly in food name ('Domino's Margherita Pizza (1 slice regular)') despite database schema defining all entries per 100g"
+    },
+    {
+      "food_name": "Domino's Chicken Tikka Pizza (1 slice)",
+      "reason": "Portion specified directly in food name ('Domino's Chicken Tikka Pizza (1 slice)') despite database schema defining all entries per 100g"
+    },
+    {
+      "food_name": "Pizza Hut Paneer Tikka (1 slice medium)",
+      "reason": "Portion specified directly in food name ('Pizza Hut Paneer Tikka (1 slice medium)') despite database schema defining all entries per 100g"
+    },
+    {
+      "food_name": "Thalipeeth (Maharashtrian, with ghee)",
+      "reason": "gramsPerPiece (90g) specified for liquid/oil item 'Thalipeeth (Maharashtrian, with ghee)' where piece unit is unnatural"
+    }
+  ],
+  "serving_inconsistencies": [
+    {
+      "food_name": "Red Chilli (dry)",
+      "reason": "Extreme gramsPerServing value: 2g"
+    },
+    {
+      "food_name": "Coconut Sugar",
+      "reason": "Extreme gramsPerServing value: 4g"
+    },
+    {
+      "food_name": "Stevia (powder, zero-cal blend)",
+      "reason": "Extreme gramsPerServing value: 1g"
+    },
+    {
+      "food_name": "Cooking Oil Spray (zero cal)",
+      "reason": "Extreme gramsPerServing value: 1g"
+    }
+  ],
+  "nutrition_inconsistencies": [
+    {
+      "food_name": "Corn (cooked)",
+      "reason": "Calorie math discrepancy: reported 86 kcal vs calculated 4-9-4 sum 101.8 kcal (diff: 15.8 kcal, 18.4%)"
+    },
+    {
+      "food_name": "Almonds",
+      "reason": "Calorie math discrepancy: reported 579 kcal vs calculated 4-9-4 sum 622.0 kcal (diff: 43.0 kcal, 7.4%)"
+    },
+    {
+      "food_name": "Peanuts",
+      "reason": "Calorie math discrepancy: reported 567 kcal vs calculated 4-9-4 sum 609.0 kcal (diff: 42.0 kcal, 7.4%)"
+    },
+    {
+      "food_name": "Walnuts",
+      "reason": "Calorie math discrepancy: reported 654 kcal vs calculated 4-9-4 sum 701.0 kcal (diff: 47.0 kcal, 7.2%)"
+    },
+    {
+      "food_name": "Peanut Butter",
+      "reason": "Calorie math discrepancy: reported 588 kcal vs calculated 4-9-4 sum 630.0 kcal (diff: 42.0 kcal, 7.1%)"
+    },
+    {
+      "food_name": "Almond Butter",
+      "reason": "Calorie math discrepancy: reported 614 kcal vs calculated 4-9-4 sum 664.0 kcal (diff: 50.0 kcal, 8.1%)"
+    },
+    {
+      "food_name": "Pumpkin Seeds",
+      "reason": "Calorie math discrepancy: reported 559 kcal vs calculated 4-9-4 sum 605.0 kcal (diff: 46.0 kcal, 8.2%)"
+    },
+    {
+      "food_name": "Hemp Seeds",
+      "reason": "Calorie math discrepancy: reported 553 kcal vs calculated 4-9-4 sum 603.8 kcal (diff: 50.8 kcal, 9.2%)"
+    },
+    {
+      "food_name": "Corn (raw)",
+      "reason": "Calorie math discrepancy: reported 86 kcal vs calculated 4-9-4 sum 101.8 kcal (diff: 15.8 kcal, 18.4%)"
+    },
+    {
+      "food_name": "Moringa Leaves (Drumstick)",
+      "reason": "Calorie math discrepancy: reported 64 kcal vs calculated 4-9-4 sum 83.4 kcal (diff: 19.4 kcal, 30.3%)"
+    },
+    {
+      "food_name": "Custard Apple (Sitaphal)",
+      "reason": "Calorie math discrepancy: reported 94 kcal vs calculated 4-9-4 sum 109.8 kcal (diff: 15.8 kcal, 16.8%)"
+    },
+    {
+      "food_name": "Hazelnuts",
+      "reason": "Calorie math discrepancy: reported 628 kcal vs calculated 4-9-4 sum 677.0 kcal (diff: 49.0 kcal, 7.8%)"
+    },
+    {
+      "food_name": "Macadamia Nuts",
+      "reason": "Calorie math discrepancy: reported 718 kcal vs calculated 4-9-4 sum 771.6 kcal (diff: 53.6 kcal, 7.5%)"
+    },
+    {
+      "food_name": "Brazil Nuts",
+      "reason": "Calorie math discrepancy: reported 659 kcal vs calculated 4-9-4 sum 707.0 kcal (diff: 48.0 kcal, 7.3%)"
+    },
+    {
+      "food_name": "Pecans",
+      "reason": "Calorie math discrepancy: reported 691 kcal vs calculated 4-9-4 sum 740.8 kcal (diff: 49.8 kcal, 7.2%)"
+    },
+    {
+      "food_name": "Pine Nuts",
+      "reason": "Calorie math discrepancy: reported 673 kcal vs calculated 4-9-4 sum 720.0 kcal (diff: 47.0 kcal, 7.0%)"
+    },
+    {
+      "food_name": "Coconut (desiccated, unsweetened)",
+      "reason": "Calorie math discrepancy: reported 592 kcal vs calculated 4-9-4 sum 643.0 kcal (diff: 51.0 kcal, 8.6%)"
+    },
+    {
+      "food_name": "Melon Seeds (Musk)",
+      "reason": "Calorie math discrepancy: reported 557 kcal vs calculated 4-9-4 sum 599.0 kcal (diff: 42.0 kcal, 7.5%)"
+    },
+    {
+      "food_name": "Hazelnut Butter",
+      "reason": "Calorie math discrepancy: reported 628 kcal vs calculated 4-9-4 sum 672.0 kcal (diff: 44.0 kcal, 7.0%)"
+    },
+    {
+      "food_name": "Roasted Pumpkin Seeds (Pepitas)",
+      "reason": "Calorie math discrepancy: reported 559 kcal vs calculated 4-9-4 sum 605.0 kcal (diff: 46.0 kcal, 8.2%)"
+    },
+    {
+      "food_name": "Vinegar (white/apple cider)",
+      "reason": "Calorie math discrepancy: reported 20 kcal vs calculated 4-9-4 sum 3.6 kcal (diff: 16.4 kcal, 82.0%)"
+    }
+  ],
+  "category_inconsistencies": [
+    {
+      "food_name": "Maggi Noodles (cooked)",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Instant Ramen (cooked)",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Avocado",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Almonds",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Peanuts",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Cashews",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Walnuts",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pistachios",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Peanut Butter",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Almond Butter",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Olive Oil",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Coconut Oil",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Mustard Oil",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Sunflower Oil",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Sesame Oil",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chia Seeds",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Flaxseeds",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Sunflower Seeds",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pumpkin Seeds",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Hemp Seeds",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "McAloo Tikki Burger",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "McChicken Burger",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "McVeggie Burger",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Veg Burger (generic)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chicken Burger",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "French Fries (medium)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pizza (cheese, 1 slice)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pizza (pepperoni, 1 slice)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pizza (veg, 1 slice)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Hot Dog",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Fried Chicken (KFC style)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chicken Shawarma",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Paneer Roll / Frankie",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chicken Roll / Frankie",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Doner Kebab",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Coconut Water",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Orange Juice (fresh)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Apple Juice",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Tea with Milk (no sugar)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Masala Chai (with milk & sugar)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Cold Coffee (full cream)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Black Coffee",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Protein Shake (whey)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Energy Drink (Red Bull)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Mango Juice (packaged)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Sugarcane Juice",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Nimbu Paani (lemonade)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Kombucha",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Whey Protein Shake (mixed)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Mass Gainer Shake",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Caesar Dressing",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Ranch Dressing",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Olive Oil Vinaigrette",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "BCAA Supplement",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Creatine Monohydrate (generic)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pre-Workout Powder",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Isotonic Sports Drink",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Amul High Protein Milk",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Sattu Drink",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Ragi Malt",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Oats Smoothie",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Banana Shake",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Peanut Butter Banana Shake",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chicken Momos",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Veg Momos",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Steamed Momos",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Fried Momos",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Paneer Momos",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chicken Popcorn",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Subway Chicken Sandwich",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Subway Paneer Sandwich",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Burrito Bowl",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chicken Rice Bowl",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Protein Milkshake (ready to drink)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Whey Shake in Skimmed Milk (prepared)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chicken Fried Momos",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "KFC Chicken Strips (India)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Kathi Roll (chicken breast, wheat)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Kathi Roll (paneer, wheat)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Diet Soda (Coke Zero / Pepsi Black)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Ginger Tea (Adrak Wali Chai)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Green Tea (plain)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Filter Coffee (South Indian)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Cardamom Tea (Elaichi Chai)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Lemon Tea (with honey)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Cold Brew Coffee",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Lime Soda (Sweet & Salt)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Mango Lassi",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Salted Lassi",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Turmeric Milk (Haldi Doodh)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Jal Jeera",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Virgin Mojito",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Badam Milk (Indian style)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "ORS Electrolyte Drink",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Aam Panna",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Protein Water",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Kahwa (Kashmiri Green Tea)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Kokum Sherbet",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Thandai",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Red Bull Sugar Free",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Iced Americano (unsweetened)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Detox Green Juice (celery/cucumber)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Matcha Green Tea",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Espresso Shot (plain)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "BCAA Drink (reconstituted)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Barley Water (cooked)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Watermelon Juice",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pomegranate Juice (fresh)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Iced Mocha (unsweetened)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Matcha Latte (toned milk, no sugar)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Cashew Butter",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Walnut Butter",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Tahini (sesame paste)",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Egg Frankie / Roll",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Egg Bhurji Pav (cooked)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Egg Maggi (cooked)",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Paneer Tikka Frankie / Roll",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chicken Tikka Frankie / Roll",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Veg Frankie / Roll",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Veg Chowmein (street style)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chicken Chowmein (street style)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Cheese Maggi (cooked)",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chilli Cheese Toast",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Bun Maska",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Kurkure Momos (fried)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Spring Roll (veg, fried)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Bombay Sandwich (grilled)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Club Sandwich (chicken)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Paneer Sandwich (grilled)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Mango Shake (homemade)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Egg Salad Sandwich",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Bread + Butter (per slice)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Veg Grilled Sandwich",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Mac & Cheese",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Spring Roll (chicken, fried)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Banana Milkshake (full cream)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chicken Frankie (restaurant style)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Lemon Coriander Soup",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Bread Bhurji (cooked)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Palak Soup (cooked)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chicken Clear Soup",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Sol Kadhi",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Rooh Afza Sharbat",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Sting Energy Drink (Strawberry)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Monster Energy Drink (Original)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Coca-Cola Original Taste",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Coca-Cola Zero Sugar",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pepsi Black Cola (Zero Sugar)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Thums Up Cola",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Real Fruit Power Mixed Fruit Juice",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Maaza Mango Drink",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Nescaf\u00e9 Cold Coffee Can",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Amul Chocolate Milk Carton",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Maggi 2-Minute Masala Noodles",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Buldak Samyang 2x Spicy Hot Chicken Ramen",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Monster Ultra Energy Drink (Zero Sugar)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Sprite Lemon-Lime Soda",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Limca Lemon-Lime Carbonated Drink",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Sleepy Owl French Vanilla Cold Coffee Carton",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Amul Kool Kesar Flavour Milk Can",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "ITC Sunfeast Yippee Magic Masala Noodles",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Hazelnuts",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Macadamia Nuts",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Brazil Nuts",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pecans",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pine Nuts",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Coconut (desiccated, unsweetened)",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Dark Chocolate (85%)",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Sesame Seeds",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Poppy Seeds (Khus Khus)",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Melon Seeds (Musk)",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Dried Figs",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Ghee (clarified butter)",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Palm Oil",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Rice Bran Oil",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Groundnut Oil",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Avocado Oil",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Hazelnut Butter",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Sunflower Butter",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Dark Chocolate (95%)",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "MCT Oil",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Flaxseed Oil",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Walnut Oil",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Mixed Seeds (chia + flax + hemp)",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Whey Protein Shake (chocolate)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Oat Milk Latte (unsweetened)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Almond Milk Latte",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chai Latte (no sugar)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Flat White (full cream)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Cappuccino (full cream)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Latte (full cream)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Americano (black, long)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Macchiato (espresso + foam)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Frappuccino (whipped cream)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Protein Coffee (black + whey)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Buttermilk (salted, thin)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Kefir Smoothie (plain)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Plant Protein Shake (pea)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Meal Replacement Shake (veg)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Electrolyte Powder (zero cal)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "BCAAs + EAAs Mixed",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Glutamine Powder (dissolved)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chocolate Milk (toned)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Strawberry Milk (low fat)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Horlicks (made with milk)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Bournvita (made with milk)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Milo (made with milk)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Complan (Chocolate, with milk)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Coconut Water (packaged, real)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Grape Juice (fresh)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Cranberry Juice (unsweetened)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Tomato Juice (unsalted)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pineapple Juice (fresh)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Carrot Juice (fresh)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Beet Juice (fresh)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Amla Juice (pure, no sugar)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Wheatgrass Juice (shot)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Moringa Juice (shot)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Aloe Vera Juice (plain)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Sparkling Water (plain)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Sparkling Water (flavoured, 0 cal)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Rose Milk",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Saffron Milk",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chocolate Protein Shake (ready-to-drink)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pre-Workout (caffeinated, mixed)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Whey + Casein Blend Shake",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Soy Protein Shake",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Collagen Drink (ready-to-drink)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Burger King Veg Whopper",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Burger King Chicken Whopper",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "McDonald's Big Mac India",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "McDonald's McSpicy Paneer",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "McDonald's McAloo Tikki Burger",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Domino's Margherita Pizza (1 slice regular)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Domino's Chicken Tikka Pizza (1 slice)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pizza Hut Paneer Tikka (1 slice medium)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "KFC Crispy Chicken Burger",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "KFC Zinger Burger",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Subway Six-Inch Italian BMT",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Subway Veggie Delight (6-inch)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Falafel Wrap",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Peri-Peri Chicken Wrap",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Grilled Chicken Caesar Wrap",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chicken Quesadilla",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Cheese Quesadilla",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Tacos (chicken, hard shell)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pasta (Makhani sauce, restaurant)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Peri-Peri Fries (medium)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chicken Nuggets (6 pcs)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Fish and Chips (restaurant)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Chicken Biryani (restaurant, medium portion)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Butter Naan + Dal Makhani (restaurant meal)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Paneer Butter Masala + Naan (restaurant meal)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Thali (veg, restaurant, standard)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Thali (non-veg, restaurant, standard)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Knorr Soup Mix (tomato, made up)",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Cup Noodles Masala",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Wai Wai Noodles (dry)",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Ching's Secret Manchurian Mix",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Patanjali Cornflakes",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Saffola Oats (plain, dry)",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Quaker Oats (rolled, dry)",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Kellogg's Muesli (no sugar)",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "MTR Ready Meals (dal makhani)",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "MTR Ready Meals (palak paneer)",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Haldiram's Ready Dal Tadka",
+      "reason": "Non-standard category 'Instant' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Falafel (deep-fried)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Pesto (basil, jarred)",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Miso Soup (with tofu)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Gyoza / Potstickers (steamed)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Bibimbap (veg, restaurant)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Fried Rice (Chinese restaurant)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Dim Sum (steamed har gow)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Spring Roll (veg, baked)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Tom Yum Soup",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Tahini Sauce",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Mayonnaise (regular)",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Mayonnaise (light/eggless)",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Stevia (powder, zero-cal blend)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Cooking Oil Spray (zero cal)",
+      "reason": "Non-standard category 'Fats' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Lemon Juice (fresh)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Smoothie (banana + spinach + protein)",
+      "reason": "Non-standard category 'Drinks' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Poke Bowl (salmon, brown rice, veg)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Buddha Bowl (quinoa + roasted veg)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    },
+    {
+      "food_name": "Grain Bowl (barley + grilled chicken + salad)",
+      "reason": "Non-standard category 'FastFood' (standard UI categories: ['Beverages', 'Carbs', 'Dairy', 'Fast Food / Rest.', 'Fats & Nuts', 'Fruits', 'Indian', 'Protein', 'Snacks', 'Vegetables'])"
+    }
+  ],
+  "alias_problems": [],
+  "calculation_risks": [],
+  "legacy_or_duplicate_database_files": [
+    "scratch/audit_processed_foods.py (legacy scratch script inspecting former inline database in ProgressScreen.tsx)",
+    "scratch/append_foods.py (legacy scratch script)",
+    "scratch/append_new_foods.py (legacy scratch script)",
+    "scratch/generate_new_foods.py (legacy scratch script)"
+  ],
+  "overall_assessment": "The Vaelor Nutritional Intelligence database contains 1586 records in src/utils/niDatabase.ts. The schema establishes all values as per-100g. We identified 45 duplicate/near-duplicate groups, 21 calorie/macro math inconsistencies, 4 serving size inconsistencies, and 285 category misclassifications."
+}
