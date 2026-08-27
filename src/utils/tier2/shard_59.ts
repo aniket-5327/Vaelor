@@ -1,0 +1,15 @@
+import { NIFood } from "../../types";
+
+type RawTuple = [string, number, number, number, number, string, number];
+
+const RAW: RawTuple[] = JSON.parse(`[["59th Street Food Co. - Sour Soothers",325.0,0.0,77.5,0.0,"Carbs",40.0],["59e avenue",516.7,5.0,60.0,31.7,"Carbs",100.0],["5€99, CARREFOUR - Steak haché",213.0,18.5,1.0,15.0,"Protein",125.0]]`);
+
+export const SHARD: NIFood[] = RAW.map(t => ({
+  name: t[0],
+  cal: t[1],
+  pro: t[2],
+  carb: t[3],
+  fat: t[4],
+  category: t[5],
+  gramsPerServing: t[6]
+}));

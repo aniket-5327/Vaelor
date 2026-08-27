@@ -14,293 +14,29 @@ import { RADIUS } from "../styles/radii";
 import { ELEVATION } from "../styles/elevation";
 import { FONT } from "../styles/typography";
 import { badge } from "../styles/badges";
+import {
+  searchFoods,
+  searchFoodsAsync,
+  mergeAndDeduplicateFoods,
+  normalizeSearchText,
+  compactSearchText,
+  getLevenshteinDistance,
+  getMaxAllowedDistance,
+  GLOBAL_SYNONYM_MAP
+} from "../utils/foodSearch";
+
+export {
+  searchFoods,
+  searchFoodsAsync,
+  mergeAndDeduplicateFoods,
+  normalizeSearchText,
+  compactSearchText,
+  getLevenshteinDistance,
+  getMaxAllowedDistance,
+  GLOBAL_SYNONYM_MAP
+};
 
 const SEARCH_TRACKING_DEBOUNCE_MS = 600;
-
-const SYNONYM_MAP: Record<string, string[]> = {
-  "biriyani": ["biryani"],
-  "biryani": ["biriyani"],
-  "panner": ["paneer"],
-  "paneer": ["panner"],
-  "chappati": ["chapati"],
-  "chapati": ["roti"],
-  "roti": ["chapati"],
-  "phulka": ["roti"],
-  "chaas": ["buttermilk"],
-  "buttermilk": ["chaas"],
-  "curd": ["dahi"],
-  "dahi": ["curd"],
-  "noodles": ["chowmein"],
-  "chowmein": ["noodles"],
-  "hakka": ["chowmein"],
-  "roll": ["frankie"],
-  "frankie": ["roll"],
-  "kathi roll": ["roll"],
-  "anda": ["egg"],
-  "chhole": ["chole"],
-  "chana": ["chole"],
-  "aloo": ["potato"],
-  "alu": ["potato"],
-  "chawal": ["rice"],
-  "murgh": ["chicken"],
-  "machli": ["fish"],
-  "macher": ["fish"],
-  "sambhar": ["sambar"],
-  "raita": ["yogurt"],
-  "protein shake": ["whey"],
-  "salmon": ["fish"],
-  "cod": ["fish"],
-  "tilapia": ["fish"],
-  "tuna": ["fish"],
-  "shrimp": ["fish"],
-  "prawns": ["fish"],
-  "fish": ["salmon", "cod", "tilapia", "tuna", "shrimp", "prawns"]
-};
-
-// Helper for Levenshtein distance
-const getLevenshteinDistance = (a: string, b: string): number => {
-  const distanceMatrix = Array(b.length + 1).fill(null).map(() => Array(a.length + 1).fill(null));
-
-  for (let i = 0; i <= a.length; i += 1) {
-    distanceMatrix[0][i] = i;
-  }
-
-  for (let j = 0; j <= b.length; j += 1) {
-    distanceMatrix[j][0] = j;
-  }
-
-  for (let j = 1; j <= b.length; j += 1) {
-    for (let i = 1; i <= a.length; i += 1) {
-      const indicator = a[i - 1] === b[j - 1] ? 0 : 1;
-      distanceMatrix[j][i] = Math.min(
-        distanceMatrix[j][i - 1] + 1, // deletion
-        distanceMatrix[j - 1][i] + 1, // insertion
-        distanceMatrix[j - 1][i - 1] + indicator // substitution
-      );
-    }
-  }
-
-  return distanceMatrix[b.length][a.length];
-};
-
-const CORE_CATEGORIES = new Set([
-  "staples", "proteins", "dairy", "fruits", "vegetables", "poultry", "meat", "seafood", "grains"
-]);
-
-/**
- * Systematic deterministic search & ranking function for Vaelor's food database.
- */
-export function searchFoods(query: string, database: NIFood[] = NI_DATABASE, debouncedQuery = query): NIFood[] {
-  if (!query.trim() || query.length < 2) return [];
-  const q = query.toLowerCase().trim();
-  const qSingular = q.endsWith("s") && q.length > 3 ? q.slice(0, -1) : q;
-
-  const escapeRegExp = (str: string): string => str.replace(/[.*+?^${}()|[\\\]]/g, '\\$&');
-  const safeTestRegex = (pattern: string, text: string): boolean => {
-    try {
-      return new RegExp(pattern).test(text);
-    } catch {
-      return false;
-    }
-  };
-
-  // Generate query aliases/synonyms
-  const aliases = [q];
-  if (SYNONYM_MAP[q]) {
-    aliases.push(...SYNONYM_MAP[q]);
-  }
-  const words = q.split(/\s+/).filter(Boolean);
-  if (words.length > 1) {
-    words.forEach((word, idx) => {
-      if (SYNONYM_MAP[word]) {
-        SYNONYM_MAP[word].forEach(syn => {
-          const newWords = [...words];
-          newWords[idx] = syn;
-          aliases.push(newWords.join(" "));
-        });
-      }
-    });
-  }
-
-  const allQueryVariants = Array.from(new Set(aliases)).flatMap(eq => {
-    const eqSingular = eq.endsWith("s") && eq.length > 3 ? eq.slice(0, -1) : eq;
-    return eq === eqSingular ? [eq] : [eq, eqSingular];
-  });
-
-  const queryTokens = q.split(/\s+/).filter(Boolean);
-
-  let matched = database.filter(f => {
-    const nameLower = f.name.toLowerCase();
-    if ((q === "egg" || q === "eggs" || qSingular === "egg") && nameLower.includes("veggie")) {
-      return false;
-    }
-    // 1. Direct phrase match with synonym expansion
-    if (allQueryVariants.some(variant => nameLower.includes(variant))) {
-      return true;
-    }
-    // 2. Tokenized match with synonym expansion
-    if (queryTokens.length > 1) {
-      return queryTokens.every(token => {
-        const syns = [token];
-        if (SYNONYM_MAP[token]) {
-          syns.push(...SYNONYM_MAP[token]);
-        }
-        return syns.some(s => {
-          const sSing = s.endsWith("s") && s.length > 3 ? s.slice(0, -1) : s;
-          return nameLower.includes(s) || nameLower.includes(sSing);
-        });
-      });
-    }
-    return false;
-  });
-
-  // Fuzzy fallback: only run if normal search returns zero results, query length >= 4,
-  // and typing has paused for ~150ms (debouncedQuery === query) to prevent frame drops during typing
-  if (matched.length === 0 && q.length >= 4 && debouncedQuery === query) {
-    matched = database.filter(f => {
-      const nameLower = f.name.toLowerCase();
-      if ((q === "egg" || q === "eggs" || qSingular === "egg") && nameLower.includes("veggie")) {
-        return false;
-      }
-      const foodTokens = nameLower.split(/\s+/).filter(Boolean);
-      return queryTokens.every(qToken => {
-        if (qToken.length < 4) {
-          return foodTokens.some(fToken => fToken.includes(qToken));
-        }
-        return foodTokens.some(fToken => getLevenshteinDistance(qToken, fToken) <= 1);
-      });
-    });
-  }
-
-  const scored = matched.map(f => {
-    const nameLower = f.name.toLowerCase();
-    // Strip parenthetical preparation details (raw, cooked, whole, skim) to obtain the core food title
-    const cleanName = nameLower.replace(/\s*\(.*?\)/g, "").trim();
-    const cleanNameSingular = cleanName.endsWith("s") && cleanName.length > 3 ? cleanName.slice(0, -1) : cleanName;
-
-    let score = 0;
-
-    let exactMatch = false;
-    let exactSynonymMatch = false;
-    let exactPrefixMatch = false;
-    let wordBoundaryMatchPos = -1;
-    let wordPrefixMatch = false;
-
-    const foodWords = cleanName.split(/\s+/).filter(Boolean);
-
-    for (const variant of allQueryVariants) {
-      const escaped = escapeRegExp(variant);
-      const isDirect = (variant === q || variant === qSingular);
-
-      if (cleanName === variant || cleanNameSingular === variant) {
-        if (isDirect) {
-          exactMatch = true;
-        } else {
-          exactSynonymMatch = true;
-        }
-      }
-
-      if (cleanName.startsWith(variant)) {
-        exactPrefixMatch = true;
-      }
-
-      const wordIdx = foodWords.findIndex(w => {
-        const wSing = w.endsWith("s") && w.length > 3 ? w.slice(0, -1) : w;
-        return w === variant || wSing === variant;
-      });
-      if (wordIdx !== -1) {
-        if (wordBoundaryMatchPos === -1 || wordIdx < wordBoundaryMatchPos) {
-          wordBoundaryMatchPos = wordIdx;
-        }
-      }
-
-      if (safeTestRegex(`\\b${escaped}`, nameLower)) {
-        wordPrefixMatch = true;
-      }
-    }
-
-    // --- DETERMINISTIC TIERED RANKING ---
-    if (exactMatch) {
-      score += 1000;
-    } else if (exactSynonymMatch) {
-      score += 850;
-    } else if (exactPrefixMatch) {
-      score += 700;
-    } else if (wordBoundaryMatchPos !== -1) {
-      score += Math.max(450, 600 - wordBoundaryMatchPos * 50);
-    } else if (wordPrefixMatch) {
-      score += 350;
-    } else if (
-      queryTokens.length > 1 &&
-      queryTokens.every(token => {
-        const syns = [token];
-        if (SYNONYM_MAP[token]) syns.push(...SYNONYM_MAP[token]);
-        return syns.some(s => {
-          const sSing = s.endsWith("s") && s.length > 3 ? s.slice(0, -1) : s;
-          const tokenEsc = escapeRegExp(s);
-          const tokenSingEsc = escapeRegExp(sSing);
-          return safeTestRegex(`\\b${tokenEsc}`, nameLower) || safeTestRegex(`\\b${tokenSingEsc}`, nameLower);
-        });
-      })
-    ) {
-      score += 250;
-    } else {
-      score += 100;
-    }
-
-    // --- NOISE PENALTIES & BOOSTS ---
-
-    // 1. Incidental Substring Penalty: e.g. "egg" inside "eggplant", "rice" inside "licorice"
-    const isWholeWordMatch = allQueryVariants.some(variant => {
-      const esc = escapeRegExp(variant);
-      return safeTestRegex(`\\b${esc}\\b`, nameLower);
-    });
-    if (!isWholeWordMatch && !exactMatch && !exactSynonymMatch) {
-      score -= 400;
-    }
-
-    // 2. Length & Word Count Penalty:
-    score -= cleanName.length * 0.5;
-    if (foodWords.length > 2) {
-      score -= (foodWords.length - 2) * 20;
-    }
-
-    // 3. Branded / Composite / Package Noise Penalty:
-    if (nameLower.startsWith("gym meal:")) {
-      score -= 150;
-    }
-    const COMPOSITE_NOISE_TERMS = ["cake", "cakes", "cookie", "cookies", "bar", "bars", "snack", "snacks", "mix", "sauce", "flavored", "flavour", "pack of", "flavor", "seasoning", "stuffed"];
-    if (COMPOSITE_NOISE_TERMS.some(term => nameLower.includes(term))) {
-      score -= 100;
-    }
-
-    // 4. Foundational / Simple Food Category Boost:
-    const catLower = (f.category || "").toLowerCase();
-    const isCoreCategory = CORE_CATEGORIES.has(catLower);
-    const isSimplePrep = foodWords.length <= 3;
-    if (isCoreCategory || isSimplePrep) {
-      score += 60;
-    }
-
-    // 5. Special Canonical Boost for Bare Foundational Queries
-    if (q === "rice" || q === "chawal") {
-      if (cleanName === "white rice" || cleanName === "brown rice" || cleanName === "basmati rice" || cleanName === "rice") {
-        score += 150;
-      }
-    }
-
-    return { food: f, score };
-  });
-
-  scored.sort((a, b) => {
-    if (b.score !== a.score) {
-      return b.score - a.score;
-    }
-    return a.food.name.localeCompare(b.food.name);
-  });
-
-  return scored.map(s => s.food).slice(0, 12);
-}
 
 export const NISearchBox = React.memo(({
   onSelect,
@@ -378,9 +114,38 @@ export const NISearchBox = React.memo(({
     onSearchActiveChange(active);
   }, [active, onSearchActiveChange]);
 
-  const results = React.useMemo(() => {
+  const [extendedResults, setExtendedResults] = useState<NIFood[]>([]);
+
+  // 1. Instant Tier 1 Core Search (<3ms synchronous response)
+  const tier1Results = React.useMemo(() => {
     return searchFoods(query, NI_DATABASE, debouncedQuery);
   }, [query, debouncedQuery]);
+
+  // 2. Asynchronous Tier 2 Extended Search (only triggers when Tier 1 results are sparse)
+  useEffect(() => {
+    let isMounted = true;
+    if (!query.trim() || query.length < 2) {
+      setExtendedResults([]);
+      return;
+    }
+
+    if (tier1Results.length >= 6) {
+      setExtendedResults([]);
+      return;
+    }
+
+    searchFoodsAsync(query, debouncedQuery).then(combined => {
+      if (isMounted && combined.length > 0) {
+        setExtendedResults(combined);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [query, debouncedQuery, tier1Results]);
+
+  const results = extendedResults.length > 0 ? extendedResults : tier1Results;
 
   // Debounced search_query / search_no_result tracking. Resets the
   // abandon flag for each new query so a later blur/clear can log it.

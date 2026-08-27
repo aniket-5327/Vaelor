@@ -24,6 +24,8 @@ android/keystore.properties
 # Local working scratch / one-off data dumps (not part of the app)
 scratch/
 all_names.txt
+docs/data/canonical_food_database_v4.jsonl
+docs/data/phase2_candidates.jsonl
 
 # Runtime proof-of-execution log for .agents/hooks — written by the hook
 # scripts themselves, not project history. See post-edit-check.sh's header.

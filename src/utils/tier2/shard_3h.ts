@@ -1,0 +1,15 @@
+import { NIFood } from "../../types";
+
+type RawTuple = [string, number, number, number, number, string, number];
+
+const RAW: RawTuple[] = JSON.parse(`[["3% hydrogen peroxide",454.0,11.0,63.0,17.0,"Carbs",100.0],["3-Ähren-Toast - Vollkorntoast",250.0,8.5,42.0,4.0,"Beverages",100.0],["3-Ähren-Brot Buttertoast",260.0,9.0,45.0,4.2,"Dairy",100.0],["3-Ähren-Brot - 3 Korn Toastbrot",255.0,8.3,45.8,3.2,"Beverages",25.0]]`);
+
+export const SHARD: NIFood[] = RAW.map(t => ({
+  name: t[0],
+  cal: t[1],
+  pro: t[2],
+  carb: t[3],
+  fat: t[4],
+  category: t[5],
+  gramsPerServing: t[6]
+}));
