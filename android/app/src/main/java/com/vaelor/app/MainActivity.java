@@ -27,7 +27,7 @@ public class MainActivity extends BridgeActivity {
     private static final String DEBUG_KEY_SHA256 = "36A11449A8FFAA3E76E16D8C253B9ADF8F5CACC1D9C110A842726320A399669A";
     // 3. Google Play App Signing Key SHA-256 — replace with the SHA-256 fingerprint from:
     //    Play Console > Setup > App Integrity > App Signing > App signing key certificate
-    private static final String PLAY_APP_SIGNING_SHA256 = "0E648A8AAD945495374BC3E90B938671F6122D5873787D4A5670B8C22995D80E";
+    private static final String PLAY_APP_SIGNING_SHA256 = "81DA3A696CC484F926D24CD5CB1B12835001A1C8CE9712AFAB733A3C5EE0123B";
 
     private static final java.util.List<String> AUTHORIZED_SHA256_FINGERPRINTS = java.util.Arrays.asList(
         UPLOAD_KEY_SHA256,
