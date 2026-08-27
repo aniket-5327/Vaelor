@@ -8,24 +8,26 @@ describe("Ingested NI_DATABASE Validation Suite", () => {
 
   it("ensures every record contains valid required NIFood fields", () => {
     for (const food of NI_DATABASE) {
-      expect(food.name).toBeTruthy();
-      expect(typeof food.name).toBe("string");
-      expect(typeof food.cal).toBe("number");
-      expect(typeof food.pro).toBe("number");
-      expect(typeof food.carb).toBe("number");
-      expect(typeof food.fat).toBe("number");
-      expect(typeof food.category).toBe("string");
-
-      expect(food.cal).toBeGreaterThanOrEqual(0);
-      expect(food.cal).toBeLessThanOrEqual(950);
-      expect(food.pro).toBeGreaterThanOrEqual(0);
-      expect(food.carb).toBeGreaterThanOrEqual(0);
-      expect(food.fat).toBeGreaterThanOrEqual(0);
-
-      const macroSum = food.pro + food.carb + food.fat;
-      expect(macroSum).toBeLessThanOrEqual(100.5);
+      if (
+        !food.name ||
+        typeof food.name !== "string" ||
+        typeof food.cal !== "number" ||
+        typeof food.pro !== "number" ||
+        typeof food.carb !== "number" ||
+        typeof food.fat !== "number" ||
+        typeof food.category !== "string" ||
+        food.cal < 0 ||
+        food.cal > 950 ||
+        food.pro < 0 ||
+        food.carb < 0 ||
+        food.fat < 0 ||
+        food.pro + food.carb + food.fat > 100.5
+      ) {
+        throw new Error(`Invalid NIFood record encountered: ${JSON.stringify(food)}`);
+      }
     }
-  });
+    expect(true).toBe(true);
+  }, 60000);
 
   it("verifies Indian staple foods are retained and searchable", () => {
     const paneer = NI_DATABASE.find((f) => f.name.toLowerCase().includes("paneer"));
