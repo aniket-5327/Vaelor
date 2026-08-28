@@ -1,0 +1,2802 @@
+{
+  "audit_target": "docs/data/canonical_food_database_v4.jsonl.gz",
+  "total_records_audited": 499999,
+  "status_breakdown": {
+    "valid": 477735,
+    "invalid": 11664,
+    "suspicious": 3770,
+    "plausible": 6830
+  },
+  "status_percentages": {
+    "valid": 95.55,
+    "invalid": 2.33,
+    "suspicious": 0.75,
+    "plausible": 1.37
+  },
+  "severity_breakdown": {
+    "NONE": 477735,
+    "HIGH": 6589,
+    "MEDIUM": 3770,
+    "LOW": 6830,
+    "CRITICAL": 5075
+  },
+  "reason_code_counts": {
+    "UNIT_SCALE_ERROR_FAT": 1425,
+    "MEAT_CARBS_IMPLAUSIBLE": 104,
+    "RAW_COOKED_MISMATCH": 18,
+    "VEGETABLE_DENSITY_IMPLAUSIBLE": 170,
+    "MACRO_CALORIE_MISMATCH_SEVERE": 9978,
+    "SUGAR_EXCEEDS_CARBS": 158,
+    "MACRO_CALORIE_MISMATCH_MODERATE": 3279,
+    "SERVING_WEIGHT_IMPLAUSIBLE": 2,
+    "CALORIE_DENSITY_EXTREME": 115,
+    "SERVING_WEIGHT_ZERO_OR_NEGATIVE": 23,
+    "ZERO_MACRO_GHOST_RECORD": 270,
+    "MACRO_CALORIE_MISMATCH_FAT": 3,
+    "SUGAR_EXCEEDS_100G": 1,
+    "FIBER_EXCEEDS_100G": 4,
+    "CALORIE_OUTLIER_GRAIN": 1
+  },
+  "source_breakdown": {
+    "Vaelor Native": {
+      "valid": 1528,
+      "invalid": 4,
+      "suspicious": 4
+    },
+    "ICMR-NIN IFCT 2017": {
+      "valid": 488,
+      "invalid": 2
+    },
+    "ICMR-NIN NVIF": {
+      "valid": 3
+    },
+    "USDA Foundation": {
+      "valid": 315,
+      "invalid": 2,
+      "suspicious": 14
+    },
+    "USDA SR Legacy": {
+      "valid": 5046,
+      "plausible": 38,
+      "invalid": 32,
+      "suspicious": 49
+    },
+    "Open Food Facts": {
+      "valid": 5436,
+      "plausible": 95,
+      "invalid": 160,
+      "suspicious": 62
+    },
+    "Open Food Facts Bulk Stream": {
+      "valid": 464919,
+      "suspicious": 3641,
+      "invalid": 11464,
+      "plausible": 6697
+    }
+  },
+  "category_breakdown": {
+    "Protein": {
+      "valid": 57799,
+      "suspicious": 563,
+      "invalid": 988,
+      "plausible": 774
+    },
+    "Dairy": {
+      "valid": 52633,
+      "plausible": 534,
+      "suspicious": 285,
+      "invalid": 572
+    },
+    "Indian": {
+      "valid": 779,
+      "suspicious": 3,
+      "invalid": 1
+    },
+    "Carbs": {
+      "valid": 200897,
+      "invalid": 5574,
+      "plausible": 3233,
+      "suspicious": 1676
+    },
+    "Snacks": {
+      "valid": 47452,
+      "invalid": 969,
+      "plausible": 552,
+      "suspicious": 321
+    },
+    "Fruits": {
+      "valid": 9857,
+      "suspicious": 97,
+      "invalid": 192,
+      "plausible": 182
+    },
+    "Fats & Nuts": {
+      "valid": 11776,
+      "invalid": 1402,
+      "plausible": 134,
+      "suspicious": 99
+    },
+    "Vegetables": {
+      "valid": 10118,
+      "invalid": 186,
+      "suspicious": 136,
+      "plausible": 133
+    },
+    "Fast Food / Rest.": {
+      "valid": 7692,
+      "suspicious": 70,
+      "invalid": 131,
+      "plausible": 100
+    },
+    "Beverages": {
+      "valid": 78732,
+      "suspicious": 520,
+      "invalid": 1649,
+      "plausible": 1188
+    }
+  },
+  "quarantine_count": 11664,
+  "suspicious_review_count": 3770,
+  "top_100_anomalies": [
+    {
+      "id": "off_0769248001100",
+      "food_name": "MYKONOS - Azeite De Oliva Extra Virgem Grego Mykonos Vidro 500ml",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0769248001100",
+      "category": "Carbs",
+      "calories": 928.6,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 0.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 14.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 928.6 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 928.6 kcal vs Atwater 0.0 kcal (diff: 928.6 kcal, 100.0%)"
+      ],
+      "atwater_calculated": 0.0,
+      "atwater_diff": 928.6,
+      "atwater_diff_pct": 100.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_20719104",
+      "food_name": "Taste of Asia, Tadt of Asia - Woknudeln",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 20719104",
+      "category": "Carbs",
+      "calories": 930.0,
+      "protein_g": 1.0,
+      "carbohydrates_g": 1.0,
+      "fat_g": 1.0,
+      "fiber_g": 0.0,
+      "sugar_g": 1.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 930.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 930.0 kcal vs Atwater 17.0 kcal (diff: 913.0 kcal, 98.2%)"
+      ],
+      "atwater_calculated": 17.0,
+      "atwater_diff": 913.0,
+      "atwater_diff_pct": 98.2,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0057197213829",
+      "food_name": "Saunf",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0057197213829",
+      "category": "Carbs",
+      "calories": 900.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 0.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 900.0 kcal vs Atwater 0.0 kcal (diff: 900.0 kcal, 100.0%)"
+      ],
+      "atwater_calculated": 0.0,
+      "atwater_diff": 900.0,
+      "atwater_diff_pct": 100.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_31314473",
+      "food_name": "Italian mix crunchy vegetables",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 31314473",
+      "category": "Vegetables",
+      "calories": 900.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 0.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 900.0 kcal vs Atwater 0.0 kcal (diff: 900.0 kcal, 100.0%)"
+      ],
+      "atwater_calculated": 0.0,
+      "atwater_diff": 900.0,
+      "atwater_diff_pct": 100.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_05410873",
+      "food_name": "Hacendado",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 05410873",
+      "category": "Carbs",
+      "calories": 1.7,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 100.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 1.7 kcal vs Atwater 900.0 kcal (diff: 898.3 kcal, 99.8%)"
+      ],
+      "atwater_calculated": 900.0,
+      "atwater_diff": 898.3,
+      "atwater_diff_pct": 99.8,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0760412172015",
+      "food_name": "Edulcorante",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0760412172015",
+      "category": "Carbs",
+      "calories": 2.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 100.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 2.0 kcal vs Atwater 900.0 kcal (diff: 898.0 kcal, 99.8%)"
+      ],
+      "atwater_calculated": 900.0,
+      "atwater_diff": 898.0,
+      "atwater_diff_pct": 99.8,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0070328820536",
+      "food_name": "OLD BAY SEASONING",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0070328820536",
+      "category": "Carbs",
+      "calories": 888.9,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 0.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 0.6,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 888.9 kcal vs Atwater 0.0 kcal (diff: 888.9 kcal, 100.0%)"
+      ],
+      "atwater_calculated": 0.0,
+      "atwater_diff": 888.9,
+      "atwater_diff_pct": 100.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0682017411309",
+      "food_name": "Aceites satue",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0682017411309",
+      "category": "Fats & Nuts",
+      "calories": 3.8,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 99.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 3.8 kcal vs Atwater 891.0 kcal (diff: 887.2 kcal, 99.6%)"
+      ],
+      "atwater_calculated": 891.0,
+      "atwater_diff": 887.2,
+      "atwater_diff_pct": 99.6,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_3262151001184",
+      "food_name": "Moutoncadet",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 3262151001184",
+      "category": "Carbs",
+      "calories": 5.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 99.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 5.0 kcal vs Atwater 891.0 kcal (diff: 886.0 kcal, 99.4%)"
+      ],
+      "atwater_calculated": 891.0,
+      "atwater_diff": 886.0,
+      "atwater_diff_pct": 99.4,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0631723209151",
+      "food_name": "Divina - Cocktail onions",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0631723209151",
+      "category": "Vegetables",
+      "calories": 875.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 0.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 4.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 875.0 kcal vs Atwater 0.0 kcal (diff: 875.0 kcal, 100.0%)"
+      ],
+      "atwater_calculated": 0.0,
+      "atwater_diff": 875.0,
+      "atwater_diff_pct": 100.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_3181860750247",
+      "food_name": "Lansay - Les Mystères De Pékin",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 3181860750247",
+      "category": "Carbs",
+      "calories": 888.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 5.0,
+      "fat_g": 0.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 888.0 kcal vs Atwater 20.0 kcal (diff: 868.0 kcal, 97.7%)"
+      ],
+      "atwater_calculated": 20.0,
+      "atwater_diff": 868.0,
+      "atwater_diff_pct": 97.7,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0853218000122",
+      "food_name": "Ultima Replenisher - Orange",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0853218000122",
+      "category": "Beverages",
+      "calories": 857.1,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 0.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 3.4,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 857.1 kcal vs Atwater 0.0 kcal (diff: 857.1 kcal, 100.0%)"
+      ],
+      "atwater_calculated": 0.0,
+      "atwater_diff": 857.1,
+      "atwater_diff_pct": 100.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2276746028013",
+      "food_name": "Le Gaulois - Extra tendre",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2276746028013",
+      "category": "Carbs",
+      "calories": 950.0,
+      "protein_g": 21.0,
+      "carbohydrates_g": 1.2,
+      "fat_g": 0.6,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 950.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 950.0 kcal vs Atwater 94.2 kcal (diff: 855.8 kcal, 90.1%)"
+      ],
+      "atwater_calculated": 94.2,
+      "atwater_diff": 855.8,
+      "atwater_diff_pct": 90.1,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0732869931279",
+      "food_name": "FujiSan - Seaweed Salad",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0732869931279",
+      "category": "Vegetables",
+      "calories": 923.1,
+      "protein_g": 0.0,
+      "carbohydrates_g": 11.1,
+      "fat_g": 2.8,
+      "fiber_g": 4.4,
+      "sugar_g": 5.6,
+      "serving_weight_g": 90.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 923.1 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 923.1 kcal vs Atwater 69.6 kcal (diff: 844.7 kcal, 91.5%)"
+      ],
+      "atwater_calculated": 69.6,
+      "atwater_diff": 844.7,
+      "atwater_diff_pct": 91.5,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0832650005032",
+      "food_name": "Belloliva Mélange Santé, Huile de Canola, Huile de Pépin de Raisin & Huile d'Olive Extra vierge",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0832650005032",
+      "category": "Fats & Nuts",
+      "calories": 0.8,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 93.3,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 15.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 0.8 kcal vs Atwater 839.7 kcal (diff: 838.9 kcal, 99.9%)"
+      ],
+      "atwater_calculated": 839.7,
+      "atwater_diff": 838.9,
+      "atwater_diff_pct": 99.9,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0627843906414",
+      "food_name": "Huile de noix de coco vierge",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0627843906414",
+      "category": "Fats & Nuts",
+      "calories": 6.7,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 93.3,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 6.7 kcal vs Atwater 839.7 kcal (diff: 833.0 kcal, 99.2%)"
+      ],
+      "atwater_calculated": 839.7,
+      "atwater_diff": 833.0,
+      "atwater_diff_pct": 99.2,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_3265474013445",
+      "food_name": "Lesieur - Huile Colza et Noix",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 3265474013445",
+      "category": "Fats & Nuts",
+      "calories": 900.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 7.6,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 900.0 kcal vs Atwater 68.4 kcal (diff: 831.6 kcal, 92.4%)"
+      ],
+      "atwater_calculated": 68.4,
+      "atwater_diff": 831.6,
+      "atwater_diff_pct": 92.4,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2318411002017",
+      "food_name": "Salsiccia Con Limone",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2318411002017",
+      "category": "Carbs",
+      "calories": 35.0,
+      "protein_g": 5.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 94.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 35.0 kcal vs Atwater 866.0 kcal (diff: 831.0 kcal, 96.0%)"
+      ],
+      "atwater_calculated": 866.0,
+      "atwater_diff": 831.0,
+      "atwater_diff_pct": 96.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_17677840",
+      "food_name": "Huile pimentee",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 17677840",
+      "category": "Fats & Nuts",
+      "calories": 827.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 0.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 827.0 kcal vs Atwater 0.0 kcal (diff: 827.0 kcal, 100.0%)"
+      ],
+      "atwater_calculated": 0.0,
+      "atwater_diff": 827.0,
+      "atwater_diff_pct": 100.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_21999953008709000000003",
+      "food_name": "Ron weasley",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 21999953008709000000003",
+      "category": "Carbs",
+      "calories": 66.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 99.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 66.0 kcal vs Atwater 891.0 kcal (diff: 825.0 kcal, 92.6%)"
+      ],
+      "atwater_calculated": 891.0,
+      "atwater_diff": 825.0,
+      "atwater_diff_pct": 92.6,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_14351068",
+      "food_name": "Auchan - Filetes de merluza",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 14351068",
+      "category": "Protein",
+      "calories": 77.0,
+      "protein_g": 0.2,
+      "carbohydrates_g": 0.0,
+      "fat_g": 100.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 77.0 kcal vs Atwater 900.8 kcal (diff: 823.8 kcal, 91.5%)"
+      ],
+      "atwater_calculated": 900.8,
+      "atwater_diff": 823.8,
+      "atwater_diff_pct": 91.5,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0078742271811",
+      "food_name": "Great Value - Sliced Potatoes",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0078742271811",
+      "category": "Beverages",
+      "calories": 864.9,
+      "protein_g": 0.6,
+      "carbohydrates_g": 9.1,
+      "fat_g": 0.0,
+      "fiber_g": 1.2,
+      "sugar_g": 0.6,
+      "serving_weight_g": 165.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 864.9 kcal vs Atwater 38.8 kcal (diff: 823.7 kcal, 95.2%)"
+      ],
+      "atwater_calculated": 38.8,
+      "atwater_diff": 823.7,
+      "atwater_diff_pct": 95.2,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0001973000015",
+      "food_name": "Huile de noix de coco pure",
+      "source_name": "Open Food Facts",
+      "source_citation": "Open Food Facts Barcode 0001973000015",
+      "category": "Beverages",
+      "calories": 80.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 100.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 80.0 kcal vs Atwater 900.0 kcal (diff: 820.0 kcal, 91.1%)"
+      ],
+      "atwater_calculated": 900.0,
+      "atwater_diff": 820.0,
+      "atwater_diff_pct": 91.1,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0665553218298",
+      "food_name": "KetoCyts",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0665553218298",
+      "category": "Carbs",
+      "calories": 875.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 6.2,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 875.0 kcal vs Atwater 55.8 kcal (diff: 819.2 kcal, 93.6%)"
+      ],
+      "atwater_calculated": 55.8,
+      "atwater_diff": 819.2,
+      "atwater_diff_pct": 93.6,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0204128014431",
+      "food_name": "Filet de porc",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0204128014431",
+      "category": "Carbs",
+      "calories": 5.0,
+      "protein_g": 11.0,
+      "carbohydrates_g": 5.0,
+      "fat_g": 84.0,
+      "fiber_g": 0.0,
+      "sugar_g": 2.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 5.0 kcal vs Atwater 820.0 kcal (diff: 815.0 kcal, 99.4%)"
+      ],
+      "atwater_calculated": 820.0,
+      "atwater_diff": 815.0,
+      "atwater_diff_pct": 99.4,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0034952370324",
+      "food_name": "Traditional black twist",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0034952370324",
+      "category": "Carbs",
+      "calories": 901.0,
+      "protein_g": 1.0,
+      "carbohydrates_g": 21.0,
+      "fat_g": 0.0,
+      "fiber_g": 0.0,
+      "sugar_g": 11.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 901.0 kcal vs Atwater 88.0 kcal (diff: 813.0 kcal, 90.2%)"
+      ],
+      "atwater_calculated": 88.0,
+      "atwater_diff": 813.0,
+      "atwater_diff_pct": 90.2,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_07343964",
+      "food_name": "Terra delyssa",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 07343964",
+      "category": "Carbs",
+      "calories": 8.2,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 91.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 8.2 kcal vs Atwater 819.0 kcal (diff: 810.8 kcal, 99.0%)"
+      ],
+      "atwater_calculated": 819.0,
+      "atwater_diff": 810.8,
+      "atwater_diff_pct": 99.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0602401722965",
+      "food_name": "Huile d'olive vierge",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0602401722965",
+      "category": "Fats & Nuts",
+      "calories": 0.8,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 90.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 0.8 kcal vs Atwater 810.0 kcal (diff: 809.2 kcal, 99.9%)"
+      ],
+      "atwater_calculated": 810.0,
+      "atwater_diff": 809.2,
+      "atwater_diff_pct": 99.9,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0861555000125",
+      "food_name": "4th & Heart - GHEE Clarified Butter Himalayan Pink Salt",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0861555000125",
+      "category": "Fats & Nuts",
+      "calories": 923.1,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 13.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 13.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 923.1 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 923.1 kcal vs Atwater 117.0 kcal (diff: 806.1 kcal, 87.3%)"
+      ],
+      "atwater_calculated": 117.0,
+      "atwater_diff": 806.1,
+      "atwater_diff_pct": 87.3,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0059749979702",
+      "food_name": "Naturalia Avocado Oil",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0059749979702",
+      "category": "Beverages",
+      "calories": 100.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 100.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 100.0 kcal vs Atwater 900.0 kcal (diff: 800.0 kcal, 88.9%)"
+      ],
+      "atwater_calculated": 900.0,
+      "atwater_diff": 800.0,
+      "atwater_diff_pct": 88.9,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0060383049676",
+      "food_name": "No Name, Sans nom - Sauce worcestetshire",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0060383049676",
+      "category": "Carbs",
+      "calories": 800.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 0.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 800.0 kcal vs Atwater 0.0 kcal (diff: 800.0 kcal, 100.0%)"
+      ],
+      "atwater_calculated": 0.0,
+      "atwater_diff": 800.0,
+      "atwater_diff_pct": 100.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2639492003954",
+      "food_name": "Aldelis - Pechuga adobada al curry",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2639492003954",
+      "category": "Carbs",
+      "calories": 888.0,
+      "protein_g": 19.3,
+      "carbohydrates_g": 1.2,
+      "fat_g": 0.7,
+      "fiber_g": 0.0,
+      "sugar_g": 0.3,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 888.0 kcal vs Atwater 88.3 kcal (diff: 799.7 kcal, 90.1%)"
+      ],
+      "atwater_calculated": 88.3,
+      "atwater_diff": 799.7,
+      "atwater_diff_pct": 90.1,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0896247001302",
+      "food_name": "Signature - Sweet Mini Peppers",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0896247001302",
+      "category": "Beverages",
+      "calories": 833.3,
+      "protein_g": 1.6,
+      "carbohydrates_g": 7.9,
+      "fat_g": 0.0,
+      "fiber_g": 1.6,
+      "sugar_g": 4.8,
+      "serving_weight_g": 63.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 833.3 kcal vs Atwater 38.0 kcal (diff: 792.1 kcal, 95.1%)"
+      ],
+      "atwater_calculated": 38.0,
+      "atwater_diff": 792.1,
+      "atwater_diff_pct": 95.1,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_09981379",
+      "food_name": "Bikurim",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 09981379",
+      "category": "Carbs",
+      "calories": 900.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 12.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 900.0 kcal vs Atwater 108.0 kcal (diff: 792.0 kcal, 88.0%)"
+      ],
+      "atwater_calculated": 108.0,
+      "atwater_diff": 792.0,
+      "atwater_diff_pct": 88.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0835953102507",
+      "food_name": "Wild Salmon Oil from Alaska for dogs",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0835953102507",
+      "category": "Protein",
+      "calories": 100.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 99.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 100.0 kcal vs Atwater 891.0 kcal (diff: 791.0 kcal, 88.8%)"
+      ],
+      "atwater_calculated": 891.0,
+      "atwater_diff": 791.0,
+      "atwater_diff_pct": 88.8,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0856842001725",
+      "food_name": "Huile olive",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0856842001725",
+      "category": "Fats & Nuts",
+      "calories": 110.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 100.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 110.0 kcal vs Atwater 900.0 kcal (diff: 790.0 kcal, 87.8%)"
+      ],
+      "atwater_calculated": 900.0,
+      "atwater_diff": 790.0,
+      "atwater_diff_pct": 87.8,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0210050046778",
+      "food_name": "Coucou ça va ?",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0210050046778",
+      "category": "Carbs",
+      "calories": 1.0,
+      "protein_g": 5.0,
+      "carbohydrates_g": 8.0,
+      "fat_g": 82.0,
+      "fiber_g": 0.0,
+      "sugar_g": 8.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 1.0 kcal vs Atwater 790.0 kcal (diff: 789.0 kcal, 99.9%)"
+      ],
+      "atwater_calculated": 790.0,
+      "atwater_diff": 789.0,
+      "atwater_diff_pct": 99.9,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0858176007350",
+      "food_name": "canola oil & extra virgin olive oil",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0858176007350",
+      "category": "Fats & Nuts",
+      "calories": 98.6,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 98.6,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_FAT",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Pure fat (98.6g) but reported calories only 98.6 kcal (expected ~800-900)",
+        "Gross Atwater discrepancy: reported 98.6 kcal vs Atwater 887.4 kcal (diff: 788.8 kcal, 88.9%)"
+      ],
+      "atwater_calculated": 887.4,
+      "atwater_diff": 788.8,
+      "atwater_diff_pct": 88.9,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0735143004522",
+      "food_name": "Cortas Lemon Juice",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0735143004522",
+      "category": "Beverages",
+      "calories": 25.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 5.0,
+      "fat_g": 88.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.2,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 25.0 kcal vs Atwater 812.0 kcal (diff: 787.0 kcal, 96.9%)"
+      ],
+      "atwater_calculated": 812.0,
+      "atwater_diff": 787.0,
+      "atwater_diff_pct": 96.9,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0788821029027",
+      "food_name": "Tikkiya kabbab masala",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0788821029027",
+      "category": "Carbs",
+      "calories": 826.0,
+      "protein_g": 2.0,
+      "carbohydrates_g": 6.0,
+      "fat_g": 0.0,
+      "fiber_g": 4.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 826.0 kcal vs Atwater 32.0 kcal (diff: 786.0 kcal, 95.2%)"
+      ],
+      "atwater_calculated": 32.0,
+      "atwater_diff": 786.0,
+      "atwater_diff_pct": 95.2,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0810137461359",
+      "food_name": "Bloom - creatine monohydrate",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0810137461359",
+      "category": "Carbs",
+      "calories": 776.7,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 0.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 5.2,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 776.7 kcal vs Atwater 0.0 kcal (diff: 776.7 kcal, 100.0%)"
+      ],
+      "atwater_calculated": 0.0,
+      "atwater_diff": 776.7,
+      "atwater_diff_pct": 100.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_03011517",
+      "food_name": "Coca-Cola - Poms",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 03011517",
+      "category": "Carbs",
+      "calories": 36.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 90.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 36.0 kcal vs Atwater 810.0 kcal (diff: 774.0 kcal, 95.6%)"
+      ],
+      "atwater_calculated": 810.0,
+      "atwater_diff": 774.0,
+      "atwater_diff_pct": 95.6,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0212066026638",
+      "food_name": "Jean Rozé - Les brochettes de porc",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0212066026638",
+      "category": "Protein",
+      "calories": 852.0,
+      "protein_g": 17.0,
+      "carbohydrates_g": 0.5,
+      "fat_g": 1.5,
+      "fiber_g": 0.0,
+      "sugar_g": 0.5,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 852.0 kcal vs Atwater 83.5 kcal (diff: 768.5 kcal, 90.2%)"
+      ],
+      "atwater_calculated": 83.5,
+      "atwater_diff": 768.5,
+      "atwater_diff_pct": 90.2,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0652729710328",
+      "food_name": "Hamburger Helper - Cheeseburger macaroni",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0652729710328",
+      "category": "Dairy",
+      "calories": 904.8,
+      "protein_g": 4.0,
+      "carbohydrates_g": 29.0,
+      "fat_g": 1.0,
+      "fiber_g": 1.0,
+      "sugar_g": 2.0,
+      "serving_weight_g": 42.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 904.8 kcal vs Atwater 141.0 kcal (diff: 761.8 kcal, 84.2%)"
+      ],
+      "atwater_calculated": 141.0,
+      "atwater_diff": 761.8,
+      "atwater_diff_pct": 84.2,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0190199098534",
+      "food_name": "Air pods",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0190199098534",
+      "category": "Carbs",
+      "calories": 55.0,
+      "protein_g": 3.0,
+      "carbohydrates_g": 3.0,
+      "fat_g": 88.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 55.0 kcal vs Atwater 816.0 kcal (diff: 761.0 kcal, 93.3%)"
+      ],
+      "atwater_calculated": 816.0,
+      "atwater_diff": 761.0,
+      "atwater_diff_pct": 93.3,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0627987165333",
+      "food_name": "Huile d’olive biologique au Citron",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0627987165333",
+      "category": "Fats & Nuts",
+      "calories": 80.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 93.3,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 80.0 kcal vs Atwater 839.7 kcal (diff: 759.7 kcal, 90.5%)"
+      ],
+      "atwater_calculated": 839.7,
+      "atwater_diff": 759.7,
+      "atwater_diff_pct": 90.5,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0606707993715",
+      "food_name": "Burger Po",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0606707993715",
+      "category": "Fast Food / Rest.",
+      "calories": 898.0,
+      "protein_g": 25.0,
+      "carbohydrates_g": 1.0,
+      "fat_g": 3.6,
+      "fiber_g": 3.2,
+      "sugar_g": 1.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 898.0 kcal vs Atwater 136.4 kcal (diff: 755.2 kcal, 84.1%)"
+      ],
+      "atwater_calculated": 136.4,
+      "atwater_diff": 755.2,
+      "atwater_diff_pct": 84.1,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0201801031495",
+      "food_name": "Rillettes de truite au naturel",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0201801031495",
+      "category": "Protein",
+      "calories": 789.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 4.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 789.0 kcal vs Atwater 36.0 kcal (diff: 753.0 kcal, 95.4%)"
+      ],
+      "atwater_calculated": 36.0,
+      "atwater_diff": 753.0,
+      "atwater_diff_pct": 95.4,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0674386459815",
+      "food_name": "reines Hanf-Öl",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0674386459815",
+      "category": "Carbs",
+      "calories": 879.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 14.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 879.0 kcal vs Atwater 126.0 kcal (diff: 753.0 kcal, 85.7%)"
+      ],
+      "atwater_calculated": 126.0,
+      "atwater_diff": 753.0,
+      "atwater_diff_pct": 85.7,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2450172027813",
+      "food_name": "salaisons de Morteau",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2450172027813",
+      "category": "Beverages",
+      "calories": 873.0,
+      "protein_g": 3.0,
+      "carbohydrates_g": 7.0,
+      "fat_g": 9.0,
+      "fiber_g": 0.0,
+      "sugar_g": 4.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 873.0 kcal vs Atwater 121.0 kcal (diff: 752.0 kcal, 86.1%)"
+      ],
+      "atwater_calculated": 121.0,
+      "atwater_diff": 752.0,
+      "atwater_diff_pct": 86.1,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0831436001015",
+      "food_name": "Theobroma - Chocolat noir pure cacao 72%",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0831436001015",
+      "category": "Snacks",
+      "calories": 66.5,
+      "protein_g": 0.0,
+      "carbohydrates_g": 16.6,
+      "fat_g": 83.3,
+      "fiber_g": 0.0,
+      "sugar_g": 16.6,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 66.5 kcal vs Atwater 816.1 kcal (diff: 749.6 kcal, 91.9%)"
+      ],
+      "atwater_calculated": 816.1,
+      "atwater_diff": 749.6,
+      "atwater_diff_pct": 91.9,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0792895000059",
+      "food_name": "Badia a Coltibuono",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0792895000059",
+      "category": "Carbs",
+      "calories": 866.7,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 13.3,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 866.7 kcal vs Atwater 119.7 kcal (diff: 747.0 kcal, 86.2%)"
+      ],
+      "atwater_calculated": 119.7,
+      "atwater_diff": 747.0,
+      "atwater_diff_pct": 86.2,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_3100032444555",
+      "food_name": "Giraudet - Sauce Nantua",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 3100032444555",
+      "category": "Carbs",
+      "calories": 827.0,
+      "protein_g": 2.4,
+      "carbohydrates_g": 5.2,
+      "fat_g": 5.6,
+      "fiber_g": 0.0,
+      "sugar_g": 1.4,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 827.0 kcal vs Atwater 80.8 kcal (diff: 746.2 kcal, 90.2%)"
+      ],
+      "atwater_calculated": 80.8,
+      "atwater_diff": 746.2,
+      "atwater_diff_pct": 90.2,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_00381451",
+      "food_name": "Marks & Spencer - salmon and avocado rolls",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 00381451",
+      "category": "Protein",
+      "calories": 4.2,
+      "protein_g": 2.8,
+      "carbohydrates_g": 27.0,
+      "fat_g": 70.0,
+      "fiber_g": 1.4,
+      "sugar_g": 3.9,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 4.2 kcal vs Atwater 749.2 kcal (diff: 745.0 kcal, 99.4%)"
+      ],
+      "atwater_calculated": 749.2,
+      "atwater_diff": 745.0,
+      "atwater_diff_pct": 99.4,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0202143029102",
+      "food_name": "Brie à la truffe",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0202143029102",
+      "category": "Carbs",
+      "calories": 4.0,
+      "protein_g": 3.0,
+      "carbohydrates_g": 2.0,
+      "fat_g": 81.0,
+      "fiber_g": 0.0,
+      "sugar_g": 1.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 4.0 kcal vs Atwater 749.0 kcal (diff: 745.0 kcal, 99.5%)"
+      ],
+      "atwater_calculated": 749.0,
+      "atwater_diff": 745.0,
+      "atwater_diff_pct": 99.5,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2129969003452",
+      "food_name": "Migros - Lyonel de poulet",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2129969003452",
+      "category": "Carbs",
+      "calories": 850.0,
+      "protein_g": 14.0,
+      "carbohydrates_g": 1.0,
+      "fat_g": 5.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 850.0 kcal vs Atwater 105.0 kcal (diff: 745.0 kcal, 87.6%)"
+      ],
+      "atwater_calculated": 105.0,
+      "atwater_diff": 745.0,
+      "atwater_diff_pct": 87.6,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2400143005012",
+      "food_name": "Chistorras",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2400143005012",
+      "category": "Carbs",
+      "calories": 942.0,
+      "protein_g": 12.0,
+      "carbohydrates_g": 2.0,
+      "fat_g": 16.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.3,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 942.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 942.0 kcal vs Atwater 200.0 kcal (diff: 742.0 kcal, 78.8%)"
+      ],
+      "atwater_calculated": 200.0,
+      "atwater_diff": 742.0,
+      "atwater_diff_pct": 78.8,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2030500421034",
+      "food_name": "Auchan - Tarte aux fruits",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2030500421034",
+      "category": "Fruits",
+      "calories": 929.0,
+      "protein_g": 2.3,
+      "carbohydrates_g": 30.0,
+      "fat_g": 6.6,
+      "fiber_g": 0.0,
+      "sugar_g": 17.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 929.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 929.0 kcal vs Atwater 188.6 kcal (diff: 740.4 kcal, 79.7%)"
+      ],
+      "atwater_calculated": 188.6,
+      "atwater_diff": 740.4,
+      "atwater_diff_pct": 79.7,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_3046920022088",
+      "food_name": "Lindt - Excelllence 100 % Cocoa",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 3046920022088",
+      "category": "Snacks",
+      "calories": 64.5,
+      "protein_g": 3.7,
+      "carbohydrates_g": 1.9,
+      "fat_g": 86.8,
+      "fiber_g": 4.9,
+      "sugar_g": 0.1,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 64.5 kcal vs Atwater 803.6 kcal (diff: 739.1 kcal, 92.0%)"
+      ],
+      "atwater_calculated": 803.6,
+      "atwater_diff": 739.1,
+      "atwater_diff_pct": 92.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_02327853",
+      "food_name": "Tonno al naturale",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 02327853",
+      "category": "Carbs",
+      "calories": 844.0,
+      "protein_g": 1.6,
+      "carbohydrates_g": 0.0,
+      "fat_g": 11.1,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 844.0 kcal vs Atwater 106.3 kcal (diff: 737.7 kcal, 87.4%)"
+      ],
+      "atwater_calculated": 106.3,
+      "atwater_diff": 737.7,
+      "atwater_diff_pct": 87.4,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_00787871",
+      "food_name": "Marks & Spencer - Crispy aromatic quarter duck",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 00787871",
+      "category": "Carbs",
+      "calories": 7.8,
+      "protein_g": 12.2,
+      "carbohydrates_g": 16.0,
+      "fat_g": 70.0,
+      "fiber_g": 1.0,
+      "sugar_g": 6.2,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 7.8 kcal vs Atwater 742.8 kcal (diff: 735.0 kcal, 98.9%)"
+      ],
+      "atwater_calculated": 742.8,
+      "atwater_diff": 735.0,
+      "atwater_diff_pct": 98.9,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0078355550006",
+      "food_name": "The Greek Gods - Plain Traditional Greek Yogurt",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0078355550006",
+      "category": "Dairy",
+      "calories": 823.5,
+      "protein_g": 4.1,
+      "carbohydrates_g": 6.5,
+      "fat_g": 5.3,
+      "fiber_g": 0.0,
+      "sugar_g": 5.3,
+      "serving_weight_g": 227.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 823.5 kcal vs Atwater 90.1 kcal (diff: 733.4 kcal, 89.1%)"
+      ],
+      "atwater_calculated": 90.1,
+      "atwater_diff": 733.4,
+      "atwater_diff_pct": 89.1,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0888670184998",
+      "food_name": "Wellsley Farms - Avocado Oil",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0888670184998",
+      "category": "Fats & Nuts",
+      "calories": 857.1,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 14.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 14.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 857.1 kcal vs Atwater 126.0 kcal (diff: 731.1 kcal, 85.3%)"
+      ],
+      "atwater_calculated": 126.0,
+      "atwater_diff": 731.1,
+      "atwater_diff_pct": 85.3,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0069593120151",
+      "food_name": "Maison Orphée - Organic unrefined sunflower oil",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0069593120151",
+      "category": "Beverages",
+      "calories": 80.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 90.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 10.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_FAT",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Pure fat (90.0g) but reported calories only 80.0 kcal (expected ~800-900)",
+        "Gross Atwater discrepancy: reported 80.0 kcal vs Atwater 810.0 kcal (diff: 730.0 kcal, 90.1%)"
+      ],
+      "atwater_calculated": 810.0,
+      "atwater_diff": 730.0,
+      "atwater_diff_pct": 90.1,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_3217690060857",
+      "food_name": "Fruiss - Sirop Grenadine Framboise",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 3217690060857",
+      "category": "Beverages",
+      "calories": 32.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 8.0,
+      "fat_g": 81.0,
+      "fiber_g": 0.0,
+      "sugar_g": 8.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 32.0 kcal vs Atwater 761.0 kcal (diff: 729.0 kcal, 95.8%)"
+      ],
+      "atwater_calculated": 761.0,
+      "atwater_diff": 729.0,
+      "atwater_diff_pct": 95.8,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2884444006761",
+      "food_name": "Bananes Chips U Bio",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2884444006761",
+      "category": "Snacks",
+      "calories": 780.0,
+      "protein_g": 5.0,
+      "carbohydrates_g": 7.6,
+      "fat_g": 0.1,
+      "fiber_g": 0.0,
+      "sugar_g": 7.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 780.0 kcal vs Atwater 51.3 kcal (diff: 728.7 kcal, 93.4%)"
+      ],
+      "atwater_calculated": 51.3,
+      "atwater_diff": 728.7,
+      "atwater_diff_pct": 93.4,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0000131216020",
+      "food_name": "Madame Ashtroumlila Soins pour la peau",
+      "source_name": "Open Food Facts",
+      "source_citation": "Open Food Facts Barcode 0000131216020",
+      "category": "Carbs",
+      "calories": 55.0,
+      "protein_g": 1.0,
+      "carbohydrates_g": 1.0,
+      "fat_g": 86.0,
+      "fiber_g": 0.0,
+      "sugar_g": 1.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 55.0 kcal vs Atwater 782.0 kcal (diff: 727.0 kcal, 93.0%)"
+      ],
+      "atwater_calculated": 782.0,
+      "atwater_diff": 727.0,
+      "atwater_diff_pct": 93.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2012060711909",
+      "food_name": "Algues Lavers",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2012060711909",
+      "category": "Carbs",
+      "calories": 78.0,
+      "protein_g": 3.2,
+      "carbohydrates_g": 0.0,
+      "fat_g": 88.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 78.0 kcal vs Atwater 804.8 kcal (diff: 726.8 kcal, 90.3%)"
+      ],
+      "atwater_calculated": 804.8,
+      "atwater_diff": 726.8,
+      "atwater_diff_pct": 90.3,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0823143009040",
+      "food_name": "Karela pickle",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0823143009040",
+      "category": "Carbs",
+      "calories": 800.0,
+      "protein_g": 0.7,
+      "carbohydrates_g": 10.0,
+      "fat_g": 3.5,
+      "fiber_g": 0.0,
+      "sugar_g": 1.1,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 800.0 kcal vs Atwater 74.3 kcal (diff: 725.7 kcal, 90.7%)"
+      ],
+      "atwater_calculated": 74.3,
+      "atwater_diff": 725.7,
+      "atwater_diff_pct": 90.7,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0011848126234",
+      "food_name": "Salsa macha red sauce",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0011848126234",
+      "category": "Carbs",
+      "calories": 0.7,
+      "protein_g": 4.0,
+      "carbohydrates_g": 20.0,
+      "fat_g": 70.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 0.7 kcal vs Atwater 726.0 kcal (diff: 725.3 kcal, 99.9%)"
+      ],
+      "atwater_calculated": 726.0,
+      "atwater_diff": 725.3,
+      "atwater_diff_pct": 99.9,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_14419717",
+      "food_name": "8 mini-potas",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 14419717",
+      "category": "Carbs",
+      "calories": 941.0,
+      "protein_g": 6.3,
+      "carbohydrates_g": 28.0,
+      "fat_g": 9.0,
+      "fiber_g": 0.0,
+      "sugar_g": 4.4,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 941.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 941.0 kcal vs Atwater 218.2 kcal (diff: 722.8 kcal, 76.8%)"
+      ],
+      "atwater_calculated": 218.2,
+      "atwater_diff": 722.8,
+      "atwater_diff_pct": 76.8,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0088381139168",
+      "food_name": "Makita",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0088381139168",
+      "category": "Carbs",
+      "calories": 27.0,
+      "protein_g": 17.0,
+      "carbohydrates_g": 8.3,
+      "fat_g": 72.0,
+      "fiber_g": 5.4,
+      "sugar_g": 1.8,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 27.0 kcal vs Atwater 749.2 kcal (diff: 722.2 kcal, 96.4%)"
+      ],
+      "atwater_calculated": 749.2,
+      "atwater_diff": 722.2,
+      "atwater_diff_pct": 96.4,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2527700002168",
+      "food_name": "Pan de cereales",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2527700002168",
+      "category": "Carbs",
+      "calories": 939.0,
+      "protein_g": 7.6,
+      "carbohydrates_g": 38.0,
+      "fat_g": 3.9,
+      "fiber_g": 0.0,
+      "sugar_g": 1.3,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 939.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 939.0 kcal vs Atwater 217.5 kcal (diff: 721.5 kcal, 76.8%)"
+      ],
+      "atwater_calculated": 217.5,
+      "atwater_diff": 721.5,
+      "atwater_diff_pct": 76.8,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0239348020801",
+      "food_name": "Jambon cuit supérieur porc bourguignon-2 tranches",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0239348020801",
+      "category": "Carbs",
+      "calories": 942.0,
+      "protein_g": 16.0,
+      "carbohydrates_g": 0.9,
+      "fat_g": 17.1,
+      "fiber_g": 0.0,
+      "sugar_g": 0.4,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 942.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 942.0 kcal vs Atwater 221.5 kcal (diff: 720.5 kcal, 76.5%)"
+      ],
+      "atwater_calculated": 221.5,
+      "atwater_diff": 720.5,
+      "atwater_diff_pct": 76.5,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_00826473",
+      "food_name": "Garden gourmets - Pavé gourmand fromage",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 00826473",
+      "category": "Carbs",
+      "calories": 947.0,
+      "protein_g": 16.2,
+      "carbohydrates_g": 15.4,
+      "fat_g": 10.4,
+      "fiber_g": 3.5,
+      "sugar_g": 0.9,
+      "serving_weight_g": 90.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 947.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 947.0 kcal vs Atwater 220.0 kcal (diff: 720.0 kcal, 76.0%)"
+      ],
+      "atwater_calculated": 220.0,
+      "atwater_diff": 720.0,
+      "atwater_diff_pct": 76.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0207306013714",
+      "food_name": "Museau de bœuf lyonnaise",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0207306013714",
+      "category": "Carbs",
+      "calories": 123.0,
+      "protein_g": 9.5,
+      "carbohydrates_g": 1.0,
+      "fat_g": 89.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.7,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 123.0 kcal vs Atwater 843.0 kcal (diff: 720.0 kcal, 85.4%)"
+      ],
+      "atwater_calculated": 843.0,
+      "atwater_diff": 720.0,
+      "atwater_diff_pct": 85.4,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2157923006300",
+      "food_name": "Migros - Rôti haché facon ménagere",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2157923006300",
+      "category": "Carbs",
+      "calories": 950.0,
+      "protein_g": 16.0,
+      "carbohydrates_g": 1.0,
+      "fat_g": 18.0,
+      "fiber_g": 0.0,
+      "sugar_g": 1.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 950.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 950.0 kcal vs Atwater 230.0 kcal (diff: 720.0 kcal, 75.8%)"
+      ],
+      "atwater_calculated": 230.0,
+      "atwater_diff": 720.0,
+      "atwater_diff_pct": 75.8,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0207620009844",
+      "food_name": "Salade chou comte jambon",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0207620009844",
+      "category": "Vegetables",
+      "calories": 944.5,
+      "protein_g": 9.7,
+      "carbohydrates_g": 2.5,
+      "fat_g": 19.6,
+      "fiber_g": 0.0,
+      "sugar_g": 2.2,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 944.5 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 944.5 kcal vs Atwater 225.2 kcal (diff: 719.3 kcal, 76.2%)"
+      ],
+      "atwater_calculated": 225.2,
+      "atwater_diff": 719.3,
+      "atwater_diff_pct": 76.2,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2282868079574",
+      "food_name": "Maison Milhau - 1/4 jambon sec entier",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2282868079574",
+      "category": "Carbs",
+      "calories": 944.0,
+      "protein_g": 29.5,
+      "carbohydrates_g": 0.5,
+      "fat_g": 11.8,
+      "fiber_g": 0.0,
+      "sugar_g": 0.4,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 944.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 944.0 kcal vs Atwater 226.2 kcal (diff: 717.8 kcal, 76.0%)"
+      ],
+      "atwater_calculated": 226.2,
+      "atwater_diff": 717.8,
+      "atwater_diff_pct": 76.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2482133027884",
+      "food_name": "Crepinettes au cognac",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2482133027884",
+      "category": "Carbs",
+      "calories": 937.0,
+      "protein_g": 15.0,
+      "carbohydrates_g": 1.8,
+      "fat_g": 17.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.8,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 937.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 937.0 kcal vs Atwater 220.2 kcal (diff: 716.8 kcal, 76.5%)"
+      ],
+      "atwater_calculated": 220.2,
+      "atwater_diff": 716.8,
+      "atwater_diff_pct": 76.5,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0201237037368",
+      "food_name": "Bachoco - Alitas Naturales",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0201237037368",
+      "category": "Carbs",
+      "calories": 942.7,
+      "protein_g": 18.9,
+      "carbohydrates_g": 3.9,
+      "fat_g": 15.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 942.7 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 942.7 kcal vs Atwater 226.2 kcal (diff: 716.5 kcal, 76.0%)"
+      ],
+      "atwater_calculated": 226.2,
+      "atwater_diff": 716.5,
+      "atwater_diff_pct": 76.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2004060016306",
+      "food_name": "Gutbio - Eco cilantro",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2004060016306",
+      "category": "Carbs",
+      "calories": 900.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 1.0,
+      "fat_g": 20.0,
+      "fiber_g": 0.0,
+      "sugar_g": 1.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 900.0 kcal vs Atwater 184.0 kcal (diff: 716.0 kcal, 79.6%)"
+      ],
+      "atwater_calculated": 184.0,
+      "atwater_diff": 716.0,
+      "atwater_diff_pct": 79.6,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0294121022830",
+      "food_name": "Saucisse fine aux herbes",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0294121022830",
+      "category": "Carbs",
+      "calories": 933.0,
+      "protein_g": 15.0,
+      "carbohydrates_g": 1.2,
+      "fat_g": 17.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.5,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 933.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 933.0 kcal vs Atwater 217.8 kcal (diff: 715.2 kcal, 76.7%)"
+      ],
+      "atwater_calculated": 217.8,
+      "atwater_diff": 715.2,
+      "atwater_diff_pct": 76.7,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2902095032905",
+      "food_name": "Chapon noir fermier",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2902095032905",
+      "category": "Carbs",
+      "calories": 841.0,
+      "protein_g": 0.1,
+      "carbohydrates_g": 0.0,
+      "fat_g": 14.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 841.0 kcal vs Atwater 126.4 kcal (diff: 714.6 kcal, 85.0%)"
+      ],
+      "atwater_calculated": 126.4,
+      "atwater_diff": 714.6,
+      "atwater_diff_pct": 85.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0204021002627",
+      "food_name": "Dejeunette st eloi",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0204021002627",
+      "category": "Carbs",
+      "calories": 930.0,
+      "protein_g": 7.3,
+      "carbohydrates_g": 45.0,
+      "fat_g": 0.7,
+      "fiber_g": 0.0,
+      "sugar_g": 1.7,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 930.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 930.0 kcal vs Atwater 215.5 kcal (diff: 714.5 kcal, 76.8%)"
+      ],
+      "atwater_calculated": 215.5,
+      "atwater_diff": 714.5,
+      "atwater_diff_pct": 76.8,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2303555007974",
+      "food_name": "Vacuno relleno de pasa y piñones",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2303555007974",
+      "category": "Carbs",
+      "calories": 941.0,
+      "protein_g": 15.7,
+      "carbohydrates_g": 1.8,
+      "fat_g": 17.4,
+      "fiber_g": 0.0,
+      "sugar_g": 1.7,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 941.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 941.0 kcal vs Atwater 226.6 kcal (diff: 714.4 kcal, 75.9%)"
+      ],
+      "atwater_calculated": 226.6,
+      "atwater_diff": 714.4,
+      "atwater_diff_pct": 75.9,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0752830084063",
+      "food_name": "G Fuel FazeBerry",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0752830084063",
+      "category": "Fruits",
+      "calories": 885.7,
+      "protein_g": 0.0,
+      "carbohydrates_g": 42.9,
+      "fat_g": 0.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 885.7 kcal vs Atwater 171.6 kcal (diff: 714.1 kcal, 80.6%)"
+      ],
+      "atwater_calculated": 171.6,
+      "atwater_diff": 714.1,
+      "atwater_diff_pct": 80.6,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_3257984481388",
+      "food_name": "Cora Degustation - Pizza Jambon Cuit",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 3257984481388",
+      "category": "Fast Food / Rest.",
+      "calories": 937.0,
+      "protein_g": 9.4,
+      "carbohydrates_g": 32.1,
+      "fat_g": 5.7,
+      "fiber_g": 2.8,
+      "sugar_g": 4.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 937.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 937.0 kcal vs Atwater 217.3 kcal (diff: 714.1 kcal, 76.2%)"
+      ],
+      "atwater_calculated": 217.3,
+      "atwater_diff": 714.1,
+      "atwater_diff_pct": 76.2,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0207179025586",
+      "food_name": "E.Leclerc - Mangues lamelles",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0207179025586",
+      "category": "Carbs",
+      "calories": 938.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 56.0,
+      "fat_g": 0.0,
+      "fiber_g": 0.0,
+      "sugar_g": 40.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 938.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 938.0 kcal vs Atwater 224.0 kcal (diff: 714.0 kcal, 76.1%)"
+      ],
+      "atwater_calculated": 224.0,
+      "atwater_diff": 714.0,
+      "atwater_diff_pct": 76.1,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2323477009344",
+      "food_name": "Squacquerone La Buona Romagna",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2323477009344",
+      "category": "Carbs",
+      "calories": 941.0,
+      "protein_g": 13.0,
+      "carbohydrates_g": 1.0,
+      "fat_g": 19.0,
+      "fiber_g": 0.0,
+      "sugar_g": 1.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 941.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 941.0 kcal vs Atwater 227.0 kcal (diff: 714.0 kcal, 75.9%)"
+      ],
+      "atwater_calculated": 227.0,
+      "atwater_diff": 714.0,
+      "atwater_diff_pct": 75.9,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2601946002813",
+      "food_name": "Salsiccia fresca spirale rossa piccante",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2601946002813",
+      "category": "Carbs",
+      "calories": 865.0,
+      "protein_g": 0.4,
+      "carbohydrates_g": 5.4,
+      "fat_g": 14.2,
+      "fiber_g": 0.0,
+      "sugar_g": 1.7,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 865.0 kcal vs Atwater 151.0 kcal (diff: 714.0 kcal, 82.5%)"
+      ],
+      "atwater_calculated": 151.0,
+      "atwater_diff": 714.0,
+      "atwater_diff_pct": 82.5,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2590708001990",
+      "food_name": "Jamón a tiras",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2590708001990",
+      "category": "Carbs",
+      "calories": 934.0,
+      "protein_g": 28.0,
+      "carbohydrates_g": 0.1,
+      "fat_g": 12.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 934.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 934.0 kcal vs Atwater 220.4 kcal (diff: 713.6 kcal, 76.4%)"
+      ],
+      "atwater_calculated": 220.4,
+      "atwater_diff": 713.6,
+      "atwater_diff_pct": 76.4,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2187045022032",
+      "food_name": "Carre cuit s/os Fume Choix",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2187045022032",
+      "category": "Carbs",
+      "calories": 939.0,
+      "protein_g": 19.7,
+      "carbohydrates_g": 1.8,
+      "fat_g": 15.5,
+      "fiber_g": 0.0,
+      "sugar_g": 1.8,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 939.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 939.0 kcal vs Atwater 225.5 kcal (diff: 713.5 kcal, 76.0%)"
+      ],
+      "atwater_calculated": 225.5,
+      "atwater_diff": 713.5,
+      "atwater_diff_pct": 76.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0121974088983",
+      "food_name": "Pifferino multicereal",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0121974088983",
+      "category": "Carbs",
+      "calories": 930.0,
+      "protein_g": 7.8,
+      "carbohydrates_g": 33.0,
+      "fat_g": 6.0,
+      "fiber_g": 0.0,
+      "sugar_g": 5.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 930.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 930.0 kcal vs Atwater 217.2 kcal (diff: 712.8 kcal, 76.6%)"
+      ],
+      "atwater_calculated": 217.2,
+      "atwater_diff": 712.8,
+      "atwater_diff_pct": 76.6,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2457886008480",
+      "food_name": "Bresaola di maiale",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2457886008480",
+      "category": "Carbs",
+      "calories": 753.0,
+      "protein_g": 3.0,
+      "carbohydrates_g": 0.5,
+      "fat_g": 3.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.5,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 753.0 kcal vs Atwater 41.0 kcal (diff: 712.0 kcal, 94.6%)"
+      ],
+      "atwater_calculated": 41.0,
+      "atwater_diff": 712.0,
+      "atwater_diff_pct": 94.6,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2000000082086",
+      "food_name": "Le Chocolatier Ivoirien - Chocolat noir nature",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2000000082086",
+      "category": "Snacks",
+      "calories": 77.4,
+      "protein_g": 0.0,
+      "carbohydrates_g": 19.5,
+      "fat_g": 79.0,
+      "fiber_g": 0.0,
+      "sugar_g": 19.1,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 77.4 kcal vs Atwater 789.0 kcal (diff: 711.6 kcal, 90.2%)"
+      ],
+      "atwater_calculated": 789.0,
+      "atwater_diff": 711.6,
+      "atwater_diff_pct": 90.2,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2244494034372",
+      "food_name": "Langouille de Grand Lieu",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2244494034372",
+      "category": "Carbs",
+      "calories": 942.0,
+      "protein_g": 24.0,
+      "carbohydrates_g": 1.0,
+      "fat_g": 14.5,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 942.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 942.0 kcal vs Atwater 230.5 kcal (diff: 711.5 kcal, 75.5%)"
+      ],
+      "atwater_calculated": 230.5,
+      "atwater_diff": 711.5,
+      "atwater_diff_pct": 75.5,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0214011704325",
+      "food_name": "Rillette d'oie",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0214011704325",
+      "category": "Carbs",
+      "calories": 935.0,
+      "protein_g": 20.0,
+      "carbohydrates_g": 0.1,
+      "fat_g": 16.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.1,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 935.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 935.0 kcal vs Atwater 224.4 kcal (diff: 710.6 kcal, 76.0%)"
+      ],
+      "atwater_calculated": 224.4,
+      "atwater_diff": 710.6,
+      "atwater_diff_pct": 76.0,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_0022506416376",
+      "food_name": "Spectrum - Walnut Oil Expeller Pressed Refined",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 0022506416376",
+      "category": "Fats & Nuts",
+      "calories": 800.0,
+      "protein_g": 0.0,
+      "carbohydrates_g": 0.0,
+      "fat_g": 10.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.0,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Gross Atwater discrepancy: reported 800.0 kcal vs Atwater 90.0 kcal (diff: 710.0 kcal, 88.8%)"
+      ],
+      "atwater_calculated": 90.0,
+      "atwater_diff": 710.0,
+      "atwater_diff_pct": 88.8,
+      "audit_confidence": "HIGH"
+    },
+    {
+      "id": "off_2238522037725",
+      "food_name": "Mix saucisserie 3x2",
+      "source_name": "Open Food Facts Bulk Stream",
+      "source_citation": "Open Food Facts Barcode 2238522037725",
+      "category": "Carbs",
+      "calories": 935.0,
+      "protein_g": 17.0,
+      "carbohydrates_g": 1.0,
+      "fat_g": 17.0,
+      "fiber_g": 0.0,
+      "sugar_g": 0.6,
+      "serving_weight_g": 100.0,
+      "status": "invalid",
+      "severity": "CRITICAL",
+      "reason_codes": [
+        "CALORIE_DENSITY_EXTREME",
+        "MACRO_CALORIE_MISMATCH_SEVERE"
+      ],
+      "validation_notes": [
+        "Calorie density 935.0 kcal/100g at extreme upper theoretical limit",
+        "Gross Atwater discrepancy: reported 935.0 kcal vs Atwater 225.0 kcal (diff: 710.0 kcal, 75.9%)"
+      ],
+      "atwater_calculated": 225.0,
+      "atwater_diff": 710.0,
+      "atwater_diff_pct": 75.9,
+      "audit_confidence": "HIGH"
+    }
+  ]
+}

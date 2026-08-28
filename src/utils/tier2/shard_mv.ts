@@ -2,7 +2,7 @@ import { NIFood } from "../../types";
 
 type RawTuple = [string, number, number, number, number, string, number];
 
-const RAW: RawTuple[] = JSON.parse(`[["MV Vargas - Peppered Beef Jerky",321.4,50.0,7.1,8.9,"Protein",28.0],["MVP - Humavol X2",95.0,65.0,17.5,2.5,"Carbs",100.0],["Mövenpick - Sauce à salade",414.6,0.7,1.7,45.0,"Vegetables",100.0],["Mövenpick - Coeur de saumon. Fume",165.0,23.0,0.5,11.0,"Protein",110.0],["Mövenpick - cœur de sumon fumé",195.0,23.0,0.5,11.0,"Protein",100.0],["MV - Pork Sisig",199.0,21.0,4.0,11.0,"Protein",100.0],["Mövenpick - Saumon sauvage coho",109.0,25.0,0.7,1.0,"Carbs",110.0],["Mövenpick - Rauchlachs-Tatar bio",200.0,15.0,0.6,15.0,"Carbs",100.0]]`);
+const RAW: RawTuple[] = JSON.parse(`[["MV Vargas - Peppered Beef Jerky",321.4,50.0,7.1,8.9,"Protein",28.0],["Mövenpick - Sauce à salade",414.6,0.7,1.7,45.0,"Vegetables",100.0],["Mövenpick - Coeur de saumon. Fume",165.0,23.0,0.5,11.0,"Protein",110.0],["Mövenpick - cœur de sumon fumé",195.0,23.0,0.5,11.0,"Protein",100.0],["MV - Pork Sisig",199.0,21.0,4.0,11.0,"Protein",100.0],["Mövenpick - Saumon sauvage coho",109.0,25.0,0.7,1.0,"Carbs",110.0],["Mövenpick - Rauchlachs-Tatar bio",200.0,15.0,0.6,15.0,"Carbs",100.0]]`);
 
 export const SHARD: NIFood[] = RAW.map(t => ({
   name: t[0],

@@ -2,7 +2,7 @@ import { NIFood } from "../../types";
 
 type RawTuple = [string, number, number, number, number, string, number];
 
-const RAW: RawTuple[] = JSON.parse(`[["Oquendo selección",32.0,17.1,1.3,11.3,"Carbs",100.0],["Oquendo - Café Molido Bio Descafeinado",308.0,16.0,9.0,11.0,"Beverages",100.0]]`);
+const RAW: RawTuple[] = JSON.parse(`[["Oquendo - Café Molido Bio Descafeinado",308.0,16.0,9.0,11.0,"Beverages",100.0]]`);
 
 export const SHARD: NIFood[] = RAW.map(t => ({
   name: t[0],

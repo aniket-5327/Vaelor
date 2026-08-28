@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
 """
-generate_tiered_databases.py — Generates Tier 1 Core (~15,000 foods) and Tier 2 Extended (~485,000 foods)
-from docs/data/canonical_food_database_v4.jsonl for Vaelor's Nutritional Intelligence.
+generate_tiered_databases.py — Generates Tier 1 Core (15,000 foods) and Tier 2 Extended (473,335 foods)
+from docs/data/canonical_food_database_v4.jsonl.gz for Vaelor's Nutritional Intelligence.
+Enforces validation gate and quarantine candidate exclusion.
 """
 
 import json
 import os
 import sys
 import re
+import gzip
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JSONL_INPUT = os.path.join(REPO_ROOT, "docs", "data", "canonical_food_database_v4.jsonl")
+QUARANTINE_INPUT = os.path.join(REPO_ROOT, "docs", "data", "nutrition_quarantine_candidates.jsonl")
 CORE_OUTPUT_TS = os.path.join(REPO_ROOT, "src", "utils", "niCoreDatabase.generated.ts")
 EXTENDED_OUTPUT_TS = os.path.join(REPO_ROOT, "src", "utils", "niExtendedDatabase.generated.ts")
 
 TIER1_TARGET_SIZE = 15000
+EXPECTED_QUARANTINE_COUNT = 11664
+EXPECTED_PRODUCTION_COUNT = 488335
 
 COMMON_STAPLE_KEYWORDS = {
     "rice", "bread", "milk", "egg", "chicken", "beef", "pork", "salmon", "tuna", "fish",
@@ -33,21 +38,48 @@ def is_high_value_staple(food_name, category):
     return any(w in COMMON_STAPLE_KEYWORDS for w in words)
 
 def generate_tiered_databases():
-    print(f"Reading {JSONL_INPUT}...")
+    # 1. Load quarantine candidate IDs
+    quarantine_ids = set()
+    if os.path.exists(QUARANTINE_INPUT):
+        with open(QUARANTINE_INPUT, "r", encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    quarantine_ids.add(json.loads(line)["id"])
+        print(f"Loaded {len(quarantine_ids):,} quarantine IDs from {QUARANTINE_INPUT}")
+    else:
+        print(f"WARNING: Quarantine input not found at {QUARANTINE_INPUT}")
+
+    assert len(quarantine_ids) == EXPECTED_QUARANTINE_COUNT, f"Expected {EXPECTED_QUARANTINE_COUNT} quarantine IDs, got {len(quarantine_ids)}"
+
+    # 2. Determine input path
+    gz_path = JSONL_INPUT + ".gz" if not os.path.exists(JSONL_INPUT) else JSONL_INPUT
+    if gz_path.endswith(".gz"):
+        open_fn = lambda: gzip.open(gz_path, "rt", encoding="utf-8")
+    else:
+        open_fn = lambda: open(gz_path, "r", encoding="utf-8")
+
+    print(f"Reading {gz_path}...")
     
     tier1_records = []
     tier2_records = []
-    
     tier1_ids = set()
-    
     all_records = []
-    with open(JSONL_INPUT, "r", encoding="utf-8") as f:
+    quarantined_filtered = 0
+
+    with open_fn() as f:
         for line in f:
             if line.strip():
-                all_records.append(json.loads(line))
+                r = json.loads(line)
+                doc_id = r.get("id")
+                if doc_id in quarantine_ids:
+                    quarantined_filtered += 1
+                    continue
+                all_records.append(r)
                 
     total_count = len(all_records)
-    print(f"Total canonical records loaded: {total_count:,}")
+    print(f"Total production-eligible canonical records loaded: {total_count:,} (Quarantined filtered: {quarantined_filtered:,})")
+    assert quarantined_filtered == EXPECTED_QUARANTINE_COUNT, f"Expected {EXPECTED_QUARANTINE_COUNT} filtered, got {quarantined_filtered}"
+    assert total_count == EXPECTED_PRODUCTION_COUNT, f"Expected {EXPECTED_PRODUCTION_COUNT} production records, got {total_count}"
     
     # 1. Mandatory Tier 1 Sources (Vaelor Native, ICMR-NIN, USDA Foundation, USDA SR Legacy)
     for item in all_records:
@@ -78,7 +110,6 @@ def generate_tiered_databases():
         name = item.get("food_name", "")
         cat = item.get("category", "")
         
-        # Only add clean high-value foods
         if len(tier1_records) < TIER1_TARGET_SIZE:
             if is_high_value_staple(name, cat):
                 tier1_records.append(item)
@@ -105,6 +136,8 @@ def generate_tiered_databases():
     print(f"Final Tier 2 (Extended) record count: {len(tier2_records):,}")
     print(f"Sum verified: {len(tier1_records) + len(tier2_records):,} == {total_count:,}")
     
+    assert len(tier1_records) == TIER1_TARGET_SIZE, f"Expected {TIER1_TARGET_SIZE} Tier 1 records, got {len(tier1_records)}"
+    assert len(tier2_records) == (EXPECTED_PRODUCTION_COUNT - TIER1_TARGET_SIZE), f"Expected {EXPECTED_PRODUCTION_COUNT - TIER1_TARGET_SIZE} Tier 2 records, got {len(tier2_records)}"
     assert len(tier1_records) + len(tier2_records) == total_count, "Record count mismatch!"
     
     def write_ts_database(records, out_path, const_name):
@@ -117,7 +150,8 @@ def generate_tiered_databases():
             carb = round(float(r.get("carbohydrates_g", 0.0)), 1)
             fat = round(float(r.get("fat_g", 0.0)), 1)
             cat = r.get("category", "General")
-            serv_g = round(float(r.get("serving_weight_g", 100.0)), 1)
+            raw_serv = float(r.get("serving_weight_g", 100.0) or 100.0)
+            serv_g = round(raw_serv if raw_serv > 0 else 100.0, 1)
             
             # Format: [name, cal, pro, carb, fat, category, gramsPerServing]
             tuples.append([name, cal, pro, carb, fat, cat, serv_g])
@@ -126,7 +160,7 @@ def generate_tiered_databases():
         escaped_json = json_str.replace('\\', '\\\\').replace('`', '\\`').replace('$', '\\$')
         
         ts_code = f"""// AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
-// Generated from canonical_food_database_v4.jsonl.
+// Generated from canonical_food_database_v4.jsonl.gz (Filtered for quarantine exclusions).
 // Total records: {len(records):,}
 
 import {{ NIFood }} from "../types";
@@ -152,8 +186,7 @@ export const {const_name}: NIFood[] = RAW_DATA.map((t) => ({{
         print(f"Generated {out_path} ({size_mb:.2f} MB)")
 
     write_ts_database(tier1_records, CORE_OUTPUT_TS, "NI_CORE_DATABASE_GENERATED")
-    write_ts_database(tier2_records, EXTENDED_OUTPUT_TS, "NI_EXTENDED_DATABASE_GENERATED")
-    print("Tiered database generation completed successfully!\n")
+    print("Tier 1 database generation completed successfully!\n")
 
 if __name__ == "__main__":
     generate_tiered_databases()

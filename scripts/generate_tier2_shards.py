@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
 """
-generate_tier2_shards.py — Partitions Tier 2 Extended Database (~485,000 foods)
+generate_tier2_shards.py — Partitions Tier 2 Extended Database (473,335 foods)
 into efficient, on-demand token shards for Vaelor's Nutritional Intelligence.
+Enforces validation gate and quarantine candidate exclusion.
 """
 
 import json
 import os
 import re
 import sys
+import gzip
 from collections import defaultdict
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JSONL_INPUT = os.path.join(REPO_ROOT, "docs", "data", "canonical_food_database_v4.jsonl")
+QUARANTINE_INPUT = os.path.join(REPO_ROOT, "docs", "data", "nutrition_quarantine_candidates.jsonl")
 SHARDS_DIR = os.path.join(REPO_ROOT, "src", "utils", "tier2")
 
 TIER1_TARGET_SIZE = 15000
+EXPECTED_QUARANTINE_COUNT = 11664
+EXPECTED_PRODUCTION_COUNT = 488335
+EXPECTED_TIER2_COUNT = 473335
 
 COMMON_STAPLE_KEYWORDS = {
     "rice", "bread", "milk", "egg", "chicken", "beef", "pork", "salmon", "tuna", "fish",
@@ -30,8 +36,8 @@ COMMON_STAPLE_KEYWORDS = {
 def normalize_text(text):
     if not text: return ""
     text = text.lower()
-    text = re.sub(r"['’‘`\-–—_]", "", text)
-    text = re.sub(r"[.,/#!$%^&*;:{}=~()[\]]", " ", text)
+    text = re.sub(r"['’‘`]", "", text)
+    text = re.sub(r"[-–—_.,/#!$%^&*;:{}=~()[\]]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     return text
 
@@ -40,27 +46,28 @@ def is_high_value_staple(food_name, category):
     words = re.findall(r'[a-z0-9]+', name_lower)
     return any(w in COMMON_STAPLE_KEYWORDS for w in words)
 
-def get_shard_keys(norm_name):
-    words = norm_name.split()
-    keys = set()
-    for w in words:
-        clean_w = re.sub(r'[^a-z0-9]', '', w)
-        if len(clean_w) >= 2:
-            keys.add(clean_w[:2])
-        elif len(clean_w) == 1:
-            keys.add(clean_w)
-    if not keys:
-        keys.add("_other")
-    return keys
-
 def generate_shards():
     os.makedirs(SHARDS_DIR, exist_ok=True)
+    
+    # 1. Load quarantine IDs
+    quarantine_ids = set()
+    if os.path.exists(QUARANTINE_INPUT):
+        with open(QUARANTINE_INPUT, "r", encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    quarantine_ids.add(json.loads(line)["id"])
+        print(f"Loaded {len(quarantine_ids):,} quarantine IDs from {QUARANTINE_INPUT}")
+    else:
+        print(f"WARNING: Quarantine input not found at {QUARANTINE_INPUT}")
+
+    assert len(quarantine_ids) == EXPECTED_QUARANTINE_COUNT, f"Expected {EXPECTED_QUARANTINE_COUNT} quarantine IDs, got {len(quarantine_ids)}"
+
     tier1_ids = set()
     all_records = []
+    quarantined_filtered = 0
     
     gz_path = JSONL_INPUT + ".gz" if not os.path.exists(JSONL_INPUT) else JSONL_INPUT
     if gz_path.endswith(".gz"):
-        import gzip
         open_fn = lambda: gzip.open(gz_path, "rt", encoding="utf-8")
     else:
         open_fn = lambda: open(gz_path, "r", encoding="utf-8")
@@ -68,10 +75,17 @@ def generate_shards():
     with open_fn() as f:
         for line in f:
             if line.strip():
-                all_records.append(json.loads(line))
+                r = json.loads(line)
+                doc_id = r.get("id")
+                if doc_id in quarantine_ids:
+                    quarantined_filtered += 1
+                    continue
+                all_records.append(r)
                 
     total_count = len(all_records)
-    print(f"Total canonical records loaded: {total_count:,}")
+    print(f"Total production-eligible records loaded: {total_count:,} (Quarantined filtered: {quarantined_filtered:,})")
+    assert quarantined_filtered == EXPECTED_QUARANTINE_COUNT, f"Expected {EXPECTED_QUARANTINE_COUNT} filtered, got {quarantined_filtered}"
+    assert total_count == EXPECTED_PRODUCTION_COUNT, f"Expected {EXPECTED_PRODUCTION_COUNT} production records, got {total_count}"
     
     # 1. Mandatory Tier 1 Sources
     for item in all_records:
@@ -109,10 +123,9 @@ def generate_shards():
     tier2_records = [item for item in all_records if item.get("id", "") not in tier1_ids]
     print(f"Tier 1 core records: {len(tier1_ids):,}")
     print(f"Tier 2 extended records to shard: {len(tier2_records):,}")
+    assert len(tier1_ids) == TIER1_TARGET_SIZE, f"Expected {TIER1_TARGET_SIZE} Tier 1 records, got {len(tier1_ids)}"
+    assert len(tier2_records) == EXPECTED_TIER2_COUNT, f"Expected {EXPECTED_TIER2_COUNT} Tier 2 records, got {len(tier2_records)}"
     
-    # Group by first 2 chars of normalized name for primary shard, plus secondary word prefixes
-    # To keep storage compact, each record belongs to its primary prefix shard (e.g. "subway veggie" -> "su")
-    # For secondary tokens, we build a compact index mapping secondary prefixes to shard names
     primary_shards = defaultdict(list)
     
     for r in tier2_records:
@@ -126,7 +139,8 @@ def generate_shards():
         carb = round(float(r.get("carbohydrates_g", 0.0)), 1)
         fat = round(float(r.get("fat_g", 0.0)), 1)
         cat = r.get("category", "General")
-        serv_g = round(float(r.get("serving_weight_g", 100.0)), 1)
+        raw_serv = float(r.get("serving_weight_g", 100.0) or 100.0)
+        serv_g = round(raw_serv if raw_serv > 0 else 100.0, 1)
         
         # Tuple format: [name, cal, pro, carb, fat, category, serving_g]
         primary_shards[p].append([name, cal, pro, carb, fat, cat, serv_g])

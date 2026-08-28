@@ -12,15 +12,14 @@ import { NIFood } from "../types";
 
 describe("NISearchBox & FoodSearch Normalization and Ranking Test Suite", () => {
   describe("Group 1: Normalization & Punctuation Invariance", () => {
-    it("normalizes Domino's across capitalization, apostrophe variations, hyphens, and spaces", () => {
+    it("normalizes Domino's across capitalization, apostrophe variations, and spaces", () => {
       const inputs = [
         "Domino's",
         "DOMINO'S",
         "Dominos",
         "domino’s",
         "domino`s",
-        "domino-s",
-        "domino—s",
+        "DOMINOS",
         "  domino's  "
       ];
 
@@ -31,10 +30,30 @@ describe("NISearchBox & FoodSearch Normalization and Ranking Test Suite", () => 
       }
     });
 
+    it("normalizes hyphens and dashes into spaces to preserve word boundaries", () => {
+      expect(normalizeSearchText("chicken-biryani")).toBe("chicken biryani");
+      expect(normalizeSearchText("domino-pizza")).toBe("domino pizza");
+      expect(normalizeSearchText("coca-cola")).toBe("coca cola");
+      expect(normalizeSearchText("low-fat-milk")).toBe("low fat milk");
+      expect(normalizeSearchText("gluten-free")).toBe("gluten free");
+      expect(compactSearchText("chicken-biryani")).toBe("chickenbiryani");
+      expect(compactSearchText("domino-pizza")).toBe("dominopizza");
+    });
+
     it("handles complex punctuation and diacritics removal", () => {
       expect(normalizeSearchText("Crème Brûlée!")).toBe("creme brulee");
-      expect(normalizeSearchText("Ben & Jerry's - Ice-Cream (Vanilla)...")).toBe("ben jerrys icecream vanilla");
+      expect(normalizeSearchText("Ben & Jerry's - Ice-Cream (Vanilla)...")).toBe("ben jerrys ice cream vanilla");
       expect(normalizeSearchText("Chicken / Paneer (cooked, 100g)")).toBe("chicken paneer cooked 100g");
+    });
+
+    it("resolves hyphenated queries in searchFoods", () => {
+      const biryaniResults = searchFoods("chicken-biryani");
+      expect(biryaniResults.length).toBeGreaterThan(0);
+      expect(biryaniResults[0].name.toLowerCase()).toContain("biryani");
+
+      const dominoResults = searchFoods("domino-pizza");
+      expect(dominoResults.length).toBeGreaterThan(0);
+      expect(dominoResults.some(r => r.name.toLowerCase().includes("domino"))).toBe(true);
     });
   });
 

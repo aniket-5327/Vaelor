@@ -4799,6 +4799,309 @@ src/utils/consent.test.ts
 - Added unit tests 14–21 to `src/utils/consent.test.ts` covering all required regression test scenarios.
 - Verification passed: `npm test` (407 passed), `npm run lint` (0 errors), `npm run build` succeeded.
 
+---
+
+## Task 37 — Canonical Food Database Stage 1 Structural & Metadata Remediation
+**Status:** DONE
+
+### OBJECTIVE
+Remediate 23 non-positive serving weights and 3 geographic duplicate codes across `docs/data/canonical_food_database_v4.jsonl.gz`, and update database generation scripts to clamp invalid serving weights to default fallback (100.0g) during TS shard generation.
+
+### FILES IN SCOPE
+`docs/data/canonical_food_database_v4.jsonl.gz`
+`scripts/generate_tiered_databases.py`
+`scripts/generate_tier2_shards.py`
+`src/utils/niCoreDatabase.generated.ts`
+`src/utils/tier2/` (regenerated shard files and index)
+Nothing else. If the change appears to require another file, stop and say so before editing it.
+
+### WHY
+During the Stage 1 Food Database Audit, 23 records in `docs/data/canonical_food_database_v4.jsonl.gz` were measured with non-positive serving weight (`serving_weight_g: 0.0`), e.g.:
+- `off_00004900` ('Entenmann\'s - blueberry muffins')
+- `off_00004902` ('Muscle milk - pearl milling company maple pancake on the go')
+- `off_00004904` ('Sun Chips - Garden Salsa')
+
+When imported into runtime shards (`src/utils/tier2/` and `src/utils/niCoreDatabase.generated.ts`), these foods receive `gramsPerServing: 0.0`. In `src/components/ProgressScreen.tsx:2368`, the serving unit button checks:
+```ts
+if (u === "serving") return !!(niSelected?.gramsPerServing && niSelected.gramsPerServing > 0);
+```
+Because `0.0 > 0` is false, the serving unit button is hidden for these foods, disabling serving-based logging.
+
+Additionally, the geographic metadata in Canonical v4 contains 3 duplicate country/region naming representations:
+1. `'US'` (5,496 records) alongside `'United States'` (75,901 records)
+2. `'IN'` (1,910 records) alongside `'India'` (52,635 records)
+3. `'GLOBAL'` (119 records) alongside `'Global'` (33,249 records)
+
+In `scripts/generate_tiered_databases.py:120` and `scripts/generate_tier2_shards.py:129`:
+```python
+serv_g = round(float(r.get("serving_weight_g", 100.0)), 1)
+```
+A zero `serving_weight_g` evaluates to `0.0` rather than the default `100.0` because `r.get("serving_weight_g")` returns `0.0` (which is not `None`).
+
+### ENGINEERING DECISION
+- **Rejected Option 1:** Delete the 23 records.
+  - *Reason rejected:* Violates database stability; users may have logged these items under recents.
+- **Rejected Option 2:** Patch only runtime generation scripts and leave Canonical v4 dirty.
+  - *Reason rejected:* Creates permanent divergence between the canonical dataset of record and the runtime application.
+- **Chosen Implementation:**
+  1. Normalize geographic codes in `docs/data/canonical_food_database_v4.jsonl.gz`:
+     - `'US'` -> `'United States'`
+     - `'IN'` -> `'India'`
+     - `'GLOBAL'` -> `'Global'`
+  2. In `docs/data/canonical_food_database_v4.jsonl.gz`, update the 23 records with `serving_weight_g <= 0` to `100.0` (standard 100g serving unit baseline).
+  3. In `scripts/generate_tiered_databases.py` and `scripts/generate_tier2_shards.py`, guard `serv_g = round(float(r.get("serving_weight_g", 100.0) or 100.0), 1)` and ensure `serv_g = serv_g if serv_g > 0 else 100.0`.
+  4. Re-run `python scripts/generate_tiered_databases.py` and `python scripts/generate_tier2_shards.py` to re-generate clean runtime TypeScript modules.
+
+### TRAPS
+- `docs/data/canonical_food_database_v4.jsonl.gz` is compressed with gzip and must be parsed and written back with `gzip.open(..., "wt", encoding="utf-8")`.
+- Total record count must remain EXACTLY 499,999 records (15,000 Tier 1 + 484,999 Tier 2 shards). No records may be added or removed.
+
+### TARGET SET
+
+| Defect Target | File | Measured Current Value | Required Corrected Value |
+|---|---|---|---|
+| `serving_weight_g <= 0` | `docs/data/canonical_food_database_v4.jsonl.gz` (23 records) | `0.0` | `100.0` |
+| `country_region: "US"` | `docs/data/canonical_food_database_v4.jsonl.gz` (5,496 records) | `"US"` | `"United States"` |
+| `country_region: "IN"` | `docs/data/canonical_food_database_v4.jsonl.gz` (1,910 records) | `"IN"` | `"India"` |
+| `country_region: "GLOBAL"` | `docs/data/canonical_food_database_v4.jsonl.gz` (119 records) | `"GLOBAL"` | `"Global"` |
+| `serv_g` fallback in `generate_tiered_databases.py:120` | `scripts/generate_tiered_databases.py` | `round(float(r.get("serving_weight_g", 100.0)), 1)` | `round(float(r.get("serving_weight_g", 100.0) or 100.0), 1)` guarded > 0 |
+| `serv_g` fallback in `generate_tier2_shards.py:129` | `scripts/generate_tier2_shards.py` | `round(float(r.get("serving_weight_g", 100.0)), 1)` | `round(float(r.get("serving_weight_g", 100.0) or 100.0), 1)` guarded > 0 |
+
+### FINDINGS
+- Exactly 0 records in Canonical v4 have Indian State/UT metadata (all 54,545 Indian records are tagged generically as `"India"`). Assert as-is; do not invent state metadata.
+- `aliases` field (742,194 unique aliases in canonical database) is deliberately not loaded into runtime memory to preserve <1.1 MB bundle size. Assert as-is.
+
+### DO NOT
+- Do NOT change macro values (calories, protein, carbs, fat).
+- Do NOT remove or merge the 108 punctuation-duplicate foods.
+- Do NOT alter `GLOBAL_SYNONYM_MAP` in `src/utils/foodSearch.ts`.
+- Do NOT modify `src/components/ProgressScreen.tsx` or `src/utils/niHelpers.ts`.
+
+### ACCEPTANCE
+
+Reply with these exact headings:
+
+### Measured Verification
+1. Python probe measuring 0 records with `serving_weight_g <= 0` in `docs/data/canonical_food_database_v4.jsonl.gz`.
+2. Python probe measuring 0 records with `"US"`, `"IN"`, or `"GLOBAL"` in `country_region`.
+3. Tier 1 (`15,000` records) + Tier 2 (`484,999` records) = `499,999` total runtime records.
+
+### npm test
+```
+<paste raw output>
+```
+
+### npm run lint
+```
+<paste raw output>
+```
+
+### npm run build
+```
+<paste raw output>
+```
+
+### git status --short
+```
+<paste raw output>
+```
+
+---
+
+## Task 38 — Food Search Hyphen Tokenization & Normalization Fix
+**Status:** DONE
+
+### OBJECTIVE
+Fix search normalization in `src/utils/foodSearch.ts` so that hyphens, dashes, and underscores are converted to word-separating spaces rather than stripped to empty strings, restoring search recall for all multi-word hyphenated food queries (`chicken-biryani`, `domino-pizza`, `coca-cola`, `low-fat`, `gluten-free`).
+
+### FILES IN SCOPE
+`src/utils/foodSearch.ts`
+`src/components/NISearchBox.test.ts`
+Nothing else. If the change appears to require another file, stop and say so before editing it.
+
+### WHY
+In `src/utils/foodSearch.ts:32-33`:
+```ts
+export function normalizeSearchText(text: string): string {
+  if (!text) return "";
+  return text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "") // strip combining diacritical marks
+    .toLowerCase()
+    .replace(/['’‘`\-–—_]/g, "") // "Domino's", "domino’s", "domino-s", "domino—s" -> "dominos"
+    .replace(/[.,/#!$%^&*;:{}=~()[\]]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+```
+Line 32 groups hyphens (`-`), en-dashes (`–`), em-dashes (`—`), and underscores (`_`) with apostrophes (`'’‘\``), replacing all of them with empty string (`""`).
+
+As measured in Stage 3:
+- Query `chicken-biryani` is normalized to `"chickenbiryani"` instead of `"chicken biryani"`.
+- Query `domino-pizza` is normalized to `"dominopizza"` instead of `"domino pizza"`.
+- Query `coca-cola` is normalized to `"cocacola"` instead of `"coca cola"`.
+
+Because `"chickenbiryani"` and `"dominopizza"` are evaluated as single tokens that do not match the database food tokens (`"chicken"`, `"biryani"`, `"domino's"`, `"pizza"`), the search engine returns **0 results (`NO_RESULT`)** for standard hyphenated queries.
+
+The docstring at `src/utils/foodSearch.ts:22` already documents the intended design:
+```ts
+* - Converts hyphens/dashes to spaces so "domino-s" == "domino s"
+```
+However, the implementation at line 32 contradicts the specification by stripping dashes to empty strings.
+
+### ENGINEERING DECISION
+- **Rejected Option 1:** Add every possible hyphenated combination to `GLOBAL_SYNONYM_MAP`.
+  - *Reason rejected:* Unbounded maintenance burden; fails for arbitrary brand names, hyphenated ingredients, and compound queries.
+- **Rejected Option 2:** Add regex branching inside `searchFoods` filter loop.
+  - *Reason rejected:* Degrades sub-3ms synchronous search performance on the 15,000-record Tier 1 database.
+- **Chosen Implementation:**
+  1. In `src/utils/foodSearch.ts:26-36`, split apostrophe stripping from dash/symbol normalization:
+     - Replace apostrophes (`['’‘\`]`) with `""` (so `"Domino's"` -> `"dominos"`).
+     - Replace dashes, hyphens, underscores, and punctuation (`[-–—_.,/#!$%^&*;:{}=~()[\]]`) with `" "` (space).
+     - Collapse multiple spaces with `\s+` and trim.
+  2. In `src/components/NISearchBox.test.ts`, add regression test assertions covering hyphenated queries (`chicken-biryani`, `domino-pizza`, `coca-cola`, `low-fat-milk`).
+
+### TRAPS
+- Apostrophes (`'`, `’`, `‘`, `` ` ``) MUST remain stripped to `""` so that `"Domino's"`, `"domino’s"`, and `"Dominos"` produce identical tokens (`"dominos"`).
+- `compactSearchText(text)` already calls `normalizeSearchText(text).replace(/\s+/g, "")`, which preserves compact matching across words.
+
+### TARGET SET
+
+| Defect Target | File | Measured Current Value | Required Corrected Value |
+|---|---|---|---|
+| Apostrophe & Dash regex | `src/utils/foodSearch.ts:32-33` | `.replace(/['’‘`\-–—_]/g, "")` | `.replace(/['’‘`]/g, "").replace(/[-–—_.,/#!$%^&*;:{}=~()[\]]/g, " ")` |
+| Hyphenated search query | `chicken-biryani` | `0 results` (Normalized: `"chickenbiryani"`) | `Chicken Biryani` top result (Normalized: `"chicken biryani"`) |
+| Hyphenated brand query | `domino-pizza` | `0 results` (Normalized: `"dominopizza"`) | `DOMINO'S 14" Cheese Pizza...` top result (Normalized: `"domino pizza"`) |
+
+### FINDINGS
+- `aliases` in `canonical_food_database_v4.jsonl.gz` (742,194 unique entries) are completely unindexed at runtime by design to keep the web bundle $<1.1\text{ MB}$. Assert as-is.
+- `GLOBAL_SYNONYM_MAP` in `src/utils/foodSearch.ts:49-126` has 75 entries and successfully routes 100% of defined transliterations (`chawal` -> `rice`, `murgh` -> `chicken`).
+
+### DO NOT
+- Do NOT modify `GLOBAL_SYNONYM_MAP` keys.
+- Do NOT modify `src/utils/niDatabase.ts` or `src/utils/tier2/index.ts`.
+- Do NOT modify database files or rebuild shards.
+
+### ACCEPTANCE
+
+Reply with these exact headings:
+
+### Measured Verification
+1. Test verifying `normalizeSearchText("chicken-biryani") === "chicken biryani"`.
+2. Test verifying `normalizeSearchText("Domino's") === "dominos"`.
+3. Test verifying `searchFoods("chicken-biryani")` returns `Chicken Biryani` as top result.
+4. Test verifying `searchFoods("domino-pizza")` returns Domino's pizza results.
+
+### npm test
+```
+<paste raw output>
+```
+
+### npm run lint
+```
+<paste raw output>
+```
+
+### npm run build
+```
+<paste raw output>
+```
+
+### git status --short
+```
+<paste raw output>
+```
+
+---
+
+## Task 39 — Build Pipeline Quarantine Gating for Production Food Database
+**Status:** DONE
+
+### OBJECTIVE
+Enforce validation boundaries in `scripts/generate_tiered_databases.py` and `scripts/generate_tier2_shards.py` by filtering out all invalid records listed in `docs/data/nutrition_quarantine_candidates.jsonl` during database compilation, preventing invalid nutrition data from reaching production runtime shards.
+
+### FILES IN SCOPE
+`scripts/generate_tiered_databases.py`
+`scripts/generate_tier2_shards.py`
+`src/utils/niCoreDatabase.generated.ts`
+`src/utils/tier2/` (regenerated shard files and index)
+Nothing else. If the change appears to require another file, stop and say so before editing it.
+
+### WHY
+During Stage 2 and Stage 4 audits, it was proven that:
+1. `docs/data/nutrition_quarantine_candidates.jsonl` contains 11,664 invalid records (violating mass conservation, impossible calorie density $>950\text{ kcal}$, severe Atwater energy divergence $>70\%$, or pure oils with omitted $0\text{g}$ fat).
+2. In `scripts/generate_tiered_databases.py:45-50` and `scripts/generate_tier2_shards.py:68-74`, the codegen scripts load all records directly from `docs/data/canonical_food_database_v4.jsonl.gz` without checking quarantine files:
+```python
+with open_fn() as f:
+    for line in f:
+        if line.strip():
+            all_records.append(json.loads(line))
+```
+3. Because no validation or quarantine gate exists in the generation pipeline, all 11,664 invalid records are currently compiled directly into `src/utils/niCoreDatabase.generated.ts` and `src/utils/tier2/shard_*.ts`.
+
+### ENGINEERING DECISION
+- **Rejected Option 1:** Delete the 11,664 records directly from `canonical_food_database_v4.jsonl.gz`.
+  - *Reason rejected:* Violates historical provenance traceability and destroys archival reference history.
+- **Rejected Option 2:** Add a runtime filtering check in `src/utils/foodSearch.ts`.
+  - *Reason rejected:* Wastes runtime client CPU cycles and inflates mobile bundle payload with dead data.
+- **Chosen Implementation:**
+  1. In `scripts/generate_tiered_databases.py` and `scripts/generate_tier2_shards.py`, load quarantine IDs from `docs/data/nutrition_quarantine_candidates.jsonl` into a `set()`.
+  2. Skip any record whose `id` is in `quarantine_ids` during the ingestion loop before constructing Tier 1 or Tier 2 shards.
+  3. Re-run both scripts to generate clean production runtime shards containing only validated records ($499,999 - 11,664 = 488,335$ validated runtime records).
+
+### TRAPS
+- `docs/data/nutrition_quarantine_candidates.jsonl` contains one JSON object per line. Parse using `json.loads(line)["id"]`.
+- Ensure Tier 1 Core remains at exactly its target size (`15,000` records) by admitting the next highest-scoring validated staple foods from the remaining candidates.
+
+### TARGET SET
+
+| Defect Target | File | Measured Current Value | Required Corrected Value |
+|---|---|---|---|
+| Ingestion loop in `generate_tiered_databases.py:45-50` | `scripts/generate_tiered_databases.py` | Loads raw canonical records without quarantine check | Filters out records matching `quarantine_ids` |
+| Ingestion loop in `generate_tier2_shards.py:68-74` | `scripts/generate_tier2_shards.py` | Loads raw canonical records without quarantine check | Filters out records matching `quarantine_ids` |
+| Compiled runtime invalid records | `src/utils/tier2/shard_*.ts` | 11,664 invalid quarantine records present | 0 invalid quarantine records present |
+
+### FINDINGS
+- `docs/data/nutrition_quarantine_candidates.jsonl` contains 11,664 records.
+- Total validated runtime database size after remediation: **488,335 records** (15,000 Tier 1 + 473,335 Tier 2).
+
+### DO NOT
+- Do NOT delete lines from `canonical_food_database_v4.jsonl.gz`.
+- Do NOT modify `src/utils/foodSearch.ts` or `src/utils/niDatabase.ts`.
+- Do NOT remove `source_name` or `category` fields.
+
+### ACCEPTANCE
+
+Reply with these exact headings:
+
+### Measured Verification
+1. Python probe measuring 0 records from `nutrition_quarantine_candidates.jsonl` present in `src/utils/niCoreDatabase.generated.ts`.
+2. Python probe measuring 0 records from `nutrition_quarantine_candidates.jsonl` present in `src/utils/tier2/shard_*.ts`.
+3. Total runtime record count: exactly **488,335** records across Tier 1 (15,000) and Tier 2 (473,335).
+
+### npm test
+```
+<paste raw output>
+```
+
+### npm run lint
+```
+<paste raw output>
+```
+
+### npm run build
+```
+<paste raw output>
+```
+
+### git status --short
+```
+<paste raw output>
+```
+
+
+
+
 
 
 

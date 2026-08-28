@@ -29,8 +29,8 @@ export function normalizeSearchText(text: string): string {
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "") // strip combining diacritical marks
     .toLowerCase()
-    .replace(/['’‘`\-–—_]/g, "") // "Domino's", "domino’s", "domino-s", "domino—s" -> "dominos"
-    .replace(/[.,/#!$%^&*;:{}=~()[\]]/g, " ")
+    .replace(/['’‘`]/g, "") // "Domino's", "domino’s", "Dominos" -> "dominos"
+    .replace(/[-–—_.,/#!$%^&*;:{}=~()[\]]/g, " ") // convert hyphens, dashes, underscores, and punctuation to spaces
     .replace(/\s+/g, " ")
     .trim();
 }

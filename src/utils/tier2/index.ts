@@ -1,5 +1,5 @@
 // AUTO-GENERATED TIER 2 ON-DEMAND DISK SHARD LOADER
-// Total shards: 929
+// Total shards: 927
 import { NIFood } from "../../types";
 
 const SHARD_CACHE = new Map<string, NIFood[]>();
@@ -223,7 +223,6 @@ async function loadShardByPrefix(prefix: string): Promise<NIFood[]> {
     case "7c": return (await import("./shard_7c")).SHARD;
     case "7d": return (await import("./shard_7d")).SHARD;
     case "7e": return (await import("./shard_7e")).SHARD;
-    case "7f": return (await import("./shard_7f")).SHARD;
     case "7g": return (await import("./shard_7g")).SHARD;
     case "7h": return (await import("./shard_7h")).SHARD;
     case "7i": return (await import("./shard_7i")).SHARD;
@@ -326,7 +325,6 @@ async function loadShardByPrefix(prefix: string): Promise<NIFood[]> {
     case "c0": return (await import("./shard_c0")).SHARD;
     case "c1": return (await import("./shard_c1")).SHARD;
     case "c2": return (await import("./shard_c2")).SHARD;
-    case "c3": return (await import("./shard_c3")).SHARD;
     case "c4": return (await import("./shard_c4")).SHARD;
     case "c5": return (await import("./shard_c5")).SHARD;
     case "c8": return (await import("./shard_c8")).SHARD;
