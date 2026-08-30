@@ -30,7 +30,10 @@ export function TopNavigation({ onOpenProfile, activeTab }: TopNavigationProps) 
   const logoTint = activeTab ? TAB_LOGO_HEX[activeTab] : COLOR.success.hex.base;
 
   return (
-    <div className={`absolute top-0 left-0 right-0 pl-2 pr-6 pt-6 pb-2 border-b ${BORDER.hairline} flex justify-between items-center ${BACKGROUND.canvasBlur} backdrop-blur-md z-[100]`}>
+    <div
+      style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))' }}
+      className={`absolute top-0 left-0 right-0 pl-2 pr-6 pb-2 border-b ${BORDER.hairline} flex justify-between items-center ${BACKGROUND.canvasBlur} backdrop-blur-md z-[100]`}
+    >
       {/* Vaelor mark, tinted to the active page's semantic color via a CSS mask
           (the source PNG is a flat white silhouette, so a mask + background-color
           recolors it losslessly instead of needing per-color image exports).

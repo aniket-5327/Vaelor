@@ -44,7 +44,10 @@ export function LegalPage({ doc }: LegalPageProps) {
   return (
     <div className={`w-full h-full flex flex-col ${BACKGROUND.canvas} ${FONT.body}`}>
       {/* Header */}
-      <div className={`flex items-center gap-3 p-4 border-b ${BORDER.hairline} ${BACKGROUND.raisedBlur} backdrop-blur-md shrink-0`}>
+      <div
+        style={{ paddingTop: 'calc(1rem + env(safe-area-inset-top, 0px))' }}
+        className={`flex items-center gap-3 px-4 pb-4 border-b ${BORDER.hairline} ${BACKGROUND.raisedBlur} backdrop-blur-md shrink-0`}
+      >
         <button
           onClick={() => navigate(-1)}
           className={`text-xs uppercase tracking-wider ${TEXT.disabled} hover:${TEXT.primary} transition-colors flex items-center gap-1`}

@@ -486,13 +486,17 @@ function TrialExpiryRoute({ subscriptionState, onDismiss, onGoToDashboard, onGoT
 function AppInner() {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [firebaseChecked, setFirebaseChecked] = useState(false);
-  const [isVisualLoadingComplete, setIsVisualLoadingComplete] = useState(false);
+  const [isVisualLoadingComplete, setIsVisualLoadingComplete] = useState(() => {
+    // For returning users with a valid local session and completed onboarding cache,
+    // render the UI immediately from local state without waiting for deep cloud sync.
+    const isLoggedOut = localStorage.getItem("vaelor_session_active") === "false";
+    const hasCompleted = localStorage.getItem("hasCompletedOnboarding") === "true";
+    const localAnswers = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
+    return !isLoggedOut && hasCompleted && !!localAnswers;
+  });
   const [isAuthLoading, setIsAuthLoading] = useState(false);
 
-  // Boot loader is driven by the real readiness signal only — no artificial
-  // duration floor and no fake percentage. Auth + Firestore sync duration
-  // varies with network conditions, so a numeric counter would misrepresent
-  // actual progress; the loader fades as soon as Firebase auth/hydration resolves.
+  // Boot loader fades as soon as readiness resolves for users starting without a cached profile
   useEffect(() => {
     if (firebaseChecked) {
       const t = setTimeout(() => {
@@ -888,6 +892,12 @@ function AppInner() {
             }
             if (isGuestPromotion) {
               console.log("[Vaelor Auth Cache] Guest session promoted to authenticated account. Local cache preserved and stamped with new UID.");
+            }
+            // For returning users with a verified local profile, unblock auth/readiness immediately
+            // so the dashboard renders while cloud sync and reconciliation continue in the background.
+            if (backupAnswers && backupAnalysis) {
+              setFirebaseChecked(true);
+              setIsAuthLoading(false);
             }
           } else {
             console.warn("[Vaelor Auth Cache] Stored UID mismatch detected (account switch). Wiping stale onboarding cache to prevent cross-account data leak.");
@@ -1717,14 +1727,6 @@ function AppInner() {
     // URL). Never redirect them through the auth/onboarding gate.
     if (location.pathname.startsWith("/legal")) return;
 
-    // Prevent routing checks until Firestore profile data is fully resolved (success, fallback, or fail)
-    if (CLOUD_SYNC_ENABLED && user) {
-      if (syncStatus.profile === "PENDING" || syncStatus.profile === "FETCHING") {
-        console.log("[Vaelor Onboarding Redirect] Waiting for profile hydration to complete...");
-        return;
-      }
-    }
-
     // Validate PARSEABILITY, not mere presence. A corrupted-but-present key
     // (e.g. a write truncated by a mid-write crash) previously counted as
     // "completed", routing the user into the main app with a null profile. A
@@ -1746,6 +1748,15 @@ function AppInner() {
     // Completed if the in-memory profile is populated (survives a corrupt cache)
     // OR both keys are present AND valid in storage.
     const isOnboardingCompleted = (!!answers && !!aiAnalysis) || (hasStoredAnswers && hasStoredAnalysis);
+
+    // Prevent routing checks until Firestore profile data is fully resolved (success, fallback, or fail)
+    // for users who do NOT already have a complete local profile.
+    if (CLOUD_SYNC_ENABLED && user && !isOnboardingCompleted) {
+      if (syncStatus.profile === "PENDING" || syncStatus.profile === "FETCHING") {
+        console.log("[Vaelor Onboarding Redirect] Waiting for profile hydration to complete...");
+        return;
+      }
+    }
 
     // Sync localStorage markers immediately based on calculated state to ensure true alignment
     if (isOnboardingCompleted && isAuthed) {

@@ -286,7 +286,10 @@ export function MainAppScreen({
         <TopNavigation onOpenProfile={handleOpenProfile} activeTab={activeTab} />
       </ScreenErrorBoundary>
       
-      <div className="absolute top-[68px] bottom-0 left-0 right-0">
+      <div
+        style={{ top: 'calc(4.25rem + env(safe-area-inset-top, 0px))' }}
+        className="absolute bottom-0 left-0 right-0"
+      >
         <AnimatePresence mode="sync">
           {activeTab === 'dashboard' && (
             <motion.div
