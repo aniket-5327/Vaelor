@@ -1,12 +1,14 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Moon, Activity, ShieldCheck, FileText, ChevronRight, X, Brain, Target, Info, AlertTriangle } from "lucide-react";
-import { OnboardingAnswers, FoodLog, SleepLog, WeightLog } from "../types";
+import { useNavigate, useLocation } from "react-router-dom";
+import { Moon, Activity, ShieldCheck, FileText, ChevronRight, X, Brain, Target, Info, AlertTriangle, Dumbbell } from "lucide-react";
+import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WorkoutLog } from "../types";
 
 import { resolveAdherenceDay } from "../utils/timeTracker";
 import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
 import { computeProgressExplanation } from "../utils/progressExplanationEngine";
 import { computeProgressDiagnosis } from "../utils/progressDiagnosisEngine";
+import { computeWeeklyTrainingSummary } from "../utils/trainingEngine";
 import { formatPercentage, formatScore } from "../utils/formatters";
 import { TYPE, FONT } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
@@ -23,12 +25,17 @@ interface RecoveryScreenProps {
   foodLogs: FoodLog[];
   sleepLogs: SleepLog[];
   weightLogs: WeightLog[];
+  workoutLogs?: WorkoutLog[];
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   biomechanics: any;
   onOpenWeeklyReport?: () => void;
 }
 
-export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScroll, biomechanics, onOpenWeeklyReport }: RecoveryScreenProps) {
+export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, workoutLogs = [], onScroll, biomechanics, onOpenWeeklyReport }: RecoveryScreenProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isPreview = location.pathname.startsWith('/preview');
+
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [showTargetReviewModal, setShowTargetReviewModal] = useState(false);
   const [showIntelligenceModal, setShowIntelligenceModal] = useState(false);
@@ -99,6 +106,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
     ];
 
     const review = computeAdaptiveTargetReview(r, strategy, targetCals);
+    const trainingSummary = computeWeeklyTrainingSummary(workoutLogs, oneWeekAgoTs, currentTime);
 
     const progressExplanation = computeProgressExplanation({
       recoveryData: r,
@@ -107,6 +115,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       targetCalories: targetCals,
       targetProteinGrams: targetPro,
       classification: metrics.classification,
+      trainingSummary,
     });
 
     const progressDiagnosis = computeProgressDiagnosis({
@@ -148,11 +157,12 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
       nightsAbove7,
       review,
       progressExplanation,
-      progressDiagnosis
+      progressDiagnosis,
+      trainingSummary
     };
-  }, [sleepLogs, foodLogs, weightLogs, targetCals, targetPro, targetCarbs, targetFats, strategy, currentTime, answers.weight]);
+  }, [sleepLogs, foodLogs, weightLogs, workoutLogs, targetCals, targetPro, targetCarbs, targetFats, strategy, currentTime, answers.weight]);
 
-  const { review, progressExplanation, progressDiagnosis } = recoveryData;
+  const { review, progressExplanation, progressDiagnosis, trainingSummary } = recoveryData;
 
   // Dashboard-style detail/info content for the Sleep Engine + Consistency cards.
   // Every value below reads directly from recoveryEngine output — no invented fields.
@@ -543,6 +553,33 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, onScr
           <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-[var(--surface-hover)] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_var(--badge-glow)] self-start mt-2`}>
             Recovery Insights
           </span>
+
+          {/* Training Volume — contextual weekly training demand and volume adherence */}
+          <button
+            type="button"
+            onClick={() => navigate(isPreview ? '/preview-training' : '/training')}
+            className={`w-full ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${SURFACE.subtle} ${BORDER.hairline} transition-all duration-300 flex items-center gap-4 text-left hover:${BORDER.default} hover:${SURFACE.default} active:scale-[0.99]`}
+          >
+            <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
+              <Dumbbell className={`w-5 h-5 ${COLOR.intelligence.text}`} />
+            </div>
+            <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className={`${FONT.body} text-sm ${TEXT.primary}`}>Training Volume</span>
+                {trainingSummary.hasTrainingData && (
+                  <span className={`${FONT.body} text-xs font-medium ${COLOR.intelligence.text} shrink-0`}>
+                    {trainingSummary.volumeAdherencePct}% target
+                  </span>
+                )}
+              </div>
+              <span className={TYPE.body.secondary}>
+                {trainingSummary.hasTrainingData
+                  ? `${trainingSummary.totalSetsPerformed} sets · ${trainingSummary.workoutsCompleted} workout${trainingSummary.workoutsCompleted !== 1 ? 's' : ''}${trainingSummary.muscleGroupsTrained.length > 0 ? ` · ${trainingSummary.muscleGroupsTrained.slice(0, 3).join(', ')}` : ''}`
+                  : '0 sets logged this week · Tap to open Training'}
+              </span>
+            </div>
+            <ChevronRight className={`w-4 h-4 ${TEXT.disabled} shrink-0`} />
+          </button>
 
           {/* Primary Limiter — single entry point for Progress Explanation (5A) + Calorie↔Weight Diagnosis (5B) */}
           {!recoveryData.isLocked && (

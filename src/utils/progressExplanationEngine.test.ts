@@ -390,4 +390,154 @@ describe("computeProgressExplanation", () => {
       );
     });
   });
+
+  describe("Group 6 — Training Stimulus Bottleneck", () => {
+    const emptyTrainingSummary = {
+      workoutsCompleted: 0,
+      totalSetsPerformed: 0,
+      totalRecommendedSets: 0,
+      volumeAdherencePct: 0,
+      exercisesLoggedCount: 0,
+      muscleGroupsTrained: [],
+      hasTrainingData: false,
+    };
+
+    const populatedTrainingSummary = {
+      workoutsCompleted: 4,
+      totalSetsPerformed: 40,
+      totalRecommendedSets: 40,
+      volumeAdherencePct: 100,
+      exercisesLoggedCount: 5,
+      muscleGroupsTrained: ["Chest", "Back"],
+      hasTrainingData: true,
+    };
+
+    it("identifies Training Stimulus Bottleneck when recovery & nutrition are high (>= 75) but 0 workouts logged", () => {
+      const res = computeProgressExplanation({
+        recoveryData: mockRecoveryData({
+          sleepScoreRaw: 85,
+          nutritionScoreRaw: 85,
+          consistencyScoreRaw: 85,
+          weightTrendScoreRaw: 85,
+          confidence: "High",
+        }),
+        adaptiveTargetReview: mockReview({ severity: "GREEN" }),
+        recommendedStrategy: "Cut",
+        targetCalories: 2000,
+        targetProteinGrams: 150,
+        trainingSummary: emptyTrainingSummary,
+      });
+
+      expect(res.primaryDriver).toBe("Training Stimulus Bottleneck");
+      expect(res.explanation).toBe(
+        "Nutrition and sleep are supporting recovery well, but no training sessions were recorded this week — consistent progressive stimulus is required to drive physique adaptation."
+      );
+      expect(res.confidence).toBe("High");
+    });
+
+    it("does not override Insufficient Data when adaptiveTargetReview is unavailable", () => {
+      const res = computeProgressExplanation({
+        recoveryData: mockRecoveryData({
+          sleepScoreRaw: 85,
+          nutritionScoreRaw: 85,
+        }),
+        adaptiveTargetReview: mockReview({ isAvailable: false }),
+        recommendedStrategy: "Cut",
+        targetCalories: 2000,
+        targetProteinGrams: 150,
+        trainingSummary: emptyTrainingSummary,
+      });
+
+      expect(res.primaryDriver).toBe("Insufficient Data");
+    });
+
+    it("does not override Recovery Bottleneck when sleep is poor (< 75)", () => {
+      const res = computeProgressExplanation({
+        recoveryData: mockRecoveryData({
+          sleepScoreRaw: 60,
+          nutritionScoreRaw: 85,
+          avgSleepHours: 5.5,
+          sleepIssueType: "duration",
+        }),
+        adaptiveTargetReview: mockReview(),
+        recommendedStrategy: "Cut",
+        targetCalories: 2000,
+        targetProteinGrams: 150,
+        trainingSummary: emptyTrainingSummary,
+      });
+
+      expect(res.primaryDriver).toBe("Recovery Bottleneck");
+    });
+
+    it("does not override Nutrition Bottleneck when nutrition is poor (< 75)", () => {
+      const res = computeProgressExplanation({
+        recoveryData: mockRecoveryData({
+          sleepScoreRaw: 85,
+          nutritionScoreRaw: 60,
+          avgDailyCals: 2400,
+        }),
+        adaptiveTargetReview: mockReview(),
+        recommendedStrategy: "Cut",
+        targetCalories: 2000,
+        targetProteinGrams: 150,
+        trainingSummary: emptyTrainingSummary,
+      });
+
+      expect(res.primaryDriver).toBe("Nutrition Bottleneck");
+    });
+
+    it("does not override Weight Trend Mismatch when review is RED", () => {
+      const res = computeProgressExplanation({
+        recoveryData: mockRecoveryData({
+          sleepScoreRaw: 85,
+          nutritionScoreRaw: 85,
+          weightTrendScoreRaw: 60,
+          weeklyWeightDelta: 0.8,
+          weightTrendDirection: "up",
+        }),
+        adaptiveTargetReview: mockReview({ severity: "RED", reasonText: "Fat loss stalled." }),
+        recommendedStrategy: "Cut",
+        targetCalories: 2000,
+        targetProteinGrams: 150,
+        trainingSummary: emptyTrainingSummary,
+      });
+
+      expect(res.primaryDriver).toBe("Weight Trend Mismatch");
+    });
+
+    it("returns Strong Momentum when workouts are logged and all systems are aligned", () => {
+      const res = computeProgressExplanation({
+        recoveryData: mockRecoveryData({
+          sleepScoreRaw: 85,
+          nutritionScoreRaw: 85,
+          consistencyScoreRaw: 85,
+          weightTrendScoreRaw: 85,
+        }),
+        adaptiveTargetReview: mockReview({ severity: "GREEN" }),
+        recommendedStrategy: "Cut",
+        targetCalories: 2000,
+        targetProteinGrams: 150,
+        trainingSummary: populatedTrainingSummary,
+      });
+
+      expect(res.primaryDriver).toBe("Strong Momentum");
+    });
+
+    it("omitting trainingSummary falls through to Strong Momentum", () => {
+      const res = computeProgressExplanation({
+        recoveryData: mockRecoveryData({
+          sleepScoreRaw: 85,
+          nutritionScoreRaw: 85,
+          consistencyScoreRaw: 85,
+          weightTrendScoreRaw: 85,
+        }),
+        adaptiveTargetReview: mockReview({ severity: "GREEN" }),
+        recommendedStrategy: "Cut",
+        targetCalories: 2000,
+        targetProteinGrams: 150,
+      });
+
+      expect(res.primaryDriver).toBe("Strong Momentum");
+    });
+  });
 });

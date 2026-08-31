@@ -41,7 +41,9 @@ import {
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { Capacitor } from "@capacitor/core";
 import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
-import { getAdherenceDateStr, getAdherenceDate, resolveAdherenceDay } from "./utils/timeTracker";
+import { computeWeeklyTrainingSummary } from "./utils/trainingEngine";
+import { getAdherenceDateStr, getAdherenceDate, resolveAdherenceDay, isLogOnAdherenceDay } from "./utils/timeTracker";
+import { DailySleepCheckInModal } from "./components/DailySleepCheckInModal";
 import { initAppBootReminders } from "./utils/notificationEngine";
 import { clearHealthDataConsent, saveHealthDataConsent, createHealthDataConsentRecord, isHealthConsentActive } from "./utils/consent";
 import {
@@ -184,6 +186,30 @@ function StandardAppScreen({
   const navigate = useNavigate();
   const isLoggedOut = localStorage.getItem("vaelor_session_active") === "false";
   
+  const currentAdherenceDay = getAdherenceDateStr();
+  const hasLoggedSleepToday = useMemo(() => {
+    return sleepLogs.some(s => isLogOnAdherenceDay(s, Date.now()));
+  }, [sleepLogs]);
+
+  const dismissalKey = `vaelor_sleep_checkin_dismissed_${user?.uid || 'local'}_${currentAdherenceDay}`;
+  const [isCheckInDismissed, setIsCheckInDismissed] = useState<boolean>(() => {
+    return localStorage.getItem(dismissalKey) === "true";
+  });
+
+  useEffect(() => {
+    setIsCheckInDismissed(localStorage.getItem(dismissalKey) === "true");
+  }, [dismissalKey]);
+
+  const handleDismissCheckIn = () => {
+    safeSetItem(dismissalKey, "true");
+    setIsCheckInDismissed(true);
+  };
+
+  const handleSaveCheckIn = async (log: SleepLog) => {
+    handleDismissCheckIn();
+    await onAddSleepLog(log);
+  };
+  
   if (isLoggedOut) {
     return <Navigate to="/" replace />;
   }
@@ -263,6 +289,18 @@ function StandardAppScreen({
           navigate('/profile/premium');
         }}
       />
+
+      {/* ── Daily Sleep Check-In Modal ──────────────────────────────────────
+           Appears on the user's first app open of each adherence day when sleep
+           has not yet been logged. Dismissible/skippable for the day.
+      ────────────────────────────────────────────────────────────────────── */}
+      {answers && !hasLoggedSleepToday && !isCheckInDismissed && (
+        <DailySleepCheckInModal
+          userName={answers.firstName || user?.displayName?.split(' ')[0]}
+          onSave={handleSaveCheckIn}
+          onDismiss={handleDismissCheckIn}
+        />
+      )}
 
       <MainAppScreen
         user={user}
@@ -2392,12 +2430,15 @@ function AppInner() {
       const weekFood = foodLogs.filter(f => f.timestamp >= weekStartTime && f.timestamp < weekEndTimeExclusive);
       const weekSleep = sleepLogs.filter(s => s.timestamp >= weekStartTime && s.timestamp < weekEndTimeExclusive);
       const weekWeight = weightLogs.filter(w => w.timestamp >= weekStartTime && w.timestamp < weekEndTimeExclusive);
+      const weekWorkouts = workoutLogs.filter(w => w.timestamp >= weekStartTime && w.timestamp < weekEndTimeExclusive);
 
       // Do NOT backfill a snapshot for a completely empty week — only generate reports for
       // weeks the user actually logged something in. (A week with zero data added no value
       // and previously produced confusing 0%-confidence "Week Complete" cards.) If logs for
       // this past week arrive later via cloud merge, the snapshot is generated on that pass.
-      if (weekFood.length === 0 && weekSleep.length === 0 && weekWeight.length === 0) continue;
+      if (weekFood.length === 0 && weekSleep.length === 0 && weekWeight.length === 0 && weekWorkouts.length === 0) continue;
+
+      const trainingSummary = computeWeeklyTrainingSummary(weekWorkouts, weekStartTime, weekEndTimeExclusive);
 
       // Compute recovery parameters
       const recoveryData = computeRecoveryData({
@@ -2590,7 +2631,8 @@ function AppInner() {
         cnsSub: review ? review.reasonText : "",
         cnsColor: recoveryData.finalScore >= 80 ? "text-emerald-400" : recoveryData.finalScore >= 60 ? "text-white" : recoveryData.finalScore >= 40 ? "text-amber-400" : "text-red-400",
         warnings: recoveryData.warnings,
-        topActions: actions
+        topActions: actions,
+        trainingSummary
       };
 
       updatedSnapshots.push(snapshot);

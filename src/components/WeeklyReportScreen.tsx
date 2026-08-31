@@ -70,6 +70,17 @@ export function WeeklyReportScreen({
       lines.push("");
     }
 
+    if (latestSnapshot.trainingSummary && latestSnapshot.trainingSummary.hasTrainingData) {
+      const ts = latestSnapshot.trainingSummary;
+      lines.push("Training Execution");
+      lines.push(`• Workouts completed: ${ts.workoutsCompleted}`);
+      lines.push(`• Sets performed: ${ts.totalSetsPerformed} / ${ts.totalRecommendedSets} (${ts.volumeAdherencePct}%)`);
+      if (ts.muscleGroupsTrained.length > 0) {
+        lines.push(`• Focus: ${ts.muscleGroupsTrained.join(", ")}`);
+      }
+      lines.push("");
+    }
+
     if (latestSnapshot.avgSleepHours > 0) {
       lines.push("Sleep");
       lines.push(`• Average: ${latestSnapshot.avgSleepHours.toFixed(1)} hrs/night`);
@@ -350,6 +361,51 @@ export function WeeklyReportScreen({
                         <span className={TEXT.disabled}> / {Math.round(latestSnapshot.targetFats)}g</span>
                       </span>
                     </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </motion.div>
+        )}
+
+        {/* ── SECTION: Training Execution ── */}
+        {latestSnapshot.trainingSummary && latestSnapshot.trainingSummary.hasTrainingData && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: EASE, delay: 0.31 }}
+            className="flex flex-col gap-2"
+          >
+            <p className={TYPE.label}>
+              Training Execution
+            </p>
+            <div className={`${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} px-5 py-4 flex flex-col gap-4`}>
+              <div className="flex flex-col gap-2">
+                <div className="flex items-baseline justify-between">
+                  <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Volume Adherence</span>
+                  <div className="flex items-center gap-2">
+                    <span className={`${FONT.body} text-sm ${TEXT.primary} tabular-nums`}>
+                      {latestSnapshot.trainingSummary.totalSetsPerformed} sets
+                    </span>
+                    <span className={badge(latestSnapshot.trainingSummary.volumeAdherencePct >= 80 ? 'success' : 'warning')}>
+                      {latestSnapshot.trainingSummary.volumeAdherencePct}%
+                    </span>
+                  </div>
+                </div>
+                <div className={`flex items-center justify-between ${TYPE.body.secondary}`}>
+                  <span>Target {latestSnapshot.trainingSummary.totalRecommendedSets} sets</span>
+                  <span>{latestSnapshot.trainingSummary.workoutsCompleted} workout{latestSnapshot.trainingSummary.workoutsCompleted !== 1 ? 's' : ''} completed</span>
+                </div>
+              </div>
+
+              {latestSnapshot.trainingSummary.muscleGroupsTrained.length > 0 && (
+                <>
+                  <div className={`h-px ${SURFACE.default}`} />
+                  <div className="flex flex-col gap-1">
+                    <span className={TYPE.body.secondary}>Muscle Groups</span>
+                    <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>
+                      {latestSnapshot.trainingSummary.muscleGroupsTrained.join(" · ")}
+                    </span>
                   </div>
                 </>
               )}

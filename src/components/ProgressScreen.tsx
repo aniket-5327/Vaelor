@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef as useReactRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Check, Apple, X, ChevronDown, Moon, Scale, Trash2, Zap, TrendingUp } from "lucide-react";
+import { Plus, Check, X, ChevronDown, Moon, Scale, Trash2, Zap } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import type { Html5Qrcode } from "html5-qrcode";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood, SubscriptionState } from "../types";
@@ -308,12 +308,9 @@ export function ProgressScreen({
   const [showManualMode, setShowManualMode] = useState(() => initialFlow === "manual");
   const [showSleepModal, setShowSleepModal] = useState(false);
   const [showWeightModal, setShowWeightModal] = useState(false);
-  const [showFoodLog, setShowFoodLog] = useState(false);
-  const [showSleepLogSection, setShowSleepLogSection] = useState(false);
-  const [showWeightSection, setShowWeightSection] = useState(false);
   const [showSleepList, setShowSleepList] = useState(false);
+  const [showWeightList, setShowWeightList] = useState(false);
 
-  const foodLogRef = React.useRef<HTMLDivElement>(null);
   const sleepLogRef = React.useRef<HTMLDivElement>(null);
   const weightLogRef = React.useRef<HTMLDivElement>(null);
 
@@ -979,18 +976,7 @@ export function ProgressScreen({
     return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      const target = event.target as Node;
-      if (foodLogRef.current && !foodLogRef.current.contains(target)) setShowFoodLog(false);
-      if (sleepLogRef.current && !sleepLogRef.current.contains(target)) setShowSleepLogSection(false);
-      if (weightLogRef.current && !weightLogRef.current.contains(target)) setShowWeightSection(false);
 
-      // Close NI search dropdown is handled internally by NISearchBox
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
 
   // Escape key exit path
   useEffect(() => {
@@ -1573,36 +1559,7 @@ export function ProgressScreen({
           >
             Daily Progress
           </motion.h1>
-          <motion.p
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-            className={`${FONT.body} text-sm ${TEXT.tertiary} max-w-sm`}
-          >
-            Track your energy balance, macronutrient targets, and execution consistency.
-          </motion.p>
         </div>
-
-        {/* ── Progress Hub hero card ── */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.12 }}
-          className={`${CARD_RADIUS} border ${COLOR.success.border} ${COLOR.success.tint} ${LAYOUT.cardPadding} flex items-start gap-4 relative overflow-hidden`}
-        >
-          <div className="absolute inset-0 bg-gradient-to-br from-[var(--card-sheen-success)] to-transparent pointer-events-none" />
-          <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-[var(--color-success-tint)] to-transparent border ${COLOR.success.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_var(--icon-badge-glow-success-soft)] relative z-10`}>
-            <TrendingUp className={`w-5 h-5 ${COLOR.success.text}`} />
-          </div>
-          <div className="flex flex-col gap-2 min-w-0 pt-0.5 relative z-10 flex-1">
-            <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.success.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-success)]`}>
-              Progress Hub
-            </span>
-            <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
-              All logged nutrition and training data automatically powers your daily performance and adherence analytics.
-            </p>
-          </div>
-        </motion.div>
 
         {/* Daily Performance + 7-Day Adherence: stacked on mobile, side-by-side from tablet up */}
         <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-6">
@@ -1813,409 +1770,279 @@ export function ProgressScreen({
           </div>
         </motion.div>
 
-        <div className="flex flex-col gap-2">
-        {/* SECTION 3: Food Log Preview */}
+        {/* SECTION: Daily Sleep Log */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.5 }}
           className="flex flex-col gap-4"
         >
-          <div ref={foodLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
-            <button
-              onClick={() => setShowFoodLog(!showFoodLog)}
-              className="w-full flex items-center gap-4 p-4 text-left hover:bg-[var(--surface-default)] transition-colors duration-150"
-            >
-              <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.success.tint} border ${COLOR.success.border} flex items-center justify-center shrink-0`}>
-                <Apple className={COLOR.success.text} style={{ width: "18px", height: "18px" }} />
+          <div className="flex justify-between items-end">
+            <span className={SECTION_BADGE_CLASS}>
+              Daily Sleep Log
+            </span>
+            {hasLoggedSleepToday ? (
+              <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-[var(--surface-default)] px-2.5 py-1 font-sans font-medium uppercase text-xs tracking-[0.06em] ${TEXT.tertiary}`}>
+                Sleep Logged
+              </span>
+            ) : (
+              <button
+                onClick={(e) => { e.stopPropagation(); setSleepFormError(null); setShowSleepModal(true); }}
+                className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} flex items-center gap-1 bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-3 py-1.5 ${RADIUS.full} transition-all border ${BORDER.hairline}`}
+              >
+                <Plus className="w-3 h-3" />
+                Add Record
+              </button>
+            )}
+          </div>
+
+          <div ref={sleepLogRef} className={`${CARD_RADIUS} border ${BORDER.hairline} ${BACKGROUND.surface} p-6 overflow-hidden relative group`}>
+            <div className="relative h-40 pt-4 pb-8 flex items-end justify-between space-x-1">
+              <div className="absolute inset-x-0 bottom-8 top-4 flex items-end justify-between">
+                {/* Target Line at 8.0h (480 mins) */}
+                <div
+                  className="absolute left-0 right-0 z-0 pointer-events-none"
+                  style={{ bottom: `${(480 / Math.max(540, sleepGraphData.maxMins || 480)) * 100}%` }}
+                >
+                  <div className={`absolute -top-3.5 left-0 font-sans tracking-widest text-[8px] ${TEXT.tertiary}`}>TARGET 8h</div>
+                  <div className={`absolute top-0 left-0 right-0 border-t border-dashed ${BORDER.strong}`} />
+                </div>
+
+                {sleepGraphData.arr.map((day, i) => {
+                  const maxM = Math.max(540, sleepGraphData.maxMins || 480);
+                  const heightPct = day.minutes > 0 ? Math.min(100, Math.max(4, (day.minutes / maxM) * 100)) : 0;
+                  return (
+                    <div key={i} className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end">
+                      {day.minutes > 0 ? (
+                        <div
+                          className={`w-full max-w-[12px] rounded-t-sm transition-all duration-500 group-hover:scale-105 opacity-100 relative flex justify-center ${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`}
+                          style={{ height: `${heightPct}%` }}
+                        >
+                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter`}>
+                            {formatSleepTime(day.minutes).replace(' 00m', '')}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className={`w-[12px] h-[2px] ${SURFACE.default} ${RADIUS.full}`} />
+                      )}
+                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase ${day.minutes > 0 ? `${TEXT.primary} font-medium` : TEXT.disabled}`}>{day.dayOfWeek}</span>
+                    </div>
+                  );
+                })}
               </div>
-              <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                <span className={`text-sm font-semibold ${TEXT.primary} leading-snug tracking-wide`}>Recorded Meals</span>
-                <span className={`text-xs ${TEXT.tertiary} leading-snug`}>{todayLogs.length} entries recorded today</span>
+            </div>
+
+            {sleepLogs.length > 0 && (
+              <div className={`mt-2 pt-4 border-t ${BORDER.hairline} flex justify-center`}>
+                <button
+                  onClick={() => {
+                    if (showSleepList) setSleepHistoryLimit(HISTORY_PAGE_SIZE);
+                    setShowSleepList(!showSleepList);
+                  }}
+                  className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.disabled} hover:text-[var(--text-secondary)] transition-colors py-1 px-3 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
+                >
+                  <span>{showSleepList ? "Hide Sleep History" : "Show Sleep History"}</span>
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showSleepList ? 'rotate-180' : ''}`} />
+                </button>
               </div>
-              <ChevronDown className={`w-4 h-4 ${TEXT.tertiary} shrink-0 transition-transform duration-200 ${showFoodLog ? 'rotate-180' : ''}`} />
-            </button>
+            )}
 
             <AnimatePresence>
-            {showFoodLog && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.2, ease: "easeInOut" }}
-                className="overflow-hidden"
-              >
-                <div className={`p-4 border-t ${BORDER.default} space-y-4 bg-[var(--recessed-panel)] relative z-10`}>
-                  <div className="flex justify-between items-end">
-                    <span className={`inline-flex items-center ${RADIUS.full} border ${COLOR.success.border} ${COLOR.success.tint} px-3 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${COLOR.success.text} shadow-[0_0_16px_rgba(16,185,129,0.15)]`}>
-                      Recorded Meals
-                    </span>
-                    {todayLogs.length >= 20 && (
-                       <span className={`${TYPE.label} bg-[var(--surface-default)] px-3 py-1.5 ${RADIUS.full} border ${BORDER.hairline}`}>
-                         Daily food entry limit reached
-                       </span>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    {todayLogs.length === 0 ? (
-                       <div className={`p-8 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-3`}>
-                         <div className={`w-12 h-12 ${RADIUS.full} bg-[var(--surface-default)] flex items-center justify-center`}>
-                           <Apple className={`w-5 h-5 ${TEXT.disabled}`} />
-                         </div>
-                         <p className={`text-xs ${TEXT.disabled} font-light max-w-[200px]`}>
-                           No meals logged today.
-                         </p>
-                       </div>
-                    ) : todayLogs.map((log) => (
-                      <div key={log.id} className={`p-3 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.default} flex items-center justify-between gap-2 hover:bg-[var(--surface-default)] transition-colors relative overflow-hidden group`}>
-                        <div className="flex items-center min-w-0 flex-1">
-                          <span className={`text-sm ${TEXT.primary} font-medium leading-tight break-words`}>{log.name}</span>
+              {showSleepList && sleepLogs.length > 0 && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.2, ease: "easeInOut" }}
+                  className="overflow-hidden flex flex-col gap-2 mt-4"
+                >
+                  {visibleSleepHistory.map((log) => (
+                    <div key={log.id} className={`p-4 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col gap-2 relative overflow-hidden group`}>
+                      <div className="absolute inset-0 bg-gradient-to-r from-[var(--card-sheen-accent)] to-transparent pointer-events-none" />
+                      <div className="flex justify-between items-center relative z-10">
+                        <div className="flex items-center gap-2">
+                          <Moon className={`w-4 h-4 ${COLOR.intelligence.text}`} />
+                          <span className={`text-sm ${TEXT.secondary} font-light`}>{new Date(log.timestamp).toLocaleDateString()}</span>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                           <div className={`flex items-center ${RADIUS.md} border ${BORDER.default} bg-[var(--recessed-chip)] px-2 py-1`}>
-                             <span className={`text-xs font-light ${TEXT.primary} whitespace-nowrap`}>{log.calories} <span className={`text-xs ${TEXT.disabled} uppercase`}>kcal</span></span>
-                           </div>
-                           <button
-                             id={`delete-food-${log.id}`}
-                             onClick={(e) => { e.stopPropagation(); onDeleteFoodLog(log.id); }}
-                             className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2`}
-                             aria-label={`Delete ${log.name}`}
-                           >
-                             <Trash2 className="w-3.5 h-3.5" />
-                           </button>
+                        <div className="flex items-center gap-3">
+                          <span className={`text-xs ${TEXT.tertiary} ${FONT.body}`}>{formatSleepTime(log.totalMinutes)}</span>
+                          <button onClick={() => onDeleteSleepLog(log.id)} className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2`}>
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              </motion.div>
-            )}
+                      <div className="flex justify-between items-center relative z-10">
+                        <span className={TYPE.label}>Quality: {log.quality}</span>
+                      </div>
+                    </div>
+                  ))}
+
+                  {sleepLogs.length > visibleSleepHistory.length && (
+                    <div className="flex flex-col items-center gap-1.5 pt-1 pb-1">
+                      <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide`}>
+                        Showing {visibleSleepHistory.length} of {sleepLogs.length} records
+                      </span>
+                      <button
+                        onClick={() => setSleepHistoryLimit((n) => n + HISTORY_PAGE_SIZE)}
+                        className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors py-1.5 px-4 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
+                      >
+                        Show {Math.min(HISTORY_PAGE_SIZE, sleepLogs.length - visibleSleepHistory.length)} Older
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              )}
             </AnimatePresence>
+
+            {sleepLogs.length === 0 && (
+              <div className={`p-4 mt-2 ${CARD_RADIUS} bg-[var(--surface-default)] border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-2`}>
+                <Moon className={`w-4 h-4 ${TEXT.disabled}`} />
+                <p className={`text-xs ${TEXT.disabled} font-light`}>
+                  No sleep records logged yet.
+                </p>
+              </div>
+            )}
           </div>
         </motion.div>
 
-        {/* SECTION 4: Sleep Log Preview */}
+        </div>
+
+        {/* SECTION: Daily Weight Log */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.6 }}
           className="flex flex-col gap-4"
         >
-          <div ref={sleepLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
-            <button
-              onClick={() => setShowSleepLogSection(!showSleepLogSection)}
-              className="w-full flex items-center gap-4 p-4 text-left hover:bg-[var(--surface-default)] transition-colors duration-150"
-            >
-              <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.success.tint} border ${COLOR.success.border} flex items-center justify-center shrink-0`}>
-                <Moon className={COLOR.success.text} style={{ width: "18px", height: "18px" }} />
-              </div>
-              <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                <span className={`text-sm font-semibold ${TEXT.primary} leading-snug tracking-wide`}>Daily Sleep Log</span>
-                <span className={`text-xs ${TEXT.tertiary} leading-snug`}>{sleepLogs.length} entries recorded total</span>
-              </div>
-              <ChevronDown className={`w-4 h-4 ${TEXT.tertiary} shrink-0 transition-transform duration-200 ${showSleepLogSection ? 'rotate-180' : ''}`} />
-            </button>
-
-            <AnimatePresence>
-            {showSleepLogSection && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.2, ease: "easeInOut" }}
-                className="overflow-hidden"
+          <div className="flex justify-between items-end">
+            <span className={SECTION_BADGE_CLASS}>
+              Daily Weight Log
+            </span>
+            {hasLoggedWeightThisWeek ? (
+              <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-[var(--surface-default)] px-2.5 py-1 font-sans font-medium uppercase text-xs tracking-[0.06em] ${TEXT.tertiary}`}>
+                Weight Logged
+              </span>
+            ) : (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setWeightValue(toDisplayWeight(Math.round(answers.weight) || 75));
+                  setWeightFormError(null);
+                  setShowWeightModal(true);
+                }}
+                className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} flex items-center gap-1 bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-3 py-1.5 ${RADIUS.full} transition-all border ${BORDER.hairline}`}
               >
-                <div className={`p-4 border-t ${BORDER.default} space-y-4 bg-[var(--recessed-panel)] relative z-10`}>
-                  <div className="flex items-center gap-2">
-                    <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${COLOR.success.border} ${COLOR.success.tint} px-2.5 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${COLOR.success.text} shadow-[0_0_16px_rgba(16,185,129,0.15)]`}>
-                      Recorded Sessions
-                    </span>
-                    {hasLoggedSleepToday ? (
-                       <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-[var(--surface-default)] px-1.5 py-0.5 font-sans font-medium uppercase text-xs tracking-[0.06em] ${TEXT.tertiary}`}>
-                         Sleep Logged
-                       </span>
-                    ) : (
-                       <button
-                         onClick={(e) => { e.stopPropagation(); setSleepFormError(null); setShowSleepModal(true); }}
-                         className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} flex items-center gap-1 bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-3 py-1.5 ${RADIUS.full} transition-all border ${BORDER.hairline} disabled:opacity-50`}
-                       >
-                         <Plus className="w-3 h-3" />
-                         Add Record
-                       </button>
-                    )}
-                  </div>
-                  
-                  <div className="flex flex-col gap-2">
-                    <div className={`flex items-end justify-between gap-1 h-32 pt-8 pb-2 mt-2 mb-4 border-b ${BORDER.hairline}`}>
-                      {sleepGraphData.arr.map((day, i) => {
-                         let heightPct = 0;
-                         if (day.minutes > 0) {
-                             if (sleepGraphData.maxMins === sleepGraphData.minMins) {
-                                 heightPct = 50;
-                             } else {
-                                 const Math_max = Math.max;
-                                 const range = sleepGraphData.maxMins - sleepGraphData.minMins;
-                                 const ratio = (day.minutes - sleepGraphData.minMins) / range;
-                                 heightPct = 10 + Math_max(0, ratio * 90);
-                             }
-                         }
-                         return (
-                           <div key={i} className="flex flex-col items-center gap-2 flex-1 group relative">
-                             <div className="w-full relative flex items-end justify-center h-24">
-                               {day.minutes > 0 ? (
-                                  <div
-                                    className={`w-full max-w-[12px] bg-gradient-to-t from-[var(--color-success)] to-[var(--color-success-hover)] rounded-t-sm transition-all duration-500 group-hover:scale-105 opacity-100 shadow-[0_0_15px_var(--icon-badge-glow-success)] relative flex justify-center`}
-                                    style={{ height: `${heightPct}%` }}
-                                  >
-                                    <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter`}>
-                                      {formatSleepTime(day.minutes).replace(' 00m', '')}
-                                    </span>
-                                  </div>
-                               ) : (
-                                  <div className={`w-[12px] h-[2px] bg-[var(--surface-default)] ${RADIUS.full}`} />
-                               )}
-                             </div>
-                             <span className={`text-[9px] font-sans uppercase ${day.minutes > 0 ? `${TEXT.primary} font-medium` : TEXT.disabled}`}>{day.dayOfWeek}</span>
-                           </div>
-                         )
-                      })}
-                    </div>
+                <Plus className="w-3 h-3" />
+                Add Record
+              </button>
+            )}
+          </div>
 
-                    {sleepLogs.length > 0 && (
-                      <div className="flex justify-center pb-2">
-                        <button
-                          onClick={() => {
-                            // Collapsing resets the window so re-opening never
-                            // re-mounts a previously expanded 500-row list.
-                            if (showSleepList) setSleepHistoryLimit(HISTORY_PAGE_SIZE);
-                            setShowSleepList(!showSleepList);
-                          }}
-                          className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.disabled} hover:text-[var(--text-secondary)] transition-colors py-1 px-3 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
+          <div ref={weightLogRef} className={`${CARD_RADIUS} border ${BORDER.hairline} ${BACKGROUND.surface} p-6 overflow-hidden relative group`}>
+            <div className="relative h-40 pt-4 pb-8 flex items-end justify-between space-x-1">
+              <div className="absolute inset-x-0 bottom-8 top-4 flex items-end justify-between">
+                {weightGraphData.arr.map((day, i) => {
+                  let heightPct = 0;
+                  if (day.weight > 0) {
+                    if (weightGraphData.maxW === weightGraphData.minW) {
+                      heightPct = 50;
+                    } else {
+                      const range = weightGraphData.maxW - weightGraphData.minW;
+                      const ratio = (day.weight - weightGraphData.minW) / range;
+                      heightPct = 10 + Math.max(0, ratio * 90);
+                    }
+                  }
+
+                  return (
+                    <div key={i} className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end">
+                      {day.weight > 0 ? (
+                        <div
+                          className={`w-full max-w-[12px] rounded-t-sm transition-all duration-500 group-hover:scale-105 opacity-100 relative flex justify-center ${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`}
+                          style={{ height: `${heightPct}%` }}
                         >
-                          <span>{showSleepList ? "Hide Sleep History" : "Show Sleep History"}</span>
-                          <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showSleepList ? 'rotate-180' : ''}`} />
-                        </button>
-                      </div>
-                    )}
-
-                    <AnimatePresence>
-                      {showSleepList && sleepLogs.length > 0 && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.2, ease: "easeInOut" }}
-                          className="overflow-hidden flex flex-col gap-2"
-                        >
-                          {visibleSleepHistory.map((log) => (
-                            <div key={log.id} className={`p-4 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col gap-2 relative overflow-hidden group`}>
-                              <div className="absolute inset-0 bg-gradient-to-r from-[var(--card-sheen-accent)] to-transparent pointer-events-none" />
-                              <div className="flex justify-between items-center relative z-10">
-                                <div className="flex items-center gap-2">
-                                  <Moon className={`w-4 h-4 ${COLOR.intelligence.text}`} />
-                                  <span className={`text-sm ${TEXT.secondary} font-light`}>{new Date(log.timestamp).toLocaleDateString()}</span>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                  <span className={`text-xs ${TEXT.tertiary} ${FONT.body}`}>{formatSleepTime(log.totalMinutes)}</span>
-                                  <button onClick={() => onDeleteSleepLog(log.id)} className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2`}>
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              </div>
-                              <div className="flex justify-between items-center relative z-10">
-                                <span className={TYPE.label}>Quality: {log.quality}</span>
-                              </div>
-                            </div>
-                          ))}
-
-                          {sleepLogs.length > visibleSleepHistory.length && (
-                            <div className="flex flex-col items-center gap-1.5 pt-1 pb-1">
-                              <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide`}>
-                                Showing {visibleSleepHistory.length} of {sleepLogs.length} records
-                              </span>
-                              <button
-                                onClick={() => setSleepHistoryLimit((n) => n + HISTORY_PAGE_SIZE)}
-                                className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors py-1.5 px-4 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
-                              >
-                                Show {Math.min(HISTORY_PAGE_SIZE, sleepLogs.length - visibleSleepHistory.length)} Older
-                              </button>
-                            </div>
-                          )}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-
-                    {sleepLogs.length === 0 && (
-                      <div className={`p-8 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-3`}>
-                        <div className={`w-12 h-12 ${RADIUS.full} bg-[var(--surface-default)] flex items-center justify-center`}>
-                          <Moon className={`w-5 h-5 ${TEXT.disabled}`} />
+                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter`}>
+                            {formatWeightPref(day.weight)}
+                          </span>
                         </div>
-                        <p className={`text-xs ${TEXT.disabled} font-light max-w-[200px]`}>
-                          No sleep records logged.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </motion.div>
-            )}
-            </AnimatePresence>
-          </div>
-        </motion.div>
-
-        {/* NEW SECTION: Weekly Bodyweight Trend */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.7 }}
-          className="flex flex-col gap-4"
-        >
-          <div ref={weightLogRef} className={`border ${BORDER.default} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} relative group`}>
-            <button
-              onClick={() => {
-                // Collapsing resets the window (see the sleep list for rationale).
-                if (showWeightSection) setWeightHistoryLimit(HISTORY_PAGE_SIZE);
-                setShowWeightSection(!showWeightSection);
-              }}
-              className="w-full flex items-center gap-4 p-4 text-left hover:bg-[var(--surface-default)] transition-colors duration-150"
-            >
-              <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.success.tint} border ${COLOR.success.border} flex items-center justify-center shrink-0`}>
-                <Scale className={COLOR.success.text} style={{ width: "18px", height: "18px" }} />
-              </div>
-              <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                <span className={`text-sm font-semibold ${TEXT.primary} leading-snug tracking-wide`}>Weekly Weight Trend</span>
-                <span className={`text-xs ${TEXT.tertiary} leading-snug`}>{weightGraphData.entriesThisCycle} entries recorded this cycle</span>
-              </div>
-              <ChevronDown className={`w-4 h-4 ${TEXT.tertiary} shrink-0 transition-transform duration-200 ${showWeightSection ? 'rotate-180' : ''}`} />
-            </button>
-            <AnimatePresence>
-            {showWeightSection && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.3 }}
-                className="overflow-hidden relative z-10"
-              >
-                <div className={`p-4 bg-[var(--recessed-panel)] backdrop-blur-sm border-t ${BORDER.default}`}>
-
-                  <div className="flex items-center gap-2">
-                    <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${COLOR.success.border} ${COLOR.success.tint} px-2.5 py-1.5 font-sans font-medium uppercase text-xs tracking-[0.08em] ${COLOR.success.text} shadow-[0_0_16px_rgba(16,185,129,0.15)]`}>
-                      Recorded Sessions
-                    </span>
-                    {hasLoggedWeightThisWeek ? (
-                       <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-[var(--surface-default)] px-1.5 py-0.5 font-sans font-medium uppercase text-xs tracking-[0.06em] ${TEXT.tertiary}`}>
-                         Weight Logged
-                       </span>
-                    ) : (
-                       <button
-                         onClick={(e) => {
-                           e.stopPropagation();
-                           // Re-seed in the CURRENT display unit — the preference can
-                           // change (Edit Profile) after this screen first mounted.
-                           setWeightValue(toDisplayWeight(Math.round(answers.weight) || 75));
-                           setWeightFormError(null);
-                           setShowWeightModal(true);
-                         }}
-                         className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} flex items-center gap-1 bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-3 py-1.5 ${RADIUS.full} transition-all border ${BORDER.hairline} disabled:opacity-50`}
-                       >
-                         <Plus className="w-3 h-3" />
-                         Add Record
-                       </button>
-                    )}
-                  </div>
-                  
-                  <div className="flex flex-col gap-2">
-                    <div className={`flex items-end justify-between gap-1 h-32 pt-8 pb-2 mt-2 mb-4 border-b ${BORDER.hairline}`}>
-                      {weightGraphData.arr.map((day, i) => {
-                         let heightPct = 0;
-                         if (day.weight > 0) {
-                             if (weightGraphData.maxW === weightGraphData.minW) {
-                                 heightPct = 50;
-                             } else {
-                                 const Math_max = Math.max;
-                                 const range = weightGraphData.maxW - weightGraphData.minW;
-                                 const ratio = (day.weight - weightGraphData.minW) / range;
-                                 heightPct = 10 + Math_max(0, ratio * 90);
-                             }
-                         }
-                         
-                         return (
-                           <div key={i} className="flex flex-col items-center gap-2 flex-1 group relative">
-                             <div className="w-full relative flex items-end justify-center h-24">
-                               {day.weight > 0 ? (
-                                  <div 
-                                    className={`w-full max-w-[12px] bg-gradient-to-t from-[var(--color-success)] to-[var(--color-success-hover)] rounded-t-sm transition-all duration-500 group-hover:scale-105 opacity-100 shadow-[0_0_15px_var(--icon-badge-glow-success)] relative flex justify-center`}
-                                    style={{ height: `${heightPct}%` }}
-                                  >
-                                    <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter`}>
-                                      {formatWeightPref(day.weight)}
-                                    </span>
-                                  </div>
-                               ) : (
-                                  <div className={`w-[12px] h-[2px] bg-[var(--surface-default)] ${RADIUS.full}`} />
-                               )}
-                             </div>
-                             <span className={`text-[9px] font-sans uppercase ${day.weight > 0 ? `${TEXT.primary} font-medium` : TEXT.disabled}`}>{day.dayOfWeek}</span>
-                           </div>
-                         )
-                      })}
+                      ) : (
+                        <div className={`w-[12px] h-[2px] ${SURFACE.default} ${RADIUS.full}`} />
+                      )}
+                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase ${day.weight > 0 ? `${TEXT.primary} font-medium` : TEXT.disabled}`}>{day.dayOfWeek}</span>
                     </div>
+                  );
+                })}
+              </div>
+            </div>
 
-                    {weightLogs.length === 0 ? (
-                       <div className={`p-8 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-3`}>
-                         <div className={`w-12 h-12 ${RADIUS.full} bg-[var(--surface-default)] flex items-center justify-center`}>
-                           <Scale className={`w-5 h-5 ${TEXT.disabled}`} />
-                         </div>
-                         <p className={`text-xs ${TEXT.disabled} font-light max-w-[200px]`}>
-                           No weight records logged.
-                         </p>
-                       </div>
-                    ) : (
-                      <>
-                        {visibleWeightHistory.map((log) => (
-                          <div key={log.id} className={`p-4 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col gap-2 relative overflow-hidden group`}>
-                            <div className="absolute inset-0 bg-gradient-to-r from-[var(--card-sheen-success)] to-transparent pointer-events-none" />
-                            <div className="flex justify-between items-center relative z-10">
-                              <div className="flex items-center gap-2">
-                                <Scale className={`w-4 h-4 ${COLOR.success.text}`} />
-                                <span className={`text-sm ${TEXT.secondary} font-light`}>{new Date(log.timestamp).toLocaleDateString()}</span>
-                              </div>
-                              <div className="flex items-center gap-3">
-                                <span className={`text-xs ${TEXT.tertiary} ${FONT.body}`}>{formatWeightPref(log.weight)}</span>
-                                <button onClick={() => onDeleteWeightLog(log.id)} className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2`}>
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-
-                        {weightLogs.length > visibleWeightHistory.length && (
-                          <div className="flex flex-col items-center gap-1.5 pt-1 pb-1">
-                            <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide`}>
-                              Showing {visibleWeightHistory.length} of {weightLogs.length} records
-                            </span>
-                            <button
-                              onClick={() => setWeightHistoryLimit((n) => n + HISTORY_PAGE_SIZE)}
-                              className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors py-1.5 px-4 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
-                            >
-                              Show {Math.min(HISTORY_PAGE_SIZE, weightLogs.length - visibleWeightHistory.length)} Older
-                            </button>
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
-              </motion.div>
+            {weightLogs.length > 0 && (
+              <div className={`mt-2 pt-4 border-t ${BORDER.hairline} flex justify-center`}>
+                <button
+                  onClick={() => {
+                    if (showWeightList) setWeightHistoryLimit(HISTORY_PAGE_SIZE);
+                    setShowWeightList(!showWeightList);
+                  }}
+                  className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.disabled} hover:text-[var(--text-secondary)] transition-colors py-1 px-3 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
+                >
+                  <span>{showWeightList ? "Hide Weight History" : "Show Weight History"}</span>
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showWeightList ? 'rotate-180' : ''}`} />
+                </button>
+              </div>
             )}
+
+            <AnimatePresence>
+              {showWeightList && weightLogs.length > 0 && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.2, ease: "easeInOut" }}
+                  className="overflow-hidden flex flex-col gap-2 mt-4"
+                >
+                  {visibleWeightHistory.map((log) => (
+                    <div key={log.id} className={`p-4 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col gap-2 relative overflow-hidden group`}>
+                      <div className="absolute inset-0 bg-gradient-to-r from-[var(--card-sheen-success)] to-transparent pointer-events-none" />
+                      <div className="flex justify-between items-center relative z-10">
+                        <div className="flex items-center gap-2">
+                          <Scale className={`w-4 h-4 ${COLOR.success.text}`} />
+                          <span className={`text-sm ${TEXT.secondary} font-light`}>{new Date(log.timestamp).toLocaleDateString()}</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className={`text-xs ${TEXT.tertiary} ${FONT.body}`}>{formatWeightPref(log.weight)}</span>
+                          <button onClick={() => onDeleteWeightLog(log.id)} className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2`}>
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+
+                  {weightLogs.length > visibleWeightHistory.length && (
+                    <div className="flex flex-col items-center gap-1.5 pt-1 pb-1">
+                      <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide`}>
+                        Showing {visibleWeightHistory.length} of {weightLogs.length} records
+                      </span>
+                      <button
+                        onClick={() => setWeightHistoryLimit((n) => n + HISTORY_PAGE_SIZE)}
+                        className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors py-1.5 px-4 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
+                      >
+                        Show {Math.min(HISTORY_PAGE_SIZE, weightLogs.length - visibleWeightHistory.length)} Older
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              )}
             </AnimatePresence>
+
+            {weightLogs.length === 0 && (
+              <div className={`p-4 mt-2 ${CARD_RADIUS} bg-[var(--surface-default)] border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-2`}>
+                <Scale className={`w-4 h-4 ${TEXT.disabled}`} />
+                <p className={`text-xs ${TEXT.disabled} font-light`}>
+                  No weight records logged yet.
+                </p>
+              </div>
+            )}
           </div>
         </motion.div>
-        </div>
-
-        </div>
 
       </div>
   ), [
@@ -2225,10 +2052,8 @@ export function ProgressScreen({
     weightLogs,
     onScroll,
     currentTime,
-    showFoodLog,
-    showSleepLogSection,
-    showWeightSection,
     showSleepList,
+    showWeightList,
     todayLogs,
     visibleSleepHistory,
     visibleWeightHistory,

@@ -173,6 +173,16 @@ export interface WorkoutLog {
   setLoads?: number[]; // load in kg for each performed set (0.5 kg increments, bounded 0–300 kg)
 }
 
+export interface WeeklyTrainingSummary {
+  workoutsCompleted: number;
+  totalSetsPerformed: number;
+  totalRecommendedSets: number;
+  volumeAdherencePct: number;
+  exercisesLoggedCount: number;
+  muscleGroupsTrained: string[];
+  hasTrainingData: boolean;
+}
+
 export interface WeeklySnapshot {
   weekNumber: number;
   weekStartDay: number;
@@ -232,6 +242,7 @@ export interface WeeklySnapshot {
     action: string;
     impact: number;
   }>;
+  trainingSummary?: WeeklyTrainingSummary;
 }
 
 

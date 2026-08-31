@@ -1,11 +1,13 @@
 import type { RecoveryData, AdaptiveTargetReviewResult } from './recoveryEngine';
 import type { PhysiqueClassification } from './physiqueClassification';
+import type { WeeklyTrainingSummary } from '../types';
 
 export type ProgressDriver =
   | 'Insufficient Data'
   | 'Recovery Bottleneck'
   | 'Nutrition Bottleneck'
   | 'Weight Trend Mismatch'
+  | 'Training Stimulus Bottleneck'
   | 'Strong Momentum';
 
 export type ProgressConfidence = 'High' | 'Medium' | 'Low';
@@ -23,6 +25,7 @@ export interface ProgressExplanationInputs {
   targetCalories: number;
   targetProteinGrams: number;
   classification?: PhysiqueClassification;
+  trainingSummary?: WeeklyTrainingSummary | null;
 }
 
 /** Below this, axis placement is too close to the threshold to flavor copy with. */
@@ -172,7 +175,24 @@ export function computeProgressExplanation(inputs: ProgressExplanationInputs): P
     };
   }
 
-  // 5. Strong Momentum — default when no bottleneck or mismatch is detected.
+  // 5. Training Stimulus Bottleneck — fires when nutrition and sleep recovery are
+  // supporting adaptation (scores >= 75), but training stimulus is missing (0 logged sessions).
+  if (
+    inputs.trainingSummary &&
+    !inputs.trainingSummary.hasTrainingData &&
+    recoveryData.hasData &&
+    nutritionScoreRaw >= 75 &&
+    sleepScoreRaw >= 75
+  ) {
+    const explanation = "Nutrition and sleep are supporting recovery well, but no training sessions were recorded this week — consistent progressive stimulus is required to drive physique adaptation.";
+    return {
+      primaryDriver: 'Training Stimulus Bottleneck',
+      explanation,
+      confidence: toConfidence(dataConfidence),
+    };
+  }
+
+  // 6. Strong Momentum — default when no bottleneck or mismatch is detected.
   const baseExplanation = `All tracked systems — recovery, nutrition, consistency, and weight trend — are aligned with your ${recommendedStrategy} strategy. Current approach is working.`;
   const flavor = classificationFlavor(classification, recommendedStrategy, 'Strong Momentum', false);
   return {

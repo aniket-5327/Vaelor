@@ -442,7 +442,7 @@ export function MainAppScreen({
               <ScreenErrorBoundary screenName="recovery">
                 <Suspense fallback={<ScreenFallback />}>
                 {isVaelorPlus ? (
-                  <RecoveryScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} onScroll={handleScroll} biomechanics={biomechanics} onOpenWeeklyReport={handleOpenWeeklyReport} />
+                  <RecoveryScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} workoutLogs={workoutLogs} onScroll={handleScroll} biomechanics={biomechanics} onOpenWeeklyReport={handleOpenWeeklyReport} />
                 ) : (
                   <LockedTabTeaser feature="recoveryScore">
                     <LockedFeatureSheet

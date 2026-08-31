@@ -21,7 +21,9 @@
  * the biometrics + own-history baseline.
  */
 
-import { OnboardingAnswers, TrainingExperience, PhysiqueGoal, ActivityLevel, WorkoutLog, FoodLog, SleepLog, WeightLog } from "../types";
+import { OnboardingAnswers, TrainingExperience, PhysiqueGoal, ActivityLevel, WorkoutLog, FoodLog, SleepLog, WeightLog, WeeklyTrainingSummary, Exercise } from "../types";
+import { resolveAdherenceDay } from "./timeTracker";
+import { TRAINING_DATABASE } from "./trainingDatabase";
 import { computeRecoveryData, computeAdaptiveTargetReview } from "./recoveryEngine";
 import type { RecoveryData } from "./recoveryEngine";
 import { computeProgressDiagnosis } from "./progressDiagnosisEngine";
@@ -214,4 +216,96 @@ export function computeTrainingContext(
   });
 
   return { recoveryData, progressDiagnosis };
+}
+
+const EXERCISE_MUSCLE_GROUP_MAP: Map<string, Exercise['muscleGroup']> = new Map();
+TRAINING_DATABASE.forEach((ex) => {
+  EXERCISE_MUSCLE_GROUP_MAP.set(ex.name.trim().toLowerCase(), ex.muscleGroup);
+});
+
+const ANATOMICAL_MUSCLE_GROUPS: Exercise['muscleGroup'][] = [
+  'Chest',
+  'Back',
+  'Shoulders',
+  'Arms',
+  'Legs',
+  'Core',
+  'Full Body',
+];
+
+/**
+ * Computes deterministic weekly training volume, session counts, adherence,
+ * and muscle group coverage from WorkoutLog records within a specific time window.
+ *
+ * @param workoutLogs All available workout logs for the user.
+ * @param startTime Inclusive start timestamp of the window (Unix epoch ms).
+ * @param endTimeExclusive Exclusive end timestamp of the window (Unix epoch ms).
+ */
+export function computeWeeklyTrainingSummary(
+  workoutLogs: WorkoutLog[],
+  startTime: number,
+  endTimeExclusive: number
+): WeeklyTrainingSummary {
+  const validLogs = workoutLogs.filter(
+    (w) => w.timestamp >= startTime && w.timestamp < endTimeExclusive
+  );
+
+  if (validLogs.length === 0) {
+    return {
+      workoutsCompleted: 0,
+      totalSetsPerformed: 0,
+      totalRecommendedSets: 0,
+      volumeAdherencePct: 0,
+      exercisesLoggedCount: 0,
+      muscleGroupsTrained: [],
+      hasTrainingData: false,
+    };
+  }
+
+  const workoutDays = new Set<string>();
+  const exerciseNames = new Set<string>();
+  const muscleGroupsFound = new Set<Exercise['muscleGroup']>();
+
+  let totalSetsPerformed = 0;
+  let totalRecommendedSets = 0;
+
+  for (const log of validLogs) {
+    workoutDays.add(resolveAdherenceDay(log));
+    if (typeof log.exerciseName === 'string' && log.exerciseName.trim().length > 0) {
+      const trimmedName = log.exerciseName.trim();
+      exerciseNames.add(trimmedName);
+      const mg = EXERCISE_MUSCLE_GROUP_MAP.get(trimmedName.toLowerCase());
+      if (mg) {
+        muscleGroupsFound.add(mg);
+      }
+    }
+
+    const setsPerf = typeof log.setsPerformed === 'number' && Number.isFinite(log.setsPerformed)
+      ? Math.max(0, Math.round(log.setsPerformed))
+      : 0;
+    const recSets = typeof log.recommendedSets === 'number' && Number.isFinite(log.recommendedSets)
+      ? Math.max(0, Math.round(log.recommendedSets))
+      : 0;
+
+    totalSetsPerformed += setsPerf;
+    totalRecommendedSets += recSets;
+  }
+
+  const workoutsCompleted = workoutDays.size;
+  const exercisesLoggedCount = exerciseNames.size;
+  const volumeAdherencePct = totalRecommendedSets > 0
+    ? Math.round((totalSetsPerformed / totalRecommendedSets) * 100)
+    : 0;
+
+  const muscleGroupsTrained = ANATOMICAL_MUSCLE_GROUPS.filter((mg) => muscleGroupsFound.has(mg));
+
+  return {
+    workoutsCompleted,
+    totalSetsPerformed,
+    totalRecommendedSets,
+    volumeAdherencePct,
+    exercisesLoggedCount,
+    muscleGroupsTrained,
+    hasTrainingData: totalSetsPerformed > 0 || workoutsCompleted > 0,
+  };
 }
