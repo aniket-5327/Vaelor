@@ -9,6 +9,7 @@ import { motion } from "motion/react";
 import { X, Plus, Trash2 } from "lucide-react";
 import { Exercise } from "../../types";
 import { WorkoutTemplate, WorkoutTemplateItem, createWorkoutTemplateId, WORKOUT_TEMPLATE_SCHEMA_VERSION } from "../../utils/workoutTemplates";
+import { formatSetCount } from "../../utils/formatters";
 import { WorkoutSearchSheet } from "./WorkoutSearchSheet";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../../styles/radii";
@@ -117,7 +118,7 @@ export function WorkoutTemplateBuilder({ onSave, onCancel }: WorkoutTemplateBuil
                   <div key={i} className={`flex items-center gap-3 px-3.5 py-2.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
                     <div className="flex flex-col gap-0.5 flex-1 min-w-0">
                       <span className={`text-xs ${TEXT.primary} truncate`}>{item.exerciseName}</span>
-                      <span className={`text-xs ${TEXT.tertiary} font-sans`}>{item.targetSets} sets</span>
+                      <span className={`text-xs ${TEXT.tertiary} font-sans`}>{formatSetCount(item.targetSets)}</span>
                     </div>
                     <button onClick={() => handleRemoveItem(i)} className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2 shrink-0`}>
                       <Trash2 className="w-3.5 h-3.5" />

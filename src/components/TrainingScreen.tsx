@@ -21,6 +21,7 @@ import { Exercise, OnboardingAnswers, WorkoutLog, SubscriptionState } from "../t
 import { WorkoutTemplate } from "../utils/workoutTemplates";
 import { isPremiumAccess } from "../utils/subscription";
 import { getCachedPaidEntitlementVerification } from "../utils/revenuecat";
+import { formatSetCount, formatSetLoadsSummary } from "../utils/formatters";
 import type { RecoveryData } from "../utils/recoveryEngine";
 import type { ProgressDiagnosisResult } from "../utils/progressDiagnosisEngine";
 import { LockedFeatureSheet } from "./LockedFeatureSheet";
@@ -329,7 +330,7 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, 
                       className={`flex items-center justify-between text-xs ${TEXT.secondary} hover:${TEXT.primary} transition-colors py-1`}
                     >
                       <span>{item.exerciseName}</span>
-                      <span className={TEXT.tertiary}>{item.targetSets} sets</span>
+                      <span className={TEXT.tertiary}>{formatSetCount(item.targetSets)}</span>
                     </button>
                   ))}
                 </div>
@@ -400,7 +401,10 @@ function RecentWorkoutsSheet({ logs, onSelectExercise, onDelete, onCancel }: Rec
                     className="flex items-center justify-between gap-3 flex-1 min-w-0 text-left pl-3.5 pr-1 py-3"
                   >
                     <span className={`text-sm ${TEXT.primary} truncate`}>{log.exerciseName}</span>
-                    <span className={`text-xs ${TEXT.tertiary} shrink-0`}>{log.setsPerformed} sets</span>
+                    <span className={`text-xs ${TEXT.tertiary} shrink-0`}>
+                      {formatSetCount(log.setsPerformed)}
+                      {log.setLoads && log.setLoads.length > 0 && ` · ${formatSetLoadsSummary(log.setLoads)}`}
+                    </span>
                   </button>
                   <button
                     onClick={() => onDelete(log.id)}

@@ -1,15 +1,9 @@
-/**
- * WorkoutLogModal — capture sets performed for one exercise, alongside a
- * computed Recommended Sets value (trainingEngine.ts) with an (i) explainer,
- * matching the info-button pattern used on the Dashboard's four metric cards
- * (tap → bottom sheet → plain-English reasons → dismiss).
- */
-
 import { useState, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { X, Info, Minus, Plus, Lock } from "lucide-react";
+import { X, Info, Minus, Plus, Lock, ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Exercise, OnboardingAnswers, WorkoutLog } from "../../types";
 import { computeRecommendedSets } from "../../utils/trainingEngine";
+import { formatSetCount, formatLoadKg } from "../../utils/formatters";
 import type { RecoveryData } from "../../utils/recoveryEngine";
 import type { ProgressDiagnosisResult } from "../../utils/progressDiagnosisEngine";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../../styles/colors";
@@ -35,7 +29,19 @@ interface WorkoutLogModalProps {
   onCancel: () => void;
 }
 
-export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, recoveryData, progressDiagnosis, isPremium, onUnlock, onSave, onCancel }: WorkoutLogModalProps) {
+type Step = "count" | "load";
+
+export function WorkoutLogModal({
+  exercise,
+  answers,
+  recentLogsForExercise,
+  recoveryData,
+  progressDiagnosis,
+  isPremium,
+  onUnlock,
+  onSave,
+  onCancel,
+}: WorkoutLogModalProps) {
   // Always computed (and stored on the log) even for free users, so history is
   // consistent and the progressive-overload signal still works if they upgrade.
   // Only the *display* of the number is gated, not its computation/storage.
@@ -44,18 +50,64 @@ export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, reco
     [exercise.name, answers, recentLogsForExercise, recoveryData, progressDiagnosis]
   );
 
-  const [setsPerformed, setSetsPerformed] = useState(isPremium ? recommendedSets : FREE_DEFAULT_SETS);
+  const initialSets = isPremium ? recommendedSets : FREE_DEFAULT_SETS;
+  const [setsPerformed, setSetsPerformed] = useState(initialSets);
+  const [step, setStep] = useState<Step>("count");
+  const [currentSetIndex, setCurrentSetIndex] = useState(0);
   const [showInfo, setShowInfo] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Synchronous re-entrancy guard. A `useState` flag would only reflect the new
-  // value after a re-render, so a second tap arriving before React commits (real
-  // on laggy devices, and on Android WebView's duplicate synthetic click) would
-  // slip through and log the workout twice. Mirrors the ref-based pattern already
-  // used by ProgressScreen's handleLogTemplate.
+  // Synchronous re-entrancy guard.
   const isSavingRef = useRef(false);
 
-  const handleSave = () => {
+  // Find most recent log for this exercise that has recorded setLoads
+  const previousLogs = useMemo(() => {
+    return recentLogsForExercise
+      .filter((l) => l.exerciseName === exercise.name)
+      .sort((a, b) => b.timestamp - a.timestamp);
+  }, [recentLogsForExercise, exercise.name]);
+
+  const lastLogWithLoads = useMemo(() => {
+    return previousLogs.find((l) => Array.isArray(l.setLoads) && l.setLoads.length > 0) ?? null;
+  }, [previousLogs]);
+
+  const hasPreviousLoads = lastLogWithLoads !== null;
+
+  // Helper to resolve loads for a given count based on previous history
+  const getMappedLoadsForCount = (count: number): number[] => {
+    if (lastLogWithLoads && Array.isArray(lastLogWithLoads.setLoads) && lastLogWithLoads.setLoads.length > 0) {
+      const prev = lastLogWithLoads.setLoads;
+      if (count <= prev.length) {
+        return prev.slice(0, count);
+      }
+      const lastVal = prev[prev.length - 1] ?? 0;
+      const res = [...prev];
+      while (res.length < count) {
+        res.push(lastVal);
+      }
+      return res;
+    }
+    return Array(count).fill(0);
+  };
+
+  const [setLoads, setSetLoads] = useState<number[]>(() => getMappedLoadsForCount(initialSets));
+
+  const handleSetsChange = (newCount: number) => {
+    const nextCount = Math.max(1, newCount);
+    setSetsPerformed(nextCount);
+    setSetLoads((prev) => {
+      if (prev.length === nextCount) return prev;
+      if (nextCount < prev.length) return prev.slice(0, nextCount);
+      const lastVal = prev.length > 0 ? prev[prev.length - 1] : 0;
+      const next = [...prev];
+      while (next.length < nextCount) {
+        next.push(lastVal);
+      }
+      return next;
+    });
+  };
+
+  const doSave = (finalLoads: number[]) => {
     if (isSavingRef.current) return;
     isSavingRef.current = true;
     setIsSaving(true);
@@ -67,9 +119,57 @@ export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, reco
       setsPerformed,
       recommendedSets,
       timestamp: now,
+      setLoads: finalLoads,
     };
     onSave(log);
   };
+
+  const handleKeepSame = () => {
+    const mapped = getMappedLoadsForCount(setsPerformed);
+    doSave(mapped);
+  };
+
+  const handleStartLoadFlow = () => {
+    setSetLoads(getMappedLoadsForCount(setsPerformed));
+    setCurrentSetIndex(0);
+    setStep("load");
+  };
+
+  const updateCurrentLoad = (val: number) => {
+    const clamped = Math.min(300, Math.max(0, Math.round(val * 2) / 2));
+    setSetLoads((prev) => {
+      const next = [...prev];
+      next[currentSetIndex] = clamped;
+      return next;
+    });
+  };
+
+  const handleNextSet = () => {
+    const currentLoad = setLoads[currentSetIndex] ?? 0;
+    if (currentSetIndex < setsPerformed - 1) {
+      const nextIdx = currentSetIndex + 1;
+      setSetLoads((prev) => {
+        const next = [...prev];
+        if (!hasPreviousLoads && (next[nextIdx] === undefined || next[nextIdx] === 0)) {
+          next[nextIdx] = currentLoad;
+        }
+        return next;
+      });
+      setCurrentSetIndex(nextIdx);
+    } else {
+      doSave(setLoads);
+    }
+  };
+
+  const handlePrevSet = () => {
+    if (currentSetIndex > 0) {
+      setCurrentSetIndex(currentSetIndex - 1);
+    } else {
+      setStep("count");
+    }
+  };
+
+  const currentLoad = setLoads[currentSetIndex] ?? 0;
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
@@ -82,7 +182,14 @@ export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, reco
         className={`relative z-[110] w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${ELEVATION.raised}`}
       >
         <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline}`}>
-          <span className={`text-sm font-semibold ${TEXT.primary}`}>{exercise.name}</span>
+          <div className="flex flex-col min-w-0">
+            <span className={`text-sm font-semibold ${TEXT.primary} truncate`}>{exercise.name}</span>
+            {step === "load" && (
+              <span className={`text-xs ${COLOR.info.text} font-medium tracking-wide`}>
+                Set {currentSetIndex + 1} of {setsPerformed}
+              </span>
+            )}
+          </div>
           <button
             onClick={onCancel}
             className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
@@ -91,70 +198,185 @@ export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, reco
           </button>
         </div>
 
-        <div className="px-6 py-6 flex flex-col gap-6">
-          {/* Recommended — Vaelor Plus. Free users see a locked upgrade teaser
-              instead of the number; the value is still computed + stored. */}
-          {isPremium ? (
-            <div className={`flex items-center justify-between p-4 ${RADIUS.md} border ${COLOR.info.border} ${COLOR.info.tint}`}>
-              <div className="flex flex-col gap-0.5">
-                <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>Recommended</span>
-                <span className={`text-2xl font-semibold ${TEXT.primary}`}>{recommendedSets} sets</span>
+        {step === "count" ? (
+          <div className="px-6 py-6 flex flex-col gap-6">
+            {/* Recommended — Vaelor Plus */}
+            {isPremium ? (
+              <div className={`flex items-center justify-between p-4 ${RADIUS.md} border ${COLOR.info.border} ${COLOR.info.tint}`}>
+                <div className="flex flex-col gap-0.5">
+                  <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>Recommended</span>
+                  <span className={`text-2xl font-semibold ${TEXT.primary}`}>{formatSetCount(recommendedSets)}</span>
+                </div>
+                <button
+                  onClick={() => setShowInfo(true)}
+                  className={`w-8 h-8 ${RADIUS.full} ${COLOR.info.tint} border ${COLOR.info.border} flex items-center justify-center ${COLOR.info.text} shrink-0`}
+                  aria-label="Why this recommendation"
+                >
+                  <Info className="w-4 h-4" />
+                </button>
               </div>
+            ) : (
               <button
-                onClick={() => setShowInfo(true)}
-                className={`w-8 h-8 ${RADIUS.full} ${COLOR.info.tint} border ${COLOR.info.border} flex items-center justify-center ${COLOR.info.text} shrink-0`}
-                aria-label="Why this recommendation"
+                onClick={onUnlock}
+                className={`flex items-center justify-between gap-3 w-full text-left p-4 ${RADIUS.md} border ${COLOR.premium.border} ${COLOR.premium.tint} active:scale-[0.99] transition-transform`}
               >
-                <Info className="w-4 h-4" />
+                <div className="flex flex-col gap-0.5">
+                  <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.premium.text} font-bold`}>Recommended Sets</span>
+                  <span className={`text-sm font-semibold ${TEXT.primary}`}>Unlock with Vaelor Plus</span>
+                </div>
+                <div className={`w-8 h-8 ${RADIUS.full} ${COLOR.premium.tint} border ${COLOR.premium.border} flex items-center justify-center ${COLOR.premium.text} shrink-0`}>
+                  <Lock className="w-4 h-4" />
+                </div>
               </button>
-            </div>
-          ) : (
-            <button
-              onClick={onUnlock}
-              className={`flex items-center justify-between gap-3 w-full text-left p-4 ${RADIUS.md} border ${COLOR.premium.border} ${COLOR.premium.tint} active:scale-[0.99] transition-transform`}
-            >
-              <div className="flex flex-col gap-0.5">
-                <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.premium.text} font-bold`}>Recommended Sets</span>
-                <span className={`text-sm font-semibold ${TEXT.primary}`}>Unlock with Vaelor Plus</span>
-              </div>
-              <div className={`w-8 h-8 ${RADIUS.full} ${COLOR.premium.tint} border ${COLOR.premium.border} flex items-center justify-center ${COLOR.premium.text} shrink-0`}>
-                <Lock className="w-4 h-4" />
-              </div>
-            </button>
-          )}
+            )}
 
-          {/* Sets performed stepper */}
-          <div className="flex flex-col gap-2">
-            <span className={`text-xs uppercase tracking-[0.15em] ${TEXT.disabled}`}>Sets Performed</span>
-            <div className="flex items-center justify-center gap-6">
+            {/* Sets performed stepper */}
+            <div className="flex flex-col gap-2">
+              <span className={`text-xs uppercase tracking-[0.15em] ${TEXT.disabled}`}>Sets Performed</span>
+              <div className="flex items-center justify-center gap-6">
+                <button
+                  onClick={() => handleSetsChange(setsPerformed - 1)}
+                  disabled={setsPerformed <= 1}
+                  className={`w-11 h-11 ${RADIUS.full} ${BORDER.default} border ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96]`}
+                  aria-label="Decrease sets"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <span className={`${FONT.display} text-4xl font-semibold ${TEXT.primary} w-14 text-center tabular-nums`}>
+                  {setsPerformed}
+                </span>
+                <button
+                  onClick={() => handleSetsChange(setsPerformed + 1)}
+                  className={`w-11 h-11 ${RADIUS.full} ${BORDER.default} border ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] flex items-center justify-center transition-colors active:scale-[0.96]`}
+                  aria-label="Increase sets"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Previous load card (if returning exercise with load history) */}
+            {hasPreviousLoads && lastLogWithLoads && (
+              <div className={`flex flex-col gap-2 p-3.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+                <span className={`text-[10px] uppercase font-bold tracking-[0.15em] ${TEXT.tertiary}`}>
+                  Previous Load
+                </span>
+                <p className={`text-xs ${TEXT.secondary} leading-relaxed font-mono`}>
+                  {lastLogWithLoads.setLoads!.map((w, i) => `Set ${i + 1}: ${formatLoadKg(w)}`).join(" · ")}
+                </p>
+              </div>
+            )}
+
+            {/* Action buttons */}
+            {hasPreviousLoads ? (
+              <div className="flex flex-col gap-2.5">
+                <button
+                  onClick={handleKeepSame}
+                  disabled={isSaving}
+                  className={`w-full ${button("primary", "lg")} uppercase tracking-[0.15em] text-xs disabled:opacity-60 flex items-center justify-center gap-2`}
+                >
+                  <Check className="w-4 h-4" />
+                  {isSaving ? "Logging…" : "Keep Load Same"}
+                </button>
+                <button
+                  onClick={handleStartLoadFlow}
+                  disabled={isSaving}
+                  className={`w-full py-3 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] uppercase tracking-[0.15em] text-xs font-semibold transition-colors`}
+                >
+                  Change Load
+                </button>
+              </div>
+            ) : (
               <button
-                onClick={() => setSetsPerformed((s) => Math.max(0, s - 1))}
-                className={`w-11 h-11 ${RADIUS.full} ${BORDER.default} border ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] flex items-center justify-center transition-colors active:scale-[0.96]`}
-                aria-label="Decrease sets"
+                onClick={handleStartLoadFlow}
+                disabled={isSaving}
+                className={`w-full ${button("primary", "lg")} uppercase tracking-[0.15em] text-xs disabled:opacity-60 flex items-center justify-center gap-2`}
               >
-                <Minus className="w-4 h-4" />
+                Continue to Load
+                <ArrowRight className="w-4 h-4" />
               </button>
-              <span className={`${FONT.display} text-4xl font-semibold ${TEXT.primary} w-14 text-center tabular-nums`}>
-                {setsPerformed}
+            )}
+          </div>
+        ) : (
+          /* Step 2: Sequential One-Slider Load Entry */
+          <div className="px-6 py-6 flex flex-col gap-6">
+            <div className="flex flex-col items-center justify-center gap-1.5 py-4">
+              <span className={`text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
+                Set {currentSetIndex + 1} Load
               </span>
+              <span className={`${FONT.display} text-5xl font-semibold ${TEXT.primary} tabular-nums`}>
+                {formatLoadKg(currentLoad)}
+              </span>
+              <span className={`text-xs ${TEXT.tertiary}`}>
+                {currentLoad === 0 ? "Bodyweight / Unweighted" : `${formatSetCount(setsPerformed)} total`}
+              </span>
+            </div>
+
+            {/* Single Slider with precision controls */}
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center gap-3 w-full">
+                <button
+                  type="button"
+                  onClick={() => updateCurrentLoad(currentLoad - 0.5)}
+                  disabled={currentLoad <= 0}
+                  className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold shrink-0`}
+                >
+                  -0.5
+                </button>
+                <div className="flex-1 px-1">
+                  <input
+                    type="range"
+                    min={0}
+                    max={300}
+                    step={0.5}
+                    value={currentLoad}
+                    onChange={(e) => updateCurrentLoad(parseFloat(e.target.value))}
+                    className="w-full accent-[var(--color-info)] h-2 bg-[var(--surface-default)] rounded-lg cursor-pointer transition-all"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => updateCurrentLoad(currentLoad + 0.5)}
+                  disabled={currentLoad >= 300}
+                  className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold shrink-0`}
+                >
+                  +0.5
+                </button>
+              </div>
+
+              <div className="flex justify-between text-[11px] text-[var(--text-disabled)] px-1">
+                <span>0.0 kg</span>
+                <span>150.0 kg</span>
+                <span>300.0 kg</span>
+              </div>
+            </div>
+
+            {/* Navigation buttons */}
+            <div className="flex items-center gap-3 pt-2">
               <button
-                onClick={() => setSetsPerformed((s) => s + 1)}
-                className={`w-11 h-11 ${RADIUS.full} ${BORDER.default} border ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] flex items-center justify-center transition-colors active:scale-[0.96]`}
-                aria-label="Increase sets"
+                type="button"
+                onClick={handlePrevSet}
+                className={`py-3 px-4 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors`}
               >
-                <Plus className="w-4 h-4" />
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Back
+              </button>
+              <button
+                type="button"
+                onClick={handleNextSet}
+                disabled={isSaving}
+                className={`flex-1 ${button("primary", "lg")} uppercase tracking-[0.15em] text-xs disabled:opacity-60 flex items-center justify-center gap-2`}
+              >
+                {isSaving
+                  ? "Logging…"
+                  : currentSetIndex < setsPerformed - 1
+                  ? `Next (Set ${currentSetIndex + 2})`
+                  : "Log Workout"}
+                {currentSetIndex < setsPerformed - 1 && <ArrowRight className="w-4 h-4" />}
               </button>
             </div>
           </div>
-
-          <button
-            onClick={handleSave}
-            disabled={setsPerformed <= 0 || isSaving}
-            className={`w-full ${button("primary", "lg")} uppercase tracking-[0.15em] text-xs disabled:opacity-60`}
-          >
-            {isSaving ? "Logging…" : "Log Workout"}
-          </button>
-        </div>
+        )}
       </motion.div>
 
       {/* Info explainer sheet */}
@@ -179,7 +401,7 @@ export function WorkoutLogModal({ exercise, answers, recentLogsForExercise, reco
               className={`fixed z-[140] bottom-0 left-0 right-0 m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col`}
             >
               <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline}`}>
-                <span className={`text-sm font-semibold ${TEXT.primary}`}>Why {recommendedSets} sets?</span>
+                <span className={`text-sm font-semibold ${TEXT.primary}`}>Why {formatSetCount(recommendedSets)}?</span>
                 <button
                   onClick={() => setShowInfo(false)}
                   className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}

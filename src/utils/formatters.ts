@@ -34,3 +34,23 @@ export function formatScore(val: number | string): string {
   const rounded = Math.round(num * 10) / 10;
   return parseFloat(rounded.toFixed(1)).toString();
 }
+
+export function formatSetCount(count: number): string {
+  const num = Math.max(0, Math.round(count));
+  return `${num} ${num === 1 ? 'set' : 'sets'}`;
+}
+
+export function formatLoadKg(val: number): string {
+  if (isNaN(val) || !isFinite(val)) return '0.0 kg';
+  return `${val.toFixed(1)} kg`;
+}
+
+export function formatSetLoadsSummary(setLoads?: number[]): string {
+  if (!setLoads || setLoads.length === 0) return '';
+  const min = Math.min(...setLoads);
+  const max = Math.max(...setLoads);
+  if (min === max) {
+    return `${min.toFixed(1)} kg`;
+  }
+  return `${min.toFixed(1)}–${max.toFixed(1)} kg`;
+}

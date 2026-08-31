@@ -33,6 +33,8 @@ import {
   loadWeeklySnapshots,
   loadWeightLogs,
   loadWorkoutLogs,
+  cleanWorkoutLogs,
+  saveWorkoutLogs,
   hasAcknowledgedBarcodeBeta,
   setBarcodeBetaAcknowledged,
   mergeLogs,
@@ -162,6 +164,75 @@ describe("cleanWeightLogs", () => {
       { id: "ok", weight: 74.5, timestamp: 1 },
     ]);
     expect(logs.map((l) => l.id)).toEqual(["ok"]);
+  });
+});
+
+describe("cleanWorkoutLogs validates setLoads and preserves backward compatibility", () => {
+  const validWorkoutLog = (id: string, setsPerformed = 3, setLoads?: number[]) => ({
+    id,
+    exerciseName: "Barbell Bench Press",
+    setsPerformed,
+    recommendedSets: 3,
+    timestamp: 1_700_000_000_000,
+    ...(setLoads !== undefined ? { setLoads } : {}),
+  });
+
+  it("preserves valid 0.5 kg increments and 0 kg bodyweight loads", () => {
+    const logs = cleanWorkoutLogs([
+      validWorkoutLog("w1", 3, [0, 0.5, 82.5]),
+      validWorkoutLog("w2", 1, [0]),
+      validWorkoutLog("w3", 2, [142.5, 145.0]),
+    ]);
+    expect(logs).toHaveLength(3);
+    expect(logs[0].setLoads).toEqual([0, 0.5, 82.5]);
+    expect(logs[1].setLoads).toEqual([0]);
+    expect(logs[2].setLoads).toEqual([142.5, 145.0]);
+  });
+
+  it("preserves legacy WorkoutLog records without setLoads", () => {
+    const legacy = validWorkoutLog("legacy", 4);
+    const logs = cleanWorkoutLogs([legacy]);
+    expect(logs).toHaveLength(1);
+    expect(logs[0].setLoads).toBeUndefined();
+    expect(logs[0].setsPerformed).toBe(4);
+  });
+
+  it.each([
+    ["invalid fractional increments such as 80.3", [80.0, 80.3, 80.0]],
+    ["negative load values", [-0.5, 60, 60]],
+    ["loads exceeding 300 kg UI/safety ceiling", [60, 300.5, 60]],
+    ["non-finite loads (Infinity)", [60, Number.POSITIVE_INFINITY, 60]],
+    ["NaN loads", [60, Number.NaN, 60]],
+    ["mismatched setLoads array length (2 loads for 3 sets)", [60, 60]],
+    ["mismatched setLoads array length (4 loads for 3 sets)", [60, 60, 60, 60]],
+    ["non-numeric elements in setLoads", [60, "80" as any, 60]],
+    ["non-array setLoads payload", "80kg" as any],
+  ])("drops workout log with %s", (_label, badSetLoads) => {
+    const bad = {
+      ...validWorkoutLog("bad", 3),
+      setLoads: badSetLoads,
+    };
+    const good = validWorkoutLog("good", 3, [80, 80, 80]);
+    const logs = cleanWorkoutLogs([bad, good]);
+    expect(logs.map((l) => l.id)).toEqual(["good"]);
+  });
+
+  it("saveWorkoutLogs cleans setLoads before persisting", () => {
+    saveWorkoutLogs([
+      validWorkoutLog("good", 2, [50, 52.5]),
+      { ...validWorkoutLog("bad", 2), setLoads: [50, 50.3] },
+    ]);
+    expect(storage.peekJson<Array<{ id: string }>>(LOCAL_STORAGE_KEYS.WORKOUT_LOGS)?.map((l) => l.id)).toEqual(["good"]);
+  });
+
+  it("mergeLogs preserves setLoads for both local and cloud logs", () => {
+    const merged = mergeLogs(
+      [validWorkoutLog("local", 2, [60, 62.5])],
+      [validWorkoutLog("cloud", 3, [100, 100, 105])],
+    );
+    expect(merged).toHaveLength(2);
+    expect(merged.find((l) => l.id === "local")?.setLoads).toEqual([60, 62.5]);
+    expect(merged.find((l) => l.id === "cloud")?.setLoads).toEqual([100, 100, 105]);
   });
 });
 

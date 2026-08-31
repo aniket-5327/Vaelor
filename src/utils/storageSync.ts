@@ -167,6 +167,19 @@ export function cleanWorkoutLogs(logs: any[]): WorkoutLog[] {
     if (typeof log.setsPerformed !== "number" || isNaN(log.setsPerformed) || log.setsPerformed < 0) return false;
     if (typeof log.recommendedSets !== "number" || isNaN(log.recommendedSets)) return false;
     if (typeof log.timestamp !== "number" || isNaN(log.timestamp)) return false;
+    if (log.setLoads !== undefined) {
+      if (!Array.isArray(log.setLoads)) return false;
+      if (log.setLoads.length !== log.setsPerformed) return false;
+      const validLoads = log.setLoads.every(
+        (w: any) =>
+          typeof w === "number" &&
+          Number.isFinite(w) &&
+          w >= 0 &&
+          w <= 300 &&
+          Math.abs(w * 2 - Math.round(w * 2)) < 1e-6
+      );
+      if (!validLoads) return false;
+    }
     return true;
   });
 }

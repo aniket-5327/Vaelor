@@ -170,6 +170,7 @@ export interface WorkoutLog {
   recommendedSets: number; // snapshot of what was recommended at log time, for history/progression — not re-derived later
   timestamp: number;
   adherenceDay?: string;
+  setLoads?: number[]; // load in kg for each performed set (0.5 kg increments, bounded 0–300 kg)
 }
 
 export interface WeeklySnapshot {
