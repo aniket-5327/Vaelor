@@ -349,7 +349,7 @@ SIGN-IN STATUS
                   onClick={onStart}
                   className={`w-full ${button("primary", "lg")} font-light uppercase tracking-[0.2em] text-xs`}
                 >
-                  Begin Onboarding UI
+                  Begin Core Assessment
                 </button>
                 <button
                   onClick={onLogout}
@@ -406,7 +406,7 @@ SIGN-IN STATUS
                 >
                   <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--surface-hover)] to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 ease-in-out" />
                   <span className="relative z-10 flex items-center justify-center gap-2">
-                    Begin Onboarding UI
+                    Begin Core Assessment
                   </span>
                 </button>
 

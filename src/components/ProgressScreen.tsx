@@ -1412,7 +1412,8 @@ export function ProgressScreen({
       const dayD = new Date(cycleStartD.getTime());
       dayD.setDate(cycleStartD.getDate() + i);
       dayStrs.push(dayD.toDateString());
-      arr.push({ weight: 0, dayOfWeek: `Day ${i + 1}` });
+      const dayLabel = dayD.toLocaleDateString('en-US', { weekday: 'short' });
+      arr.push({ weight: 0, dayOfWeek: dayLabel });
     }
 
     // Bucket the latest weigh-in per adherence day into its slot in the current cycle.
@@ -1916,7 +1917,7 @@ export function ProgressScreen({
         >
           <div className="flex justify-between items-end">
             <span className={SECTION_BADGE_CLASS}>
-              Daily Weight Log
+              Weekly Weight Trend
             </span>
             {hasLoggedWeightThisWeek ? (
               <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-[var(--surface-default)] px-2.5 py-1 font-sans font-medium uppercase text-xs tracking-[0.06em] ${TEXT.tertiary}`}>

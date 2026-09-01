@@ -521,28 +521,58 @@ function TrialExpiryRoute({ subscriptionState, onDismiss, onGoToDashboard, onGoT
   );
 }
 
+export type StartupLifecycleState =
+  | "BOOT_LOADING"
+  | "CACHED_READY"
+  | "AUTHED_PROFILE_HYDRATING"
+  | "AUTHED_READY"
+  | "NEEDS_ONBOARDING"
+  | "UNAUTHENTICATED";
+
 function AppInner() {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [firebaseChecked, setFirebaseChecked] = useState(false);
-  const [isVisualLoadingComplete, setIsVisualLoadingComplete] = useState(() => {
-    // For returning users with a valid local session and completed onboarding cache,
-    // render the UI immediately from local state without waiting for deep cloud sync.
+
+  const [startupState, setStartupState] = useState<StartupLifecycleState>(() => {
     const isLoggedOut = localStorage.getItem("vaelor_session_active") === "false";
     const hasCompleted = localStorage.getItem("hasCompletedOnboarding") === "true";
-    const localAnswers = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
-    return !isLoggedOut && hasCompleted && !!localAnswers;
+    const rawAnswers = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
+    const rawAnalysis = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
+    const hasValidAnswers = parseJsonSafe(rawAnswers) !== null;
+    const hasValidAnalysis = parseJsonSafe(rawAnalysis) !== null;
+
+    if (!isLoggedOut && hasCompleted && hasValidAnswers && hasValidAnalysis) {
+      return "CACHED_READY";
+    }
+    return "BOOT_LOADING";
+  });
+
+  const [isVisualLoadingComplete, setIsVisualLoadingComplete] = useState<boolean>(() => {
+    // CACHED_READY users bypass the splash immediately to render Dashboard from local storage
+    const isLoggedOut = localStorage.getItem("vaelor_session_active") === "false";
+    const hasCompleted = localStorage.getItem("hasCompletedOnboarding") === "true";
+    const rawAnswers = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
+    const rawAnalysis = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
+    const hasValidAnswers = parseJsonSafe(rawAnswers) !== null;
+    const hasValidAnalysis = parseJsonSafe(rawAnalysis) !== null;
+    return !isLoggedOut && hasCompleted && hasValidAnswers && hasValidAnalysis;
   });
   const [isAuthLoading, setIsAuthLoading] = useState(false);
 
-  // Boot loader fades as soon as readiness resolves for users starting without a cached profile
+  // Boot loader fades as soon as startup state resolves to ready, needs onboarding, or unauthenticated
   useEffect(() => {
-    if (firebaseChecked) {
+    if (
+      startupState === "CACHED_READY" ||
+      startupState === "AUTHED_READY" ||
+      startupState === "NEEDS_ONBOARDING" ||
+      startupState === "UNAUTHENTICATED"
+    ) {
       const t = setTimeout(() => {
         setIsVisualLoadingComplete(true);
-      }, 300);
+      }, startupState === "CACHED_READY" ? 0 : 200);
       return () => clearTimeout(t);
     }
-  }, [firebaseChecked]);
+  }, [startupState]);
   const [authError, setAuthError] = useState<string | null>(null);
 
   // Non-null when a Firestore write has failed. Rendered as a dismissible banner
@@ -934,8 +964,11 @@ function AppInner() {
             // For returning users with a verified local profile, unblock auth/readiness immediately
             // so the dashboard renders while cloud sync and reconciliation continue in the background.
             if (backupAnswers && backupAnalysis) {
+              setStartupState("AUTHED_READY");
               setFirebaseChecked(true);
               setIsAuthLoading(false);
+            } else {
+              setStartupState("AUTHED_PROFILE_HYDRATING");
             }
           } else {
             console.warn("[Vaelor Auth Cache] Stored UID mismatch detected (account switch). Wiping stale onboarding cache to prevent cross-account data leak.");
@@ -1622,6 +1655,13 @@ function AppInner() {
         } finally {
           setIsAuthLoading(false);
           setFirebaseChecked(true);
+          const hasAnswers = !!localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
+          const hasAnalysis = !!localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
+          if (hasAnswers && hasAnalysis) {
+            setStartupState("AUTHED_READY");
+          } else {
+            setStartupState("NEEDS_ONBOARDING");
+          }
         }
       } else {
         setUser(null);
@@ -1632,6 +1672,7 @@ function AppInner() {
           onboarding: "STANDBY",
           dbInit: "STANDBY"
         });
+        setStartupState("UNAUTHENTICATED");
         setFirebaseChecked(true);
       }
     });
@@ -1756,7 +1797,11 @@ function AppInner() {
 
   // Route security and state-redirection engine
   useEffect(() => {
-    if (!firebaseChecked) return;
+    // If still in BOOT_LOADING or AUTHED_PROFILE_HYDRATING, do not make premature routing decisions
+    if (startupState === "BOOT_LOADING" || startupState === "AUTHED_PROFILE_HYDRATING") {
+      return;
+    }
+    if (!firebaseChecked && startupState !== "CACHED_READY") return;
 
     // Skip redirection on simulated preview routes
     if (location.pathname.startsWith("/preview-")) return;
@@ -1778,9 +1823,9 @@ function AppInner() {
     if (rawStoredAnalysis && !hasStoredAnalysis) localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
 
     // Auth status logic:
-    // With CLOUD_SYNC_ENABLED, user is authenticated if user is NOT null.
+    // With CLOUD_SYNC_ENABLED, user is authenticated if user is NOT null or in CACHED_READY state.
     // Without CLOUD_SYNC_ENABLED (offline/guest mode), the user is always treated as authenticated (for the offline app).
-    const isAuthed = !CLOUD_SYNC_ENABLED || user !== null;
+    const isAuthed = !CLOUD_SYNC_ENABLED || user !== null || startupState === "CACHED_READY";
     
     // Onboarding status logic:
     // Completed if the in-memory profile is populated (survives a corrupt cache)
@@ -1849,7 +1894,7 @@ function AppInner() {
         navigate("/", { replace: true });
       }
     }
-  }, [user, answers, aiAnalysis, location.pathname, navigate, firebaseChecked, syncStatus.profile]);
+  }, [user, answers, aiAnalysis, location.pathname, navigate, firebaseChecked, syncStatus.profile, startupState]);
 
   // Trial-expiry detection: separate from the route-security effect above —
   // this one only ever ADDS a redirect to /trial-expired, never removes access.
@@ -2253,6 +2298,10 @@ function AppInner() {
     localStorage.removeItem("hasCompletedOnboarding");
     localStorage.removeItem("hasCreatedProfile");
     safeSetItem("vaelor_session_active", "false");
+
+    setUser(null);
+    setStartupState("UNAUTHENTICATED");
+    setFirebaseChecked(true);
 
     navigate('/');
   };
@@ -3136,11 +3185,11 @@ function AppInner() {
                   onRestore={handleRestore}
                   hasSavedProfile={
                     CLOUD_SYNC_ENABLED 
-                      ? (!!localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS) && !!user && localStorage.getItem("vaelor_cache_owner_uid") === user.uid) 
+                      ? (!!localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS) && ((!!user && localStorage.getItem("vaelor_cache_owner_uid") === user.uid) || startupState === "CACHED_READY")) 
                       : !!localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS)
                   }
                   onGoogleSignIn={handleGoogleSignIn}
-                  isAuthed={!CLOUD_SYNC_ENABLED || !!user}
+                  isAuthed={!CLOUD_SYNC_ENABLED || !!user || startupState === "CACHED_READY"}
                   autherName={user?.displayName || undefined}
                   isAuthLoading={isAuthLoading}
                   authError={authError}

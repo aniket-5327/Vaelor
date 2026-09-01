@@ -10,7 +10,7 @@
 
 import { useState, useMemo } from "react";
 import { motion } from "motion/react";
-import { Search, LayoutTemplate, History, ChevronRight, Plus, Lock, Trash2, X, Dumbbell } from "lucide-react";
+import { Search, LayoutTemplate, History, ChevronRight, ChevronDown, Plus, Lock, Trash2, X, Dumbbell } from "lucide-react";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { ELEVATION } from "../styles/elevation";
@@ -268,6 +268,7 @@ interface TemplateListSheetProps {
 
 function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, onDelete, onCancel }: TemplateListSheetProps) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       <div className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)]" onClick={onCancel} />
@@ -294,7 +295,17 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, 
             templates.map((t) => (
               <div key={t.id} className={`${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} p-3.5`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className={`text-sm font-semibold ${TEXT.primary}`}>{t.name}</span>
+                  <button
+                    onClick={() => setExpandedId(expandedId === t.id ? null : t.id)}
+                    className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                  >
+                    {expandedId === t.id
+                      ? <ChevronDown className={`w-3.5 h-3.5 ${TEXT.tertiary} shrink-0`} />
+                      : <ChevronRight className={`w-3.5 h-3.5 ${TEXT.tertiary} shrink-0`} />
+                    }
+                    <span className={`text-sm font-semibold ${TEXT.primary} truncate`}>{t.name}</span>
+                    <span className={`text-xs ${TEXT.disabled} shrink-0`}>{t.items.length} exercises</span>
+                  </button>
                   <button
                     onClick={() => setConfirmingId(confirmingId === t.id ? null : t.id)}
                     className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2 shrink-0`}
@@ -322,24 +333,28 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, 
                     </div>
                   </div>
                 )}
-                <div className="flex flex-col gap-1 mt-2">
-                  {t.items.map((item, i) => (
+                {expandedId === t.id && (
+                  <>
+                    <div className="flex flex-col gap-1 mt-2">
+                      {t.items.map((item, i) => (
+                        <button
+                          key={i}
+                          onClick={() => onSelectExercise({ name: item.exerciseName, muscleGroup: "Full Body", equipment: "Bodyweight" })}
+                          className={`flex items-center justify-between text-xs ${TEXT.secondary} hover:${TEXT.primary} transition-colors py-1`}
+                        >
+                          <span>{item.exerciseName}</span>
+                          <span className={TEXT.tertiary}>{formatSetCount(item.targetSets)}</span>
+                        </button>
+                      ))}
+                    </div>
                     <button
-                      key={i}
-                      onClick={() => onSelectExercise({ name: item.exerciseName, muscleGroup: "Full Body", equipment: "Bodyweight" })}
-                      className={`flex items-center justify-between text-xs ${TEXT.secondary} hover:${TEXT.primary} transition-colors py-1`}
+                      onClick={() => onLogTemplate(t)}
+                      className={`w-full mt-2.5 ${button("primary", "sm")} text-xs uppercase tracking-widest`}
                     >
-                      <span>{item.exerciseName}</span>
-                      <span className={TEXT.tertiary}>{formatSetCount(item.targetSets)}</span>
+                      Log Workout
                     </button>
-                  ))}
-                </div>
-                <button
-                  onClick={() => onLogTemplate(t)}
-                  className={`w-full mt-2.5 ${button("primary", "sm")} text-xs uppercase tracking-widest`}
-                >
-                  Log Workout
-                </button>
+                  </>
+                )}
               </div>
             ))
           )}

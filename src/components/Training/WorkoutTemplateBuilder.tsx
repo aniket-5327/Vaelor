@@ -29,7 +29,7 @@ export function WorkoutTemplateBuilder({ onSave, onCancel }: WorkoutTemplateBuil
   const [builderItems, setBuilderItems] = useState<WorkoutTemplateItem[]>([]);
   const [pickingExercise, setPickingExercise] = useState(false);
   const [pendingExercise, setPendingExercise] = useState<Exercise | null>(null);
-  const [pendingSets, setPendingSets] = useState(3);
+  const [pendingSets, setPendingSets] = useState<string | number>(3);
 
   const canSave = builderName.trim().length > 0 && builderItems.length > 0;
 
@@ -40,8 +40,9 @@ export function WorkoutTemplateBuilder({ onSave, onCancel }: WorkoutTemplateBuil
   };
 
   const handleAddItem = () => {
-    if (!pendingExercise || pendingSets <= 0) return;
-    setBuilderItems((prev) => [...prev, { exerciseName: pendingExercise.name, targetSets: pendingSets }]);
+    const sets = typeof pendingSets === 'string' ? parseInt(pendingSets, 10) : pendingSets;
+    if (!pendingExercise || !sets || sets <= 0) return;
+    setBuilderItems((prev) => [...prev, { exerciseName: pendingExercise.name, targetSets: sets }]);
     setPendingExercise(null);
     setPendingSets(3);
   };
@@ -143,7 +144,18 @@ export function WorkoutTemplateBuilder({ onSave, onCancel }: WorkoutTemplateBuil
                   type="number"
                   min={1}
                   value={pendingSets}
-                  onChange={(e) => setPendingSets(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    if (raw === '') { setPendingSets(''); return; }
+                    const n = parseInt(raw, 10);
+                    if (!isNaN(n)) setPendingSets(n);
+                  }}
+                  onFocus={(e) => e.target.select()}
+                  onBlur={() => {
+                    const n = typeof pendingSets === 'string' ? parseInt(pendingSets, 10) : pendingSets;
+                    if (isNaN(n) || n < 1) setPendingSets(3);
+                    else setPendingSets(n);
+                  }}
                   className={`w-full ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} px-4 py-2.5 ${TEXT.primary} text-sm outline-none ${FONT.body}`}
                 />
               </div>

@@ -40,6 +40,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
   const [showTargetReviewModal, setShowTargetReviewModal] = useState(false);
   const [showIntelligenceModal, setShowIntelligenceModal] = useState(false);
   const [showWarningsInfoModal, setShowWarningsInfoModal] = useState(false);
+  const [showTrainingVolumeModal, setShowTrainingVolumeModal] = useState(false);
   // Dashboard-style expand/info system for the Sleep Engine + Consistency cards.
   // Extends the same pattern already used on ResultsDashboard's metric cards
   // (card tap → detail modal; small info icon → plain-English explanation)
@@ -557,7 +558,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
           {/* Training Volume — contextual weekly training demand and volume adherence */}
           <button
             type="button"
-            onClick={() => navigate(isPreview ? '/preview-training' : '/training')}
+            onClick={() => setShowTrainingVolumeModal(true)}
             className={`w-full ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${SURFACE.subtle} ${BORDER.hairline} transition-all duration-300 flex items-center gap-4 text-left hover:${BORDER.default} hover:${SURFACE.default} active:scale-[0.99]`}
           >
             <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
@@ -574,8 +575,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               </div>
               <span className={TYPE.body.secondary}>
                 {trainingSummary.hasTrainingData
-                  ? `${trainingSummary.totalSetsPerformed} sets · ${trainingSummary.workoutsCompleted} workout${trainingSummary.workoutsCompleted !== 1 ? 's' : ''}${trainingSummary.muscleGroupsTrained.length > 0 ? ` · ${trainingSummary.muscleGroupsTrained.slice(0, 3).join(', ')}` : ''}`
-                  : '0 sets logged this week · Tap to open Training'}
+                  ? `${trainingSummary.totalSetsPerformed} / ${trainingSummary.totalRecommendedSets > 0 ? trainingSummary.totalRecommendedSets : '—'} sets · ${trainingSummary.workoutsCompleted} workout${trainingSummary.workoutsCompleted !== 1 ? 's' : ''}${trainingSummary.muscleGroupsTrained.length > 0 ? ` · ${trainingSummary.muscleGroupsTrained.slice(0, 3).join(', ')}` : ''}`
+                  : '0 sets logged this week · Tap for volume breakdown'}
               </span>
             </div>
             <ChevronRight className={`w-4 h-4 ${TEXT.disabled} shrink-0`} />
@@ -911,6 +912,132 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 <button
                   onClick={() => setShowWarningsInfoModal(false)}
                   className={`${button('secondary')} w-full`}
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Training Volume Breakdown Modal */}
+      <AnimatePresence>
+        {showTrainingVolumeModal && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              onClick={() => setShowTrainingVolumeModal(false)}
+              className={`fixed inset-0 ${BACKDROP.scrim} z-[100]`}
+            />
+
+            {/* Bottom-Sheet Panel */}
+            <motion.div
+              initial={{ opacity: 0, y: 50, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 40, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
+            >
+              {/* Header */}
+              <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
+                <div className="flex items-center gap-2">
+                  <div className={`w-5 h-5 ${RADIUS.full} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center`}>
+                    <Dumbbell className={`w-3 h-3 ${COLOR.intelligence.text}`} />
+                  </div>
+                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
+                    Training Volume Breakdown
+                  </span>
+                </div>
+                <button
+                  onClick={() => setShowTrainingVolumeModal(false)}
+                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Scrollable Content */}
+              <div className="p-5 flex-1 overflow-y-auto space-y-6 no-scrollbar">
+                {/* Volume Summary Grid */}
+                <div className="space-y-2">
+                  <h3 className={TYPE.label}>Weekly Volume Summary</h3>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className={`p-3.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline} flex flex-col gap-1`}>
+                      <span className={`text-xs ${TEXT.tertiary}`}>Sets Performed</span>
+                      <span className={`${FONT.display} text-lg font-bold ${TEXT.primary} tabular-nums`}>
+                        {trainingSummary.totalSetsPerformed}
+                      </span>
+                    </div>
+                    <div className={`p-3.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline} flex flex-col gap-1`}>
+                      <span className={`text-xs ${TEXT.tertiary}`}>Recommended Sets</span>
+                      <span className={`${FONT.display} text-lg font-bold ${TEXT.primary} tabular-nums`}>
+                        {trainingSummary.totalRecommendedSets > 0 ? trainingSummary.totalRecommendedSets : '—'}
+                      </span>
+                    </div>
+                    <div className={`p-3.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline} flex flex-col gap-1`}>
+                      <span className={`text-xs ${TEXT.tertiary}`}>Volume Adherence</span>
+                      <span className={`${FONT.display} text-lg font-bold ${COLOR.intelligence.text} tabular-nums`}>
+                        {trainingSummary.volumeAdherencePct}%
+                      </span>
+                    </div>
+                    <div className={`p-3.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline} flex flex-col gap-1`}>
+                      <span className={`text-xs ${TEXT.tertiary}`}>Workouts Completed</span>
+                      <span className={`${FONT.display} text-lg font-bold ${TEXT.primary} tabular-nums`}>
+                        {trainingSummary.workoutsCompleted}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Muscle Groups Trained */}
+                <div className={`space-y-2 border-t ${BORDER.hairline} pt-5`}>
+                  <h3 className={TYPE.label}>Muscle Groups Stimulated</h3>
+                  {trainingSummary.muscleGroupsTrained.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {trainingSummary.muscleGroupsTrained.map((mg) => (
+                        <span
+                          key={mg}
+                          className={`inline-flex items-center px-2.5 py-1 ${RADIUS.full} ${SURFACE.default} border ${BORDER.hairline} text-xs font-medium ${TEXT.secondary}`}
+                        >
+                          {mg}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className={`${TYPE.body.secondary} italic`}>
+                      No workout logs recorded in the rolling 7-day window.
+                    </p>
+                  )}
+                </div>
+
+                {/* Contextual Intelligence Note */}
+                <div className={`space-y-2 border-t ${BORDER.hairline} pt-5`}>
+                  <h3 className={TYPE.label}>Recovery Intelligence Context</h3>
+                  <p className={`${TYPE.body.secondary} leading-relaxed`}>
+                    Weekly training volume tracks sets completed against your target volume. Training volume provides contextual fatigue and stimulus intelligence and does not penalize your core Recovery Score calculation.
+                  </p>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className={`p-4 shrink-0 ${BACKGROUND.surface} border-t ${BORDER.hairline} flex gap-3`}>
+                <button
+                  onClick={() => {
+                    setShowTrainingVolumeModal(false);
+                    navigate(isPreview ? '/preview-training' : '/training');
+                  }}
+                  className={`${button('primary')} flex-1 text-xs uppercase tracking-widest`}
+                >
+                  Open Training Tab
+                </button>
+                <button
+                  onClick={() => setShowTrainingVolumeModal(false)}
+                  className={`${button('secondary')} flex-1`}
                 >
                   Close
                 </button>

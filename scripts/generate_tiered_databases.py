@@ -18,8 +18,8 @@ CORE_OUTPUT_TS = os.path.join(REPO_ROOT, "src", "utils", "niCoreDatabase.generat
 EXTENDED_OUTPUT_TS = os.path.join(REPO_ROOT, "src", "utils", "niExtendedDatabase.generated.ts")
 
 TIER1_TARGET_SIZE = 15000
-EXPECTED_QUARANTINE_COUNT = 11664
-EXPECTED_PRODUCTION_COUNT = 488335
+EXPECTED_QUARANTINE_COUNT = 11665
+EXPECTED_PRODUCTION_COUNT = 488334
 
 COMMON_STAPLE_KEYWORDS = {
     "rice", "bread", "milk", "egg", "chicken", "beef", "pork", "salmon", "tuna", "fish",

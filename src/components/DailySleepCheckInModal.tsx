@@ -143,7 +143,7 @@ export function DailySleepCheckInModal({
               onChange={(e) => setDurationHours(parseFloat(e.target.value))}
               disabled={isSaving}
               aria-label="Sleep duration in hours"
-              className="w-full accent-[var(--color-intelligence-border)] cursor-pointer h-2 bg-[var(--surface-default)] rounded-full appearance-none outline-none disabled:opacity-50"
+              className="w-full accent-[var(--slider-accent)] cursor-pointer h-2 bg-[var(--surface-default)] rounded-full appearance-none outline-none disabled:opacity-50"
             />
             <div className="flex justify-between text-[10px] font-sans uppercase tracking-wider text-[var(--text-disabled)]">
               <span>0h</span>
@@ -174,7 +174,7 @@ export function DailySleepCheckInModal({
               onChange={(e) => setQualityRating(parseInt(e.target.value, 10) as SleepQualityRating)}
               disabled={isSaving}
               aria-label="Sleep quality from 1 to 5"
-              className="w-full accent-[var(--color-intelligence-border)] cursor-pointer h-2 bg-[var(--surface-default)] rounded-full appearance-none outline-none disabled:opacity-50"
+              className="w-full accent-[var(--slider-accent)] cursor-pointer h-2 bg-[var(--surface-default)] rounded-full appearance-none outline-none disabled:opacity-50"
             />
             <div className="flex justify-between text-[10px] font-sans uppercase tracking-wider text-[var(--text-disabled)]">
               <span>1 · Restless</span>

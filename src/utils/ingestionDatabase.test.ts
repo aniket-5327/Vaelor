@@ -38,4 +38,16 @@ describe("Ingested NI_DATABASE Validation Suite", () => {
     expect(chickenBiryani).toBeDefined();
     expect(roti).toBeDefined();
   });
+
+  it("regression: corrupt 610-cal Rice record (off_0008506021055) is quarantined and absent", () => {
+    // Exact "Rice" or plain rice entries must not carry corrupt 600+ kcal / 49g fat values
+    const corruptRice = NI_DATABASE.find(
+      (f) => f.name.trim().toLowerCase() === "rice" && f.cal > 500
+    );
+    expect(corruptRice).toBeUndefined();
+
+    // Standard rice entries must be present in the core database
+    const riceEntries = NI_DATABASE.filter((f) => f.name.toLowerCase().includes("rice"));
+    expect(riceEntries.length).toBeGreaterThan(10);
+  });
 });

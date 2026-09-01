@@ -18,9 +18,9 @@ QUARANTINE_INPUT = os.path.join(REPO_ROOT, "docs", "data", "nutrition_quarantine
 SHARDS_DIR = os.path.join(REPO_ROOT, "src", "utils", "tier2")
 
 TIER1_TARGET_SIZE = 15000
-EXPECTED_QUARANTINE_COUNT = 11664
-EXPECTED_PRODUCTION_COUNT = 488335
-EXPECTED_TIER2_COUNT = 473335
+EXPECTED_QUARANTINE_COUNT = 11665
+EXPECTED_PRODUCTION_COUNT = 488334
+EXPECTED_TIER2_COUNT = 473334
 
 COMMON_STAPLE_KEYWORDS = {
     "rice", "bread", "milk", "egg", "chicken", "beef", "pork", "salmon", "tuna", "fish",

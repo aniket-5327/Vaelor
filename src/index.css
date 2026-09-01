@@ -27,11 +27,11 @@
 :root,
 [data-theme="dark"] {
   /* Backgrounds */
-  --bg-canvas: #050505;
-  --bg-surface: #0A0A0B;
-  --bg-raised: #111113;
-  --bg-canvas-blur: color-mix(in srgb, #050505 80%, transparent);
-  --bg-raised-blur: color-mix(in srgb, #111113 80%, transparent);
+  --bg-canvas: #0A0A0B;
+  --bg-surface: #111113;
+  --bg-raised: #161618;
+  --bg-canvas-blur: color-mix(in srgb, #0A0A0B 80%, transparent);
+  --bg-raised-blur: color-mix(in srgb, #161618 80%, transparent);
 
   /* Text */
   --text-primary: #FFFFFF;
