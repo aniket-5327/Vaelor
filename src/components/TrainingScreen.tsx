@@ -20,6 +20,7 @@ import { button } from "../styles/buttons";
 import { Exercise, OnboardingAnswers, WorkoutLog, SubscriptionState } from "../types";
 import { WorkoutTemplate } from "../utils/workoutTemplates";
 import { isPremiumAccess } from "../utils/subscription";
+import { resolveExerciseByNameOrAlias } from "../utils/exerciseSearch";
 import { getCachedPaidEntitlementVerification } from "../utils/revenuecat";
 import { formatSetCount, formatSetLoadsSummary } from "../utils/formatters";
 import type { RecoveryData } from "../utils/recoveryEngine";
@@ -224,7 +225,7 @@ export function TrainingScreen({
       {flow === "recent" && !loggingExercise && (
         <RecentWorkoutsSheet
           logs={recentWorkouts}
-          onSelectExercise={(name) => setLoggingExercise({ name, muscleGroup: "Full Body", equipment: "Bodyweight" })}
+          onSelectExercise={(name) => setLoggingExercise(resolveExerciseByNameOrAlias(name) ?? { name, muscleGroup: "Full Body", equipment: "Bodyweight" })}
           onDelete={onDeleteWorkoutLog}
           onCancel={() => setFlow(null)}
         />

@@ -1,0 +1,547 @@
+import { describe, it, expect } from "vitest";
+import { TRAINING_DATABASE } from "./trainingDatabase";
+import { resolveExerciseByNameOrAlias } from "./exerciseSearch";
+import { computeWeeklyTrainingSummary } from "./trainingEngine";
+import { WorkoutLog } from "../types";
+
+// The full 409 historical raw exercise names from original repository state
+const ALL_409_HISTORICAL_NAMES = [
+  "Barbell Bench Press",
+  "Incline Barbell Bench Press",
+  "Decline Barbell Bench Press",
+  "Dumbbell Bench Press",
+  "Incline Dumbbell Press",
+  "Dumbbell Fly",
+  "Cable Fly",
+  "Machine Chest Press",
+  "Pec Deck",
+  "Push-Up",
+  "Dip (Chest-Focused)",
+  "Deadlift",
+  "Barbell Row",
+  "Pendlay Row",
+  "T-Bar Row",
+  "Dumbbell Row",
+  "Lat Pulldown",
+  "Seated Cable Row",
+  "Face Pull",
+  "Machine Row",
+  "Pull-Up",
+  "Chin-Up",
+  "Inverted Row",
+  "Hyperextension",
+  "Overhead Press",
+  "Push Press",
+  "Dumbbell Shoulder Press",
+  "Arnold Press",
+  "Lateral Raise",
+  "Front Raise",
+  "Rear Delt Fly",
+  "Cable Lateral Raise",
+  "Machine Shoulder Press",
+  "Shrug",
+  "Barbell Curl",
+  "EZ-Bar Curl",
+  "Dumbbell Curl",
+  "Hammer Curl",
+  "Incline Dumbbell Curl",
+  "Cable Curl",
+  "Preacher Curl",
+  "Close-Grip Bench Press",
+  "Skull Crusher",
+  "Overhead Triceps Extension",
+  "Triceps Pushdown",
+  "Dip (Triceps-Focused)",
+  "Back Squat",
+  "Front Squat",
+  "Romanian Deadlift",
+  "Barbell Hip Thrust",
+  "Walking Lunge",
+  "Bulgarian Split Squat",
+  "Goblet Squat",
+  "Leg Press",
+  "Leg Extension",
+  "Leg Curl",
+  "Hip Adduction Machine",
+  "Hip Abduction Machine",
+  "Standing Calf Raise",
+  "Seated Calf Raise",
+  "Bodyweight Squat",
+  "Glute Bridge",
+  "Plank",
+  "Hanging Leg Raise",
+  "Cable Crunch",
+  "Ab Wheel Rollout",
+  "Russian Twist",
+  "Sit-Up",
+  "Side Plank",
+  "Woodchopper",
+  "Barbell Clean and Press",
+  "Kettlebell Swing",
+  "Burpee",
+  "Farmer's Carry",
+  "Barbell Back Squat",
+  "Barbell Front Squat",
+  "Dumbbell Goblet Squat",
+  "Machine Leg Press",
+  "Hack Squat Machine",
+  "Dumbbell Walking Lunges",
+  "Dumbbell Reverse Lunges",
+  "Smith Machine Squat",
+  "Zercher Squat",
+  "Safety Bar Squat",
+  "Barbell Box Squat",
+  "Barbell Pause Squat",
+  "Cyclist Squat",
+  "Machine Leg Extension",
+  "Bodyweight Sissy Squat",
+  "Dumbbell Step-Ups",
+  "Dumbbell Lateral Lunges",
+  "Dumbbell Curtsy Lunges",
+  "Rear-Foot Elevated Split Squat",
+  "Bodyweight Jump Squat",
+  "Bodyweight Pistol Squat",
+  "Airborne Squat",
+  "Cossack Squat",
+  "Barbell Overhead Squat",
+  "Dual Kettlebell Front Squat",
+  "Deficit Reverse Lunge",
+  "Slideboard Lunge",
+  "Pendulum Squat Machine",
+  "V-Squat Machine",
+  "Belt Squat Machine",
+  "Trap Bar Squat",
+  "Anderson Pin Squat",
+  "1.5-Rep Goblet Squat",
+  "Heel-Elevated Goblet Squat",
+  "Deficit Bulgarian Split Squat",
+  "B-Stance Goblet Squat",
+  "Single-Leg Leg Press",
+  "Decline Board Squat",
+  "Weighted Wall Sit",
+  "Jefferson Squat",
+  "Sumo Leg Press",
+  "Close-Stance Leg Press",
+  "Wide-Stance Goblet Squat",
+  "Kettlebell Rack Lunge",
+  "High Step-Up",
+  "Smith Machine Reverse Lunge",
+  "Iso-Hold Goblet Squat",
+  "Dumbbell Counterbalanced Squat",
+  "Machine Quad Press",
+  "Barbell Conventional Deadlift",
+  "Barbell Sumo Deadlift",
+  "Barbell Romanian Deadlift (RDL)",
+  "Trap Bar Deadlift",
+  "Dumbbell Romanian Deadlift",
+  "Machine Seated Leg Curl",
+  "Machine Lying Leg Curl",
+  "Machine Standing Leg Curl",
+  "GHD Raise (Glute-Ham Developer)",
+  "Barbell Good Morning",
+  "Cable Pull-Through",
+  "Single-Leg Romanian Deadlift",
+  "Single-Leg Hip Thrust",
+  "Smith Machine Hip Thrust",
+  "Deficit Deadlift",
+  "Block Clean Pull",
+  "Snatch-Grip Deadlift",
+  "B-Stance Romanian Deadlift",
+  "Machine Hip Abduction",
+  "Machine Hip Adduction",
+  "Cable Kickback",
+  "Deficit Romanian Deadlift",
+  "Dumbbell Hip Thrust",
+  "Banded Hip Thrust",
+  "Barbell Kas Glute Bridge",
+  "Dumbbell Glute Bridge",
+  "Frog Pump",
+  "Swiss Ball Leg Curl",
+  "Slider Leg Curl",
+  "Nordic Hamstring Curl",
+  "Reverse Hyperextension",
+  "Back Extension (45-Degree)",
+  "Flat Bench Reverse Hyper",
+  "Single-Leg Glute Bridge",
+  "Banded Good Morning",
+  "Kettlebell Sumo Deadlift",
+  "Single-Leg Romanian Deadlift with Cable",
+  "Deficit Trap Bar Deadlift",
+  "Dumbbell B-Stance RDL",
+  "Cable Hip Extension",
+  "Smith Machine Good Morning",
+  "Low-Pulley Cable RDL",
+  "Single-Leg Machine Leg Curl",
+  "Banded Kettlebell Swing",
+  "Dual Kettlebell RDL",
+  "Barbell Deficit Sumo Deadlift",
+  "Machine Glute Drive",
+  "Standing Cable Hip Abduction",
+  "Barbell Flat Bench Press",
+  "Barbell Incline Bench Press",
+  "Barbell Decline Bench Press",
+  "Dumbbell Flat Bench Press",
+  "Dumbbell Incline Bench Press",
+  "Dumbbell Decline Bench Press",
+  "Flat Machine Chest Press",
+  "Incline Machine Chest Press",
+  "Decline Machine Chest Press",
+  "Flat Dumbbell Flye",
+  "Incline Dumbbell Flye",
+  "Standing Cable Crossover",
+  "Low-to-High Cable Flye",
+  "High-to-Low Cable Flye",
+  "Seated Machine Flye (Pec Deck)",
+  "Smith Machine Flat Press",
+  "Smith Machine Incline Press",
+  "Dumbbell Floor Press",
+  "Barbell Floor Press",
+  "Single-Arm Dumbbell Bench Press",
+  "Alternating Dumbbell Bench Press",
+  "Dumbbell Squeeze Press",
+  "Underhand Barbell Bench Press",
+  "Hammer Strength Iso-Lateral Press",
+  "Cable Flat Bench Flye",
+  "Cable Incline Bench Flye",
+  "Close-Grip Dumbbell Press",
+  "Incline Dumbbell Squeeze Press",
+  "Decline Cable Flye",
+  "Single-Arm Cable Chest Press",
+  "Band-Resisted Bench Press",
+  "Chain-Resisted Bench Press",
+  "Reverse-Grip Dumbbell Press",
+  "Wide-Grip Barbell Bench Press",
+  "Close-Grip Barbell Bench Press",
+  "Spoto Press",
+  "Pin Bench Press",
+  "Board Bench Press",
+  "Pause Barbell Bench Press",
+  "Floor Dumbbell Flye",
+  "Machine Plate-Loaded Decline Press",
+  "Standing Single-Arm Cable Flye",
+  "Seated Cable Chest Press",
+  "Svend Press",
+  "Kettlebell Floor Press",
+  "Dual Kettlebell Bench Press",
+  "Incline Kettlebell Flye",
+  "Rounded-Back Floor Press",
+  "Smith Machine Decline Press",
+  "Machine Converging Chest Press",
+  "Barbell Bent-Over Row",
+  "Dumbbell Single-Arm Row",
+  "Chest-Supported T-Bar Row",
+  "Seated Cable Row (V-Bar)",
+  "Seated Cable Row (Wide-Grip)",
+  "Chest-Supported Dumbbell Row",
+  "Incline Bench Dumbbell Row",
+  "Hammer Strength Iso-Lateral Row",
+  "Meadow's Row",
+  "One-Arm Barbell Row (Corner)",
+  "Landmine Single-Arm Row",
+  "Kroc Row",
+  "Inverted Bodyweight Row",
+  "Underhand Barbell Row",
+  "Renegade Row",
+  "Dumbbell Batwing Row",
+  "Gorilla Row",
+  "Cable Single-Arm Seated Row",
+  "Cable Standing Row",
+  "Seated Rope Face Pull to Row",
+  "Machine Lat-Focused Row",
+  "Machine Upper-Back Row",
+  "Smith Machine Bent-Over Row",
+  "Banded Barbell Row",
+  "Chain-Resisted Dumbbell Row",
+  "Single-Arm Cable Chest-Supported Row",
+  "Single-Leg Single-Arm Dumbbell Row",
+  "Bird-Dog Single-Arm Row",
+  "Dumbbell Seal Row",
+  "Barbell Seal Row",
+  "Kettlebell Single-Arm Row",
+  "Dual Kettlebell Bent-Over Row",
+  "Cable Low Row",
+  "Machine High Row",
+  "Helms Row",
+  "Single-Arm Landmine Meadows Row",
+  "Cross-Body Cable Row",
+  "Single-Arm Inverted Row",
+  "Deficit Dumbbell Row",
+  "Pronated Grip Seated Cable Row",
+  "Supinated Grip Seated Cable Row",
+  "Rope Seated Cable Row",
+  "Ring Inverted Row",
+  "TRX Suspension Row",
+  "Standing Two-Arm Cable Row",
+  "Flat Bench Dumbbell Pull-Over",
+  "Barbell Pull-Over",
+  "Cable Straight-Arm Pull-Down",
+  "Machine Lat Pull-Over",
+  "Bodyweight Pull-Up (Overhand)",
+  "Bodyweight Chin-Up (Underhand)",
+  "Neutral-Grip Pull-Up",
+  "Wide-Grip Pull-Up",
+  "Assisted Machine Pull-Up",
+  "Assisted Machine Chin-Up",
+  "Lat Pull-Down (Wide-Grip)",
+  "Lat Pull-Down (Close-Grip V-Bar)",
+  "Lat Pull-Down (Underhand)",
+  "Lat Pull-Down (Behind Neck)",
+  "Single-Arm Cable Lat Pull-Down",
+  "Half-Kneeling Cable Lat Pull-Down",
+  "Dual Cable Lat Pull-Down",
+  "Rocker Lat Pull-Down",
+  "Straight-Arm Cable Lat Pull-Down",
+  "Incline Bench Cable Pull-Down",
+  "Hammer Strength Lat Pull-Down",
+  "Machine High Pull-Down",
+  "Towel Pull-Up",
+  "L-Sit Pull-Up",
+  "Weighted Pull-Up",
+  "Weighted Chin-Up",
+  "Band-Assisted Pull-Up",
+  "Eccentric-Only Pull-Up",
+  "Scapular Pull-Up",
+  "Behind-the-Neck Pull-Up (Bodyweight)",
+  "Commando Pull-Up",
+  "Mixed-Grip Pull-Up",
+  "Plyometric Jump Pull-Up",
+  "Chest-to-Bar Pull-Up",
+  "Gironda Sternum Pull-Up",
+  "Single-Arm Lat Pull-Down on Knees",
+  "Decline Bench Cable Pull-Down",
+  "Standing Cable Lat Press-Down",
+  "Cable Kneeling Face Pull",
+  "Seated Cable Face Pull",
+  "Standing Rope Face Pull",
+  "Cable Overhead Pulley Lat Pull-Down",
+  "Dumbbell Incline Pull-Over",
+  "Kettlebell Pull-Over",
+  "Machine Iso-Lateral Lat Pull-Down",
+  "Supine Cable Pull-Over",
+  "TRX Lat Pull",
+  "Ring Chin-Up",
+  "Side-to-Side Pull-Up",
+  "Archer Pull-Up",
+  "Around-the-World Pull-Up",
+  "Weighted Neutral-Grip Pull-Up",
+  "Dead Hang (Time-Based)",
+  "Active Scapular Hang",
+  "Barbell Standing Overhead Press",
+  "Barbell Seated Overhead Press",
+  "Dumbbell Seated Overhead Press",
+  "Dumbbell Standing Overhead Press",
+  "Dumbbell Arnold Press",
+  "Smith Machine Overhead Press",
+  "Machine Seated Shoulder Press",
+  "Dumbbell Lateral Raise",
+  "Machine Lateral Raise",
+  "Dumbbell Rear Delt Flye",
+  "Cable Rear Delt Flye",
+  "Machine Rear Delt Flye (Reverse Pec Deck)",
+  "Barbell Behind-the-Neck Press",
+  "Barbell Push Press",
+  "Dumbbell Push Press",
+  "Single-Arm Dumbbell Shoulder Press",
+  "Landmine Single-Arm Press",
+  "Kettlebell Strict Overhead Press",
+  "Dual Kettlebell Shoulder Press",
+  "Dumbbell Front Raise",
+  "Barbell Front Raise",
+  "Cable Front Raise",
+  "Plate Front Raise",
+  "Dumbbell Upright Row",
+  "Barbell Upright Row",
+  "Cable Upright Row",
+  "Barbell Shrug",
+  "Dumbbell Shrug",
+  "Machine Shrug",
+  "Cable Shrug",
+  "Behind-the-Back Barbell Shrug",
+  "Incline Bench Rear Delt Flye",
+  "Lying Dumbbell Lateral Raise",
+  "Single-Arm Cable Lateral Raise (Behind Back)",
+  "Incline Dumbbell Lateral Raise",
+  "Kettlebell Arnold Press",
+  "Landmine Half-Kneeling Press",
+  "Viking Press Machine",
+  "Circus Dumbbell Press",
+  "Z-Press (Barbell)",
+  "Z-Press (Dumbbell)",
+  "Dumbbell W-Press",
+  "Cable Y-Raise",
+  "Cable Lu Raise",
+  "Dumbbell Scott Press",
+  "Dumbbell Six-Way Shoulder Raise",
+  "Plate Around-the-World",
+  "Prone Dumbbell Incline Front Raise",
+  "Face-Down Incline Bench Rear Delt Row",
+  "Barbell Standing Curl",
+  "Dumbbell Standing Alternating Curl",
+  "Dumbbell Incline Bench Curl",
+  "Dumbbell Hammer Curl",
+  "Cable Standing Curl (Straight Bar)",
+  "Cable Rope Hammer Curl",
+  "EZ-Bar Preacher Curl",
+  "Dumbbell Preacher Curl",
+  "Machine Preacher Curl",
+  "Dumbbell Concentration Curl",
+  "Barbell Spider Curl",
+  "Dumbbell Spider Curl",
+  "Cable Single-Arm Overhead Curl",
+  "Cable Single-Arm Low Curl",
+  "Barbell Reverse Curl",
+  "Dumbbell Reverse Curl",
+  "EZ-Bar Reverse Curl",
+  "Barbell Wrist Curl",
+  "Barbell Reverse Wrist Curl",
+  "Dumbbell Wrist Curl",
+  "Dumbbell Reverse Wrist Curl",
+  "Behind-the-Back Barbell Wrist Curl",
+  "Plate Pinch Hold",
+  "Dumbbell Farmer's Walk Grip Hold",
+  "Barbell Zottman Curl",
+  "Dumbbell Zottman Curl",
+  "Cable Behind-the-Back Curl",
+  "Dumbbell Waiter Curl",
+  "Kettlebell Tower Curl",
+  "Barbell Cheat Curl",
+  "Dumbbell Cross-Body Hammer Curl",
+  "Cable High-Pulley Dual Curl",
+  "Machine Seated Biceps Curl",
+  "Incline Bench Hammer Curl",
+  "Dumbbell Seated Strict Curl",
+  "Barbell 21s Curl",
+  "EZ-Bar 21s Curl",
+  "Cable 21s Curl",
+  "Single-Arm Preacher Curl",
+  "Lying Cable Curl (Flat Bench)"
+];
+
+describe("TRAINING_DATABASE Data Quality & Architecture Suite", () => {
+  it("1. Contains exactly 382 canonical movements with unique deterministic slug IDs", () => {
+    expect(TRAINING_DATABASE.length).toBe(382);
+    const ids = new Set<string>();
+    for (const ex of TRAINING_DATABASE) {
+      expect(ex.id).toBeDefined();
+      expect(typeof ex.id).toBe("string");
+      expect(ex.id?.length).toBeGreaterThan(2);
+      expect(ids.has(ex.id!)).toBe(false); // Unique ID guarantee
+      ids.add(ex.id!);
+    }
+  });
+
+  it("2. No genuine canonical duplicates remain in the catalog", () => {
+    const names = new Set<string>();
+    for (const ex of TRAINING_DATABASE) {
+      const lower = ex.name.toLowerCase();
+      expect(names.has(lower)).toBe(false); // No duplicate canonical display names
+      names.add(lower);
+    }
+  });
+
+  it("3. Every single one of the 409 historical raw exercise names resolves deterministically", () => {
+    const unresolved: string[] = [];
+    for (const historicalName of ALL_409_HISTORICAL_NAMES) {
+      const resolved = resolveExerciseByNameOrAlias(historicalName);
+      if (!resolved) {
+        unresolved.push(historicalName);
+      }
+    }
+    expect(unresolved).toEqual([]);
+  });
+
+  it("4. Consolidations correctly preserve muscle-group attribution for historical logs", () => {
+    // Check that historical logs with consolidated names compute correct weekly summaries
+    const fakeLogs: WorkoutLog[] = [
+      { id: "1", exerciseName: "Deadlift", setsPerformed: 4, recommendedSets: 4, timestamp: 1000 },
+      { id: "2", exerciseName: "Incline Barbell Bench Press", setsPerformed: 3, recommendedSets: 3, timestamp: 2000 },
+      { id: "3", exerciseName: "Back Squat", setsPerformed: 5, recommendedSets: 5, timestamp: 3000 },
+      { id: "4", exerciseName: "Preacher Curl", setsPerformed: 3, recommendedSets: 3, timestamp: 4000 },
+      { id: "5", exerciseName: "Hip Adduction Machine", setsPerformed: 3, recommendedSets: 3, timestamp: 5000 },
+    ];
+
+    const summary = computeWeeklyTrainingSummary(fakeLogs, 0, 10000);
+    expect(summary.workoutsCompleted).toBeGreaterThan(0);
+    expect(summary.totalSetsPerformed).toBe(18);
+    expect(summary.muscleGroupsTrained).toContain("Back");
+    expect(summary.muscleGroupsTrained).toContain("Chest");
+    expect(summary.muscleGroupsTrained).toContain("Legs");
+    expect(summary.muscleGroupsTrained).toContain("Arms");
+  });
+
+  it("5. Common abbreviations resolve to intended canonical exercises", () => {
+    expect(resolveExerciseByNameOrAlias("OHP")?.name).toBe("Overhead Press");
+    expect(resolveExerciseByNameOrAlias("RDL")?.name).toBe("Barbell Romanian Deadlift (RDL)");
+    expect(resolveExerciseByNameOrAlias("BB Bench")?.name).toBe("Barbell Bench Press");
+    expect(resolveExerciseByNameOrAlias("DB Bench")?.name).toBe("Dumbbell Bench Press");
+    expect(resolveExerciseByNameOrAlias("CGBP")?.name).toBe("Close-Grip Bench Press");
+    expect(resolveExerciseByNameOrAlias("Incline Bench")?.name).toBe("Barbell Incline Bench Press");
+  });
+
+  it("6. Equipment-specific variants remain separate distinct records", () => {
+    // Shrugs
+    const bbShrug = resolveExerciseByNameOrAlias("Barbell Shrug");
+    const dbShrug = resolveExerciseByNameOrAlias("Dumbbell Shrug");
+    const machineShrug = resolveExerciseByNameOrAlias("Machine Shrug");
+    const cableShrug = resolveExerciseByNameOrAlias("Cable Shrug");
+    expect(bbShrug?.equipment).toBe("Barbell");
+    expect(dbShrug?.equipment).toBe("Dumbbell");
+    expect(machineShrug?.equipment).toBe("Machine");
+    expect(cableShrug?.equipment).toBe("Cable");
+    expect(bbShrug?.id).not.toBe(dbShrug?.id);
+    expect(dbShrug?.id).not.toBe(machineShrug?.id);
+
+    // Front Raises
+    const bbFront = resolveExerciseByNameOrAlias("Barbell Front Raise");
+    const dbFront = resolveExerciseByNameOrAlias("Dumbbell Front Raise");
+    const cableFront = resolveExerciseByNameOrAlias("Cable Front Raise");
+    expect(bbFront?.equipment).toBe("Barbell");
+    expect(dbFront?.equipment).toBe("Dumbbell");
+    expect(cableFront?.equipment).toBe("Cable");
+
+    // Preacher Curls
+    const ezPreacher = resolveExerciseByNameOrAlias("EZ-Bar Preacher Curl");
+    const dbPreacher = resolveExerciseByNameOrAlias("Dumbbell Preacher Curl");
+    const machinePreacher = resolveExerciseByNameOrAlias("Machine Preacher Curl");
+    expect(ezPreacher?.equipment).toBe("Barbell");
+    expect(dbPreacher?.equipment).toBe("Dumbbell");
+    expect(machinePreacher?.equipment).toBe("Machine");
+  });
+
+  it("7. All 27 consolidated legacy names map to their approved canonical parent", () => {
+    const legacyToCanonicalMap: Record<string, string> = {
+      "Incline Barbell Bench Press": "Barbell Incline Bench Press",
+      "Decline Barbell Bench Press": "Barbell Decline Bench Press",
+      "Barbell Flat Bench Press": "Barbell Bench Press",
+      "Dumbbell Flat Bench Press": "Dumbbell Bench Press",
+      "Dumbbell Incline Bench Press": "Incline Dumbbell Press",
+      "Flat Machine Chest Press": "Machine Chest Press",
+      "Close-Grip Barbell Bench Press": "Close-Grip Bench Press",
+      "Straight-Arm Cable Lat Pull-Down": "Cable Straight-Arm Pull-Down",
+      "Hip Adduction Machine": "Machine Hip Adduction",
+      "Hip Abduction Machine": "Machine Hip Abduction",
+      "Machine Seated Shoulder Press": "Machine Shoulder Press",
+      "Dumbbell Incline Bench Curl": "Incline Dumbbell Curl",
+      "Deadlift": "Barbell Conventional Deadlift",
+      "Romanian Deadlift": "Barbell Romanian Deadlift (RDL)",
+      "Back Squat": "Barbell Back Squat",
+      "Front Squat": "Barbell Front Squat",
+      "Goblet Squat": "Dumbbell Goblet Squat",
+      "Leg Press": "Machine Leg Press",
+      "Leg Extension": "Machine Leg Extension",
+      "Arnold Press": "Dumbbell Arnold Press",
+      "Lateral Raise": "Dumbbell Lateral Raise",
+      "Front Raise": "Dumbbell Front Raise",
+      "Shrug": "Dumbbell Shrug",
+      "Hammer Curl": "Dumbbell Hammer Curl",
+      "Preacher Curl": "Machine Preacher Curl",
+      "Walking Lunge": "Dumbbell Walking Lunges",
+      "Push Press": "Barbell Push Press"
+    };
+
+    for (const [legacy, canonical] of Object.entries(legacyToCanonicalMap)) {
+      const resolved = resolveExerciseByNameOrAlias(legacy);
+      expect(resolved?.name).toBe(canonical);
+    }
+  });
+});

@@ -25,6 +25,7 @@ import { OnboardingAnswers, TrainingExperience, PhysiqueGoal, WorkoutFrequency, 
 import { normalizeWorkoutFrequency, normalizeTrainingExperience } from "./bioCalculators";
 import { resolveAdherenceDay } from "./timeTracker";
 import { TRAINING_DATABASE } from "./trainingDatabase";
+import { resolveExerciseByNameOrAlias } from "./exerciseSearch";
 import { computeRecoveryData, computeAdaptiveTargetReview } from "./recoveryEngine";
 import type { RecoveryData } from "./recoveryEngine";
 import { computeProgressDiagnosis } from "./progressDiagnosisEngine";
@@ -223,6 +224,11 @@ export function computeTrainingContext(
 const EXERCISE_MUSCLE_GROUP_MAP: Map<string, Exercise['muscleGroup']> = new Map();
 TRAINING_DATABASE.forEach((ex) => {
   EXERCISE_MUSCLE_GROUP_MAP.set(ex.name.trim().toLowerCase(), ex.muscleGroup);
+  if (Array.isArray(ex.aliases)) {
+    ex.aliases.forEach((alias) => {
+      EXERCISE_MUSCLE_GROUP_MAP.set(alias.trim().toLowerCase(), ex.muscleGroup);
+    });
+  }
 });
 
 const ANATOMICAL_MUSCLE_GROUPS: Exercise['muscleGroup'][] = [
@@ -277,7 +283,7 @@ export function computeWeeklyTrainingSummary(
     if (typeof log.exerciseName === 'string' && log.exerciseName.trim().length > 0) {
       const trimmedName = log.exerciseName.trim();
       exerciseNames.add(trimmedName);
-      const mg = EXERCISE_MUSCLE_GROUP_MAP.get(trimmedName.toLowerCase());
+      const mg = EXERCISE_MUSCLE_GROUP_MAP.get(trimmedName.toLowerCase()) ?? resolveExerciseByNameOrAlias(trimmedName)?.muscleGroup;
       if (mg) {
         muscleGroupsFound.add(mg);
       }

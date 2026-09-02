@@ -161,9 +161,13 @@ export interface WeightLog {
  * NIFood's role for the food database — a static, curated reference list.
  */
 export interface Exercise {
+  id?: string;
   name: string;
   muscleGroup: 'Chest' | 'Back' | 'Shoulders' | 'Arms' | 'Legs' | 'Core' | 'Full Body';
   equipment: 'Barbell' | 'Dumbbell' | 'Machine' | 'Cable' | 'Bodyweight' | 'Kettlebell';
+  aliases?: string[];
+  secondaryMuscles?: string[];
+  movementPattern?: 'Horizontal Push' | 'Vertical Push' | 'Horizontal Pull' | 'Vertical Pull' | 'Squat' | 'Hinge' | 'Lunge' | 'Isolation' | 'Carries';
 }
 
 // `adherenceDay`: same purpose as FoodLog/SleepLog/WeightLog — captured once at
