@@ -7,9 +7,9 @@ export const mockAnswers: OnboardingAnswers = {
   age: 28,
   height: 180,
   weight: 78,
-  activityLevel: "Moderately Active",
+  activityLevel: "3–4 DAYS/WEEK",
   bodyFatPercentage: 14,
-  trainingExperience: "1–2 Years",
+  trainingExperience: "1–2 YEARS",
   biggestFrustrations: ["Plateaued progress", "Lack of clear structure"],
   desiredPhysiqueStyle: "Lean & Athletic with functional muscle mass"
 };

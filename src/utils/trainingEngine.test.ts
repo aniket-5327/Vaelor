@@ -55,7 +55,7 @@ const recovery = (foodLogs: FoodLog[], sleepLogs: SleepLog[]) =>
 
 /**
  * Chosen so the baseline is exactly 3 sets and nothing else moves it:
- * '1–2 Years' → 3, 'Fat Loss' → +0, 'Moderately Active' → +0, and no workout
+ * '1–2 YEARS' → 3, 'Fat Loss' → +0, '3–4 DAYS/WEEK' → +0, and no workout
  * history means no progressive-overload nudge.
  */
 const ANSWERS: OnboardingAnswers = {
@@ -65,9 +65,9 @@ const ANSWERS: OnboardingAnswers = {
   age: 30,
   height: 180,
   weight: 80,
-  activityLevel: "Moderately Active",
+  activityLevel: "3–4 DAYS/WEEK",
   bodyFatPercentage: 20,
-  trainingExperience: "1–2 Years",
+  trainingExperience: "1–2 YEARS",
   biggestFrustrations: [],
   desiredPhysiqueStyle: "Lean aesthetic",
 };

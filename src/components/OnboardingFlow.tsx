@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ChevronRight, ChevronLeft, Sparkles, Check, HelpCircle, X } from "lucide-react";
-import { OnboardingAnswers, PhysiqueGoal, ActivityLevel, TrainingExperience } from "../types";
+import { OnboardingAnswers, PhysiqueGoal, WorkoutFrequency, TrainingExperience } from "../types";
+import { normalizeWorkoutFrequency, normalizeTrainingExperience } from "../utils/bioCalculators";
 import { TYPE } from "../styles/typography";
 import { COLOR, TEXT, BORDER, BACKGROUND } from "../styles/colors";
 import { ELEVATION, BACKDROP } from "../styles/elevation";
@@ -37,13 +38,13 @@ export const ONBOARDING_DRAFT_KEY = "vaelor_onboarding_draft";
 /** Bump when the draft shape changes — older drafts are discarded, never migrated. */
 const ONBOARDING_DRAFT_VERSION = 1;
 
-const GOAL_VALUES: readonly PhysiqueGoal[] = ["Fat Loss", "Muscle Gain", "Recomp", "Athletic Performance"];
-const GENDER_VALUES = ["male", "female", "other"] as const;
-const ACTIVITY_VALUES: readonly ActivityLevel[] = ["Sedentary", "Lightly Active", "Moderately Active", "Very Active", "Extra Active"];
-const EXPERIENCE_VALUES: readonly TrainingExperience[] = ["0–1 Years", "1–2 Years", "2–4 Years", "4+ Years"];
-const PHYSIQUE_STYLE_VALUES = ["Lean aesthetic", "Athletic", "Muscular", "Shredded", "Balanced"] as const;
-const HEIGHT_UNIT_VALUES = ["cm", "ft"] as const;
-const WEIGHT_UNIT_VALUES = ["kg", "lbs"] as const;
+export const GOAL_VALUES: readonly PhysiqueGoal[] = ["Fat Loss", "Muscle Gain", "Recomp", "Athletic Performance"];
+export const GENDER_VALUES = ["male", "female", "other"] as const;
+export const ACTIVITY_VALUES: readonly WorkoutFrequency[] = ["1–2 DAYS/WEEK", "3–4 DAYS/WEEK", "5 DAYS/WEEK", "6–7 DAYS/WEEK"];
+export const EXPERIENCE_VALUES: readonly TrainingExperience[] = ["0–1 YEARS", "1–2 YEARS", "2–3 YEARS", "3+ YEARS"];
+export const PHYSIQUE_STYLE_VALUES = ["Lean aesthetic", "Athletic", "Muscular", "Shredded", "Balanced"] as const;
+export const HEIGHT_UNIT_VALUES = ["cm", "ft"] as const;
+export const WEIGHT_UNIT_VALUES = ["kg", "lbs"] as const;
 
 interface OnboardingDraft {
   version: number;
@@ -54,7 +55,7 @@ interface OnboardingDraft {
   age: number;
   height: number; // always cm
   weight: number; // in the active weightUnit
-  activityLevel: ActivityLevel;
+  activityLevel: WorkoutFrequency;
   bodyFatPercentage: number;
   trainingExperience: TrainingExperience;
   biggestFrustrations: string[];
@@ -72,9 +73,9 @@ const DRAFT_DEFAULTS: OnboardingDraft = {
   age: 28,
   height: 178,
   weight: 76,
-  activityLevel: "Moderately Active",
+  activityLevel: "3–4 DAYS/WEEK",
   bodyFatPercentage: 18,
-  trainingExperience: "0–1 Years",
+  trainingExperience: "0–1 YEARS",
   biggestFrustrations: [],
   desiredPhysiqueStyle: "Lean aesthetic",
   heightUnit: "cm",
@@ -121,9 +122,9 @@ function loadOnboardingDraft(): { draft: OnboardingDraft; resumed: boolean } {
       age: pickNumber(d.age, 1, 120, DRAFT_DEFAULTS.age),
       height: pickNumber(d.height, 50, 280, DRAFT_DEFAULTS.height),
       weight: pickNumber(d.weight, 20, 700, DRAFT_DEFAULTS.weight),
-      activityLevel: pickEnum(d.activityLevel, ACTIVITY_VALUES, DRAFT_DEFAULTS.activityLevel),
+      activityLevel: normalizeWorkoutFrequency(d.activityLevel),
       bodyFatPercentage: pickNumber(d.bodyFatPercentage, 1, 70, DRAFT_DEFAULTS.bodyFatPercentage),
-      trainingExperience: pickEnum(d.trainingExperience, EXPERIENCE_VALUES, DRAFT_DEFAULTS.trainingExperience),
+      trainingExperience: normalizeTrainingExperience(d.trainingExperience),
       biggestFrustrations: Array.isArray(d.biggestFrustrations)
         ? d.biggestFrustrations.filter((f): f is string => typeof f === "string").slice(0, 20)
         : DRAFT_DEFAULTS.biggestFrustrations,
@@ -233,7 +234,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
   const [age, setAge] = useState<number>(restored.draft.age);
   const [height, setHeight] = useState<number>(restored.draft.height); // in cm
   const [weight, setWeight] = useState<number>(restored.draft.weight); // in the active weightUnit
-  const [activityLevel, setActivityLevel] = useState<ActivityLevel>(restored.draft.activityLevel);
+  const [activityLevel, setActivityLevel] = useState<WorkoutFrequency>(restored.draft.activityLevel);
   const [bodyFatPercentage, setBodyFatPercentage] = useState<number>(restored.draft.bodyFatPercentage);
   const [trainingExperience, setTrainingExperience] = useState<TrainingExperience>(restored.draft.trainingExperience);
   const [biggestFrustrations, setBiggestFrustrations] = useState<string[]>(restored.draft.biggestFrustrations);
@@ -560,15 +561,15 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
         return bodyFatPercentage > 20 ? 'Adipose tissue is just stored energy waiting to be burned.' :
                'Refining the details separates good from elite.';
       case 8:
-        // Activity Level
-        return activityLevel === 'Sedentary' ? 'Every great transformation begins with a single movement.' :
-               activityLevel === 'Moderately Active' ? 'Consistency is the invisible bridge to mastery.' :
+        // Workout Frequency
+        return activityLevel === '1–2 DAYS/WEEK' ? 'Every great transformation begins with a single movement.' :
+               activityLevel === '3–4 DAYS/WEEK' ? 'Consistency is the invisible bridge to mastery.' :
                'Elite output requires elite recovery.';
       case 9:
         // Training Experience
-        return trainingExperience === '0–1 Years' ? 'The steepest gains are always first. Every rep from here compounds.' :
-               trainingExperience === '1–2 Years' ? 'The foundation is built. Now we engineer the precision layer.' :
-               trainingExperience === '2–4 Years' ? 'Advanced progress demands advanced inputs. Precision separates plateaus from peaks.' :
+        return trainingExperience === '0–1 YEARS' ? 'The steepest gains are always first. Every rep from here compounds.' :
+               trainingExperience === '1–2 YEARS' ? 'The foundation is built. Now we engineer the precision layer.' :
+               trainingExperience === '2–3 YEARS' ? 'Advanced progress demands advanced inputs. Precision separates plateaus from peaks.' :
                'At this level, marginal refinements produce non-marginal results.';
       case 10:
         // Frustrations
@@ -937,16 +938,15 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               <div id="step-activity" className="flex flex-col space-y-6">
                 <div className="space-y-2 mb-6">
                   <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">08</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">How active is your current lifestyle?</h2>
+                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">How many days per week do you train?</h2>
                   <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Helps us calculate your daily energy expenditure.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5">
                   {([
-                    { name: "Sedentary", label: "Mostly sitting", sub: "Desk job, very little daily movement (< 3k steps/day)" },
-                    { name: "Lightly Active", label: "Light daily movement", sub: "Some daily walking, light exercise 1-2 days/week" },
-                    { name: "Moderately Active", label: "Regular exercise", sub: "Consistent workouts 3-5 days/week" },
-                    { name: "Very Active", label: "Hard daily training", sub: "Intense workouts 6-7 days/week" },
-                    { name: "Extra Active", label: "Extreme daily demands", sub: "Training twice daily or very heavy physical labor" }
+                    { name: "1–2 DAYS/WEEK", label: "Light cadence", sub: "Introductory or maintenance frequency" },
+                    { name: "3–4 DAYS/WEEK", label: "Standard cadence", sub: "Consistent progressive resistance training" },
+                    { name: "5 DAYS/WEEK", label: "High frequency", sub: "Dedicated multi-day training split" },
+                    { name: "6–7 DAYS/WEEK", label: "Daily training", sub: "High volume daily training schedule" }
                   ] as const).map((act) => (
                     <button
                       key={act.name}
@@ -982,10 +982,10 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   {([
-                    { id: "0–1 Years", label: "0–1 Years", sub: "Novice", cap: "Ready for rapid initial progress" },
-                    { id: "1–2 Years", label: "1–2 Years", sub: "Intermediate", cap: "Focused on consistent development" },
-                    { id: "2–4 Years", label: "2–4 Years", sub: "Advanced", cap: "Requires advanced training methods" },
-                    { id: "4+ Years", label: "4+ Years", sub: "Elite", cap: "Pushing biological limits" },
+                    { id: "0–1 YEARS", label: "0–1 YEARS", sub: "Novice", cap: "Ready for rapid initial progress" },
+                    { id: "1–2 YEARS", label: "1–2 YEARS", sub: "Intermediate", cap: "Focused on consistent development" },
+                    { id: "2–3 YEARS", label: "2–3 YEARS", sub: "Advanced", cap: "Requires advanced training methods" },
+                    { id: "3+ YEARS", label: "3+ YEARS", sub: "Elite", cap: "Pushing biological limits" },
                   ] as { id: TrainingExperience; label: string; sub: string; cap: string }[]).map((exp) => (
                     <button
                       key={exp.id}

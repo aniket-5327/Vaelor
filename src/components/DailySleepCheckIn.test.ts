@@ -105,9 +105,9 @@ describe("DailySleepCheckInModal Unit & State Logic", () => {
       age: 28,
       height: 180,
       weight: 80,
-      activityLevel: "Moderately Active",
+      activityLevel: "3–4 DAYS/WEEK",
       bodyFatPercentage: 15,
-      trainingExperience: "2–4 Years",
+      trainingExperience: "2–3 YEARS",
       biggestFrustrations: [],
       desiredPhysiqueStyle: "Athletic",
     };

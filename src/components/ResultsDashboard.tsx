@@ -771,7 +771,7 @@ export default function ResultsDashboard({
               {/* Sandbox Body Fat */}
               <div className="space-y-2">
                 <div className={`flex justify-between ${FONT.body} text-xs`}>
-                  <span className={`${TEXT.secondary} font-medium`}>Estimated Body Fat</span>
+                  <span className={`${TEXT.secondary} font-medium`}>ESTIMATED BODY FAT</span>
                   <span className={`${TEXT.primary} font-semibold`}>{formatPercentage(draftAnswers.bodyFatPercentage)}</span>
                 </div>
                 <input
@@ -802,11 +802,11 @@ export default function ResultsDashboard({
                 />
               </div>
 
-              {/* Sandbox Activity */}
+              {/* Sandbox Workout Frequency */}
               <div className="space-y-1">
-                <span className={`${TYPE.label} block mb-2`}>Mechanical Workload Volume</span>
+                <span className={`${TYPE.label} block mb-2`}>WORKOUT FREQUENCY</span>
                 <div className={`grid grid-cols-2 gap-2 ${FONT.body} text-xs`}>
-                  {["Sedentary", "Moderately Active", "Very Active", "Extra Active"].map((act) => (
+                  {["1–2 DAYS/WEEK", "3–4 DAYS/WEEK", "5 DAYS/WEEK", "6–7 DAYS/WEEK"].map((act) => (
                     <button
                       key={act}
                       onClick={() => setDraft({ activityLevel: act as any })}
@@ -826,7 +826,7 @@ export default function ResultsDashboard({
                   for a retired goal still saved on the profile, so the user's actual
                   selection is always visible instead of nothing appearing selected. */}
               <div className="space-y-1 pt-1">
-                <span className={`${TYPE.label} block mb-2`}>Biological Vector Focus</span>
+                <span className={`${TYPE.label} block mb-2`}>GOAL</span>
                 <div className={`grid grid-cols-2 gap-2 ${FONT.body} text-xs`}>
                   {SANDBOX_GOALS.map((vl) => (
                     <button
@@ -863,9 +863,9 @@ export default function ResultsDashboard({
 
               {/* Sandbox Training Experience */}
               <div className="space-y-1 pt-1">
-                <span className={`${TYPE.label} block mb-2`}>Training Experience</span>
+                <span className={`${TYPE.label} block mb-2`}>TRAINING EXPERIENCE</span>
                 <div className={`grid grid-cols-2 gap-2 ${FONT.body} text-xs`}>
-                  {["0–1 Years", "1–2 Years", "2–4 Years", "4+ Years"].map((exp) => (
+                  {["0–1 YEARS", "1–2 YEARS", "2–3 YEARS", "3+ YEARS"].map((exp) => (
                     <button
                       key={exp}
                       onClick={() => setDraft({ trainingExperience: exp as any })}

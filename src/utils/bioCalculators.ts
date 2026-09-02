@@ -4,36 +4,71 @@
  */
 
 import { classifyPhysique } from './physiqueClassification';
-import { OnboardingAnswers } from '../types';
+import { OnboardingAnswers, WorkoutFrequency, TrainingExperience } from '../types';
+
+/**
+ * Deterministically normalizes any legacy or arbitrary workout frequency / activity level string.
+ * Preserves user intent safely via best-effort mapping without falling through to corrupt/empty state.
+ */
+export function normalizeWorkoutFrequency(raw: unknown): WorkoutFrequency {
+  if (typeof raw !== "string") return "3–4 DAYS/WEEK";
+  const s = raw.trim().toUpperCase();
+  if (s === "1–2 DAYS/WEEK" || s === "1-2 DAYS/WEEK") return "1–2 DAYS/WEEK";
+  if (s === "3–4 DAYS/WEEK" || s === "3-4 DAYS/WEEK") return "3–4 DAYS/WEEK";
+  if (s === "5 DAYS/WEEK") return "5 DAYS/WEEK";
+  if (s === "6–7 DAYS/WEEK" || s === "6-7 DAYS/WEEK") return "6–7 DAYS/WEEK";
+
+  // Best-effort legacy ActivityLevel translation mapping
+  if (s.includes("SEDENTARY") || s.includes("LIGHTLY")) return "1–2 DAYS/WEEK";
+  if (s.includes("MODERATELY")) return "3–4 DAYS/WEEK";
+  if (s.includes("VERY ACTIVE")) return "5 DAYS/WEEK";
+  if (s.includes("EXTRA ACTIVE")) return "6–7 DAYS/WEEK";
+
+  return "3–4 DAYS/WEEK";
+}
+
+/**
+ * Deterministically normalizes any legacy or arbitrary training experience string.
+ */
+export function normalizeTrainingExperience(raw: unknown): TrainingExperience {
+  if (typeof raw !== "string") return "1–2 YEARS";
+  const s = raw.trim().toUpperCase();
+  if (s.includes("0–1") || s.includes("0-1")) return "0–1 YEARS";
+  if (s.includes("1–2") || s.includes("1-2")) return "1–2 YEARS";
+  if (s.includes("2–3") || s.includes("2-3") || s.includes("2–4") || s.includes("2-4")) return "2–3 YEARS";
+  if (s.includes("3+") || s.includes("4+")) return "3+ YEARS";
+
+  return "1–2 YEARS";
+}
 
 export function calculatePhysiqueCore(
   weight: number, // in kg
   height: number, // in cm
   age: number,
   gender: 'male' | 'female' | 'other',
-  activityLevel: string,
+  activityLevel: string = "3–4 DAYS/WEEK",
   bodyFat: number,
   goal: string,
-  trainingExperience: string = "1–2 Years",
+  trainingExperience: string = "1–2 YEARS",
   desiredPhysiqueStyle: string = "Lean aesthetic",
-  targetWeight?: number,
+  _targetWeight?: number,
   targetTimeline: string = "12 Weeks"
 ) {
   // Defensive clamping and fallbacks to prevent division-by-zero, NaN, or Infinity
   const safeWeight = Math.max(30, Math.min(300, isNaN(weight) || weight <= 0 ? 70 : weight));
   const safeHeight = Math.max(100, Math.min(250, isNaN(height) || height <= 0 ? 170 : height));
   const safeAge = Math.max(13, Math.min(100, isNaN(age) || age <= 0 ? 25 : age));
-  const safeBodyFat = Math.max(2, Math.min(60, isNaN(bodyFat) || bodyFat < 0 ? 15 : bodyFat));
+  const safeBodyFat = isNaN(bodyFat) || bodyFat <= 0 ? 15 : Math.max(2, Math.min(60, bodyFat));
+
+  // Normalized frequency and experience strings
+  const normalizedFrequency = normalizeWorkoutFrequency(activityLevel);
+  const normalizedExperience = normalizeTrainingExperience(trainingExperience);
+
   // Whether the caller actually supplied a body-fat measurement. safeBodyFat is floored
   // at 2, so it can never itself signal "unknown" — track it from the raw input so the
   // BMR fallback (Mifflin-St Jeor, which needs no body fat) is actually reachable.
   const hasBodyFatInput = !isNaN(bodyFat) && bodyFat > 0;
 
-  const safeTargetWeight = targetWeight !== undefined && targetWeight !== null
-    ? Math.max(30, Math.min(300, isNaN(targetWeight) || targetWeight <= 0 ? safeWeight : targetWeight))
-    : undefined;
-
-  const effectiveWeight = safeTargetWeight || safeWeight;
   // 1. BMI Calculation
   const heightM = safeHeight / 100;
   const bmi = safeWeight / (heightM * heightM);
@@ -50,9 +85,8 @@ export function calculatePhysiqueCore(
   }
 
   // 2. FFMI (Fat Free Mass Index) & Normalized FFMI
-  // Current Lean Body Mass (based on current actual weight) and Target Lean Body Mass (based on effective weight)
+  // Current Lean Body Mass is anchored strictly to CURRENT weight (never targetWeight)
   const currentLbm = safeWeight * (1 - safeBodyFat / 100);
-  const lbm = effectiveWeight * (1 - safeBodyFat / 100);
   const ffmi = currentLbm / (heightM * heightM);
   
   // Normalized FFMI adjusts for heights differing from 1.8m
@@ -91,25 +125,27 @@ export function calculatePhysiqueCore(
   }
 
   // 4. Total Daily Energy Expenditure (TDEE) multiplier
+  // Repository-preserved multipliers anchored to weekly Workout Frequency:
+  // 1–2 DAYS/WEEK = 1.35 (Light/Introductory)
+  // 3–4 DAYS/WEEK = 1.45 (Standard Progressive Training)
+  // 5 DAYS/WEEK   = 1.65 (High-Frequency Split)
+  // 6–7 DAYS/WEEK = 1.80 (Daily High-Volume Training)
   let activityMultiplier: number;
-  switch (activityLevel) {
-    case "Sedentary":
-      activityMultiplier = 1.2;
-      break;
-    case "Lightly Active":
+  switch (normalizedFrequency) {
+    case "1–2 DAYS/WEEK":
       activityMultiplier = 1.35;
       break;
-    case "Moderately Active":
+    case "3–4 DAYS/WEEK":
       activityMultiplier = 1.45;
       break;
-    case "Very Active":
+    case "5 DAYS/WEEK":
       activityMultiplier = 1.65;
       break;
-    case "Extra Active":
-      activityMultiplier = 1.8;
+    case "6–7 DAYS/WEEK":
+      activityMultiplier = 1.80;
       break;
     default:
-      activityMultiplier = 1.35;
+      activityMultiplier = 1.45;
       break;
   }
 
@@ -123,26 +159,26 @@ export function calculatePhysiqueCore(
   let maxSurplusFactor = 0.08;
   let maxSurplusCals = 300;
 
-  if (trainingExperience === "0–1 Years") {
+  if (normalizedExperience === "0–1 YEARS") {
     maxSurplusFactor = 0.12;
     maxSurplusCals = 450;
-  } else if (trainingExperience === "1–2 Years") {
+  } else if (normalizedExperience === "1–2 YEARS") {
     maxSurplusFactor = 0.08;
     maxSurplusCals = 300;
-  } else if (trainingExperience === "2–4 Years") {
+  } else if (normalizedExperience === "2–3 YEARS") {
     maxSurplusFactor = 0.05;
     maxSurplusCals = 200;
-  } else if (trainingExperience === "4+ Years") {
+  } else if (normalizedExperience === "3+ YEARS") {
     maxSurplusFactor = 0.03;
     maxSurplusCals = 100;
   }
 
   // Deficit aggressive level scales with training experience and body fat
   let deficitFactor = 0.85; // baseline 15% deficit
-  if (trainingExperience === "0–1 Years") deficitFactor = 0.80;
-  else if (trainingExperience === "1–2 Years") deficitFactor = 0.85;
-  else if (trainingExperience === "2–4 Years") deficitFactor = 0.88;
-  else if (trainingExperience === "4+ Years") deficitFactor = 0.90;
+  if (normalizedExperience === "0–1 YEARS") deficitFactor = 0.80;
+  else if (normalizedExperience === "1–2 YEARS") deficitFactor = 0.85;
+  else if (normalizedExperience === "2–3 YEARS") deficitFactor = 0.88;
+  else if (normalizedExperience === "3+ YEARS") deficitFactor = 0.90;
 
   // Scale deficit based on body fat (higher BF -> larger deficit capacity)
   const avgBf = gender === 'female' ? 22 : 15;
@@ -191,34 +227,18 @@ export function calculatePhysiqueCore(
     targetCalories = tdee * (1 - finalDeficit);
   } else if (goal === "Muscle Gain") {
     recommendedStrategy = "Lean Bulk";
-    const isAdvanced = trainingExperience === "2–4 Years" || trainingExperience === "4+ Years";
+    const isAdvanced = normalizedExperience === "2–3 YEARS" || normalizedExperience === "3+ YEARS";
     const minSurplus = isAdvanced ? 100 : 150;
-    // The timeline multiplier is applied INSIDE the maxSurplusCals clamp so the
-    // documented ceiling is genuinely a ceiling. Previously it multiplied the
-    // already-clamped value, letting a short timeline inflate the cap by up to 25%.
-    // Worked example — 4+ Years lifter, 8-week timeline (tdee=3500,
-    // maxSurplusFactor=0.03, maxSurplusCals=100, timelineMultiplier=1.25):
-    //   now: min(3500*0.03*1.25 = 131.25, 100) = 100 → max(100, 100) = 100 ✓ capped
-    //   before: min(105, 100) = 100 → *1.25 = 125 → 25 kcal over the documented cap.
-    // Cases where the cap does not bind after multiplication are unchanged, e.g.
-    // 0–1 Years at tdee=3000: min(3000*0.12*1.25 = 450, 450) = 450, same as before.
     const surplus = Math.max(minSurplus, Math.min(tdee * maxSurplusFactor * timelineMultiplier, maxSurplusCals));
     targetCalories = tdee + surplus;
   } else if (goal === "Recomp") {
     recommendedStrategy = "Recomp";
-    // Recomposition runs at a slight energy deficit (favouring fat loss while high protein
-    // preserves/builds muscle). Baseline −100 kcal keeps it distinct from Athletic
-    // Performance (true maintenance); a shorter timeline deepens the deficit slightly.
     targetCalories = tdee - 100 - Math.round(150 * (timelineMultiplier - 1.0));
   } else if (goal === "Athletic Performance") {
     recommendedStrategy = "Maintain";
-    // Performance runs at maintenance to fuel training/adaptation; a shorter timeline adds a
-    // small surplus buffer. Baseline = TDEE, distinct from Recomp's slight deficit.
     targetCalories = tdee + Math.round(100 * (timelineMultiplier - 1.0));
   } else {
-    // Defensive fallback for any unexpected/legacy goal value (e.g. profiles saved
-    // before the "Aesthetic Physique" option was removed) — still resolves to Cut
-    // or Lean Bulk based on current body fat vs. the desired physique style's target.
+    // Defensive fallback for any unexpected/legacy goal value (e.g. "Aesthetic Physique")
     let currentBfLimit = gender === "female" ? 22 : 15;
     if (desiredPhysiqueStyle === "Shredded") {
       currentBfLimit = gender === "female" ? 18 : 10;
@@ -239,172 +259,80 @@ export function calculatePhysiqueCore(
       targetCalories = tdee * (1 - finalDeficit);
     } else {
       recommendedStrategy = "Lean Bulk";
-      const isAdvanced = trainingExperience === "2–4 Years" || trainingExperience === "4+ Years";
+      const isAdvanced = normalizedExperience === "2–3 YEARS" || normalizedExperience === "3+ YEARS";
       const minSurplus = isAdvanced ? 100 : 150;
-      // Same cap-ordering fix as the "Muscle Gain" branch above — timeline multiplier
-      // inside the maxSurplusCals clamp so the ceiling actually holds.
       const surplus = Math.max(minSurplus, Math.min(tdee * maxSurplusFactor * timelineMultiplier, maxSurplusCals));
       targetCalories = tdee + surplus;
     }
   }
 
-  // Realistic Safety Caps
+  // Realistic Safety Caps on Pre-Macro Target
   if (targetCalories < 1200) targetCalories = 1200;
   if (targetCalories > 4500) targetCalories = 4500;
-  
   targetCalories = Math.round(targetCalories);
 
   // 6. Macro breakdowns
-  // Protein Logic: 1.8g to 2.2g per kg LBM, sensitive to training experience, strategy, gender, and timeline
-  let proteinPerKgLbm = 2.0; 
-  if (trainingExperience === "0–1 Years") proteinPerKgLbm = 1.8;
-  else if (trainingExperience === "1–2 Years") proteinPerKgLbm = 2.0;
-  else if (trainingExperience === "2–4 Years") proteinPerKgLbm = 2.1;
-  else if (trainingExperience === "4+ Years") proteinPerKgLbm = 2.2;
+  // ── PROTEIN: Scaled strictly off CURRENT Lean Body Mass (currentLbm) ───────────
+  let baseProteinRate = 2.0; // g/kg LBM
+  switch (normalizedExperience) {
+    case "0–1 YEARS": baseProteinRate = 1.8; break;
+    case "1–2 YEARS": baseProteinRate = 2.0; break;
+    case "2–3 YEARS": baseProteinRate = 2.1; break;
+    case "3+ YEARS":  baseProteinRate = 2.2; break;
+  }
 
-  if (recommendedStrategy === "Cut") proteinPerKgLbm += 0.2;
-  else if (recommendedStrategy === "Lean Bulk") proteinPerKgLbm -= 0.1;
+  if (recommendedStrategy === "Cut" || recommendedStrategy === "Recomp") {
+    baseProteinRate += 0.2; // Deficits require elevated protein to protect lean mass
+  } else if (recommendedStrategy === "Lean Bulk") {
+    baseProteinRate -= 0.1; // Energy surplus is protein-sparing
+  }
 
   if (gender === "female") {
-    proteinPerKgLbm -= 0.1;
+    baseProteinRate -= 0.1;
   }
 
-  // Timeline protein scaling: shorter timeline demands a protein bonus to preserve lean mass during faster transitions
-  const proteinTimelineBonus = 0.4 * (timelineMultiplier - 1.0);
-  proteinPerKgLbm += proteinTimelineBonus;
+  let proteinGrams = Math.round(currentLbm * baseProteinRate);
+  // Hard engineering safety bounds (floor prevents undernutrition; ceiling prevents macro crowding)
+  const minProtein = Math.max(70, Math.round(currentLbm * 1.5));
+  const maxProtein = Math.min(220, Math.round(safeWeight * 2.4));
+  proteinGrams = Math.max(minProtein, Math.min(proteinGrams, maxProtein));
+  const pCalories = proteinGrams * 4;
 
-  let proteinGrams = Math.round(lbm * proteinPerKgLbm);
-  const minProtein = gender === "female" ? 90 : 110;
-  const maxProtein = Math.round(effectiveWeight * 3.0);
-  if (proteinGrams < minProtein) proteinGrams = minProtein;
-  if (proteinGrams > maxProtein) proteinGrams = maxProtein;
-  
-  let pCalories = proteinGrams * 4;
+  // ── FAT: Scaled proportionally by strategy off current bodyweight ────────────
+  let fatPerKg = 0.80;
+  if (recommendedStrategy === "Cut") fatPerKg = 0.70;
+  else if (recommendedStrategy === "Recomp") fatPerKg = 0.75;
+  else if (recommendedStrategy === "Lean Bulk") fatPerKg = 0.85;
 
-  // Fat Logic: 0.7g-0.9g per kg bodyweight
-  let fatPerKg = 0.8;
-  if (recommendedStrategy === "Cut") fatPerKg = 0.7;
-  else if (recommendedStrategy === "Lean Bulk" || recommendedStrategy === "Recomp") fatPerKg = 0.9;
+  let lipidGrams = Math.round(safeWeight * fatPerKg);
+  const minFat = Math.max(35, Math.round(safeWeight * 0.50));
+  const maxFat = Math.round(safeWeight * 1.20);
+  lipidGrams = Math.max(minFat, Math.min(lipidGrams, maxFat));
+  const lipidCalories = lipidGrams * 9;
 
-  // Timeline fat scaling: shorter timeline reduces fat during cuts (to maintain carb availability) or increases fat in surplus
-  const fatTimelineBonus = 0.15 * (timelineMultiplier - 1.0);
-  if (recommendedStrategy === "Cut") {
-    fatPerKg -= fatTimelineBonus;
-  } else {
-    fatPerKg += fatTimelineBonus;
+  // ── CARBOHYDRATES: Sized as true energy remainder (Zero spillover into protein) ─
+  let rawCarbCalories = Math.max(0, targetCalories - pCalories - lipidCalories);
+  let carbohydrateGrams = Math.round(rawCarbCalories / 4);
+
+  // ── MACRO RECONCILIATION & SAFETY BOUNDS ─────────────────────────────────────
+  // Deterministic priority ladder: Protein (Priority 1) and Fat (Priority 2) remain fixed;
+  // if total macro calories fall below 1200 kcal, carbohydrates bridge the gap (Priority 4).
+  let totalMacroCalories = pCalories + lipidCalories + (carbohydrateGrams * 4);
+  if (totalMacroCalories < 1200) {
+    const deficitTo1200 = 1200 - (pCalories + lipidCalories);
+    carbohydrateGrams = Math.max(0, Math.ceil(deficitTo1200 / 4));
+  } else if (totalMacroCalories > 4500) {
+    const maxCarbCals = Math.max(0, 4500 - (pCalories + lipidCalories));
+    carbohydrateGrams = Math.floor(maxCarbCals / 4);
   }
 
-  let lipidGrams = Math.round(effectiveWeight * fatPerKg);
-  const minFat = Math.max(35, Math.round(effectiveWeight * 0.5));
-  const maxFat = Math.round(effectiveWeight * 1.2);
-  if (lipidGrams < minFat) lipidGrams = minFat;
-  if (lipidGrams > maxFat) lipidGrams = maxFat;
-  
-  let lipidCalories = lipidGrams * 9;
+  // Exact Single-Source-of-Truth Caloric Identity: Target Calories === Sum of Macro Calories
+  const finalTargetCalories = pCalories + lipidCalories + (carbohydrateGrams * 4);
 
-  // Carbohydrate Logic
-  let carbohydrateCalories = targetCalories - pCalories - lipidCalories;
-  if (carbohydrateCalories < 0) carbohydrateCalories = 0;
-  
-  let carbohydrateGrams = Math.round(carbohydrateCalories / 4);
-
-  // Carb rules based on bodyweight and activity (Dynamic Scaling)
-  let carbMinRate: number; // g/kg
-  let carbMaxRate: number; // g/kg
-
-  switch (activityLevel) {
-    case "Sedentary":
-      carbMinRate = 2.0; carbMaxRate = 3.0; break;
-    case "Lightly Active":
-      carbMinRate = 2.5; carbMaxRate = 4.0; break;
-    case "Moderately Active":
-      carbMinRate = 3.0; carbMaxRate = 5.0; break;
-    case "Very Active":
-      carbMinRate = 4.5; carbMaxRate = 6.5; break;
-    case "Extra Active":
-      carbMinRate = 6.0; carbMaxRate = 8.5; break;
-    default:
-      carbMinRate = 3.0; carbMaxRate = 5.0; break;
-  }
-
-  let minCarbs = Math.round(effectiveWeight * carbMinRate);
-  let maxCarbs = Math.round(effectiveWeight * carbMaxRate);
-
-  // Balance remaining calories (Calorie-Preserving Iterative Reallocation)
-  if (carbohydrateGrams > maxCarbs) {
-    carbohydrateGrams = maxCarbs;
-    let excessCalories = targetCalories - (proteinGrams * 4) - (lipidGrams * 9) - (carbohydrateGrams * 4);
-    
-    if (excessCalories > 0) {
-      // Distribute 70% to fat, 30% to protein
-      const maxFatGrams = Math.round(effectiveWeight * 1.2);
-      const maxProteinGrams = Math.round(lbm * 2.6);
-      
-      const fatCapacity = Math.max(0, maxFatGrams - lipidGrams);
-      const proteinCapacity = Math.max(0, maxProteinGrams - proteinGrams);
-      
-      let fatToAdd = Math.min(fatCapacity, Math.round((excessCalories * 0.70) / 9));
-      lipidGrams += fatToAdd;
-      lipidCalories = lipidGrams * 9;
-      excessCalories -= (fatToAdd * 9);
-      
-      let proteinToAdd = Math.min(proteinCapacity, Math.round(excessCalories / 4));
-      proteinGrams += proteinToAdd;
-      pCalories = proteinGrams * 4;
-      excessCalories -= (proteinToAdd * 4);
-      
-      // Escape hatch: return any unabsorbed calories to carbs to prevent calorie loss
-      if (excessCalories > 0) {
-        carbohydrateGrams += Math.round(excessCalories / 4);
-      }
-    }
-  } else if (carbohydrateGrams < minCarbs) {
-    carbohydrateGrams = minCarbs;
-    let deficitCalories = (carbohydrateGrams * 4) + (proteinGrams * 4) + (lipidGrams * 9) - targetCalories;
-    
-    if (deficitCalories > 0) {
-      // Pull 50% from fat, 50% from protein
-      const minFatGrams = Math.max(35, Math.round(effectiveWeight * 0.4));
-      const minProteinGrams = Math.max(100, Math.round(lbm * 1.4));
-      
-      const fatDeficitCap = Math.max(0, lipidGrams - minFatGrams);
-      const proteinDeficitCap = Math.max(0, proteinGrams - minProteinGrams);
-      
-      let fatToSubtract = Math.min(fatDeficitCap, Math.round((deficitCalories * 0.50) / 9));
-      lipidGrams -= fatToSubtract;
-      lipidCalories = lipidGrams * 9;
-      deficitCalories -= (fatToSubtract * 9);
-      
-      let proteinToSubtract = Math.min(proteinDeficitCap, Math.round(deficitCalories / 4));
-      proteinGrams -= proteinToSubtract;
-      pCalories = proteinGrams * 4;
-      deficitCalories -= (proteinToSubtract * 4);
-      
-      // Escape hatch: if we hit minimums and still have a deficit, reduce carbs back down
-      if (deficitCalories > 0) {
-        carbohydrateGrams = Math.max(0, carbohydrateGrams - Math.round(deficitCalories / 4));
-      }
-    }
-  }
-
-  // Recalculate true target calories based on rounded/capped macros
-  let finalTargetCalories = pCalories + lipidCalories + (carbohydrateGrams * 4);
-
-  // Re-enforce the [1200, 4500] safety cap on the RECONCILED total. Macro floors
-  // (especially the activity-scaled carb minimum) can push the summed total past the
-  // pre-macro cap, so it is applied again here on the value actually returned. The
-  // safety cap outranks the carb minimum, so carbs are trimmed to bring it into range.
-  if (finalTargetCalories > 4500) {
-    const overBy = finalTargetCalories - 4500;
-    carbohydrateGrams = Math.max(0, carbohydrateGrams - Math.round(overBy / 4));
-    finalTargetCalories = pCalories + lipidCalories + (carbohydrateGrams * 4);
-  }
-  if (finalTargetCalories < 1200) finalTargetCalories = 1200;
-
-  // Re-verify exact percentage values summing to ~100 for tracking purposes
+  // Re-verify exact percentage values summing to ~100
   const realProteinPct = Math.round((pCalories / finalTargetCalories) * 100);
-  const realCarbPct = Math.round(((carbohydrateGrams * 4) / finalTargetCalories) * 100);
   const realLipidPct = Math.round((lipidCalories / finalTargetCalories) * 100);
+  const realCarbPct = Math.round(((carbohydrateGrams * 4) / finalTargetCalories) * 100);
 
   // Determine ideal BF range dynamically based on style and gender
   let idealBodyFatRange: { min: number; max: number };

@@ -30,9 +30,15 @@ export interface HealthDataConsentRecord {
 
 export type PhysiqueGoal = 'Fat Loss' | 'Muscle Gain' | 'Recomp' | 'Athletic Performance';
 
-export type ActivityLevel = 'Sedentary' | 'Lightly Active' | 'Moderately Active' | 'Very Active' | 'Extra Active';
+export type WorkoutFrequency = '1–2 DAYS/WEEK' | '3–4 DAYS/WEEK' | '5 DAYS/WEEK' | '6–7 DAYS/WEEK';
 
-export type TrainingExperience = '0–1 Years' | '1–2 Years' | '2–4 Years' | '4+ Years';
+/** Legacy alias for WorkoutFrequency, kept for backward compatibility with existing profile schemas. */
+export type ActivityLevel = WorkoutFrequency | 'Sedentary' | 'Lightly Active' | 'Moderately Active' | 'Very Active' | 'Extra Active';
+
+export type TrainingExperience = '0–1 YEARS' | '1–2 YEARS' | '2–3 YEARS' | '3+ YEARS';
+
+/** Legacy alias for TrainingExperience strings. */
+export type LegacyTrainingExperience = '0–1 Years' | '1–2 Years' | '2–4 Years' | '4+ Years';
 
 /**
  * Vaelor Plus entitlement model.

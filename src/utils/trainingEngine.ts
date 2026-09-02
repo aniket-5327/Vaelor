@@ -21,7 +21,8 @@
  * the biometrics + own-history baseline.
  */
 
-import { OnboardingAnswers, TrainingExperience, PhysiqueGoal, ActivityLevel, WorkoutLog, FoodLog, SleepLog, WeightLog, WeeklyTrainingSummary, Exercise } from "../types";
+import { OnboardingAnswers, TrainingExperience, PhysiqueGoal, WorkoutFrequency, WorkoutLog, FoodLog, SleepLog, WeightLog, WeeklyTrainingSummary, Exercise } from "../types";
+import { normalizeWorkoutFrequency, normalizeTrainingExperience } from "./bioCalculators";
 import { resolveAdherenceDay } from "./timeTracker";
 import { TRAINING_DATABASE } from "./trainingDatabase";
 import { computeRecoveryData, computeAdaptiveTargetReview } from "./recoveryEngine";
@@ -33,10 +34,10 @@ const MIN_RECOMMENDED_SETS = 2;
 const MAX_RECOMMENDED_SETS = 6;
 
 const BASE_SETS_BY_EXPERIENCE: Record<TrainingExperience, number> = {
-  '0–1 Years': 3,
-  '1–2 Years': 3,
-  '2–4 Years': 4,
-  '4+ Years': 4,
+  '0–1 YEARS': 3,
+  '1–2 YEARS': 3,
+  '2–3 YEARS': 4,
+  '3+ YEARS': 4,
 };
 
 // Hypertrophy-oriented goals tolerate slightly higher volume; a deficit-focused
@@ -48,12 +49,11 @@ const GOAL_ADJUSTMENT: Record<PhysiqueGoal, number> = {
   'Fat Loss': 0,
 };
 
-const ACTIVITY_ADJUSTMENT: Record<ActivityLevel, number> = {
-  'Sedentary': -1,
-  'Lightly Active': 0,
-  'Moderately Active': 0,
-  'Very Active': 0,
-  'Extra Active': 1,
+const ACTIVITY_ADJUSTMENT: Record<WorkoutFrequency, number> = {
+  '1–2 DAYS/WEEK': 0,
+  '3–4 DAYS/WEEK': 0,
+  '5 DAYS/WEEK': 0,
+  '6–7 DAYS/WEEK': 1,
 };
 
 export interface RecommendedSetsResult {
@@ -85,8 +85,9 @@ export function computeRecommendedSets(
 ): RecommendedSetsResult {
   const basis: string[] = [];
 
-  let sets = BASE_SETS_BY_EXPERIENCE[answers.trainingExperience] ?? 3;
-  basis.push(`${answers.trainingExperience} training experience`);
+  const normalizedExp = normalizeTrainingExperience(answers.trainingExperience);
+  let sets = BASE_SETS_BY_EXPERIENCE[normalizedExp] ?? 3;
+  basis.push(`${normalizedExp} training experience`);
 
   const goalAdj = GOAL_ADJUSTMENT[answers.goal] ?? 0;
   if (goalAdj !== 0) {
@@ -94,10 +95,11 @@ export function computeRecommendedSets(
     basis.push(`${answers.goal} goal`);
   }
 
-  const activityAdj = ACTIVITY_ADJUSTMENT[answers.activityLevel] ?? 0;
+  const normalizedFreq = normalizeWorkoutFrequency(answers.activityLevel);
+  const activityAdj = ACTIVITY_ADJUSTMENT[normalizedFreq] ?? 0;
   if (activityAdj !== 0) {
     sets += activityAdj;
-    basis.push(`${answers.activityLevel.toLowerCase()} activity level`);
+    basis.push(`${normalizedFreq.toLowerCase()} workout frequency`);
   }
 
   // Progressive nudge from this exercise's own logged history. Looks at the
