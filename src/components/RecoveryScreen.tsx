@@ -338,8 +338,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
           className="flex flex-col items-center justify-center py-6"
         >
           <div className="relative w-44 h-44 flex items-center justify-center">
-            <div className="absolute inset-4 rounded-full bg-gradient-to-b from-[var(--ring-ambient)] to-transparent blur-md pointer-events-none" />
-            <svg width="176" height="176" viewBox="0 0 176 176" className="transform -rotate-90">
+            <div className="absolute inset-0 rounded-full bg-gradient-to-b from-[var(--ring-ambient)] to-transparent blur-xl pointer-events-none" />
+            <svg width="176" height="176" viewBox="0 0 176 176" className="overflow-visible transform -rotate-90">
               <circle cx="88" cy="88" r="84" fill="none" stroke="var(--ring-hairline)" strokeWidth="1" />
               <circle cx="88" cy="88" r="76" fill="none" stroke="var(--ring-track)" strokeWidth="8" />
               <motion.circle
@@ -352,7 +352,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 initial={{ strokeDashoffset: 477 }}
                 animate={{ strokeDashoffset: (!recoveryData.isLocked && !recoveryData.isStale) ? 477 - ((recoveryData.finalScore / 100) * 477) : 477 }}
                 transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
-                style={{ filter: "drop-shadow(0px 0px 10px var(--ring-glow-intelligence))" }}
+                style={{ filter: "drop-shadow(0px 0px 12px var(--ring-glow-intelligence))" }}
               />
               <circle cx="88" cy="88" r="68" fill="none" stroke="var(--ring-hairline-strong)" strokeWidth="1" />
               <defs>

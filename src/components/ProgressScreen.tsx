@@ -1580,9 +1580,9 @@ export function ProgressScreen({
 
           {/* No card chrome â€” big ring + small execution points sit directly on the page */}
           <div className="flex items-center gap-5">
-            <div className="relative shrink-0" style={{ width: 176, height: 176 }}>
-              <div className="absolute inset-4 rounded-full bg-gradient-to-b from-[var(--ring-ambient)] to-transparent blur-md pointer-events-none" />
-              <svg width="176" height="176" viewBox="0 0 176 176" className="transform -rotate-90">
+            <div className="relative shrink-0 flex items-center justify-center" style={{ width: 176, height: 176 }}>
+              <div className="absolute inset-0 rounded-full bg-gradient-to-b from-[var(--ring-ambient)] to-transparent blur-xl pointer-events-none" />
+              <svg width="176" height="176" viewBox="0 0 176 176" className="overflow-visible transform -rotate-90">
                 <circle cx="88" cy="88" r="84" fill="none" stroke="var(--ring-hairline)" strokeWidth="1" />
                 <circle cx="88" cy="88" r="76" fill="none" stroke="var(--ring-track)" strokeWidth="8" />
                 <motion.circle
@@ -1595,7 +1595,7 @@ export function ProgressScreen({
                   initial={{ strokeDashoffset: 477 }}
                   animate={{ strokeDashoffset: 477 - (calPercent / 100) * 477 }}
                   transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
-                  style={{ filter: isOverCals ? "drop-shadow(0px 0px 10px var(--ring-glow-danger))" : "drop-shadow(0px 0px 10px var(--ring-glow-success))" }}
+                  style={{ filter: isOverCals ? "drop-shadow(0px 0px 12px var(--ring-glow-danger))" : "drop-shadow(0px 0px 12px var(--ring-glow-success))" }}
                 />
                 <circle cx="88" cy="88" r="68" fill="none" stroke="var(--ring-hairline-strong)" strokeWidth="1" />
                 <defs>

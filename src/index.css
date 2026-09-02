@@ -27,11 +27,11 @@
 :root,
 [data-theme="dark"] {
   /* Backgrounds */
-  --bg-canvas: #0A0A0B;
-  --bg-surface: #111113;
-  --bg-raised: #161618;
-  --bg-canvas-blur: color-mix(in srgb, #0A0A0B 80%, transparent);
-  --bg-raised-blur: color-mix(in srgb, #161618 80%, transparent);
+  --bg-canvas: #0D0D0D;
+  --bg-surface: #141414;
+  --bg-raised: #1B1B1B;
+  --bg-canvas-blur: color-mix(in srgb, #0D0D0D 80%, transparent);
+  --bg-raised-blur: color-mix(in srgb, #1B1B1B 80%, transparent);
 
   /* Text */
   --text-primary: #FFFFFF;
@@ -127,7 +127,7 @@
   --badge-neutral-border: rgba(63, 63, 70, 0.4);
 
   /* Hero SVG ring geometry (Recovery score, Daily Performance) */
-  --ring-track: #0d0d11;
+  --ring-track: #141414;
   --ring-hairline: rgba(255, 255, 255, 0.02);
   --ring-hairline-strong: rgba(255, 255, 255, 0.03);
 
@@ -142,8 +142,8 @@
 
   /* Misc raw-white treatments consolidated to variables */
   --glow-white: rgba(255, 255, 255, 0.4);
-  --badge-glow: rgba(255, 255, 255, 0.06);
-  --badge-glow-strong: rgba(255, 255, 255, 0.1);
+  --badge-glow: rgba(255, 255, 255, 0.03);
+  --badge-glow-strong: rgba(255, 255, 255, 0.06);
   --glass-chrome-bg: rgba(18, 18, 18, 0.7);
   --glass-chrome-border: rgba(255, 255, 255, 0.08);
   --glass-pill-bg: rgba(255, 255, 255, 0.03);
@@ -182,9 +182,9 @@
   --card-sheen-accent-strong: rgba(99, 102, 241, 0.04);
 
   --icon-badge-glow-intelligence: rgba(99, 102, 241, 0.12);
-  --text-glow-white: rgba(255, 255, 255, 0.25);
+  --text-glow-white: rgba(255, 255, 255, 0.12);
   --ring-ambient: rgba(255, 255, 255, 0.01);
-  --ring-glow-intelligence: rgba(99, 102, 241, 0.35);
+  --ring-glow-intelligence: rgba(99, 102, 241, 0.28);
   --ring-gradient-intelligence-1: #818CF8;
   --ring-gradient-intelligence-2: #6366F1;
   --ring-gradient-intelligence-3: #4F46E5;
@@ -198,15 +198,15 @@
   --ring-gradient-danger-1: #F87171;
   --ring-gradient-danger-2: #EF4444;
   --ring-gradient-danger-3: #DC2626;
-  --ring-glow-success: rgba(16, 185, 129, 0.35);
-  --ring-glow-danger: rgba(239, 68, 68, 0.35);
-  --success-overlay-bg: rgba(10, 10, 11, 0.95);
-  --success-icon-glow: rgba(16, 185, 129, 0.3);
-  --icon-badge-glow-warning: rgba(245, 158, 11, 0.5);
+  --ring-glow-success: rgba(16, 185, 129, 0.28);
+  --ring-glow-danger: rgba(239, 68, 68, 0.28);
+  --success-overlay-bg: rgba(13, 13, 13, 0.95);
+  --success-icon-glow: rgba(16, 185, 129, 0.15);
+  --icon-badge-glow-warning: rgba(245, 158, 11, 0.18);
   --icon-badge-glow-warning-soft: rgba(245, 158, 11, 0.12);
   --icon-badge-glow-info-soft: rgba(56, 189, 248, 0.12);
-  --icon-badge-glow-success: rgba(16, 185, 129, 0.5);
-  --status-dot-glow: rgba(16, 185, 129, 0.5);
+  --icon-badge-glow-success: rgba(16, 185, 129, 0.18);
+  --status-dot-glow: rgba(16, 185, 129, 0.25);
   --premium-border-hover: rgba(240, 201, 122, 0.5);
   --premium-corner-blur: rgba(230, 180, 80, 0.02);
   --chip-gradient-from: rgba(24, 24, 27, 1);

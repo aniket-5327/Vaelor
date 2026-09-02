@@ -36,7 +36,7 @@ export const PALETTE = {
     50: "#FAFAFA", 200: "#E4E4E7", 300: "#D4D4D8", 400: "#A1A1AA",
     500: "#71717A", 700: "#3F3F46", 800: "#27272A", 900: "#18181B", 950: "#09090B",
   },
-  bg: { canvas: "#050505", surface: "#0A0A0B", raised: "#111113" },
+  bg: { canvas: "#0D0D0D", surface: "#141414", raised: "#1B1B1B" },
 } as const;
 
 // ── Background elevation (3 steps) ────────────────────────────────────────────

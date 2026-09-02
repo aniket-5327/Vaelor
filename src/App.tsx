@@ -547,32 +547,16 @@ function AppInner() {
     return "BOOT_LOADING";
   });
 
-  const [isVisualLoadingComplete, setIsVisualLoadingComplete] = useState<boolean>(() => {
-    // CACHED_READY users bypass the splash immediately to render Dashboard from local storage
-    const isLoggedOut = localStorage.getItem("vaelor_session_active") === "false";
-    const hasCompleted = localStorage.getItem("hasCompletedOnboarding") === "true";
-    const rawAnswers = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
-    const rawAnalysis = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-    const hasValidAnswers = parseJsonSafe(rawAnswers) !== null;
-    const hasValidAnalysis = parseJsonSafe(rawAnalysis) !== null;
-    return !isLoggedOut && hasCompleted && hasValidAnswers && hasValidAnalysis;
-  });
+  const [isVisualLoadingComplete, setIsVisualLoadingComplete] = useState<boolean>(false);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
 
-  // Boot loader fades as soon as startup state resolves to ready, needs onboarding, or unauthenticated
+  // 1.2s clean branded startup presentation covering the auth / cache resolution transition
   useEffect(() => {
-    if (
-      startupState === "CACHED_READY" ||
-      startupState === "AUTHED_READY" ||
-      startupState === "NEEDS_ONBOARDING" ||
-      startupState === "UNAUTHENTICATED"
-    ) {
-      const t = setTimeout(() => {
-        setIsVisualLoadingComplete(true);
-      }, startupState === "CACHED_READY" ? 0 : 200);
-      return () => clearTimeout(t);
-    }
-  }, [startupState]);
+    const timer = setTimeout(() => {
+      setIsVisualLoadingComplete(true);
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, []);
   const [authError, setAuthError] = useState<string | null>(null);
 
   // Non-null when a Firestore write has failed. Rendered as a dismissible banner
@@ -3108,48 +3092,48 @@ function AppInner() {
 
   if (!isVisualLoadingComplete) {
     return (
-      <div className={`w-full h-full flex flex-col justify-center items-center ${BACKGROUND.canvas} text-center p-8 relative overflow-hidden ${FONT.body} select-none animate-none`}>
-        {/* Brand accent line at the top */}
-        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-500/20 to-transparent" />
+      <div className={`w-full h-full flex flex-col justify-center items-center ${BACKGROUND.canvas} text-center p-8 relative overflow-hidden ${FONT.body} select-none`}>
+        {/* Subtle ambient radial sheen on neutral-gray canvas */}
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.015)_0%,transparent_70%)] pointer-events-none" />
 
-        {/* Subtle grid background */}
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.005)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.005)_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none" />
-
-        {/* Vaelor Symbol + Wordmark — same cropped-sprite technique as WelcomeScreen
-            (single vaelor-logo.png, cropped via objectPosition). No numeric readout:
-            auth/sync duration varies with network conditions, so a percentage counter
-            would misrepresent actual progress and read as "stuck" to the user. */}
+        {/* Centered Vaelor Symbol + Wordmark */}
         <motion.div
-          animate={{ opacity: [0.6, 1, 0.6] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+          className="flex flex-col items-center justify-center relative z-10"
         >
-          <img
-            src="/vaelor-logo.png"
-            aria-hidden="true"
-            alt=""
-            style={{
-              display: 'block',
-              width: '176px',
-              maxWidth: '70vw',
-              height: '44px',
-              objectFit: 'cover',
-              objectPosition: 'center 42%',
-              margin: '0 auto 12px',
-            }}
-          />
-          <img
-            src="/vaelor-logo.png"
-            alt="Vaelor"
-            style={{
-              display: 'block',
-              width: '208px',
-              maxWidth: '75vw',
-              height: '16px',
-              objectFit: 'cover',
-              objectPosition: 'center 65%',
-              margin: '0 auto',
-            }}
-          />
+          <div className="mb-4 flex items-center justify-center">
+            <img
+              src="/vaelor-logo.png"
+              aria-hidden="true"
+              alt=""
+              style={{
+                display: 'block',
+                width: '240px',
+                maxWidth: '75vw',
+                height: '60px',
+                objectFit: 'cover',
+                objectPosition: 'center 42%',
+                margin: '0 auto',
+              }}
+            />
+          </div>
+          <div className="flex items-center justify-center">
+            <img
+              src="/vaelor-logo.png"
+              alt="VAELOR"
+              style={{
+                display: 'block',
+                width: '280px',
+                maxWidth: '80vw',
+                height: '22px',
+                objectFit: 'cover',
+                objectPosition: 'center 65%',
+                margin: '0 auto',
+              }}
+            />
+          </div>
         </motion.div>
       </div>
     );
