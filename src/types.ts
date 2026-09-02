@@ -181,6 +181,7 @@ export interface WeeklyTrainingSummary {
   exercisesLoggedCount: number;
   muscleGroupsTrained: string[];
   hasTrainingData: boolean;
+  isEligible?: boolean;
 }
 
 export interface WeeklySnapshot {

@@ -259,6 +259,7 @@ export function computeWeeklyTrainingSummary(
       exercisesLoggedCount: 0,
       muscleGroupsTrained: [],
       hasTrainingData: false,
+      isEligible: false,
     };
   }
 
@@ -292,8 +293,9 @@ export function computeWeeklyTrainingSummary(
   }
 
   const workoutsCompleted = workoutDays.size;
+  const isEligible = workoutsCompleted >= 3;
   const exercisesLoggedCount = exerciseNames.size;
-  const volumeAdherencePct = totalRecommendedSets > 0
+  const volumeAdherencePct = isEligible && totalRecommendedSets > 0
     ? Math.round((totalSetsPerformed / totalRecommendedSets) * 100)
     : 0;
 
@@ -307,5 +309,6 @@ export function computeWeeklyTrainingSummary(
     exercisesLoggedCount,
     muscleGroupsTrained,
     hasTrainingData: totalSetsPerformed > 0 || workoutsCompleted > 0,
+    isEligible,
   };
 }

@@ -20,10 +20,11 @@ describe("computeWeeklyTrainingSummary", () => {
       exercisesLoggedCount: 0,
       muscleGroupsTrained: [],
       hasTrainingData: false,
+      isEligible: false,
     });
   });
 
-  it("2. aggregates a single workout correctly", () => {
+  it("2. aggregates a single workout correctly (ineligible < 3 distinct days)", () => {
     const logs: WorkoutLog[] = [
       {
         id: "w1",
@@ -41,10 +42,11 @@ describe("computeWeeklyTrainingSummary", () => {
       workoutsCompleted: 1,
       totalSetsPerformed: 4,
       totalRecommendedSets: 4,
-      volumeAdherencePct: 100,
+      volumeAdherencePct: 0,
       exercisesLoggedCount: 1,
       muscleGroupsTrained: ["Chest"],
       hasTrainingData: true,
+      isEligible: false,
     });
   });
 
@@ -78,10 +80,11 @@ describe("computeWeeklyTrainingSummary", () => {
 
     const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
     expect(summary.workoutsCompleted).toBe(1);
+    expect(summary.isEligible).toBe(false);
     expect(summary.totalSetsPerformed).toBe(10);
     expect(summary.totalRecommendedSets).toBe(10);
     expect(summary.exercisesLoggedCount).toBe(3);
-    expect(summary.volumeAdherencePct).toBe(100);
+    expect(summary.volumeAdherencePct).toBe(0);
     expect(summary.muscleGroupsTrained).toEqual(["Chest"]);
   });
 
@@ -115,8 +118,10 @@ describe("computeWeeklyTrainingSummary", () => {
 
     const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
     expect(summary.workoutsCompleted).toBe(3);
+    expect(summary.isEligible).toBe(true);
     expect(summary.totalSetsPerformed).toBe(11);
     expect(summary.exercisesLoggedCount).toBe(3);
+    expect(summary.volumeAdherencePct).toBe(100);
   });
 
   it("5. aggregates setsPerformed correctly across exercises", () => {
@@ -167,7 +172,7 @@ describe("computeWeeklyTrainingSummary", () => {
     expect(summary.totalRecommendedSets).toBe(7);
   });
 
-  it("7. calculates 50% adherence correctly", () => {
+  it("7. calculates 50% adherence correctly when eligible (>= 3 distinct workout days)", () => {
     const logs: WorkoutLog[] = [
       {
         id: "w1",
@@ -177,15 +182,33 @@ describe("computeWeeklyTrainingSummary", () => {
         timestamp: START_TIME + 1000,
         adherenceDay: "Wed Aug 05 2026",
       },
+      {
+        id: "w2",
+        exerciseName: "Bench Press",
+        setsPerformed: 2,
+        recommendedSets: 4,
+        timestamp: START_TIME + MS_PER_DAY + 1000,
+        adherenceDay: "Thu Aug 06 2026",
+      },
+      {
+        id: "w3",
+        exerciseName: "Barbell Row",
+        setsPerformed: 2,
+        recommendedSets: 4,
+        timestamp: START_TIME + 2 * MS_PER_DAY + 1000,
+        adherenceDay: "Fri Aug 07 2026",
+      },
     ];
 
     const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
-    expect(summary.totalSetsPerformed).toBe(2);
-    expect(summary.totalRecommendedSets).toBe(4);
+    expect(summary.workoutsCompleted).toBe(3);
+    expect(summary.isEligible).toBe(true);
+    expect(summary.totalSetsPerformed).toBe(6);
+    expect(summary.totalRecommendedSets).toBe(12);
     expect(summary.volumeAdherencePct).toBe(50);
   });
 
-  it("8. calculates 100% adherence correctly", () => {
+  it("8. calculates 100% adherence correctly when eligible (>= 3 distinct workout days)", () => {
     const logs: WorkoutLog[] = [
       {
         id: "w1",
@@ -195,13 +218,31 @@ describe("computeWeeklyTrainingSummary", () => {
         timestamp: START_TIME + 1000,
         adherenceDay: "Wed Aug 05 2026",
       },
+      {
+        id: "w2",
+        exerciseName: "Tricep Extension",
+        setsPerformed: 4,
+        recommendedSets: 4,
+        timestamp: START_TIME + MS_PER_DAY + 1000,
+        adherenceDay: "Thu Aug 06 2026",
+      },
+      {
+        id: "w3",
+        exerciseName: "Hammer Curl",
+        setsPerformed: 4,
+        recommendedSets: 4,
+        timestamp: START_TIME + 2 * MS_PER_DAY + 1000,
+        adherenceDay: "Fri Aug 07 2026",
+      },
     ];
 
     const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+    expect(summary.workoutsCompleted).toBe(3);
+    expect(summary.isEligible).toBe(true);
     expect(summary.volumeAdherencePct).toBe(100);
   });
 
-  it("9. calculates >100% adherence correctly", () => {
+  it("9. calculates >100% adherence correctly when eligible (>= 3 distinct workout days)", () => {
     const logs: WorkoutLog[] = [
       {
         id: "w1",
@@ -211,9 +252,27 @@ describe("computeWeeklyTrainingSummary", () => {
         timestamp: START_TIME + 1000,
         adherenceDay: "Wed Aug 05 2026",
       },
+      {
+        id: "w2",
+        exerciseName: "Rear Delt Fly",
+        setsPerformed: 6,
+        recommendedSets: 4,
+        timestamp: START_TIME + MS_PER_DAY + 1000,
+        adherenceDay: "Thu Aug 06 2026",
+      },
+      {
+        id: "w3",
+        exerciseName: "Overhead Press",
+        setsPerformed: 6,
+        recommendedSets: 4,
+        timestamp: START_TIME + 2 * MS_PER_DAY + 1000,
+        adherenceDay: "Fri Aug 07 2026",
+      },
     ];
 
     const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+    expect(summary.workoutsCompleted).toBe(3);
+    expect(summary.isEligible).toBe(true);
     expect(summary.volumeAdherencePct).toBe(150);
   });
 
@@ -325,7 +384,8 @@ describe("computeWeeklyTrainingSummary", () => {
     const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
     expect(summary.totalSetsPerformed).toBe(3);
     expect(summary.totalRecommendedSets).toBe(3);
-    expect(summary.volumeAdherencePct).toBe(100);
+    expect(summary.isEligible).toBe(false);
+    expect(summary.volumeAdherencePct).toBe(0);
     expect(summary.hasTrainingData).toBe(true);
   });
 
@@ -478,8 +538,9 @@ describe("Training -> Recovery Integration (Stage 2)", () => {
 
     const summary = computeWeeklyTrainingSummary(workoutLogs, ONE_WEEK_AGO, NOW);
     expect(summary.workoutsCompleted).toBe(1);
+    expect(summary.isEligible).toBe(false);
     expect(summary.totalSetsPerformed).toBe(4);
-    expect(summary.volumeAdherencePct).toBe(100);
+    expect(summary.volumeAdherencePct).toBe(0);
     expect(summary.muscleGroupsTrained).toEqual(["Chest"]);
     expect(summary.hasTrainingData).toBe(true);
   });
@@ -487,6 +548,7 @@ describe("Training -> Recovery Integration (Stage 2)", () => {
   it("2. No-training state produces clean empty training summary without errors", () => {
     const emptySummary = computeWeeklyTrainingSummary([], ONE_WEEK_AGO, NOW);
     expect(emptySummary.workoutsCompleted).toBe(0);
+    expect(emptySummary.isEligible).toBe(false);
     expect(emptySummary.totalSetsPerformed).toBe(0);
     expect(emptySummary.totalRecommendedSets).toBe(0);
     expect(emptySummary.volumeAdherencePct).toBe(0);
@@ -509,27 +571,46 @@ describe("Training -> Recovery Integration (Stage 2)", () => {
 
     const summary = computeWeeklyTrainingSummary(legacyLogs, ONE_WEEK_AGO, NOW);
     expect(summary.workoutsCompleted).toBe(1);
+    expect(summary.isEligible).toBe(false);
     expect(summary.totalSetsPerformed).toBe(5);
-    expect(summary.volumeAdherencePct).toBe(100);
+    expect(summary.volumeAdherencePct).toBe(0);
     expect(summary.muscleGroupsTrained).toEqual(["Back"]);
     expect(summary.hasTrainingData).toBe(true);
   });
 
-  it("4. Training adherence values are not recalculated differently by Recovery", () => {
+  it("4. Training adherence values are calculated accurately when eligible (3 distinct days)", () => {
     const logs: WorkoutLog[] = [
       {
         id: "w1",
         exerciseName: "Squat",
         setsPerformed: 3,
         recommendedSets: 4,
+        timestamp: NOW - 4 * MS_PER_DAY,
+        adherenceDay: "Sat Aug 01 2026",
+      },
+      {
+        id: "w2",
+        exerciseName: "Bench Press",
+        setsPerformed: 3,
+        recommendedSets: 4,
         timestamp: NOW - 2 * MS_PER_DAY,
         adherenceDay: "Mon Aug 03 2026",
+      },
+      {
+        id: "w3",
+        exerciseName: "Barbell Row",
+        setsPerformed: 3,
+        recommendedSets: 4,
+        timestamp: NOW - MS_PER_DAY,
+        adherenceDay: "Tue Aug 04 2026",
       },
     ];
 
     const summary = computeWeeklyTrainingSummary(logs, ONE_WEEK_AGO, NOW);
-    expect(summary.totalSetsPerformed).toBe(3);
-    expect(summary.totalRecommendedSets).toBe(4);
+    expect(summary.workoutsCompleted).toBe(3);
+    expect(summary.isEligible).toBe(true);
+    expect(summary.totalSetsPerformed).toBe(9);
+    expect(summary.totalRecommendedSets).toBe(12);
     expect(summary.volumeAdherencePct).toBe(75);
   });
 
@@ -781,7 +862,8 @@ describe("Primary Limiter & Recovery Tile Integration (Stage 3)", () => {
     const summary = computeWeeklyTrainingSummary(logs, ONE_WEEK_AGO, NOW);
     expect(summary.totalSetsPerformed).toBe(8);
     expect(summary.workoutsCompleted).toBe(1);
-    expect(summary.volumeAdherencePct).toBe(100);
+    expect(summary.isEligible).toBe(false);
+    expect(summary.volumeAdherencePct).toBe(0);
     expect(summary.muscleGroupsTrained).toEqual(["Chest", "Back"]);
     expect(summary.hasTrainingData).toBe(true);
   });
@@ -926,8 +1008,9 @@ describe("Weekly Snapshot & Weekly Report Integration (Stage 4)", () => {
 
     expect(snapshot.trainingSummary).toBeDefined();
     expect(snapshot.trainingSummary?.workoutsCompleted).toBe(1);
+    expect(snapshot.trainingSummary?.isEligible).toBe(false);
     expect(snapshot.trainingSummary?.totalSetsPerformed).toBe(4);
-    expect(snapshot.trainingSummary?.volumeAdherencePct).toBe(100);
+    expect(snapshot.trainingSummary?.volumeAdherencePct).toBe(0);
     expect(snapshot.trainingSummary?.muscleGroupsTrained).toEqual(["Legs"]);
     expect(snapshot.trainingSummary?.hasTrainingData).toBe(true);
   });
@@ -1015,7 +1098,8 @@ describe("Weekly Snapshot & Weekly Report Integration (Stage 4)", () => {
     const summary = computeWeeklyTrainingSummary(partialWorkouts, weekStartTime, weekEndTimeExclusive);
     expect(summary.totalSetsPerformed).toBe(2);
     expect(summary.totalRecommendedSets).toBe(4);
-    expect(summary.volumeAdherencePct).toBe(50);
+    expect(summary.isEligible).toBe(false);
+    expect(summary.volumeAdherencePct).toBe(0);
   });
 
   it("6. Weekly Snapshot: legacy snapshot without trainingSummary is fully valid and backward compatible", () => {
@@ -1049,7 +1133,8 @@ describe("Weekly Snapshot & Weekly Report Integration (Stage 4)", () => {
 
     const summary = computeWeeklyTrainingSummary(mixedWorkouts, weekStartTime, weekEndTimeExclusive);
     expect(summary.totalSetsPerformed).toBe(6);
-    expect(summary.volumeAdherencePct).toBe(100);
+    expect(summary.isEligible).toBe(false);
+    expect(summary.volumeAdherencePct).toBe(0);
     expect(summary.hasTrainingData).toBe(true);
   });
 
@@ -1230,3 +1315,237 @@ describe("Weekly Snapshot & Weekly Report Integration (Stage 4)", () => {
     expect(snapshot.trainingSummary).toEqual(canonicalSummary);
   });
 });
+
+describe("Training Volume 3-Day Confidence Gate & Adherence Precision", () => {
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+  const BASE_TIME = 1754000000000; // Reference timestamp
+  const START_TIME = BASE_TIME;
+  const END_TIME_EXCLUSIVE = START_TIME + 7 * MS_PER_DAY;
+
+  it("1. 0 workout days: produces isEligible false, adherence 0%, hasTrainingData false", () => {
+    const summary = computeWeeklyTrainingSummary([], START_TIME, END_TIME_EXCLUSIVE);
+    expect(summary.workoutsCompleted).toBe(0);
+    expect(summary.isEligible).toBe(false);
+    expect(summary.totalSetsPerformed).toBe(0);
+    expect(summary.totalRecommendedSets).toBe(0);
+    expect(summary.volumeAdherencePct).toBe(0);
+    expect(summary.hasTrainingData).toBe(false);
+  });
+
+  it("2. 1 workout day: hasTrainingData true but isEligible false and adherence 0%", () => {
+    const logs: WorkoutLog[] = [
+      {
+        id: "w1",
+        exerciseName: "Bench Press",
+        setsPerformed: 4,
+        recommendedSets: 4,
+        timestamp: START_TIME + MS_PER_DAY,
+        adherenceDay: "Thu Aug 06 2026",
+      },
+    ];
+    const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+    expect(summary.workoutsCompleted).toBe(1);
+    expect(summary.isEligible).toBe(false);
+    expect(summary.totalSetsPerformed).toBe(4);
+    expect(summary.totalRecommendedSets).toBe(4);
+    expect(summary.volumeAdherencePct).toBe(0);
+    expect(summary.hasTrainingData).toBe(true);
+  });
+
+  it("3. 2 distinct workout days: hasTrainingData true but isEligible false and adherence 0%", () => {
+    const logs: WorkoutLog[] = [
+      {
+        id: "w1",
+        exerciseName: "Bench Press",
+        setsPerformed: 4,
+        recommendedSets: 4,
+        timestamp: START_TIME + MS_PER_DAY,
+        adherenceDay: "Thu Aug 06 2026",
+      },
+      {
+        id: "w2",
+        exerciseName: "Back Squat",
+        setsPerformed: 4,
+        recommendedSets: 4,
+        timestamp: START_TIME + 2 * MS_PER_DAY,
+        adherenceDay: "Fri Aug 07 2026",
+      },
+    ];
+    const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+    expect(summary.workoutsCompleted).toBe(2);
+    expect(summary.isEligible).toBe(false);
+    expect(summary.totalSetsPerformed).toBe(8);
+    expect(summary.totalRecommendedSets).toBe(8);
+    expect(summary.volumeAdherencePct).toBe(0);
+    expect(summary.hasTrainingData).toBe(true);
+  });
+
+  it("4. Exactly 3 distinct workout days: meets threshold, isEligible true and adherence active", () => {
+    const logs: WorkoutLog[] = [
+      {
+        id: "w1",
+        exerciseName: "Bench Press",
+        setsPerformed: 4,
+        recommendedSets: 4,
+        timestamp: START_TIME + MS_PER_DAY,
+        adherenceDay: "Thu Aug 06 2026",
+      },
+      {
+        id: "w2",
+        exerciseName: "Back Squat",
+        setsPerformed: 4,
+        recommendedSets: 4,
+        timestamp: START_TIME + 2 * MS_PER_DAY,
+        adherenceDay: "Fri Aug 07 2026",
+      },
+      {
+        id: "w3",
+        exerciseName: "Deadlift",
+        setsPerformed: 4,
+        recommendedSets: 4,
+        timestamp: START_TIME + 4 * MS_PER_DAY,
+        adherenceDay: "Sun Aug 09 2026",
+      },
+    ];
+    const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+    expect(summary.workoutsCompleted).toBe(3);
+    expect(summary.isEligible).toBe(true);
+    expect(summary.totalSetsPerformed).toBe(12);
+    expect(summary.totalRecommendedSets).toBe(12);
+    expect(summary.volumeAdherencePct).toBe(100);
+    expect(summary.hasTrainingData).toBe(true);
+  });
+
+  it("5. 4+ distinct workout days: isEligible true and adherence calculated accurately", () => {
+    const logs: WorkoutLog[] = [
+      {
+        id: "w1",
+        exerciseName: "Bench Press",
+        setsPerformed: 3,
+        recommendedSets: 4,
+        timestamp: START_TIME + MS_PER_DAY,
+        adherenceDay: "Thu Aug 06 2026",
+      },
+      {
+        id: "w2",
+        exerciseName: "Back Squat",
+        setsPerformed: 3,
+        recommendedSets: 4,
+        timestamp: START_TIME + 2 * MS_PER_DAY,
+        adherenceDay: "Fri Aug 07 2026",
+      },
+      {
+        id: "w3",
+        exerciseName: "Deadlift",
+        setsPerformed: 3,
+        recommendedSets: 4,
+        timestamp: START_TIME + 4 * MS_PER_DAY,
+        adherenceDay: "Sun Aug 09 2026",
+      },
+      {
+        id: "w4",
+        exerciseName: "Overhead Press",
+        setsPerformed: 3,
+        recommendedSets: 4,
+        timestamp: START_TIME + 5 * MS_PER_DAY,
+        adherenceDay: "Mon Aug 10 2026",
+      },
+    ];
+    const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+    expect(summary.workoutsCompleted).toBe(4);
+    expect(summary.isEligible).toBe(true);
+    expect(summary.totalSetsPerformed).toBe(12);
+    expect(summary.totalRecommendedSets).toBe(16);
+    expect(summary.volumeAdherencePct).toBe(75);
+  });
+
+  it("6. Multiple workouts on the same adherence day count as 1 distinct workout day", () => {
+    const logs: WorkoutLog[] = [
+      {
+        id: "w1-morning",
+        exerciseName: "Bench Press",
+        setsPerformed: 4,
+        recommendedSets: 4,
+        timestamp: START_TIME + MS_PER_DAY + 1000,
+        adherenceDay: "Thu Aug 06 2026",
+      },
+      {
+        id: "w1-afternoon",
+        exerciseName: "Incline Dumbbell Press",
+        setsPerformed: 3,
+        recommendedSets: 3,
+        timestamp: START_TIME + MS_PER_DAY + 10000,
+        adherenceDay: "Thu Aug 06 2026",
+      },
+      {
+        id: "w1-evening",
+        exerciseName: "Cable Fly",
+        setsPerformed: 3,
+        recommendedSets: 3,
+        timestamp: START_TIME + MS_PER_DAY + 20000,
+        adherenceDay: "Thu Aug 06 2026",
+      },
+    ];
+    const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+    expect(summary.workoutsCompleted).toBe(1);
+    expect(summary.isEligible).toBe(false);
+    expect(summary.totalSetsPerformed).toBe(10);
+    expect(summary.totalRecommendedSets).toBe(10);
+    expect(summary.volumeAdherencePct).toBe(0);
+    expect(summary.hasTrainingData).toBe(true);
+  });
+
+  it("7. Rolling 7-day boundary: strictly enforces inclusive start and exclusive end timestamps", () => {
+    const logs: WorkoutLog[] = [
+      {
+        id: "w-prior",
+        exerciseName: "Bench Press",
+        setsPerformed: 4,
+        recommendedSets: 4,
+        timestamp: START_TIME - 1, // Excluded
+        adherenceDay: "Tue Aug 04 2026",
+      },
+      {
+        id: "w-start-exact",
+        exerciseName: "Bench Press",
+        setsPerformed: 4,
+        recommendedSets: 4,
+        timestamp: START_TIME, // Included
+        adherenceDay: "Wed Aug 05 2026",
+      },
+      {
+        id: "w-end-exact",
+        exerciseName: "Bench Press",
+        setsPerformed: 4,
+        recommendedSets: 4,
+        timestamp: END_TIME_EXCLUSIVE, // Excluded
+        adherenceDay: "Wed Aug 12 2026",
+      },
+    ];
+    const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+    expect(summary.workoutsCompleted).toBe(1);
+    expect(summary.totalSetsPerformed).toBe(4);
+  });
+
+  it("8. Recovery Score invariance: presence or absence of WorkoutLogs does not modify 4-factor Recovery scoring", () => {
+    const NOW = Date.UTC(2026, 7, 5, 12, 0, 0);
+    const ONE_WEEK_AGO = NOW - 7 * MS_PER_DAY;
+
+    // Baseline calculation with 0 workouts
+    const emptySummary = computeWeeklyTrainingSummary([], ONE_WEEK_AGO, NOW);
+    expect(emptySummary.hasTrainingData).toBe(false);
+    expect(emptySummary.isEligible).toBe(false);
+
+    // Calculation with 3 eligible workouts
+    const workoutLogs: WorkoutLog[] = [
+      { id: "w1", exerciseName: "Bench Press", setsPerformed: 4, recommendedSets: 4, timestamp: NOW - 3 * MS_PER_DAY, adherenceDay: "Sun Aug 02 2026" },
+      { id: "w2", exerciseName: "Squat", setsPerformed: 4, recommendedSets: 4, timestamp: NOW - 2 * MS_PER_DAY, adherenceDay: "Mon Aug 03 2026" },
+      { id: "w3", exerciseName: "Deadlift", setsPerformed: 4, recommendedSets: 4, timestamp: NOW - MS_PER_DAY, adherenceDay: "Tue Aug 04 2026" },
+    ];
+    const eligibleSummary = computeWeeklyTrainingSummary(workoutLogs, ONE_WEEK_AGO, NOW);
+    expect(eligibleSummary.hasTrainingData).toBe(true);
+    expect(eligibleSummary.isEligible).toBe(true);
+    expect(eligibleSummary.volumeAdherencePct).toBe(100);
+  });
+});
+

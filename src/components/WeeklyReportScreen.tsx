@@ -72,9 +72,14 @@ export function WeeklyReportScreen({
 
     if (latestSnapshot.trainingSummary && latestSnapshot.trainingSummary.hasTrainingData) {
       const ts = latestSnapshot.trainingSummary;
+      const isEligible = ts.isEligible ?? (ts.workoutsCompleted >= 3);
       lines.push("Training Execution");
       lines.push(`• Workouts completed: ${ts.workoutsCompleted}`);
-      lines.push(`• Sets performed: ${ts.totalSetsPerformed} / ${ts.totalRecommendedSets} (${ts.volumeAdherencePct}%)`);
+      if (isEligible) {
+        lines.push(`• Sets performed: ${ts.totalSetsPerformed} / ${ts.totalRecommendedSets} (${ts.volumeAdherencePct}%)`);
+      } else {
+        lines.push(`• Sets performed: ${ts.totalSetsPerformed} (Calibrating · ${ts.workoutsCompleted}/3 days)`);
+      }
       if (ts.muscleGroupsTrained.length > 0) {
         lines.push(`• Focus: ${ts.muscleGroupsTrained.join(", ")}`);
       }
@@ -370,47 +375,59 @@ export function WeeklyReportScreen({
 
         {/* ── SECTION: Training Execution ── */}
         {latestSnapshot.trainingSummary && latestSnapshot.trainingSummary.hasTrainingData && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: EASE, delay: 0.31 }}
-            className="flex flex-col gap-2"
-          >
-            <p className={TYPE.label}>
-              Training Execution
-            </p>
-            <div className={`${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} px-5 py-4 flex flex-col gap-4`}>
-              <div className="flex flex-col gap-2">
-                <div className="flex items-baseline justify-between">
-                  <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Volume Adherence</span>
-                  <div className="flex items-center gap-2">
-                    <span className={`${FONT.body} text-sm ${TEXT.primary} tabular-nums`}>
-                      {latestSnapshot.trainingSummary.totalSetsPerformed} sets
-                    </span>
-                    <span className={badge(latestSnapshot.trainingSummary.volumeAdherencePct >= 80 ? 'success' : 'warning')}>
-                      {latestSnapshot.trainingSummary.volumeAdherencePct}%
-                    </span>
+          (() => {
+            const ts = latestSnapshot.trainingSummary;
+            const isEligible = ts.isEligible ?? (ts.workoutsCompleted >= 3);
+            return (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, ease: EASE, delay: 0.31 }}
+                className="flex flex-col gap-2"
+              >
+                <p className={TYPE.label}>
+                  Training Execution
+                </p>
+                <div className={`${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} px-5 py-4 flex flex-col gap-4`}>
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-baseline justify-between">
+                      <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Volume Adherence</span>
+                      <div className="flex items-center gap-2">
+                        <span className={`${FONT.body} text-sm ${TEXT.primary} tabular-nums`}>
+                          {ts.totalSetsPerformed} sets
+                        </span>
+                        {isEligible ? (
+                          <span className={badge(ts.volumeAdherencePct >= 80 ? 'success' : 'warning')}>
+                            {ts.volumeAdherencePct}%
+                          </span>
+                        ) : (
+                          <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>
+                            Calibrating ({ts.workoutsCompleted}/3 days)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className={`flex items-center justify-between ${TYPE.body.secondary}`}>
+                      <span>{isEligible ? `Target ${ts.totalRecommendedSets} sets` : 'Requires 3 workout days'}</span>
+                      <span>{ts.workoutsCompleted} workout{ts.workoutsCompleted !== 1 ? 's' : ''} completed</span>
+                    </div>
                   </div>
-                </div>
-                <div className={`flex items-center justify-between ${TYPE.body.secondary}`}>
-                  <span>Target {latestSnapshot.trainingSummary.totalRecommendedSets} sets</span>
-                  <span>{latestSnapshot.trainingSummary.workoutsCompleted} workout{latestSnapshot.trainingSummary.workoutsCompleted !== 1 ? 's' : ''} completed</span>
-                </div>
-              </div>
 
-              {latestSnapshot.trainingSummary.muscleGroupsTrained.length > 0 && (
-                <>
-                  <div className={`h-px ${SURFACE.default}`} />
-                  <div className="flex flex-col gap-1">
-                    <span className={TYPE.body.secondary}>Muscle Groups</span>
-                    <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>
-                      {latestSnapshot.trainingSummary.muscleGroupsTrained.join(" · ")}
-                    </span>
-                  </div>
-                </>
-              )}
-            </div>
-          </motion.div>
+                  {ts.muscleGroupsTrained.length > 0 && (
+                    <>
+                      <div className={`h-px ${SURFACE.default}`} />
+                      <div className="flex flex-col gap-1">
+                        <span className={TYPE.body.secondary}>Muscle Groups</span>
+                        <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>
+                          {ts.muscleGroupsTrained.join(" · ")}
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </motion.div>
+            );
+          })()
         )}
 
         {/* ── SECTION 5: Issues This Week ── */}

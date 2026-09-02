@@ -53,6 +53,13 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
     setInfoFactor(key);
   };
 
+  type TrainingVolumeInfoKey = "setsPerformed" | "recommendedVolume" | "volumeAdherence" | "workoutsCompleted" | "muscleGroups";
+  const [trainingVolumeInfoMetric, setTrainingVolumeInfoMetric] = useState<TrainingVolumeInfoKey | null>(null);
+  const openTrainingVolumeInfo = (key: TrainingVolumeInfoKey, e: React.MouseEvent | React.KeyboardEvent) => {
+    e.stopPropagation();
+    setTrainingVolumeInfoMetric(key);
+  };
+
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(Date.now()), 60000); // UI updates every min automatically
     return () => clearInterval(interval);
@@ -207,6 +214,49 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
         "Every fully-logged day raises the score; missing days lower it.",
         "High consistency gives Vaelor enough data to trust your other recovery scores.",
         "Consistency contributes 20% of your overall Recovery Score.",
+      ],
+    },
+  };
+
+  const TRAINING_VOLUME_INFO: Record<TrainingVolumeInfoKey, { title: string; points: string[] }> = {
+    setsPerformed: {
+      title: "What are Sets Performed?",
+      points: [
+        "The total number of exercise sets completed across all logged workouts in the last 7 days.",
+        "Calculated from your logged workout records in the rolling weekly window.",
+        "Higher set totals reflect greater completed training volume.",
+      ],
+    },
+    recommendedVolume: {
+      title: "What is Recommended Sets?",
+      points: [
+        "The sum of set recommendations for your logged exercises over the last 7 days.",
+        "Prescribed per exercise based on your training experience, primary goal, activity level, and recent lift history.",
+        "Adjusts downward when your Recovery Score is low to protect recovery capacity.",
+      ],
+    },
+    volumeAdherence: {
+      title: "What is Volume Adherence?",
+      points: [
+        "The percentage of recommended sets completed across your logged workout sessions in the last 7 days.",
+        "Calculated only after logging workouts on at least 3 distinct adherence days.",
+        "Tracks whether your completed volume matches the recommendations calculated for your exercises.",
+      ],
+    },
+    workoutsCompleted: {
+      title: "What are Workouts Completed?",
+      points: [
+        "The count of distinct calendar adherence days with at least one logged workout.",
+        "Uses Vaelor's 04:00 AM day boundary to group sessions accurately.",
+        "Multiple workouts logged on the same day count as one training day.",
+      ],
+    },
+    muscleGroups: {
+      title: "What are Muscle Groups Stimulated?",
+      points: [
+        "Anatomical muscle groups targeted by exercises logged during the last 7 days.",
+        "Mapped directly from Vaelor's curated training exercise catalog.",
+        "Displays the range of muscle groups stimulated across your sessions.",
       ],
     },
   };
@@ -568,14 +618,22 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               <div className="flex items-center justify-between gap-2">
                 <span className={`${FONT.body} text-sm ${TEXT.primary}`}>Training Volume</span>
                 {trainingSummary.hasTrainingData && (
-                  <span className={`${FONT.body} text-xs font-medium ${COLOR.intelligence.text} shrink-0`}>
-                    {trainingSummary.volumeAdherencePct}% target
-                  </span>
+                  trainingSummary.isEligible ? (
+                    <span className={`${FONT.body} text-xs font-medium ${COLOR.intelligence.text} shrink-0`}>
+                      {trainingSummary.volumeAdherencePct}% adherence
+                    </span>
+                  ) : (
+                    <span className={`text-[11px] font-medium ${TEXT.tertiary} ${SURFACE.default} border ${BORDER.hairline} px-2 py-0.5 ${RADIUS.full} shrink-0`}>
+                      Calibrating · {trainingSummary.workoutsCompleted}/3 days
+                    </span>
+                  )
                 )}
               </div>
               <span className={TYPE.body.secondary}>
                 {trainingSummary.hasTrainingData
-                  ? `${trainingSummary.totalSetsPerformed} / ${trainingSummary.totalRecommendedSets > 0 ? trainingSummary.totalRecommendedSets : '—'} sets · ${trainingSummary.workoutsCompleted} workout${trainingSummary.workoutsCompleted !== 1 ? 's' : ''}${trainingSummary.muscleGroupsTrained.length > 0 ? ` · ${trainingSummary.muscleGroupsTrained.slice(0, 3).join(', ')}` : ''}`
+                  ? (trainingSummary.isEligible
+                      ? `${trainingSummary.totalSetsPerformed} / ${trainingSummary.totalRecommendedSets > 0 ? trainingSummary.totalRecommendedSets : '—'} sets · ${trainingSummary.workoutsCompleted} workout${trainingSummary.workoutsCompleted !== 1 ? 's' : ''}${trainingSummary.muscleGroupsTrained.length > 0 ? ` · ${trainingSummary.muscleGroupsTrained.slice(0, 3).join(', ')}` : ''}`
+                      : `${trainingSummary.totalSetsPerformed} set${trainingSummary.totalSetsPerformed !== 1 ? 's' : ''} logged · Log 3 distinct days to unlock adherence`)
                   : '0 sets logged this week · Tap for volume breakdown'}
               </span>
             </div>
@@ -921,7 +979,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
         )}
       </AnimatePresence>
 
-      {/* Training Volume Breakdown Modal */}
+      {/* Training Volume Breakdown / Calibration Modal */}
       <AnimatePresence>
         {showTrainingVolumeModal && (
           <>
@@ -950,7 +1008,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                     <Dumbbell className={`w-3 h-3 ${COLOR.intelligence.text}`} />
                   </div>
                   <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
-                    Training Volume Breakdown
+                    {trainingSummary.isEligible ? "Training Volume Breakdown" : "Training Volume Calibration"}
                   </span>
                 </div>
                 <button
@@ -963,65 +1021,166 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
 
               {/* Scrollable Content */}
               <div className="p-5 flex-1 overflow-y-auto space-y-6 no-scrollbar">
-                {/* Volume Summary Grid */}
-                <div className="space-y-2">
-                  <h3 className={TYPE.label}>Weekly Volume Summary</h3>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className={`p-3.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline} flex flex-col gap-1`}>
-                      <span className={`text-xs ${TEXT.tertiary}`}>Sets Performed</span>
-                      <span className={`${FONT.display} text-lg font-bold ${TEXT.primary} tabular-nums`}>
-                        {trainingSummary.totalSetsPerformed}
-                      </span>
-                    </div>
-                    <div className={`p-3.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline} flex flex-col gap-1`}>
-                      <span className={`text-xs ${TEXT.tertiary}`}>Recommended Sets</span>
-                      <span className={`${FONT.display} text-lg font-bold ${TEXT.primary} tabular-nums`}>
-                        {trainingSummary.totalRecommendedSets > 0 ? trainingSummary.totalRecommendedSets : '—'}
-                      </span>
-                    </div>
-                    <div className={`p-3.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline} flex flex-col gap-1`}>
-                      <span className={`text-xs ${TEXT.tertiary}`}>Volume Adherence</span>
-                      <span className={`${FONT.display} text-lg font-bold ${COLOR.intelligence.text} tabular-nums`}>
-                        {trainingSummary.volumeAdherencePct}%
-                      </span>
-                    </div>
-                    <div className={`p-3.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline} flex flex-col gap-1`}>
-                      <span className={`text-xs ${TEXT.tertiary}`}>Workouts Completed</span>
-                      <span className={`${FONT.display} text-lg font-bold ${TEXT.primary} tabular-nums`}>
-                        {trainingSummary.workoutsCompleted}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Muscle Groups Trained */}
-                <div className={`space-y-2 border-t ${BORDER.hairline} pt-5`}>
-                  <h3 className={TYPE.label}>Muscle Groups Stimulated</h3>
-                  {trainingSummary.muscleGroupsTrained.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {trainingSummary.muscleGroupsTrained.map((mg) => (
-                        <span
-                          key={mg}
-                          className={`inline-flex items-center px-2.5 py-1 ${RADIUS.full} ${SURFACE.default} border ${BORDER.hairline} text-xs font-medium ${TEXT.secondary}`}
-                        >
-                          {mg}
+                {!trainingSummary.isEligible ? (
+                  <>
+                    {/* In-Progress Calibration Section */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className={TYPE.label}>Calibration Progress</span>
+                        <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>
+                          Day {Math.min(3, trainingSummary.workoutsCompleted)} of 3
                         </span>
-                      ))}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {[1, 2, 3].map((day) => {
+                          const isDone = trainingSummary.workoutsCompleted >= day;
+                          return (
+                            <div
+                              key={day}
+                              className={`flex-1 py-2.5 px-3 ${RADIUS.md} border text-center text-xs font-medium transition-colors ${
+                                isDone
+                                  ? `${COLOR.intelligence.tint} border ${COLOR.intelligence.border} ${COLOR.intelligence.text}`
+                                  : `${SURFACE.default} border ${BORDER.hairline} ${TEXT.disabled}`
+                              }`}
+                            >
+                              {isDone ? `✓ Day ${day}` : `Day ${day}`}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                  ) : (
-                    <p className={`${TYPE.body.secondary} italic`}>
-                      No workout logs recorded in the rolling 7-day window.
-                    </p>
-                  )}
-                </div>
 
-                {/* Contextual Intelligence Note */}
-                <div className={`space-y-2 border-t ${BORDER.hairline} pt-5`}>
-                  <h3 className={TYPE.label}>Recovery Intelligence Context</h3>
-                  <p className={`${TYPE.body.secondary} leading-relaxed`}>
-                    Weekly training volume tracks sets completed against your target volume. Training volume provides contextual fatigue and stimulus intelligence and does not penalize your core Recovery Score calculation.
-                  </p>
-                </div>
+                    {/* Current Progress Summary */}
+                    {trainingSummary.totalSetsPerformed > 0 && (
+                      <div className={`p-3.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline} flex items-center justify-between`}>
+                        <span className={`text-xs ${TEXT.tertiary}`}>Sets Logged So Far</span>
+                        <span className={`${FONT.display} text-base font-bold ${TEXT.primary} tabular-nums`}>
+                          {trainingSummary.totalSetsPerformed} sets ({trainingSummary.workoutsCompleted} workout{trainingSummary.workoutsCompleted !== 1 ? 's' : ''})
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Calibration Explanation */}
+                    <div className={`space-y-2 border-t ${BORDER.hairline} pt-4`}>
+                      <h3 className={TYPE.label}>Calibration Requirement</h3>
+                      <p className={`${TYPE.body.secondary} leading-relaxed`}>
+                        Training Volume tracks your completed sets against your prescribed exercise targets. To ensure reliable weekly adherence, at least 3 distinct workout days are required in the rolling 7-day window.
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* Volume Summary Grid */}
+                    <div className="space-y-2">
+                      <h3 className={TYPE.label}>Weekly Volume Summary</h3>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className={`p-3.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline} flex flex-col gap-1 relative`}>
+                          <div className="flex items-center justify-between">
+                            <span className={`text-xs ${TEXT.tertiary}`}>Sets Performed</span>
+                            <button
+                              type="button"
+                              onClick={(e) => openTrainingVolumeInfo("setsPerformed", e)}
+                              className={`p-1 -mr-1 -mt-1 ${RADIUS.full} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                              aria-label="Info on Sets Performed"
+                            >
+                              <Info className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <span className={`${FONT.display} text-lg font-bold ${TEXT.primary} tabular-nums`}>
+                            {trainingSummary.totalSetsPerformed}
+                          </span>
+                        </div>
+                        <div className={`p-3.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline} flex flex-col gap-1 relative`}>
+                          <div className="flex items-center justify-between">
+                            <span className={`text-xs ${TEXT.tertiary}`}>Recommended Sets</span>
+                            <button
+                              type="button"
+                              onClick={(e) => openTrainingVolumeInfo("recommendedVolume", e)}
+                              className={`p-1 -mr-1 -mt-1 ${RADIUS.full} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                              aria-label="Info on Recommended Sets"
+                            >
+                              <Info className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <span className={`${FONT.display} text-lg font-bold ${TEXT.primary} tabular-nums`}>
+                            {trainingSummary.totalRecommendedSets > 0 ? trainingSummary.totalRecommendedSets : '—'}
+                          </span>
+                        </div>
+                        <div className={`p-3.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline} flex flex-col gap-1 relative`}>
+                          <div className="flex items-center justify-between">
+                            <span className={`text-xs ${TEXT.tertiary}`}>Volume Adherence</span>
+                            <button
+                              type="button"
+                              onClick={(e) => openTrainingVolumeInfo("volumeAdherence", e)}
+                              className={`p-1 -mr-1 -mt-1 ${RADIUS.full} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                              aria-label="Info on Volume Adherence"
+                            >
+                              <Info className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <span className={`${FONT.display} text-lg font-bold ${COLOR.intelligence.text} tabular-nums`}>
+                            {trainingSummary.volumeAdherencePct}%
+                          </span>
+                        </div>
+                        <div className={`p-3.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline} flex flex-col gap-1 relative`}>
+                          <div className="flex items-center justify-between">
+                            <span className={`text-xs ${TEXT.tertiary}`}>Workouts Completed</span>
+                            <button
+                              type="button"
+                              onClick={(e) => openTrainingVolumeInfo("workoutsCompleted", e)}
+                              className={`p-1 -mr-1 -mt-1 ${RADIUS.full} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                              aria-label="Info on Workouts Completed"
+                            >
+                              <Info className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <span className={`${FONT.display} text-lg font-bold ${TEXT.primary} tabular-nums`}>
+                            {trainingSummary.workoutsCompleted}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Muscle Groups Trained */}
+                    <div className={`space-y-2 border-t ${BORDER.hairline} pt-5`}>
+                      <div className="flex items-center justify-between">
+                        <h3 className={TYPE.label}>Muscle Groups Stimulated</h3>
+                        <button
+                          type="button"
+                          onClick={(e) => openTrainingVolumeInfo("muscleGroups", e)}
+                          className={`p-1 ${RADIUS.full} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                          aria-label="Info on Muscle Groups Stimulated"
+                        >
+                          <Info className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      {trainingSummary.muscleGroupsTrained.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {trainingSummary.muscleGroupsTrained.map((mg) => (
+                            <span
+                              key={mg}
+                              className={`inline-flex items-center px-2.5 py-1 ${RADIUS.full} ${SURFACE.default} border ${BORDER.hairline} text-xs font-medium ${TEXT.secondary}`}
+                            >
+                              {mg}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className={`${TYPE.body.secondary} italic`}>
+                          No workout logs recorded in the rolling 7-day window.
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Contextual Intelligence Note */}
+                    <div className={`space-y-2 border-t ${BORDER.hairline} pt-5`}>
+                      <h3 className={TYPE.label}>Recovery Intelligence Context</h3>
+                      <p className={`${TYPE.body.secondary} leading-relaxed`}>
+                        Weekly training volume tracks sets completed against your target volume. Training volume provides contextual fatigue and stimulus intelligence and does not penalize your core Recovery Score calculation.
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Action Buttons */}
@@ -1038,6 +1197,64 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 <button
                   onClick={() => setShowTrainingVolumeModal(false)}
                   className={`${button('secondary')} flex-1`}
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Training Volume Info Modal */}
+      <AnimatePresence>
+        {trainingVolumeInfoMetric && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              onClick={() => setTrainingVolumeInfoMetric(null)}
+              className={`fixed inset-0 ${BACKDROP.scrim} z-[120]`}
+            />
+            <motion.div
+              initial={{ opacity: 0, y: 50, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 40, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className={`fixed z-[130] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
+            >
+              <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
+                <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
+                  <Dumbbell className="w-4 h-4" />
+                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
+                    {TRAINING_VOLUME_INFO[trainingVolumeInfoMetric].title}
+                  </span>
+                </div>
+                <button
+                  onClick={() => setTrainingVolumeInfoMetric(null)}
+                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 relative z-20">
+                <ul className="space-y-2.5">
+                  {TRAINING_VOLUME_INFO[trainingVolumeInfoMetric].points.map((point, idx) => (
+                    <li key={idx} className={`flex gap-2.5 ${TYPE.body.base}`}>
+                      <span className={`shrink-0 ${TEXT.tertiary}`}>•</span>
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className={`p-4 shrink-0 ${BACKGROUND.surface} border-t ${BORDER.hairline} flex gap-3`}>
+                <button
+                  onClick={() => setTrainingVolumeInfoMetric(null)}
+                  className={`${button('secondary')} w-full`}
                 >
                   Close
                 </button>
