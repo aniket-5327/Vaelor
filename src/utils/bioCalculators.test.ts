@@ -184,9 +184,10 @@ describe("calculatePhysiqueCore", () => {
       }
     });
 
-    it("4. Workout frequency multipliers match repository-preserved specification", () => {
+    it("4. Workout frequency multipliers and legacy activity level preservation", () => {
       const baseBmr = 370 + (21.6 * 64); // 1752.4
 
+      // New Workout Frequency values
       const f1 = calculatePhysiqueCore(80, 180, 30, "male", "1–2 DAYS/WEEK", 20, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks").tdee;
       const f2 = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 20, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks").tdee;
       const f3 = calculatePhysiqueCore(80, 180, 30, "male", "5 DAYS/WEEK", 20, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks").tdee;
@@ -196,9 +197,60 @@ describe("calculatePhysiqueCore", () => {
       expect(f2).toBe(Math.round(baseBmr * 1.45));
       expect(f3).toBe(Math.round(baseBmr * 1.65));
       expect(f4).toBe(Math.round(baseBmr * 1.80));
+
+      // Legacy Activity Level values — preserved without silent drift
+      const legacySedentary = calculatePhysiqueCore(80, 180, 30, "male", "Sedentary", 20, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks").tdee;
+      const legacyLightly = calculatePhysiqueCore(80, 180, 30, "male", "Lightly Active", 20, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks").tdee;
+      const legacyModerately = calculatePhysiqueCore(80, 180, 30, "male", "Moderately Active", 20, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks").tdee;
+      const legacyVery = calculatePhysiqueCore(80, 180, 30, "male", "Very Active", 20, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks").tdee;
+      const legacyExtra = calculatePhysiqueCore(80, 180, 30, "male", "Extra Active", 20, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks").tdee;
+
+      expect(legacySedentary).toBe(Math.round(baseBmr * 1.20));
+      expect(legacyLightly).toBe(Math.round(baseBmr * 1.35));
+      expect(legacyModerately).toBe(Math.round(baseBmr * 1.45));
+      expect(legacyVery).toBe(Math.round(baseBmr * 1.65));
+      expect(legacyExtra).toBe(Math.round(baseBmr * 1.80));
     });
 
-    it("5. Legacy normalization matrix resolves safely without errors", () => {
+    it("5. Hard Safety Invariants: 1200 <= finalTargetCalories <= 4500 across broad biometrics sweep", () => {
+      const weights = [35, 45, 60, 80, 100, 130, 180, 250];
+      const heights = [140, 160, 175, 190, 210];
+      const bodyFats = [6, 12, 20, 30, 45];
+      const goals: PhysiqueGoal[] = ["Fat Loss", "Muscle Gain", "Recomp", "Athletic Performance"];
+      const frequencies: WorkoutFrequency[] = ["1–2 DAYS/WEEK", "3–4 DAYS/WEEK", "5 DAYS/WEEK", "6–7 DAYS/WEEK"];
+
+      for (const w of weights) {
+        for (const h of heights) {
+          for (const bf of bodyFats) {
+            for (const g of goals) {
+              for (const freq of frequencies) {
+                const res = calculatePhysiqueCore(w, h, 28, "male", freq, bf, g, "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
+                
+                // Hard Invariant 1: Calorie Bounds
+                expect(res.targetCalories).toBeGreaterThanOrEqual(1200);
+                expect(res.targetCalories).toBeLessThanOrEqual(4500);
+
+                // Hard Invariant 2: Exact Macro Identity
+                const macroSum = res.macros.protein.calories + res.macros.fats.calories + res.macros.carbs.calories;
+                expect(macroSum).toBe(res.targetCalories);
+              }
+            }
+          }
+        }
+      }
+    });
+
+    it("6. Macro overage edge-cases: deterministic trimming when fixed protein + fat approach/exceed ceiling", () => {
+      // Very heavy user in massive surplus
+      const res = calculatePhysiqueCore(220, 195, 25, "male", "6–7 DAYS/WEEK", 30, "Muscle Gain", "0–1 YEARS", "Lean aesthetic", undefined, "8 Weeks");
+      
+      expect(res.targetCalories).toBeLessThanOrEqual(4500);
+      expect(res.targetCalories).toBeGreaterThanOrEqual(1200);
+      const macroSum = res.macros.protein.calories + res.macros.fats.calories + res.macros.carbs.calories;
+      expect(macroSum).toBe(res.targetCalories);
+    });
+
+    it("7. Legacy normalization matrix resolves safely without errors", () => {
       expect(normalizeWorkoutFrequency("Sedentary")).toBe("1–2 DAYS/WEEK");
       expect(normalizeWorkoutFrequency("Lightly Active")).toBe("1–2 DAYS/WEEK");
       expect(normalizeWorkoutFrequency("Moderately Active")).toBe("3–4 DAYS/WEEK");
@@ -213,7 +265,7 @@ describe("calculatePhysiqueCore", () => {
       expect(normalizeTrainingExperience("unknown")).toBe("1–2 YEARS");
     });
 
-    it("6. FFMI categories are gendered", () => {
+    it("8. FFMI categories are gendered", () => {
       const fixtures = [
         [52.65, "Beginner", "Beginner"],
         [60.75, "Average", "Beginner"],
@@ -234,7 +286,7 @@ describe("calculatePhysiqueCore", () => {
       }
     });
 
-    it("7. Normalised FFMI adjustments", () => {
+    it("9. Normalised FFMI adjustments", () => {
       const exactly180 = calculatePhysiqueCore(80, 180, 30, "male", "1–2 DAYS/WEEK", 15, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
       const below180 = calculatePhysiqueCore(80, 170, 30, "male", "1–2 DAYS/WEEK", 15, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
       const above180 = calculatePhysiqueCore(80, 190, 30, "male", "1–2 DAYS/WEEK", 15, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
@@ -244,7 +296,7 @@ describe("calculatePhysiqueCore", () => {
       expect(above180.adjustedFfmi).toBeLessThan(above180.ffmi);
     });
 
-    it("8. Goal to strategy mapping", () => {
+    it("10. Goal to strategy mapping", () => {
       const fatLoss = calculatePhysiqueCore(80, 180, 30, "male", "1–2 DAYS/WEEK", 15, "Fat Loss", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
       const muscleGain = calculatePhysiqueCore(80, 180, 30, "male", "1–2 DAYS/WEEK", 15, "Muscle Gain", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
       const recomp = calculatePhysiqueCore(80, 180, 30, "male", "1–2 DAYS/WEEK", 15, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");

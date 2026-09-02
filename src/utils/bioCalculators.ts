@@ -18,13 +18,38 @@ export function normalizeWorkoutFrequency(raw: unknown): WorkoutFrequency {
   if (s === "5 DAYS/WEEK") return "5 DAYS/WEEK";
   if (s === "6–7 DAYS/WEEK" || s === "6-7 DAYS/WEEK") return "6–7 DAYS/WEEK";
 
-  // Best-effort legacy ActivityLevel translation mapping
+  // Best-effort legacy ActivityLevel translation mapping for new frequency contexts
   if (s.includes("SEDENTARY") || s.includes("LIGHTLY")) return "1–2 DAYS/WEEK";
   if (s.includes("MODERATELY")) return "3–4 DAYS/WEEK";
   if (s.includes("VERY ACTIVE")) return "5 DAYS/WEEK";
   if (s.includes("EXTRA ACTIVE")) return "6–7 DAYS/WEEK";
 
   return "3–4 DAYS/WEEK";
+}
+
+/**
+ * Resolves the caloric activity/workout multiplier.
+ * - Preserves existing legacy ActivityLevel semantics (Sedentary = 1.20, Lightly Active = 1.35, Moderately Active = 1.45, Very Active = 1.65, Extra Active = 1.80)
+ * - Uses approved Workout Frequency multipliers (1–2 DAYS/WEEK = 1.35, 3–4 DAYS/WEEK = 1.45, 5 DAYS/WEEK = 1.65, 6–7 DAYS/WEEK = 1.80)
+ */
+export function resolveActivityMultiplier(activityLevel: unknown): number {
+  if (typeof activityLevel !== "string") return 1.45;
+  const s = activityLevel.trim().toUpperCase();
+
+  // 1. Legacy Activity Level values (preserve exact pre-redesign TDEE multiplier)
+  if (s === "SEDENTARY") return 1.20;
+  if (s === "LIGHTLY ACTIVE" || s === "LIGHTLY") return 1.35;
+  if (s === "MODERATELY ACTIVE" || s === "MODERATELY") return 1.45;
+  if (s === "VERY ACTIVE") return 1.65;
+  if (s === "EXTRA ACTIVE") return 1.80;
+
+  // 2. New Workout Frequency values
+  if (s === "1–2 DAYS/WEEK" || s === "1-2 DAYS/WEEK") return 1.35;
+  if (s === "3–4 DAYS/WEEK" || s === "3-4 DAYS/WEEK") return 1.45;
+  if (s === "5 DAYS/WEEK") return 1.65;
+  if (s === "6–7 DAYS/WEEK" || s === "6-7 DAYS/WEEK") return 1.80;
+
+  return 1.45;
 }
 
 /**
@@ -60,8 +85,7 @@ export function calculatePhysiqueCore(
   const safeAge = Math.max(13, Math.min(100, isNaN(age) || age <= 0 ? 25 : age));
   const safeBodyFat = isNaN(bodyFat) || bodyFat <= 0 ? 15 : Math.max(2, Math.min(60, bodyFat));
 
-  // Normalized frequency and experience strings
-  const normalizedFrequency = normalizeWorkoutFrequency(activityLevel);
+  // Normalized experience string
   const normalizedExperience = normalizeTrainingExperience(trainingExperience);
 
   // Whether the caller actually supplied a body-fat measurement. safeBodyFat is floored
@@ -125,30 +149,8 @@ export function calculatePhysiqueCore(
   }
 
   // 4. Total Daily Energy Expenditure (TDEE) multiplier
-  // Repository-preserved multipliers anchored to weekly Workout Frequency:
-  // 1–2 DAYS/WEEK = 1.35 (Light/Introductory)
-  // 3–4 DAYS/WEEK = 1.45 (Standard Progressive Training)
-  // 5 DAYS/WEEK   = 1.65 (High-Frequency Split)
-  // 6–7 DAYS/WEEK = 1.80 (Daily High-Volume Training)
-  let activityMultiplier: number;
-  switch (normalizedFrequency) {
-    case "1–2 DAYS/WEEK":
-      activityMultiplier = 1.35;
-      break;
-    case "3–4 DAYS/WEEK":
-      activityMultiplier = 1.45;
-      break;
-    case "5 DAYS/WEEK":
-      activityMultiplier = 1.65;
-      break;
-    case "6–7 DAYS/WEEK":
-      activityMultiplier = 1.80;
-      break;
-    default:
-      activityMultiplier = 1.45;
-      break;
-  }
-
+  // Resolves workout frequency (1.35, 1.45, 1.65, 1.80) while preserving legacy activity levels (1.20, 1.35, 1.45, 1.65, 1.80).
+  const activityMultiplier = resolveActivityMultiplier(activityLevel);
   const tdee = Math.round(bmr * activityMultiplier);
 
   // 5. Strategy adjustments
@@ -293,10 +295,10 @@ export function calculatePhysiqueCore(
 
   let proteinGrams = Math.round(currentLbm * baseProteinRate);
   // Hard engineering safety bounds (floor prevents undernutrition; ceiling prevents macro crowding)
-  const minProtein = Math.max(70, Math.round(currentLbm * 1.5));
   const maxProtein = Math.min(220, Math.round(safeWeight * 2.4));
+  const minProtein = Math.min(maxProtein, Math.max(70, Math.round(currentLbm * 1.5)));
   proteinGrams = Math.max(minProtein, Math.min(proteinGrams, maxProtein));
-  const pCalories = proteinGrams * 4;
+  let pCalories = proteinGrams * 4;
 
   // ── FAT: Scaled proportionally by strategy off current bodyweight ────────────
   let fatPerKg = 0.80;
@@ -305,25 +307,50 @@ export function calculatePhysiqueCore(
   else if (recommendedStrategy === "Lean Bulk") fatPerKg = 0.85;
 
   let lipidGrams = Math.round(safeWeight * fatPerKg);
-  const minFat = Math.max(35, Math.round(safeWeight * 0.50));
   const maxFat = Math.round(safeWeight * 1.20);
+  const minFat = Math.min(maxFat, Math.max(35, Math.round(safeWeight * 0.50)));
   lipidGrams = Math.max(minFat, Math.min(lipidGrams, maxFat));
-  const lipidCalories = lipidGrams * 9;
+  let lipidCalories = lipidGrams * 9;
 
   // ── CARBOHYDRATES: Sized as true energy remainder (Zero spillover into protein) ─
   let rawCarbCalories = Math.max(0, targetCalories - pCalories - lipidCalories);
   let carbohydrateGrams = Math.round(rawCarbCalories / 4);
 
-  // ── MACRO RECONCILIATION & SAFETY BOUNDS ─────────────────────────────────────
-  // Deterministic priority ladder: Protein (Priority 1) and Fat (Priority 2) remain fixed;
-  // if total macro calories fall below 1200 kcal, carbohydrates bridge the gap (Priority 4).
+  // ── MACRO RECONCILIATION & SAFETY BOUNDS [1200, 4500] ────────────────────────
+  // Deterministic priority ladder:
+  // 1. Protein: Priority 1 (bounded by minProtein and maxProtein).
+  // 2. Fat: Priority 2 (bounded by minFat and maxFat).
+  // 3. Carbohydrates: Priority 3 (absorbs remainder, non-negative).
+  // 4. Hard Safety Floor (1200 kcal) & Safety Ceiling (4500 kcal).
+  //
+  // Invariant guarantees:
+  // - 1200 <= finalTargetCalories <= 4500
+  // - finalTargetCalories === (proteinGrams * 4) + (lipidGrams * 9) + (carbohydrateGrams * 4)
   let totalMacroCalories = pCalories + lipidCalories + (carbohydrateGrams * 4);
+
   if (totalMacroCalories < 1200) {
     const deficitTo1200 = 1200 - (pCalories + lipidCalories);
     carbohydrateGrams = Math.max(0, Math.ceil(deficitTo1200 / 4));
   } else if (totalMacroCalories > 4500) {
-    const maxCarbCals = Math.max(0, 4500 - (pCalories + lipidCalories));
-    carbohydrateGrams = Math.floor(maxCarbCals / 4);
+    const maxCarbCalories = 4500 - pCalories - lipidCalories;
+    if (maxCarbCalories >= 0) {
+      carbohydrateGrams = Math.floor(maxCarbCalories / 4);
+    } else {
+      // Fixed protein + fat alone exceed 4500 kcal: set carbs to 0, then trim fat towards minFat
+      carbohydrateGrams = 0;
+      const overage = (pCalories + lipidCalories) - 4500;
+      const fatToTrim = Math.min(lipidGrams - minFat, Math.ceil(overage / 9));
+      lipidGrams -= Math.max(0, fatToTrim);
+      lipidCalories = lipidGrams * 9;
+
+      // If still over 4500 kcal in extreme biometrics edge-cases, trim protein towards minProtein
+      if (pCalories + lipidCalories > 4500) {
+        const remainingOverage = (pCalories + lipidCalories) - 4500;
+        const proteinToTrim = Math.min(proteinGrams - minProtein, Math.ceil(remainingOverage / 4));
+        proteinGrams -= Math.max(0, proteinToTrim);
+        pCalories = proteinGrams * 4;
+      }
+    }
   }
 
   // Exact Single-Source-of-Truth Caloric Identity: Target Calories === Sum of Macro Calories
