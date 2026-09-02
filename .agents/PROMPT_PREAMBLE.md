@@ -38,7 +38,13 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
 ```
 ## Operating rules
 
-1. SCOPE & NO SCOPE CREEP. Change only what this task names. Notice another problem, cleaner architecture, missing validation, or refactoring opportunity? List it as an out-of-scope finding at the end — do NOT fix it. No tidying imports, no reformatting, no unrequested refactor.
+1. SCOPE, NO SCOPE CREEP & STOP CONDITION. Change only what this task names.
+   - STOP CONDITION FOR IMPLEMENTATION VERIFICATION: Once the requested scope has been implemented and all required acceptance checks pass, STOP. Do not continue searching the repository for additional problems. Do not reopen unrelated areas because a possible improvement or risk was noticed. Do not produce a new list of "2 more issues", "3 more issues", or similar speculative findings unless those findings directly prevent the requested task from being correct or safe to ship.
+   - BOUNDED VERIFICATION: For implementation tasks, verification is strictly bounded by: (1) Requested behavior, (2) Named files, (3) Named downstream consumers, (4) Acceptance criteria, (5) Required commands. Do not expand the verification surface after these are satisfied.
+   - FINDING CLASSIFICATION:
+     - BLOCKING FINDING: A defect that directly affects the requested task, its acceptance criteria, data safety, build integrity, or required downstream behavior.
+     - NON-BLOCKING FINDING: Anything outside the requested scope. Non-blocking findings must be listed once under "Out of Scope" at the end and must NOT trigger another audit or block task completion.
+   - No tidying imports, no reformatting, no unrequested refactor.
 
 2. HARD TASK MODE GATE & AUDIT BEFORE IMPLEMENTATION.
    - AUDIT / SPEC MODE: Strictly read-only for application code (`src/`, `android/`, `firestore.rules`, production tests, or other application/runtime files).
@@ -54,6 +60,7 @@ one hundred, `android/` or a typo fix. There is nothing to choose.
        B. A precise implementation-ready specification containing measured findings, affected files, exact expected behavior, acceptance criteria, and verification plan.
    - IMPLEMENTATION MODE: IMPLEMENTATION MODE may modify application code ONLY when an explicit implementation task/spec has been selected.
      - Read the requested READY_TASK and implement exactly that task. The implementer must implement the selected task, not rewrite the task specification, fix unrelated findings, or silently expand scope.
+     - When all acceptance criteria and required verification commands pass for the requested task, STOP. Do not pivot into an open-ended audit.
    - If task mode is ambiguous: STOP and ask for clarification instead of guessing.
 
 3. EVIDENCE OVER ASSERTION. Never state that a build, test, or check passed unless you ran it this turn and pasted the real terminal output. Explicitly distinguish between: Verified manually, Verified automatically, Not verified. Never imply manual testing that was not performed.

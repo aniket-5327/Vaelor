@@ -83,21 +83,27 @@ Always search for:
   assumes they resolve in the order they're written rather than checking
   which one can actually finish first
 
-Review severity levels:
+Review severity & finding classification:
 
-Critical
-Medium
-Low
+- **BLOCKING FINDINGS (Critical / Medium)**: Defects that directly break the requested task, its acceptance criteria, data safety, build integrity, or required downstream behavior. Must be resolved before commit.
+- **NON-BLOCKING FINDINGS (Low / Out of Scope)**: Speculative suggestions, cosmetic improvements, or issues outside the requested scope. List once under "Out of Scope / Non-Blocking Findings" — these must NOT block approval, trigger another audit, or delay commit.
+
+Bounded Review & Stop Condition:
+
+1. Verification is strictly bounded by:
+   - Requested behavior
+   - Named files
+   - Named downstream consumers
+   - Acceptance criteria
+   - Required commands
+2. The reviewer must NOT manufacture additional work or generate open-ended speculative findings merely to appear more thorough.
+3. Once the requested scope meets all acceptance criteria and passes verification, output `Approve`.
 
 Output format:
 
 ## Verdict
 
-Approve
-
-Approve With Changes
-
-Do Not Commit
+Approve | Approve With Changes | Do Not Commit
 
 ## Critical Findings
 

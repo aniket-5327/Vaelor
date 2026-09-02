@@ -42,6 +42,32 @@ If the READY_TASK is ambiguous, stop and explain why instead of guessing.
 
 --------------------------------------------------
 
+# STOP CONDITION & BOUNDED VERIFICATION
+
+Once the requested `READY_TASK` scope has been implemented and all required acceptance checks and commands pass:
+
+STOP.
+
+- Do NOT continue searching the repository for additional problems.
+- Do NOT reopen unrelated areas because a possible improvement or risk was noticed.
+- Do NOT produce a new list of "2 more issues", "3 more issues", or similar speculative findings unless those findings directly prevent the requested task from being correct or safe to ship.
+
+## Bounded Verification Surface
+For implementation tasks, verification is strictly bounded by:
+1. Requested behavior
+2. Named files
+3. Named downstream consumers
+4. Acceptance criteria
+5. Required commands
+
+Do not expand the verification surface after these are satisfied.
+
+## Finding Classification
+- BLOCKING FINDING: A defect that directly affects the requested task, its acceptance criteria, data safety, build integrity, or required downstream behavior.
+- NON-BLOCKING FINDING: Anything outside the requested scope. Non-blocking findings must be listed once under "Out of Scope" in the final report and must NOT trigger another audit or block task completion.
+
+--------------------------------------------------
+
 # ARCHITECTURAL IMPACT ANALYSIS
 
 Architectural Impact Analysis is REQUIRED whenever implementation changes:

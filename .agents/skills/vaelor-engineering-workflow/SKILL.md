@@ -128,4 +128,10 @@ If information already exists in another project document, reference it instead 
 
 Only then is a task considered complete.
 
+21. Implementation Stop Condition & Bounded Verification:
+When all acceptance criteria and required validation commands pass for the requested task, the task is complete: STOP.
+- Do NOT pivot from a completed implementation task into an open-ended audit or generate successive speculative issue lists.
+- Verification is strictly bounded by: (1) Requested behavior, (2) Named files, (3) Named downstream consumers, (4) Acceptance criteria, (5) Required validation commands.
+- Distinguish Blocking Findings (defects directly breaking the requested task, data safety, or build) vs Non-Blocking Findings (out-of-scope improvements or unrelated observations, recorded once under Out of Scope and never blocking task completion).
+
 Your goal is to make every new Claude session continue exactly where the previous one stopped, without losing engineering context.
