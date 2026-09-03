@@ -307,6 +307,7 @@ export function MainAppScreen({
                   onScroll={handleScroll}
                   onUpdateAnswers={onUpdateAnswers}
                   biomechanics={biomechanics}
+                  foodLogs={foodLogs}
                 />
               </ScreenErrorBoundary>
             </motion.div>
@@ -323,7 +324,12 @@ export function MainAppScreen({
             >
               <ScreenErrorBoundary screenName="nutrition">
                 <Suspense fallback={<ScreenFallback />}>
-                  <NutritionScreen onScroll={handleScroll} onOpenFlow={handleOpenFlow} />
+                  <NutritionScreen
+                    onScroll={handleScroll}
+                    onOpenFlow={handleOpenFlow}
+                    foodLogs={foodLogs}
+                    onDeleteFoodLog={onDeleteFoodLog}
+                  />
                 </Suspense>
               </ScreenErrorBoundary>
             </motion.div>

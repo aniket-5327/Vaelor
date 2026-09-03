@@ -6,10 +6,11 @@ import {
   Sliders, ChevronDown, CheckCircle, X, ArrowRight, Info,
   Calendar, ChevronRight
 } from "lucide-react";
-import { OnboardingAnswers } from "../types";
+import { OnboardingAnswers, FoodLog } from "../types";
 import { generatePhysiqueReportFallback, runPhysiqueCore, calculateSuggestedTargetWeight } from "../utils/bioCalculators";
 import { describePhysiqueQuadrant } from "../utils/physiqueNarratives";
 import { formatWeight, formatPercentage } from "../utils/formatters";
+import { isLogOnAdherenceDay } from "../utils/timeTracker";
 import { TYPE, FONT } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
@@ -49,6 +50,7 @@ interface ResultsDashboardProps {
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   onUpdateAnswers: (updates: Partial<OnboardingAnswers>) => void;
   biomechanics: any;
+  foodLogs?: FoodLog[];
 }
 
 export default function ResultsDashboard({
@@ -57,6 +59,7 @@ export default function ResultsDashboard({
   onScroll,
   onUpdateAnswers,
   biomechanics,
+  foodLogs = [],
 }: ResultsDashboardProps) {
   // Single Source of Truth from global app state
   const metrics = biomechanics;
@@ -182,10 +185,25 @@ export default function ResultsDashboard({
     setInfoMetric(key);
   };
 
+  // Adherence-day clock tick — catches 4:30 AM rollover while dashboard is left open
+  const [currentTime, setCurrentTime] = useState(Date.now());
+  useEffect(() => {
+    const interval = setInterval(() => setCurrentTime(Date.now()), 300000);
+    return () => clearInterval(interval);
+  }, []);
+
   const dynamicBriefing = React.useMemo(() => {
     const simulatedAnswers = { ...displayAnswers };
     return generatePhysiqueReportFallback(simulatedAnswers, displayMetrics);
   }, [displayAnswers, displayMetrics]);
+
+  // Today's Calorie Progress derived from canonical foodLogs and adherence day
+  const todayConsumedCals = React.useMemo(() => {
+    if (!foodLogs || foodLogs.length === 0) return 0;
+    return foodLogs
+      .filter((log) => isLogOnAdherenceDay(log, currentTime))
+      .reduce((sum, log) => sum + log.calories, 0);
+  }, [foodLogs, currentTime]);
 
   if (!metrics) {
     return (
@@ -231,6 +249,15 @@ export default function ResultsDashboard({
   const tdeeDelta = Math.round(displayMetrics.targetCalories - displayMetrics.tdee);
   const tdeeAdjustmentText =
     tdeeDelta === 0 ? "None (Maintenance)" : tdeeDelta > 0 ? `+${tdeeDelta} kcal (Surplus)` : `${tdeeDelta} kcal (Deficit)`;
+
+  const dailyTargetCals = Math.round(displayMetrics.targetCalories);
+  const remainingCals = dailyTargetCals - todayConsumedCals;
+  const caloriesRemainingText =
+    remainingCals > 0
+      ? `${remainingCals.toLocaleString()} left`
+      : remainingCals === 0
+      ? "on target"
+      : `${Math.abs(remainingCals).toLocaleString()} over target`;
 
   // Systematic Mass Target calculations (Sandbox & Planning Readouts)
   const currWeight = draftAnswers.weight && draftAnswers.weight > 0 ? draftAnswers.weight : 70;
@@ -714,6 +741,12 @@ export default function ResultsDashboard({
               <h1 className={`${FONT.display} text-4xl font-bold tracking-tight ${TEXT.primary} mt-1`}>
                 <AnimatedCounter value={displayMetrics.targetCalories} /> <span className={`${TYPE.label}`}>kcal/day</span>
               </h1>
+              <div className="flex items-center gap-2 mt-2">
+                <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.success.solid} shrink-0`} />
+                <span className={`text-xs ${COLOR.success.text} font-medium tracking-wide`}>
+                  {todayConsumedCals.toLocaleString()} / {dailyTargetCals.toLocaleString()} kcal · {caloriesRemainingText}
+                </span>
+              </div>
             </div>
 
             <div className={`grid grid-cols-2 gap-4 border-t ${BORDER.hairline} pt-3`}>
