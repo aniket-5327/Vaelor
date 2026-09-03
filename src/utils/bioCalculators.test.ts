@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calculatePhysiqueCore, runPhysiqueCore, normalizeWorkoutFrequency, normalizeTrainingExperience } from "./bioCalculators";
+import { calculatePhysiqueCore, runPhysiqueCore, normalizeWorkoutFrequency, normalizeTrainingExperience, resolveActivityMultiplier } from "./bioCalculators";
 import { OnboardingAnswers, WorkoutFrequency, TrainingExperience, PhysiqueGoal } from "../types";
 
 describe("calculatePhysiqueCore", () => {
@@ -334,3 +334,97 @@ describe("runPhysiqueCore", () => {
     expect(runResult).toEqual(directResult);
   });
 });
+
+describe("Biomechanical Sandbox & Body Fat Redesign", () => {
+  it("verifies 75kg body fat sensitivity: 20% BF (60kg LBM) -> 132g protein, 12% BF (66kg LBM) -> 145g protein", () => {
+    // 75kg male, 180cm, 30yo, "3–4 DAYS/WEEK", "Fat Loss" (Cut), "1–2 YEARS" (2.0 base + 0.2 Cut = 2.2 g/kg LBM)
+    const res20 = calculatePhysiqueCore(75, 180, 30, "male", "3–4 DAYS/WEEK", 20, "Fat Loss", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
+    const res12 = calculatePhysiqueCore(75, 180, 30, "male", "3–4 DAYS/WEEK", 12, "Fat Loss", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
+
+    // 20% BF: LBM = 75 * 0.80 = 60 kg -> 60 * 2.2 = 132g
+    expect(res20.proteinRecommendation).toBe(132);
+    expect(res20.macros.protein.grams).toBe(132);
+
+    // 12% BF: LBM = 75 * 0.88 = 66 kg -> 66 * 2.2 = 145.2 -> 145g
+    expect(res12.proteinRecommendation).toBe(145);
+    expect(res12.macros.protein.grams).toBe(145);
+
+    // As body fat drops from 20% to 12%, lean mass increases from 60 kg to 66 kg, and protein increases
+    expect(res12.proteinRecommendation).toBeGreaterThan(res20.proteinRecommendation);
+  });
+
+  it("guarantees exact rounded macro calorie reconciliation across representative combinations", () => {
+    const weights = [60, 75, 90];
+    const goals = ["Fat Loss", "Muscle Gain", "Recomp", "Athletic Performance"];
+    const freqs = ["1–2 DAYS/WEEK", "3–4 DAYS/WEEK", "5 DAYS/WEEK", "6–7 DAYS/WEEK"];
+    const exps = ["0–1 YEARS", "1–2 YEARS", "2–3 YEARS", "3+ YEARS"];
+
+    for (const w of weights) {
+      for (const g of goals) {
+        for (const f of freqs) {
+          for (const exp of exps) {
+            const res = calculatePhysiqueCore(w, 175, 28, "male", f, 15, g, exp, "Lean aesthetic", undefined, "12 Weeks");
+            const macroCalorieSum = (res.macros.protein.grams * 4) + (res.macros.fats.grams * 9) + (res.macros.carbs.grams * 4);
+            expect(macroCalorieSum).toBe(res.targetCalories);
+          }
+        }
+      }
+    }
+  });
+
+  it("asserts targetWeight is completely decoupled from daily calories and macros", () => {
+    const withoutTarget = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 15, "Fat Loss", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
+    const withTarget60 = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 15, "Fat Loss", "1–2 YEARS", "Lean aesthetic", 60, "12 Weeks");
+    const withTarget100 = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 15, "Fat Loss", "1–2 YEARS", "Lean aesthetic", 100, "12 Weeks");
+
+    expect(withTarget60.targetCalories).toBe(withoutTarget.targetCalories);
+    expect(withTarget100.targetCalories).toBe(withoutTarget.targetCalories);
+    expect(withTarget60.macros.protein.grams).toBe(withoutTarget.macros.protein.grams);
+    expect(withTarget100.macros.protein.grams).toBe(withoutTarget.macros.protein.grams);
+    expect(withTarget60.macros.carbs.grams).toBe(withoutTarget.macros.carbs.grams);
+    expect(withTarget100.macros.carbs.grams).toBe(withoutTarget.macros.carbs.grams);
+    expect(withTarget60.macros.fats.grams).toBe(withoutTarget.macros.fats.grams);
+    expect(withTarget100.macros.fats.grams).toBe(withoutTarget.macros.fats.grams);
+  });
+
+  it("verifies all four goals map to their expected strategy and valid calories", () => {
+    const fatLoss = calculatePhysiqueCore(70, 175, 25, "male", "3–4 DAYS/WEEK", 15, "Fat Loss", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
+    const muscleGain = calculatePhysiqueCore(70, 175, 25, "male", "3–4 DAYS/WEEK", 15, "Muscle Gain", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
+    const recomp = calculatePhysiqueCore(70, 175, 25, "male", "3–4 DAYS/WEEK", 15, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
+    const athletic = calculatePhysiqueCore(70, 175, 25, "male", "3–4 DAYS/WEEK", 15, "Athletic Performance", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
+
+    expect(fatLoss.recommendedStrategy).toBe("Cut");
+    expect(muscleGain.recommendedStrategy).toBe("Lean Bulk");
+    expect(recomp.recommendedStrategy).toBe("Recomp");
+    expect(athletic.recommendedStrategy).toBe("Maintain");
+
+    expect(fatLoss.targetCalories).toBeLessThan(recomp.targetCalories);
+    expect(muscleGain.targetCalories).toBeGreaterThan(athletic.targetCalories);
+  });
+
+  it("verifies all four workout frequency multipliers and legacy activity mappings", () => {
+    expect(resolveActivityMultiplier("1–2 DAYS/WEEK")).toBe(1.35);
+    expect(resolveActivityMultiplier("3–4 DAYS/WEEK")).toBe(1.45);
+    expect(resolveActivityMultiplier("5 DAYS/WEEK")).toBe(1.65);
+    expect(resolveActivityMultiplier("6–7 DAYS/WEEK")).toBe(1.80);
+
+    expect(resolveActivityMultiplier("Sedentary")).toBe(1.20);
+    expect(resolveActivityMultiplier("Lightly Active")).toBe(1.35);
+    expect(resolveActivityMultiplier("Moderately Active")).toBe(1.45);
+    expect(resolveActivityMultiplier("Very Active")).toBe(1.65);
+    expect(resolveActivityMultiplier("Extra Active")).toBe(1.80);
+  });
+
+  it("verifies all four training experience values and legacy mappings", () => {
+    expect(normalizeTrainingExperience("0–1 YEARS")).toBe("0–1 YEARS");
+    expect(normalizeTrainingExperience("1–2 YEARS")).toBe("1–2 YEARS");
+    expect(normalizeTrainingExperience("2–3 YEARS")).toBe("2–3 YEARS");
+    expect(normalizeTrainingExperience("3+ YEARS")).toBe("3+ YEARS");
+
+    expect(normalizeTrainingExperience("0–1 Years")).toBe("0–1 YEARS");
+    expect(normalizeTrainingExperience("1–2 Years")).toBe("1–2 YEARS");
+    expect(normalizeTrainingExperience("2–4 Years")).toBe("2–3 YEARS");
+    expect(normalizeTrainingExperience("4+ Years")).toBe("3+ YEARS");
+  });
+});
+

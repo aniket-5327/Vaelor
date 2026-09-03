@@ -27,7 +27,7 @@ const DebugConsole = lazyWithRetry(() => import("./components/DebugConsole").the
 import { BACKGROUND, TEXT, COLOR } from "./styles/colors";
 import { RADIUS } from "./styles/radii";
 import { FONT } from "./styles/typography";
-import { calculatePhysiqueCore, runPhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
+import { runPhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
 import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionState } from "./types";
 import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, loadWorkoutLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, saveWorkoutLogs, mergeLogs, addToDeletedLogs, loadDeletedLogIds, loadWeeklySnapshots, saveWeeklySnapshots, safeSetItem, setStorageFailureHandler } from "./utils/storageSync";
 import {
@@ -2428,20 +2428,8 @@ function AppInner() {
     let updatedSnapshots = [...storedSnapshots];
     let hasNewSnapshots = false;
 
-    // Load helper functions dynamically from recoveryEngine
-    const biomechanics = calculatePhysiqueCore(
-      answers.weight,
-      answers.height,
-      answers.age,
-      answers.gender,
-      answers.activityLevel,
-      answers.bodyFatPercentage,
-      answers.goal,
-      answers.trainingExperience,
-      answers.desiredPhysiqueStyle,
-      answers.targetWeight,
-      answers.targetTimeline
-    );
+    // Core biomechanics calculation from canonical profile answers
+    const biomechanics = runPhysiqueCore(answers);
 
     const targetCals = biomechanics.targetCalories;
     const targetPro = biomechanics.macros.protein.grams;

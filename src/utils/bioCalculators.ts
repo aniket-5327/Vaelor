@@ -240,32 +240,9 @@ export function calculatePhysiqueCore(
     recommendedStrategy = "Maintain";
     targetCalories = tdee + Math.round(100 * (timelineMultiplier - 1.0));
   } else {
-    // Defensive fallback for any unexpected/legacy goal value (e.g. "Aesthetic Physique")
-    let currentBfLimit = gender === "female" ? 22 : 15;
-    if (desiredPhysiqueStyle === "Shredded") {
-      currentBfLimit = gender === "female" ? 18 : 10;
-    } else if (desiredPhysiqueStyle === "Lean aesthetic") {
-      currentBfLimit = gender === "female" ? 21 : 13;
-    } else if (desiredPhysiqueStyle === "Athletic") {
-      currentBfLimit = gender === "female" ? 23 : 15;
-    } else if (desiredPhysiqueStyle === "Muscular") {
-      currentBfLimit = gender === "female" ? 24 : 16;
-    } else if (desiredPhysiqueStyle === "Balanced") {
-      currentBfLimit = gender === "female" ? 26 : 18;
-    }
-
-    if (safeBodyFat > currentBfLimit) {
-      recommendedStrategy = "Cut";
-      const baseDeficit = 1 - deficitFactor;
-      const finalDeficit = Math.max(0.10, baseDeficit * timelineMultiplier);
-      targetCalories = tdee * (1 - finalDeficit);
-    } else {
-      recommendedStrategy = "Lean Bulk";
-      const isAdvanced = normalizedExperience === "2–3 YEARS" || normalizedExperience === "3+ YEARS";
-      const minSurplus = isAdvanced ? 100 : 150;
-      const surplus = Math.max(minSurplus, Math.min(tdee * maxSurplusFactor * timelineMultiplier, maxSurplusCals));
-      targetCalories = tdee + surplus;
-    }
+    // Defensive fallback for any unexpected/corrupt goal string: defaults safely to Recomp
+    recommendedStrategy = "Recomp";
+    targetCalories = tdee - 100 - Math.round(150 * (timelineMultiplier - 1.0));
   }
 
   // Realistic Safety Caps on Pre-Macro Target
@@ -438,7 +415,7 @@ export function generatePhysiqueReportFallback(answers: any, biomechanics: any) 
     frustration = safeAnswers.biggestFrustration.join(" and ");
   }
 
-  const weight = safeAnswers.targetWeight || safeAnswers.weight || 70;
+  const weight = safeAnswers.weight || safeAnswers.targetWeight || 70;
   const height = safeAnswers.height || 170;
   const bf = safeAnswers.bodyFatPercentage || 15;
   const style = safeAnswers.desiredPhysiqueStyle || "Lean aesthetic";
@@ -452,6 +429,8 @@ export function generatePhysiqueReportFallback(answers: any, biomechanics: any) 
     exec = `We are deploying a controlled approach designed specifically for building a ${style.toLowerCase()} physique over a ${timeline} timeline. Given your ${experience.toLowerCase()} experience level, our plan uses a slight caloric surplus to prioritize steady growth without excessive fat gain.`;
   } else if (goalText === 'Recomp') {
     exec = `We are setting up a recomposition protocol to help you lose fat and build muscle simultaneously, aiming for a ${style.toLowerCase()} physique over a ${timeline} timeline. This strategy uses a precise calorie target and high protein to fuel your body effectively.`;
+  } else if (goalText === 'Athletic Performance') {
+    exec = `We are establishing an athletic performance protocol focused on sustaining high training output and strength over a ${timeline} timeline. At ${weight} kg and ~${bf}% body fat, Vaelor recommends an isocaloric nutrition plan prioritizing consistent recovery and functional progression.`;
   }
 
   let biology = `To address your primary obstacle of a '${frustration.toLowerCase()}', we've adjusted your targets. For someone with an ${experience.toLowerCase()} background, plateaus often mean we need to fine-tune intake. Optimizing your protein intake around ${biomechanics?.proteinRecommendation || Math.round(weight * 2.0)}g and progressing your workouts will help break through.`;

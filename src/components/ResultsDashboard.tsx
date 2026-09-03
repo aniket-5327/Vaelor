@@ -57,11 +57,8 @@ export default function ResultsDashboard({
   onUpdateAnswers,
   biomechanics,
 }: ResultsDashboardProps) {
-  const targetWeight = initialAnswers.targetWeight || initialAnswers.weight;
-
   // Single Source of Truth from global app state
   const metrics = biomechanics;
-  const classification = metrics?.classification;
 
   const getQuadrantLabel = (quadrant: string) => {
     switch (quadrant) {
@@ -110,7 +107,6 @@ export default function ResultsDashboard({
     () => runPhysiqueCore({ ...initialAnswers, ...(sandboxDraft ?? {}) }),
     [initialAnswers, sandboxDraft]
   );
-  const draftTargetWeight = draftAnswers.targetWeight || draftAnswers.weight;
   // True for a profile still carrying a retired goal (e.g. "Aesthetic Physique").
   // Cast to string[] so this keeps working if PhysiqueGoal changes again.
   const hasLegacyGoal = !(SANDBOX_GOALS as readonly string[]).includes(draftAnswers.goal);
@@ -168,9 +164,9 @@ export default function ResultsDashboard({
   };
 
   const dynamicBriefing = React.useMemo(() => {
-    const simulatedAnswers = { ...initialAnswers, weight: targetWeight };
-    return generatePhysiqueReportFallback(simulatedAnswers, metrics);
-  }, [initialAnswers, targetWeight, metrics]);
+    const simulatedAnswers = { ...displayAnswers };
+    return generatePhysiqueReportFallback(simulatedAnswers, displayMetrics);
+  }, [displayAnswers, displayMetrics]);
 
   if (!metrics) {
     return (
@@ -195,11 +191,8 @@ export default function ResultsDashboard({
     }
   };
 
-  const colors = getStrategyColors(metrics.recommendedStrategy);
-  // Sandbox-connected variants — used by the metric cards, hero card, and their detail
-  // modals, so tuning a slider visibly updates what the user is actually looking at.
-  // classification/colors above stay real-only for the separate Intelligence Briefing
-  // narrative (see displayMetrics/displayAnswers comment for the scope rationale).
+  // Sandbox-connected variants — used by the metric cards, hero card, detail modals,
+  // and narrative cards, so tuning a variable visibly updates what the user is looking at.
   const displayClassification = displayMetrics?.classification;
   const displayColors = getStrategyColors(displayMetrics.recommendedStrategy);
 
@@ -312,15 +305,15 @@ export default function ResultsDashboard({
       title: "Physique Profile",
       summary: "Overview of your current physique.",
       icon: <Activity className="w-4 h-4" />,
-      content: `${classification ? getQuadrantLabel(classification.quadrant) : "Physique Profile"}\n\n${classification ? describePhysiqueQuadrant(classification) : ""}`,
+      content: `${displayClassification ? getQuadrantLabel(displayClassification.quadrant) : "Physique Profile"}\n\n${displayClassification ? describePhysiqueQuadrant(displayClassification) : ""}`,
     },
     {
       id: "blueprint",
       title: "Performance Plan",
       summary: "Your current starting point and potential.",
       icon: <Scale className="w-4 h-4" />,
-      content: classification
-        ? `${initialAnswers.goal}\n\n${describePhysiqueQuadrant(classification)}\n\nWhy This Plan\n\nBecause you're working toward ${initialAnswers.goal}, your plan is set to ${colors.label} at ${metrics.targetCalories} kcal/day. ${getPlanFocusNote(classification.quadrant)}`
+      content: displayClassification
+        ? `${displayAnswers.goal}\n\n${describePhysiqueQuadrant(displayClassification)}\n\nWhy This Plan\n\nBecause you're working toward ${displayAnswers.goal}, your plan is set to ${displayColors.label} at ${displayMetrics.targetCalories} kcal/day. ${getPlanFocusNote(displayClassification.quadrant)}`
         : briefing.biologicalContext,
     },
     {
@@ -392,6 +385,31 @@ export default function ResultsDashboard({
                 </div>
               ))}
             </div>
+
+            {expandedMetric === "bodyFat" && (
+              <div className={`mt-4 pt-4 border-t ${BORDER.hairline} space-y-3`}>
+                <div className={`flex justify-between items-center ${FONT.body} text-xs`}>
+                  <span className={`${TEXT.secondary} font-medium tracking-wide uppercase`}>Adjust Current Body Fat</span>
+                  <span className={`${TEXT.primary} font-semibold font-mono text-sm`}>{formatPercentage(currentBodyFat)}</span>
+                </div>
+                <input
+                  type="range"
+                  min="5"
+                  max="45"
+                  step="1"
+                  value={currentBodyFat}
+                  onChange={(e) => setDraft({ bodyFatPercentage: parseInt(e.target.value, 10) })}
+                  className={`w-full h-1.5 ${RADIUS.sm} outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline}`}
+                  style={{ accentColor: "var(--slider-accent)" }}
+                  aria-label="Adjust Current Body Fat"
+                />
+                <div className={`flex justify-between text-[11px] font-sans ${TEXT.disabled}`}>
+                  <span>5% (Lean)</span>
+                  <span>25%</span>
+                  <span>45% (High)</span>
+                </div>
+              </div>
+            )}
           </div>
         </motion.div>
       )}
@@ -767,40 +785,6 @@ export default function ResultsDashboard({
               className="overflow-hidden"
             >
               <div className={`${LAYOUT.cardPaddingCompact} border-t ${BORDER.hairline} space-y-5 ${SURFACE.default} relative z-10`}>
-
-              {/* Sandbox Body Fat */}
-              <div className="space-y-2">
-                <div className={`flex justify-between ${FONT.body} text-xs`}>
-                  <span className={`${TEXT.secondary} font-medium`}>ESTIMATED BODY FAT</span>
-                  <span className={`${TEXT.primary} font-semibold`}>{formatPercentage(draftAnswers.bodyFatPercentage)}</span>
-                </div>
-                <input
-                  type="range"
-                  min="5"
-                  max="45"
-                  value={draftAnswers.bodyFatPercentage}
-                  onChange={(e) => setDraft({ bodyFatPercentage: parseInt(e.target.value) })}
-                  className={`w-full h-1 ${RADIUS.sm} outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline}`}
-                  style={{ accentColor: "var(--slider-accent)" }}
-                />
-              </div>
-
-              {/* Sandbox target weight */}
-              <div className="space-y-2">
-                <div className={`flex justify-between ${FONT.body} text-xs`}>
-                  <span className={`${TEXT.secondary} font-medium`}>SYSTEMATIC MASS TARGET</span>
-                  <span className={`${TEXT.primary} font-semibold`}>{formatWeight(draftTargetWeight)}</span>
-                </div>
-                <input
-                  type="range"
-                  min="40"
-                  max="150"
-                  value={draftTargetWeight}
-                  onChange={(e) => setDraft({ targetWeight: parseInt(e.target.value) })}
-                  className={`w-full h-1 ${RADIUS.sm} outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline}`}
-                  style={{ accentColor: "var(--slider-accent)" }}
-                />
-              </div>
 
               {/* Sandbox Workout Frequency */}
               <div className="space-y-1">
