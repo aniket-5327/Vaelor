@@ -3,10 +3,11 @@ import { createPortal } from "react-dom";
 import { motion, animate, AnimatePresence, useMotionValue, useTransform } from "motion/react";
 import {
   Dumbbell, Activity, Flame, Scale, Target,
-  Sliders, ChevronDown, CheckCircle, X, ArrowRight, Info
+  Sliders, ChevronDown, CheckCircle, X, ArrowRight, Info,
+  Calendar, ChevronRight
 } from "lucide-react";
 import { OnboardingAnswers } from "../types";
-import { generatePhysiqueReportFallback, runPhysiqueCore } from "../utils/bioCalculators";
+import { generatePhysiqueReportFallback, runPhysiqueCore, calculateSuggestedTargetWeight } from "../utils/bioCalculators";
 import { describePhysiqueQuadrant } from "../utils/physiqueNarratives";
 import { formatWeight, formatPercentage } from "../utils/formatters";
 import { TYPE, FONT } from "../styles/typography";
@@ -151,6 +152,24 @@ export default function ResultsDashboard({
   }, []);
 
   const [selectedAnalysisItem, setSelectedAnalysisItem] = useState<string | null>(null);
+  const [showTimelineModal, setShowTimelineModal] = useState(false);
+  const [massTargetMode, setMassTargetMode] = useState<"suggested" | "custom">("suggested");
+
+  const TIMELINE_OPTIONS = [
+    { label: "4 Weeks", subtitle: "Rapid sprint · Higher metabolic deficit/surplus" },
+    { label: "8 Weeks", subtitle: "Focused phase · Balanced rate of change" },
+    { label: "12 Weeks", subtitle: "Standard macrocycle · Recommended baseline" },
+    { label: "16 Weeks", subtitle: "Sustainable recomp · Steady metabolic adaptation" },
+  ];
+
+  const handleSelectTimeline = (t: string) => {
+    if (showSandbox) {
+      setDraft({ targetTimeline: t });
+    } else {
+      onUpdateAnswers({ targetTimeline: t });
+    }
+    setShowTimelineModal(false);
+  };
 
   // Shared expand/info system for the four diagnostic cards (TDEE, Muscle, Mass
   // Index, Body Fat Range). Extends the Body Fat Range modal that already existed
@@ -181,13 +200,13 @@ export default function ResultsDashboard({
   const getStrategyColors = (strat: string) => {
     switch (strat) {
       case "Cut":
-        return { bg: COLOR.danger.tint, border: COLOR.danger.border, glow: COLOR.danger.text, label: "Fat Loss Phase", variant: "danger" as const };
+        return { bg: COLOR.danger.tint, border: COLOR.danger.border, glow: COLOR.danger.text, label: "Cut", variant: "danger" as const };
       case "Lean Bulk":
-        return { bg: COLOR.success.tint, border: COLOR.success.border, glow: COLOR.success.text, label: "Lean Muscle Building", variant: "success" as const };
+        return { bg: COLOR.success.tint, border: COLOR.success.border, glow: COLOR.success.text, label: "Lean Bulk", variant: "success" as const };
       case "Recomp":
-        return { bg: COLOR.intelligence.tint, border: COLOR.intelligence.border, glow: COLOR.intelligence.text, label: "Body Recomposition", variant: "intelligence" as const };
+        return { bg: COLOR.intelligence.tint, border: COLOR.intelligence.border, glow: COLOR.intelligence.text, label: "Recomp", variant: "intelligence" as const };
       default:
-        return { bg: SURFACE.default, border: BORDER.default, glow: TEXT.tertiary, label: "Maintain Weight", variant: "neutral" as const };
+        return { bg: SURFACE.default, border: BORDER.default, glow: TEXT.tertiary, label: "Maintain", variant: "neutral" as const };
     }
   };
 
@@ -212,6 +231,34 @@ export default function ResultsDashboard({
   const tdeeDelta = Math.round(displayMetrics.targetCalories - displayMetrics.tdee);
   const tdeeAdjustmentText =
     tdeeDelta === 0 ? "None (Maintenance)" : tdeeDelta > 0 ? `+${tdeeDelta} kcal (Surplus)` : `${tdeeDelta} kcal (Deficit)`;
+
+  // Systematic Mass Target calculations (Sandbox & Planning Readouts)
+  const currWeight = draftAnswers.weight && draftAnswers.weight > 0 ? draftAnswers.weight : 70;
+  const currHeight = draftAnswers.height && draftAnswers.height > 0 ? draftAnswers.height : 175;
+  const suggestedWeight = calculateSuggestedTargetWeight(draftAnswers);
+  const targetWeightVal = draftAnswers.targetWeight !== undefined && draftAnswers.targetWeight > 0
+    ? draftAnswers.targetWeight
+    : suggestedWeight;
+  const deltaWeight = Number((targetWeightVal - currWeight).toFixed(1));
+
+  let timelineWeeks = 12;
+  const tlStr = (draftAnswers.targetTimeline || "12 Weeks").toLowerCase().trim();
+  if (/\b(4\s*weeks?|1\s*months?)\b/.test(tlStr)) timelineWeeks = 4;
+  else if (/\b(8\s*weeks?|2\s*months?)\b/.test(tlStr)) timelineWeeks = 8;
+  else if (/\b(12\s*weeks?|3\s*months?)\b/.test(tlStr)) timelineWeeks = 12;
+  else if (/\b(16\s*weeks?|4\s*months?)\b/.test(tlStr)) timelineWeeks = 16;
+  else if (/\b(24\s*weeks?|6\s*months?)\b/.test(tlStr)) timelineWeeks = 24;
+  else if (/\b(1\s*year|12\s*months?)\b/.test(tlStr)) timelineWeeks = 52;
+
+  const weeklyPaceNum = timelineWeeks > 0 ? deltaWeight / timelineWeeks : 0;
+  const weeklyPaceStr = deltaWeight === 0
+    ? "0.0 kg/wk (Maintain)"
+    : `${weeklyPaceNum > 0 ? "+" : ""}${weeklyPaceNum.toFixed(2)} kg/wk`;
+
+  // Safe bounds: BMI 18.5 - 32.0 and +-30% of current weight
+  const hM = currHeight / 100;
+  const customMinWeight = Math.max(35, Math.round(Math.max(0.70 * currWeight, 18.5 * hM * hM)));
+  const customMaxWeight = Math.min(250, Math.round(Math.min(1.30 * currWeight, 32.0 * hM * hM)));
 
   // Plain-English explanations for the info buttons. First-time-user copy —
   // no jargon, short bullet points.
@@ -473,6 +520,82 @@ export default function ResultsDashboard({
     </AnimatePresence>
   );
 
+  // Target Timeline selector modal — interactive bottom sheet offering 4 active options.
+  const timelineModalContent = (
+    <AnimatePresence>
+      {showTimelineModal && (
+        <motion.div
+          key="timeline-modal-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25, ease: "easeOut" }}
+          onClick={() => setShowTimelineModal(false)}
+          className={`fixed inset-0 z-[100] ${BACKDROP.scrim} transition-opacity`}
+          style={{ pointerEvents: "auto" }}
+        />
+      )}
+      {showTimelineModal && (
+        <motion.div
+          key="timeline-modal-content"
+          initial={{ opacity: 0, y: 30, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 20, scale: 0.98 }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col pt-2`}
+          style={{ pointerEvents: "auto" }}
+        >
+          <div className={`absolute inset-0 bg-gradient-to-t from-[var(--modal-sheen)] to-transparent pointer-events-none ${CARD_RADIUS}`} />
+          <div className={`shrink-0 ${BACKGROUND.surface} px-5 pt-4 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
+            <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
+              <Calendar className="w-4 h-4" />
+              <h3 className={`${FONT.body} text-sm uppercase tracking-[0.08em] font-semibold ${TEXT.primary}`}>
+                Select Target Timeline
+              </h3>
+            </div>
+            <button
+              onClick={() => setShowTimelineModal(false)}
+              className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+              aria-label="Close timeline selector"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-5 flex-1 overflow-y-auto no-scrollbar relative z-20 space-y-2.5">
+            {TIMELINE_OPTIONS.map((opt) => {
+              const isSelected = displayAnswers.targetTimeline === opt.label;
+              return (
+                <button
+                  key={opt.label}
+                  type="button"
+                  onClick={() => handleSelectTimeline(opt.label)}
+                  className={`w-full p-4 ${RADIUS.md} border text-left flex items-center justify-between transition-all ${
+                    isSelected
+                      ? `${SURFACE.hover} border-[var(--border-strong)] ${TEXT.primary}`
+                      : `${SURFACE.subtle} border ${BORDER.hairline} hover:bg-[var(--surface-hover)] hover:${BORDER.strong}`
+                  }`}
+                >
+                  <div className="space-y-0.5">
+                    <span className={`${FONT.display} text-base font-semibold ${TEXT.primary} block`}>
+                      {opt.label}
+                    </span>
+                    <span className={`${FONT.body} text-xs ${TEXT.secondary} block`}>
+                      {opt.subtitle}
+                    </span>
+                  </div>
+                  {isSelected && (
+                    <span className={badge("intelligence")}>Active</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+
   // Selected-analysis-item modal — bottom sheet for the three Physique
   // Breakdown cards (Physique Profile, Performance Plan, Training Strategy).
   // Defined once here (same pattern as metricDetailModalContent /
@@ -579,9 +702,9 @@ export default function ResultsDashboard({
         <div className={`@[1280px]:col-span-2 ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} overflow-hidden relative`}>
           <div className={`${LAYOUT.screenGutter} relative z-10 space-y-4`}>
 
-            <div className="flex justify-between items-start">
-              <span className={`${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary}`}>Current Protocol</span>
-              <span className={badge(displayColors.variant)}>
+            <div className="flex justify-between items-start gap-2">
+              <span className={`${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary} shrink-0`}>Current Protocol</span>
+              <span className={`${badge(displayColors.variant)} whitespace-nowrap shrink-0`}>
                 {displayColors.label}
               </span>
             </div>
@@ -602,12 +725,20 @@ export default function ResultsDashboard({
                    "Maintain ±0.25 kg"}
                 </span>
               </div>
-              <div className="min-w-0">
-                <span className={`${TYPE.label} whitespace-nowrap`}>Target Timeline</span>
-                <span className={`${TYPE.body.emphasis} block mt-1`}>
+              <button
+                type="button"
+                onClick={() => setShowTimelineModal(true)}
+                className="min-w-0 text-left group transition-all"
+                aria-label="Change target timeline"
+              >
+                <div className="flex items-center gap-1">
+                  <span className={`${TYPE.label} whitespace-nowrap group-hover:${TEXT.primary} transition-colors`}>Target Timeline</span>
+                  <ChevronRight className={`w-3 h-3 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-transform group-hover:translate-x-0.5`} />
+                </div>
+                <span className={`${TYPE.body.emphasis} block mt-1 text-left`}>
                   {displayAnswers.targetTimeline || "12 Weeks"}
                 </span>
-              </div>
+              </button>
             </div>
           </div>
         </div>
@@ -865,6 +996,88 @@ export default function ResultsDashboard({
                 </div>
               </div>
 
+              {/* Sandbox Systematic Mass Target */}
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between">
+                  <span className={`${TYPE.label} block`}>SYSTEMATIC MASS TARGET</span>
+                  <div className={`flex items-center ${RADIUS.full} border ${BORDER.hairline} ${SURFACE.subtle} p-0.5`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMassTargetMode("suggested");
+                        const sug = calculateSuggestedTargetWeight(draftAnswers);
+                        setDraft({ targetWeight: sug });
+                      }}
+                      className={`px-2.5 py-0.5 ${RADIUS.full} text-[11px] font-medium uppercase tracking-wider transition-all ${
+                        massTargetMode === "suggested"
+                          ? `${SURFACE.hover} ${BORDER.default} ${TEXT.primary} font-bold shadow-sm`
+                          : `${TEXT.tertiary} hover:${TEXT.primary}`
+                      }`}
+                    >
+                      Suggested
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMassTargetMode("custom")}
+                      className={`px-2.5 py-0.5 ${RADIUS.full} text-[11px] font-medium uppercase tracking-wider transition-all ${
+                        massTargetMode === "custom"
+                          ? `${SURFACE.hover} ${BORDER.default} ${TEXT.primary} font-bold shadow-sm`
+                          : `${TEXT.tertiary} hover:${TEXT.primary}`
+                      }`}
+                    >
+                      Customize
+                    </button>
+                  </div>
+                </div>
+
+                <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} space-y-3`}>
+                  <div className="flex items-baseline justify-between">
+                    <div>
+                      <span className={`${FONT.display} text-2xl font-bold ${TEXT.primary} tracking-tight`}>
+                        {formatWeight(targetWeightVal)}
+                      </span>
+                      <span className={`text-xs ${TEXT.secondary} ml-2`}>
+                        ({deltaWeight > 0 ? `+${deltaWeight.toFixed(1)}` : deltaWeight < 0 ? deltaWeight.toFixed(1) : "0"} kg net)
+                      </span>
+                    </div>
+                    <span className={`${FONT.mono} text-xs font-semibold ${deltaWeight < 0 ? COLOR.danger.text : deltaWeight > 0 ? COLOR.success.text : TEXT.tertiary}`}>
+                      {weeklyPaceStr}
+                    </span>
+                  </div>
+
+                  {massTargetMode === "custom" && (
+                    <div className="space-y-1.5 pt-1">
+                      <input
+                        type="range"
+                        min={customMinWeight}
+                        max={customMaxWeight}
+                        step="0.5"
+                        value={targetWeightVal}
+                        onChange={(e) => setDraft({ targetWeight: parseFloat(e.target.value) })}
+                        className={`w-full h-1.5 ${RADIUS.sm} outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline}`}
+                        style={{ accentColor: "var(--slider-accent)" }}
+                        aria-label="Customize Target Bodyweight"
+                      />
+                      <div className={`flex justify-between text-[11px] font-sans ${TEXT.disabled}`}>
+                        <span>{customMinWeight} kg</span>
+                        <span>Safe BMI: 18.5 – 32.0</span>
+                        <span>{customMaxWeight} kg</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {massTargetMode === "suggested" && (
+                    <p className={`${TYPE.body.secondary} text-[11px] leading-relaxed`}>
+                      {draftAnswers.goal === "Fat Loss"
+                        ? `Suggested target for ${draftAnswers.gender === "female" ? "20%" : "12%"} body fat over ${draftAnswers.targetTimeline || "12 Weeks"} (max 1.0%/week).`
+                        : draftAnswers.goal === "Muscle Gain"
+                        ? `Hypertrophy progression for ${draftAnswers.trainingExperience || "0–1 YEARS"} experience over ${draftAnswers.targetTimeline || "12 Weeks"}.`
+                        : "Recomposition targets current body mass while reducing body fat percentage."}
+                    </p>
+                  )}
+                </div>
+              </div>
+
               {/* Live target readout. Changes commit automatically (debounced, see the
                   useEffect above) — there's no explicit save action anymore. */}
               <div className={`pt-4 border-t ${BORDER.hairline} space-y-3`}>
@@ -902,9 +1115,9 @@ export default function ResultsDashboard({
             className={`${LAYOUT.cardPadding} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} space-y-4 edge-illumination relative group`}
           >
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-[var(--card-sheen-accent)] to-[var(--card-sheen-accent-strong)] opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none`} />
-            <div className="flex justify-between items-center relative z-10">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 relative z-10">
               <span className={TYPE.subheading}>Daily Macronutrients</span>
-              <span className={TYPE.body.secondary}>Target Protein: {displayMetrics.proteinRecommendation}g</span>
+              <span className={`${TYPE.body.secondary} text-xs`}>Target Protein: {displayMetrics.proteinRecommendation}g</span>
             </div>
 
             {/* Stacked Macronutrient Percentage Indicator Bar */}
@@ -936,7 +1149,7 @@ export default function ResultsDashboard({
                   <span className={TYPE.label}>Protein</span>
                 </div>
                 <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={displayMetrics.macros.protein.grams} />g</div>
-                <div className={TYPE.body.secondary}><AnimatedCounter value={displayMetrics.macros.protein.percentage} />% • <AnimatedCounter value={displayMetrics.macros.protein.calories} /> kcal</div>
+                <div className={`${TYPE.body.secondary} text-[11px] tabular-nums truncate`}><AnimatedCounter value={displayMetrics.macros.protein.percentage} />% • <AnimatedCounter value={displayMetrics.macros.protein.calories} /> kcal</div>
               </div>
 
               {/* Carbs */}
@@ -946,7 +1159,7 @@ export default function ResultsDashboard({
                   <span className={TYPE.label}>Carbs</span>
                 </div>
                 <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={displayMetrics.macros.carbs.grams} />g</div>
-                <div className={TYPE.body.secondary}><AnimatedCounter value={displayMetrics.macros.carbs.percentage} />% • <AnimatedCounter value={displayMetrics.macros.carbs.calories} /> kcal</div>
+                <div className={`${TYPE.body.secondary} text-[11px] tabular-nums truncate`}><AnimatedCounter value={displayMetrics.macros.carbs.percentage} />% • <AnimatedCounter value={displayMetrics.macros.carbs.calories} /> kcal</div>
               </div>
 
               {/* Fats */}
@@ -956,7 +1169,7 @@ export default function ResultsDashboard({
                   <span className={TYPE.label}>Fats</span>
                 </div>
                 <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={displayMetrics.macros.fats.grams} />g</div>
-                <div className={TYPE.body.secondary}><AnimatedCounter value={displayMetrics.macros.fats.percentage} />% • <AnimatedCounter value={displayMetrics.macros.fats.calories} /> kcal</div>
+                <div className={`${TYPE.body.secondary} text-[11px] tabular-nums truncate`}><AnimatedCounter value={displayMetrics.macros.fats.percentage} />% • <AnimatedCounter value={displayMetrics.macros.fats.calories} /> kcal</div>
               </div>
             </div>
           </motion.div>
@@ -1018,6 +1231,9 @@ export default function ResultsDashboard({
       {document.getElementById("vaelor-modal-root")
         ? createPortal(metricInfoModalContent, document.getElementById("vaelor-modal-root")!)
         : metricInfoModalContent}
+      {document.getElementById("vaelor-modal-root")
+        ? createPortal(timelineModalContent, document.getElementById("vaelor-modal-root")!)
+        : timelineModalContent}
     </div>
   );
 }

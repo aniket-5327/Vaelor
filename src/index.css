@@ -515,3 +515,18 @@ html[data-app-hidden="true"] .animate-subtle-fade {
   }
 }
 
+/* Barcode Scanner Viewfinder Video Isolation & WebKit Control Suppression */
+#vaelor-barcode-reader video {
+  pointer-events: none !important;
+  object-fit: cover !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+#vaelor-barcode-reader video::-webkit-media-controls,
+#vaelor-barcode-reader video::-webkit-media-controls-panel,
+#vaelor-barcode-reader video::-webkit-media-controls-play-button,
+#vaelor-barcode-reader video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
+}

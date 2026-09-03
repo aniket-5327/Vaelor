@@ -191,8 +191,10 @@ export function calculatePhysiqueCore(
   let timelineMultiplier = 1.0;
   const timelineNormalized = targetTimeline ? targetTimeline.toLowerCase().trim() : "";
   
-  if (/\b(8\s*weeks?|2\s*months?)\b/.test(timelineNormalized)) {
-    timelineMultiplier = 1.25;
+  if (/\b(4\s*weeks?|1\s*months?)\b/.test(timelineNormalized)) {
+    timelineMultiplier = 1.40;
+  } else if (/\b(8\s*weeks?|2\s*months?)\b/.test(timelineNormalized)) {
+    timelineMultiplier = 1.20;
   } else if (/\b(12\s*weeks?|3\s*months?)\b/.test(timelineNormalized)) {
     timelineMultiplier = 1.0;
   } else if (/\b(16\s*weeks?|4\s*months?)\b/.test(timelineNormalized)) {
@@ -207,14 +209,16 @@ export function calculatePhysiqueCore(
     const monthsMatch = timelineNormalized.match(/(\d+)\s*month/);
     if (weeksMatch) {
       const weeks = parseInt(weeksMatch[1], 10);
-      if (weeks <= 8) timelineMultiplier = 1.25;
+      if (weeks <= 4) timelineMultiplier = 1.40;
+      else if (weeks <= 8) timelineMultiplier = 1.20;
       else if (weeks <= 12) timelineMultiplier = 1.0;
       else if (weeks <= 16) timelineMultiplier = 0.85;
       else if (weeks <= 24) timelineMultiplier = 0.70;
       else timelineMultiplier = 0.50;
     } else if (monthsMatch) {
       const months = parseInt(monthsMatch[1], 10);
-      if (months <= 2) timelineMultiplier = 1.25;
+      if (months <= 1) timelineMultiplier = 1.40;
+      else if (months <= 2) timelineMultiplier = 1.20;
       else if (months <= 3) timelineMultiplier = 1.0;
       else if (months <= 4) timelineMultiplier = 0.85;
       else if (months <= 6) timelineMultiplier = 0.70;
@@ -453,7 +457,9 @@ export function generatePhysiqueReportFallback(answers: any, biomechanics: any) 
 
   // Dynamic timeline-dependent strategic recommendations
   const timelineLower = timeline.toLowerCase();
-  if (/\b(8\s*weeks?|2\s*months?)\b/.test(timelineLower)) {
+  if (/\b(4\s*weeks?|1\s*months?)\b/.test(timelineLower)) {
+    recs.push("Execute an accelerated sprint protocol: with an intensive 4-week timeline, strict daily adherence to macros and recovery is paramount.");
+  } else if (/\b(8\s*weeks?|2\s*months?)\b/.test(timelineLower)) {
     recs.push("Deploy a highly focused recovery protocol: with a short 8-week timeline, strict adherence to sleep and recovery is critical to prevent fatigue.");
   } else if (/\b(12\s*weeks?|3\s*months?)\b/.test(timelineLower)) {
     recs.push("Establish a steady progression cadence: a standard 12-week timeline rewards consistent training progression and structured recovery.");
@@ -486,4 +492,62 @@ export function generatePhysiqueReportFallback(answers: any, biomechanics: any) 
     estimatedTimeframe: timeframe,
     weeklyFatLossOrTargetGain: weeklyRate
   };
+}
+
+/**
+ * Computes a suggested target weight based strictly on user biometrics, goal,
+ * training experience, and timeline, without modifying canonical physiological outputs.
+ *
+ * - Fat Loss: Target mass based on goal-specific body fat (12% male, 20% female)
+ *   assuming LBM preservation, bounded by safe max loss rate (1.0% of body mass per week).
+ * - Muscle Gain: Target mass based on realistic monthly hypertrophy rates by experience.
+ * - Recomp / Athletic Performance: Target mass equals current weight.
+ */
+export function calculateSuggestedTargetWeight(answers: Partial<OnboardingAnswers>): number {
+  const weight = answers.weight && answers.weight > 0 ? answers.weight : 70;
+  const bf = answers.bodyFatPercentage !== undefined && answers.bodyFatPercentage > 0
+    ? answers.bodyFatPercentage
+    : (answers.gender === 'female' ? 22 : 15);
+  const lbm = weight * (1 - bf / 100);
+  const gender = answers.gender === 'female' ? 'female' : 'male';
+  const goal = answers.goal;
+  const timelineStr = answers.targetTimeline || "12 Weeks";
+
+  let weeks = 12;
+  const lower = timelineStr.toLowerCase().trim();
+  if (/\b(4\s*weeks?|1\s*months?)\b/.test(lower)) weeks = 4;
+  else if (/\b(8\s*weeks?|2\s*months?)\b/.test(lower)) weeks = 8;
+  else if (/\b(12\s*weeks?|3\s*months?)\b/.test(lower)) weeks = 12;
+  else if (/\b(16\s*weeks?|4\s*months?)\b/.test(lower)) weeks = 16;
+  else if (/\b(24\s*weeks?|6\s*months?)\b/.test(lower)) weeks = 24;
+  else if (/\b(1\s*year|12\s*months?)\b/.test(lower)) weeks = 52;
+  else {
+    const wm = lower.match(/(\d+)\s*week/);
+    const mm = lower.match(/(\d+)\s*month/);
+    if (wm) weeks = parseInt(wm[1], 10);
+    else if (mm) weeks = parseInt(mm[1], 10) * 4;
+  }
+
+  if (goal === "Fat Loss") {
+    const targetBf = gender === "female" ? 0.20 : 0.12;
+    if (bf <= targetBf * 100) return weight;
+    const idealWeight = lbm / (1 - targetBf);
+    const maxSafeLoss = 0.01 * weight * weeks;
+    const minWeight = weight - maxSafeLoss;
+    const suggested = Math.max(minWeight, idealWeight);
+    return Number(suggested.toFixed(1));
+  }
+
+  if (goal === "Muscle Gain") {
+    const exp = answers.trainingExperience ? answers.trainingExperience.toUpperCase().trim() : "0–1 YEARS";
+    let monthlyRate = 0.8;
+    if (exp === "1–2 YEARS") monthlyRate = 0.5;
+    else if (exp === "2–3 YEARS" || exp === "3+ YEARS") monthlyRate = 0.25;
+    const weeklyRate = monthlyRate / 4;
+    const suggested = weight + (weeklyRate * weeks);
+    return Number(suggested.toFixed(1));
+  }
+
+  // Recomp, Athletic Performance, or default
+  return weight;
 }

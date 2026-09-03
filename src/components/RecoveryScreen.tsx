@@ -447,10 +447,13 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                   icon: <ShieldCheck className="w-3.5 h-3.5" />
                 }
               ].map((item, i) => (
-                <div key={i} className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-2 items-center`}>
+                <div key={i} className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1 items-center text-center`}>
                   <div className={TEXT.disabled}>{item.icon}</div>
                   <span className={TYPE.heading.section}>{item.value}</span>
-                  <span className={TYPE.body.secondary}>{item.label} days</span>
+                  <div className="flex flex-col items-center">
+                    <span className={TYPE.body.secondary}>{item.label}</span>
+                    <span className={`${TEXT.tertiary} text-[10px]`}>days</span>
+                  </div>
                 </div>
               ))}
             </div>
@@ -463,19 +466,25 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                   {recoveryData.hasSleepData && recoveryData.avgSleepHours > 0 && (
                     <div className="flex items-center justify-between">
                       <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Avg Sleep</span>
-                      <span className={`${FONT.body} text-xs ${TEXT.primary}`}>{recoveryData.avgSleepHours.toFixed(1)} hrs</span>
+                      <span className={`${FONT.body} text-sm font-medium ${TEXT.primary} tabular-nums`}>
+                        {recoveryData.avgSleepHours.toFixed(1)} hrs
+                      </span>
                     </div>
                   )}
                   {recoveryData.hasFoodData && recoveryData.avgDailyPro > 0 && (
                     <div className="flex items-center justify-between">
                       <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Avg Protein</span>
-                      <span className={`${FONT.body} text-xs ${TEXT.primary}`}>{Math.round(recoveryData.avgDailyPro)}g</span>
+                      <span className={`${FONT.body} text-sm font-medium ${TEXT.primary} tabular-nums`}>
+                        {Math.round(recoveryData.avgDailyPro)}g
+                      </span>
                     </div>
                   )}
                   {recoveryData.hasFoodData && recoveryData.avgDailyCals > 0 && (
                     <div className="flex items-center justify-between">
                       <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Avg Calories</span>
-                      <span className={`${FONT.body} text-xs ${TEXT.primary}`}>{Math.round(recoveryData.avgDailyCals)} kcal</span>
+                      <span className={`${FONT.body} text-sm font-medium ${TEXT.primary} tabular-nums`}>
+                        {Math.round(recoveryData.avgDailyCals)} kcal
+                      </span>
                     </div>
                   )}
                 </div>
@@ -526,16 +535,9 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                       <AlertTriangle className={`w-4 h-4 ${isCritical ? COLOR.danger.text : COLOR.warning.text}`} />
                     </div>
                     <div className="flex flex-col gap-0.5 relative z-10 flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`${FONT.body} text-xs font-semibold uppercase tracking-wider ${isCritical ? COLOR.danger.text : COLOR.warning.text}`}>
-                          {w.title || (isCritical ? "Critical Alert" : "Adherence Drift")}
-                        </span>
-                        {w.category && (
-                          <span className={`text-[10px] uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} border ${BORDER.hairline} ${SURFACE.subtle} ${TEXT.tertiary}`}>
-                            {w.category.replace('_', ' ')}
-                          </span>
-                        )}
-                      </div>
+                      <span className={`${FONT.body} text-xs font-semibold uppercase tracking-wider truncate block ${isCritical ? COLOR.danger.text : COLOR.warning.text}`}>
+                        {w.title || (isCritical ? "Critical Alert" : "Adherence Drift")}
+                      </span>
                       <p className={`${FONT.body} text-xs ${TEXT.secondary} leading-relaxed mt-0.5`}>
                         {w.message}
                       </p>

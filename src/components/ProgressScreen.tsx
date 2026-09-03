@@ -398,6 +398,7 @@ export function ProgressScreen({
     (initialFlow === "templates" && isVaelorPlus) ||
     (initialFlow === "barcode" && isVaelorPlus)
   );
+  const isShuttingDownRef = useReactRef(false);
 
   // Automatically reset quantity when unit changes
   useEffect(() => {
@@ -534,6 +535,7 @@ export function ProgressScreen({
   };
 
   const closeBarcodeScanner = () => {
+    isShuttingDownRef.current = true;
     setIsScanning(false);
     if (flowLaunchedRef.current) {
       flowLaunchedRef.current = false;
@@ -690,6 +692,11 @@ export function ProgressScreen({
 
   // Manage scanner lifecycle with useEffect to avoid memory leaks, double instances, and race conditions
   useEffect(() => {
+    if (!isScanning) {
+      isShuttingDownRef.current = true;
+      return;
+    }
+    isShuttingDownRef.current = false;
     let active = true;
     let scanner: Html5Qrcode | null = null;
     let cleanedUpInstance = false;
@@ -697,6 +704,10 @@ export function ProgressScreen({
     const doCleanup = async (s: Html5Qrcode) => {
       if (cleanedUpInstance) return;
       cleanedUpInstance = true;
+      isShuttingDownRef.current = true;
+      const reader = document.getElementById("vaelor-barcode-reader");
+      const v = reader?.querySelector("video");
+      if (v) v.onpause = null;
       try {
         if ((s as any).isScanning) {
           await s.stop();
@@ -738,7 +749,7 @@ export function ProgressScreen({
 
       // If the modal was canceled while the chunk was downloading, abort before
       // touching the camera (mirrors the post-start() cancellation guard below).
-      if (!active) return;
+      if (!active || isShuttingDownRef.current) return;
 
       try {
         scanner = new Html5QrcodeImpl("vaelor-barcode-reader", {
@@ -791,10 +802,14 @@ export function ProgressScreen({
             }
           },
           async (decodedText) => {
-            if (!active) return;
+            if (!active || isShuttingDownRef.current) return;
             active = false;
+            isShuttingDownRef.current = true;
+            const reader = document.getElementById("vaelor-barcode-reader");
+            const v = reader?.querySelector("video");
+            if (v) v.onpause = null;
             // Start lookup immediately so the spinner appears the same frame
-            // the scanner closes â€” eliminates the visible dead-time gap.
+            // the scanner closes — eliminates the visible dead-time gap.
             handleBarcodeScanned(decodedText);
             setIsScanning(false);
             // Cleanup runs in parallel; do not await so it never delays the UI.
@@ -807,10 +822,31 @@ export function ProgressScreen({
         );
 
         // If the modal was canceled while start() was in progress/pending
-        if (!active) {
+        if (!active || isShuttingDownRef.current) {
           if (scanner) {
             await doCleanup(scanner);
           }
+          return;
+        }
+
+        // Enforce inline playback and touch isolation on Android WebView
+        const readerElement = document.getElementById("vaelor-barcode-reader");
+        const videoElement = readerElement?.querySelector("video");
+        if (videoElement) {
+          videoElement.setAttribute("autoplay", "true");
+          videoElement.setAttribute("playsinline", "true");
+          videoElement.setAttribute("webkit-playsinline", "true");
+          videoElement.muted = true;
+          videoElement.setAttribute("muted", "true");
+          videoElement.style.pointerEvents = "none";
+          videoElement.style.objectFit = "cover";
+          videoElement.style.width = "100%";
+          videoElement.style.height = "100%";
+          videoElement.onpause = () => {
+            if (active && !isShuttingDownRef.current) {
+              videoElement.play().catch(() => {});
+            }
+          };
         }
       } catch (err) {
         console.error("Failed to start camera:", err);
@@ -825,6 +861,7 @@ export function ProgressScreen({
     // Cleanup on unmount or when scanning ends
     return () => {
       active = false;
+      isShuttingDownRef.current = true;
       if (scanner) {
         const s = scanner;
         html5QrcodeRef.current = null;
@@ -848,7 +885,10 @@ export function ProgressScreen({
     import("@capacitor/app")
       .then(({ App: CapApp }) => {
         CapApp.addListener("appStateChange", ({ isActive }) => {
-          if (!isActive) setIsScanning(false);
+          if (!isActive) {
+            isShuttingDownRef.current = true;
+            setIsScanning(false);
+          }
         }).then((h) => { remove = () => h.remove(); });
       })
       .catch((e) => {

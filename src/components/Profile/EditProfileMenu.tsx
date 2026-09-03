@@ -26,7 +26,6 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
     height: displayHeight || 175,
     gender: answers.gender || "male",
     weight: displayWeight || 75,
-    targetTimeline: answers.targetTimeline || "12 Weeks",
   });
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -94,7 +93,6 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
     onUpdateAnswers({
       firstName: formData.firstName.trim(),
       gender: formData.gender,
-      targetTimeline: formData.targetTimeline,
       age: Math.round(ageNum),
       height: Math.round(heightCm),
       weight: Math.round(weightKg * 10) / 10,
@@ -116,13 +114,14 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
         </button>
       </div>
 
-      {errorMsg && (
-        <div className={`mx-6 mt-4 p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text} font-sans`}>
-          {errorMsg}
-        </div>
-      )}
+      <div className="p-6 flex-grow overflow-y-auto space-y-6">
 
-      <div className="p-6 flex flex-col gap-6 overflow-y-auto hidden-scrollbar flex-grow">
+        {errorMsg && (
+          <div className={`p-3 ${RADIUS.sm} border ${COLOR.danger.border} ${COLOR.danger.tint} ${COLOR.danger.text} text-xs leading-relaxed`}>
+            {errorMsg}
+          </div>
+        )}
+
         <div className="space-y-5">
           <label className="flex flex-col gap-2">
             <span className={TYPE.label}>First Name</span>
@@ -180,21 +179,6 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
               onChange={(val) => handleChange("weight", val)}
               className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-[var(--focus-border)] transition-colors font-normal ${FONT.body}`}
             />
-          </label>
-
-          <label className="flex flex-col gap-2">
-            <span className={TYPE.label}>Target Timeline</span>
-            <select 
-              value={formData.targetTimeline} 
-              onChange={(e) => handleChange("targetTimeline", e.target.value)}
-              className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-[var(--focus-border)] transition-colors font-normal ${FONT.body} appearance-none`}
-            >
-              <option value="8 Weeks">8 Weeks</option>
-              <option value="12 Weeks">12 Weeks</option>
-              <option value="16 Weeks">16 Weeks</option>
-              <option value="24 Weeks">24 Weeks</option>
-              <option value="1 Year">1 Year</option>
-            </select>
           </label>
         </div>
       </div>

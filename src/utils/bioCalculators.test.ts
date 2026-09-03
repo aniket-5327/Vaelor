@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calculatePhysiqueCore, runPhysiqueCore, normalizeWorkoutFrequency, normalizeTrainingExperience, resolveActivityMultiplier } from "./bioCalculators";
+import { calculatePhysiqueCore, runPhysiqueCore, normalizeWorkoutFrequency, normalizeTrainingExperience, resolveActivityMultiplier, calculateSuggestedTargetWeight } from "./bioCalculators";
 import { OnboardingAnswers, WorkoutFrequency, TrainingExperience, PhysiqueGoal } from "../types";
 
 describe("calculatePhysiqueCore", () => {
@@ -425,6 +425,140 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
     expect(normalizeTrainingExperience("1–2 Years")).toBe("1–2 YEARS");
     expect(normalizeTrainingExperience("2–4 Years")).toBe("2–3 YEARS");
     expect(normalizeTrainingExperience("4+ Years")).toBe("3+ YEARS");
+  });
+
+  describe("Target Timeline Multipliers & Safety Behavior", () => {
+    it("verifies 4 Weeks produces a deliberate, higher deficit than 8 Weeks and 12 Weeks", () => {
+      const res4W = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 20, "Fat Loss", "0–1 YEARS", "Lean aesthetic", undefined, "4 Weeks");
+      const res8W = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 20, "Fat Loss", "0–1 YEARS", "Lean aesthetic", undefined, "8 Weeks");
+      const res12W = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 20, "Fat Loss", "0–1 YEARS", "Lean aesthetic", undefined, "12 Weeks");
+      const res16W = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 20, "Fat Loss", "0–1 YEARS", "Lean aesthetic", undefined, "16 Weeks");
+      const res24W = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 20, "Fat Loss", "0–1 YEARS", "Lean aesthetic", undefined, "24 Weeks");
+      const res1Y = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 20, "Fat Loss", "0–1 YEARS", "Lean aesthetic", undefined, "1 Year");
+
+      // TDEE is identical across all timelines
+      expect(res4W.tdee).toBe(res12W.tdee);
+      expect(res8W.tdee).toBe(res12W.tdee);
+
+      // Deficits scale strictly monotonically: 4W (1.40) > 8W (1.20) > 12W (1.00) > 16W (0.85) > 24W (0.70) > 1Y (0.50)
+      const deficit4W = res4W.tdee - res4W.targetCalories;
+      const deficit8W = res8W.tdee - res8W.targetCalories;
+      const deficit12W = res12W.tdee - res12W.targetCalories;
+      const deficit16W = res16W.tdee - res16W.targetCalories;
+      const deficit24W = res24W.tdee - res24W.targetCalories;
+      const deficit1Y = res1Y.tdee - res1Y.targetCalories;
+
+      expect(deficit4W).toBeGreaterThan(deficit8W);
+      expect(deficit8W).toBeGreaterThan(deficit12W);
+      expect(deficit12W).toBeGreaterThan(deficit16W);
+      expect(deficit16W).toBeGreaterThan(deficit24W);
+      expect(deficit24W).toBeGreaterThan(deficit1Y);
+
+      // Protein remains anchored to LBM (141g)
+      expect(res4W.macros.protein.grams).toBe(res12W.macros.protein.grams);
+      // Carbohydrates absorb the deficit difference
+      expect(res4W.macros.carbs.grams).toBeLessThan(res8W.macros.carbs.grams);
+      expect(res8W.macros.carbs.grams).toBeLessThan(res12W.macros.carbs.grams);
+    });
+
+    it("verifies 4-Week cut strictly obeys the 1200 kcal safety floor", () => {
+      const lowCalCut = calculatePhysiqueCore(45, 150, 40, "female", "1–2 DAYS/WEEK", 25, "Fat Loss", "0–1 YEARS", "Lean aesthetic", undefined, "4 Weeks");
+      expect(lowCalCut.targetCalories).toBeGreaterThanOrEqual(1200);
+    });
+  });
+
+  describe("Suggested Target Weight Calculations", () => {
+    it("calculates male fat loss target anchored to 12% body fat with safe weekly loss clamp", () => {
+      const maleCut = calculateSuggestedTargetWeight({
+        weight: 80,
+        bodyFatPercentage: 20,
+        gender: "male",
+        goal: "Fat Loss",
+        targetTimeline: "12 Weeks"
+      });
+      expect(maleCut).toBe(72.7);
+    });
+
+    it("calculates female fat loss target anchored to 20% body fat with safe weekly loss clamp", () => {
+      const femaleCut = calculateSuggestedTargetWeight({
+        weight: 65,
+        bodyFatPercentage: 28,
+        gender: "female",
+        goal: "Fat Loss",
+        targetTimeline: "8 Weeks"
+      });
+      expect(femaleCut).toBe(59.8);
+    });
+
+    it("calculates muscle gain targets according to training experience brackets", () => {
+      const beginner = calculateSuggestedTargetWeight({
+        weight: 70,
+        goal: "Muscle Gain",
+        trainingExperience: "0–1 YEARS",
+        targetTimeline: "12 Weeks"
+      });
+      expect(beginner).toBe(72.4);
+
+      const intermediate = calculateSuggestedTargetWeight({
+        weight: 70,
+        goal: "Muscle Gain",
+        trainingExperience: "1–2 YEARS",
+        targetTimeline: "12 Weeks"
+      });
+      expect(intermediate).toBe(71.5);
+
+      const advanced = calculateSuggestedTargetWeight({
+        weight: 70,
+        goal: "Muscle Gain",
+        trainingExperience: "3+ YEARS",
+        targetTimeline: "12 Weeks"
+      });
+      expect(advanced).toBe(70.8);
+    });
+
+    it("returns current weight for Recomp and Athletic Performance", () => {
+      const recomp = calculateSuggestedTargetWeight({ weight: 75, goal: "Recomp", targetTimeline: "12 Weeks" });
+      expect(recomp).toBe(75);
+
+      const athletic = calculateSuggestedTargetWeight({ weight: 82, goal: "Athletic Performance", targetTimeline: "16 Weeks" });
+      expect(athletic).toBe(82);
+    });
+  });
+
+  describe("Target Weight Physiological Decoupling Assertion", () => {
+    it("proves targetWeight produces zero change in BMR, TDEE, calories, and macros", () => {
+      const baseAnswers: OnboardingAnswers = {
+        firstName: "Test",
+        gender: "male",
+        age: 28,
+        height: 180,
+        weight: 80,
+        bodyFatPercentage: 16,
+        activityLevel: "3–4 DAYS/WEEK",
+        goal: "Fat Loss",
+        desiredPhysiqueStyle: "Lean aesthetic",
+        trainingExperience: "1–2 YEARS",
+        biggestFrustrations: ["Plateau"],
+        targetTimeline: "12 Weeks",
+        targetWeight: 72
+      };
+
+      const alteredTargetWeightAnswers: OnboardingAnswers = {
+        ...baseAnswers,
+        targetWeight: 95
+      };
+
+      const resultA = runPhysiqueCore(baseAnswers);
+      const resultB = runPhysiqueCore(alteredTargetWeightAnswers);
+
+      expect(resultA.tdee).toBe(resultB.tdee);
+      expect(resultA.targetCalories).toBe(resultB.targetCalories);
+      expect(resultA.proteinRecommendation).toBe(resultB.proteinRecommendation);
+      expect(resultA.macros.protein).toEqual(resultB.macros.protein);
+      expect(resultA.macros.carbs).toEqual(resultB.macros.carbs);
+      expect(resultA.macros.fats).toEqual(resultB.macros.fats);
+      expect(resultA.recommendedStrategy).toBe(resultB.recommendedStrategy);
+    });
   });
 });
 
