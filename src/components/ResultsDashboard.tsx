@@ -105,7 +105,6 @@ export default function ResultsDashboard({
   // debounced effect (below) a short pause after the last change — so a slider drag
   // collapses into a single write instead of committing on every tick.
   const [sandboxDraft, setSandboxDraft] = useState<Partial<OnboardingAnswers> | null>(null);
-  const [sandboxSaved, setSandboxSaved] = useState(false);
   const draftAnswers: OnboardingAnswers = { ...initialAnswers, ...(sandboxDraft ?? {}) };
   const draftMetrics = React.useMemo(
     () => runPhysiqueCore({ ...initialAnswers, ...(sandboxDraft ?? {}) }),
@@ -123,16 +122,9 @@ export default function ResultsDashboard({
     const commitTimer = setTimeout(() => {
       onUpdateAnswers(sandboxDraft);
       setSandboxDraft(null);
-      setSandboxSaved(true);
     }, 600);
     return () => clearTimeout(commitTimer);
   }, [sandboxDraft, onUpdateAnswers]);
-
-  useEffect(() => {
-    if (!sandboxSaved) return;
-    const clearTimer = setTimeout(() => setSandboxSaved(false), 1500);
-    return () => clearTimeout(clearTimer);
-  }, [sandboxSaved]);
   // While actively previewing, the metric cards / hero / macro plan / detail modals
   // read from the SIMULATED values so the sandbox visibly "connects" to the rest of
   // the dashboard — without writing anything until Apply. Falls back to the real,
@@ -263,9 +255,10 @@ export default function ResultsDashboard({
   const currWeight = draftAnswers.weight && draftAnswers.weight > 0 ? draftAnswers.weight : 70;
   const currHeight = draftAnswers.height && draftAnswers.height > 0 ? draftAnswers.height : 175;
   const suggestedWeight = calculateSuggestedTargetWeight(draftAnswers);
-  const targetWeightVal = draftAnswers.targetWeight !== undefined && draftAnswers.targetWeight > 0
+  const customTargetWeight = draftAnswers.targetWeight !== undefined && draftAnswers.targetWeight > 0
     ? draftAnswers.targetWeight
     : suggestedWeight;
+  const targetWeightVal = massTargetMode === "suggested" ? suggestedWeight : customTargetWeight;
   const deltaWeight = Number((targetWeightVal - currWeight).toFixed(1));
 
   let timelineWeeks = 12;
@@ -1036,11 +1029,7 @@ export default function ResultsDashboard({
                   <div className={`flex items-center ${RADIUS.full} border ${BORDER.hairline} ${SURFACE.subtle} p-0.5`}>
                     <button
                       type="button"
-                      onClick={() => {
-                        setMassTargetMode("suggested");
-                        const sug = calculateSuggestedTargetWeight(draftAnswers);
-                        setDraft({ targetWeight: sug });
-                      }}
+                      onClick={() => setMassTargetMode("suggested")}
                       className={`px-2.5 py-0.5 ${RADIUS.full} text-[11px] font-medium uppercase tracking-wider transition-all ${
                         massTargetMode === "suggested"
                           ? `${SURFACE.hover} ${BORDER.default} ${TEXT.primary} font-bold shadow-sm`
@@ -1109,23 +1098,6 @@ export default function ResultsDashboard({
                     </p>
                   )}
                 </div>
-              </div>
-
-              {/* Live target readout. Changes commit automatically (debounced, see the
-                  useEffect above) — there's no explicit save action anymore. */}
-              <div className={`pt-4 border-t ${BORDER.hairline} space-y-3`}>
-                <div className="flex items-center justify-between">
-                  <span className={TYPE.label}>Simulated Target</span>
-                  <span className={`${FONT.display} text-lg font-semibold ${TEXT.primary} tracking-tight`}>{draftMetrics.targetCalories} kcal</span>
-                </div>
-                <div className={`grid grid-cols-3 gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
-                  <span>P {draftMetrics.macros.protein.grams}g</span>
-                  <span className="text-center">C {draftMetrics.macros.carbs.grams}g</span>
-                  <span className="text-right">F {draftMetrics.macros.fats.grams}g</span>
-                </div>
-                <p className={`${TYPE.body.secondary} text-center`}>
-                  {hasSandboxChanges ? "Saving…" : sandboxSaved ? "Saved to your plan" : "Changes apply to your plan automatically"}
-                </p>
               </div>
 
               </div>
