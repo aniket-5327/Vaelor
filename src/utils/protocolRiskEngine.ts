@@ -62,6 +62,8 @@ export interface ProtocolRiskAssessment {
   implications: string[];
   protocolType: ProtocolType;
   recommendedProtocol: RecommendedProtocol;
+  safeTimelineWeeks: number;
+  safeCalories: number;
 }
 
 /**
@@ -178,6 +180,8 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
       implications: ['Energy intake aligns with physiological baseline.'],
       protocolType: 'direct',
       recommendedProtocol,
+      safeTimelineWeeks: timelineWeeks,
+      safeCalories: recommendedCalories,
     };
   }
 
@@ -215,6 +219,8 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
       implications: ['Prioritizes training performance and metabolic stability.'],
       protocolType: 'direct',
       recommendedProtocol,
+      safeTimelineWeeks: timelineWeeks,
+      safeCalories: recommendedCalories,
     };
   }
 
@@ -249,6 +255,9 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
   let protocolType: ProtocolType = 'direct';
 
   const EPSILON = 1e-6;
+  const safeOptimalWeeklyKg = Number((currentWeight * 0.0075).toFixed(3));
+  const safeOptimalGainKg = Number((currentWeight * 0.0025).toFixed(3));
+  let safeTimelineWeeks = timelineWeeks;
 
   if (isCut) {
     maxRecommendedWeeklyKg = Number((currentWeight * 0.01).toFixed(2));
@@ -270,6 +279,12 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
       const safePaceWeeklyKg = Math.min(achievableWeeklyKg > 0 ? achievableWeeklyKg : maxRecommendedWeeklyKg, maxRecommendedWeeklyKg);
       projectedRealisticWeeks = Math.max(timelineWeeks, Math.round(Math.abs(deltaWeight) / safePaceWeeklyKg));
 
+      // Minimum safe timeline calculated at <=0.75% BW/wk and bounded by floor capacity
+      const optimalSafePaceWeeklyKg = Math.min(achievableWeeklyKg > 0 ? achievableWeeklyKg : safeOptimalWeeklyKg, safeOptimalWeeklyKg);
+      safeTimelineWeeks = optimalSafePaceWeeklyKg > 0
+        ? Math.max(timelineWeeks, Math.ceil(Math.abs(deltaWeight) / optimalSafePaceWeeklyKg))
+        : timelineWeeks;
+
       details.push(
         `Achieving ${targetWeight} kg in ${timelineWeeks} weeks mathematically requires ${rawRequiredCalories.toLocaleString()} kcal/day (a daily deficit of ${Math.abs(Math.round(tdee - rawRequiredCalories)).toLocaleString()} kcal).`,
         `Vaelor enforces an absolute 1,200 kcal/day floor to protect against severe undernutrition, establishing a protocol of ${recommendedCalories.toLocaleString()} kcal/day.`,
@@ -287,6 +302,7 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
       headline = 'Requested rate substantially exceeds recommended range';
       achievableTotalLossKg = Number(Math.abs(deltaWeight).toFixed(1));
       projectedRealisticWeeks = Math.max(timelineWeeks, Math.round(Math.abs(deltaWeight) / maxRecommendedWeeklyKg));
+      safeTimelineWeeks = Math.max(timelineWeeks, Math.ceil(Math.abs(deltaWeight) / safeOptimalWeeklyKg));
 
       details.push(
         `Selected pace requires losing ${Math.abs(weeklyRateKg).toFixed(2)} kg/week (${weeklyRatePct.toFixed(2)}% BW/week), mathematically requiring ${rawRequiredCalories.toLocaleString()} kcal/day.`,
@@ -304,6 +320,7 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
       headline = 'Target pace is aggressive';
       achievableTotalLossKg = Number(Math.abs(deltaWeight).toFixed(1));
       projectedRealisticWeeks = timelineWeeks;
+      safeTimelineWeeks = Math.max(timelineWeeks, Math.ceil(Math.abs(deltaWeight) / safeOptimalWeeklyKg));
 
       details.push(
         `Selected pace requires losing ${Math.abs(weeklyRateKg).toFixed(2)} kg/week (${weeklyRatePct.toFixed(2)}% BW/week), requiring ${recommendedCalories.toLocaleString()} kcal/day.`,
@@ -320,6 +337,7 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
       headline = 'Target pace within recommended guidelines';
       achievableTotalLossKg = Number(Math.abs(deltaWeight).toFixed(1));
       projectedRealisticWeeks = timelineWeeks;
+      safeTimelineWeeks = timelineWeeks;
 
       details.push(
         `Pacing of ${Math.abs(weeklyRateKg).toFixed(2)} kg/week (${weeklyRatePct.toFixed(2)}% BW/week) falls within the optimal 0.50% – 0.75% BW/week range.`
@@ -339,6 +357,7 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
       protocolType = 'pace_limited';
       headline = 'Weight gain pace substantially exceeds recommended range';
       projectedRealisticWeeks = Math.max(timelineWeeks, Math.ceil(deltaWeight / maxRecommendedWeeklyKg));
+      safeTimelineWeeks = Math.max(timelineWeeks, Math.ceil(deltaWeight / safeOptimalGainKg));
 
       details.push(
         `Selected pace requires gaining +${weeklyRateKg.toFixed(2)} kg/week (${weeklyRatePct.toFixed(2)}% BW/week), requiring ${rawRequiredCalories.toLocaleString()} kcal/day.`,
@@ -355,6 +374,7 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
       protocolType = 'direct';
       headline = 'Weight gain pace is aggressive';
       projectedRealisticWeeks = timelineWeeks;
+      safeTimelineWeeks = Math.max(timelineWeeks, Math.ceil(deltaWeight / safeOptimalGainKg));
 
       details.push(
         `Selected pace requires gaining +${weeklyRateKg.toFixed(2)} kg/week (${weeklyRatePct.toFixed(2)}% BW/week).`,
@@ -369,6 +389,7 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
       protocolType = 'direct';
       headline = 'Target pace within recommended guidelines';
       projectedRealisticWeeks = timelineWeeks;
+      safeTimelineWeeks = timelineWeeks;
 
       details.push(
         `Gaining +${weeklyRateKg.toFixed(2)} kg/week (${weeklyRatePct.toFixed(2)}% BW/week) matches optimal lean bulking recommendations (≤0.25% BW/week).`
@@ -379,12 +400,27 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
     }
   }
 
+  // Calculate safe protocol calories and weekly rate from the safe pace timeline
+  let safeCalories = recommendedCalories;
+  if (safeTimelineWeeks > timelineWeeks && Math.abs(deltaWeight) > 0.2) {
+    const safeDailyAdjustment = Math.round((deltaWeight / safeTimelineWeeks) * 1100);
+    const rawSafeCals = tdee + safeDailyAdjustment;
+    safeCalories = Math.max(1200, Math.min(4500, Math.round(rawSafeCals)));
+  }
+
+  const safeWeeklyRateKg = safeTimelineWeeks > timelineWeeks && Math.abs(deltaWeight) > 0.2
+    ? Number((deltaWeight / safeTimelineWeeks).toFixed(2))
+    : achievableWeeklyRate;
+  const safeWeeklyRatePct = safeTimelineWeeks > timelineWeeks && Math.abs(deltaWeight) > 0.2
+    ? Number(((Math.abs(deltaWeight) / (safeTimelineWeeks * currentWeight)) * 100).toFixed(2))
+    : Number(((Math.abs(achievableWeeklyRate) / currentWeight) * 100).toFixed(2));
+
   const recommendedProtocol: RecommendedProtocol = {
-    calories: recommendedCalories,
-    timelineWeeks: projectedRealisticWeeks,
+    calories: safeCalories,
+    timelineWeeks: safeTimelineWeeks,
     protocolType,
-    weeklyRateKg: achievableWeeklyRate,
-    weeklyRatePct: Number(((Math.abs(achievableWeeklyRate) / currentWeight) * 100).toFixed(2)),
+    weeklyRateKg: safeWeeklyRateKg,
+    weeklyRatePct: safeWeeklyRatePct,
   };
 
   return {
@@ -406,5 +442,7 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
     implications,
     protocolType,
     recommendedProtocol,
+    safeTimelineWeeks,
+    safeCalories,
   };
 }

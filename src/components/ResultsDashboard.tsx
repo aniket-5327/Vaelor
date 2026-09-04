@@ -865,9 +865,9 @@ export default function ResultsDashboard({
                       <span className={`w-2 h-2 ${RADIUS.full} shrink-0 ${protocolRisk.status === "unsafe" ? COLOR.danger.solid : COLOR.warning.solid}`} />
                       <span className={`text-xs font-bold uppercase tracking-wider ${protocolRisk.status === "unsafe" ? COLOR.danger.text : COLOR.warning.text}`}>
                         {protocolRisk.isFloorClamped
-                          ? "FLOOR-RESTRICTED"
+                          ? "CALORIE FLOOR"
                           : protocolRisk.isCeilingClamped
-                          ? "CEILING-RESTRICTED"
+                          ? "CALORIE CEILING"
                           : protocolRisk.status === "unsafe"
                           ? "UNSAFE PACE"
                           : "AGGRESSIVE PACE"}
@@ -883,13 +883,13 @@ export default function ResultsDashboard({
 
                   <div className={`text-[11px] ${TEXT.secondary} mt-1 pl-3.5 leading-snug`}>
                     {protocolRisk.isFloorClamped ? (
-                      <>Minimum intake: <strong className={TEXT.primary}>1,200 kcal/day</strong>.</>
+                      <><strong className={TEXT.primary}>1,200 kcal/day</strong> minimum floor</>
                     ) : protocolRisk.isCeilingClamped ? (
-                      <>Maximum intake: <strong className={TEXT.primary}>4,500 kcal/day</strong>.</>
+                      <><strong className={TEXT.primary}>4,500 kcal/day</strong> maximum ceiling</>
                     ) : protocolRisk.status === "unsafe" ? (
-                      <><strong className={TEXT.primary}>{formattedWeeklyRatePct}% BW/week</strong> is too fast.</>
+                      <><strong className={TEXT.primary}>{formattedWeeklyRatePct}%/week</strong> is too fast · ~{protocolRisk.recommendedProtocol.timelineWeeks} wks recommended</>
                     ) : (
-                      <><strong className={TEXT.primary}>{formattedWeeklyRatePct}% BW/week</strong> exceeds the safe limit.</>
+                      <><strong className={TEXT.primary}>{formattedWeeklyRatePct}%/week</strong> exceeds 0.75% · ~{protocolRisk.recommendedProtocol.timelineWeeks} wks recommended</>
                     )}
                   </div>
                 </button>
@@ -969,7 +969,7 @@ export default function ResultsDashboard({
                                 3. What does Vaelor recommend?
                               </span>
                               <span className={`text-[11px] font-bold ${protocolRisk.isFloorClamped || protocolRisk.isCeilingClamped ? COLOR.warning.text : COLOR.success.text}`}>
-                                {protocolRisk.recommendedCalories.toLocaleString()} kcal/day
+                                {protocolRisk.recommendedProtocol.calories.toLocaleString()} kcal/day
                               </span>
                             </div>
                             {protocolRisk.isFloorClamped ? (
@@ -981,14 +981,14 @@ export default function ResultsDashboard({
                                   • Max achievable loss in {timelineWeeks} wks: <strong className={TEXT.primary}>~{protocolRisk.achievableTotalLossKg.toFixed(1)} kg</strong> (reaches ~{(currWeight - protocolRisk.achievableTotalLossKg).toFixed(1)} kg).
                                 </div>
                                 <div className={TEXT.secondary}>
-                                  • Recommended Safe Timeline: <strong className={TEXT.primary}>~{protocolRisk.projectedRealisticWeeks} weeks</strong> (~{protocolRisk.maxRecommendedWeeklyKg.toFixed(2)} kg/wk).
+                                  • Recommended Safe Timeline: <strong className={TEXT.primary}>~{protocolRisk.recommendedProtocol.timelineWeeks} weeks</strong> (~{Math.abs(protocolRisk.recommendedProtocol.weeklyRateKg).toFixed(2)} kg/wk).
                                 </div>
                                 <button
                                   type="button"
-                                  onClick={() => handleAdoptRecommendedTimeline(protocolRisk.projectedRealisticWeeks)}
+                                  onClick={() => handleAdoptRecommendedTimeline(protocolRisk.recommendedProtocol.timelineWeeks)}
                                   className={`mt-2 w-full py-1.5 px-2.5 ${RADIUS.sm} bg-[var(--surface-hover)] hover:bg-[var(--surface-active)] border border-[var(--border-strong)] text-[11px] font-semibold ${TEXT.primary} transition-colors flex items-center justify-center gap-1.5`}
                                 >
-                                  Adopt ~{protocolRisk.projectedRealisticWeeks}-Week Safe Timeline
+                                  Adopt ~{protocolRisk.recommendedProtocol.timelineWeeks}-Week Safe Timeline
                                 </button>
                               </div>
                             ) : protocolRisk.isCeilingClamped ? (
@@ -1000,17 +1000,20 @@ export default function ResultsDashboard({
                                   • Preserves optimal hypertrophy surplus while protecting metabolic comfort.
                                 </div>
                               </div>
-                            ) : protocolRisk.status === "unsafe" && protocolRisk.projectedRealisticWeeks > timelineWeeks ? (
+                            ) : (protocolRisk.status !== "optimal" && protocolRisk.recommendedProtocol.timelineWeeks > timelineWeeks) ? (
                               <div className="space-y-1.5 mt-1.5 pt-1.5 border-t border-hairline text-[11px] leading-relaxed">
                                 <div className={TEXT.secondary}>
-                                  • Recommended Safe Timeline: <strong className={TEXT.primary}>~{protocolRisk.projectedRealisticWeeks} weeks</strong> to reach {targetWeightVal} kg safely (~{protocolRisk.maxRecommendedWeeklyKg.toFixed(2)} kg/wk).
+                                  • Recommended Safe Timeline: <strong className={TEXT.primary}>~{protocolRisk.recommendedProtocol.timelineWeeks} weeks</strong> to reach {targetWeightVal} kg safely (~{Math.abs(protocolRisk.recommendedProtocol.weeklyRateKg).toFixed(2)} kg/wk, {protocolRisk.recommendedProtocol.weeklyRatePct.toFixed(2)}% BW/wk).
+                                </div>
+                                <div className={TEXT.secondary}>
+                                  • Recalculated Safe Intake: <strong className={TEXT.primary}>{protocolRisk.recommendedProtocol.calories.toLocaleString()} kcal/day</strong>.
                                 </div>
                                 <button
                                   type="button"
-                                  onClick={() => handleAdoptRecommendedTimeline(protocolRisk.projectedRealisticWeeks)}
+                                  onClick={() => handleAdoptRecommendedTimeline(protocolRisk.recommendedProtocol.timelineWeeks)}
                                   className={`mt-2 w-full py-1.5 px-2.5 ${RADIUS.sm} bg-[var(--surface-hover)] hover:bg-[var(--surface-active)] border border-[var(--border-strong)] text-[11px] font-semibold ${TEXT.primary} transition-colors flex items-center justify-center gap-1.5`}
                                 >
-                                  Adopt ~{protocolRisk.projectedRealisticWeeks}-Week Safe Timeline
+                                  Adopt ~{protocolRisk.recommendedProtocol.timelineWeeks}-Week Safe Timeline
                                 </button>
                               </div>
                             ) : (

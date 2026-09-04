@@ -610,6 +610,96 @@ describe("protocolRiskEngine", () => {
     });
   });
 
+  describe("Protocol Safe-Timeline Recalculation & Invariants (Instruction 12)", () => {
+    it("77 kg -> 65.5 kg over 15 weeks: requested pace exceeds safe limit, safe timeline is ~20 weeks, safe calories recalculated", () => {
+      // 77 kg -> 65.5 kg in 15 weeks = -11.5 kg / 15 wks = -0.77 kg/wk (1.00% BW/wk)
+      // TDEE = 2418 kcal, daily deficit = -843 kcal -> 1,575 kcal/day requested intake
+      const res = evaluateProtocolRisk({
+        currentWeight: 77,
+        targetWeight: 65.5,
+        targetTimeline: "15 Weeks",
+        tdee: 2418,
+        calculatedTargetCalories: 1575,
+        rawRequiredCalories: 1575,
+      });
+
+      // 1. Requested pace exceeds safe 0.75% limit (0.996% BW/wk ~ 1.00%)
+      expect(res.weeklyRateKg).toBe(-0.77);
+      expect(res.weeklyRatePct).toBe(1.00);
+      expect(res.status).not.toBe("optimal");
+
+      // 2. Safe timeline mathematically respects <= 0.75% BW/week:
+      // 77 * 0.0075 = 0.5775 kg/wk -> 11.5 / 0.5775 = 19.91 -> Math.ceil = 20 weeks
+      expect(res.recommendedProtocol.timelineWeeks).toBe(20);
+      expect(res.safeTimelineWeeks).toBe(20);
+
+      // 3. Safe recommendation no longer equals the original aggressive 15-week intake (1,575 kcal)
+      // Recalculated from 20-week pace: -11.5 / 20 = -0.575 kg/wk -> Math.round(-0.575 * 1100) = -632 kcal -> 2418 - 632 = 1,786 kcal
+      expect(res.recommendedProtocol.calories).not.toBe(1575);
+      expect(res.recommendedProtocol.calories).toBe(1786);
+      expect(res.safeCalories).toBe(1786);
+      expect(res.recommendedProtocol.weeklyRateKg).toBe(-0.57);
+      expect(res.recommendedProtocol.weeklyRatePct).toBe(0.75);
+
+      // 4. Adjusted protocol reports optimal status
+      const adjusted = evaluateProtocolRisk({
+        currentWeight: 77,
+        targetWeight: 65.5,
+        targetTimeline: `${res.recommendedProtocol.timelineWeeks} Weeks`,
+        tdee: 2418,
+        calculatedTargetCalories: res.recommendedProtocol.calories,
+      });
+      expect(adjusted.status).toBe("optimal");
+      expect(adjusted.weeklyRatePct).toBeLessThanOrEqual(0.75);
+    });
+
+    it("verifies requested pace classification when unsafe (>1.00% BW/wk) for 77 kg -> 65.5 kg", () => {
+      // 77 kg -> 65.5 kg in 10 weeks = -11.5 kg / 10 wks = -1.15 kg/wk = 1.49% BW/wk (>1.00% unsafe)
+      const res = evaluateProtocolRisk({
+        currentWeight: 77,
+        targetWeight: 65.5,
+        targetTimeline: "10 Weeks",
+        tdee: 2418,
+        calculatedTargetCalories: 1200,
+        rawRequiredCalories: 1153,
+      });
+
+      expect(res.status).toBe("unsafe");
+      expect(res.recommendedProtocol.timelineWeeks).toBe(20);
+      expect(res.recommendedProtocol.calories).toBe(1786);
+      expect(res.recommendedProtocol.calories).not.toBe(1200);
+    });
+
+    it("verifies calorie floor and ceiling remain independent constraints from pace safety", () => {
+      // Floor constraint: optimal pace (20 wks for small delta 2kg = 0.10 kg/wk), but low TDEE forces floor clamp
+      const floorBreach = evaluateProtocolRisk({
+        currentWeight: 60,
+        targetWeight: 58,
+        timelineWeeks: 20,
+        tdee: 1250,
+        calculatedTargetCalories: 1200,
+        rawRequiredCalories: 1140,
+        isFloorClamped: true,
+      });
+      expect(floorBreach.isFloorClamped).toBe(true);
+      expect(floorBreach.status).toBe("unsafe");
+      expect(floorBreach.reasonCode).toBe("FLOOR_BREACH");
+
+      // Ceiling constraint: optimal surplus (0.15% BW/wk), but high TDEE breaches ceiling
+      const ceilingBreach = evaluateProtocolRisk({
+        currentWeight: 120,
+        targetWeight: 122,
+        timelineWeeks: 12,
+        tdee: 4400,
+        calculatedTargetCalories: 4500,
+        rawRequiredCalories: 4583,
+      });
+      expect(ceilingBreach.isCeilingClamped).toBe(true);
+      expect(ceilingBreach.status).toBe("optimal");
+      expect(ceilingBreach.recommendedCalories).toBe(4500);
+    });
+  });
+
   describe("Specification v2.0.0-SPEC — Section 12.1 Parametric Test Matrix (1,120 Scenarios)", () => {
     it("proves all 4 invariants across all 1,120 parameter grid permutations", () => {
       const weights = [40, 50, 60, 70, 77, 80, 90, 100, 120, 140];
