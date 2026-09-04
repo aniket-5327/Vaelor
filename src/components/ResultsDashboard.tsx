@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { OnboardingAnswers, FoodLog } from "../types";
 import { generatePhysiqueReportFallback, runPhysiqueCore, calculateSuggestedTargetWeight } from "../utils/bioCalculators";
+import { evaluateProtocolRisk } from "../utils/protocolRiskEngine";
 import { describePhysiqueQuadrant } from "../utils/physiqueNarratives";
 import { formatWeight, formatPercentage } from "../utils/formatters";
 import { isLogOnAdherenceDay } from "../utils/timeTracker";
@@ -100,6 +101,7 @@ export default function ResultsDashboard({
 
 
   const [showSandbox, setShowSandbox] = useState(false);
+  const [showRiskAdvisory, setShowRiskAdvisory] = useState(false);
   // Biomechanical Sandbox = a live simulation that auto-saves. Edits accumulate in a
   // local draft for instant visual feedback, then commit to the real profile via a
   // debounced effect (below) a short pause after the last change — so a slider drag
@@ -285,6 +287,21 @@ export default function ResultsDashboard({
   const weeklyPaceStr = deltaWeight === 0
     ? "0.0 kg/wk (Maintain)"
     : `${weeklyPaceNum > 0 ? "+" : ""}${weeklyPaceNum.toFixed(2)} kg/wk`;
+
+  const protocolRisk = evaluateProtocolRisk({
+    currentWeight: currWeight,
+    targetWeight: targetWeightVal,
+    timelineWeeks,
+    tdee: displayMetrics.tdee,
+    calculatedTargetCalories: displayMetrics.targetCalories,
+    rawTargetCalories: (displayMetrics as any).rawTargetCalories,
+    isFloorClamped: (displayMetrics as any).isFloorClamped,
+  });
+
+  const weeklyScaleDisplay =
+    deltaWeight === 0 || Math.abs(deltaWeight) <= 0.2
+      ? "Maintain ±0.25 kg"
+      : `${protocolRisk.weeklyRateKg > 0 ? "+" : ""}${protocolRisk.weeklyRateKg.toFixed(2)} kg/week (${protocolRisk.weeklyRateKg > 0 ? "+" : "-"}${protocolRisk.weeklyRatePct.toFixed(2)}% BW/week)`;
 
   // Safe bounds: BMI 18.5 - 32.0 and +-30% of current weight
   const hM = currHeight / 100;
@@ -731,13 +748,45 @@ export default function ResultsDashboard({
 
         {/* HERO BLOCK: CORE PHY-STRATEGY */}
         <div className={`@[1280px]:col-span-2 ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} overflow-hidden relative`}>
+          {/* Subtle protocol risk top-edge glow */}
+          <div
+            className={`absolute inset-x-0 top-0 h-[2px] pointer-events-none z-20 transition-colors duration-500 ${
+              protocolRisk.status === "unsafe"
+                ? "bg-[var(--color-danger-border)] shadow-[0_2px_10px_var(--color-danger-border)]"
+                : protocolRisk.status === "aggressive"
+                ? "bg-[var(--color-warning-border)] shadow-[0_2px_10px_var(--color-warning-border)]"
+                : "bg-[var(--color-success-border)] shadow-[0_2px_10px_var(--color-success-border)]"
+            }`}
+          />
+          {/* Subtle downward gradient bleed from top edge */}
+          <div
+            className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-25 transition-opacity duration-500 bg-gradient-to-b ${
+              protocolRisk.status === "unsafe"
+                ? "from-[var(--color-danger-tint)] to-transparent"
+                : protocolRisk.status === "aggressive"
+                ? "from-[var(--color-warning-tint)] to-transparent"
+                : "from-[var(--color-success-tint)] to-transparent"
+            }`}
+          />
+
           <div className={`${LAYOUT.screenGutter} relative z-10 space-y-4`}>
 
             <div className="flex justify-between items-start gap-2">
               <span className={`${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary} shrink-0`}>Current Protocol</span>
-              <span className={`${badge(displayColors.variant)} whitespace-nowrap shrink-0`}>
-                {displayColors.label}
-              </span>
+              <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                {protocolRisk.status === "unsafe" ? (
+                  <span className={`${badge("danger")} whitespace-nowrap shrink-0`}>
+                    High Risk
+                  </span>
+                ) : protocolRisk.status === "aggressive" ? (
+                  <span className={`${badge("warning")} whitespace-nowrap shrink-0`}>
+                    Aggressive
+                  </span>
+                ) : null}
+                <span className={`${badge(displayColors.variant)} whitespace-nowrap shrink-0`}>
+                  {displayColors.label}
+                </span>
+              </div>
             </div>
 
             <div>
@@ -756,10 +805,8 @@ export default function ResultsDashboard({
             <div className={`grid grid-cols-2 gap-4 border-t ${BORDER.hairline} pt-3`}>
               <div className="min-w-0">
                 <span className={`${TYPE.label} whitespace-nowrap`}>Weekly Scale</span>
-                <span className={`${TYPE.body.emphasis} block mt-1`}>
-                  {displayMetrics.recommendedStrategy === "Cut" ? "Lose 0.5–1%" :
-                   displayMetrics.recommendedStrategy === "Lean Bulk" ? "Gain ≤0.25%" :
-                   "Maintain ±0.25 kg"}
+                <span className={`${TYPE.body.emphasis} block mt-1 truncate`} title={weeklyScaleDisplay}>
+                  {weeklyScaleDisplay}
                 </span>
               </div>
               <button
@@ -777,6 +824,171 @@ export default function ResultsDashboard({
                 </span>
               </button>
             </div>
+
+            {/* Compact Tappable Protocol Risk Warning / Advisory */}
+            {protocolRisk.status !== "optimal" && (
+              <div className={`pt-3 border-t ${BORDER.hairline}`}>
+                <button
+                  type="button"
+                  onClick={() => setShowRiskAdvisory(prev => !prev)}
+                  className={`w-full flex items-center justify-between text-left p-2.5 ${RADIUS.sm} transition-colors ${
+                    protocolRisk.status === "unsafe"
+                      ? "bg-[var(--color-danger-tint)]/60 hover:bg-[var(--color-danger-tint)] border border-[var(--color-danger-border)]/40"
+                      : "bg-[var(--color-warning-tint)]/60 hover:bg-[var(--color-warning-tint)] border border-[var(--color-warning-border)]/40"
+                  }`}
+                  aria-expanded={showRiskAdvisory}
+                  aria-label="Protocol pace advisory"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={`w-2 h-2 ${RADIUS.full} shrink-0 ${protocolRisk.status === "unsafe" ? COLOR.danger.solid : COLOR.warning.solid}`} />
+                    <span className={`text-xs font-medium truncate ${protocolRisk.status === "unsafe" ? COLOR.danger.text : COLOR.warning.text}`}>
+                      {protocolRisk.isFloorClamped
+                        ? "Caloric Floor Alert · Pace infeasible"
+                        : protocolRisk.status === "unsafe"
+                        ? "High-Risk Pace · Exceeds guidelines"
+                        : "Aggressive Pace Advisory"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0 ml-2">
+                    <span className={`text-[11px] ${TEXT.tertiary}`}>
+                      {showRiskAdvisory ? "Close" : "Details"}
+                    </span>
+                    <ChevronRight className={`w-3.5 h-3.5 ${TEXT.tertiary} transition-transform duration-200 ${showRiskAdvisory ? "rotate-90" : ""}`} />
+                  </div>
+                </button>
+
+                <AnimatePresence>
+                  {showRiskAdvisory && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="overflow-hidden mt-2"
+                    >
+                      <div className={`p-3 ${RADIUS.sm} ${BACKGROUND.raised} border ${BORDER.default} text-xs space-y-2.5`}>
+                        {/* Header: Headline & Context */}
+                        <div>
+                          <div className={`font-semibold ${TEXT.primary} mb-0.5 flex items-center gap-1.5`}>
+                            <span className={`w-1.5 h-1.5 ${RADIUS.full} shrink-0 ${protocolRisk.status === "unsafe" ? COLOR.danger.solid : COLOR.warning.solid}`} />
+                            <span>{protocolRisk.headline}</span>
+                          </div>
+                          <div className={`${TEXT.secondary} text-[11px] leading-relaxed`}>
+                            Pacing breakdown comparing requested rate, mathematical energy requirement, and Vaelor&apos;s safe protocol:
+                          </div>
+                        </div>
+
+                        {/* Three Concept Cards */}
+                        <div className="space-y-1.5">
+                          {/* 1. User-Requested Target */}
+                          <div className={`p-2 ${RADIUS.sm} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className={`text-[10px] uppercase font-semibold tracking-wider ${TEXT.tertiary}`}>
+                                1. Requested Target & Pace
+                              </span>
+                              <span className={`text-[11px] font-semibold ${TEXT.primary}`}>
+                                {targetWeightVal} kg in {timelineWeeks} wks
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] mt-0.5">
+                              <span className={TEXT.secondary}>Requested Pace:</span>
+                              <span className={`font-medium ${protocolRisk.status === "unsafe" ? COLOR.danger.text : COLOR.warning.text}`}>
+                                {weeklyScaleDisplay}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* 2. Mathematical Calorie Requirement */}
+                          <div className={`p-2 ${RADIUS.sm} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className={`text-[10px] uppercase font-semibold tracking-wider ${TEXT.tertiary}`}>
+                                2. Mathematical Requirement
+                              </span>
+                              <span className={`text-[11px] font-semibold ${protocolRisk.isFloorClamped ? COLOR.danger.text : TEXT.primary}`}>
+                                {protocolRisk.rawRequiredCalories.toLocaleString()} kcal/day
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] mt-0.5">
+                              <span className={TEXT.secondary}>
+                                {displayMetrics.tdee >= protocolRisk.rawRequiredCalories ? "Calculated Energy Deficit:" : "Calculated Energy Surplus:"}
+                              </span>
+                              <span className={`font-medium ${TEXT.primary}`}>
+                                {Math.round(displayMetrics.tdee - protocolRisk.rawRequiredCalories) > 0 ? "-" : "+"}
+                                {Math.abs(Math.round(displayMetrics.tdee - protocolRisk.rawRequiredCalories)).toLocaleString()} kcal/day
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* 3. Vaelor Recommended Calorie Protocol */}
+                          <div className={`p-2 ${RADIUS.sm} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className={`text-[10px] uppercase font-semibold tracking-wider ${TEXT.tertiary}`}>
+                                3. Vaelor Recommended Protocol
+                              </span>
+                              <span className={`text-[11px] font-semibold ${COLOR.success.text}`}>
+                                {protocolRisk.recommendedCalories.toLocaleString()} kcal/day
+                              </span>
+                            </div>
+                            {protocolRisk.isFloorClamped ? (
+                              <div className="space-y-1 mt-1.5 pt-1.5 border-t border-hairline text-[11px] leading-relaxed">
+                                <div className={`${COLOR.danger.text} font-medium`}>
+                                  • The 1,200 kcal floor prevents achieving your requested rate in {timelineWeeks} weeks.
+                                </div>
+                                <div className={TEXT.secondary}>
+                                  • Maximum achievable loss across {timelineWeeks} weeks is ~{protocolRisk.achievableTotalLossKg.toFixed(1)} kg (reaching ~{(currWeight - protocolRisk.achievableTotalLossKg).toFixed(1)} kg instead of {targetWeightVal} kg).
+                                </div>
+                                <div className={TEXT.secondary}>
+                                  • Realistic timeline to reach {targetWeightVal} kg at recommended safe pacing (~{protocolRisk.maxRecommendedWeeklyKg.toFixed(2)} kg/wk, ≤1.00% BW/wk): <strong className={TEXT.primary}>~{protocolRisk.projectedRealisticWeeks} weeks</strong>.
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="space-y-1 mt-1 pt-1 border-t border-hairline text-[11px] leading-relaxed">
+                                {protocolRisk.projectedRealisticWeeks > timelineWeeks ? (
+                                  <div className={TEXT.secondary}>
+                                    • Realistic timeline to reach {targetWeightVal} kg within evidence-based pacing (~{protocolRisk.maxRecommendedWeeklyKg.toFixed(2)} kg/wk): <strong className={TEXT.primary}>~{protocolRisk.projectedRealisticWeeks} weeks</strong>.
+                                  </div>
+                                ) : (
+                                  <div className={TEXT.secondary}>
+                                    • Prescribed intake within recommended nutritional bounds.
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Details bullets if any additional info */}
+                        {protocolRisk.details.length > 0 && !protocolRisk.isFloorClamped && (
+                          <div className="space-y-1 pt-1">
+                            {protocolRisk.details.map((d, i) => (
+                              <div key={i} className={`flex items-start gap-1.5 ${TEXT.secondary} text-[11px] leading-relaxed`}>
+                                <span className="text-zinc-500 shrink-0">•</span>
+                                <span>{d}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Physiological Context */}
+                        {protocolRisk.implications.length > 0 && (
+                          <div className={`pt-2 border-t ${BORDER.hairline} space-y-1`}>
+                            <div className={`text-[10px] font-semibold uppercase tracking-wider ${TEXT.tertiary}`}>
+                              Physiological & Training Context
+                            </div>
+                            {protocolRisk.implications.map((imp, i) => (
+                              <div key={i} className={`flex items-start gap-1.5 ${TEXT.secondary} text-[11px] leading-relaxed`}>
+                                <span className="text-zinc-500 shrink-0">•</span>
+                                <span>{imp}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
           </div>
         </div>
 

@@ -315,4 +315,61 @@ describe("Biomechanical Sandbox — Suggested/Customize Memory & Calculation Int
       expect(suggestedTarget).not.toBe(72);
     });
   });
+
+  describe("4. Material Change & Protocol Risk Integration", () => {
+    /** Simulates the exact App.tsx hasMaterialChange guard */
+    function checkHasMaterialChange(answers: OnboardingAnswers, updates: Partial<OnboardingAnswers>): boolean {
+      return (
+        (updates.goal !== undefined && updates.goal !== answers.goal) ||
+        (updates.weight !== undefined && updates.weight !== answers.weight) ||
+        (updates.height !== undefined && updates.height !== answers.height) ||
+        (updates.age !== undefined && updates.age !== answers.age) ||
+        (updates.gender !== undefined && updates.gender !== answers.gender) ||
+        (updates.activityLevel !== undefined && updates.activityLevel !== answers.activityLevel) ||
+        (updates.bodyFatPercentage !== undefined && updates.bodyFatPercentage !== answers.bodyFatPercentage) ||
+        (updates.trainingExperience !== undefined && updates.trainingExperience !== answers.trainingExperience) ||
+        (updates.desiredPhysiqueStyle !== undefined && updates.desiredPhysiqueStyle !== answers.desiredPhysiqueStyle) ||
+        (updates.targetTimeline !== undefined && updates.targetTimeline !== answers.targetTimeline) ||
+        (updates.targetWeight !== undefined && updates.targetWeight !== answers.targetWeight) ||
+        (updates.massTargetMode !== undefined && updates.massTargetMode !== answers.massTargetMode)
+      );
+    }
+
+    it("triggers material change when targetWeight is modified", () => {
+      const current = { ...baseAnswers, targetWeight: 75 };
+      expect(checkHasMaterialChange(current, { targetWeight: 72 })).toBe(true);
+      expect(checkHasMaterialChange(current, { targetWeight: 75 })).toBe(false);
+    });
+
+    it("triggers material change when massTargetMode is toggled", () => {
+      const current = { ...baseAnswers, massTargetMode: "suggested" as const };
+      expect(checkHasMaterialChange(current, { massTargetMode: "custom" })).toBe(true);
+      expect(checkHasMaterialChange(current, { massTargetMode: "suggested" })).toBe(false);
+    });
+
+    it("triggers material change when targetTimeline is modified", () => {
+      const current = { ...baseAnswers, targetTimeline: "12 Weeks" };
+      expect(checkHasMaterialChange(current, { targetTimeline: "8 Weeks" })).toBe(true);
+      expect(checkHasMaterialChange(current, { targetTimeline: "12 Weeks" })).toBe(false);
+    });
+
+    it("computes dynamic weekly pace string without using hardcoded strings", () => {
+      // 66 kg -> 60 kg in 4 weeks
+      const currWeight = 66;
+      const targetWeight = 60;
+      const timelineWeeks = 4;
+      const delta = targetWeight - currWeight;
+      const pace = delta / timelineWeeks;
+      const pct = (Math.abs(delta) / (timelineWeeks * currWeight)) * 100;
+
+      const sign = pace > 0 ? "+" : "";
+      const pctSign = pace > 0 ? "+" : "-";
+      const weeklyScale = `${sign}${pace.toFixed(2)} kg/week (${pctSign}${pct.toFixed(2)}% BW/week)`;
+
+      expect(weeklyScale).toBe("-1.50 kg/week (-2.27% BW/week)");
+      expect(weeklyScale).not.toBe("Lose 0.5–1%");
+      expect(weeklyScale).not.toBe("Gain ≤0.25%");
+    });
+  });
 });
+

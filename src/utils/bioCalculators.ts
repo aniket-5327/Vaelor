@@ -280,6 +280,10 @@ export function calculatePhysiqueCore(
     targetCalories = tdee - 100 - Math.round(150 * (timelineMultiplier - 1.0));
   }
 
+  // Preserve raw un-clamped target calories for risk and feasibility evaluation
+  const rawTargetCalories = Math.round(targetCalories);
+  const isFloorClamped = rawTargetCalories < 1200;
+
   // Realistic Safety Caps on Pre-Macro Target
   if (targetCalories < 1200) targetCalories = 1200;
   if (targetCalories > 4500) targetCalories = 4500;
@@ -399,6 +403,8 @@ export function calculatePhysiqueCore(
     classification,
     tdee,
     targetCalories: finalTargetCalories,
+    rawTargetCalories,
+    isFloorClamped,
     proteinRecommendation: proteinGrams,
     recommendedStrategy,
     idealBodyFatRange,

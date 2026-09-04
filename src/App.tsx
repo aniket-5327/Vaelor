@@ -2324,7 +2324,9 @@ function AppInner() {
       (updates.bodyFatPercentage !== undefined && updates.bodyFatPercentage !== answers.bodyFatPercentage) ||
       (updates.trainingExperience !== undefined && updates.trainingExperience !== answers.trainingExperience) ||
       (updates.desiredPhysiqueStyle !== undefined && updates.desiredPhysiqueStyle !== answers.desiredPhysiqueStyle) ||
-      (updates.targetTimeline !== undefined && updates.targetTimeline !== answers.targetTimeline);
+      (updates.targetTimeline !== undefined && updates.targetTimeline !== answers.targetTimeline) ||
+      (updates.targetWeight !== undefined && updates.targetWeight !== answers.targetWeight) ||
+      (updates.massTargetMode !== undefined && updates.massTargetMode !== answers.massTargetMode);
 
     let finalAnalysis = aiAnalysis;
 
