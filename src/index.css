@@ -521,12 +521,25 @@ html[data-app-hidden="true"] .animate-subtle-fade {
   object-fit: cover !important;
   width: 100% !important;
   height: 100% !important;
+  background-color: transparent !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+#vaelor-barcode-reader[data-camera-ready="true"] video {
+  opacity: 1 !important;
+  visibility: visible !important;
 }
 
 #vaelor-barcode-reader video::-webkit-media-controls,
+#vaelor-barcode-reader video::-webkit-media-controls-enclosure,
 #vaelor-barcode-reader video::-webkit-media-controls-panel,
 #vaelor-barcode-reader video::-webkit-media-controls-play-button,
-#vaelor-barcode-reader video::-webkit-media-controls-start-playback-button {
+#vaelor-barcode-reader video::-webkit-media-controls-start-playback-button,
+#vaelor-barcode-reader video::-webkit-media-controls-overlay-play-button,
+#vaelor-barcode-reader video::-webkit-media-controls-overlay-enclosure {
   display: none !important;
   -webkit-appearance: none;
+  opacity: 0 !important;
+  visibility: hidden !important;
 }

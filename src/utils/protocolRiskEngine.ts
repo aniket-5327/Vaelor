@@ -21,6 +21,15 @@
  */
 
 export type ProtocolRiskStatus = 'optimal' | 'aggressive' | 'unsafe';
+export type ProtocolType = 'direct' | 'floor_limited' | 'pace_limited';
+
+export interface RecommendedProtocol {
+  calories: number;
+  timelineWeeks: number;
+  protocolType: ProtocolType;
+  weeklyRateKg: number;
+  weeklyRatePct: number;
+}
 
 export interface ProtocolRiskInputs {
   currentWeight: number;
@@ -30,6 +39,7 @@ export interface ProtocolRiskInputs {
   tdee: number;
   calculatedTargetCalories: number;
   rawTargetCalories?: number;
+  rawRequiredCalories?: number;
   isFloorClamped?: boolean;
 }
 
@@ -40,6 +50,7 @@ export interface ProtocolRiskAssessment {
   rawRequiredCalories: number;
   recommendedCalories: number;
   isFloorClamped: boolean;
+  isCeilingClamped?: boolean;
   requestedWeeklyRate: number;
   achievableWeeklyRate: number;
   achievableTotalLossKg: number;
@@ -49,6 +60,8 @@ export interface ProtocolRiskAssessment {
   headline: string;
   details: string[];
   implications: string[];
+  protocolType: ProtocolType;
+  recommendedProtocol: RecommendedProtocol;
 }
 
 /**
@@ -57,13 +70,26 @@ export interface ProtocolRiskAssessment {
  */
 export function parseTimelineWeeks(timeline: unknown): number {
   if (typeof timeline === "number") {
-    return Number.isFinite(timeline) && timeline > 0 ? Math.round(timeline) : 12;
+    if (!Number.isFinite(timeline) || timeline <= 0) return 12;
+    const rounded = Math.round(timeline);
+    return rounded >= 1 ? rounded : 1;
   }
   if (typeof timeline !== "string" || !timeline.trim()) {
     return 12;
   }
 
   const s = timeline.toLowerCase().trim();
+
+  // Check for negative numbers anywhere in string (e.g. "-4 weeks", "-12", "-0.5 weeks")
+  if (/-\s*\d+/.test(s) || /-\s*\.\d+/.test(s)) {
+    return 12;
+  }
+
+  // Malformed decimal syntax (e.g. "2..5", "2.5.5", multiple dots)
+  if (/\d*\.\d+\.\d+/.test(s) || /\.\./.test(s)) {
+    return 12;
+  }
+
   if (/\b(4\s*weeks?|1\s*months?)\b/.test(s)) return 4;
   if (/\b(8\s*weeks?|2\s*months?)\b/.test(s)) return 8;
   if (/\b(12\s*weeks?|3\s*months?)\b/.test(s)) return 12;
@@ -71,21 +97,30 @@ export function parseTimelineWeeks(timeline: unknown): number {
   if (/\b(24\s*weeks?|6\s*months?)\b/.test(s)) return 24;
   if (/\b(1\s*year|12\s*months?|52\s*weeks?)\b/.test(s)) return 52;
 
-  const weeksMatch = s.match(/(\d+)\s*week/);
+  const weeksMatch = s.match(/(\d+(?:\.\d+)?)\s*weeks?/);
   if (weeksMatch) {
-    const val = parseInt(weeksMatch[1], 10);
-    return val > 0 ? val : 12;
+    const val = parseFloat(weeksMatch[1]);
+    if (Number.isFinite(val) && val > 0) {
+      const rounded = Math.round(val);
+      return rounded >= 1 ? rounded : 1;
+    }
+    return 12;
   }
 
-  const monthsMatch = s.match(/(\d+)\s*month/);
+  const monthsMatch = s.match(/(\d+(?:\.\d+)?)\s*months?/);
   if (monthsMatch) {
-    const val = parseInt(monthsMatch[1], 10);
-    return val > 0 ? val * 4 : 12;
+    const val = parseFloat(monthsMatch[1]);
+    if (Number.isFinite(val) && val > 0) {
+      const rounded = Math.round(val * 4);
+      return rounded >= 1 ? rounded : 1;
+    }
+    return 12;
   }
 
-  const bareNumber = parseInt(s, 10);
-  if (!isNaN(bareNumber) && bareNumber > 0) {
-    return bareNumber;
+  const bareNumber = parseFloat(s);
+  if (Number.isFinite(bareNumber) && bareNumber > 0) {
+    const rounded = Math.round(bareNumber);
+    return rounded >= 1 ? rounded : 1;
   }
 
   return 12;
@@ -109,15 +144,29 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
     ? Math.round(inputs.timelineWeeks)
     : parseTimelineWeeks(inputs.targetTimeline);
 
+  // Resolve any caller-supplied un-clamped calorie requirement
+  const rawProvidedCals = inputs.rawRequiredCalories ?? inputs.rawTargetCalories;
+
   // Maintenance or unconfigured target
   if (inputs.targetWeight === undefined || isNaN(inputs.targetWeight) || inputs.targetWeight <= 0) {
+    const rawRequiredCalories = rawProvidedCals !== undefined ? Math.round(rawProvidedCals) : recommendedCalories;
+    const isFloorClamped = inputs.isFloorClamped ?? (rawProvidedCals !== undefined ? rawProvidedCals < 1200 : false);
+    const isCeilingClamped = rawRequiredCalories > 4500;
+    const recommendedProtocol: RecommendedProtocol = {
+      calories: recommendedCalories,
+      timelineWeeks,
+      protocolType: 'direct',
+      weeklyRateKg: 0,
+      weeklyRatePct: 0,
+    };
     return {
       status: 'optimal',
       weeklyRateKg: 0,
       weeklyRatePct: 0,
-      rawRequiredCalories: recommendedCalories,
+      rawRequiredCalories,
       recommendedCalories,
-      isFloorClamped: false,
+      isFloorClamped,
+      isCeilingClamped,
       requestedWeeklyRate: 0,
       achievableWeeklyRate: 0,
       achievableTotalLossKg: 0,
@@ -127,21 +176,34 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
       headline: 'Target pace within recommended guidelines',
       details: ['Maintenance or recomp protocol active.'],
       implications: ['Energy intake aligns with physiological baseline.'],
+      protocolType: 'direct',
+      recommendedProtocol,
     };
   }
 
   const targetWeight = inputs.targetWeight;
-  const deltaWeight = Number((targetWeight - currentWeight).toFixed(1));
+  const deltaWeight = targetWeight - currentWeight;
 
   // If delta is negligible (+-0.2 kg), treat as maintenance
   if (Math.abs(deltaWeight) <= 0.2) {
+    const rawRequiredCalories = rawProvidedCals !== undefined ? Math.round(rawProvidedCals) : recommendedCalories;
+    const isFloorClamped = inputs.isFloorClamped ?? (rawProvidedCals !== undefined ? rawProvidedCals < 1200 : false);
+    const isCeilingClamped = rawRequiredCalories > 4500;
+    const recommendedProtocol: RecommendedProtocol = {
+      calories: recommendedCalories,
+      timelineWeeks,
+      protocolType: 'direct',
+      weeklyRateKg: 0,
+      weeklyRatePct: 0,
+    };
     return {
       status: 'optimal',
       weeklyRateKg: 0,
       weeklyRatePct: 0,
-      rawRequiredCalories: recommendedCalories,
+      rawRequiredCalories,
       recommendedCalories,
-      isFloorClamped: false,
+      isFloorClamped,
+      isCeilingClamped,
       requestedWeeklyRate: 0,
       achievableWeeklyRate: 0,
       achievableTotalLossKg: 0,
@@ -151,16 +213,20 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
       headline: 'Target pace within recommended guidelines',
       details: ['Target weight is within maintenance tolerance (±0.2 kg).'],
       implications: ['Prioritizes training performance and metabolic stability.'],
+      protocolType: 'direct',
+      recommendedProtocol,
     };
   }
 
-  const weeklyRateKg = Number((deltaWeight / timelineWeeks).toFixed(2));
-  const weeklyRatePct = Number(((Math.abs(deltaWeight) / (timelineWeeks * currentWeight)) * 100).toFixed(2));
+  const rawWeeklyRateKg = deltaWeight / timelineWeeks;
+  const rawWeeklyRatePct = (Math.abs(deltaWeight) / (timelineWeeks * currentWeight)) * 100;
+  const weeklyRateKg = Number(rawWeeklyRateKg.toFixed(2));
+  const weeklyRatePct = Number(rawWeeklyRatePct.toFixed(2));
 
   // Determine raw required calories: use caller-supplied or compute directly from 7700 kcal/kg tissue
-  const dailyAdjustment = Math.round(weeklyRateKg * 1100);
-  const rawRequiredCalories = inputs.rawTargetCalories !== undefined
-    ? Math.round(inputs.rawTargetCalories)
+  const dailyAdjustment = Math.round(rawWeeklyRateKg * 1100);
+  const rawRequiredCalories = rawProvidedCals !== undefined
+    ? Math.round(rawProvidedCals)
     : Math.round(tdee + dailyAdjustment);
 
   const isFloorClamped = inputs.isFloorClamped !== undefined
@@ -180,6 +246,9 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
   let achievableTotalLossKg = 0;
   let maxRecommendedWeeklyKg = 0;
   let projectedRealisticWeeks = timelineWeeks;
+  let protocolType: ProtocolType = 'direct';
+
+  const EPSILON = 1e-6;
 
   if (isCut) {
     maxRecommendedWeeklyKg = Number((currentWeight * 0.01).toFixed(2));
@@ -188,6 +257,7 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
     if (isFloorClamped) {
       status = 'unsafe';
       reasonCode = 'FLOOR_BREACH';
+      protocolType = 'floor_limited';
       headline = 'Requested timeline exceeds caloric safety floor';
 
       // Daily deficit possible under 1200 kcal floor
@@ -210,11 +280,12 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
         'Deficits exceeding physiological bounds may make lean-mass retention more difficult.',
         'Extending the timeline helps support training performance and metabolic stability over consecutive weeks.'
       );
-    } else if (weeklyRatePct > 1.0) {
+    } else if (rawWeeklyRatePct > 1.0 + EPSILON) {
       status = 'unsafe';
       reasonCode = 'PACE_UNSAFE';
+      protocolType = 'pace_limited';
       headline = 'Requested rate substantially exceeds recommended range';
-      achievableTotalLossKg = Math.abs(deltaWeight);
+      achievableTotalLossKg = Number(Math.abs(deltaWeight).toFixed(1));
       projectedRealisticWeeks = Math.max(timelineWeeks, Math.round(Math.abs(deltaWeight) / maxRecommendedWeeklyKg));
 
       details.push(
@@ -226,11 +297,12 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
         'Weight loss rates exceeding 1.00% BW/week exceed evidence-based pacing recommendations and may make lean-mass retention more difficult.',
         'Substantial deficits may make training performance harder to sustain over consecutive weeks.'
       );
-    } else if (weeklyRatePct > 0.75) {
+    } else if (rawWeeklyRatePct > 0.75 + EPSILON) {
       status = 'aggressive';
       reasonCode = 'PACE_AGGRESSIVE';
+      protocolType = 'direct';
       headline = 'Target pace is aggressive';
-      achievableTotalLossKg = Math.abs(deltaWeight);
+      achievableTotalLossKg = Number(Math.abs(deltaWeight).toFixed(1));
       projectedRealisticWeeks = timelineWeeks;
 
       details.push(
@@ -244,8 +316,9 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
     } else {
       status = 'optimal';
       reasonCode = 'OPTIMAL';
+      protocolType = 'direct';
       headline = 'Target pace within recommended guidelines';
-      achievableTotalLossKg = Math.abs(deltaWeight);
+      achievableTotalLossKg = Number(Math.abs(deltaWeight).toFixed(1));
       projectedRealisticWeeks = timelineWeeks;
 
       details.push(
@@ -260,9 +333,10 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
     achievableTotalLossKg = 0;
 
     // Gain thresholds: <=0.25% optimal, 0.25%-0.50% aggressive, >0.50% unsafe
-    if (weeklyRatePct > 0.50) {
+    if (rawWeeklyRatePct > 0.50 + EPSILON) {
       status = 'unsafe';
       reasonCode = 'BULK_PACE_UNSAFE';
+      protocolType = 'pace_limited';
       headline = 'Weight gain pace substantially exceeds recommended range';
       projectedRealisticWeeks = Math.max(timelineWeeks, Math.ceil(deltaWeight / maxRecommendedWeeklyKg));
 
@@ -275,9 +349,10 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
         'Energy surpluses outside recommended range may increase proportion of non-lean mass gained without accelerating muscle protein synthesis.',
         'Extending the timeline supports muscle accretion while keeping non-lean mass accumulation low.'
       );
-    } else if (weeklyRatePct > 0.25) {
+    } else if (rawWeeklyRatePct > 0.25 + EPSILON) {
       status = 'aggressive';
       reasonCode = 'BULK_PACE_AGGRESSIVE';
+      protocolType = 'direct';
       headline = 'Weight gain pace is aggressive';
       projectedRealisticWeeks = timelineWeeks;
 
@@ -291,6 +366,7 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
     } else {
       status = 'optimal';
       reasonCode = 'OPTIMAL';
+      protocolType = 'direct';
       headline = 'Target pace within recommended guidelines';
       projectedRealisticWeeks = timelineWeeks;
 
@@ -303,6 +379,14 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
     }
   }
 
+  const recommendedProtocol: RecommendedProtocol = {
+    calories: recommendedCalories,
+    timelineWeeks: projectedRealisticWeeks,
+    protocolType,
+    weeklyRateKg: achievableWeeklyRate,
+    weeklyRatePct: Number(((Math.abs(achievableWeeklyRate) / currentWeight) * 100).toFixed(2)),
+  };
+
   return {
     status,
     weeklyRateKg,
@@ -310,6 +394,7 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
     rawRequiredCalories,
     recommendedCalories,
     isFloorClamped,
+    isCeilingClamped: rawRequiredCalories > 4500,
     requestedWeeklyRate: weeklyRateKg,
     achievableWeeklyRate,
     achievableTotalLossKg,
@@ -319,5 +404,7 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
     headline,
     details,
     implications,
+    protocolType,
+    recommendedProtocol,
   };
 }

@@ -476,7 +476,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
         goal: "Fat Loss",
         targetTimeline: "12 Weeks"
       });
-      expect(maleCut).toBe(72.7);
+      expect(maleCut).toBe(72.8);
     });
 
     it("calculates female fat loss target anchored to 20% body fat with safe weekly loss clamp", () => {
@@ -487,7 +487,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
         goal: "Fat Loss",
         targetTimeline: "8 Weeks"
       });
-      expect(femaleCut).toBe(59.8);
+      expect(femaleCut).toBe(61.1);
     });
 
     it("calculates muscle gain targets according to training experience brackets", () => {
@@ -497,7 +497,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
         trainingExperience: "0–1 YEARS",
         targetTimeline: "12 Weeks"
       });
-      expect(beginner).toBe(72.4);
+      expect(beginner).toBe(72.1);
 
       const intermediate = calculateSuggestedTargetWeight({
         weight: 70,

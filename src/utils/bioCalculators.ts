@@ -5,6 +5,7 @@
 
 import { classifyPhysique } from './physiqueClassification';
 import { OnboardingAnswers, WorkoutFrequency, TrainingExperience } from '../types';
+import { parseTimelineWeeks, evaluateProtocolRisk } from './protocolRiskEngine';
 
 /**
  * Deterministically normalizes any legacy or arbitrary workout frequency / activity level string.
@@ -187,54 +188,15 @@ export function calculatePhysiqueCore(
   const bodyFatDeficitBonus = Math.max(0, (safeBodyFat - avgBf) * 0.002);
   deficitFactor = Math.max(0.75, deficitFactor - bodyFatDeficitBonus);
 
-  // Target Timeline modifier (robust normalization)
-  let timelineMultiplier = 1.0;
-  let timelineWeeks = 12;
-  const timelineNormalized = targetTimeline ? targetTimeline.toLowerCase().trim() : "";
-  
-  if (/\b(4\s*weeks?|1\s*months?)\b/.test(timelineNormalized)) {
-    timelineMultiplier = 1.40;
-    timelineWeeks = 4;
-  } else if (/\b(8\s*weeks?|2\s*months?)\b/.test(timelineNormalized)) {
-    timelineMultiplier = 1.20;
-    timelineWeeks = 8;
-  } else if (/\b(12\s*weeks?|3\s*months?)\b/.test(timelineNormalized)) {
-    timelineMultiplier = 1.0;
-    timelineWeeks = 12;
-  } else if (/\b(16\s*weeks?|4\s*months?)\b/.test(timelineNormalized)) {
-    timelineMultiplier = 0.85;
-    timelineWeeks = 16;
-  } else if (/\b(24\s*weeks?|6\s*months?)\b/.test(timelineNormalized)) {
-    timelineMultiplier = 0.70;
-    timelineWeeks = 24;
-  } else if (/\b(1\s*year|12\s*months?)\b/.test(timelineNormalized)) {
-    timelineMultiplier = 0.50;
-    timelineWeeks = 52;
-  } else {
-    // Fallback parser for arbitrary numerical input
-    const weeksMatch = timelineNormalized.match(/(\d+)\s*week/);
-    const monthsMatch = timelineNormalized.match(/(\d+)\s*month/);
-    if (weeksMatch) {
-      const weeks = parseInt(weeksMatch[1], 10);
-      timelineWeeks = weeks > 0 ? weeks : 12;
-      if (weeks <= 4) timelineMultiplier = 1.40;
-      else if (weeks <= 8) timelineMultiplier = 1.20;
-      else if (weeks <= 12) timelineMultiplier = 1.0;
-      else if (weeks <= 16) timelineMultiplier = 0.85;
-      else if (weeks <= 24) timelineMultiplier = 0.70;
-      else timelineMultiplier = 0.50;
-    } else if (monthsMatch) {
-      const months = parseInt(monthsMatch[1], 10);
-      timelineWeeks = months > 0 ? months * 4 : 12;
-      if (months <= 1) timelineMultiplier = 1.40;
-      else if (months <= 2) timelineMultiplier = 1.20;
-      else if (months <= 3) timelineMultiplier = 1.0;
-      else if (months <= 4) timelineMultiplier = 0.85;
-      else if (months <= 6) timelineMultiplier = 0.70;
-      else timelineMultiplier = 0.50;
-    }
-  }
-  if (timelineWeeks <= 0 || isNaN(timelineWeeks)) timelineWeeks = 12;
+  // Target Timeline modifier (canonical parser)
+  const timelineWeeks = parseTimelineWeeks(targetTimeline);
+  let timelineMultiplier: number;
+  if (timelineWeeks <= 4) timelineMultiplier = 1.40;
+  else if (timelineWeeks <= 8) timelineMultiplier = 1.20;
+  else if (timelineWeeks <= 12) timelineMultiplier = 1.0;
+  else if (timelineWeeks <= 16) timelineMultiplier = 0.85;
+  else if (timelineWeeks <= 24) timelineMultiplier = 0.70;
+  else timelineMultiplier = 0.50;
 
   if (targetWeight !== undefined && !isNaN(targetWeight) && targetWeight > 0) {
     const deltaWeight = targetWeight - safeWeight;
@@ -394,6 +356,16 @@ export function calculatePhysiqueCore(
     else idealBodyFatRange = { min: 14, max: 18 }; // Balanced / default
   }
 
+  const protocolRisk = evaluateProtocolRisk({
+    currentWeight: safeWeight,
+    targetWeight,
+    timelineWeeks,
+    tdee,
+    calculatedTargetCalories: finalTargetCalories,
+    rawTargetCalories,
+    isFloorClamped,
+  });
+
   return {
     bmi,
     bmiCategory,
@@ -405,6 +377,7 @@ export function calculatePhysiqueCore(
     targetCalories: finalTargetCalories,
     rawTargetCalories,
     isFloorClamped,
+    protocolRisk,
     proteinRecommendation: proteinGrams,
     recommendedStrategy,
     idealBodyFatRange,
@@ -500,18 +473,18 @@ export function generatePhysiqueReportFallback(answers: any, biomechanics: any) 
   }
 
   // Dynamic timeline-dependent strategic recommendations
-  const timelineLower = timeline.toLowerCase();
-  if (/\b(4\s*weeks?|1\s*months?)\b/.test(timelineLower)) {
+  const timelineWeeks = parseTimelineWeeks(timeline);
+  if (timelineWeeks <= 4) {
     recs.push("Execute an accelerated sprint protocol: with an intensive 4-week timeline, strict daily adherence to macros and recovery is paramount.");
-  } else if (/\b(8\s*weeks?|2\s*months?)\b/.test(timelineLower)) {
+  } else if (timelineWeeks <= 8) {
     recs.push("Deploy a highly focused recovery protocol: with a short 8-week timeline, strict adherence to sleep and recovery is critical to prevent fatigue.");
-  } else if (/\b(12\s*weeks?|3\s*months?)\b/.test(timelineLower)) {
+  } else if (timelineWeeks <= 12) {
     recs.push("Establish a steady progression cadence: a standard 12-week timeline rewards consistent training progression and structured recovery.");
-  } else if (/\b(16\s*weeks?|4\s*months?)\b/.test(timelineLower)) {
+  } else if (timelineWeeks <= 16) {
     recs.push("Maintain long-term consistency: a 16-week timeline allows for periodized adjustments to prevent metabolic adaptation.");
-  } else if (/\b(24\s*weeks?|6\s*months?)\b/.test(timelineLower)) {
+  } else if (timelineWeeks <= 24) {
     recs.push("Structure periodic recovery blocks: your 6-month extended timeline benefits from scheduled recovery weeks to sustain momentum.");
-  } else if (/\b(1\s*year|12\s*months?)\b/.test(timelineLower)) {
+  } else if (timelineWeeks >= 52) {
     recs.push("Pace your physiological adaptations: your 1-year timeline allows for distinct phases of muscle building, recomposition, and diet breaks.");
   } else {
     recs.push(`Optimize your timeline strategy: executing this plan over a dedicated ${timeline} window requires consistent adherence and periodic progress checks.`);
@@ -543,43 +516,53 @@ export function generatePhysiqueReportFallback(answers: any, biomechanics: any) 
  * training experience, and timeline, without modifying canonical physiological outputs.
  *
  * - Fat Loss: Target mass based on goal-specific body fat (12% male, 20% female)
- *   assuming LBM preservation, bounded by safe max loss rate (1.0% of body mass per week).
- * - Muscle Gain: Target mass based on realistic monthly hypertrophy rates by experience.
+ *   assuming LBM preservation, bounded by optimal max loss rate (0.75% of body mass per week)
+ *   and the 1,200 kcal/day safety floor capacity. Rounded upward to ensure rate <= 0.75%.
+ * - Muscle Gain: Target mass bounded by optimal hypertrophy pacing (<= 0.25% of body mass per week).
+ *   Rounded downward to ensure rate <= 0.25%.
  * - Recomp / Athletic Performance: Target mass equals current weight.
+ *
+ * Invariant guarantee: evaluateProtocolRisk(calculateSuggestedTargetWeight(profile)) === 'optimal'.
  */
 export function calculateSuggestedTargetWeight(answers: Partial<OnboardingAnswers>): number {
   const weight = answers.weight && answers.weight > 0 ? answers.weight : 70;
-  const bf = answers.bodyFatPercentage !== undefined && answers.bodyFatPercentage > 0
-    ? answers.bodyFatPercentage
-    : (answers.gender === 'female' ? 22 : 15);
+  const safeHeight = answers.height && answers.height > 0 ? answers.height : 175;
+  const safeAge = answers.age && answers.age > 0 ? answers.age : 25;
+  const gender = answers.gender === "female" ? "female" : "male";
+  const hasBodyFatInput = answers.bodyFatPercentage !== undefined && answers.bodyFatPercentage > 0;
+  const bf = hasBodyFatInput
+    ? answers.bodyFatPercentage!
+    : (gender === "female" ? 22 : 15);
   const lbm = weight * (1 - bf / 100);
-  const gender = answers.gender === 'female' ? 'female' : 'male';
   const goal = answers.goal;
-  const timelineStr = answers.targetTimeline || "12 Weeks";
-
-  let weeks = 12;
-  const lower = timelineStr.toLowerCase().trim();
-  if (/\b(4\s*weeks?|1\s*months?)\b/.test(lower)) weeks = 4;
-  else if (/\b(8\s*weeks?|2\s*months?)\b/.test(lower)) weeks = 8;
-  else if (/\b(12\s*weeks?|3\s*months?)\b/.test(lower)) weeks = 12;
-  else if (/\b(16\s*weeks?|4\s*months?)\b/.test(lower)) weeks = 16;
-  else if (/\b(24\s*weeks?|6\s*months?)\b/.test(lower)) weeks = 24;
-  else if (/\b(1\s*year|12\s*months?)\b/.test(lower)) weeks = 52;
-  else {
-    const wm = lower.match(/(\d+)\s*week/);
-    const mm = lower.match(/(\d+)\s*month/);
-    if (wm) weeks = parseInt(wm[1], 10);
-    else if (mm) weeks = parseInt(mm[1], 10) * 4;
-  }
+  const weeks = parseTimelineWeeks(answers.targetTimeline);
 
   if (goal === "Fat Loss") {
     const targetBf = gender === "female" ? 0.20 : 0.12;
     if (bf <= targetBf * 100) return weight;
     const idealWeight = lbm / (1 - targetBf);
-    const maxSafeLoss = 0.01 * weight * weeks;
-    const minWeight = weight - maxSafeLoss;
-    const suggested = Math.max(minWeight, idealWeight);
-    return Number(suggested.toFixed(1));
+
+    // 1. Optimal pacing constraint (<= 0.75% BW/week for fat loss)
+    const maxOptimalLoss = 0.0075 * weight * weeks;
+    const minWeightPacing = weight - maxOptimalLoss;
+
+    // 2. Caloric floor constraint (1,200 kcal/day floor capacity)
+    let bmr: number;
+    if (hasBodyFatInput) {
+      bmr = 370 + (21.6 * lbm);
+    } else {
+      bmr = (10 * weight) + (6.25 * safeHeight) - (5 * safeAge) + (gender === "male" ? 5 : -161);
+    }
+    const activityMultiplier = resolveActivityMultiplier(answers.activityLevel);
+    const tdee = Math.round(bmr * activityMultiplier);
+    const maxDailyDeficit = Math.max(0, tdee - 1200);
+    const maxFloorLoss = ((maxDailyDeficit * 7) / 7700) * weeks;
+    const minWeightFloor = weight - maxFloorLoss;
+
+    // 3. Combined bounding & safe upward rounding (ceil ensures rate <= 0.75% and intake >= 1200)
+    const minFeasibleWeight = Math.max(minWeightPacing, minWeightFloor);
+    const rawSuggested = Math.max(minFeasibleWeight, idealWeight);
+    return Number((Math.ceil(Number((rawSuggested - 1e-9).toFixed(6)) * 10) / 10).toFixed(1));
   }
 
   if (goal === "Muscle Gain") {
@@ -588,8 +571,15 @@ export function calculateSuggestedTargetWeight(answers: Partial<OnboardingAnswer
     if (exp === "1–2 YEARS") monthlyRate = 0.5;
     else if (exp === "2–3 YEARS" || exp === "3+ YEARS") monthlyRate = 0.25;
     const weeklyRate = monthlyRate / 4;
-    const suggested = weight + (weeklyRate * weeks);
-    return Number(suggested.toFixed(1));
+
+    // Bound pacing at <= 0.25% BW/week for optimal hypertrophy
+    const maxOptimalGain = 0.0025 * weight * weeks;
+    const rawGain = Math.min(weeklyRate * weeks, maxOptimalGain);
+    const suggested = weight + rawGain;
+    const rounded = Math.round(suggested * 10) / 10;
+    const rateWithRounding = (rounded - weight) / (weeks * weight);
+    const finalWeight = rateWithRounding > 0.0025 + 1e-6 ? Math.floor(suggested * 10) / 10 : rounded;
+    return Number(finalWeight.toFixed(1));
   }
 
   // Recomp, Athletic Performance, or default

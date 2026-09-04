@@ -29,6 +29,11 @@ import {
   saveBarcodeCacheEntry,
   isBarcodeCacheStale
 } from "../utils/firebase";
+import {
+  getScannerVisibility,
+  configureScannerVideoElement,
+  attachVideoReadiness,
+} from "../utils/scannerReadiness";
 // DS v2 tokens â€” Phases 6a/6b (dashboard body, log previews, food modal).
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../styles/radii";
@@ -303,6 +308,10 @@ export function ProgressScreen({
   // effect-driven below.
   const [showTemplatesLockedSheet, setShowTemplatesLockedSheet] = useState(() => initialFlow === "templates" && !isVaelorPlus);
   const [showBarcodeLimitSheet, setShowBarcodeLimitSheet] = useState(false);
+  const [isScanning, setIsScanning] = useState(() => initialFlow === "barcode" && isVaelorPlus);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [cameraInitializing, setCameraInitializing] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(() => initialFlow === "modal" || initialFlow === "manual");
   // true when the food modal was opened via the "Manual Logging" card â€” hides the NI section
   const [showManualMode, setShowManualMode] = useState(() => initialFlow === "manual");
@@ -537,6 +546,8 @@ export function ProgressScreen({
   const closeBarcodeScanner = () => {
     isShuttingDownRef.current = true;
     setIsScanning(false);
+    setCameraReady(false);
+    setCameraInitializing(false);
     if (flowLaunchedRef.current) {
       flowLaunchedRef.current = false;
       onFlowClosed?.();
@@ -648,9 +659,7 @@ export function ProgressScreen({
     return () => { timers.forEach(clearTimeout); };
   }, []);
 
-  // â”€â”€ Barcode Scanner state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const [isScanning, setIsScanning] = useState(() => initialFlow === "barcode" && isVaelorPlus);
-  const [cameraError, setCameraError] = useState<string | null>(null);
+  // ── Barcode Scanner state ──────────────────────────────────────────────────
   const [scannedProduct, setScannedProduct] = useState<OFFProduct | null>(null);
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [productNotFound, setProductNotFound] = useState(false);
@@ -662,8 +671,15 @@ export function ProgressScreen({
   const lookupAbortControllerRef = useReactRef<AbortController | null>(null);
   const [lookupTimedOut, setLookupTimedOut] = useState(false);
 
+  const scannerVisibility = React.useMemo(() => getScannerVisibility({
+    isScanning,
+    cameraReady,
+    cameraInitializing,
+    cameraError,
+  }), [isScanning, cameraReady, cameraInitializing, cameraError]);
+
   // Dynamically scale nutrition values based on entered amount.
-  // Fields the source data didn't provide stay `null` so the UI renders "â€”" instead of a fabricated 0.
+  // Fields the source data didn't provide stay `null` so the UI renders "—" instead of a fabricated 0.
   const scannedPreview = React.useMemo(() => {
     if (!scannedProduct) return null;
     const parsedQty = typeof scannedQty === "string" ? parseFloat(scannedQty) : scannedQty;
@@ -694,17 +710,31 @@ export function ProgressScreen({
   useEffect(() => {
     if (!isScanning) {
       isShuttingDownRef.current = true;
+      setCameraReady(false);
+      setCameraInitializing(false);
       return;
     }
     isShuttingDownRef.current = false;
+    setCameraReady(false);
+    setCameraInitializing(true);
     let active = true;
     let scanner: Html5Qrcode | null = null;
     let cleanedUpInstance = false;
+    let detachReadiness: (() => void) | null = null;
+    let observer: MutationObserver | null = null;
 
     const doCleanup = async (s: Html5Qrcode) => {
       if (cleanedUpInstance) return;
       cleanedUpInstance = true;
       isShuttingDownRef.current = true;
+      if (detachReadiness) {
+        detachReadiness();
+        detachReadiness = null;
+      }
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
       const reader = document.getElementById("vaelor-barcode-reader");
       const v = reader?.querySelector("video");
       if (v) v.onpause = null;
@@ -716,6 +746,10 @@ export function ProgressScreen({
       } catch (e) {
         console.error("Scanner cleanup error:", e);
       }
+      if (active) {
+        setCameraReady(false);
+        setCameraInitializing(false);
+      }
     };
 
     const initScanner = async () => {
@@ -724,9 +758,49 @@ export function ProgressScreen({
       // Give React a frame to mount the barcode reader element in the DOM
       const element = document.getElementById("vaelor-barcode-reader");
       if (!element) {
-        if (active) setCameraError("Scanner element not found");
+        if (active) {
+          setCameraReady(false);
+          setCameraInitializing(false);
+          setCameraError("Scanner element not found");
+        }
         return;
       }
+
+      // Configure video and attach readiness listeners as soon as <video> is inserted into DOM
+      const handleVideoFound = (videoEl: HTMLVideoElement) => {
+        configureScannerVideoElement(videoEl);
+        if (!detachReadiness) {
+          detachReadiness = attachVideoReadiness(videoEl, () => {
+            if (active && !isShuttingDownRef.current) {
+              videoEl.style.opacity = "1";
+              videoEl.style.visibility = "visible";
+              setCameraReady(true);
+              setCameraInitializing(false);
+            }
+          });
+        }
+      };
+
+      const existingVideo = element.querySelector("video");
+      if (existingVideo) {
+        handleVideoFound(existingVideo);
+      }
+
+      observer = new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+          for (const node of mutation.addedNodes) {
+            if (node instanceof HTMLVideoElement) {
+              handleVideoFound(node);
+            } else if (node instanceof HTMLElement) {
+              const nestedVideo = node.querySelector("video");
+              if (nestedVideo) {
+                handleVideoFound(nestedVideo);
+              }
+            }
+          }
+        }
+      });
+      observer.observe(element, { childList: true, subtree: true });
 
       // Lazy-load the scanner library (~485 KB min / ~111 KB gz) only when the
       // camera actually opens, keeping it off the startup critical path.
@@ -742,6 +816,8 @@ export function ProgressScreen({
       } catch (err) {
         console.error("Failed to load scanner chunk:", err);
         if (active) {
+          setCameraReady(false);
+          setCameraInitializing(false);
           setCameraError("Couldn't load the scanner. Check your connection and try again.");
         }
         return;
@@ -805,6 +881,14 @@ export function ProgressScreen({
             if (!active || isShuttingDownRef.current) return;
             active = false;
             isShuttingDownRef.current = true;
+            if (detachReadiness) {
+              detachReadiness();
+              detachReadiness = null;
+            }
+            if (observer) {
+              observer.disconnect();
+              observer = null;
+            }
             const reader = document.getElementById("vaelor-barcode-reader");
             const v = reader?.querySelector("video");
             if (v) v.onpause = null;
@@ -812,6 +896,8 @@ export function ProgressScreen({
             // the scanner closes — eliminates the visible dead-time gap.
             handleBarcodeScanned(decodedText);
             setIsScanning(false);
+            setCameraReady(false);
+            setCameraInitializing(false);
             // Cleanup runs in parallel; do not await so it never delays the UI.
             if (scanner) {
               doCleanup(scanner).catch(() => {});
@@ -829,28 +915,21 @@ export function ProgressScreen({
           return;
         }
 
-        // Enforce inline playback and touch isolation on Android WebView
-        const readerElement = document.getElementById("vaelor-barcode-reader");
-        const videoElement = readerElement?.querySelector("video");
-        if (videoElement) {
-          videoElement.setAttribute("autoplay", "true");
-          videoElement.setAttribute("playsinline", "true");
-          videoElement.setAttribute("webkit-playsinline", "true");
-          videoElement.muted = true;
-          videoElement.setAttribute("muted", "true");
-          videoElement.style.pointerEvents = "none";
-          videoElement.style.objectFit = "cover";
-          videoElement.style.width = "100%";
-          videoElement.style.height = "100%";
-          videoElement.onpause = () => {
+        // Post-start safety check: ensure attributes and readiness listener are attached
+        const postStartVideo = element.querySelector("video");
+        if (postStartVideo) {
+          handleVideoFound(postStartVideo);
+          postStartVideo.onpause = () => {
             if (active && !isShuttingDownRef.current) {
-              videoElement.play().catch(() => {});
+              postStartVideo.play().catch(() => {});
             }
           };
         }
       } catch (err) {
         console.error("Failed to start camera:", err);
         if (active) {
+          setCameraReady(false);
+          setCameraInitializing(false);
           setCameraError("Camera permission denied or camera not found");
         }
       }
@@ -862,6 +941,16 @@ export function ProgressScreen({
     return () => {
       active = false;
       isShuttingDownRef.current = true;
+      if (detachReadiness) {
+        detachReadiness();
+        detachReadiness = null;
+      }
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+      setCameraReady(false);
+      setCameraInitializing(false);
       if (scanner) {
         const s = scanner;
         html5QrcodeRef.current = null;
@@ -2607,14 +2696,32 @@ export function ProgressScreen({
                     {cameraError}
                   </div>
                 ) : (
-                  <div id="vaelor-barcode-reader" className="w-full h-full" />
+                  <>
+                    <div
+                      id="vaelor-barcode-reader"
+                      data-camera-ready={scannerVisibility.dataCameraReady}
+                      className={`w-full h-full transition-opacity duration-200 ${scannerVisibility.readerOpacityClass}`}
+                    />
+                    {scannerVisibility.showLoading && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--bg-surface)] z-10">
+                        <div className={`w-8 h-8 border-2 ${BORDER.default} border-t-[var(--color-warning)] ${RADIUS.full} animate-spin`} />
+                        <span className={`${TEXT.secondary} ${FONT.body} text-xs tracking-wider uppercase font-semibold`}>
+                          Starting camera...
+                        </span>
+                      </div>
+                    )}
+                    {scannerVisibility.showLaser && (
+                      <div className={`absolute left-0 right-0 h-[2px] ${COLOR.danger.solid} shadow-[0_0_10px_var(--color-danger-ring)] animate-pulse top-1/2 pointer-events-none z-10`} />
+                    )}
+                  </>
                 )}
-                <div className={`absolute left-0 right-0 h-[2px] ${COLOR.danger.solid} shadow-[0_0_10px_var(--color-danger-ring)] animate-pulse top-1/2 pointer-events-none`} />
               </div>
 
               <div className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide text-center`}>
                 {cameraError
                   ? "The scanner can't reach your camera. You can still log this item by hand."
+                  : scannerVisibility.showLoading
+                  ? "Initializing camera preview..."
                   : "Align barcode inside the frame to scan"}
               </div>
 

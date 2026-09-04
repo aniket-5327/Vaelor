@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { OnboardingAnswers, FoodLog } from "../types";
 import { generatePhysiqueReportFallback, runPhysiqueCore, calculateSuggestedTargetWeight } from "../utils/bioCalculators";
-import { evaluateProtocolRisk } from "../utils/protocolRiskEngine";
+import { evaluateProtocolRisk, parseTimelineWeeks } from "../utils/protocolRiskEngine";
 import { describePhysiqueQuadrant } from "../utils/physiqueNarratives";
 import { formatWeight, formatPercentage } from "../utils/formatters";
 import { isLogOnAdherenceDay } from "../utils/timeTracker";
@@ -179,6 +179,16 @@ export default function ResultsDashboard({
     setShowTimelineModal(false);
   };
 
+  const handleAdoptRecommendedTimeline = (weeks: number) => {
+    const timelineStr = `${weeks} Weeks`;
+    if (showSandbox) {
+      setDraft({ targetTimeline: timelineStr });
+    } else {
+      onUpdateAnswers({ targetTimeline: timelineStr });
+    }
+    setShowRiskAdvisory(false);
+  };
+
   // Shared expand/info system for the four diagnostic cards (TDEE, Muscle, Mass
   // Index, Body Fat Range). Extends the Body Fat Range modal that already existed
   // instead of forking a new pattern per card.
@@ -272,21 +282,8 @@ export default function ResultsDashboard({
     ? draftAnswers.targetWeight
     : suggestedWeight;
   const targetWeightVal = massTargetMode === "suggested" ? suggestedWeight : customTargetWeight;
-  const deltaWeight = Number((targetWeightVal - currWeight).toFixed(1));
-
-  let timelineWeeks = 12;
-  const tlStr = (draftAnswers.targetTimeline || "12 Weeks").toLowerCase().trim();
-  if (/\b(4\s*weeks?|1\s*months?)\b/.test(tlStr)) timelineWeeks = 4;
-  else if (/\b(8\s*weeks?|2\s*months?)\b/.test(tlStr)) timelineWeeks = 8;
-  else if (/\b(12\s*weeks?|3\s*months?)\b/.test(tlStr)) timelineWeeks = 12;
-  else if (/\b(16\s*weeks?|4\s*months?)\b/.test(tlStr)) timelineWeeks = 16;
-  else if (/\b(24\s*weeks?|6\s*months?)\b/.test(tlStr)) timelineWeeks = 24;
-  else if (/\b(1\s*year|12\s*months?)\b/.test(tlStr)) timelineWeeks = 52;
-
-  const weeklyPaceNum = timelineWeeks > 0 ? deltaWeight / timelineWeeks : 0;
-  const weeklyPaceStr = deltaWeight === 0
-    ? "0.0 kg/wk (Maintain)"
-    : `${weeklyPaceNum > 0 ? "+" : ""}${weeklyPaceNum.toFixed(2)} kg/wk`;
+  const deltaWeight = targetWeightVal - currWeight;
+  const timelineWeeks = parseTimelineWeeks(draftAnswers.targetTimeline);
 
   const protocolRisk = evaluateProtocolRisk({
     currentWeight: currWeight,
@@ -298,9 +295,23 @@ export default function ResultsDashboard({
     isFloorClamped: (displayMetrics as any).isFloorClamped,
   });
 
+  const weeklyPaceStr = Math.abs(deltaWeight) <= 0.2
+    ? "0.00 kg/wk (Maintain)"
+    : `${protocolRisk.weeklyRateKg > 0 ? "+" : ""}${protocolRisk.weeklyRateKg.toFixed(2)} kg/wk`;
+
+  const formattedWeeklyRatePct = Math.round(protocolRisk.weeklyRatePct * 100) % 10 === 0
+    ? protocolRisk.weeklyRatePct.toFixed(1)
+    : protocolRisk.weeklyRatePct.toFixed(2);
+
+  // Compact presentation to eliminate mobile truncation (Instruction 10)
   const weeklyScaleDisplay =
-    deltaWeight === 0 || Math.abs(deltaWeight) <= 0.2
+    Math.abs(deltaWeight) <= 0.2
       ? "Maintain ±0.25 kg"
+      : `${protocolRisk.weeklyRateKg > 0 ? "+" : ""}${protocolRisk.weeklyRateKg.toFixed(2)} kg/wk (${protocolRisk.weeklyRateKg > 0 ? "+" : "-"}${protocolRisk.weeklyRatePct.toFixed(1)}%)`;
+
+  const weeklyScaleFullTitle =
+    Math.abs(deltaWeight) <= 0.2
+      ? "Maintenance / Recomp (±0.25 kg net)"
       : `${protocolRisk.weeklyRateKg > 0 ? "+" : ""}${protocolRisk.weeklyRateKg.toFixed(2)} kg/week (${protocolRisk.weeklyRateKg > 0 ? "+" : "-"}${protocolRisk.weeklyRatePct.toFixed(2)}% BW/week)`;
 
   // Safe bounds: BMI 18.5 - 32.0 and +-30% of current weight
@@ -775,14 +786,24 @@ export default function ResultsDashboard({
               <span className={`${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary} shrink-0`}>Current Protocol</span>
               <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
                 {protocolRisk.status === "unsafe" ? (
-                  <span className={`${badge("danger")} whitespace-nowrap shrink-0`}>
-                    High Risk
+                  <span className={`${badge("danger")} whitespace-nowrap shrink-0 font-semibold`}>
+                    Unsafe Pace
                   </span>
                 ) : protocolRisk.status === "aggressive" ? (
-                  <span className={`${badge("warning")} whitespace-nowrap shrink-0`}>
-                    Aggressive
+                  <span className={`${badge("warning")} whitespace-nowrap shrink-0 font-semibold`}>
+                    Aggressive Pace
                   </span>
                 ) : null}
+                {protocolRisk.isFloorClamped && (
+                  <span className={`${badge("warning")} whitespace-nowrap shrink-0 font-semibold`}>
+                    Floor-Restricted
+                  </span>
+                )}
+                {protocolRisk.isCeilingClamped && (
+                  <span className={`${badge("warning")} whitespace-nowrap shrink-0 font-semibold`}>
+                    Ceiling-Restricted
+                  </span>
+                )}
                 <span className={`${badge(displayColors.variant)} whitespace-nowrap shrink-0`}>
                   {displayColors.label}
                 </span>
@@ -795,8 +816,8 @@ export default function ResultsDashboard({
                 <AnimatedCounter value={displayMetrics.targetCalories} /> <span className={`${TYPE.label}`}>kcal/day</span>
               </h1>
               <div className="flex items-center gap-2 mt-2">
-                <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.success.solid} shrink-0`} />
-                <span className={`text-xs ${COLOR.success.text} font-medium tracking-wide`}>
+                <span className={`w-1.5 h-1.5 ${RADIUS.full} ${protocolRisk.isFloorClamped || protocolRisk.isCeilingClamped ? COLOR.warning.solid : COLOR.success.solid} shrink-0`} />
+                <span className={`text-xs ${protocolRisk.isFloorClamped || protocolRisk.isCeilingClamped ? COLOR.warning.text : COLOR.success.text} font-medium tracking-wide`}>
                   {todayConsumedCals.toLocaleString()} / {dailyTargetCals.toLocaleString()} kcal · {caloriesRemainingText}
                 </span>
               </div>
@@ -805,7 +826,7 @@ export default function ResultsDashboard({
             <div className={`grid grid-cols-2 gap-4 border-t ${BORDER.hairline} pt-3`}>
               <div className="min-w-0">
                 <span className={`${TYPE.label} whitespace-nowrap`}>Weekly Scale</span>
-                <span className={`${TYPE.body.emphasis} block mt-1 truncate`} title={weeklyScaleDisplay}>
+                <span className={`${TYPE.body.emphasis} block mt-1 truncate`} title={weeklyScaleFullTitle} aria-label={weeklyScaleFullTitle}>
                   {weeklyScaleDisplay}
                 </span>
               </div>
@@ -817,7 +838,7 @@ export default function ResultsDashboard({
               >
                 <div className="flex items-center gap-1">
                   <span className={`${TYPE.label} whitespace-nowrap group-hover:${TEXT.primary} transition-colors`}>Target Timeline</span>
-                  <ChevronRight className={`w-3 h-3 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-transform group-hover:translate-x-0.5`} />
+                  <ChevronRight className={`w-3.5 h-3.5 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-transform group-hover:translate-x-0.5`} />
                 </div>
                 <span className={`${TYPE.body.emphasis} block mt-1 text-left`}>
                   {displayAnswers.targetTimeline || "12 Weeks"}
@@ -826,12 +847,12 @@ export default function ResultsDashboard({
             </div>
 
             {/* Compact Tappable Protocol Risk Warning / Advisory */}
-            {protocolRisk.status !== "optimal" && (
+            {(protocolRisk.status !== "optimal" || protocolRisk.isCeilingClamped) && (
               <div className={`pt-3 border-t ${BORDER.hairline}`}>
                 <button
                   type="button"
                   onClick={() => setShowRiskAdvisory(prev => !prev)}
-                  className={`w-full flex items-center justify-between text-left p-2.5 ${RADIUS.sm} transition-colors ${
+                  className={`w-full text-left p-2.5 ${RADIUS.sm} transition-colors ${
                     protocolRisk.status === "unsafe"
                       ? "bg-[var(--color-danger-tint)]/60 hover:bg-[var(--color-danger-tint)] border border-[var(--color-danger-border)]/40"
                       : "bg-[var(--color-warning-tint)]/60 hover:bg-[var(--color-warning-tint)] border border-[var(--color-warning-border)]/40"
@@ -839,21 +860,37 @@ export default function ResultsDashboard({
                   aria-expanded={showRiskAdvisory}
                   aria-label="Protocol pace advisory"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className={`w-2 h-2 ${RADIUS.full} shrink-0 ${protocolRisk.status === "unsafe" ? COLOR.danger.solid : COLOR.warning.solid}`} />
-                    <span className={`text-xs font-medium truncate ${protocolRisk.status === "unsafe" ? COLOR.danger.text : COLOR.warning.text}`}>
-                      {protocolRisk.isFloorClamped
-                        ? "Caloric Floor Alert · Pace infeasible"
-                        : protocolRisk.status === "unsafe"
-                        ? "High-Risk Pace · Exceeds guidelines"
-                        : "Aggressive Pace Advisory"}
-                    </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className={`w-2 h-2 ${RADIUS.full} shrink-0 ${protocolRisk.status === "unsafe" ? COLOR.danger.solid : COLOR.warning.solid}`} />
+                      <span className={`text-xs font-bold uppercase tracking-wider ${protocolRisk.status === "unsafe" ? COLOR.danger.text : COLOR.warning.text}`}>
+                        {protocolRisk.isFloorClamped
+                          ? "FLOOR-RESTRICTED"
+                          : protocolRisk.isCeilingClamped
+                          ? "CEILING-RESTRICTED"
+                          : protocolRisk.status === "unsafe"
+                          ? "UNSAFE PACE"
+                          : "AGGRESSIVE PACE"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <span className={`text-[11px] font-medium ${TEXT.tertiary}`}>
+                        {showRiskAdvisory ? "Close" : "Details"}
+                      </span>
+                      <ChevronRight className={`w-3.5 h-3.5 ${TEXT.tertiary} transition-transform duration-200 ${showRiskAdvisory ? "rotate-90" : ""}`} />
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0 ml-2">
-                    <span className={`text-[11px] ${TEXT.tertiary}`}>
-                      {showRiskAdvisory ? "Close" : "Details"}
-                    </span>
-                    <ChevronRight className={`w-3.5 h-3.5 ${TEXT.tertiary} transition-transform duration-200 ${showRiskAdvisory ? "rotate-90" : ""}`} />
+
+                  <div className={`text-[11px] ${TEXT.secondary} mt-1 pl-3.5 leading-snug`}>
+                    {protocolRisk.isFloorClamped ? (
+                      <>Minimum intake: <strong className={TEXT.primary}>1,200 kcal/day</strong>.</>
+                    ) : protocolRisk.isCeilingClamped ? (
+                      <>Maximum intake: <strong className={TEXT.primary}>4,500 kcal/day</strong>.</>
+                    ) : protocolRisk.status === "unsafe" ? (
+                      <><strong className={TEXT.primary}>{formattedWeeklyRatePct}% BW/week</strong> is too fast.</>
+                    ) : (
+                      <><strong className={TEXT.primary}>{formattedWeeklyRatePct}% BW/week</strong> exceeds the safe limit.</>
+                    )}
                   </div>
                 </button>
 
@@ -874,115 +911,132 @@ export default function ResultsDashboard({
                             <span>{protocolRisk.headline}</span>
                           </div>
                           <div className={`${TEXT.secondary} text-[11px] leading-relaxed`}>
-                            Pacing breakdown comparing requested rate, mathematical energy requirement, and Vaelor&apos;s safe protocol:
+                            Pacing breakdown vs. safe protocol limits:
                           </div>
                         </div>
 
-                        {/* Three Concept Cards */}
+                        {/* Four Questions Advisory (Specification 9.1) */}
                         <div className="space-y-1.5">
-                          {/* 1. User-Requested Target */}
+                          {/* 1. What did I select? */}
                           <div className={`p-2 ${RADIUS.sm} ${SURFACE.subtle} border ${BORDER.hairline}`}>
                             <div className="flex items-center justify-between gap-2">
                               <span className={`text-[10px] uppercase font-semibold tracking-wider ${TEXT.tertiary}`}>
-                                1. Requested Target & Pace
+                                1. What did I select?
                               </span>
                               <span className={`text-[11px] font-semibold ${TEXT.primary}`}>
-                                {targetWeightVal} kg in {timelineWeeks} wks
+                                <strong className={TEXT.primary}>{targetWeightVal} kg</strong> in <strong className={TEXT.primary}>{timelineWeeks} wks</strong>
                               </span>
                             </div>
-                            <div className="flex items-center justify-between text-[11px] mt-0.5">
+                            <div className="flex items-center justify-between text-[11px] mt-1">
                               <span className={TEXT.secondary}>Requested Pace:</span>
-                              <span className={`font-medium ${protocolRisk.status === "unsafe" ? COLOR.danger.text : COLOR.warning.text}`}>
+                              <span className={`font-semibold ${protocolRisk.status === "unsafe" ? COLOR.danger.text : protocolRisk.status === "aggressive" ? COLOR.warning.text : COLOR.success.text}`}>
                                 {weeklyScaleDisplay}
                               </span>
                             </div>
+                            <div className={`text-[11px] ${TEXT.tertiary} mt-0.5`}>
+                              {deltaWeight > 0 ? `+${deltaWeight.toFixed(1)}` : deltaWeight.toFixed(1)} kg net change from {currWeight} kg current.
+                            </div>
                           </div>
 
-                          {/* 2. Mathematical Calorie Requirement */}
+                          {/* 2. What does that mathematically require? */}
                           <div className={`p-2 ${RADIUS.sm} ${SURFACE.subtle} border ${BORDER.hairline}`}>
                             <div className="flex items-center justify-between gap-2">
                               <span className={`text-[10px] uppercase font-semibold tracking-wider ${TEXT.tertiary}`}>
-                                2. Mathematical Requirement
+                                2. What does that mathematically require?
                               </span>
-                              <span className={`text-[11px] font-semibold ${protocolRisk.isFloorClamped ? COLOR.danger.text : TEXT.primary}`}>
+                              <span className={`text-[11px] font-bold ${protocolRisk.isFloorClamped ? COLOR.danger.text : TEXT.primary}`}>
                                 {protocolRisk.rawRequiredCalories.toLocaleString()} kcal/day
                               </span>
                             </div>
-                            <div className="flex items-center justify-between text-[11px] mt-0.5">
+                            <div className="flex items-center justify-between text-[11px] mt-1">
                               <span className={TEXT.secondary}>
                                 {displayMetrics.tdee >= protocolRisk.rawRequiredCalories ? "Calculated Energy Deficit:" : "Calculated Energy Surplus:"}
                               </span>
-                              <span className={`font-medium ${TEXT.primary}`}>
+                              <span className={`font-semibold ${TEXT.primary}`}>
                                 {Math.round(displayMetrics.tdee - protocolRisk.rawRequiredCalories) > 0 ? "-" : "+"}
                                 {Math.abs(Math.round(displayMetrics.tdee - protocolRisk.rawRequiredCalories)).toLocaleString()} kcal/day
                               </span>
                             </div>
+                            <div className={`text-[11px] ${TEXT.tertiary} mt-0.5`}>
+                              Based on your <strong className={TEXT.secondary}>{Math.round(displayMetrics.tdee).toLocaleString()} kcal/day</strong> maintenance baseline.
+                            </div>
                           </div>
 
-                          {/* 3. Vaelor Recommended Calorie Protocol */}
+                          {/* 3. What does Vaelor recommend? */}
                           <div className={`p-2 ${RADIUS.sm} ${SURFACE.subtle} border ${BORDER.hairline}`}>
                             <div className="flex items-center justify-between gap-2">
                               <span className={`text-[10px] uppercase font-semibold tracking-wider ${TEXT.tertiary}`}>
-                                3. Vaelor Recommended Protocol
+                                3. What does Vaelor recommend?
                               </span>
-                              <span className={`text-[11px] font-semibold ${COLOR.success.text}`}>
+                              <span className={`text-[11px] font-bold ${protocolRisk.isFloorClamped || protocolRisk.isCeilingClamped ? COLOR.warning.text : COLOR.success.text}`}>
                                 {protocolRisk.recommendedCalories.toLocaleString()} kcal/day
                               </span>
                             </div>
                             {protocolRisk.isFloorClamped ? (
-                              <div className="space-y-1 mt-1.5 pt-1.5 border-t border-hairline text-[11px] leading-relaxed">
-                                <div className={`${COLOR.danger.text} font-medium`}>
-                                  • The 1,200 kcal floor prevents achieving your requested rate in {timelineWeeks} weeks.
+                              <div className="space-y-1.5 mt-1.5 pt-1.5 border-t border-hairline text-[11px] leading-relaxed">
+                                <div className={`${COLOR.warning.text} font-medium`}>
+                                  • Intake clamped to minimum <strong className={COLOR.warning.text}>1,200 kcal/day</strong> floor.
                                 </div>
                                 <div className={TEXT.secondary}>
-                                  • Maximum achievable loss across {timelineWeeks} weeks is ~{protocolRisk.achievableTotalLossKg.toFixed(1)} kg (reaching ~{(currWeight - protocolRisk.achievableTotalLossKg).toFixed(1)} kg instead of {targetWeightVal} kg).
+                                  • Max achievable loss in {timelineWeeks} wks: <strong className={TEXT.primary}>~{protocolRisk.achievableTotalLossKg.toFixed(1)} kg</strong> (reaches ~{(currWeight - protocolRisk.achievableTotalLossKg).toFixed(1)} kg).
                                 </div>
                                 <div className={TEXT.secondary}>
-                                  • Realistic timeline to reach {targetWeightVal} kg at recommended safe pacing (~{protocolRisk.maxRecommendedWeeklyKg.toFixed(2)} kg/wk, ≤1.00% BW/wk): <strong className={TEXT.primary}>~{protocolRisk.projectedRealisticWeeks} weeks</strong>.
+                                  • Recommended Safe Timeline: <strong className={TEXT.primary}>~{protocolRisk.projectedRealisticWeeks} weeks</strong> (~{protocolRisk.maxRecommendedWeeklyKg.toFixed(2)} kg/wk).
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleAdoptRecommendedTimeline(protocolRisk.projectedRealisticWeeks)}
+                                  className={`mt-2 w-full py-1.5 px-2.5 ${RADIUS.sm} bg-[var(--surface-hover)] hover:bg-[var(--surface-active)] border border-[var(--border-strong)] text-[11px] font-semibold ${TEXT.primary} transition-colors flex items-center justify-center gap-1.5`}
+                                >
+                                  Adopt ~{protocolRisk.projectedRealisticWeeks}-Week Safe Timeline
+                                </button>
+                              </div>
+                            ) : protocolRisk.isCeilingClamped ? (
+                              <div className="space-y-1.5 mt-1.5 pt-1.5 border-t border-hairline text-[11px] leading-relaxed">
+                                <div className={`${COLOR.warning.text} font-medium`}>
+                                  • Intake capped at maximum <strong className={COLOR.warning.text}>4,500 kcal/day</strong> ceiling.
+                                </div>
+                                <div className={TEXT.secondary}>
+                                  • Preserves optimal hypertrophy surplus while protecting metabolic comfort.
                                 </div>
                               </div>
+                            ) : protocolRisk.status === "unsafe" && protocolRisk.projectedRealisticWeeks > timelineWeeks ? (
+                              <div className="space-y-1.5 mt-1.5 pt-1.5 border-t border-hairline text-[11px] leading-relaxed">
+                                <div className={TEXT.secondary}>
+                                  • Recommended Safe Timeline: <strong className={TEXT.primary}>~{protocolRisk.projectedRealisticWeeks} weeks</strong> to reach {targetWeightVal} kg safely (~{protocolRisk.maxRecommendedWeeklyKg.toFixed(2)} kg/wk).
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleAdoptRecommendedTimeline(protocolRisk.projectedRealisticWeeks)}
+                                  className={`mt-2 w-full py-1.5 px-2.5 ${RADIUS.sm} bg-[var(--surface-hover)] hover:bg-[var(--surface-active)] border border-[var(--border-strong)] text-[11px] font-semibold ${TEXT.primary} transition-colors flex items-center justify-center gap-1.5`}
+                                >
+                                  Adopt ~{protocolRisk.projectedRealisticWeeks}-Week Safe Timeline
+                                </button>
+                              </div>
                             ) : (
-                              <div className="space-y-1 mt-1 pt-1 border-t border-hairline text-[11px] leading-relaxed">
-                                {protocolRisk.projectedRealisticWeeks > timelineWeeks ? (
-                                  <div className={TEXT.secondary}>
-                                    • Realistic timeline to reach {targetWeightVal} kg within evidence-based pacing (~{protocolRisk.maxRecommendedWeeklyKg.toFixed(2)} kg/wk): <strong className={TEXT.primary}>~{protocolRisk.projectedRealisticWeeks} weeks</strong>.
-                                  </div>
-                                ) : (
-                                  <div className={TEXT.secondary}>
-                                    • Prescribed intake within recommended nutritional bounds.
-                                  </div>
-                                )}
+                              <div className={`mt-1 pt-1 border-t border-hairline text-[11px] ${TEXT.secondary}`}>
+                                Prescribed intake aligns with recommended nutritional guidelines.
                               </div>
                             )}
                           </div>
-                        </div>
 
-                        {/* Details bullets if any additional info */}
-                        {protocolRisk.details.length > 0 && !protocolRisk.isFloorClamped && (
-                          <div className="space-y-1 pt-1">
-                            {protocolRisk.details.map((d, i) => (
-                              <div key={i} className={`flex items-start gap-1.5 ${TEXT.secondary} text-[11px] leading-relaxed`}>
-                                <span className="text-zinc-500 shrink-0">•</span>
-                                <span>{d}</span>
+                          {/* 4. What could happen if I pursue the requested pace? */}
+                          {protocolRisk.implications.length > 0 && (
+                            <div className={`p-2 ${RADIUS.sm} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+                              <div className={`text-[10px] uppercase font-semibold tracking-wider ${TEXT.tertiary} mb-1`}>
+                                4. What could happen if I pursue the requested pace?
                               </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Physiological Context */}
-                        {protocolRisk.implications.length > 0 && (
-                          <div className={`pt-2 border-t ${BORDER.hairline} space-y-1`}>
-                            <div className={`text-[10px] font-semibold uppercase tracking-wider ${TEXT.tertiary}`}>
-                              Physiological & Training Context
+                              <div className="space-y-1">
+                                {protocolRisk.implications.map((imp, i) => (
+                                  <div key={i} className={`flex items-start gap-1.5 ${TEXT.secondary} text-[11px] leading-relaxed`}>
+                                    <span className="text-zinc-500 shrink-0">•</span>
+                                    <span>{imp}</span>
+                                  </div>
+                                ))}
+                              </div>
                             </div>
-                            {protocolRisk.implications.map((imp, i) => (
-                              <div key={i} className={`flex items-start gap-1.5 ${TEXT.secondary} text-[11px] leading-relaxed`}>
-                                <span className="text-zinc-500 shrink-0">•</span>
-                                <span>{imp}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
                     </motion.div>
                   )}
@@ -1285,7 +1339,15 @@ export default function ResultsDashboard({
                         ({deltaWeight > 0 ? `+${deltaWeight.toFixed(1)}` : deltaWeight < 0 ? deltaWeight.toFixed(1) : "0"} kg net)
                       </span>
                     </div>
-                    <span className={`${FONT.mono} text-xs font-semibold ${deltaWeight < 0 ? COLOR.danger.text : deltaWeight > 0 ? COLOR.success.text : TEXT.tertiary}`}>
+                    <span className={`${FONT.mono} text-xs font-semibold ${
+                      protocolRisk.status === "unsafe"
+                        ? COLOR.danger.text
+                        : protocolRisk.status === "aggressive"
+                        ? COLOR.warning.text
+                        : Math.abs(deltaWeight) <= 0.2
+                        ? TEXT.tertiary
+                        : COLOR.success.text
+                    }`}>
                       {weeklyPaceStr}
                     </span>
                   </div>
@@ -1313,11 +1375,13 @@ export default function ResultsDashboard({
 
                   {massTargetMode === "suggested" && (
                     <p className={`${TYPE.body.secondary} text-[11px] leading-relaxed`}>
-                      {draftAnswers.goal === "Fat Loss"
-                        ? `Suggested target for ${draftAnswers.gender === "female" ? "20%" : "12%"} body fat over ${draftAnswers.targetTimeline || "12 Weeks"} (max 1.0%/week).`
-                        : draftAnswers.goal === "Muscle Gain"
-                        ? `Hypertrophy progression for ${draftAnswers.trainingExperience || "0–1 YEARS"} experience over ${draftAnswers.targetTimeline || "12 Weeks"}.`
-                        : "Recomposition targets current body mass while reducing body fat percentage."}
+                      {draftAnswers.goal === "Fat Loss" ? (
+                        <>Suggested target for <strong className={TEXT.primary}>{draftAnswers.gender === "female" ? "20%" : "12%"}</strong> body fat over <strong className={TEXT.primary}>{draftAnswers.targetTimeline || "12 Weeks"}</strong> (max <strong className={TEXT.primary}>0.75%/week</strong>).</>
+                      ) : draftAnswers.goal === "Muscle Gain" ? (
+                        <>Hypertrophy progression for <strong className={TEXT.primary}>{draftAnswers.trainingExperience || "0–1 YEARS"}</strong> experience over <strong className={TEXT.primary}>{draftAnswers.targetTimeline || "12 Weeks"}</strong>.</>
+                      ) : (
+                        "Recomposition targets current body mass while reducing body fat percentage."
+                      )}
                     </p>
                   )}
                 </div>

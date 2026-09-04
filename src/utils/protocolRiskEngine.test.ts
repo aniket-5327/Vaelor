@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { evaluateProtocolRisk, parseTimelineWeeks } from "./protocolRiskEngine";
+import { calculateSuggestedTargetWeight, runPhysiqueCore } from "./bioCalculators";
 
 describe("protocolRiskEngine", () => {
   const baseBiometrics = {
@@ -33,6 +34,21 @@ describe("protocolRiskEngine", () => {
       expect(parseTimelineWeeks("nonsense")).toBe(12);
       expect(parseTimelineWeeks(0)).toBe(12);
       expect(parseTimelineWeeks(-5)).toBe(12);
+    });
+
+    it("handles fractional weeks deterministically (FINDING-01)", () => {
+      expect(parseTimelineWeeks("0.5 Weeks")).toBe(1);
+      expect(parseTimelineWeeks("2.5 Weeks")).toBe(3);
+      expect(parseTimelineWeeks("8.5 Weeks")).toBe(9);
+      expect(parseTimelineWeeks("52.5 Weeks")).toBe(53);
+    });
+
+    it("falls back safely for negative or malformed fractional values (FINDING-01)", () => {
+      expect(parseTimelineWeeks("-0.5 Weeks")).toBe(12);
+      expect(parseTimelineWeeks("-2.5 Weeks")).toBe(12);
+      expect(parseTimelineWeeks("2..5 Weeks")).toBe(12);
+      expect(parseTimelineWeeks("2.5.5 Weeks")).toBe(12);
+      expect(parseTimelineWeeks(".. Weeks")).toBe(12);
     });
   });
 
@@ -130,18 +146,18 @@ describe("protocolRiskEngine", () => {
 
   describe("Gains — Rate & Feasibility Classification", () => {
     it("classifies optimal gain (<= 0.25% BW/week)", () => {
-      // 66 kg -> 68 kg in 12 weeks = +0.17 kg/wk (0.25% BW/wk)
+      // 66 kg -> 67.5 kg in 12 weeks = +0.13 kg/wk (0.19% BW/wk)
       const res = evaluateProtocolRisk({
         currentWeight: 66,
-        targetWeight: 68,
+        targetWeight: 67.5,
         targetTimeline: "12 Weeks",
         tdee: 2294,
-        calculatedTargetCalories: 2478,
+        calculatedTargetCalories: 2437,
       });
 
       expect(res.status).toBe("optimal");
-      expect(res.weeklyRateKg).toBe(0.17);
-      expect(res.weeklyRatePct).toBe(0.25);
+      expect(res.weeklyRateKg).toBe(0.13);
+      expect(res.weeklyRatePct).toBe(0.19);
       expect(res.reasonCode).toBe("OPTIMAL");
       expect(res.projectedRealisticWeeks).toBe(12);
     });
@@ -206,6 +222,41 @@ describe("protocolRiskEngine", () => {
       expect(res.status).toBe("optimal");
       expect(res.weeklyRateKg).toBe(0);
       expect(res.reasonCode).toBe("MAINTENANCE");
+    });
+
+    it("preserves floor-clamped provenance in maintenance and recomp path while remaining optimal (FINDING-04)", () => {
+      // rawRequiredCalories < 1200, deltaWeight approximately 0
+      const res = evaluateProtocolRisk({
+        currentWeight: 40,
+        targetWeight: 40,
+        timelineWeeks: 12,
+        tdee: 1250,
+        calculatedTargetCalories: 1200,
+        rawRequiredCalories: 1150,
+      });
+
+      expect(res.status).toBe("optimal");
+      expect(res.isFloorClamped).toBe(true);
+      expect(res.rawRequiredCalories).toBe(1150);
+      expect(res.recommendedCalories).toBe(1200);
+      expect(res.reasonCode).toBe("MAINTENANCE");
+    });
+
+    it("evaluates high-TDEE ceiling-clamped protocol (>4500 kcal) while remaining optimal for safe pacing (FINDING-03)", () => {
+      // deltaWeight within optimal gain pacing (<=0.25%/wk), but required calories > 4500
+      const res = evaluateProtocolRisk({
+        currentWeight: 120,
+        targetWeight: 122,
+        timelineWeeks: 12,
+        tdee: 4400,
+        calculatedTargetCalories: 4500,
+        rawRequiredCalories: 4583,
+      });
+
+      expect(res.status).toBe("optimal");
+      expect(res.isCeilingClamped).toBe(true);
+      expect(res.rawRequiredCalories).toBe(4583);
+      expect(res.recommendedCalories).toBe(4500);
     });
 
     it("handles missing or invalid target weight safely", () => {
@@ -432,6 +483,185 @@ describe("protocolRiskEngine", () => {
       expect(bulkUnsafe.status).toBe("unsafe");
       // Realistic weeks at 0.50% BW/wk (0.50 kg/wk): 6 kg / 0.50 = 12 weeks
       expect(bulkUnsafe.projectedRealisticWeeks).toBe(12);
+    });
+  });
+
+  describe("Specification v2.0.0-SPEC — Section 13 Mandatory Edge-Case Fixtures", () => {
+    it("Fixture 1: 77 kg -> 72.4 kg over 8 weeks (Suggested Target Bug resolved)", () => {
+      const suggested = calculateSuggestedTargetWeight({
+        weight: 77,
+        height: 178,
+        age: 30,
+        gender: "male",
+        activityLevel: "3–4 DAYS/WEEK",
+        bodyFatPercentage: 20,
+        goal: "Fat Loss",
+        targetTimeline: "8 Weeks",
+      });
+      expect(suggested).toBe(72.4); // Bounded at 0.75% optimal, NOT 70.8
+      const risk = evaluateProtocolRisk({
+        currentWeight: 77,
+        targetWeight: 72.4,
+        timelineWeeks: 8,
+        tdee: 2466,
+        calculatedTargetCalories: 1834,
+      });
+      expect(risk.status).toBe("optimal");
+    });
+
+    it("Fixture 2: 77 kg -> 72.0 kg over 8 weeks", () => {
+      const res72_8 = evaluateProtocolRisk({
+        currentWeight: 77,
+        targetWeight: 72.0,
+        timelineWeeks: 8,
+        tdee: 2466,
+        calculatedTargetCalories: 1778,
+      });
+      expect(res72_8.weeklyRateKg).toBe(-0.63);
+      expect(res72_8.weeklyRatePct).toBe(0.81);
+      expect(res72_8.status).toBe("aggressive");
+    });
+
+    it("Fixture 3: 77 kg -> 72.5 kg over 8 weeks", () => {
+      const res725_8 = evaluateProtocolRisk({
+        currentWeight: 77,
+        targetWeight: 72.5,
+        timelineWeeks: 8,
+        tdee: 2466,
+        calculatedTargetCalories: 1847,
+      });
+      expect(res725_8.weeklyRateKg).toBe(-0.56);
+      expect(res725_8.weeklyRatePct).toBe(0.73);
+      expect(res725_8.status).toBe("optimal");
+    });
+
+    it("Fixture 4: 77 kg -> 72.0 kg over 4 weeks (Floor Breach)", () => {
+      const res72_4 = evaluateProtocolRisk({
+        currentWeight: 77,
+        targetWeight: 72.0,
+        timelineWeeks: 4,
+        tdee: 2466,
+        calculatedTargetCalories: 1200,
+      });
+      expect(res72_4.weeklyRateKg).toBe(-1.25);
+      expect(res72_4.weeklyRatePct).toBe(1.62);
+      expect(res72_4.rawRequiredCalories).toBe(1091);
+      expect(res72_4.isFloorClamped).toBe(true);
+      expect(res72_4.status).toBe("unsafe");
+    });
+
+    it("Fixture 5: 80 kg male / 5 days per week / Fat Loss / 12 weeks", () => {
+      const res80 = runPhysiqueCore({
+        firstName: "Test",
+        weight: 80,
+        height: 180,
+        age: 30,
+        gender: "male",
+        activityLevel: "5 DAYS/WEEK",
+        bodyFatPercentage: 18,
+        goal: "Fat Loss",
+        trainingExperience: "1–2 YEARS",
+        biggestFrustrations: [],
+        desiredPhysiqueStyle: "Lean aesthetic",
+        targetTimeline: "12 Weeks",
+      });
+      expect(res80.tdee).toBe(2948);
+      expect(res80.targetCalories).toBe(2452);
+    });
+
+    it("Fixture 6: Boundary Fixtures 77 kg / 8 weeks (Optimal limit is 72.38 kg)", () => {
+      expect(evaluateProtocolRisk({ currentWeight: 77, targetWeight: 72.38, timelineWeeks: 8, tdee: 2466, calculatedTargetCalories: 1831 }).status).toBe("optimal");
+      expect(evaluateProtocolRisk({ currentWeight: 77, targetWeight: 72.39, timelineWeeks: 8, tdee: 2466, calculatedTargetCalories: 1832 }).status).toBe("optimal");
+      expect(evaluateProtocolRisk({ currentWeight: 77, targetWeight: 72.37, timelineWeeks: 8, tdee: 2466, calculatedTargetCalories: 1830 }).status).toBe("aggressive");
+    });
+
+    it("Fixture 7: Target equal to current weight", () => {
+      const maint = evaluateProtocolRisk({ currentWeight: 77, targetWeight: 77.0, timelineWeeks: 8, tdee: 2466, calculatedTargetCalories: 2466 });
+      expect(maint.status).toBe("optimal");
+      expect(maint.reasonCode).toBe("MAINTENANCE");
+    });
+
+    it("Fixture 8: Missing target weight", () => {
+      const noTarget = evaluateProtocolRisk({ currentWeight: 77, targetWeight: undefined, timelineWeeks: 8, tdee: 2466, calculatedTargetCalories: 2466 });
+      expect(noTarget.status).toBe("optimal");
+      expect(noTarget.reasonCode).toBe("NO_TARGET");
+    });
+
+    it("Fixture 9: Invalid timeline string", () => {
+      expect(parseTimelineWeeks("invalid_text")).toBe(12);
+      expect(parseTimelineWeeks(-4)).toBe(12);
+    });
+
+    it("Fixture 10: Long timeline (52 weeks and 1 Year)", () => {
+      expect(parseTimelineWeeks("1 Year")).toBe(52);
+      expect(parseTimelineWeeks("52 Weeks")).toBe(52);
+    });
+
+    it("Fixture 11: Extreme loss (100 kg -> 60 kg in 4 weeks)", () => {
+      const extLoss = evaluateProtocolRisk({ currentWeight: 100, targetWeight: 60, timelineWeeks: 4, tdee: 2500, calculatedTargetCalories: 1200 });
+      expect(extLoss.status).toBe("unsafe");
+      expect(extLoss.weeklyRatePct).toBe(10.0);
+    });
+
+    it("Fixture 12: Extreme gain (60 kg -> 90 kg in 4 weeks)", () => {
+      const extGain = evaluateProtocolRisk({ currentWeight: 60, targetWeight: 90, timelineWeeks: 4, tdee: 2000, calculatedTargetCalories: 4500 });
+      expect(extGain.status).toBe("unsafe");
+      expect(extGain.weeklyRatePct).toBe(12.5);
+    });
+  });
+
+  describe("Specification v2.0.0-SPEC — Section 12.1 Parametric Test Matrix (1,120 Scenarios)", () => {
+    it("proves all 4 invariants across all 1,120 parameter grid permutations", () => {
+      const weights = [40, 50, 60, 70, 77, 80, 90, 100, 120, 140];
+      const workoutFreqs = ["1–2 DAYS/WEEK", "3–4 DAYS/WEEK", "5 DAYS/WEEK", "6–7 DAYS/WEEK"] as const;
+      const goals = ["Fat Loss", "Muscle Gain", "Recomp", "Athletic Performance"] as const;
+      const timelines = ["4 Weeks", "6 Weeks", "8 Weeks", "12 Weeks", "16 Weeks", "24 Weeks", "52 Weeks"];
+
+      let scenarioCount = 0;
+      for (const w of weights) {
+        for (const freq of workoutFreqs) {
+          for (const g of goals) {
+            for (const tl of timelines) {
+              scenarioCount++;
+              const answers = {
+                firstName: "ParametricUser",
+                weight: w,
+                height: 175,
+                age: 28,
+                gender: "male" as const,
+                activityLevel: freq,
+                bodyFatPercentage: 18,
+                goal: g,
+                trainingExperience: "1–2 YEARS" as const,
+                biggestFrustrations: [],
+                desiredPhysiqueStyle: "Lean aesthetic",
+                targetTimeline: tl,
+                massTargetMode: "suggested" as const,
+              };
+
+              const res = runPhysiqueCore(answers);
+
+              // 1. 1200 <= targetCalories <= 4500
+              expect(res.targetCalories).toBeGreaterThanOrEqual(1200);
+              expect(res.targetCalories).toBeLessThanOrEqual(4500);
+
+              // 2. targetCalories === (proteinGrams * 4) + (fatGrams * 9) + (carbGrams * 4)
+              const macroSum = (res.macros.protein.grams * 4) + (res.macros.fats.grams * 9) + (res.macros.carbs.grams * 4);
+              expect(res.targetCalories).toBe(macroSum);
+
+              // 3. If rawTargetCalories < 1200, isFloorClamped === true and status === 'unsafe'
+              if (res.rawTargetCalories < 1200) {
+                expect(res.isFloorClamped).toBe(true);
+                expect(res.protocolRisk.status).toBe("unsafe");
+              }
+
+              // 4. If massTargetMode === 'suggested', status === 'optimal' (Invariant 1)
+              expect(res.protocolRisk.status).toBe("optimal");
+            }
+          }
+        }
+      }
+      expect(scenarioCount).toBe(1120);
     });
   });
 });
