@@ -125,6 +125,17 @@ export default function ResultsDashboard({
     }, 600);
     return () => clearTimeout(commitTimer);
   }, [sandboxDraft, onUpdateAnswers]);
+
+  const sandboxDraftRef = useRef<Partial<OnboardingAnswers> | null>(null);
+  sandboxDraftRef.current = sandboxDraft;
+
+  useEffect(() => {
+    return () => {
+      if (sandboxDraftRef.current && Object.keys(sandboxDraftRef.current).length > 0) {
+        onUpdateAnswers(sandboxDraftRef.current);
+      }
+    };
+  }, [onUpdateAnswers]);
   // While actively previewing, the metric cards / hero / macro plan / detail modals
   // read from the SIMULATED values so the sandbox visibly "connects" to the rest of
   // the dashboard — without writing anything until Apply. Falls back to the real,
@@ -148,7 +159,7 @@ export default function ResultsDashboard({
 
   const [selectedAnalysisItem, setSelectedAnalysisItem] = useState<string | null>(null);
   const [showTimelineModal, setShowTimelineModal] = useState(false);
-  const [massTargetMode, setMassTargetMode] = useState<"suggested" | "custom">("suggested");
+  const massTargetMode: "suggested" | "custom" = draftAnswers.massTargetMode ?? "suggested";
 
   const TIMELINE_OPTIONS = [
     { label: "4 Weeks", subtitle: "Rapid sprint · Higher metabolic deficit/surplus" },
@@ -1029,7 +1040,7 @@ export default function ResultsDashboard({
                   <div className={`flex items-center ${RADIUS.full} border ${BORDER.hairline} ${SURFACE.subtle} p-0.5`}>
                     <button
                       type="button"
-                      onClick={() => setMassTargetMode("suggested")}
+                      onClick={() => setDraft({ massTargetMode: "suggested" })}
                       className={`px-2.5 py-0.5 ${RADIUS.full} text-[11px] font-medium uppercase tracking-wider transition-all ${
                         massTargetMode === "suggested"
                           ? `${SURFACE.hover} ${BORDER.default} ${TEXT.primary} font-bold shadow-sm`
@@ -1040,7 +1051,7 @@ export default function ResultsDashboard({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setMassTargetMode("custom")}
+                      onClick={() => setDraft({ massTargetMode: "custom" })}
                       className={`px-2.5 py-0.5 ${RADIUS.full} text-[11px] font-medium uppercase tracking-wider transition-all ${
                         massTargetMode === "custom"
                           ? `${SURFACE.hover} ${BORDER.default} ${TEXT.primary} font-bold shadow-sm`

@@ -76,7 +76,7 @@ export function calculatePhysiqueCore(
   goal: string,
   trainingExperience: string = "1–2 YEARS",
   desiredPhysiqueStyle: string = "Lean aesthetic",
-  _targetWeight?: number,
+  targetWeight?: number,
   targetTimeline: string = "12 Weeks"
 ) {
   // Defensive clamping and fallbacks to prevent division-by-zero, NaN, or Infinity
@@ -189,26 +189,34 @@ export function calculatePhysiqueCore(
 
   // Target Timeline modifier (robust normalization)
   let timelineMultiplier = 1.0;
+  let timelineWeeks = 12;
   const timelineNormalized = targetTimeline ? targetTimeline.toLowerCase().trim() : "";
   
   if (/\b(4\s*weeks?|1\s*months?)\b/.test(timelineNormalized)) {
     timelineMultiplier = 1.40;
+    timelineWeeks = 4;
   } else if (/\b(8\s*weeks?|2\s*months?)\b/.test(timelineNormalized)) {
     timelineMultiplier = 1.20;
+    timelineWeeks = 8;
   } else if (/\b(12\s*weeks?|3\s*months?)\b/.test(timelineNormalized)) {
     timelineMultiplier = 1.0;
+    timelineWeeks = 12;
   } else if (/\b(16\s*weeks?|4\s*months?)\b/.test(timelineNormalized)) {
     timelineMultiplier = 0.85;
+    timelineWeeks = 16;
   } else if (/\b(24\s*weeks?|6\s*months?)\b/.test(timelineNormalized)) {
     timelineMultiplier = 0.70;
+    timelineWeeks = 24;
   } else if (/\b(1\s*year|12\s*months?)\b/.test(timelineNormalized)) {
     timelineMultiplier = 0.50;
+    timelineWeeks = 52;
   } else {
     // Fallback parser for arbitrary numerical input
     const weeksMatch = timelineNormalized.match(/(\d+)\s*week/);
     const monthsMatch = timelineNormalized.match(/(\d+)\s*month/);
     if (weeksMatch) {
       const weeks = parseInt(weeksMatch[1], 10);
+      timelineWeeks = weeks > 0 ? weeks : 12;
       if (weeks <= 4) timelineMultiplier = 1.40;
       else if (weeks <= 8) timelineMultiplier = 1.20;
       else if (weeks <= 12) timelineMultiplier = 1.0;
@@ -217,6 +225,7 @@ export function calculatePhysiqueCore(
       else timelineMultiplier = 0.50;
     } else if (monthsMatch) {
       const months = parseInt(monthsMatch[1], 10);
+      timelineWeeks = months > 0 ? months * 4 : 12;
       if (months <= 1) timelineMultiplier = 1.40;
       else if (months <= 2) timelineMultiplier = 1.20;
       else if (months <= 3) timelineMultiplier = 1.0;
@@ -225,8 +234,30 @@ export function calculatePhysiqueCore(
       else timelineMultiplier = 0.50;
     }
   }
+  if (timelineWeeks <= 0 || isNaN(timelineWeeks)) timelineWeeks = 12;
 
-  if (goal === "Fat Loss") {
+  if (targetWeight !== undefined && !isNaN(targetWeight) && targetWeight > 0) {
+    const deltaWeight = targetWeight - safeWeight;
+    const weeklyPace = deltaWeight / timelineWeeks;
+    // 7700 kcal per kg body tissue / 7 days = 1100 kcal/day per kg/wk rate
+    const dailyAdjustment = Math.round(weeklyPace * 1100);
+
+    if (deltaWeight < -0.2) {
+      recommendedStrategy = "Cut";
+      targetCalories = tdee + dailyAdjustment;
+    } else if (deltaWeight > 0.2) {
+      recommendedStrategy = "Lean Bulk";
+      targetCalories = tdee + dailyAdjustment;
+    } else {
+      if (goal === "Athletic Performance") {
+        recommendedStrategy = "Maintain";
+        targetCalories = tdee;
+      } else {
+        recommendedStrategy = "Recomp";
+        targetCalories = tdee - 100;
+      }
+    }
+  } else if (goal === "Fat Loss") {
     recommendedStrategy = "Cut";
     const baseDeficit = 1 - deficitFactor;
     const finalDeficit = Math.max(0.10, baseDeficit * timelineMultiplier);
@@ -388,6 +419,13 @@ export function calculatePhysiqueCore(
  * outputs are altered.
  */
 export function runPhysiqueCore(answers: OnboardingAnswers) {
+  const mode = answers.massTargetMode;
+  const suggested = calculateSuggestedTargetWeight(answers);
+  const effectiveTargetWeight =
+    mode === "custom"
+      ? (answers.targetWeight !== undefined && answers.targetWeight > 0 ? answers.targetWeight : suggested)
+      : (mode === "suggested" ? suggested : (answers.targetWeight ?? suggested));
+
   return calculatePhysiqueCore(
     answers.weight,
     answers.height,
@@ -398,7 +436,7 @@ export function runPhysiqueCore(answers: OnboardingAnswers) {
     answers.goal,
     answers.trainingExperience,
     answers.desiredPhysiqueStyle,
-    answers.targetWeight,
+    effectiveTargetWeight,
     answers.targetTimeline
   );
 }

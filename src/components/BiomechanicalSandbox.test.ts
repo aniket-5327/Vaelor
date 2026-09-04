@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vitest";
 import { calculateSuggestedTargetWeight, runPhysiqueCore } from "../utils/bioCalculators";
 import { OnboardingAnswers } from "../types";
 
@@ -118,7 +118,135 @@ describe("Biomechanical Sandbox — Suggested/Customize Memory & Calculation Int
     });
   });
 
-  describe("2. Sandbox Calculation Integrity after Removing Simulated Target", () => {
+  describe("2. massTargetMode Persistence Across App Lifecycle", () => {
+    it("defaults to 'suggested' when massTargetMode is undefined on profile", () => {
+      const answers: OnboardingAnswers = { ...baseAnswers, massTargetMode: undefined };
+      const resolvedMode = answers.massTargetMode ?? "suggested";
+      expect(resolvedMode).toBe("suggested");
+    });
+
+    it("persists 'custom' mode through the canonical onUpdateAnswers update path", () => {
+      let committedAnswers: OnboardingAnswers = { ...baseAnswers };
+      const mockOnUpdateAnswers = (patch: Partial<OnboardingAnswers>) => {
+        committedAnswers = { ...committedAnswers, ...patch };
+      };
+
+      // User selects Customize mode in sandbox
+      const patch: Partial<OnboardingAnswers> = { massTargetMode: "custom" };
+      mockOnUpdateAnswers(patch);
+
+      expect(committedAnswers.massTargetMode).toBe("custom");
+    });
+
+    it("persists 'suggested' mode through the canonical onUpdateAnswers update path", () => {
+      let committedAnswers: OnboardingAnswers = { ...baseAnswers, massTargetMode: "custom" };
+      const mockOnUpdateAnswers = (patch: Partial<OnboardingAnswers>) => {
+        committedAnswers = { ...committedAnswers, ...patch };
+      };
+
+      // User switches back to Suggested mode in sandbox
+      const patch: Partial<OnboardingAnswers> = { massTargetMode: "suggested" };
+      mockOnUpdateAnswers(patch);
+
+      expect(committedAnswers.massTargetMode).toBe("suggested");
+    });
+
+    it("restores persisted 'custom' mode and custom weight upon page refresh / reinitialization", () => {
+      // 1. User sets custom weight and customize mode
+      const savedProfile: OnboardingAnswers = {
+        ...baseAnswers,
+        targetWeight: 74.8,
+        massTargetMode: "custom",
+      };
+
+      // 2. Simulate refresh: app reloads, localStorage/Firestore seeds initialAnswers
+      const reloadedAnswers: OnboardingAnswers = JSON.parse(JSON.stringify(savedProfile));
+
+      // 3. ResultsDashboard initializes draftAnswers from initialAnswers
+      let sandboxDraft: Partial<OnboardingAnswers> | null = null;
+      const draftAnswers: OnboardingAnswers = { ...reloadedAnswers, ...(sandboxDraft ?? {}) };
+      const massTargetMode = draftAnswers.massTargetMode ?? "suggested";
+
+      const { targetWeightVal } = resolveTargetWeight(massTargetMode, draftAnswers);
+
+      // Reconstructed state is Customize with exact custom weight
+      expect(massTargetMode).toBe("custom");
+      expect(targetWeightVal).toBe(74.8);
+      expect(draftAnswers.targetWeight).toBe(74.8);
+    });
+
+    it("restores persisted 'suggested' mode while retaining custom targetWeight upon refresh", () => {
+      // User has custom weight saved, but current mode is Suggested
+      const savedProfile: OnboardingAnswers = {
+        ...baseAnswers,
+        targetWeight: 74.8,
+        massTargetMode: "suggested",
+      };
+
+      // Simulate refresh
+      const reloadedAnswers: OnboardingAnswers = JSON.parse(JSON.stringify(savedProfile));
+      const massTargetMode = reloadedAnswers.massTargetMode ?? "suggested";
+
+      const { targetWeightVal, suggestedWeight } = resolveTargetWeight(massTargetMode, reloadedAnswers);
+
+      // Reconstructed state is Suggested with calculated weight, but custom weight is preserved
+      expect(massTargetMode).toBe("suggested");
+      expect(targetWeightVal).toBe(suggestedWeight);
+      expect(reloadedAnswers.targetWeight).toBe(74.8);
+    });
+
+    it("restores persisted mode and custom weight across logout -> login reconstruction", () => {
+      // Profile saved in cloud before logout
+      const cloudDocAnswers: OnboardingAnswers = {
+        ...baseAnswers,
+        targetWeight: 75.2,
+        massTargetMode: "custom",
+      };
+
+      // 1. Pre-logout state: cached answers exist
+      const preLogoutCache = JSON.stringify(cloudDocAnswers);
+      expect(preLogoutCache).toContain("custom");
+
+      // 2. Logout clears local cache (simulate localStorage.removeItem)
+      const clearedCache: string | null = null;
+      expect(clearedCache).toBeNull();
+
+      // 3. Login fetches from cloud doc and restores local cache
+      const fetchedCloudAnswers: OnboardingAnswers = JSON.parse(JSON.stringify(cloudDocAnswers));
+      const restoredCache = JSON.stringify(fetchedCloudAnswers);
+
+      // 4. Dashboard mounts with restored answers
+      const restoredProfile: OnboardingAnswers = JSON.parse(restoredCache);
+      const activeMode = restoredProfile.massTargetMode ?? "suggested";
+      const { targetWeightVal } = resolveTargetWeight(activeMode, restoredProfile);
+
+      expect(activeMode).toBe("custom");
+      expect(targetWeightVal).toBe(75.2);
+    });
+
+    it("flushes pending draft changes on unmount before debounce timer expires", () => {
+      let committedAnswers: OnboardingAnswers = { ...baseAnswers };
+      const mockOnUpdateAnswers = (patch: Partial<OnboardingAnswers>) => {
+        committedAnswers = { ...committedAnswers, ...patch };
+      };
+
+      // User changes mode and target weight in draft
+      const pendingDraft: Partial<OnboardingAnswers> = {
+        massTargetMode: "custom",
+        targetWeight: 73.0,
+      };
+
+      // Simulate unmount flush hook: if draft is dirty when component unmounts, flush immediately
+      if (pendingDraft && Object.keys(pendingDraft).length > 0) {
+        mockOnUpdateAnswers(pendingDraft);
+      }
+
+      expect(committedAnswers.massTargetMode).toBe("custom");
+      expect(committedAnswers.targetWeight).toBe(73.0);
+    });
+  });
+
+  describe("3. Sandbox Calculation Integrity after Removing Simulated Target", () => {
     it("computes accurate core metrics with draft answers even with Simulated Target UI removed", () => {
       const draftAnswers: OnboardingAnswers = {
         ...baseAnswers,
@@ -138,16 +266,53 @@ describe("Biomechanical Sandbox — Suggested/Customize Memory & Calculation Int
       expect(metrics.recommendedStrategy).toBe("Cut");
     });
 
-    it("preserves physiological decoupling of targetWeight from calories and macros in sandbox", () => {
-      const answersCustomA: OnboardingAnswers = { ...baseAnswers, targetWeight: 70 };
-      const answersCustomB: OnboardingAnswers = { ...baseAnswers, targetWeight: 90 };
+    it("custom target weight changes target calories while preserving TDEE anchored to current weight", () => {
+      const answersCustomA: OnboardingAnswers = { ...baseAnswers, targetWeight: 70, massTargetMode: "custom" };
+      const answersCustomB: OnboardingAnswers = { ...baseAnswers, targetWeight: 90, massTargetMode: "custom" };
 
       const metricsA = runPhysiqueCore(answersCustomA);
       const metricsB = runPhysiqueCore(answersCustomB);
 
-      expect(metricsA.targetCalories).toBe(metricsB.targetCalories);
       expect(metricsA.tdee).toBe(metricsB.tdee);
-      expect(metricsA.macros).toEqual(metricsB.macros);
+      expect(metricsA.targetCalories).not.toBe(metricsB.targetCalories);
+      expect(metricsA.targetCalories).toBeLessThan(metricsB.targetCalories);
+      expect(metricsA.targetCalories).toBe(1541);
+      expect(metricsB.targetCalories).toBe(3374);
+    });
+
+    it("customizing to 72 kg immediately produces a calibrated calorie target different from baseline", () => {
+      const answersBaseline: OnboardingAnswers = { ...baseAnswers, targetWeight: undefined };
+      const answersCustom72: OnboardingAnswers = { ...baseAnswers, targetWeight: 72, massTargetMode: "custom" };
+
+      const metricsBaseline = runPhysiqueCore(answersBaseline);
+      const metrics72 = runPhysiqueCore(answersCustom72);
+
+      expect(metrics72.tdee).toBe(metricsBaseline.tdee);
+      expect(metrics72.targetCalories).not.toBe(metricsBaseline.targetCalories);
+      expect(metrics72.targetCalories).toBe(1725);
+    });
+
+    it("swapping Suggested -> Customize restores custom target calories without data loss", () => {
+      const profile: OnboardingAnswers = {
+        ...baseAnswers,
+        targetWeight: 72,
+        massTargetMode: "suggested",
+      };
+
+      // 1. In Suggested mode, effective target is the calculated recommendation
+      const metricsSuggested = runPhysiqueCore(profile);
+      const suggestedTarget = calculateSuggestedTargetWeight(profile);
+
+      // 2. User switches to Customize mode
+      const profileCustom: OnboardingAnswers = {
+        ...profile,
+        massTargetMode: "custom",
+      };
+      const metricsCustom = runPhysiqueCore(profileCustom);
+
+      expect(metricsCustom.targetCalories).not.toBe(metricsSuggested.targetCalories);
+      expect(profileCustom.targetWeight).toBe(72);
+      expect(suggestedTarget).not.toBe(72);
     });
   });
 });

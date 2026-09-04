@@ -87,17 +87,19 @@ describe("calculatePhysiqueCore", () => {
     });
   });
 
-  describe("Fixture F - Target weight independence for daily nutrition", () => {
-    it("decouples target weight from daily calories and macros", () => {
+  describe("Fixture F - Target weight integration for daily nutrition", () => {
+    it("modulates daily calories based on target weight while keeping TDEE anchored to current weight", () => {
       const withoutTarget = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 20, "Fat Loss", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
       const withTarget = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 20, "Fat Loss", "1–2 YEARS", "Lean aesthetic", 70, "12 Weeks");
       
       expect(withTarget.tdee).toBe(withoutTarget.tdee);
-      expect(withTarget.targetCalories).toBe(withoutTarget.targetCalories);
-      expect(withTarget.proteinRecommendation).toBe(withoutTarget.proteinRecommendation);
-      expect(withTarget.macros.protein).toEqual(withoutTarget.macros.protein);
-      expect(withTarget.macros.fats).toEqual(withoutTarget.macros.fats);
-      expect(withTarget.macros.carbs).toEqual(withoutTarget.macros.carbs);
+      expect(withTarget.targetCalories).toBeLessThan(withoutTarget.targetCalories);
+      expect(withTarget.targetCalories).toBe(1624);
+      expect(withTarget.macros.protein.grams).toBe(withoutTarget.macros.protein.grams);
+      expect(withTarget.macros.protein.calories).toBe(withoutTarget.macros.protein.calories);
+      expect(withTarget.macros.fats.grams).toBe(withoutTarget.macros.fats.grams);
+      expect(withTarget.macros.fats.calories).toBe(withoutTarget.macros.fats.calories);
+      expect(withTarget.macros.carbs.calories).toBe(withTarget.targetCalories - withTarget.macros.protein.calories - withTarget.macros.fats.calories);
     });
   });
 
@@ -372,19 +374,17 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
     }
   });
 
-  it("asserts targetWeight is completely decoupled from daily calories and macros", () => {
+  it("asserts targetWeight dynamically scales daily calories and macros while preserving BMR/TDEE", () => {
     const withoutTarget = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 15, "Fat Loss", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
     const withTarget60 = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 15, "Fat Loss", "1–2 YEARS", "Lean aesthetic", 60, "12 Weeks");
     const withTarget100 = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 15, "Fat Loss", "1–2 YEARS", "Lean aesthetic", 100, "12 Weeks");
 
-    expect(withTarget60.targetCalories).toBe(withoutTarget.targetCalories);
-    expect(withTarget100.targetCalories).toBe(withoutTarget.targetCalories);
-    expect(withTarget60.macros.protein.grams).toBe(withoutTarget.macros.protein.grams);
-    expect(withTarget100.macros.protein.grams).toBe(withoutTarget.macros.protein.grams);
-    expect(withTarget60.macros.carbs.grams).toBe(withoutTarget.macros.carbs.grams);
-    expect(withTarget100.macros.carbs.grams).toBe(withoutTarget.macros.carbs.grams);
-    expect(withTarget60.macros.fats.grams).toBe(withoutTarget.macros.fats.grams);
-    expect(withTarget100.macros.fats.grams).toBe(withoutTarget.macros.fats.grams);
+    expect(withTarget60.tdee).toBe(withoutTarget.tdee);
+    expect(withTarget100.tdee).toBe(withoutTarget.tdee);
+    expect(withTarget60.targetCalories).toBeLessThan(withoutTarget.targetCalories);
+    expect(withTarget100.targetCalories).toBeGreaterThan(withoutTarget.targetCalories);
+    expect(withTarget60.targetCalories).toBe(1200); // Safely clamped to 1200 floor
+    expect(withTarget100.targetCalories).toBe(4500); // Clamped at 4500 kcal safety ceiling
   });
 
   it("verifies all four goals map to their expected strategy and valid calories", () => {
@@ -525,8 +525,8 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
     });
   });
 
-  describe("Target Weight Physiological Decoupling Assertion", () => {
-    it("proves targetWeight produces zero change in BMR, TDEE, calories, and macros", () => {
+  describe("Target Weight Dynamic Calorie Scaling Assertion", () => {
+    it("proves targetWeight modulates target calories and strategy while preserving current BMR and TDEE", () => {
       const baseAnswers: OnboardingAnswers = {
         firstName: "Test",
         gender: "male",
@@ -540,24 +540,26 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
         trainingExperience: "1–2 YEARS",
         biggestFrustrations: ["Plateau"],
         targetTimeline: "12 Weeks",
-        targetWeight: 72
+        targetWeight: 72,
+        massTargetMode: "custom",
       };
 
       const alteredTargetWeightAnswers: OnboardingAnswers = {
         ...baseAnswers,
-        targetWeight: 95
+        targetWeight: 95,
+        massTargetMode: "custom",
       };
 
       const resultA = runPhysiqueCore(baseAnswers);
       const resultB = runPhysiqueCore(alteredTargetWeightAnswers);
 
       expect(resultA.tdee).toBe(resultB.tdee);
-      expect(resultA.targetCalories).toBe(resultB.targetCalories);
-      expect(resultA.proteinRecommendation).toBe(resultB.proteinRecommendation);
-      expect(resultA.macros.protein).toEqual(resultB.macros.protein);
-      expect(resultA.macros.carbs).toEqual(resultB.macros.carbs);
-      expect(resultA.macros.fats).toEqual(resultB.macros.fats);
-      expect(resultA.recommendedStrategy).toBe(resultB.recommendedStrategy);
+      expect(resultA.targetCalories).not.toBe(resultB.targetCalories);
+      expect(resultA.targetCalories).toBeLessThan(resultB.targetCalories);
+      expect(resultA.targetCalories).toBe(1908);
+      expect(resultB.targetCalories).toBe(4016);
+      expect(resultA.recommendedStrategy).toBe("Cut");
+      expect(resultB.recommendedStrategy).toBe("Lean Bulk");
     });
   });
 });

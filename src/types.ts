@@ -17,6 +17,7 @@ export interface OnboardingAnswers {
   desiredPhysiqueStyle: string;
   targetTimeline?: string;
   targetWeight?: number;
+  massTargetMode?: 'suggested' | 'custom';
   weightUnit?: 'kg' | 'lbs';
   heightUnit?: 'cm' | 'ft';
 }
