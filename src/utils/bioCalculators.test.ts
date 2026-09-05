@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calculatePhysiqueCore, runPhysiqueCore, resolveActiveProtocol, normalizeWorkoutFrequency, normalizeTrainingExperience, resolveActivityMultiplier, calculateSuggestedTargetWeight } from "./bioCalculators";
+import { calculatePhysiqueCore, runPhysiqueCore, resolveActiveProtocol, normalizeWorkoutFrequency, normalizeTrainingExperience, resolveActivityMultiplier, calculateSuggestedTargetWeight, generatePhysiqueReportFallback } from "./bioCalculators";
 import { OnboardingAnswers, WorkoutFrequency, TrainingExperience, PhysiqueGoal } from "../types";
 import type { WeeklySnapshot } from "../types";
 import { computeTrainingContext } from "./trainingEngine";
@@ -740,7 +740,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
         expect(proto.protocolRisk.recommendedProtocol.calories).toBe(1894);
         expect(proto.protocolRisk.recommendedProtocol.weeklyRateKg).toBe(-0.59);
         expect(proto.protocolRisk.recommendedProtocol.weeklyRatePct).toBe(0.74);
-        expect(proto.protocolRisk.recommendedProtocol.protocolType).toBe("floor_limited");
+        expect(proto.protocolRisk.recommendedProtocol.protocolType).toBe("direct");
       });
     });
 
@@ -866,7 +866,6 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
 
       const proto = resolveActiveProtocol(answers);
       expect(proto.targetWeight).toBe(75.0);
-      expect(proto.effectiveTargetWeight).toBe(75.0);
       expect(proto.massTargetMode).toBe("custom");
     });
 
@@ -1058,6 +1057,36 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       // Historical snapshot remains completely immutable
       expect(historicalSnapshot.targetCals).toBe(1880);
       expect(historicalSnapshot.targetPro).toBe(141);
+    });
+  });
+
+  describe("Task 42 Narrative Strategy Alignment", () => {
+    it("generates deficit cut narrative when goal is Muscle Gain but active strategy is Cut", () => {
+      const answers: OnboardingAnswers = {
+        firstName: "Test",
+        goal: "Muscle Gain",
+        gender: "male",
+        age: 30,
+        height: 180,
+        weight: 85,
+        activityLevel: "3–4 DAYS/WEEK",
+        bodyFatPercentage: 20,
+        trainingExperience: "1–2 YEARS",
+        biggestFrustrations: ["Plateau"],
+        desiredPhysiqueStyle: "Lean aesthetic",
+        targetTimeline: "12 Weeks",
+        massTargetMode: "custom",
+        targetWeight: 75,
+      };
+
+      const proto = resolveActiveProtocol(answers);
+      expect(proto.recommendedStrategy).toBe("Cut");
+
+      const report = generatePhysiqueReportFallback(answers, proto);
+      expect(report.executiveSummary).toContain("sustainable fat loss strategy");
+      expect(report.executiveSummary).toContain("caloric deficit");
+      expect(report.executiveSummary).not.toContain("caloric surplus");
+      expect(report.scienceBasedRecommendations[0]).toContain("fiber");
     });
   });
 });

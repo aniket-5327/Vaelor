@@ -348,6 +348,7 @@ export function MainAppScreen({
                 <Suspense fallback={<ScreenFallback />}>
                   <TrainingScreen
                     answers={answers}
+                    biomechanics={biomechanics}
                     workoutLogs={workoutLogs}
                     workoutTemplates={workoutTemplates}
                     onAddWorkoutLog={onAddWorkoutLog}
@@ -482,7 +483,6 @@ export function MainAppScreen({
           activeSection={activeSection}
           onSectionChange={handleSectionChange}
           onGoogleSignIn={onGoogleSignIn}
-          biomechanics={biomechanics}
           subscriptionState={subscriptionState}
           onEntitlementChange={onEntitlementChange}
           showSyncError={showSyncError}

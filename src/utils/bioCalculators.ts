@@ -381,7 +381,6 @@ export function calculatePhysiqueCore(
     massTargetMode: targetWeight !== undefined && !isNaN(targetWeight) && targetWeight > 0 ? 'custom' : 'suggested',
     targetWeight: effectiveTargetWeight,
     targetTimeline,
-    effectiveTargetWeight,
     deltaWeight,
     timelineWeeks,
     weeklyRateKg: protocolRisk.weeklyRateKg,
@@ -464,7 +463,6 @@ export function resolveActiveProtocol(answers: OnboardingAnswers): ActiveProtoco
     massTargetMode: mode,
     targetWeight: effectiveTargetWeight,
     targetTimeline,
-    effectiveTargetWeight,
   };
 }
 
@@ -476,9 +474,9 @@ export function runPhysiqueCore(answers: OnboardingAnswers): ActiveProtocol {
   return resolveActiveProtocol(answers);
 }
 
-export function generatePhysiqueReportFallback(answers: any, biomechanics: any) {
-  const safeAnswers = answers || {};
-  const goalText = safeAnswers.goal || "Recomp";
+export function generatePhysiqueReportFallback(answers: OnboardingAnswers, biomechanics: ActiveProtocol) {
+  const safeAnswers = answers || ({} as OnboardingAnswers);
+  const activeStrategy = biomechanics?.recommendedStrategy || "Recomp";
   const experience = safeAnswers.trainingExperience || "1–2 Years";
   
   let frustration = "Plateau";
@@ -486,10 +484,10 @@ export function generatePhysiqueReportFallback(answers: any, biomechanics: any) 
     frustration = safeAnswers.biggestFrustrations.join(" and ");
   } else if (safeAnswers.biggestFrustrations && typeof safeAnswers.biggestFrustrations === "string") {
     frustration = safeAnswers.biggestFrustrations;
-  } else if (safeAnswers.biggestFrustration && typeof safeAnswers.biggestFrustration === "string") {
-    frustration = safeAnswers.biggestFrustration;
-  } else if (safeAnswers.biggestFrustration && Array.isArray(safeAnswers.biggestFrustration) && safeAnswers.biggestFrustration.length > 0) {
-    frustration = safeAnswers.biggestFrustration.join(" and ");
+  } else if ((safeAnswers as any).biggestFrustration && typeof (safeAnswers as any).biggestFrustration === "string") {
+    frustration = (safeAnswers as any).biggestFrustration;
+  } else if ((safeAnswers as any).biggestFrustration && Array.isArray((safeAnswers as any).biggestFrustration) && (safeAnswers as any).biggestFrustration.length > 0) {
+    frustration = (safeAnswers as any).biggestFrustration.join(" and ");
   }
 
   const weight = safeAnswers.weight || safeAnswers.targetWeight || 70;
@@ -498,16 +496,15 @@ export function generatePhysiqueReportFallback(answers: any, biomechanics: any) 
   const style = safeAnswers.desiredPhysiqueStyle || "Lean aesthetic";
   const timeline = safeAnswers.targetTimeline || "12 Weeks";
 
-  let exec = `Your current starting point is a great foundation for your ${goalText.toLowerCase()} goal. With a realistic baseline, we can adjust your training and nutrition to help you overcome your current ${frustration.toLowerCase()} and deliver continuous progress.`;
-  
-  if (goalText === 'Fat Loss') {
+  let exec: string;
+  if (activeStrategy === 'Cut') {
     exec = `We are establishing a sustainable fat loss strategy targeting a ${style.toLowerCase()} physique over a ${timeline} timeline. At ${weight} kg and ~${bf}% body fat, Vaelor recommends a conservative caloric deficit focused on maintaining energy.`;
-  } else if (goalText === 'Muscle Gain') {
+  } else if (activeStrategy === 'Lean Bulk') {
     exec = `We are deploying a controlled approach designed specifically for building a ${style.toLowerCase()} physique over a ${timeline} timeline. Given your ${experience.toLowerCase()} experience level, our plan uses a slight caloric surplus to prioritize steady growth without excessive fat gain.`;
-  } else if (goalText === 'Recomp') {
-    exec = `We are setting up a recomposition protocol to help you lose fat and build muscle simultaneously, aiming for a ${style.toLowerCase()} physique over a ${timeline} timeline. This strategy uses a precise calorie target and high protein to fuel your body effectively.`;
-  } else if (goalText === 'Athletic Performance') {
+  } else if (activeStrategy === 'Athletic Performance' || activeStrategy === 'Maintain') {
     exec = `We are establishing an athletic performance protocol focused on sustaining high training output and strength over a ${timeline} timeline. At ${weight} kg and ~${bf}% body fat, Vaelor recommends an isocaloric nutrition plan prioritizing consistent recovery and functional progression.`;
+  } else {
+    exec = `We are setting up a recomposition protocol to help you lose fat and build muscle simultaneously, aiming for a ${style.toLowerCase()} physique over a ${timeline} timeline. This strategy uses a precise calorie target and high protein to fuel your body effectively.`;
   }
 
   let biology = `To address your primary obstacle of a '${frustration.toLowerCase()}', we've adjusted your targets. For someone with an ${experience.toLowerCase()} background, plateaus often mean we need to fine-tune intake. Optimizing your protein intake around ${biomechanics?.proteinRecommendation || Math.round(weight * 2.0)}g and progressing your workouts will help break through.`;
@@ -520,7 +517,7 @@ export function generatePhysiqueReportFallback(answers: any, biomechanics: any) 
     "Protect your energy levels and recovery by ensuring at least a 48-hour recovery window between intense sessions for the same muscle groups."
   ];
 
-  if (goalText === 'Fat Loss') {
+  if (activeStrategy === 'Cut') {
     recs = [
       "Keep your metabolism active and hunger controlled by prioritizing whole foods and aiming for 25-35 grams of daily fiber.",
       "Include light, steady cardiovascular activity (like brisk walking or light cycling) to burn fat effectively without interfering with muscle recovery.",
@@ -549,10 +546,10 @@ export function generatePhysiqueReportFallback(answers: any, biomechanics: any) 
   let timeframe = `${timeline} of highly consistent execution`;
   let weeklyRate = "0.5% - 0.75% of total body weight change per week";
 
-  if (goalText === 'Muscle Gain') {
+  if (activeStrategy === 'Lean Bulk') {
     timeframe = `${timeline} of continuous, progressive training`;
     weeklyRate = "0.2% - 0.3% of total body weight increase per month";
-  } else if (goalText === 'Recomp') {
+  } else if (activeStrategy === 'Recomp') {
     timeframe = `${timeline} of dedicated body recomposition`;
     weeklyRate = "Net weight maintenance (+/- 0.1 kg per week)";
   }

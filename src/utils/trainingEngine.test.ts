@@ -26,6 +26,7 @@ import { FoodLog, OnboardingAnswers, SleepLog } from "../types";
 import { computeRecoveryData } from "./recoveryEngine";
 import { getAdherenceDateStr } from "./timeTracker";
 import { computeRecommendedSets } from "./trainingEngine";
+import { resolveActiveProtocol } from "./bioCalculators";
 import { installFakeLocalStorage } from "../test/fakeLocalStorage";
 import { createHealthDataConsentRecord, saveHealthDataConsent } from "./consent";
 
@@ -147,5 +148,66 @@ describe("the Recovery Score safety brake", () => {
     expect(data.isLocked).toBe(true);
     expect(data.finalScore).toBe(75);
     expect(sets(data).basis).not.toContain(BRAKE_TEXT);
+  });
+
+  describe("Task 42 Training Strategy Volume Alignment", () => {
+    it("does not apply Muscle Gain volume bump (+1 set) when active strategy is Cut", () => {
+      // Measured audit fixture: weight 85kg, goal "Muscle Gain", custom target 75kg, 12 weeks
+      const bulkAnswers: OnboardingAnswers = {
+        ...ANSWERS,
+        weight: 85,
+        goal: "Muscle Gain",
+        trainingExperience: "1–2 YEARS",
+        massTargetMode: "custom",
+        targetWeight: 75,
+        targetTimeline: "12 Weeks",
+      };
+
+      // When custom target is lower (75kg < 85kg), resolveActiveProtocol produces recommendedStrategy: "Cut"
+      const protocol = resolveActiveProtocol(bulkAnswers);
+      expect(protocol.recommendedStrategy).toBe("Cut");
+
+      // computeRecommendedSets with answers alone: derives active strategy via resolveActiveProtocol
+      const recFromAnswers = computeRecommendedSets("Bench Press", bulkAnswers, [], null);
+      expect(recFromAnswers.recommendedSets).toBe(3); // 3 baseline + 0 (Cut suppresses Muscle Gain bump)
+
+      // computeRecommendedSets with explicit activeProtocol passed:
+      const recFromProtocol = computeRecommendedSets("Bench Press", bulkAnswers, [], null, null, protocol);
+      expect(recFromProtocol.recommendedSets).toBe(3);
+
+      // Baseline verification: standard Muscle Gain with suggested target (surplus) gets 4 sets (3 + 1)
+      const standardBulkAnswers: OnboardingAnswers = {
+        ...ANSWERS,
+        weight: 85,
+        goal: "Muscle Gain",
+        trainingExperience: "1–2 YEARS",
+        massTargetMode: "suggested",
+      };
+      const standardProtocol = resolveActiveProtocol(standardBulkAnswers);
+      expect(standardProtocol.recommendedStrategy).toBe("Lean Bulk");
+      const bulkRec = computeRecommendedSets("Bench Press", standardBulkAnswers, [], null, null, standardProtocol);
+      expect(bulkRec.recommendedSets).toBe(4);
+      expect(bulkRec.basis).toContain("Lean Bulk strategy");
+    });
+
+    it("applies Lean Bulk volume bump (+1 set) when nominal goal is Fat Loss but custom target creates surplus", () => {
+      // Nominal goal is Fat Loss, but custom target weight is 95kg (> 85kg) -> active strategy is Lean Bulk
+      const surplusAnswers: OnboardingAnswers = {
+        ...ANSWERS,
+        weight: 85,
+        goal: "Fat Loss",
+        trainingExperience: "1–2 YEARS",
+        massTargetMode: "custom",
+        targetWeight: 95,
+        targetTimeline: "12 Weeks",
+      };
+
+      const protocol = resolveActiveProtocol(surplusAnswers);
+      expect(protocol.recommendedStrategy).toBe("Lean Bulk");
+
+      const rec = computeRecommendedSets("Bench Press", surplusAnswers, [], null, null, protocol);
+      expect(rec.recommendedSets).toBe(4); // 3 baseline + 1 Lean Bulk strategy
+      expect(rec.basis).toContain("Lean Bulk strategy");
+    });
   });
 });

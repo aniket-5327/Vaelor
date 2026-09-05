@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X, Info, Minus, Plus, Lock, ArrowLeft, ArrowRight, Check } from "lucide-react";
-import { Exercise, OnboardingAnswers, WorkoutLog } from "../../types";
+import { Exercise, OnboardingAnswers, WorkoutLog, ActiveProtocol } from "../../types";
 import { computeRecommendedSets } from "../../utils/trainingEngine";
 import { formatSetCount, formatLoadKg } from "../../utils/formatters";
 import type { RecoveryData } from "../../utils/recoveryEngine";
@@ -22,6 +22,8 @@ interface WorkoutLogModalProps {
   /** Recovery/Progress context (from computeTrainingContext, via MainAppScreen). */
   recoveryData?: RecoveryData | null;
   progressDiagnosis?: ProgressDiagnosisResult | null;
+  /** Active protocol for strategy-dependent volume adjustments (Task 42). */
+  biomechanics?: ActiveProtocol;
   /** Set Recommendations are a Vaelor Plus feature — gated for free/expired users. */
   isPremium: boolean;
   onUnlock: () => void;
@@ -37,6 +39,7 @@ export function WorkoutLogModal({
   recentLogsForExercise,
   recoveryData,
   progressDiagnosis,
+  biomechanics,
   isPremium,
   onUnlock,
   onSave,
@@ -46,8 +49,8 @@ export function WorkoutLogModal({
   // consistent and the progressive-overload signal still works if they upgrade.
   // Only the *display* of the number is gated, not its computation/storage.
   const { recommendedSets, basis } = useMemo(
-    () => computeRecommendedSets(exercise.name, answers, recentLogsForExercise, recoveryData, progressDiagnosis),
-    [exercise.name, answers, recentLogsForExercise, recoveryData, progressDiagnosis]
+    () => computeRecommendedSets(exercise.name, answers, recentLogsForExercise, recoveryData, progressDiagnosis, biomechanics),
+    [exercise.name, answers, recentLogsForExercise, recoveryData, progressDiagnosis, biomechanics]
   );
 
   const initialSets = isPremium ? recommendedSets : FREE_DEFAULT_SETS;

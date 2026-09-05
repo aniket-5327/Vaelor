@@ -21,8 +21,7 @@ export interface ActiveProtocol {
   targetWeight: number;
   targetTimeline: string;
 
-  // Canonical Derived Values (14 fields)
-  effectiveTargetWeight: number;
+  // Canonical Derived Values (13 fields)
   deltaWeight: number;
   timelineWeeks: number;
   weeklyRateKg: number;

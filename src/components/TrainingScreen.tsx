@@ -17,7 +17,7 @@ import { ELEVATION } from "../styles/elevation";
 import { FONT } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
 import { button } from "../styles/buttons";
-import { Exercise, OnboardingAnswers, WorkoutLog, SubscriptionState } from "../types";
+import { Exercise, OnboardingAnswers, WorkoutLog, SubscriptionState, type ActiveProtocol } from "../types";
 import { WorkoutTemplate } from "../utils/workoutTemplates";
 import { isPremiumAccess } from "../utils/subscription";
 import { resolveExerciseByNameOrAlias } from "../utils/exerciseSearch";
@@ -45,6 +45,7 @@ interface TrainingScreenProps {
   subscriptionState?: SubscriptionState | null;
   onNavigateToVaelorPlus?: () => void;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
+  biomechanics?: ActiveProtocol;
 }
 
 type Flow = "search" | "templates" | "recent" | null;
@@ -64,6 +65,7 @@ export function TrainingScreen({
   subscriptionState,
   onNavigateToVaelorPlus,
   onScroll,
+  biomechanics,
 }: TrainingScreenProps) {
   const isPremium = isPremiumAccess(subscriptionState, undefined, getCachedPaidEntitlementVerification());
   const [flow, setFlow] = useState<Flow>(null);
@@ -212,6 +214,7 @@ export function TrainingScreen({
         <TemplateSessionModal
           template={loggingTemplate}
           answers={answers}
+          biomechanics={biomechanics}
           workoutLogs={workoutLogs}
           recoveryData={recoveryData}
           progressDiagnosis={progressDiagnosis}
@@ -236,6 +239,7 @@ export function TrainingScreen({
         <WorkoutLogModal
           exercise={loggingExercise}
           answers={answers}
+          biomechanics={biomechanics}
           recentLogsForExercise={recentLogsForExercise}
           recoveryData={recoveryData}
           progressDiagnosis={progressDiagnosis}

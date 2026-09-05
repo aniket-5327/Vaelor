@@ -754,4 +754,44 @@ describe("protocolRiskEngine", () => {
       expect(scenarioCount).toBe(1120);
     });
   });
+
+  describe("Task 42 Invariants & Recommendation Integrity", () => {
+    it("preserves direct protocolType for feasible, unconstrained recommendations", () => {
+      // Input has unsafe floor breach (e.g. 80 -> 60 in 4 weeks, raw cals < 1200)
+      const res = evaluateProtocolRisk({
+        currentWeight: 80,
+        targetWeight: 60,
+        timelineWeeks: 4,
+        tdee: 2200,
+        calculatedTargetCalories: 1200,
+        rawTargetCalories: 550, // raw required calories breach floor
+      });
+
+      expect(res.status).toBe("unsafe");
+      expect(res.reasonCode).toBe("FLOOR_BREACH");
+      // Recommended protocol extends timeline to a safe pace where safeCalories >= 1200 and <= 4500
+      expect(res.recommendedProtocol).toBeDefined();
+      expect(res.recommendedProtocol.calories).toBeGreaterThanOrEqual(1200);
+      expect(res.recommendedProtocol.calories).toBeLessThanOrEqual(4500);
+      // The recommendation itself is unconstrained and feasible, so protocolType MUST be "direct", not inherited "floor_limited"
+      expect(res.recommendedProtocol.protocolType).toBe("direct");
+    });
+
+    it("does not allow contradictory caller-supplied isFloorClamped: false to suppress a raw required calorie floor breach", () => {
+      // Caller falsely claims isFloorClamped is false when raw required calories < 1200
+      const res = evaluateProtocolRisk({
+        currentWeight: 80,
+        targetWeight: 65,
+        timelineWeeks: 4,
+        tdee: 2000,
+        calculatedTargetCalories: 1200,
+        rawTargetCalories: 900, // < 1200
+        isFloorClamped: false,  // Contradictory flag
+      });
+
+      // Risk engine derives floor breach from raw calories internally; caller flag cannot suppress it
+      expect(res.status).toBe("unsafe");
+      expect(res.reasonCode).toBe("FLOOR_BREACH");
+    });
+  });
 });

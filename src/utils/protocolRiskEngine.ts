@@ -152,7 +152,7 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
   // Maintenance or unconfigured target
   if (inputs.targetWeight === undefined || isNaN(inputs.targetWeight) || inputs.targetWeight <= 0) {
     const rawRequiredCalories = rawProvidedCals !== undefined ? Math.round(rawProvidedCals) : recommendedCalories;
-    const isFloorClamped = inputs.isFloorClamped ?? (rawProvidedCals !== undefined ? rawProvidedCals < 1200 : false);
+    const isFloorClamped = rawRequiredCalories < 1200;
     const isCeilingClamped = rawRequiredCalories > 4500;
     const recommendedProtocol: RecommendedProtocol = {
       calories: recommendedCalories,
@@ -235,9 +235,9 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
     ? Math.round(rawProvidedCals)
     : Math.round(tdee + dailyAdjustment);
 
-  const isFloorClamped = inputs.isFloorClamped !== undefined
-    ? inputs.isFloorClamped
-    : rawRequiredCalories < 1200;
+  // Task 42: Derive floor clamping internally from raw required calories.
+  // Caller-supplied inputs.isFloorClamped cannot override or suppress an actual floor breach.
+  const isFloorClamped = rawRequiredCalories < 1200;
 
   const isCut = deltaWeight < -0.2;
   const isGain = deltaWeight > 0.2;
@@ -414,10 +414,14 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
     ? Number(((Math.abs(deltaWeight) / (safeTimelineWeeks * currentWeight)) * 100).toFixed(2))
     : Number(((Math.abs(achievableWeeklyRate) / currentWeight) * 100).toFixed(2));
 
+  const recProtocolType: ProtocolType = safeCalories < 1200
+    ? 'floor_limited'
+    : (safeCalories > 4500 ? 'pace_limited' : 'direct');
+
   const recommendedProtocol: RecommendedProtocol = {
     calories: safeCalories,
     timelineWeeks: safeTimelineWeeks,
-    protocolType,
+    protocolType: recProtocolType,
     weeklyRateKg: safeWeeklyRateKg,
     weeklyRatePct: safeWeeklyRatePct,
   };

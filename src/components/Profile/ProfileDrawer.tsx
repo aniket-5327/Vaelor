@@ -41,7 +41,6 @@ interface ProfileDrawerProps {
   activeSection: string | null;
   onSectionChange: (section: string | null) => void;
   onGoogleSignIn?: () => Promise<boolean>;
-  biomechanics: any;
   subscriptionState?: SubscriptionState | null;
   onEntitlementChange?: (info: CustomerInfo) => void | Promise<void>;
   showSyncError?: (msg: string) => void;
@@ -63,7 +62,6 @@ export function ProfileDrawer({
   activeSection,
   onSectionChange,
   onGoogleSignIn,
-  biomechanics: _biomechanics,
   subscriptionState,
   onEntitlementChange,
   showSyncError,

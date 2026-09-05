@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { X, Minus, Plus, ArrowLeft, ArrowRight, Check } from "lucide-react";
-import { OnboardingAnswers, WorkoutLog } from "../../types";
+import { OnboardingAnswers, WorkoutLog, ActiveProtocol } from "../../types";
 import { WorkoutTemplate } from "../../utils/workoutTemplates";
 import { computeRecommendedSets } from "../../utils/trainingEngine";
 import { formatSetCount, formatLoadKg } from "../../utils/formatters";
@@ -18,6 +18,8 @@ interface TemplateSessionModalProps {
   workoutLogs: WorkoutLog[];
   recoveryData?: RecoveryData | null;
   progressDiagnosis?: ProgressDiagnosisResult | null;
+  /** Active protocol for strategy-dependent volume adjustments (Task 42). */
+  biomechanics?: ActiveProtocol;
   isPremium: boolean;
   onSave: (logs: WorkoutLog[]) => void;
   onCancel: () => void;
@@ -32,6 +34,7 @@ export function TemplateSessionModal({
   workoutLogs,
   recoveryData,
   progressDiagnosis,
+  biomechanics,
   isPremium,
   onSave,
   onCancel,
@@ -51,9 +54,9 @@ export function TemplateSessionModal({
     () =>
       template.items.map((item) => {
         const recent = workoutLogs.filter((l) => l.exerciseName === item.exerciseName);
-        return computeRecommendedSets(item.exerciseName, answers, recent, recoveryData, progressDiagnosis).recommendedSets;
+        return computeRecommendedSets(item.exerciseName, answers, recent, recoveryData, progressDiagnosis, biomechanics).recommendedSets;
       }),
-    [template, workoutLogs, answers, recoveryData, progressDiagnosis]
+    [template, workoutLogs, answers, recoveryData, progressDiagnosis, biomechanics]
   );
 
   const updateSets = (idx: number, delta: number) => {

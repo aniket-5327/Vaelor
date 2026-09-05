@@ -21,9 +21,9 @@
  * the biometrics + own-history baseline.
  */
 
-import { OnboardingAnswers, TrainingExperience, PhysiqueGoal, WorkoutFrequency, WorkoutLog, FoodLog, SleepLog, WeightLog, WeeklyTrainingSummary, Exercise } from "../types";
+import { OnboardingAnswers, TrainingExperience, WorkoutFrequency, WorkoutLog, FoodLog, SleepLog, WeightLog, WeeklyTrainingSummary, Exercise } from "../types";
 import type { ActiveProtocol } from "../types";
-import { normalizeWorkoutFrequency, normalizeTrainingExperience } from "./bioCalculators";
+import { normalizeWorkoutFrequency, normalizeTrainingExperience, resolveActiveProtocol } from "./bioCalculators";
 import { resolveAdherenceDay } from "./timeTracker";
 import { TRAINING_DATABASE } from "./trainingDatabase";
 import { resolveExerciseByNameOrAlias } from "./exerciseSearch";
@@ -42,13 +42,13 @@ const BASE_SETS_BY_EXPERIENCE: Record<TrainingExperience, number> = {
   '3+ YEARS': 4,
 };
 
-// Hypertrophy-oriented goals tolerate slightly higher volume; a deficit-focused
-// goal keeps volume conservative to protect recovery capacity.
-const GOAL_ADJUSTMENT: Record<PhysiqueGoal, number> = {
-  'Muscle Gain': 1,
+// Hypertrophy-oriented strategy tolerates slightly higher volume; a deficit-focused
+// strategy keeps volume conservative to protect recovery capacity.
+const STRATEGY_ADJUSTMENT: Record<string, number> = {
+  'Lean Bulk': 1,
+  'Cut': 0,
   'Recomp': 0,
-  'Athletic Performance': 0,
-  'Fat Loss': 0,
+  'Maintain': 0,
 };
 
 const ACTIVITY_ADJUSTMENT: Record<WorkoutFrequency, number> = {
@@ -69,21 +69,22 @@ function clamp(n: number): number {
 }
 
 /**
- * @param exerciseName    Exercise being logged right now.
- * @param answers         Onboarding biometrics — always available (required at signup).
- * @param recentLogsForExercise  This user's past WorkoutLog entries for this exact
- *   exercise, most-recent-first is not required — only the last 2 by timestamp are read.
- * @param recoveryData    Optional. Downward-only safety brake; only applied if a real,
- *   calibrated, unlocked score exists.
- * @param progressDiagnosis  Optional. Gates the progressive-overload nudge — holds
- *   volume steady when overall intake is off-plan ('Intake Off Target').
+ * Computes recommended set count for a given exercise, user profile, and recent history.
+ *
+ * Implements the Recovery Score safety brake: if the user's 7-day Recovery Score
+ * is under 60 AND is backed by High confidence, recommendations are reduced by 1 set
+ * (never below 2 sets). Incomplete data / Low confidence NEVER reduces sets.
+ *
+ * Task 42: Volume strategy adjustment derives from canonical active strategy
+ * (ActiveProtocol.recommendedStrategy), not nominal onboarding goal.
  */
 export function computeRecommendedSets(
   exerciseName: string,
   answers: OnboardingAnswers,
   recentLogsForExercise: WorkoutLog[],
   recoveryData?: RecoveryData | null,
-  progressDiagnosis?: ProgressDiagnosisResult | null
+  progressDiagnosis?: ProgressDiagnosisResult | null,
+  activeProtocol?: ActiveProtocol | null
 ): RecommendedSetsResult {
   const basis: string[] = [];
 
@@ -91,10 +92,15 @@ export function computeRecommendedSets(
   let sets = BASE_SETS_BY_EXPERIENCE[normalizedExp] ?? 3;
   basis.push(`${normalizedExp} training experience`);
 
-  const goalAdj = GOAL_ADJUSTMENT[answers.goal] ?? 0;
-  if (goalAdj !== 0) {
-    sets += goalAdj;
-    basis.push(`${answers.goal} goal`);
+  // Task 42: Volume strategy adjustment derives from canonical active strategy.
+  // When ActiveProtocol is provided, read its recommendedStrategy; otherwise resolve from answers.
+  // For Cut, volume is kept conservative (+0) to protect recovery capacity during a caloric deficit.
+  // For Lean Bulk, hypertrophy-oriented surplus tolerates higher volume (+1).
+  const activeStrategy = activeProtocol?.recommendedStrategy ?? resolveActiveProtocol(answers).recommendedStrategy;
+  const strategyAdj = STRATEGY_ADJUSTMENT[activeStrategy] ?? 0;
+  if (strategyAdj !== 0) {
+    sets += strategyAdj;
+    basis.push(`${activeStrategy} strategy`);
   }
 
   const normalizedFreq = normalizeWorkoutFrequency(answers.activityLevel);

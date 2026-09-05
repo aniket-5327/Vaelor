@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { OnboardingAnswers, FoodLog, type ActiveProtocol } from "../types";
 import { generatePhysiqueReportFallback, runPhysiqueCore } from "../utils/bioCalculators";
+import { parseTimelineWeeks } from "../utils/protocolRiskEngine";
 import { describePhysiqueQuadrant } from "../utils/physiqueNarratives";
 import { formatWeight, formatPercentage } from "../utils/formatters";
 import { isLogOnAdherenceDay } from "../utils/timeTracker";
@@ -26,6 +27,15 @@ import { ELEVATION, BACKDROP } from "../styles/elevation";
  * selector used to render with NOTHING selected. See LEGACY handling below.
  */
 const SANDBOX_GOALS = ["Fat Loss", "Muscle Gain", "Recomp", "Athletic Performance"] as const;
+
+const STANDARD_TIMELINES = [
+  { weeks: 4, label: "4 Weeks", subtitle: "Rapid sprint · Higher metabolic deficit/surplus" },
+  { weeks: 8, label: "8 Weeks", subtitle: "Focused phase · Balanced rate of change" },
+  { weeks: 12, label: "12 Weeks", subtitle: "Standard macrocycle · Recommended baseline" },
+  { weeks: 16, label: "16 Weeks", subtitle: "Sustainable recomp · Steady metabolic adaptation" },
+  { weeks: 24, label: "24 Weeks", subtitle: "Extended macrocycle · Long-term body transformation" },
+  { weeks: 52, label: "52 Weeks", subtitle: "Annual progression · Complete physiological restructuring" },
+] as const;
 
 const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecimal?: boolean }) => {
   const motionValue = useMotionValue(0);
@@ -101,10 +111,9 @@ export default function ResultsDashboard({
 
   const [showSandbox, setShowSandbox] = useState(false);
   const [showRiskAdvisory, setShowRiskAdvisory] = useState(false);
-  // Biomechanical Sandbox = a live simulation that auto-saves. Edits accumulate in a
-  // local draft for instant visual feedback, then commit to the real profile via a
-  // debounced effect (below) a short pause after the last change — so a slider drag
-  // collapses into a single write instead of committing on every tick.
+  // Biomechanical Sandbox = an isolated simulation. Edits accumulate in a
+  // local draft for instant visual feedback. Changes are committed to the real profile
+  // ONLY on explicit Apply. Discarding or closing clears the draft without saving.
   const [sandboxDraft, setSandboxDraft] = useState<Partial<OnboardingAnswers> | null>(null);
   const draftAnswers: OnboardingAnswers = { ...initialAnswers, ...(sandboxDraft ?? {}) };
   const draftMetrics = React.useMemo(
@@ -118,25 +127,19 @@ export default function ResultsDashboard({
   const setDraft = (patch: Partial<OnboardingAnswers>) =>
     setSandboxDraft(prev => ({ ...(prev ?? {}), ...patch }));
 
-  useEffect(() => {
-    if (!sandboxDraft || Object.keys(sandboxDraft).length === 0) return;
-    const commitTimer = setTimeout(() => {
+  const handleDiscardSandbox = () => {
+    setSandboxDraft(null);
+    setShowSandbox(false);
+  };
+
+  const handleApplySandbox = () => {
+    if (sandboxDraft && Object.keys(sandboxDraft).length > 0) {
       onUpdateAnswers(sandboxDraft);
-      setSandboxDraft(null);
-    }, 600);
-    return () => clearTimeout(commitTimer);
-  }, [sandboxDraft, onUpdateAnswers]);
+    }
+    setSandboxDraft(null);
+    setShowSandbox(false);
+  };
 
-  const sandboxDraftRef = useRef<Partial<OnboardingAnswers> | null>(null);
-  sandboxDraftRef.current = sandboxDraft;
-
-  useEffect(() => {
-    return () => {
-      if (sandboxDraftRef.current && Object.keys(sandboxDraftRef.current).length > 0) {
-        onUpdateAnswers(sandboxDraftRef.current);
-      }
-    };
-  }, [onUpdateAnswers]);
   // While actively previewing, the metric cards / hero / macro plan / detail modals
   // read from the SIMULATED values so the sandbox visibly "connects" to the rest of
   // the dashboard — without writing anything until Apply. Falls back to the real,
@@ -150,24 +153,34 @@ export default function ResultsDashboard({
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (sandboxRef.current && !sandboxRef.current.contains(event.target as Node)) {
-        setShowSandbox(false);
+      if (showSandbox && sandboxRef.current && !sandboxRef.current.contains(event.target as Node)) {
+        handleDiscardSandbox();
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [showSandbox]);
 
   const [selectedAnalysisItem, setSelectedAnalysisItem] = useState<string | null>(null);
   const [showTimelineModal, setShowTimelineModal] = useState(false);
   const massTargetMode: "suggested" | "custom" = displayMetrics.massTargetMode;
 
-  const TIMELINE_OPTIONS = [
-    { label: "4 Weeks", subtitle: "Rapid sprint · Higher metabolic deficit/surplus" },
-    { label: "8 Weeks", subtitle: "Focused phase · Balanced rate of change" },
-    { label: "12 Weeks", subtitle: "Standard macrocycle · Recommended baseline" },
-    { label: "16 Weeks", subtitle: "Sustainable recomp · Steady metabolic adaptation" },
-  ];
+  const timelineOptions = React.useMemo(() => {
+    const activeWeeks = parseTimelineWeeks(displayAnswers.targetTimeline);
+    const hasActiveInStandards = STANDARD_TIMELINES.some(t => t.weeks === activeWeeks);
+
+    if (hasActiveInStandards) {
+      return STANDARD_TIMELINES;
+    }
+
+    const activeOption = {
+      weeks: activeWeeks,
+      label: `${activeWeeks} Weeks`,
+      subtitle: "Adaptive protocol · Dynamically calculated safe pace",
+    };
+
+    return [...STANDARD_TIMELINES, activeOption].sort((a, b) => a.weeks - b.weeks);
+  }, [displayAnswers.targetTimeline]);
 
   const handleSelectTimeline = (t: string) => {
     if (showSandbox) {
@@ -410,7 +423,21 @@ export default function ResultsDashboard({
       summary: "Your current starting point and potential.",
       icon: <Scale className="w-4 h-4" />,
       content: displayClassification
-        ? `${displayAnswers.goal}\n\n${describePhysiqueQuadrant(displayClassification)}\n\nWhy This Plan\n\nBecause you're working toward ${displayAnswers.goal}, your plan is set to ${displayColors.label} at ${displayMetrics.targetCalories} kcal/day. ${getPlanFocusNote(displayClassification.quadrant)}`
+        ? (() => {
+            const activeStrat = displayMetrics.recommendedStrategy;
+            const isMismatch =
+              (activeStrat === "Cut" && displayAnswers.goal !== "Fat Loss") ||
+              (activeStrat === "Lean Bulk" && displayAnswers.goal !== "Muscle Gain") ||
+              (activeStrat === "Maintain" && displayAnswers.goal !== "Athletic Performance") ||
+              (activeStrat === "Recomp" && displayAnswers.goal !== "Recomp");
+
+            const planTitle = isMismatch ? displayColors.label : displayAnswers.goal;
+            const planReason = isMismatch
+              ? `your active protocol is set to ${displayColors.label}`
+              : `you're working toward ${displayAnswers.goal}`;
+
+            return `${planTitle}\n\n${describePhysiqueQuadrant(displayClassification)}\n\nWhy This Plan\n\nBecause ${planReason}, your plan is set to ${displayColors.label} at ${displayMetrics.targetCalories} kcal/day. ${getPlanFocusNote(displayClassification.quadrant)}`;
+          })()
         : briefing.biologicalContext,
     },
     {
@@ -613,8 +640,9 @@ export default function ResultsDashboard({
           </div>
 
           <div className="p-5 flex-1 overflow-y-auto no-scrollbar relative z-20 space-y-2.5">
-            {TIMELINE_OPTIONS.map((opt) => {
-              const isSelected = displayAnswers.targetTimeline === opt.label;
+            {timelineOptions.map((opt) => {
+              const activeWeeks = parseTimelineWeeks(displayAnswers.targetTimeline);
+              const isSelected = displayAnswers.targetTimeline === opt.label || activeWeeks === opt.weeks;
               return (
                 <button
                   key={opt.label}
@@ -1190,7 +1218,13 @@ export default function ResultsDashboard({
         {/* SANDBOX SECTION: THE INTERACTIVE TUNING PANEL */}
         <div ref={sandboxRef} className={`border ${BORDER.hairline} ${CARD_RADIUS} overflow-hidden ${SURFACE.default} shadow-[inset_0_1px_var(--card-sheen)] relative group`}>
           <button
-            onClick={() => setShowSandbox(!showSandbox)}
+            onClick={() => {
+              if (showSandbox) {
+                handleDiscardSandbox();
+              } else {
+                setShowSandbox(true);
+              }
+            }}
             className={`w-full flex justify-between items-center p-4 text-left ${SURFACE.default} hover:${SURFACE.hover} transition-colors duration-200 relative z-10`}
           >
             <div className="flex items-center gap-2">
@@ -1379,6 +1413,29 @@ export default function ResultsDashboard({
                     </p>
                   )}
                 </div>
+              </div>
+
+              {/* Sandbox Actions: Discard & Apply */}
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--border-hairline)]">
+                <button
+                  type="button"
+                  onClick={handleDiscardSandbox}
+                  className={`px-4 py-2 ${RADIUS.md} border ${BORDER.default} ${SURFACE.default} hover:${SURFACE.hover} ${TEXT.secondary} hover:${TEXT.primary} text-xs font-semibold uppercase tracking-wider transition-colors`}
+                >
+                  Discard
+                </button>
+                <button
+                  type="button"
+                  onClick={handleApplySandbox}
+                  disabled={!hasSandboxChanges}
+                  className={`px-5 py-2 ${RADIUS.md} ${
+                    hasSandboxChanges
+                      ? `${COLOR.success.solid} ${COLOR.success.solidHover} text-white font-bold shadow-sm hover:opacity-95`
+                      : `${SURFACE.subtle} ${TEXT.disabled} cursor-not-allowed border ${BORDER.hairline}`
+                  } text-xs uppercase tracking-wider transition-all`}
+                >
+                  Apply Changes
+                </button>
               </div>
 
               </div>
