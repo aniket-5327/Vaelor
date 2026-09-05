@@ -41,6 +41,7 @@ export default tseslint.config(
       'scratch/**', // throwaway node scripts, not shipped
       'public/**', // sw.js is a service worker: self/caches globals, not browser
       '**/*.generated.ts',
+      'src/utils/tier2/**', // static offline food database shards (927 files, 33 MB)
       'eslint.config.js',
     ],
   },
