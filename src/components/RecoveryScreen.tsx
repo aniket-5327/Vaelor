@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Moon, Activity, ShieldCheck, FileText, ChevronRight, X, Brain, Target, Info, AlertTriangle, Dumbbell } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WorkoutLog } from "../types";
+import type { ActiveProtocol } from "../types";
 
 import { resolveAdherenceDay } from "../utils/timeTracker";
 import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
@@ -27,7 +28,7 @@ interface RecoveryScreenProps {
   weightLogs: WeightLog[];
   workoutLogs?: WorkoutLog[];
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
-  biomechanics: any;
+  biomechanics: ActiveProtocol;
   onOpenWeeklyReport?: () => void;
 }
 

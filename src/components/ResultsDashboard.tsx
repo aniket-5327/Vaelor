@@ -6,9 +6,8 @@ import {
   Sliders, ChevronDown, CheckCircle, X, ArrowRight, Info,
   Calendar, ChevronRight
 } from "lucide-react";
-import { OnboardingAnswers, FoodLog } from "../types";
-import { generatePhysiqueReportFallback, runPhysiqueCore, calculateSuggestedTargetWeight } from "../utils/bioCalculators";
-import { evaluateProtocolRisk, parseTimelineWeeks } from "../utils/protocolRiskEngine";
+import { OnboardingAnswers, FoodLog, type ActiveProtocol } from "../types";
+import { generatePhysiqueReportFallback, runPhysiqueCore } from "../utils/bioCalculators";
 import { describePhysiqueQuadrant } from "../utils/physiqueNarratives";
 import { formatWeight, formatPercentage } from "../utils/formatters";
 import { isLogOnAdherenceDay } from "../utils/timeTracker";
@@ -50,7 +49,7 @@ interface ResultsDashboardProps {
   onReset: () => void;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   onUpdateAnswers: (updates: Partial<OnboardingAnswers>) => void;
-  biomechanics: any;
+  biomechanics: ActiveProtocol;
   foodLogs?: FoodLog[];
 }
 
@@ -161,7 +160,7 @@ export default function ResultsDashboard({
 
   const [selectedAnalysisItem, setSelectedAnalysisItem] = useState<string | null>(null);
   const [showTimelineModal, setShowTimelineModal] = useState(false);
-  const massTargetMode: "suggested" | "custom" = draftAnswers.massTargetMode ?? "suggested";
+  const massTargetMode: "suggested" | "custom" = displayMetrics.massTargetMode;
 
   const TIMELINE_OPTIONS = [
     { label: "4 Weeks", subtitle: "Rapid sprint · Higher metabolic deficit/surplus" },
@@ -181,10 +180,15 @@ export default function ResultsDashboard({
 
   const handleAdoptRecommendedTimeline = (weeks: number) => {
     const timelineStr = `${weeks} Weeks`;
+    const adoptionPayload = {
+      targetTimeline: timelineStr,
+      massTargetMode: "custom" as const,
+      targetWeight: displayMetrics.targetWeight,
+    };
     if (showSandbox) {
-      setDraft({ targetTimeline: timelineStr });
+      setDraft(adoptionPayload);
     } else {
-      onUpdateAnswers({ targetTimeline: timelineStr });
+      onUpdateAnswers(adoptionPayload);
     }
     setShowRiskAdvisory(false);
   };
@@ -275,25 +279,12 @@ export default function ResultsDashboard({
       : `${Math.abs(remainingCals).toLocaleString()} over target`;
 
   // Systematic Mass Target calculations (Sandbox & Planning Readouts)
-  const currWeight = draftAnswers.weight && draftAnswers.weight > 0 ? draftAnswers.weight : 70;
-  const currHeight = draftAnswers.height && draftAnswers.height > 0 ? draftAnswers.height : 175;
-  const suggestedWeight = calculateSuggestedTargetWeight(draftAnswers);
-  const customTargetWeight = draftAnswers.targetWeight !== undefined && draftAnswers.targetWeight > 0
-    ? draftAnswers.targetWeight
-    : suggestedWeight;
-  const targetWeightVal = massTargetMode === "suggested" ? suggestedWeight : customTargetWeight;
-  const deltaWeight = targetWeightVal - currWeight;
-  const timelineWeeks = parseTimelineWeeks(draftAnswers.targetTimeline);
-
-  const protocolRisk = evaluateProtocolRisk({
-    currentWeight: currWeight,
-    targetWeight: targetWeightVal,
-    timelineWeeks,
-    tdee: displayMetrics.tdee,
-    calculatedTargetCalories: displayMetrics.targetCalories,
-    rawTargetCalories: (displayMetrics as any).rawTargetCalories,
-    isFloorClamped: (displayMetrics as any).isFloorClamped,
-  });
+  const currWeight = displayMetrics.currentWeight;
+  const currHeight = displayMetrics.height;
+  const targetWeightVal = displayMetrics.targetWeight;
+  const deltaWeight = displayMetrics.deltaWeight;
+  const timelineWeeks = displayMetrics.timelineWeeks;
+  const protocolRisk = displayMetrics.protocolRisk;
 
   const weeklyPaceStr = Math.abs(deltaWeight) <= 0.2
     ? "0.00 kg/wk (Maintain)"

@@ -22,6 +22,7 @@
  */
 
 import { OnboardingAnswers, TrainingExperience, PhysiqueGoal, WorkoutFrequency, WorkoutLog, FoodLog, SleepLog, WeightLog, WeeklyTrainingSummary, Exercise } from "../types";
+import type { ActiveProtocol } from "../types";
 import { normalizeWorkoutFrequency, normalizeTrainingExperience } from "./bioCalculators";
 import { resolveAdherenceDay } from "./timeTracker";
 import { TRAINING_DATABASE } from "./trainingDatabase";
@@ -190,7 +191,7 @@ export interface TrainingContext {
  */
 export function computeTrainingContext(
   answers: OnboardingAnswers,
-  biomechanics: any,
+  biomechanics: ActiveProtocol,
   foodLogs: FoodLog[],
   sleepLogs: SleepLog[],
   weightLogs: WeightLog[],

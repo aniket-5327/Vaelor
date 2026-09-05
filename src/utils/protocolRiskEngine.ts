@@ -50,7 +50,7 @@ export interface ProtocolRiskAssessment {
   rawRequiredCalories: number;
   recommendedCalories: number;
   isFloorClamped: boolean;
-  isCeilingClamped?: boolean;
+  isCeilingClamped: boolean;
   requestedWeeklyRate: number;
   achievableWeeklyRate: number;
   achievableTotalLossKg: number;
@@ -280,16 +280,15 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
       projectedRealisticWeeks = Math.max(timelineWeeks, Math.round(Math.abs(deltaWeight) / safePaceWeeklyKg));
 
       // Minimum safe timeline calculated at <=0.75% BW/wk and bounded by floor capacity
-      const optimalSafePaceWeeklyKg = Math.min(achievableWeeklyKg > 0 ? achievableWeeklyKg : safeOptimalWeeklyKg, safeOptimalWeeklyKg);
-      safeTimelineWeeks = optimalSafePaceWeeklyKg > 0
-        ? Math.max(timelineWeeks, Math.ceil(Math.abs(deltaWeight) / optimalSafePaceWeeklyKg))
-        : timelineWeeks;
+      const minWeeksPacing = Math.ceil(Math.abs(deltaWeight) / safeOptimalWeeklyKg);
+      const minWeeksFloor = achievableDailyDeficit > 0 ? Math.ceil((Math.abs(deltaWeight) * 1100) / achievableDailyDeficit) : timelineWeeks;
+      safeTimelineWeeks = Math.max(timelineWeeks, Math.max(minWeeksPacing, minWeeksFloor));
 
       details.push(
         `Achieving ${targetWeight} kg in ${timelineWeeks} weeks mathematically requires ${rawRequiredCalories.toLocaleString()} kcal/day (a daily deficit of ${Math.abs(Math.round(tdee - rawRequiredCalories)).toLocaleString()} kcal).`,
         `Vaelor enforces an absolute 1,200 kcal/day floor to protect against severe undernutrition, establishing a protocol of ${recommendedCalories.toLocaleString()} kcal/day.`,
         `The 1,200 kcal floor prevents achieving your requested rate in ${timelineWeeks} weeks: maximum achievable weight loss across ${timelineWeeks} weeks is approximately ~${achievableTotalLossKg.toFixed(1)} kg (reaching ~${(currentWeight - achievableTotalLossKg).toFixed(1)} kg instead of ${targetWeight} kg).`,
-        `A timeline of approximately ${projectedRealisticWeeks} weeks is recommended to reach ${targetWeight} kg safely at the recommended upper boundary for fat loss pacing (~${maxRecommendedWeeklyKg.toFixed(2)} kg/week, 1.00% BW/week).`
+        `A timeline of approximately ${safeTimelineWeeks} weeks is recommended to reach ${targetWeight} kg safely within recommended pacing guidelines (or approximately ${projectedRealisticWeeks} weeks at the recommended upper boundary for fat loss pacing, ~${maxRecommendedWeeklyKg.toFixed(2)} kg/week, 1.00% BW/week).`
       );
       implications.push(
         'Deficits exceeding physiological bounds may make lean-mass retention more difficult.',
@@ -307,7 +306,7 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
       details.push(
         `Selected pace requires losing ${Math.abs(weeklyRateKg).toFixed(2)} kg/week (${weeklyRatePct.toFixed(2)}% BW/week), mathematically requiring ${rawRequiredCalories.toLocaleString()} kcal/day.`,
         `This exceeds evidence-based pacing recommendations: the recommended upper boundary for fat loss pacing is 1.00% BW/week (~${maxRecommendedWeeklyKg.toFixed(2)} kg/week).`,
-        `A timeline of approximately ${projectedRealisticWeeks} weeks is recommended to reach ${targetWeight} kg within recommended pacing guidelines.`
+        `A timeline of approximately ${safeTimelineWeeks} weeks is recommended to reach ${targetWeight} kg within recommended pacing guidelines.`
       );
       implications.push(
         'Weight loss rates exceeding 1.00% BW/week exceed evidence-based pacing recommendations and may make lean-mass retention more difficult.',

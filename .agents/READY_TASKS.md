@@ -5099,13 +5099,787 @@ Reply with these exact headings:
 <paste raw output>
 ```
 
+---
 
+## Task 40 — Canonical Active Protocol Resolution Architecture & Safe Adoption Engine
+**Status:** READY
+**Priority:** Highest (Live protocol safety bug: adopting the app's recommended safe timeline re-triggers an unsafe floor breach loop; conflicting timeline advisories in UI; target weight and calories diverge across screens)
 
+### Why is THIS the next READY_TASK?
+This defect must be addressed before any other defect discovered during the investigation because it strikes directly at Vaelor's core value proposition: providing safe, evidence-based nutrition and physique planning.
+1. **Safety & Trust Breach**: When a smaller or lower-TDEE user (e.g., a 45 kg female) enters an aggressive timeline, the app identifies a caloric floor breach and offers an "Adopt ~46-Week Safe Timeline" button. Upon clicking this button, the newly adopted plan is re-evaluated by the app and **immediately re-flagged as UNSAFE with an active FLOOR_BREACH**, locking the user in a broken safety loop where they can never adopt an acceptable plan.
+2. **Conflicting Guidance**: The risk advisory modal presents two conflicting numbers side-by-side in the same card (e.g. recommending 13 weeks in the explanation prose while offering a 17-week button), directly contradicting the app's credibility.
+3. **Silent Target Weight Mutation**: In default suggested mode, adjusting the timeline slider leaves daily calories frozen while silently altering the user's target bodyweight, decoupling timeline from pacing.
+4. **Target Weight & Calorie Divergence**: Omitted `massTargetMode` causes `runPhysiqueCore` to compute calories for custom weight (e.g. 75 kg, 2,084 kcal) while `ResultsDashboard.tsx` displays suggested weight (72.8 kg), presenting mismatched calculations to the user.
 
+### OBJECTIVE
+Unify physique target weight resolution and safe timeline recommendation math so that adopting an app-recommended safe timeline never re-triggers an unsafe floor breach, target weight and calories never diverge between calculations and displays, and advisory modals present consistent pacing guidance.
 
+### FILES IN SCOPE
+```
+src/utils/bioCalculators.ts
+src/utils/protocolRiskEngine.ts
+src/components/ResultsDashboard.tsx
+src/utils/bioCalculators.test.ts
+src/utils/protocolRiskEngine.test.ts
+```
+Nothing else. If the change appears to require another file, stop and say so before editing it.
 
+### WHY
+During the Stage 1 and Stage 2 independent protocol architecture audits, the following concrete defects were measured and confirmed:
 
+#### Defect 1: Unsafe Adoption Loop via Premature Rounding in `protocolRiskEngine.ts:274`
+In `src/utils/protocolRiskEngine.ts:273-286`:
+```ts
+      // Daily deficit possible under 1200 kcal floor
+      const achievableDailyDeficit = Math.max(0, tdee - 1200);
+      const achievableWeeklyKg = Number(((achievableDailyDeficit * 7) / 7700).toFixed(2));
+      achievableWeeklyRate = -achievableWeeklyKg;
+      achievableTotalLossKg = Number((achievableWeeklyKg * timelineWeeks).toFixed(1));
 
+      // Realistic weeks calculated at recommended safe pace (bounded by 1.0% BW/wk and floor capacity)
+      const safePaceWeeklyKg = Math.min(achievableWeeklyKg > 0 ? achievableWeeklyKg : maxRecommendedWeeklyKg, maxRecommendedWeeklyKg);
+      projectedRealisticWeeks = Math.max(timelineWeeks, Math.round(Math.abs(deltaWeight) / safePaceWeeklyKg));
 
+      // Minimum safe timeline calculated at <=0.75% BW/wk and bounded by floor capacity
+      const optimalSafePaceWeeklyKg = Math.min(achievableWeeklyKg > 0 ? achievableWeeklyKg : safeOptimalWeeklyKg, safeOptimalWeeklyKg);
+      safeTimelineWeeks = optimalSafePaceWeeklyKg > 0
+        ? Math.max(timelineWeeks, Math.ceil(Math.abs(deltaWeight) / optimalSafePaceWeeklyKg))
+        : timelineWeeks;
+```
+Line 274 formats `achievableWeeklyKg` to 2 decimal places (`.toFixed(2)`).
+**Measured Output:**
+For a 45 kg female (TDEE 1,319 kcal) aiming for 40 kg (`deltaWeight = -5` kg):
+- `achievableDailyDeficit = 1319 - 1200 = 119` kcal/day.
+- Mathematically, `(119 * 7) / 7700 = 0.10818` kg/week.
+- Due to `.toFixed(2)`, `achievableWeeklyKg` rounds up to **`0.11` kg/week** (which requires $0.11 \times 7700 / 7 = 121$ kcal/day deficit).
+- `safeTimelineWeeks = Math.ceil(5 / 0.11) = 46` weeks.
+- The user clicks "Adopt ~46-Week Safe Timeline" in `ResultsDashboard.tsx:988`.
+- In `src/utils/bioCalculators.ts:205`:
+  `dailyAdjustment = Math.round((-5 / 46) * 1100) = Math.round(-119.565) = -120` kcal.
+  `rawTargetCalories = 1319 - 120 = 1199` kcal!
+- Since $1199 < 1200$, `isFloorClamped = true`.
+- `protocolRiskEngine.ts:266` re-evaluates the newly adopted protocol: `if (isFloorClamped) { status = 'unsafe'; reasonCode = 'FLOOR_BREACH'; }`.
+**The app advises a safe plan that immediately triggers an UNSAFE FLOOR BREACH when adopted.**
+
+#### Defect 2: Conflicting Advisory Timelines in `protocolRiskEngine.ts:304-305, 310` vs `:420`
+In `src/utils/protocolRiskEngine.ts:304-310`:
+```ts
+      projectedRealisticWeeks = Math.max(timelineWeeks, Math.round(Math.abs(deltaWeight) / maxRecommendedWeeklyKg));
+      safeTimelineWeeks = Math.max(timelineWeeks, Math.ceil(Math.abs(deltaWeight) / safeOptimalWeeklyKg));
+
+      details.push(
+        `Selected pace requires losing ${Math.abs(weeklyRateKg).toFixed(2)} kg/week (${weeklyRatePct.toFixed(2)}% BW/week), mathematically requiring ${rawRequiredCalories.toLocaleString()} kcal/day.`,
+        `This exceeds evidence-based pacing recommendations: the recommended upper boundary for fat loss pacing is 1.00% BW/week (~${maxRecommendedWeeklyKg.toFixed(2)} kg/week).`,
+        `A timeline of approximately ${projectedRealisticWeeks} weeks is recommended to reach ${targetWeight} kg within recommended pacing guidelines.`
+      );
+```
+And in `protocolRiskEngine.ts:418-424`:
+```ts
+  const recommendedProtocol: RecommendedProtocol = {
+    calories: safeCalories,
+    timelineWeeks: safeTimelineWeeks,
+    protocolType,
+    weeklyRateKg: safeWeeklyRateKg,
+    weeklyRatePct: safeWeeklyRatePct,
+  };
+```
+Line 310 cites `projectedRealisticWeeks` (aggressive upper boundary at 1.00% BW/week), while line 420 provides `safeTimelineWeeks` (optimal boundary at 0.75% BW/week).
+**Measured Output:**
+For an 80 kg male aiming for 70 kg in 4 weeks (`deltaWeight = -10` kg):
+- `projectedRealisticWeeks = 13` weeks (`details` text recommends 13 weeks).
+- `safeTimelineWeeks = 17` weeks (`recommendedProtocol.timelineWeeks` recommends 17 weeks).
+- `ResultsDashboard.tsx:988` renders: `"Adopt ~17-Week Safe Timeline"`.
+The user sees prose advising "approximately 13 weeks" above a button saying "Adopt ~17-Week Safe Timeline", creating immediate user confusion.
+
+#### Defect 3: Target Weight & Calorie Divergence across Consumers
+In `src/utils/bioCalculators.ts:401-406` (`runPhysiqueCore`):
+```ts
+  const mode = answers.massTargetMode;
+  const suggested = calculateSuggestedTargetWeight(answers);
+  const effectiveTargetWeight =
+    mode === "custom"
+      ? (answers.targetWeight !== undefined && answers.targetWeight > 0 ? answers.targetWeight : suggested)
+      : (mode === "suggested" ? suggested : (answers.targetWeight ?? suggested));
+```
+In `src/components/ResultsDashboard.tsx:164, 280-284`:
+```ts
+  const massTargetMode: "suggested" | "custom" = draftAnswers.massTargetMode ?? "suggested";
+  ...
+  const suggestedWeight = calculateSuggestedTargetWeight(draftAnswers);
+  const customTargetWeight = draftAnswers.targetWeight !== undefined && draftAnswers.targetWeight > 0
+    ? draftAnswers.targetWeight
+    : suggestedWeight;
+  const targetWeightVal = massTargetMode === "suggested" ? suggestedWeight : customTargetWeight;
+```
+When `answers.massTargetMode` is `undefined` (common for onboarding or profiles without explicit mode toggle) and `answers.targetWeight = 75`:
+- `runPhysiqueCore` evaluates `mode === "suggested"` (false) and uses `answers.targetWeight ?? suggested` = **75 kg**, computing `targetCalories = 2084` kcal.
+- `ResultsDashboard.tsx` defaults `massTargetMode` to `"suggested"`, resolving `targetWeightVal = suggestedWeight` = **72.8 kg**.
+- The card renders: Target Weight = 72.8 kg, alongside Target Calories = 2,084 kcal (which belongs to 75 kg, not 72.8 kg).
+
+#### Defect 4: Suggested Mode Timeline Decoupling
+In `src/utils/bioCalculators.ts:546`:
+`const maxOptimalLoss = 0.0075 * weight * weeks;`
+In `src/utils/bioCalculators.ts:203-205`:
+`const weeklyPace = deltaWeight / timelineWeeks;`
+`const dailyAdjustment = Math.round(weeklyPace * 1100);`
+In suggested mode:
+$\text{weeklyPace} = \frac{-0.0075 \times \text{weight} \times \text{weeks}}{\text{weeks}} = -0.0075 \times \text{weight}$.
+The timeline weeks cancel out.
+**Measured Output:**
+For an 80 kg individual in suggested mode:
+- 4 Weeks: `suggestedWeight = 77.6 kg`, `targetCalories = 1880 kcal`
+- 8 Weeks: `suggestedWeight = 75.2 kg`, `targetCalories = 1880 kcal`
+- 12 Weeks: `suggestedWeight = 72.8 kg`, `targetCalories = 1880 kcal`
+Changing timeline changes target weight while leaving calories frozen. When a user with a pacing breach clicks "Adopt Safe Timeline", their weight goal is silently shifted.
+
+#### Defect 5: Dead Code & Divergent Test Assertions in `bioCalculators.ts:222-243`
+`runPhysiqueCore` always supplies `effectiveTargetWeight` (a number), making lines 222-243 dead code in production.
+Yet `bioCalculators.test.ts:8-13` passes `undefined` for target weight to `calculatePhysiqueCore`, asserting 2,136 kcal, whereas production runtime for that profile produces 1,880 kcal.
+
+### ENGINEERING DECISION
+- **Rejected Option 1:** Eliminate `massTargetMode` and force all profiles to custom numeric weights.
+  - *Reason rejected:* Breaks backward compatibility with existing profiles and prevents auto-calculating optimal target weight based on LBM and body fat goals.
+- **Rejected Option 2:** Add a 1 kcal tolerance margin to the floor clamp check (`rawTargetCalories < 1199`).
+  - *Reason rejected:* Violates the strict physiological 1,200 kcal floor invariant and masks premature truncation.
+- **Chosen Implementation:**
+  1. **Exact Floor Deficit Capacity Timeline Calculation (`protocolRiskEngine.ts`)**:
+     Calculate minimum safe timeline for floor-limited cuts directly from the daily deficit capacity without intermediate 2-decimal truncation:
+     ```ts
+     const achievableDailyDeficit = Math.max(0, tdee - 1200);
+     const minWeeksFloor = achievableDailyDeficit > 0
+       ? Math.ceil((Math.abs(deltaWeight) * 1100) / achievableDailyDeficit)
+       : timelineWeeks;
+     const minWeeksPacing = Math.ceil(Math.abs(deltaWeight) / safeOptimalWeeklyKg);
+     safeTimelineWeeks = Math.max(timelineWeeks, Math.max(minWeeksPacing, minWeeksFloor));
+     ```
+     For the 45 kg female ($\Delta W = -5$ kg, deficit capacity 119 kcal):
+     $\lceil (5 \times 1100) / 119 \rceil = \lceil 46.218 \rceil = 47$ weeks.
+     At 47 weeks: `dailyAdjustment = Math.round((-5 / 47) * 1100) = -117` kcal.
+     `rawTargetCalories = 1319 - 117 = 1202 >= 1200`.
+     `isFloorClamped = false`.
+     `status = 'optimal'`.
+     **Guarantees that adopting the recommended safe timeline always re-evaluates as optimal.**
+  2. **Harmonize Advisory Copy with Safe Recommended Protocol (`protocolRiskEngine.ts`)**:
+     In `details` text (lines 292, 310), recommend `safeTimelineWeeks` (~0.75% BW/week) matching `recommendedProtocol.timelineWeeks`, eliminating conflicting timelines in the UI.
+  3. **Unified Mode & Target Weight Resolution (`bioCalculators.ts` & `ResultsDashboard.tsx`)**:
+     In `runPhysiqueCore`:
+     ```ts
+     const mode = answers.massTargetMode ?? (answers.targetWeight !== undefined && answers.targetWeight > 0 ? "custom" : "suggested");
+     ```
+     In `ResultsDashboard.tsx:164`:
+     ```ts
+     const massTargetMode: "suggested" | "custom" = draftAnswers.massTargetMode ?? (draftAnswers.targetWeight !== undefined && draftAnswers.targetWeight > 0 ? "custom" : "suggested");
+     ```
+     Both consumers resolve mode and target weight identically under all conditions.
+  4. **Preserve Target Weight on Safe Timeline Adoption (`ResultsDashboard.tsx`)**:
+     When the user clicks `Adopt ~X-Week Safe Timeline`, lock their current target weight by saving `{ targetTimeline: timelineStr, massTargetMode: "custom", targetWeight: targetWeightVal }`, preventing silent target weight shifting.
+
+### TRAPS
+- **Trap 1: Rounding direction in floor-limited deficits.** `Math.round((deltaWeight / timelineWeeks) * 1100)` rounds half away from zero. If deficit capacity is 119 kcal, a daily deficit of 119.4 rounds to 119 (safe), but 119.6 rounds to 120 (breaches floor). Using `Math.ceil((Math.abs(deltaWeight) * 1100) / achievableDailyDeficit)` guarantees the daily adjustment never exceeds `achievableDailyDeficit`.
+- **Trap 2: Female caloric floor macro adjustment.** In `src/utils/bioCalculators.ts:309-312`, if macro calorie sum $< 1200$, carbs are ceiling-rounded in 4 kcal units. `isFloorClamped` checks `rawTargetCalories < 1200`. Both the raw target and macro target must clear 1,200 kcal.
+- **Trap 3: Target weight precision in `calculateSuggestedTargetWeight`.** Do not modify `calculateSuggestedTargetWeight`'s return value precision (`toFixed(1)`). Consumers expect a 1-decimal float.
+
+### TARGET SET — 5 groups, all measured
+
+#### Group 1 — Suggested Mode Target Weight vs Timeline Sweep
+Base fixture: 80 kg, 180 cm, 30 yo male, 20% BF, 3–4 Days/Wk (`tdee = 2541`), Goal = "Fat Loss", `massTargetMode: "suggested"`:
+
+| Timeline | suggestedWeight (kg) | targetCalories | rawTargetCalories | weeklyRateKg | weeklyRatePct | riskStatus |
+|---|---|---|---|---|---|---|
+| 4 Weeks | 77.6 | 1880 | 1881 | -0.60 | 0.75 | optimal |
+| 8 Weeks | 75.2 | 1880 | 1881 | -0.60 | 0.75 | optimal |
+| 12 Weeks | 72.8 | 1880 | 1881 | -0.60 | 0.75 | optimal |
+| 16 Weeks | 72.8 | 2048 | 2046 | -0.45 | 0.56 | optimal |
+| 24 Weeks | 72.8 | 2212 | 2211 | -0.30 | 0.38 | optimal |
+| 52 Weeks | 72.8 | 2388 | 2389 | -0.14 | 0.17 | optimal |
+
+Note: Ideal weight for this fixture is 72.8 kg. At $\le 12$ weeks, pacing bounds target weight ($80 - 0.0075 \times 80 \times \text{weeks}$). At $\ge 12$ weeks, ideal weight (72.8 kg) is reached, and calories scale with timeline.
+
+#### Group 2 — Fixed Target (72 kg) Timeline Sweep & Safe Timeline Progression
+Same user, `massTargetMode: "custom"`, `targetWeight: 72`:
+
+| Timeline | targetCalories | rawTargetCalories | weeklyRateKg | weeklyRatePct | riskStatus | safeTimelineWeeks | safeCalories | protocolType |
+|---|---|---|---|---|---|---|---|---|
+| 4 Weeks | 1200 | 341 | -2.00 | 2.50 | unsafe | 14 | 1912 | floor_limited |
+| 8 Weeks | 1440 | 1441 | -1.00 | 1.25 | unsafe | 14 | 1912 | pace_limited |
+| 12 Weeks | 1808 | 1808 | -0.67 | 0.83 | aggressive | 14 | 1912 | direct |
+| 16 Weeks | 1992 | 1991 | -0.50 | 0.63 | optimal | 16 | 1992 | direct |
+| 24 Weeks | 2176 | 2174 | -0.33 | 0.42 | optimal | 24 | 2176 | direct |
+| 52 Weeks | 2372 | 2372 | -0.15 | 0.19 | optimal | 52 | 2372 | direct |
+
+At 4 weeks, raw required calories (341 kcal) breaches the 1,200 floor (`floor_limited`). At 8 weeks, raw calories (1441 kcal) clears floor but rate (1.25%) breaches 1.00% ceiling (`pace_limited`). At 12 weeks, rate (0.83%) is aggressive. At $\ge 16$ weeks, rate is optimal.
+
+#### Group 3 — Safe Recommendation Generation & Harmonized Advisory
+Fixture: 80 kg male, TDEE 2541, targetWeight 70 kg, timeline "4 Weeks":
+
+| Metric | Measured Value |
+|---|---|
+| Requested Target Weight | 70 kg |
+| Requested Timeline | 4 Weeks |
+| Initial Status | `"unsafe"` |
+| Initial Reason Code | `"FLOOR_BREACH"` |
+| Raw Required Calories | -209 kcal |
+| Recommended Protocol Calories | 1894 kcal |
+| Recommended Protocol Timeline | 17 Weeks |
+| Recommended Protocol Weekly Rate | -0.59 kg/wk (0.74% BW/wk) |
+| Harmonized Advisory Copy Timeline | 17 Weeks (matches recommendedProtocol.timelineWeeks) |
+
+#### Group 4 — Floor Breach Adoption & Re-evaluation Loop Resolution
+Fixture: 45 kg female, 155 cm, 28 yo, 24% BF, Sedentary, TDEE 1319 kcal, targetWeight 40 kg, requested timeline 8 Weeks:
+
+| Step | Timeline | Calories | Raw Calories | isFloorClamped | Status | Reason Code |
+|---|---|---|---|---|---|---|
+| Before Adoption | 8 Weeks | 1203 | 632 | true | `"unsafe"` | `"FLOOR_BREACH"` |
+| Old Recommendation (Defect 1) | 46 Weeks | 1203 | 1199 | true | `"unsafe"` | `"FLOOR_BREACH"` (Loop!) |
+| Corrected Recommendation | **47 Weeks** | **1203** | **1202** | **false** | **`"optimal"`** | **`"OPTIMAL"`** |
+
+With 47 weeks:
+$\text{dailyAdjustment} = \text{round}\left(\frac{-5}{47} \times 1100\right) = -117$ kcal.
+$\text{rawTargetCalories} = 1319 - 117 = 1202 \ge 1200$.
+`isFloorClamped = false`.
+The newly adopted protocol evaluates as **`optimal`** with reason code **`OPTIMAL`**. The loop is cleanly resolved!
+
+#### Group 5 — `massTargetMode` Resolution Consistency
+Fixture: Base profile with `targetWeight: 75`, `massTargetMode: undefined`:
+
+| Consumer | Mode Resolved | Target Weight Used | Calorie Target | Status |
+|---|---|---|---|---|
+| `runPhysiqueCore` | `"custom"` | 75.0 kg | 2084 kcal | Consistent |
+| `ResultsDashboard.tsx` | `"custom"` | 75.0 kg | 2084 kcal | Consistent |
+
+Divergence eliminated: both consumers resolve to 75.0 kg and 2,084 kcal.
+
+### FINDINGS
+1. In `src/utils/bioCalculators.ts:222-243`, the non-target-weight fallback branches (`else if (goal === "Fat Loss")` etc.) are unreachable in production runtime because `runPhysiqueCore` always supplies `effectiveTargetWeight`. Assert as-is; do not remove existing branches in this task.
+2. `bioCalculators.test.ts:8-13` asserts 2,136 kcal for Fixture A because it bypasses `runPhysiqueCore` and calls `calculatePhysiqueCore` with `undefined`. Production runtime for that profile yields 1,880 kcal. Assert as-is.
+
+### DO NOT
+- Do NOT modify the 1,200 kcal floor or 4,500 kcal ceiling thresholds.
+- Do NOT alter macronutrient allocation formulas (protein 1.6-2.2 g/kg, fat 0.5-1.2 g/kg, carb remainder).
+- Do NOT remove legacy activity level mappings or training experience normalizers.
+- Do NOT edit Firestore sync logic or schemas.
+- Do NOT modify `storageSync.ts`, `recoveryEngine.ts`, or `trainingEngine.ts`.
+
+### ACCEPTANCE
+
+Reply with these exact headings, real pasted output under each, nothing summarised.
+
+```
+### Line-reference re-check
+<paste sed / Get-Content output verifying line anchors in bioCalculators.ts, protocolRiskEngine.ts, ResultsDashboard.tsx>
+
+### npm test
+<paste raw output — all tests passing>
+
+### npm run lint
+<paste raw output>
+
+### npm run build
+<paste raw output>
+
+### Mutations
+<one block per mutation below: failing test names and assertion diff>
+
+### git status --short
+<paste — only the files in scope may appear>
+```
+
+Six mutations. Apply one at a time, run `npm test`, paste the failure, then revert before the next:
+
+```
+M1  src/utils/protocolRiskEngine.ts:258
+    const safeOptimalWeeklyKg = Number((currentWeight * 0.0075).toFixed(3));
+    → const safeOptimalWeeklyKg = Number((currentWeight * 0.0080).toFixed(3));
+
+M2  src/utils/protocolRiskEngine.ts:263
+    maxRecommendedWeeklyKg = Number((currentWeight * 0.01).toFixed(2));
+    → maxRecommendedWeeklyKg = Number((currentWeight * 0.012).toFixed(2));
+
+M3  src/utils/protocolRiskEngine.ts:273
+    const achievableDailyDeficit = Math.max(0, tdee - 1200);
+    → const achievableDailyDeficit = Math.max(0, tdee - 1250);
+
+M4  src/utils/protocolRiskEngine.ts:406
+    const safeDailyAdjustment = Math.round((deltaWeight / safeTimelineWeeks) * 1100);
+    → const safeDailyAdjustment = Math.round((deltaWeight / safeTimelineWeeks) * 1000);
+
+M5  src/utils/bioCalculators.ts:205
+    const dailyAdjustment = Math.round(weeklyPace * 1100);
+    → const dailyAdjustment = Math.round(weeklyPace * 1000);
+
+M6  src/utils/bioCalculators.ts:401
+    const mode = answers.massTargetMode ?? (answers.targetWeight !== undefined && answers.targetWeight > 0 ? "custom" : "suggested");
+    → const mode = "suggested";
+```
+
+---
+
+## Task 41 — Canonical Active Protocol Source of Truth Architecture & Unified Consumer Contract
+**Status:** **DONE 2026-09-05 — `6f0be64`.**
+**Priority:** Highest Architectural Core (Establishes a single typed canonical active protocol source of truth across all 8 verified downstream consumers, eliminating independent re-computations, consumer value divergence, and unsafe adoption loops)
+
+### Why is THIS the next READY_TASK?
+This architectural task must be executed before any other work because Vaelor currently lacks a unified protocol source of truth. As proven across Stages 1, 2, and 3:
+1. **Fragmented Ownership & Untyped State**: The core protocol object (`biomechanics`) is typed `any` across the entire app (`MainAppScreen.tsx:242`, `ResultsDashboardProps:53`, `ProgressScreenProps:263`, `RecoveryScreenProps:30`, `computeTrainingContext:193`). Because `calculatePhysiqueCore` fails to expose resolved target weight, timeline, or pacing deltas, downstream consumers are forced to independently re-derive protocol values.
+2. **Consumer Value Divergence**: When `massTargetMode` is `undefined`, `runPhysiqueCore` resolves `targetWeight = 75 kg` (target calories: 2,084 kcal) while `ResultsDashboard.tsx:164, 284` defaults to `"suggested"`, displaying `72.8 kg` alongside 2,084 kcal.
+3. **Duplicate Competing Safety Evaluations**: `ResultsDashboard.tsx:288` independently invokes `evaluateProtocolRisk` a second time with local variables, passing `targetWeightVal = 72.8 kg` against `displayMetrics.targetCalories = 2084 kcal` (which was calculated for 75 kg).
+4. **Broken Safety Loop**: In `protocolRiskEngine.ts:274`, premature 2-decimal truncation of `achievableWeeklyKg` ($0.10818 \to 0.11$ kg/wk) recommends 46 weeks for a 45 kg female (TDEE 1,319 kcal) aiming for 40 kg. When adopted, daily deficit ($120$ kcal) breaches the 1,200 floor ($1199 < 1200$), re-flagging the newly adopted protocol as unsafe (`FLOOR_BREACH`).
+5. **Conflicting Advisory UI**: The advisory details prose at line 310 recommends `projectedRealisticWeeks` (13 weeks at 1.00% BW/wk), while `recommendedProtocol.timelineWeeks` at line 420 offers 17 weeks (at 0.75% BW/wk), displaying two contradictory numbers on the same screen.
+
+Fixing individual symptoms without establishing a single canonical protocol authority leaves the architecture vulnerable to recurring divergence across screens and future features.
+
+### SCIENTIFIC AUDIT & RESOLVED SEMANTICS (ISSUES 1–6)
+
+#### Issue 1: Calorie Floor (1,200 kcal/day) — Non-Clinical Product Safety Guardrail
+- **Status & Classification**: The 1,200 kcal/day floor is a **Non-Clinical Product Safety Floor Guardrail**, NOT an absolute biological law or universal metabolic minimum.
+- **Authoritative Evidence & Attribution**:
+  - *NIH/NHLBI Clinical Guidelines on the Identification, Evaluation, and Treatment of Overweight and Obesity in Adults* (1998, NIH Pub No. 98-4083, Chapter 4, p. 74): Diets below 1,200 kcal/day for women and 1,500 kcal/day for men are classified as Very Low Calorie Diets (VLCDs) that require close clinical supervision due to risks of micronutrient deficiencies, severe lean tissue wasting, electrolyte imbalance, gallstone formation, and cardiac arrhythmias.
+  - *American College of Sports Medicine (ACSM) Position Stand* (Donnelly et al. 2009, PubMed 19127177): Diets $<1,200$ kcal/day do not provide adequate micronutrient density for active individuals and impair athletic recovery and bone mineral density.
+- **Product Semantics**:
+  - In a consumer lifestyle application without direct medical supervision, prescribing an intake $<1,200$ kcal/day is a product safety breach.
+  - When raw required intake $<1,200$ kcal/day, the protocol is annotated `protocolType = 'floor_limited'` and clamped to 1,200 kcal/day, with `isFloorClamped = true`, `status: 'unsafe'`, and `reasonCode: 'FLOOR_BREACH'`.
+  - **Crucial Boundary Semantic**: Intake $\ge 1,200$ kcal/day does **NOT** automatically guarantee that a protocol is "safe" or "optimal". For example, a 1,250 kcal/day diet for a 110 kg male with a TDEE of 3,943 kcal/day yields an extreme deficit of 2,693 kcal/day ($>2.4\%$ BW/week), which evaluates to `status: 'unsafe'`, `reasonCode: 'PACE_TOO_FAST'`. The 1,200 floor is a necessary lower bound, never a sufficient condition for protocol safety.
+
+#### Issue 2: Calorie Ceiling (4,500 kcal/day) — Operational Upper Bound Guardrail
+- **Status & Classification**: The 4,500 kcal/day ceiling is an **Operational Product Guardrail / Practical Upper Bound**, representing the upper limit of human digestive absorption and sustainable energetic throughput in non-elite free-living populations.
+- **Authoritative Evidence & Attribution**:
+  - *Thurber et al. (Science 2019, Vol 364, Issue 6443, pp. 880-884, "Extreme events reveal an alimentary limit on sustained human energy expenditure")*: Human alimentary absorption capacity reaches a metabolic ceiling around $2.5 \times \text{BMR}$ over prolonged periods, beyond which energetic throughput cannot be sustained without chronic gastrointestinal distress and malabsorption.
+  - *Westerterp (2001, J Exp Biol 204:3183-3189)*: Sustained human energetic throughput ceilings.
+  - *Iraki et al. (Sports 2019, 7(7):168, PubMed 31247944)* & *Helms et al. (J Int Soc Sports Nutr 2014, 11:20, PubMed 24864135)*: For hypercaloric mass-gain phases in natural resistance-trained individuals, calorie surpluses exceeding $300\text{--}500$ kcal/day ($+0.25\%\text{--}0.50\%$ BW/week) do not further augment muscle protein synthesis or myofibrillar hypertrophy; excess calories beyond this threshold accelerate fat mass accrual, systemic inflammation, and metabolic strain.
+- **Product Semantics**:
+  - Targets $>4,500$ kcal/day in consumer app onboarding indicate either extreme hypercaloric pacing (e.g. attempting to gain 15 kg in 4 weeks) or extreme activity/bodyweight edge cases.
+  - When raw target calories $>4,500$ kcal/day, the protocol is clamped to 4,500 kcal/day with `isCeilingClamped = true`, `status: 'unsafe'`, `reasonCode: 'BULK_PACE_UNSAFE'`, and annotated `protocolType = 'pace_limited'`.
+  - **Crucial Boundary Semantic**: Clamping to 4,500 kcal/day is a protective upper bound clamp, NOT an endorsement that 4,500 kcal/day is an "optimal" or "effective" hypertrophy surplus for that user.
+
+#### Issue 3: Status vs Constraint Semantics Decoupling
+To eliminate semantic conflation between pacing feasibility and boundary clamping:
+1. **`status: 'optimal' | 'aggressive' | 'unsafe'`** represents the **Pacing & Evidence-Based Feasibility Classification**:
+   - `'optimal'`: Rate within optimal physiological guidelines ($\le 0.75\%$ BW/wk loss for cut, $\le 0.25\%$ BW/wk gain for bulk) AND raw calories within $[1200, 4500]$ kcal/day.
+   - `'aggressive'`: Rate within aggressive ceiling ($> 0.75\%$ and $\le 1.00\%$ BW/wk loss for cut, $> 0.25\%$ and $\le 0.50\%$ BW/wk gain for bulk) AND raw calories within $[1200, 4500]$ kcal/day.
+   - `'unsafe'`: Rate exceeds aggressive ceiling ($> 1.00\%$ BW/wk loss, $> 0.50\%$ BW/wk gain) OR raw required calories breach guardrails ($< 1,200$ or $> 4,500$ kcal/day).
+2. **`protocolType: 'direct' | 'floor_limited' | 'pace_limited'`** represents the **Constraint Clamping Annotation**:
+   - `'direct'`: Target intake is mathematically achievable directly from user timeline without hitting product guardrails ($1200 \le raw \le 4500$).
+   - `'floor_limited'`: Target intake was clamped by the 1,200 kcal/day product floor ($raw < 1200$).
+   - `'pace_limited'`: Target intake or timeline was bounded by maximum achievable pacing or the 4,500 kcal/day ceiling ($raw > 4500$ or pacing clamped).
+
+#### Issue 4: "Safe Recommendation" Terminology Harmonization
+- The terminology "Safe Recommendation" is medically imprecise and misleading for a consumer fitness application.
+- It is renamed across documentation, types, and UI to **"Evidence-Aligned Recommended Protocol"** (internally represented as `recommendedProtocol` on `ActiveProtocol` and `ProtocolRisk`).
+- **Semantic Definition**: An Evidence-Aligned Recommended Protocol is a deterministically computed configuration that satisfies two simultaneous criteria:
+  1. Mathematical feasibility within product guardrails ($1200 \le \text{targetCalories} \le 4500$).
+  2. Evidence-supported pacing ceilings ($\le 0.75\%$ BW/wk for fat loss, $\le 0.25\%$ BW/wk for muscle gain).
+- Medical safety is explicitly never claimed; the protocol is framed as evidence-aligned within non-clinical application parameters.
+
+#### Issue 5: Energy-Equivalence Model — Static Planning Approximation
+- **Status & Classification**: The constant $7,700\text{ kcal/kg}$ ($1,100\text{ kcal/day per 1.0 kg/week}$) is classified as a **static baseline macrocycle planning approximation** (Wishnofsky 1958; Hall et al. *Lancet* 2011), NOT an exact biological law.
+- **Evidence & Context**:
+  - Human tissue loss in negative energy balance comprises a dynamic mixture of adipose triglyceride, intracellular water, glycogen, and lean tissue, causing energy density to fluctuate between $\sim 6,000$ and $8,500$ kcal/kg over time.
+  - Furthermore, adaptive thermogenesis (mitochondrial efficiency changes, NEAT suppression, and metabolic slowdown; Hall et al. 2011) reduces actual weight loss over extended deficits.
+  - In Vaelor's architecture, $7,700$ kcal/kg is preserved strictly as the **initial planning heuristic** at onboarding and macrocycle creation. Dynamic metabolic adaptations are handled downstream by the **Adaptive Targets** module based on real-world weight and intake telemetry.
+- **Exact Timeline Derivation Formula**:
+  - To prevent integer rounding or deficit truncation from breaching the 1,200 kcal floor:
+    $$\text{achievableDailyDeficit} = \max(0, \text{tdee} - 1200)$$
+    $$\text{safeTimelineWeeks} = \left\lceil \frac{|\Delta W| \times 1100}{\text{achievableDailyDeficit}} \right\rceil$$
+  - Taking the integer ceiling ($\lceil \dots \rceil$) guarantees that:
+    $$\text{dailyDeficit} = \frac{|\Delta W| \times 1100}{\text{safeTimelineWeeks}} \le \text{achievableDailyDeficit}$$
+    $$\implies \text{rawTargetCalories} = \text{tdee} - \text{dailyDeficit} \ge 1200\text{ kcal/day}$$
+  - This mathematically guarantees that adopting the recommended timeline will NEVER re-trigger a floor breach (`isFloorClamped = false`, `status: 'optimal'`).
+
+#### Issue 6: Pacing Thresholds — Scientific Attribution & Specificity
+- **Fat Loss Pacing Thresholds**:
+  - *Optimal Ceiling ($\le 0.75\%$ BW/week)*: Garthe et al. (Int J Sport Nutr Exerc Metab 2011, 21(2):97-104, PubMed 21558571). In resistance-trained athletes, a weight loss rate of $0.7\%$ BW/wk preserved lean body mass and increased strength, whereas $1.4\%$ BW/wk caused significant lean mass loss and impaired neuromuscular performance.
+  - *Aggressive Ceiling ($> 0.75\%$ to $\le 1.00\%$ BW/week)*: Helms et al. (J Int Soc Sports Nutr 2014, 11:20, PubMed 24864135). Weight loss rates of $0.5\%\text{--}1.0\%$ BW/wk represent the upper acceptable limit for preserving fat-free mass during contest preparation. Rates $>1.0\%$ BW/wk markedly increase risk of muscle proteolysis, endocrine disruption, and performance collapse.
+- **Muscle Gain Pacing Thresholds**:
+  - *Optimal Ceiling ($\le 0.25\%$ BW/week)*: Iraki et al. (Sports 2019, 7(7):168, PubMed 31247944). In intermediate-to-advanced natural athletes, hypercaloric pacing exceeding $0.25\%\text{--}0.50\%$ of body weight per month (approximating $\sim 0.25\%$ BW/week for trained lifters) results in disproportionate fat accrual with no additional myofibrillar protein synthesis.
+  - *Aggressive Ceiling ($> 0.25\%$ to $\le 0.50\%$ BW/week)*: Helms et al. (2014). Novice lifters may tolerate up to $0.50\%$ BW/week gain without excessive adipose accumulation, but rates beyond $0.50\%$ BW/week uniformly represent unnecessary fat gain.
+
+---
+
+### ARCHITECTURAL DECISIONS & LIFECYCLES (ISSUES 7–9)
+
+#### Issue 7: Adaptive Target Acceptance Lifecycle & Unification
+- **Architectural Boundary**: Adaptive Targets is strictly an **advisory telemetry engine**, NOT an independent protocol authority.
+- **Data Flow & Lifecycle**:
+  ```
+  Telemetry (Weight Logs + Food Logs)
+         ↓
+  computeAdaptiveTargetReview(recoveryData, strategy, targetCals)
+         ↓
+  Advisory Review Modal in RecoveryScreen (Informational, isAvailable: true/false)
+         ↓ (User explicitly clicks "Accept Adapted Target")
+  onUpdateAnswers({ adaptedCalorieTarget: newTargetCals }) OR updates targetTimeline
+         ↓
+  Persistence Layer (localStorage 'vaelor_onboarding_answers' + Firestore 'profile/onboarding')
+         ↓
+  resolveActiveProtocol(answers) [Invoked in MainAppScreen]
+         ↓
+  New ActiveProtocol produced deterministically
+         ↓
+  Distributed to all 8 downstream consumers (Dashboard, Progress, Recovery, Training Engine, etc.)
+  ```
+- **Invariants**:
+  1. The advisory review NEVER directly mutates the active protocol or background state.
+  2. There is never a second "adapted protocol" object stored in parallel with `ActiveProtocol`.
+  3. All downstream consumers consume the single `ActiveProtocol` derived from updated answers.
+
+#### Issue 8: Protocol Risk Engine Ownership & Single Evaluation Site
+- **Single Algorithmic Calculator**: `src/utils/protocolRiskEngine.ts` (`evaluateProtocolRisk`) is the **sole authority** for computing risk, pacing classifications, and recommended protocols.
+- **Single Runtime Evaluation Site**:
+  - `resolveActiveProtocol(answers: OnboardingAnswers)` invokes `evaluateProtocolRisk` **exactly once** during protocol assembly.
+  - The resulting `ProtocolRisk` object is attached directly to `ActiveProtocol.protocolRisk`.
+  - All downstream consumers (including `ResultsDashboard.tsx`) read `activeProtocol.protocolRisk` directly from the canonical protocol object.
+  - **Eliminated**: The duplicate call to `evaluateProtocolRisk` at `ResultsDashboard.tsx:288-296` is completely removed, eliminating competing risk evaluations and parameter mismatches.
+
+#### Issue 9: Canonical Object Design — Explicit Field Classification
+`ActiveProtocol` in `src/types.ts` is strictly partitioned into four explicit categories:
+
+1. **Persisted User Inputs (10 fields)** (Directly sourced or defaulted from `OnboardingAnswers`):
+   - `currentWeight`: `number` (canonical weight in kg)
+   - `height`: `number` (height in cm)
+   - `age`: `number` (age in years)
+   - `gender`: `"male" | "female"`
+   - `bodyFatPercentage`: `number` (estimated body fat %)
+   - `activityLevel`: `string`
+   - `goal`: `string` ("Fat Loss", "Muscle Gain", "Maintenance")
+   - `massTargetMode`: `"suggested" | "custom"` (resolved mode)
+   - `targetWeight`: `number` (effective target weight in kg)
+   - `targetTimeline`: `string` (canonical timeline string, e.g. "12 Weeks")
+
+2. **Canonical Derived Values (14 fields)** (Pure deterministic transformations):
+   - `effectiveTargetWeight`: `number` (identical to targetWeight, explicit alias for downstream clarity)
+   - `deltaWeight`: `number` (effectiveTargetWeight - currentWeight, in kg)
+   - `timelineWeeks`: `number` (integer parsed from targetTimeline, e.g. 12)
+   - `weeklyRateKg`: `number` (deltaWeight / timelineWeeks, signed kg/week)
+   - `weeklyRatePct`: `number` (weeklyRateKg / currentWeight * 100, signed % BW/week)
+   - `tdee`: `number` (Mifflin-St Jeor TDEE in kcal/day)
+   - `rawTargetCalories`: `number` (unclamped required intake: tdee + round(weeklyRateKg * 1100))
+   - `targetCalories`: `number` (clamped target calories: [1200, 4500])
+   - `proteinRecommendation`: `number` (daily protein in grams)
+   - `macros`: `{ protein: number; fats: number; carbs: number }` (macro gram distribution)
+   - `recommendedStrategy`: `"Cut" | "Bulk" | "Recomp" | "Maintenance"`
+   - `bmi`: `number`
+   - `ffmi`: `number`
+   - `protocolRisk`: `ProtocolRisk` (canonical safety evaluation)
+
+3. **Constraints & Clamping Metadata (3 fields)** (Boundary condition indicators):
+   - `isFloorClamped`: `boolean` (true if rawTargetCalories < 1200)
+   - `isCeilingClamped`: `boolean` (true if rawTargetCalories > 4500)
+   - `protocolType`: `'direct' | 'floor_limited' | 'pace_limited'`
+
+4. **Recommendation Object (1 field)**:
+   - `recommendedProtocol`: `{ timelineWeeks: number; targetCalories: number; weeklyRateKg: number; weeklyRatePct: number; protocolType: 'direct' | 'floor_limited' | 'pace_limited'; reason: string }`
+
+---
+
+### OBJECTIVE
+Establish a single typed canonical active protocol source of truth (`ActiveProtocol`) produced deterministically by `resolveActiveProtocol` and consumed uniformly across all verified downstream modules, eliminating fragmented recomputations, mode divergence, and broken safety adoption loops.
+
+### FILES IN SCOPE
+```
+src/types.ts
+src/utils/bioCalculators.ts
+src/utils/protocolRiskEngine.ts
+src/components/MainAppScreen.tsx
+src/components/ResultsDashboard.tsx
+src/utils/trainingEngine.ts
+src/components/ProgressScreen.tsx
+src/components/RecoveryScreen.tsx
+src/utils/bioCalculators.test.ts
+src/utils/protocolRiskEngine.test.ts
+```
+Nothing else. If the change appears to require another file, stop and say so before editing it.
+
+### WHY — Confirmed Defects & Architectural Gaps
+
+#### 1. Untyped Core Interface & Missing Canonical Protocol Fields
+In `src/utils/bioCalculators.ts:369-389`, `calculatePhysiqueCore` returns an untyped object omitting `targetWeight`, `targetTimeline`, `timelineWeeks`, `massTargetMode`, `deltaWeight`, `weeklyRateKg`, and `weeklyRatePct`. Because these fields are missing, the return type is typed `any` across the application:
+- `src/components/MainAppScreen.tsx:242`: `const biomechanics = React.useMemo(...)` (implicitly `any`)
+- `src/components/ResultsDashboard.tsx:53`: `biomechanics: any;`
+- `src/components/ProgressScreen.tsx:263`: `biomechanics: any;`
+- `src/components/RecoveryScreen.tsx:30`: `biomechanics: any;`
+- `src/utils/trainingEngine.ts:193`: `biomechanics: any,`
+
+#### 2. Redundant Local Re-calculation & Mode Divergence
+In `src/components/ResultsDashboard.tsx:164, 280-285`, `massTargetMode` defaults to `"suggested"` if undefined. In `src/utils/bioCalculators.ts:401-406` (`runPhysiqueCore`), if undefined with `answers.targetWeight = 75`, it defaults to `"custom"`.
+**Measured Divergence:**
+When `answers.massTargetMode` is `undefined` with `answers.targetWeight = 75`:
+- `runPhysiqueCore` uses `answers.targetWeight ?? suggested` = **75.0 kg**, calculating `targetCalories = 2084 kcal`.
+- `ResultsDashboard.tsx` defaults `massTargetMode` to `"suggested"`, displaying **72.8 kg** alongside 2,084 kcal.
+
+#### 3. Competing Second `evaluateProtocolRisk` Invocation
+In `src/components/ResultsDashboard.tsx:288-296`, `ResultsDashboard` discards `displayMetrics.protocolRisk` and runs a second evaluation using local variables. In the undefined mode case, it passes `targetWeight = 72.8 kg` with `calculatedTargetCalories = 2084 kcal` (which was calculated for 75 kg).
+
+#### 4. Unsafe Adoption Loop via Premature Rounding
+In `src/utils/protocolRiskEngine.ts:273-286`:
+For a 45 kg female (TDEE 1,319 kcal) aiming for 40 kg (`deltaWeight = -5` kg):
+- `achievableDailyDeficit = 1319 - 1200 = 119` kcal/day ($0.10818$ kg/wk).
+- Premature `.toFixed(2)` rounds this up to `0.11` kg/wk ($121$ kcal/day deficit).
+- `safeTimelineWeeks = Math.ceil(5 / 0.11) = 46` weeks.
+- In `calculatePhysiqueCore:205`, `dailyAdjustment = Math.round((-5 / 46) * 1100) = -120` kcal.
+- `rawTargetCalories = 1319 - 120 = 1199 < 1200` $\implies$ `isFloorClamped = true`.
+- Re-evaluation immediately re-flags the adopted plan as `status: 'unsafe'`, `reasonCode: 'FLOOR_BREACH'`.
+
+#### 5. Conflicting Timeline Advisories
+In `src/utils/protocolRiskEngine.ts:304-310` vs `:420`:
+- `details` prose recommends `projectedRealisticWeeks` (13 weeks at 1.00% BW/wk).
+- `recommendedProtocol.timelineWeeks` and the UI button recommend `safeTimelineWeeks` (17 weeks at 0.75% BW/wk).
+- The user is told two conflicting timelines on the same card.
+
+#### 6. Suggested Mode Timeline / Target Weight Decoupling
+In `src/utils/bioCalculators.ts:546` & `:203-205`:
+In suggested mode: $\text{weeklyPace} = \frac{-0.0075 \times \text{weight} \times \text{weeks}}{\text{weeks}} = -0.0075 \times \text{weight}$.
+Timeline weeks cancel out completely. Dragging the timeline slider from 4 to 8 to 12 weeks leaves calories frozen at 1,880 kcal while altering target weight (77.6 $\to$ 75.2 $\to$ 72.8 kg). Adopting a safe timeline silently alters target weight.
+
+### TRAPS
+- **Trap 1: Floor clamp boundary rounding.** `Math.round((deltaWeight / safeTimelineWeeks) * 1100)` rounds half to nearest integer. If deficit capacity is 119 kcal, a daily deficit of 119.5 kcal rounds to 120, breaching the floor. Using `Math.ceil((Math.abs(deltaWeight) * 1100) / achievableDailyDeficit)` guarantees the daily adjustment never exceeds capacity.
+- **Trap 2: Female caloric floor macro adjustment.** In `src/utils/bioCalculators.ts:309-312`, if macro sum $< 1200$, carbs are ceiling-rounded to 4 kcal units, giving e.g. 1,203 kcal. `isFloorClamped` checks `rawTargetCalories < 1200` (line 247). Both raw target and macro target must clear 1,200 kcal.
+- **Trap 3: Target weight display unit decoupling.** In `src/components/ProgressScreen.tsx:102-104`, bodyweight is stored canonically in KILOGRAMS everywhere (`answers.weight`, `targetWeight`). Display preference `answers.weightUnit` ("lbs") is a display transformation only and must never affect protocol calculations.
+- **Trap 4: Legacy untyped callers.** Existing callers of `runPhysiqueCore` must not break. `runPhysiqueCore` must return the complete `ActiveProtocol` object, which is a strict superset of all previously returned fields.
+
+### TARGET SET — 34 Verified Items
+
+1. **Protocol Producers (2)**:
+   - `OnboardingWizard` (initial user answers creation)
+   - `ResultsDashboard.tsx` Sandbox draft / `onUpdateAnswers` (committed updates)
+2. **Protocol Calculators (3)**:
+   - `calculatePhysiqueCore` (`src/utils/bioCalculators.ts:74`)
+   - `calculateSuggestedTargetWeight` (`src/utils/bioCalculators.ts:527`)
+   - `evaluateProtocolRisk` (`src/utils/protocolRiskEngine.ts:134`)
+3. **Protocol Resolvers (2)**:
+   - `resolveActiveProtocol` / `runPhysiqueCore` (`src/utils/bioCalculators.ts:400`)
+   - `ResultsDashboard.tsx:280-284` (ad-hoc local resolver to be eliminated)
+4. **Protocol Persistence Paths (3)**:
+   - `localStorage` key `vaelor_onboarding_answers` (`LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS`)
+   - Firestore `users/{uid}/profile/onboarding` via `updateOnboardingProfile`
+   - Memory React state in `App.tsx` (`answers`)
+5. **Protocol Consumers (8)**:
+   - `MainAppScreen.tsx:242` (shell dispatcher)
+   - `ResultsDashboard.tsx:66, 148` (hero, metrics, macro cards, risk banner)
+   - `ProgressScreen.tsx:1339` (daily calorie & macro progress bars)
+   - `RecoveryScreen.tsx:68` (nutrition score, calorie delta, adaptive review)
+   - `computeTrainingContext` / `computeRecommendedSets` (`src/utils/trainingEngine.ts:191`)
+   - `computeProgressDiagnosis` (`src/utils/progressDiagnosisEngine.ts`)
+   - `computeProgressExplanation` / Primary Limiter (`src/utils/progressExplanationEngine.ts`)
+   - `App.tsx:2433` (weekly report snapshot generator)
+6. **Protocol Thresholds (7)**:
+   - Caloric floor: `1,200 kcal/day` (NIH/NHLBI 1998, ACSM 2009)
+   - Caloric ceiling: `4,500 kcal/day` (Thurber et al. 2019, Westerterp 2001)
+   - Cut optimal pace ceiling: `0.75% BW/week` (Garthe et al. 2011)
+   - Cut aggressive pace ceiling: `1.00% BW/week` (Helms et al. 2014)
+   - Gain optimal pace ceiling: `0.25% BW/week` (Iraki et al. 2019)
+   - Gain aggressive pace ceiling: `0.50% BW/week` (Helms et al. 2014)
+   - Energy equivalence factor: `1,100 kcal/day per 1.0 kg/week` (Wishnofsky 1958, Hall et al. 2011)
+7. **Protocol UI Readouts (6)**:
+   - Hero target calories & strategy badge (`ResultsDashboard.tsx:325-365`)
+   - Target weight & pacing readout (`ResultsDashboard.tsx:927-938`)
+   - Daily calorie & macro remaining bars (`ProgressScreen.tsx:1341-1370`)
+   - Risk advisory headline & details modal (`ResultsDashboard.tsx:865-985`)
+   - Adaptive target review modal (`RecoveryScreen.tsx:830-885`)
+   - Weekly report snapshot card (`WeeklyReportScreen.tsx`)
+8. **Adaptive Boundaries (2)**:
+   - Insufficient data boundary: `< 3 weigh-ins` or `< 4 logged food days` or `consistency < 60%`
+   - Stalled fat loss boundary: `strategy === "Cut"` and `|ratePct| <= 0.20% BW/wk` with `adherence >= 75%`
+9. **Historical Snapshot Boundaries (1)**:
+   - Frozen completed week boundary: `alreadyHas` skips re-evaluation; immutable snapshot with `scoreVersion: 2`
+
+---
+
+### MEASURED TARGET SET TABLES — 16 Scenarios (ISSUE 10)
+
+#### Group 1 — Suggested Target across Timelines
+80 kg male, 180 cm, 20% BF, 3–4 Days/Wk, TDEE 2541, Goal = "Fat Loss", `massTargetMode: "suggested"`:
+
+| Scenario | Timeline | suggestedWeight (kg) | targetCalories | rawTargetCalories | weeklyRateKg | weeklyRatePct | riskStatus |
+|---|---|---|---|---|---|---|---|
+| S1 | 4 Weeks | 77.6 | 1880 | 1881 | -0.60 | 0.75 | optimal |
+| S2 | 8 Weeks | 75.2 | 1880 | 1881 | -0.60 | 0.75 | optimal |
+| S3 | 12 Weeks | 72.8 | 1880 | 1881 | -0.60 | 0.75 | optimal |
+| S4 | 16 Weeks | 72.8 | 2048 | 2046 | -0.45 | 0.56 | optimal |
+| S5 | 24 Weeks | 72.8 | 2212 | 2211 | -0.30 | 0.38 | optimal |
+| S6 | 52 Weeks | 72.8 | 2388 | 2389 | -0.14 | 0.17 | optimal |
+
+#### Group 2 — Fixed Custom Target (72 kg) across Timelines
+Same profile, `massTargetMode: "custom"`, `targetWeight: 72`:
+
+| Scenario | Timeline | targetCalories | rawTargetCalories | weeklyRateKg | weeklyRatePct | riskStatus | safeTimelineWeeks | safeCalories | protocolType |
+|---|---|---|---|---|---|---|---|---|---|
+| S7 | 4 Weeks | 1200 | 341 | -2.00 | 2.50 | unsafe | 14 | 1912 | floor_limited |
+| S8 | 8 Weeks | 1440 | 1441 | -1.00 | 1.25 | unsafe | 14 | 1912 | pace_limited |
+| S9 | 12 Weeks | 1808 | 1808 | -0.67 | 0.83 | aggressive | 14 | 1912 | direct |
+| S10 | 16 Weeks | 1992 | 1991 | -0.50 | 0.63 | optimal | 16 | 1992 | direct |
+| S11 | 24 Weeks | 2176 | 2174 | -0.33 | 0.42 | optimal | 24 | 2176 | direct |
+| S12 | 52 Weeks | 2372 | 2372 | -0.15 | 0.19 | optimal | 52 | 2372 | direct |
+
+#### Group 3 — Evidence-Aligned Recommended Protocol Recommendation
+80 kg male, TDEE 2541, targetWeight 70 kg, timeline "4 Weeks":
+- **Scenario S13**:
+  - Requested Target: 70 kg in 4 Weeks
+  - Initial Status: `"unsafe"`, reasonCode: `"FLOOR_BREACH"`, rawRequiredCalories: -209 kcal
+  - Recommended Protocol: 17 Weeks, 1,894 kcal, -0.59 kg/wk (0.74% BW/wk), `protocolType: "floor_limited"`
+  - Harmonized Advisory Copy: cites 17 Weeks (aligning with `recommendedProtocol.timelineWeeks`)
+
+#### Group 4 — Floor Breach Adoption & Re-evaluation Loop Resolution
+45 kg female, 155 cm, 28 yo, 24% BF, Sedentary, TDEE 1319 kcal, targetWeight 40 kg, requested timeline 8 Weeks:
+- **Scenario S14**:
+  - Before Adoption: 8 Weeks, targetCalories 1203, rawCalories 632, `isFloorClamped: true`, `status: "unsafe"`, `reasonCode: "FLOOR_BREACH"`
+  - Old Recommendation (Truncation Bug): 46 Weeks, targetCalories 1203, rawCalories 1199, `isFloorClamped: true`, `status: "unsafe"`, `reasonCode: "FLOOR_BREACH"` (Loop!)
+  - Corrected Recommendation: **47 Weeks**, **targetCalories: 1203**, **rawCalories: 1202**, **`isFloorClamped: false`**, **`status: "optimal"`**, **`reasonCode: "OPTIMAL"`**
+
+#### Group 5 — Calorie Floor Boundary
+45 kg female, 155 cm, 28 yo, 24% BF, Sedentary, TDEE 1319 kcal, targetWeight 35 kg in 4 Weeks:
+- **Scenario S15**:
+  - Raw Target: 632 kcal $\implies$ Clamped to 1,203 kcal
+  - `isFloorClamped = true`, `status: "unsafe"`, `reasonCode: "FLOOR_BREACH"`, `protocolType: "floor_limited"`
+
+#### Group 6 — Bulking Floor / Zero Deficit Boundary & Calorie Ceiling Boundary
+80 kg male, 180 cm, 20% BF, 3–4 Days/Wk, TDEE 2541, targetWeight 85 kg, timeline "4 Weeks":
+- **Scenario S16**:
+  - Raw Target: 3,916 kcal/day, rate: +1.25 kg/wk (+1.56% BW/wk)
+  - `status: "unsafe"`, `reasonCode: "BULK_PACE_UNSAFE"`, `protocolType: "direct"`
+  - Recommended Protocol: 25 Weeks, 2,761 kcal/day, +0.20 kg/wk (+0.25% BW/wk), `protocolType: "direct"`
+
+---
+
+### PROTOCOL CONTRADICTION TESTS — 10 Scenarios (ISSUE 11)
+
+The test suite must explicitly assert that the following 10 contradiction classes fail if any consumer deviates from `ActiveProtocol`:
+
+1. **Contradiction Test C1 (Target Weight Resolution Agreement)**:
+   - Setup: `answers.massTargetMode = undefined`, `answers.targetWeight = 75`, `answers.weight = 80`.
+   - Invariant: `resolveActiveProtocol(answers).targetWeight === 75.0`.
+   - Failure Condition: `ResultsDashboard` or any screen displaying `72.8 kg` while active protocol is 75.0 kg fails test.
+2. **Contradiction Test C2 (Target Calorie Agreement)**:
+   - Setup: Same profile as C1.
+   - Invariant: `resolveActiveProtocol(answers).targetCalories === 2084`.
+   - Failure Condition: Any consumer computing or displaying calories based on 72.8 kg (1,880 kcal) fails test.
+3. **Contradiction Test C3 (Protocol Risk Ownership & Single Evaluation)**:
+   - Setup: Same profile as C1.
+   - Invariant: `activeProtocol.protocolRisk.status === 'optimal'`, evaluated on targetWeight 75.0 kg and 2,084 kcal.
+   - Failure Condition: `ResultsDashboard` running a second `evaluateProtocolRisk` with 72.8 kg and 2,084 kcal fails test.
+4. **Contradiction Test C4 (Post-Adoption Floor Breach Closure)**:
+   - Setup: Female 45 kg, TDEE 1,319 kcal, target 40 kg in 8 wks (`isFloorClamped = true`).
+   - Action: Adopt `recommendedProtocol` (47 weeks).
+   - Invariant: Post-adoption protocol evaluates to `rawTargetCalories === 1202 >= 1200`, `isFloorClamped === false`, `status === 'optimal'`.
+   - Failure Condition: Re-evaluating post-adoption protocol as `status === 'unsafe'` or `isFloorClamped === true` fails test.
+5. **Contradiction Test C5 (Advisory Copy vs Recommended Button Alignment)**:
+   - Setup: Male 80 kg, TDEE 2,541 kcal, target 70 kg in 4 wks.
+   - Invariant: Advisory details text cites `recommendedProtocol.timelineWeeks` (17 weeks), matching the adoption button.
+   - Failure Condition: Advisory copy citing `projectedRealisticWeeks` (13 weeks) while button shows 17 weeks fails test.
+6. **Contradiction Test C6 (Suggested Mode Timeline Drift Prevention)**:
+   - Setup: Male 80 kg, suggested mode, 12 weeks (target 72.8 kg). User changes timeline to 16 weeks.
+   - Invariant: Target weight is explicitly converted/locked to custom target (72.8 kg) or user is prompted; target weight does not silently jump to another suggested weight without user consent.
+   - Failure Condition: Silent drift of user's target weight upon timeline modification fails test.
+7. **Contradiction Test C7 (ProgressScreen Intake Target Synchrony)**:
+   - Setup: ActiveProtocol with `targetCalories = 2048`, `protein = 141g`.
+   - Invariant: `ProgressScreen` daily calorie remaining bar derives its target from `activeProtocol.targetCalories`.
+   - Failure Condition: `ProgressScreen` independently querying `runPhysiqueCore` or localStorage and displaying a different target fails test.
+8. **Contradiction Test C8 (RecoveryScreen Nutrition Baseline Synchrony)**:
+   - Setup: ActiveProtocol with `targetCalories = 1880`, `protein = 141g`.
+   - Invariant: `RecoveryScreen` nutrition adherence score compares daily logged food against `activeProtocol.targetCalories` and `activeProtocol.macros.protein`.
+   - Failure Condition: `RecoveryScreen` recalculating nutrition baseline independently fails test.
+9. **Contradiction Test C9 (Training Engine Context Synchrony)**:
+   - Setup: ActiveProtocol with `protocolRisk.status = 'unsafe'` and `recommendedStrategy = 'Cut'`.
+   - Invariant: `computeTrainingContext` receives `activeProtocol` directly and blocks volume progression.
+   - Failure Condition: Training engine evaluating volume progression on a divergent protocol risk status fails test.
+10. **Contradiction Test C10 (Weekly Report Snapshot Immutability)**:
+    - Setup: Completed week snapshot saved with `targetCals = 1880`. User modifies protocol to 2,048 kcal.
+    - Invariant: Historical `WeeklySnapshot` retrieved from storage retains `targetCals = 1880`.
+    - Failure Condition: Historical snapshot mutating dynamically when active protocol changes fails test.
+
+---
+
+### FINDINGS
+1. In `src/utils/bioCalculators.ts:222-243`, the non-target-weight fallback branches (`else if (goal === "Fat Loss")` etc.) are unreachable in production runtime because `runPhysiqueCore` always supplies `effectiveTargetWeight`. Assert as-is; do not remove existing branches in this task.
+2. `bioCalculators.test.ts:8-13` asserts 2,136 kcal for Fixture A because it bypasses `runPhysiqueCore` and calls `calculatePhysiqueCore` with `undefined`. Production runtime for that profile yields 1,880 kcal. Assert as-is.
+
+### DO NOT
+- Do NOT redesign Recovery scoring methodology or internals.
+- Do NOT make Adaptive Targets a competing protocol authority.
+- Do NOT write derived protocol fields into Firestore or `localStorage`.
+- Do NOT modify the 1,200 kcal floor or 4,500 kcal ceiling thresholds.
+- Do NOT alter macronutrient allocation formulas (protein 1.6-2.2 g/kg, fat 0.5-1.2 g/kg, carb remainder).
+- Do NOT modify `storageSync.ts` or offline synchronization logic.
+
+---
+
+### ACCEPTANCE
+
+Reply with these exact headings, real pasted output under each, nothing summarised.
+
+```
+### Line-reference re-check
+<paste sed / Get-Content output verifying line anchors in types.ts, bioCalculators.ts, protocolRiskEngine.ts, MainAppScreen.tsx, ResultsDashboard.tsx, trainingEngine.ts, ProgressScreen.tsx, RecoveryScreen.tsx>
+
+### npm test
+<paste raw output — all tests passing>
+
+### npm run lint
+<paste raw output>
+
+### npm run build
+<paste raw output>
+
+### Mutation Verification
+<one block per mutation below: failing test names and assertion diff>
+
+### Cross-Consumer Verification
+<measured proof that ActiveProtocol fields match across ResultsDashboard, ProgressScreen, RecoveryScreen, computeTrainingContext, and WeeklySnapshot>
+
+### Protocol Fixture Matrix
+<verified measured outputs for all 16 scenarios in Target Set>
+
+### Protocol Contradiction Test Suite
+<verified measured pass for all 10 contradiction tests C1–C10>
+
+### Draft → Active Verification
+<measured proof that Sandbox commit produces the canonical active protocol>
+
+### Adaptation Verification
+<measured proof of Adaptive Targets and Dynamic Limiter boundaries>
+
+### Historical Snapshot Verification
+<measured proof that Weekly Report snapshots remain stable after active protocol changes>
+
+### Recovery Boundary Verification
+<measured proof that Recovery consumes canonical protocol values without independently redefining them>
+
+### git status --short
+<paste — only the files in scope may appear>
+```
+
+Six reachable, straddled mutations:
+
+```
+M1  src/utils/protocolRiskEngine.ts:284
+    safeTimelineWeeks = Math.max(timelineWeeks, Math.max(minWeeksPacing, minWeeksFloor));
+    → safeTimelineWeeks = Math.max(timelineWeeks, minWeeksPacing);
+    (Bypasses floor capacity check; female 45kg cut to 40kg adopts 46 weeks instead of 47, failing FLOOR_BREACH post-adoption test)
+
+M2  src/utils/protocolRiskEngine.ts:258
+    const safeOptimalWeeklyKg = Number((currentWeight * 0.0075).toFixed(3));
+    → const safeOptimalWeeklyKg = Number((currentWeight * 0.0080).toFixed(3));
+    (Alters safe timeline calculation threshold; breaks Group 2 fixed target tests)
+
+M3  src/utils/bioCalculators.ts:205
+    const dailyAdjustment = Math.round(weeklyPace * 1100);
+    → const dailyAdjustment = Math.round(weeklyPace * 1000);
+    (Breaches 7700 kcal/kg energy equivalence; breaks all calorie target tests)
+
+M4  src/utils/bioCalculators.ts:401
+    const mode: 'suggested' | 'custom' = answers.massTargetMode ?? (answers.targetWeight !== undefined && answers.targetWeight > 0 ? 'custom' : 'suggested');
+    → const mode: 'suggested' | 'custom' = 'suggested';
+    (Forces suggested mode; breaks Group 8 undefined mode test by resolving 72.8 kg instead of 75.0 kg)
+
+M5  src/components/ResultsDashboard.tsx:183
+    onUpdateAnswers({ targetTimeline: timelineStr, massTargetMode: "custom", targetWeight: displayProtocol.targetWeight });
+    → onUpdateAnswers({ targetTimeline: timelineStr });
+    (Fails to lock target weight on safe adoption; suggested mode user has target weight silently mutated)
+
+M6  src/types.ts:8
+    export interface ActiveProtocol { targetWeight: number; ... }
+    → export interface ActiveProtocol { /* omit targetWeight */ }
+    (Breaks TypeScript compilation across ResultsDashboard, MainAppScreen, and test files)
+```
 
 

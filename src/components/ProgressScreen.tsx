@@ -4,6 +4,7 @@ import { Plus, Check, X, ChevronDown, Moon, Scale, Trash2, Zap } from "lucide-re
 import { Capacitor } from "@capacitor/core";
 import type { Html5Qrcode } from "html5-qrcode";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, NIFood, SubscriptionState } from "../types";
+import type { ActiveProtocol } from "../types";
 import { calcNI } from "../utils/niHelpers";
 import { cleanServingDisplay } from "../utils/offParser";
 import { RecentFoodEntry, loadRecentFoods, saveRecentFood } from "../utils/recentFoods";
@@ -260,7 +261,7 @@ interface ProgressScreenProps {
   onDeleteSleepLog: (id: string) => void;
   onDeleteFoodLog: (id: string) => void;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
-  biomechanics: any;
+  biomechanics: ActiveProtocol;
   /** Flow requested from NutritionScreen â€” opens the matching modal on mount. */
   initialFlow?: "modal" | "manual" | "barcode" | "templates" | null;
   /** Called immediately after consuming initialFlow so the parent can clear it. */

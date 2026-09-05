@@ -19,7 +19,7 @@ import { Lock } from "lucide-react";
 import ScreenErrorBoundary from "./ScreenErrorBoundary";
 import { ProfileDrawer } from "./Profile/ProfileDrawer";
 import { LockedFeatureSheet } from "./LockedFeatureSheet";
-import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionState } from "../types";
+import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionState, type ActiveProtocol } from "../types";
 import type { CustomerInfo } from "@revenuecat/purchases-capacitor";
 import { MealTemplate } from "../utils/templates";
 import { WorkoutTemplate } from "../utils/workoutTemplates";
@@ -239,7 +239,7 @@ export function MainAppScreen({
     }
   };
 
-  const biomechanics = React.useMemo(() => {
+  const biomechanics: ActiveProtocol = React.useMemo(() => {
     return runPhysiqueCore(answers);
   }, [answers]);
 

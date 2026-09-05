@@ -2,6 +2,60 @@
  * Vaelor - Premium Physique Intelligence Platform
  * TypeScript global types and interfaces.
  */
+import type { ProtocolRiskAssessment, RecommendedProtocol, ProtocolType } from './utils/protocolRiskEngine';
+import type { PhysiqueClassification } from './utils/physiqueClassification';
+
+export type ProtocolRisk = ProtocolRiskAssessment;
+export type { RecommendedProtocol, ProtocolType, PhysiqueClassification };
+
+export interface ActiveProtocol {
+  // Persisted User Inputs (10 fields)
+  currentWeight: number;
+  height: number;
+  age: number;
+  gender: 'male' | 'female' | 'other';
+  bodyFatPercentage: number;
+  activityLevel: ActivityLevel;
+  goal: PhysiqueGoal;
+  massTargetMode: 'suggested' | 'custom';
+  targetWeight: number;
+  targetTimeline: string;
+
+  // Canonical Derived Values (14 fields)
+  effectiveTargetWeight: number;
+  deltaWeight: number;
+  timelineWeeks: number;
+  weeklyRateKg: number;
+  weeklyRatePct: number;
+  tdee: number;
+  rawTargetCalories: number;
+  targetCalories: number;
+  proteinRecommendation: number;
+  macros: {
+    protein: { grams: number; calories: number; percentage: number };
+    carbs: { grams: number; calories: number; percentage: number };
+    fats: { grams: number; calories: number; percentage: number };
+  };
+  recommendedStrategy: string;
+  bmi: number;
+  ffmi: number;
+  protocolRisk: ProtocolRiskAssessment;
+
+  // Constraints & Clamping Metadata (3 fields)
+  isFloorClamped: boolean;
+  isCeilingClamped: boolean;
+  protocolType: ProtocolType;
+
+  // Recommendation Object (1 field)
+  recommendedProtocol: RecommendedProtocol;
+
+  // Diagnostic fields from calculatePhysiqueCore
+  bmiCategory: string;
+  ffmiCategory: string;
+  adjustedFfmi: number;
+  classification: PhysiqueClassification;
+  idealBodyFatRange: { min: number; max: number };
+}
 
 export interface OnboardingAnswers {
   firstName: string;

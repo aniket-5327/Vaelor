@@ -4,7 +4,7 @@
  */
 
 import { classifyPhysique } from './physiqueClassification';
-import { OnboardingAnswers, WorkoutFrequency, TrainingExperience } from '../types';
+import { OnboardingAnswers, WorkoutFrequency, TrainingExperience, ActiveProtocol } from '../types';
 import { parseTimelineWeeks, evaluateProtocolRisk } from './protocolRiskEngine';
 
 /**
@@ -79,7 +79,7 @@ export function calculatePhysiqueCore(
   desiredPhysiqueStyle: string = "Lean aesthetic",
   targetWeight?: number,
   targetTimeline: string = "12 Weeks"
-) {
+): ActiveProtocol {
   // Defensive clamping and fallbacks to prevent division-by-zero, NaN, or Infinity
   const safeWeight = Math.max(30, Math.min(300, isNaN(weight) || weight <= 0 ? 70 : weight));
   const safeHeight = Math.max(100, Math.min(250, isNaN(height) || height <= 0 ? 170 : height));
@@ -366,7 +366,28 @@ export function calculatePhysiqueCore(
     isFloorClamped,
   });
 
+  const effectiveTargetWeight = targetWeight !== undefined && !isNaN(targetWeight) && targetWeight > 0 ? targetWeight : safeWeight;
+  const deltaWeight = Number((effectiveTargetWeight - safeWeight).toFixed(2));
+
   return {
+    // Persisted User Inputs & Derived Pacing
+    currentWeight: safeWeight,
+    height: safeHeight,
+    age: safeAge,
+    gender,
+    bodyFatPercentage: safeBodyFat,
+    activityLevel: activityLevel as any,
+    goal: goal as any,
+    massTargetMode: targetWeight !== undefined && !isNaN(targetWeight) && targetWeight > 0 ? 'custom' : 'suggested',
+    targetWeight: effectiveTargetWeight,
+    targetTimeline,
+    effectiveTargetWeight,
+    deltaWeight,
+    timelineWeeks,
+    weeklyRateKg: protocolRisk.weeklyRateKg,
+    weeklyRatePct: protocolRisk.weeklyRatePct,
+
+    // Core Derived Biometrics
     bmi,
     bmiCategory,
     ffmi,
@@ -376,8 +397,6 @@ export function calculatePhysiqueCore(
     tdee,
     targetCalories: finalTargetCalories,
     rawTargetCalories,
-    isFloorClamped,
-    protocolRisk,
     proteinRecommendation: proteinGrams,
     recommendedStrategy,
     idealBodyFatRange,
@@ -385,39 +404,76 @@ export function calculatePhysiqueCore(
       protein: { grams: proteinGrams, calories: pCalories, percentage: realProteinPct },
       carbs: { grams: carbohydrateGrams, calories: carbohydrateGrams * 4, percentage: realCarbPct },
       fats: { grams: lipidGrams, calories: lipidCalories, percentage: realLipidPct }
-    }
+    },
+
+    // Risk, Clamping & Recommendations
+    protocolRisk,
+    isFloorClamped,
+    isCeilingClamped: protocolRisk.isCeilingClamped,
+    protocolType: protocolRisk.protocolType,
+    recommendedProtocol: protocolRisk.recommendedProtocol,
   };
 }
 
 /**
- * Thin wrapper around calculatePhysiqueCore that maps an OnboardingAnswers
- * object onto the positional signature. Behavior-identical to calling
- * calculatePhysiqueCore directly with the same fields in the same order — it
- * exists only to collapse repeated 11-argument call sites into one place so a
- * future signature change is a single edit. No calculations, formulas, or
- * outputs are altered.
+ * Canonical Active Protocol Runtime Resolver.
+ * Single source of truth across all Vaelor features for active protocol derivation.
  */
-export function runPhysiqueCore(answers: OnboardingAnswers) {
-  const mode = answers.massTargetMode;
+export function resolveActiveProtocol(answers: OnboardingAnswers): ActiveProtocol {
+  const mode: 'suggested' | 'custom' =
+    answers.massTargetMode ?? (answers.targetWeight !== undefined && answers.targetWeight > 0 ? 'custom' : 'suggested');
+
   const suggested = calculateSuggestedTargetWeight(answers);
   const effectiveTargetWeight =
-    mode === "custom"
+    mode === 'custom'
       ? (answers.targetWeight !== undefined && answers.targetWeight > 0 ? answers.targetWeight : suggested)
-      : (mode === "suggested" ? suggested : (answers.targetWeight ?? suggested));
+      : suggested;
 
-  return calculatePhysiqueCore(
-    answers.weight,
-    answers.height,
-    answers.age,
-    answers.gender,
-    answers.activityLevel,
-    answers.bodyFatPercentage,
-    answers.goal,
+  const currentWeight = answers.weight && answers.weight > 0 ? answers.weight : 70;
+  const height = answers.height && answers.height > 0 ? answers.height : 170;
+  const age = answers.age && answers.age > 0 ? answers.age : 25;
+  const gender = answers.gender === "female" ? "female" : (answers.gender === "other" ? "other" : "male");
+  const bodyFat = answers.bodyFatPercentage !== undefined && answers.bodyFatPercentage > 0 ? answers.bodyFatPercentage : 15;
+  const activityLevel = answers.activityLevel || "3–4 DAYS/WEEK";
+  const goal = answers.goal || "Recomp";
+  const targetTimeline = answers.targetTimeline || "12 Weeks";
+
+  const core = calculatePhysiqueCore(
+    currentWeight,
+    height,
+    age,
+    gender,
+    activityLevel,
+    bodyFat,
+    goal,
     answers.trainingExperience,
     answers.desiredPhysiqueStyle,
     effectiveTargetWeight,
-    answers.targetTimeline
+    targetTimeline
   );
+
+  return {
+    ...core,
+    currentWeight,
+    height,
+    age,
+    gender,
+    bodyFatPercentage: bodyFat,
+    activityLevel,
+    goal,
+    massTargetMode: mode,
+    targetWeight: effectiveTargetWeight,
+    targetTimeline,
+    effectiveTargetWeight,
+  };
+}
+
+/**
+ * Backward-compatible wrapper around resolveActiveProtocol.
+ * Returns the complete ActiveProtocol object.
+ */
+export function runPhysiqueCore(answers: OnboardingAnswers): ActiveProtocol {
+  return resolveActiveProtocol(answers);
 }
 
 export function generatePhysiqueReportFallback(answers: any, biomechanics: any) {
