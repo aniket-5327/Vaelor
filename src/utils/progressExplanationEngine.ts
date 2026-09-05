@@ -119,7 +119,37 @@ export function computeProgressExplanation(inputs: ProgressExplanationInputs): P
     };
   }
 
-  // 2. Recovery Bottleneck
+  // 2. Critical Safety Warnings — take precedence over normal driver evaluation
+  const criticalWarning = recoveryData.warnings?.find(w => w.severity === 'critical');
+  if (criticalWarning) {
+    if (criticalWarning.category === 'sleep') {
+      const explanation = `Critical sleep deficit is the primary limiter — ${criticalWarning.message}`;
+      return { primaryDriver: 'Recovery Bottleneck', explanation, confidence: 'High' };
+    }
+    if (criticalWarning.category === 'energy_intake' || criticalWarning.category === 'protein_sufficiency') {
+      const isPro = criticalWarning.category === 'protein_sufficiency';
+      const explanation = `Critical nutritional strain is the primary limiter — ${criticalWarning.message}`;
+      const flavor = classificationFlavor(classification, recommendedStrategy, 'Nutrition Bottleneck', isPro);
+      return {
+        primaryDriver: 'Nutrition Bottleneck',
+        explanation: flavor ? `${explanation} ${flavor}` : explanation,
+        confidence: 'High',
+      };
+    }
+    if (criticalWarning.category === 'weight_trajectory') {
+      const directionWord = weeklyWeightDelta > 0 ? 'gaining' : weeklyWeightDelta < 0 ? 'losing' : 'holding steady';
+      const rate = `${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week`;
+      const baseExplanation = `Weight is ${directionWord} at ${rate} while your strategy is ${recommendedStrategy} — ${criticalWarning.message}`;
+      const flavor = classificationFlavor(classification, recommendedStrategy, 'Weight Trend Mismatch', false);
+      return {
+        primaryDriver: 'Weight Trend Mismatch',
+        explanation: flavor ? `${baseExplanation} ${flavor}` : baseExplanation,
+        confidence: 'High',
+      };
+    }
+  }
+
+  // 3. Recovery Bottleneck
   if (sleepScoreRaw < 75 && sleepScoreRaw <= nutritionScoreRaw && sleepScoreRaw <= consistencyScoreRaw) {
     const explanation = sleepIssueType === 'consistency'
       ? `Sleep schedule inconsistency is the primary limiter right now — nightly duration is varying enough to disrupt the recovery cycles that drive adaptation.`
@@ -127,7 +157,7 @@ export function computeProgressExplanation(inputs: ProgressExplanationInputs): P
     return { primaryDriver: 'Recovery Bottleneck', explanation, confidence: toConfidence(dataConfidence) };
   }
 
-  // 3. Nutrition Bottleneck
+  // 4. Nutrition Bottleneck
   if (nutritionScoreRaw < 75 && nutritionScoreRaw < sleepScoreRaw && nutritionScoreRaw <= consistencyScoreRaw) {
     const calDelta = avgDailyCals - targetCalories;
     const proRatio = targetProteinGrams > 0 ? avgDailyPro / targetProteinGrams : 1;
@@ -151,7 +181,7 @@ export function computeProgressExplanation(inputs: ProgressExplanationInputs): P
     };
   }
 
-  // 4. Weight Trend Mismatch — weightTrendScoreRaw already encodes the
+  // 5. Weight Trend Mismatch — weightTrendScoreRaw already encodes the
   // strategy-aware expected range (see computeRecoveryData), so no
   // Cut/Bulk direction logic is duplicated here. A RED/AMBER Adaptive
   // Target Review severity acts as a safety net so this card never reads
@@ -161,7 +191,26 @@ export function computeProgressExplanation(inputs: ProgressExplanationInputs): P
   if (trendOutOfRange || reviewFlagged) {
     const directionWord = weeklyWeightDelta > 0 ? 'gaining' : weeklyWeightDelta < 0 ? 'losing' : 'holding steady';
     const rate = `${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week`;
-    const baseExplanation = `Weight is ${directionWord} at ${rate} while your strategy is ${recommendedStrategy} — ${adaptiveTargetReview.reasonText || 'this mismatch suggests your current targets may need adjustment.'}`;
+
+    // Never combine contradictory statements across the dash: check for direction
+    // contradictions (e.g. gaining vs decreasing) or claims of calibration/matching.
+    const text = adaptiveTargetReview.reasonText || '';
+    const claimsAlignment =
+      text.includes('matches your target range') ||
+      text.includes('match your active target range') ||
+      text.includes('Target is correctly calibrated');
+
+    const directionContradiction =
+      (directionWord === 'gaining' && text.includes('decreasing')) ||
+      (directionWord === 'losing' && text.includes('increasing'));
+
+    const reasonTextIsContradictory = !text || claimsAlignment || directionContradiction;
+
+    const suffix = reasonTextIsContradictory
+      ? 'this mismatch suggests your current targets may need adjustment.'
+      : text;
+
+    const baseExplanation = `Weight is ${directionWord} at ${rate} while your strategy is ${recommendedStrategy} — ${suffix}`;
 
     const flavor = classificationFlavor(classification, recommendedStrategy, 'Weight Trend Mismatch', false);
     let confidence = toConfidence(dataConfidence);
@@ -175,7 +224,7 @@ export function computeProgressExplanation(inputs: ProgressExplanationInputs): P
     };
   }
 
-  // 5. Training Stimulus Bottleneck — fires when nutrition and sleep recovery are
+  // 6. Training Stimulus Bottleneck — fires when nutrition and sleep recovery are
   // supporting adaptation (scores >= 75), but training stimulus is missing (0 logged sessions).
   if (
     inputs.trainingSummary &&
@@ -192,7 +241,17 @@ export function computeProgressExplanation(inputs: ProgressExplanationInputs): P
     };
   }
 
-  // 6. Strong Momentum — default when no bottleneck or mismatch is detected.
+  // Safety net: a CRITICAL warning must never allow Strong Momentum
+  if (recoveryData.warnings?.some(w => w.severity === 'critical')) {
+    const w = recoveryData.warnings.find(w => w.severity === 'critical')!;
+    return {
+      primaryDriver: 'Recovery Bottleneck',
+      explanation: `Recovery capacity is critically constrained — ${w.message}`,
+      confidence: 'High',
+    };
+  }
+
+  // 7. Strong Momentum — default when no bottleneck or mismatch is detected.
   const baseExplanation = `All tracked systems — recovery, nutrition, consistency, and weight trend — are aligned with your ${recommendedStrategy} strategy. Current approach is working.`;
   const flavor = classificationFlavor(classification, recommendedStrategy, 'Strong Momentum', false);
   return {

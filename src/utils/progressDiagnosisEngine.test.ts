@@ -657,3 +657,30 @@ describe('Finding 1 — copy mismatch: zero-gap Cut described as "a deficit"', (
     expect(result.why).toContain('a deficit against your 2000 target');
   });
 });
+
+describe('Critical Warning Suppression of Strong Alignment', () => {
+  it('suppresses Strong Alignment when an energy_intake critical warning is active', () => {
+    // Within band (-0.625% is between -1.0% and -0.3%), calories matching target, but critical warning active
+    const result = run({
+      recoveryData: makeRD({
+        avgDailyCals: 2000,
+        ratePct: -0.625,
+        expMinPct: -1.0,
+        expMaxPct: -0.3,
+        warnings: [{
+          title: 'Severe Caloric Deficit',
+          message: 'Intake is critically depressed.',
+          severity: 'critical',
+          category: 'energy_intake'
+        }],
+      }),
+      adaptiveTargetReview: makeAR({ severity: 'GREEN' }),
+      recommendedStrategy: 'Cut',
+      targetCalories: 2000,
+      targetProteinGrams: 150,
+    });
+
+    expect(result.diagnosis).not.toBe('Strong Alignment');
+    expect(result.diagnosis).toBe('Intake Off Target');
+  });
+});

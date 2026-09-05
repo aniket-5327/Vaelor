@@ -706,7 +706,7 @@ export function computeRecoveryData({
 
     const isCut = strategy === 'Cut';
     const isBulk = strategy === 'Lean Bulk' || strategy === 'Bulk';
-    const isMaintenance = strategy === 'Maintenance' || strategy === 'Recomp' || !strategy;
+    const isMaintenance = strategy === 'Maintenance' || strategy === 'Maintain' || strategy === 'Recomp' || !strategy;
 
     const proPerKg = avgDailyPro / bodyweight;
     const avgCalsRound = Math.round(avgDailyCals);
@@ -793,7 +793,7 @@ export function computeRecoveryData({
     const weeklyWeightRatePct = (Math.abs(weeklyWeightDelta) / currentWeight) * 100;
     const isCut = strategy === 'Cut';
     const isBulk = strategy === 'Lean Bulk' || strategy === 'Bulk';
-    const isMaintenance = strategy === 'Maintenance' || strategy === 'Recomp' || !strategy;
+    const isMaintenance = strategy === 'Maintenance' || strategy === 'Maintain' || strategy === 'Recomp' || !strategy;
 
     const kgStr = `${weeklyWeightDelta > 0 ? '+' : ''}${weeklyWeightDelta.toFixed(1)} kg/week`;
     const pctStr = `${weeklyWeightRatePct.toFixed(1)}% bodyweight/week`;
@@ -830,7 +830,7 @@ export function computeRecoveryData({
           category: 'weight_trajectory',
           title: 'Unintended Weight Loss',
           severity: 'moderate',
-          message: `Weight is falling (-${kgStr}, ${pctStr}) during a Lean Bulk strategy.`
+          message: `Weight is falling (${kgStr}, ${pctStr}) during a Lean Bulk strategy.`
         });
       }
     } else if (isMaintenance) {
@@ -839,7 +839,7 @@ export function computeRecoveryData({
           category: 'weight_trajectory',
           title: 'Weight Instability',
           severity: 'moderate',
-          message: `Weight is changing at ${kgStr} (${pctStr}) during Maintenance.`
+          message: `Weight is changing at ${kgStr} (${pctStr}) during ${strategy === 'Recomp' ? 'Recomp' : 'Maintenance'}.`
         });
       }
     }
@@ -1012,6 +1012,7 @@ export interface TopActionInputs {
     hasReliableWeightTrend: boolean;
     consistencyScore: number;
     loggedDays: Set<string>;
+    oneWeekAgoTs?: number;
   };
   targetCals: number;
   targetPro: number;
@@ -1179,7 +1180,10 @@ export function computeTopActionFacts({
   // ── 5. Consistency (only when significantly low) ─────────
   if (recoveryData.consistencyScore < 75) {
     const missingDays = 7 - Math.round(recoveryData.consistencyScore / 100 * 7);
-    const todayBase = new Date();
+    const baseTs = typeof recoveryData.oneWeekAgoTs === 'number' && Number.isFinite(recoveryData.oneWeekAgoTs)
+      ? recoveryData.oneWeekAgoTs + 7 * 86400000
+      : Date.now();
+    const todayBase = new Date(baseTs);
     todayBase.setHours(0, 0, 0, 0);
     const missingDayNames: string[] = [];
     for (let d = 0; d < 7; d++) {
@@ -1245,15 +1249,24 @@ export function computeAdaptiveTargetReview(
   const evidenceRecoveryScore = `Recovery score: ${finalScore}%`;
   const evidenceLoggedDays = `Logged days: ${loggedDays28Count}/28`;
 
+  // Count partial logging days (< 40% of target calories)
+  let partialLoggingDays = 0;
+  recoveryData.calsByDay.forEach((cals) => {
+    if (cals > 0 && cals < targetCals * 0.40) {
+      partialLoggingDays++;
+    }
+  });
+
   // 1. Insufficient Data check. A calorie-change recommendation cannot be made without a
   // RELIABLE weight trend (>= 3 weigh-ins over >= 4 days) — otherwise it would react to
-  // noise. Also blocked when stale, locked, low-confidence, or thin food logging.
+  // noise. Also blocked when stale, locked, low-confidence, thin food logging, or high partial logging.
   if (
     recoveryData.isLocked ||
     recoveryData.isStale ||
     recoveryData.confidence === 'Low' ||
     !hasReliableWeightTrend ||
     loggedFoodDays < 4 ||
+    partialLoggingDays >= 3 ||
     recoveryData.consistencyScore < 60
   ) {
     return {
@@ -1266,24 +1279,117 @@ export function computeAdaptiveTargetReview(
       evidenceLoggedDays,
       recommendationText: `Maintain ${targetCals} kcal`,
       expectedImpactText: 'Establish a consistent logging routine.',
-      reasonText: 'Tracking consistency is below the minimum threshold required to calculate metabolic shifts. Calibration requires at least 4 logged days of food and weight data.',
+      reasonText: 'Tracking consistency is below the minimum threshold required to calculate metabolic shifts. Calibration requires at least 4 logged days of food and weight data without substantial missing meals.',
       currentCalories: targetCals,
       recommendedCalories: targetCals,
     };
   }
 
-  // Helper to round to nearest 50 kcal
+  // Safety clamps & rounding helper
+  const MIN_SAFE_CALORIES = 1200;
+  const MAX_SAFE_CALORIES = 4500;
   const roundTo50 = (val: number) => Math.round(val / 50) * 50;
+  const clampCalories = (val: number) => Math.min(MAX_SAFE_CALORIES, Math.max(MIN_SAFE_CALORIES, roundTo50(val)));
 
-  // 2. Fat Loss Stalled
+  const isCut = strategy === 'Cut';
+  const isBulk = strategy === 'Lean Bulk' || strategy === 'Bulk';
+  const isMaintain = strategy === 'Maintain' || strategy === 'Maintenance' || strategy === 'Recomp' || !strategy;
+
+  // 2. Cut: Losing Too Fast (Crash Dieting) — Decoupled from sleep.
+  // Excessive weight loss rate (> 1.03% bodyweight/week) is physiologically hazardous
+  // regardless of how well the user slept.
   if (
-    strategy === 'Cut' &&
+    isCut &&
+    hasReliableWeightTrend &&
+    ratePct < RATE_PCT_CUT_FAST
+  ) {
+    const recommendedCalories = clampCalories(targetCals + 150);
+    return {
+      isAvailable: true,
+      severity: 'AMBER',
+      verdict: 'Recovery suggests calories are too low',
+      evidenceWeightTrend,
+      evidenceCalorieAdherence,
+      evidenceRecoveryScore,
+      evidenceLoggedDays,
+      recommendationText: `Increase to ${recommendedCalories} kcal`,
+      expectedImpactText: 'Expected recovery improvement: Moderate',
+      reasonText: `Your weight is decreasing rapidly at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week (${Math.abs(ratePct).toFixed(1)}% bodyweight/week), which exceeds safe fat-loss pacing and risks lean mass catabolism.`,
+      currentCalories: targetCals,
+      recommendedCalories,
+    };
+  }
+
+  // 3. Cut: Weight Trending Upward / Gaining on a Cut
+  if (
+    isCut &&
+    hasReliableWeightTrend &&
+    ratePct > RATE_PCT_CUT_GAIN
+  ) {
+    if (targetCals <= MIN_SAFE_CALORIES) {
+      return {
+        isAvailable: true,
+        severity: 'AMBER',
+        verdict: 'Weight trending upward on a Cut',
+        evidenceWeightTrend,
+        evidenceCalorieAdherence,
+        evidenceRecoveryScore,
+        evidenceLoggedDays,
+        recommendationText: `Maintain ${MIN_SAFE_CALORIES} kcal floor`,
+        expectedImpactText: 'Prioritize non-exercise activity and logging accuracy',
+        reasonText: `Your weight is trending upward at +${weeklyWeightDelta.toFixed(2)} kg/week during a Cut, but your target is already at the ${MIN_SAFE_CALORIES} kcal clinical floor. Caloric intake cannot be safely reduced further. Verify tracking accuracy or increase daily activity.`,
+        currentCalories: targetCals,
+        recommendedCalories: MIN_SAFE_CALORIES,
+      };
+    }
+
+    const recommendedCalories = clampCalories(targetCals - 150);
+    const recommendationText = recommendedCalories === targetCals
+      ? `Maintain ${MIN_SAFE_CALORIES} kcal floor`
+      : `Reduce to ${recommendedCalories} kcal`;
+
+    return {
+      isAvailable: true,
+      severity: 'AMBER',
+      verdict: 'Weight trending upward on a Cut',
+      evidenceWeightTrend,
+      evidenceCalorieAdherence,
+      evidenceRecoveryScore,
+      evidenceLoggedDays,
+      recommendationText,
+      expectedImpactText: 'Re-establishes a moderate caloric deficit',
+      reasonText: `Your weight is trending upward at +${weeklyWeightDelta.toFixed(2)} kg/week (+${ratePct.toFixed(1)}% bodyweight/week) during a Cut strategy. Caloric targets may need tightening to re-establish fat loss.`,
+      currentCalories: targetCals,
+      recommendedCalories,
+    };
+  }
+
+  // 4. Cut: Fat Loss Stalled — with 1200 kcal floor invariant protection
+  if (
+    isCut &&
     hasReliableWeightTrend &&
     Math.abs(ratePct) <= RATE_PCT_STALL &&
     nutritionScore >= 75 &&
     recoveryData.consistencyScore >= 70
   ) {
-    const recommendedCalories = roundTo50(targetCals - 150);
+    if (targetCals <= MIN_SAFE_CALORIES) {
+      return {
+        isAvailable: true,
+        severity: 'AMBER',
+        verdict: 'Fat loss stalled at caloric floor',
+        evidenceWeightTrend,
+        evidenceCalorieAdherence,
+        evidenceRecoveryScore,
+        evidenceLoggedDays,
+        recommendationText: `Maintain ${MIN_SAFE_CALORIES} kcal floor`,
+        expectedImpactText: 'Break plateau via expenditure, not further restriction',
+        reasonText: `Your weight is stagnant at ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week while calorie adherence is high (${nutritionScore}%), but your target is already at the ${MIN_SAFE_CALORIES} kcal clinical floor. Caloric intake cannot be safely reduced further. Increase non-exercise activity or conditioning to create an energy deficit.`,
+        currentCalories: targetCals,
+        recommendedCalories: MIN_SAFE_CALORIES,
+      };
+    }
+
+    const recommendedCalories = clampCalories(targetCals - 150);
     return {
       isAvailable: true,
       severity: 'RED',
@@ -1300,39 +1406,39 @@ export function computeAdaptiveTargetReview(
     };
   }
 
-  // 3. Losing Too Fast / Recovery suggests calories are too low
+  // 5. Bulk: Rapid Weight Gain (exceeding safe Lean Bulk pacing)
   if (
-    strategy === 'Cut' &&
+    isBulk &&
     hasReliableWeightTrend &&
-    ratePct < RATE_PCT_CUT_FAST &&
-    (finalScore < 70 || recoveryData.sleepScoreRaw < 70)
+    ratePct > RATE_PCT_BULK_FAST
   ) {
-    const recommendedCalories = roundTo50(targetCals + 150);
+    const recommendedCalories = clampCalories(targetCals - 150);
     return {
       isAvailable: true,
       severity: 'AMBER',
-      verdict: 'Recovery suggests calories are too low',
+      verdict: 'Bulk progress is faster than expected',
       evidenceWeightTrend,
       evidenceCalorieAdherence,
       evidenceRecoveryScore,
       evidenceLoggedDays,
-      recommendationText: `Increase to ${recommendedCalories} kcal`,
-      expectedImpactText: 'Expected recovery improvement: Moderate',
-      reasonText: `Your weight is decreasing rapidly at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week, which is causing overall recovery markers to drop to ${finalScore}%.`,
+      recommendationText: `Reduce to ${recommendedCalories} kcal`,
+      expectedImpactText: 'Restricts weight gain to optimal lean mass accumulation',
+      reasonText: `Your bulking rate of +${weeklyWeightDelta.toFixed(2)} kg/week (+${ratePct.toFixed(1)}% bodyweight/week) exceeds the safe Lean Bulk ceiling, increasing non-lean mass accumulation risk.`,
       currentCalories: targetCals,
       recommendedCalories,
     };
   }
 
-  // 4. Bulk progress is slower than expected
+  // 6. Bulk: Progress is slower than expected / stalled
   if (
-    strategy === 'Lean Bulk' &&
+    isBulk &&
     hasReliableWeightTrend &&
     ratePct <= RATE_PCT_BULK_SLOW &&
+    ratePct >= RATE_PCT_BULK_LOSS &&
     nutritionScore >= 75 &&
     recoveryData.consistencyScore >= 70
   ) {
-    const recommendedCalories = roundTo50(targetCals + 150);
+    const recommendedCalories = clampCalories(targetCals + 150);
     return {
       isAvailable: true,
       severity: 'AMBER',
@@ -1349,14 +1455,98 @@ export function computeAdaptiveTargetReview(
     };
   }
 
-  // 5. Default Fallback - optimal progression, no changes needed
+  // 7. Bulk: Losing weight on a Bulk
+  if (
+    isBulk &&
+    hasReliableWeightTrend &&
+    ratePct < RATE_PCT_BULK_LOSS
+  ) {
+    const recommendedCalories = clampCalories(targetCals + 150);
+    return {
+      isAvailable: true,
+      severity: 'AMBER',
+      verdict: 'Weight dropping on a Bulk',
+      evidenceWeightTrend,
+      evidenceCalorieAdherence,
+      evidenceRecoveryScore,
+      evidenceLoggedDays,
+      recommendationText: `Increase to ${recommendedCalories} kcal`,
+      expectedImpactText: 'Restores caloric surplus for muscle growth',
+      reasonText: `Your weight is falling at ${weeklyWeightDelta.toFixed(2)} kg/week during a Lean Bulk strategy. An energy surplus is required to drive muscle hypertrophy.`,
+      currentCalories: targetCals,
+      recommendedCalories,
+    };
+  }
+
+  // 8. Maintenance / Recomp: Weight drifting out of band
+  if (isMaintain && hasReliableWeightTrend) {
+    if (ratePct > 0.25) {
+      const recommendedCalories = clampCalories(targetCals - 100);
+      return {
+        isAvailable: true,
+        severity: 'AMBER',
+        verdict: 'Weight drifting upward during Maintenance',
+        evidenceWeightTrend,
+        evidenceCalorieAdherence,
+        evidenceRecoveryScore,
+        evidenceLoggedDays,
+        recommendationText: `Reduce to ${recommendedCalories} kcal`,
+        expectedImpactText: 'Restores energy balance to stabilize weight',
+        reasonText: `Your weight is trending upward at +${weeklyWeightDelta.toFixed(2)} kg/week (+${ratePct.toFixed(1)}% bodyweight/week) during a Maintenance protocol.`,
+        currentCalories: targetCals,
+        recommendedCalories,
+      };
+    } else if (ratePct < -0.25) {
+      const recommendedCalories = clampCalories(targetCals + 100);
+      return {
+        isAvailable: true,
+        severity: 'AMBER',
+        verdict: 'Weight drifting downward during Maintenance',
+        evidenceWeightTrend,
+        evidenceCalorieAdherence,
+        evidenceRecoveryScore,
+        evidenceLoggedDays,
+        recommendationText: `Increase to ${recommendedCalories} kcal`,
+        expectedImpactText: 'Restores energy balance to stabilize weight',
+        reasonText: `Your weight is trending downward at ${weeklyWeightDelta.toFixed(2)} kg/week (${ratePct.toFixed(1)}% bodyweight/week) during a Maintenance protocol.`,
+        currentCalories: targetCals,
+        recommendedCalories,
+      };
+    }
+  }
+
+  // 9. Verification for Default Fallback — GREEN requires evidence that rate is genuinely in-band!
+  const isInExpectedBand = hasReliableWeightTrend && ratePct >= recoveryData.expMinPct && ratePct <= recoveryData.expMaxPct;
+
+  if (!isInExpectedBand) {
+    return {
+      isAvailable: true,
+      severity: 'AMBER',
+      verdict: 'Adherence limiting target evaluation',
+      evidenceWeightTrend,
+      evidenceCalorieAdherence,
+      evidenceRecoveryScore,
+      evidenceLoggedDays,
+      recommendationText: `Hold ${targetCals} kcal`,
+      expectedImpactText: 'Establish consistent target adherence before adjusting calories.',
+      reasonText: `Weight trend is moving at ${formattedWeightDelta}, but adherence (${nutritionScore}%) is insufficient to determine if a caloric change is needed. Hold current targets and focus on adherence.`,
+      currentCalories: targetCals,
+      recommendedCalories: targetCals,
+    };
+  }
+
+  // Optimal progression inside canonical strategy band
+  const recoveryContext = finalScore >= 80
+    ? 'while recovery remains above 80%'
+    : `with a recovery score of ${finalScore}%`;
+
   let reasonText: string;
-  if (strategy === 'Cut' && hasReliableWeightTrend) {
-    reasonText = `Your weight is decreasing at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week while recovery remains above 80%, which matches your target range.`;
-  } else if (strategy === 'Lean Bulk' && hasReliableWeightTrend) {
-    reasonText = `Your weight is increasing at ${weeklyWeightDelta.toFixed(2)} kg/week while recovery remains above 80%, which matches your target range.`;
+  if (isCut && hasReliableWeightTrend) {
+    reasonText = `Your weight is decreasing at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week ${recoveryContext}, which matches your target range.`;
+  } else if (isBulk && hasReliableWeightTrend) {
+    reasonText = `Your weight is increasing at ${weeklyWeightDelta.toFixed(2)} kg/week ${recoveryContext}, which matches your target range.`;
   } else {
-    reasonText = `Your weight trend of ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week and recovery score of ${finalScore}% match your active target range.`;
+    reasonText = `Your weight trend of ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week ${recoveryContext} matches your active target range.`;
   }
 
   return {

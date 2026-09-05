@@ -540,4 +540,69 @@ describe("computeProgressExplanation", () => {
       expect(res.primaryDriver).toBe("Strong Momentum");
     });
   });
+
+  describe("Group 10 — Critical Warning Precedence and Directional Copy Integrity", () => {
+    it("critical recovery warning takes precedence over Strong Momentum even with 100% scores", () => {
+      const trainingSummary = {
+        workoutsCompleted: 4,
+        totalSetsPerformed: 40,
+        totalRecommendedSets: 40,
+        volumeAdherencePct: 100,
+        exercisesLoggedCount: 5,
+        muscleGroupsTrained: ["Chest", "Back"],
+        hasTrainingData: true,
+      };
+
+      const res = computeProgressExplanation({
+        recoveryData: mockRecoveryData({
+          sleepScoreRaw: 95,
+          nutritionScoreRaw: 95,
+          consistencyScoreRaw: 95,
+          weightTrendScoreRaw: 95,
+          warnings: [{
+            title: "Severe Caloric Deficit",
+            message: "Calorie intake is severely depressed below safe levels.",
+            severity: "critical",
+            category: "energy_intake"
+          }],
+        }),
+        adaptiveTargetReview: mockReview({ severity: "GREEN" }),
+        recommendedStrategy: "Cut",
+        targetCalories: 2000,
+        targetProteinGrams: 150,
+        trainingSummary,
+      });
+
+      expect(res.primaryDriver).toBe("Nutrition Bottleneck");
+      expect(res.primaryDriver).not.toBe("Strong Momentum");
+      expect(res.explanation).toContain("Calorie intake is severely depressed below safe levels.");
+      expect(res.confidence).toBe("High");
+    });
+
+    it("Weight Trend Mismatch does not concatenate contradictory directions or calibration claims", () => {
+      const res = computeProgressExplanation({
+        recoveryData: mockRecoveryData({
+          sleepScoreRaw: 85,
+          nutritionScoreRaw: 85,
+          weightTrendScoreRaw: 55,
+          weeklyWeightDelta: 0.6,
+          weightTrendDirection: "up",
+        }),
+        adaptiveTargetReview: mockReview({
+          severity: "AMBER",
+          reasonText: "Your weight is decreasing at 0.6 kg/week while recovery remains above 80%, which matches your target range."
+        }),
+        recommendedStrategy: "Cut",
+        targetCalories: 2000,
+        targetProteinGrams: 150,
+      });
+
+      expect(res.primaryDriver).toBe("Weight Trend Mismatch");
+      // Must not contain contradictory decreasing text
+      expect(res.explanation).not.toContain("decreasing");
+      expect(res.explanation).toContain("gaining");
+      // Must not contain calibration claim
+      expect(res.explanation).not.toContain("matches your target range");
+    });
+  });
 });

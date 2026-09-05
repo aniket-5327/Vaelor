@@ -217,8 +217,12 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
   // The off-target intake itself accounts for the drift direction.
   const intakeExplainsDrift = (trendAbovePlan && intakeAbove) || (trendBelowPlan && intakeBelow);
 
+  const criticalWarning = recoveryData.warnings?.find(
+    (w) => w.severity === 'critical' && (w.category === 'energy_intake' || w.category === 'weight_trajectory')
+  );
+
   // ── 2. Strong Alignment ────────────────────────────────────────────────────
-  if (withinBand && intakeOnTarget) {
+  if (withinBand && intakeOnTarget && !criticalWarning) {
     return {
       diagnosis: 'Strong Alignment',
       what: 'Your logged intake and your weight trend agree.',
@@ -286,7 +290,32 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
     };
   }
 
-  // ── 6. Fallback → Strong Alignment ─────────────────────────────────────────
+  // ── 6. Fallback ─────────────────────────────────────────────────────────────
+  if (criticalWarning) {
+    if (criticalWarning.category === 'energy_intake' || intakeAbove || intakeBelow || avgDailyCals < targetCalories * 0.65) {
+      return {
+        diagnosis: 'Intake Off Target',
+        what: 'Critical nutritional warning active — intake is outside safe parameters.',
+        why: withFlavor(
+          'Intake Off Target',
+          `${criticalWarning.message} Aligning intake with prescribed targets is required.`
+        ),
+        signal: `Calorie gap ${gapFmt} kcal/day with active critical warning.`,
+        confidence: 'High',
+      };
+    }
+    return {
+      diagnosis: 'Logging Mismatch',
+      what: 'Critical trajectory warning active — weight rate is outside safe parameters.',
+      why: withFlavor(
+        'Logging Mismatch',
+        `${criticalWarning.message} The calorie recommendation below shows the required adjustment.`
+      ),
+      signal: `Critical warning: ${criticalWarning.message}`,
+      confidence: 'High',
+    };
+  }
+
   // Within band but intake slightly off target, or a maintain trend holding
   // steady — the log and scale still broadly agree.
   return {

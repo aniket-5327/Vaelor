@@ -119,12 +119,20 @@ export function computeRecommendedSets(
     const metOrExceeded = recent.every((log) => log.setsPerformed >= log.recommendedSets);
     const fellShort = recent.every((log) => log.setsPerformed < log.recommendedSets);
     // Progress diagnosis gates the increase: if overall intake is off-plan,
-    // don't add training volume on top of a fueling problem — hold steady even
+    // logging mismatch exists, or critical recovery warnings are active,
+    // don't add training volume on top of a fueling/recovery problem — hold steady even
     // though the lift history alone would say to progress.
     const intakeOffPlan = progressDiagnosis?.diagnosis === "Intake Off Target";
-    if (metOrExceeded && !intakeOffPlan) {
+    const loggingMismatch = progressDiagnosis?.diagnosis === "Logging Mismatch";
+    const hasCriticalWarning = recoveryData?.warnings?.some((w) => w.severity === 'critical') ?? false;
+
+    if (metOrExceeded && !intakeOffPlan && !loggingMismatch && !hasCriticalWarning) {
       sets += 1;
       basis.push(`hit your last ${recent.length} sessions' targets for ${exerciseName}`);
+    } else if (metOrExceeded && hasCriticalWarning) {
+      basis.push(`held steady — you're hitting ${exerciseName} targets, but critical recovery warnings require holding volume steady`);
+    } else if (metOrExceeded && loggingMismatch) {
+      basis.push(`held steady — you're hitting ${exerciseName} targets, but logging mismatch must be resolved before progressing volume`);
     } else if (metOrExceeded && intakeOffPlan) {
       basis.push(`held steady — you're hitting ${exerciseName} targets, but Progress shows your intake is off-plan`);
     } else if (fellShort) {
@@ -166,9 +174,13 @@ export function computeRecommendedSets(
     recoveryData.hasData &&
     recoveryData.confidence !== 'Low'
   ) {
+    const hasCriticalWarning = recoveryData.warnings?.some((w) => w.severity === 'critical') ?? false;
     if (recoveryData.finalScore < 60) {
       sets -= 1;
       basis.push("reduced — your Recovery Score is currently low");
+    } else if (hasCriticalWarning) {
+      sets -= 1;
+      basis.push("reduced — critical recovery warning requires volume reduction");
     }
   }
 
@@ -262,7 +274,7 @@ export function computeWeeklyTrainingSummary(
   endTimeExclusive: number
 ): WeeklyTrainingSummary {
   const validLogs = workoutLogs.filter(
-    (w) => w.timestamp >= startTime && w.timestamp < endTimeExclusive
+    (w) => Boolean(w) && typeof w.timestamp === 'number' && Number.isFinite(w.timestamp) && w.timestamp >= startTime && w.timestamp < endTimeExclusive
   );
 
   if (validLogs.length === 0) {
@@ -325,5 +337,89 @@ export function computeWeeklyTrainingSummary(
     muscleGroupsTrained,
     hasTrainingData: totalSetsPerformed > 0 || workoutsCompleted > 0,
     isEligible,
+  };
+}
+
+/**
+ * Canonical volume adherence thresholds.
+ * Adherence on-target range is 80% to 150% of recommended sets.
+ * Below 80% is under target.
+ * Above 150% is excessive volume (overtraining risk).
+ */
+export const VOLUME_ADHERENCE_ON_TARGET_MIN_PCT = 80;
+export const VOLUME_ADHERENCE_EXCESSIVE_THRESHOLD_PCT = 150;
+
+export type VolumeAdherenceClassification = 'calibrating' | 'under_target' | 'on_target' | 'excessive';
+
+export interface VolumeAdherenceStatus {
+  classification: VolumeAdherenceClassification;
+  badgeVariant: 'success' | 'warning';
+  label: string;
+  isExcessive: boolean;
+  isOnTarget: boolean;
+}
+
+/**
+ * Deterministically classifies volume adherence percentage against safety bounds.
+ * - Under 3 workout days or 0 recommended sets: Calibrating (no on-target claim)
+ * - > 150%: Excessive Volume (warning badge, overtraining risk)
+ * - 80%–150%: On Target (success badge, adhering to recommendations)
+ * - < 80%: Under Target (warning badge, volume deficit)
+ */
+export function classifyVolumeAdherence(
+  summaryOrPct: WeeklyTrainingSummary | number,
+  isEligibleParam?: boolean,
+  totalRecommendedSetsParam?: number
+): VolumeAdherenceStatus {
+  let pct: number;
+  let isEligible: boolean;
+  let totalRecSets: number;
+
+  if (typeof summaryOrPct === 'object' && summaryOrPct !== null) {
+    pct = summaryOrPct.volumeAdherencePct ?? 0;
+    isEligible = summaryOrPct.isEligible ?? (summaryOrPct.workoutsCompleted >= 3);
+    totalRecSets = summaryOrPct.totalRecommendedSets ?? 0;
+  } else {
+    pct = typeof summaryOrPct === 'number' && Number.isFinite(summaryOrPct) ? summaryOrPct : 0;
+    isEligible = isEligibleParam ?? true;
+    totalRecSets = totalRecommendedSetsParam ?? (isEligible ? 1 : 0);
+  }
+
+  if (!isEligible || totalRecSets <= 0) {
+    return {
+      classification: 'calibrating',
+      badgeVariant: 'warning',
+      label: 'Calibrating',
+      isExcessive: false,
+      isOnTarget: false,
+    };
+  }
+
+  if (pct > VOLUME_ADHERENCE_EXCESSIVE_THRESHOLD_PCT) {
+    return {
+      classification: 'excessive',
+      badgeVariant: 'warning',
+      label: 'Excessive Volume',
+      isExcessive: true,
+      isOnTarget: false,
+    };
+  }
+
+  if (pct >= VOLUME_ADHERENCE_ON_TARGET_MIN_PCT) {
+    return {
+      classification: 'on_target',
+      badgeVariant: 'success',
+      label: 'On Target',
+      isExcessive: false,
+      isOnTarget: true,
+    };
+  }
+
+  return {
+    classification: 'under_target',
+    badgeVariant: 'warning',
+    label: 'Under Target',
+    isExcessive: false,
+    isOnTarget: false,
   };
 }

@@ -485,6 +485,21 @@ describe("recoveryEngine", () => {
       // Do NOT assert missingDayNames - Trap 2
     });
 
+    it("anchors missingDayNames to recoveryData window rather than wall clock", () => {
+      const HISTORY = [14, 15, 16, 17, 18, 19, 20];
+      const establishedData = run(
+        [...HISTORY.map(perfectFood), ...DAYS7.slice(0, 3).map(perfectFood)],
+        [...HISTORY.map(d => sleep(d, 480)), ...DAYS7.slice(0, 3).map(d => sleep(d, 480))],
+        [],
+        "Cut"
+      );
+      const res = facts(establishedData);
+      const conFact = res.find(f => f.type === "consistency");
+      expect(conFact).toBeDefined();
+      expect(conFact?.missingDayNames).toBeDefined();
+      expect(conFact?.missingDayNames).toEqual(expect.arrayContaining(["Sun", "Sat", "Fri", "Thu"]));
+    });
+
     it("ordering and slice limit (tie-breaking is insertion order)", () => {
       // 7 days (1800, 100), sleep 480 -> protein (75), calorieDeficit (30)
       const res1 = facts(run(DAYS7.map(d => food(d, 1800, 100, 200, 60)), DAYS7.map(d => sleep(d, 480)), []));
@@ -1103,6 +1118,124 @@ describe("recoveryEngine", () => {
 
       const legacyWarn = result.warnings.find(w => (w.category as string) === "energy_availability");
       expect(legacyWarn).toBeUndefined();
+    });
+  });
+
+  describe("Group 14 — Safety-Critical Red-Team Remediation", () => {
+    it("1. Crash dieting (-1.5% BW/wk) with 100% sleep/recovery score NEVER falls through to GREEN", () => {
+      // 80 kg user on Cut losing 1.2 kg/week (-1.5% BW/week)
+      const weightLogs = [weigh(6, 81.2), weigh(4, 80.8), weigh(2, 80.4), weigh(0, 80.0)];
+      const recoveryData = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Cut");
+      const review = computeAdaptiveTargetReview(recoveryData, "Cut", 2000);
+
+      expect(review.isAvailable).toBe(true);
+      expect(review.severity).toBe("AMBER");
+      expect(review.severity).not.toBe("GREEN");
+      expect(review.verdict).toBe("Recovery suggests calories are too low");
+      expect(review.recommendationText).toBe("Increase to 2150 kcal");
+    });
+
+    it("2. Stalled Cut at 1,200 kcal floor is clamped to 1,200 kcal and never reduces further", () => {
+      // Stalled weight at 1,200 kcal target
+      const weightLogs = [weigh(6, 70), weigh(4, 70), weigh(2, 70), weigh(0, 70)];
+      const foodLogs = DAYS7.map(d => food(d, 1200, 120, 100, 35));
+      const recoveryData = computeRecoveryData({
+        foodLogs,
+        sleepLogs: DAYS7.map(d => sleep(d, 480)),
+        weightLogs,
+        currentTime: NOW,
+        strategy: "Cut",
+        targetCals: 1200,
+        targetPro: 120,
+        targetCarbs: 100,
+        targetFats: 35,
+      });
+      const review = computeAdaptiveTargetReview(recoveryData, "Cut", 1200);
+
+      expect(review.isAvailable).toBe(true);
+      expect(review.severity).toBe("AMBER");
+      expect(review.verdict).toBe("Fat loss stalled at caloric floor");
+      expect(review.recommendationText).toBe("Maintain 1200 kcal floor");
+      expect(review.recommendedCalories).toBe(1200);
+      expect(review.recommendedCalories).not.toBeLessThan(1200);
+    });
+
+    it("3. Cut with gaining weight (+0.6 kg/wk) is flagged AMBER and does not invert copy to decreasing", () => {
+      const weightLogs = [weigh(6, 79.4), weigh(4, 79.8), weigh(2, 80.2), weigh(0, 80.0)];
+      const recoveryData = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Cut");
+      const review = computeAdaptiveTargetReview(recoveryData, "Cut", 2000);
+
+      expect(review.isAvailable).toBe(true);
+      expect(review.severity).toBe("AMBER");
+      expect(review.severity).not.toBe("GREEN");
+      expect(review.verdict).toBe("Weight trending upward on a Cut");
+      expect(review.recommendationText).toBe("Reduce to 1850 kcal");
+      expect(review.reasonText).not.toContain("decreasing");
+      expect(review.reasonText).toContain("trending upward");
+    });
+
+    it("4. Lean Bulk with excessive weight gain (+0.8 kg/wk) is flagged AMBER", () => {
+      // 80 kg user gaining 0.8 kg/wk (1.0% BW/wk > 0.5% ceiling)
+      const weightLogs = [weigh(6, 79.2), weigh(4, 79.7), weigh(2, 80.3), weigh(0, 80.0)];
+      const recoveryData = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Lean Bulk");
+      const review = computeAdaptiveTargetReview(recoveryData, "Lean Bulk", 2500);
+
+      expect(review.isAvailable).toBe(true);
+      expect(review.severity).toBe("AMBER");
+      expect(review.severity).not.toBe("GREEN");
+      expect(review.verdict).toBe("Bulk progress is faster than expected");
+      expect(review.recommendationText).toBe("Reduce to 2350 kcal");
+    });
+
+    it("5. Maintain strategy with weight drift (+1.2 kg/wk) is flagged AMBER", () => {
+      const weightLogs = [weigh(6, 78.8), weigh(4, 79.6), weigh(2, 80.4), weigh(0, 80.0)];
+      const recoveryData = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Maintain");
+      const review = computeAdaptiveTargetReview(recoveryData, "Maintain", 2200);
+
+      expect(review.isAvailable).toBe(true);
+      expect(review.severity).toBe("AMBER");
+      expect(review.severity).not.toBe("GREEN");
+      expect(review.verdict).toBe("Weight drifting upward during Maintenance");
+      expect(review.recommendationText).toBe("Reduce to 2100 kcal");
+    });
+
+    it("6. Double-minus sign bug is eliminated in weight trajectory warnings", () => {
+      // Cut losing 1.2 kg/week (ratePct ~ -1.5%)
+      const weightLogs = [weigh(6, 81.2), weigh(4, 80.8), weigh(2, 80.4), weigh(0, 80.0)];
+      const result = computeRecoveryData({
+        foodLogs: DAYS7.map(perfectFood), sleepLogs: DAYS7.map(d => sleep(d, 480)), weightLogs,
+        currentTime: NOW, targetCals: 2000, targetPro: 150, targetCarbs: 200, targetFats: 60, strategy: "Cut", bodyweightFallback: 80
+      });
+
+      const weightWarn = result.warnings.find(w => w.category === "weight_trajectory");
+      expect(weightWarn).toBeDefined();
+      expect(weightWarn?.message).not.toContain("--");
+    });
+
+    it("7. Partial logging days (>= 3 partial days) produces GRAY insufficient data review", () => {
+      // 4 full days (2000 cals), 3 partial days (150 cals)
+      const foodLogs = [
+        ...[0, 1, 2, 3].map(d => food(d, 2000, 150, 200, 60)),
+        ...[4, 5, 6].map(d => food(d, 150, 10, 15, 5)),
+      ];
+      const weightLogs = [weigh(6, 80), weigh(4, 79.8), weigh(2, 79.6), weigh(0, 79.5)];
+      const recoveryData = run(foodLogs, DAYS7.map(d => sleep(d, 480)), weightLogs, "Cut");
+      const review = computeAdaptiveTargetReview(recoveryData, "Cut", 2000);
+
+      expect(review.severity).toBe("GRAY");
+      expect(review.isAvailable).toBe(false);
+      expect(review.verdict).toBe("Tracking data is insufficient");
+      expect(review.reasonText).toContain("substantial missing meals");
+    });
+
+    it("8. Upper calorie clamp prevents recommendations above 4,500 kcal", () => {
+      // Target 4450 kcal on Lean Bulk needing increase -> clamped at 4500 kcal
+      const weightLogs = [weigh(6, 80), weigh(4, 80.01), weigh(2, 80.02), weigh(0, 80.03)];
+      const recoveryData = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Lean Bulk");
+      const review = computeAdaptiveTargetReview(recoveryData, "Lean Bulk", 4450);
+
+      expect(review.isAvailable).toBe(true);
+      expect(review.recommendedCalories).toBe(4500);
     });
   });
 });

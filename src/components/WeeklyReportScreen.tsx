@@ -15,6 +15,7 @@ import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { LAYOUT } from "../styles/spacing";
 import { badge } from "../styles/badges";
 import { TYPE } from "../styles/typography";
+import { classifyVolumeAdherence } from "../utils/trainingEngine";
 
 interface WeeklyReportScreenProps {
   snapshots: WeeklySnapshot[];
@@ -378,6 +379,7 @@ export function WeeklyReportScreen({
           (() => {
             const ts = latestSnapshot.trainingSummary;
             const isEligible = ts.isEligible ?? (ts.workoutsCompleted >= 3);
+            const volumeStatus = classifyVolumeAdherence(ts);
             return (
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
@@ -397,7 +399,10 @@ export function WeeklyReportScreen({
                           {ts.totalSetsPerformed} sets
                         </span>
                         {isEligible ? (
-                          <span className={badge(ts.volumeAdherencePct >= 80 ? 'success' : 'warning')}>
+                          <span
+                            className={badge(volumeStatus.badgeVariant)}
+                            title={volumeStatus.label}
+                          >
                             {ts.volumeAdherencePct}%
                           </span>
                         ) : (

@@ -22,10 +22,16 @@
  */
 
 import { describe, expect, it, beforeEach } from "vitest";
-import { FoodLog, OnboardingAnswers, SleepLog } from "../types";
+import { FoodLog, OnboardingAnswers, SleepLog, WorkoutLog } from "../types";
 import { computeRecoveryData } from "./recoveryEngine";
 import { getAdherenceDateStr } from "./timeTracker";
-import { computeRecommendedSets } from "./trainingEngine";
+import {
+  computeRecommendedSets,
+  classifyVolumeAdherence,
+  computeWeeklyTrainingSummary,
+  VOLUME_ADHERENCE_ON_TARGET_MIN_PCT,
+  VOLUME_ADHERENCE_EXCESSIVE_THRESHOLD_PCT,
+} from "./trainingEngine";
 import { resolveActiveProtocol } from "./bioCalculators";
 import { installFakeLocalStorage } from "../test/fakeLocalStorage";
 import { createHealthDataConsentRecord, saveHealthDataConsent } from "./consent";
@@ -208,6 +214,581 @@ describe("the Recovery Score safety brake", () => {
       const rec = computeRecommendedSets("Bench Press", surplusAnswers, [], null, null, protocol);
       expect(rec.recommendedSets).toBe(4); // 3 baseline + 1 Lean Bulk strategy
       expect(rec.basis).toContain("Lean Bulk strategy");
+    });
+  });
+
+  describe("Safety-Critical Training Volume Protection", () => {
+    const recentLogs = [
+      {
+        id: "w1",
+        exerciseName: "Bench Press",
+        setsPerformed: 3,
+        recommendedSets: 3,
+        timestamp: NOW - DAY,
+        adherenceDay: dayStr(1),
+      } as any,
+      {
+        id: "w2",
+        exerciseName: "Bench Press",
+        setsPerformed: 3,
+        recommendedSets: 3,
+        timestamp: NOW - 2 * DAY,
+        adherenceDay: dayStr(2),
+      } as any,
+    ];
+
+    it("suppresses progressive overload nudge (+1 set) when critical recovery warning is active", () => {
+      // User hit target in last 2 sessions, which normally gives +1 set (3 -> 4)
+      const normalRec = computeRecommendedSets("Bench Press", ANSWERS, recentLogs, null);
+      expect(normalRec.recommendedSets).toBe(4);
+
+      // With a critical warning, the nudge is suppressed (stays at 3)
+      const mockRecoveryWithCritical = {
+        warnings: [{ severity: "critical", message: "Severe deficit" }],
+        calibrationComplete: false,
+      } as any;
+
+      const gatedRec = computeRecommendedSets("Bench Press", ANSWERS, recentLogs, mockRecoveryWithCritical);
+      expect(gatedRec.recommendedSets).toBe(3);
+      expect(gatedRec.basis).toContain("held steady — you're hitting Bench Press targets, but critical recovery warnings require holding volume steady");
+    });
+
+    it("suppresses progressive overload nudge (+1 set) when Logging Mismatch is diagnosed", () => {
+      const mockDiagnosis = {
+        diagnosis: "Logging Mismatch",
+      } as any;
+
+      const gatedRec = computeRecommendedSets("Bench Press", ANSWERS, recentLogs, null, mockDiagnosis);
+      expect(gatedRec.recommendedSets).toBe(3);
+      expect(gatedRec.basis).toContain("held steady — you're hitting Bench Press targets, but logging mismatch must be resolved before progressing volume");
+    });
+
+    it("triggers volume reduction safety brake when calibrated with a critical recovery warning", () => {
+      const mockRecoveryWithCritical = {
+        finalScore: 85, // Score is high, but warning is critical!
+        calibrationComplete: true,
+        isLocked: false,
+        hasData: true,
+        confidence: "High",
+        warnings: [{ severity: "critical", message: "Severe energy deficiency" }],
+      } as any;
+
+      // Baseline without recent logs is 3 sets. The brake should reduce to 2 sets.
+      const brakedRec = computeRecommendedSets("Bench Press", ANSWERS, [], mockRecoveryWithCritical);
+      expect(brakedRec.recommendedSets).toBe(2);
+      expect(brakedRec.basis).toContain("reduced — critical recovery warning requires volume reduction");
+    });
+  });
+
+  describe("Weekly Volume Adherence Safety Classification", () => {
+    it("canonical threshold constants match specification", () => {
+      expect(VOLUME_ADHERENCE_ON_TARGET_MIN_PCT).toBe(80);
+      expect(VOLUME_ADHERENCE_EXCESSIVE_THRESHOLD_PCT).toBe(150);
+    });
+
+    it("0% adherence => under target / warning", () => {
+      const status = classifyVolumeAdherence(0, true, 20);
+      expect(status.classification).toBe("under_target");
+      expect(status.badgeVariant).toBe("warning");
+      expect(status.isOnTarget).toBe(false);
+      expect(status.isExcessive).toBe(false);
+      expect(status.label).toBe("Under Target");
+    });
+
+    it("50% adherence => under target / warning", () => {
+      const status = classifyVolumeAdherence(50, true, 20);
+      expect(status.classification).toBe("under_target");
+      expect(status.badgeVariant).toBe("warning");
+      expect(status.isOnTarget).toBe(false);
+      expect(status.isExcessive).toBe(false);
+      expect(status.label).toBe("Under Target");
+    });
+
+    it("79% adherence => under target / warning", () => {
+      const status = classifyVolumeAdherence(79, true, 20);
+      expect(status.classification).toBe("under_target");
+      expect(status.badgeVariant).toBe("warning");
+      expect(status.isOnTarget).toBe(false);
+      expect(status.isExcessive).toBe(false);
+      expect(status.label).toBe("Under Target");
+    });
+
+    it("80% adherence => on target lower edge / success", () => {
+      const status = classifyVolumeAdherence(80, true, 20);
+      expect(status.classification).toBe("on_target");
+      expect(status.badgeVariant).toBe("success");
+      expect(status.isOnTarget).toBe(true);
+      expect(status.isExcessive).toBe(false);
+      expect(status.label).toBe("On Target");
+    });
+
+    it("100% adherence => on target / success", () => {
+      const status = classifyVolumeAdherence(100, true, 20);
+      expect(status.classification).toBe("on_target");
+      expect(status.badgeVariant).toBe("success");
+      expect(status.isOnTarget).toBe(true);
+      expect(status.isExcessive).toBe(false);
+      expect(status.label).toBe("On Target");
+    });
+
+    it("120% adherence => on target / success", () => {
+      const status = classifyVolumeAdherence(120, true, 20);
+      expect(status.classification).toBe("on_target");
+      expect(status.badgeVariant).toBe("success");
+      expect(status.isOnTarget).toBe(true);
+      expect(status.isExcessive).toBe(false);
+      expect(status.label).toBe("On Target");
+    });
+
+    it("150% adherence => on target upper edge / success", () => {
+      const status = classifyVolumeAdherence(150, true, 20);
+      expect(status.classification).toBe("on_target");
+      expect(status.badgeVariant).toBe("success");
+      expect(status.isOnTarget).toBe(true);
+      expect(status.isExcessive).toBe(false);
+      expect(status.label).toBe("On Target");
+    });
+
+    it("151% adherence => excessive volume / warning", () => {
+      const status = classifyVolumeAdherence(151, true, 20);
+      expect(status.classification).toBe("excessive");
+      expect(status.badgeVariant).toBe("warning");
+      expect(status.isOnTarget).toBe(false);
+      expect(status.isExcessive).toBe(true);
+      expect(status.label).toBe("Excessive Volume");
+    });
+
+    it("200% adherence => excessive volume / warning", () => {
+      const status = classifyVolumeAdherence(200, true, 20);
+      expect(status.classification).toBe("excessive");
+      expect(status.badgeVariant).toBe("warning");
+      expect(status.isOnTarget).toBe(false);
+      expect(status.isExcessive).toBe(true);
+      expect(status.label).toBe("Excessive Volume");
+    });
+
+    it("500% adherence => excessive volume / warning", () => {
+      const status = classifyVolumeAdherence(500, true, 20);
+      expect(status.classification).toBe("excessive");
+      expect(status.badgeVariant).toBe("warning");
+      expect(status.isOnTarget).toBe(false);
+      expect(status.isExcessive).toBe(true);
+      expect(status.label).toBe("Excessive Volume");
+    });
+
+    it("zero recommended sets => calibrating / warning, no false success", () => {
+      // Direct call with 0 recommended sets
+      const directZero = classifyVolumeAdherence(100, true, 0);
+      expect(directZero.classification).toBe("calibrating");
+      expect(directZero.isOnTarget).toBe(false);
+      expect(directZero.isExcessive).toBe(false);
+      expect(directZero.badgeVariant).not.toBe("success");
+      expect(directZero.badgeVariant).toBe("warning");
+      expect(directZero.label).toBe("Calibrating");
+
+      // Object call with 0 recommended sets
+      const summaryWithZero = classifyVolumeAdherence({
+        workoutsCompleted: 4,
+        totalSetsPerformed: 15,
+        totalRecommendedSets: 0,
+        volumeAdherencePct: 0,
+        exercisesLoggedCount: 3,
+        muscleGroupsTrained: ["Chest", "Arms"],
+        hasTrainingData: true,
+        isEligible: true,
+      });
+      expect(summaryWithZero.classification).toBe("calibrating");
+      expect(summaryWithZero.isOnTarget).toBe(false);
+      expect(summaryWithZero.isExcessive).toBe(false);
+      expect(summaryWithZero.badgeVariant).not.toBe("success");
+      expect(summaryWithZero.badgeVariant).toBe("warning");
+      expect(summaryWithZero.label).toBe("Calibrating");
+    });
+
+    it("ineligible data (<3 workout days or isEligible false) => calibrating / warning", () => {
+      const directIneligible = classifyVolumeAdherence(100, false, 20);
+      expect(directIneligible.classification).toBe("calibrating");
+      expect(directIneligible.isOnTarget).toBe(false);
+      expect(directIneligible.isExcessive).toBe(false);
+      expect(directIneligible.badgeVariant).toBe("warning");
+      expect(directIneligible.label).toBe("Calibrating");
+
+      const summaryIneligible = classifyVolumeAdherence({
+        workoutsCompleted: 2,
+        totalSetsPerformed: 12,
+        totalRecommendedSets: 12,
+        volumeAdherencePct: 100,
+        exercisesLoggedCount: 2,
+        muscleGroupsTrained: ["Chest"],
+        hasTrainingData: true,
+        isEligible: false,
+      });
+      expect(summaryIneligible.classification).toBe("calibrating");
+      expect(summaryIneligible.isOnTarget).toBe(false);
+      expect(summaryIneligible.isExcessive).toBe(false);
+      expect(summaryIneligible.badgeVariant).toBe("warning");
+      expect(summaryIneligible.label).toBe("Calibrating");
+    });
+
+    it("classifies WeeklyTrainingSummary object directly", () => {
+      const summaryOnTarget = {
+        workoutsCompleted: 3,
+        totalSetsPerformed: 20,
+        totalRecommendedSets: 20,
+        volumeAdherencePct: 100,
+        exercisesLoggedCount: 4,
+        muscleGroupsTrained: ["Legs"] as ("Legs")[],
+        hasTrainingData: true,
+        isEligible: true,
+      };
+      const onTargetStatus = classifyVolumeAdherence(summaryOnTarget);
+      expect(onTargetStatus.badgeVariant).toBe("success");
+      expect(onTargetStatus.classification).toBe("on_target");
+      expect(onTargetStatus.isOnTarget).toBe(true);
+      expect(onTargetStatus.label).toBe("On Target");
+
+      const summaryExcessive = {
+        workoutsCompleted: 4,
+        totalSetsPerformed: 35,
+        totalRecommendedSets: 20,
+        volumeAdherencePct: 175,
+        exercisesLoggedCount: 4,
+        muscleGroupsTrained: ["Legs"] as ("Legs")[],
+        hasTrainingData: true,
+        isEligible: true,
+      };
+      const excessiveStatus = classifyVolumeAdherence(summaryExcessive);
+      expect(excessiveStatus.badgeVariant).toBe("warning");
+      expect(excessiveStatus.classification).toBe("excessive");
+      expect(excessiveStatus.isExcessive).toBe(true);
+      expect(excessiveStatus.isOnTarget).toBe(false);
+      expect(excessiveStatus.label).toBe("Excessive Volume");
+    });
+  });
+
+  describe("Weekly Training Volume Eligibility & Classification Integration", () => {
+    const MS_PER_DAY = 24 * 60 * 60 * 1000;
+    const BASE_TIME = 1754000000000; // Reference timestamp (Wed Aug 05 2026)
+    const START_TIME = BASE_TIME;
+    const END_TIME_EXCLUSIVE = START_TIME + 7 * MS_PER_DAY;
+
+    it("0 eligible workout days => isEligible false and Calibrating classification", () => {
+      const summary = computeWeeklyTrainingSummary([], START_TIME, END_TIME_EXCLUSIVE);
+      expect(summary.workoutsCompleted).toBe(0);
+      expect(summary.isEligible).toBe(false);
+      expect(summary.volumeAdherencePct).toBe(0);
+      expect(summary.hasTrainingData).toBe(false);
+
+      const status = classifyVolumeAdherence(summary);
+      expect(status.classification).toBe("calibrating");
+      expect(status.badgeVariant).toBe("warning");
+      expect(status.label).toBe("Calibrating");
+      expect(status.isOnTarget).toBe(false);
+      expect(status.isExcessive).toBe(false);
+    });
+
+    it("1 eligible workout day => isEligible false and Calibrating classification", () => {
+      const logs: WorkoutLog[] = [
+        {
+          id: "w1",
+          exerciseName: "Barbell Bench Press",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: START_TIME + MS_PER_DAY,
+          adherenceDay: "Thu Aug 06 2026",
+        },
+      ];
+      const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+      expect(summary.workoutsCompleted).toBe(1);
+      expect(summary.isEligible).toBe(false);
+      expect(summary.volumeAdherencePct).toBe(0);
+      expect(summary.hasTrainingData).toBe(true);
+
+      const status = classifyVolumeAdherence(summary);
+      expect(status.classification).toBe("calibrating");
+      expect(status.badgeVariant).toBe("warning");
+      expect(status.label).toBe("Calibrating");
+      expect(status.isOnTarget).toBe(false);
+      expect(status.isExcessive).toBe(false);
+    });
+
+    it("2 eligible workout days => isEligible false and Calibrating classification", () => {
+      const logs: WorkoutLog[] = [
+        {
+          id: "w1",
+          exerciseName: "Barbell Bench Press",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: START_TIME + MS_PER_DAY,
+          adherenceDay: "Thu Aug 06 2026",
+        },
+        {
+          id: "w2",
+          exerciseName: "Squat",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: START_TIME + 2 * MS_PER_DAY,
+          adherenceDay: "Fri Aug 07 2026",
+        },
+      ];
+      const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+      expect(summary.workoutsCompleted).toBe(2);
+      expect(summary.isEligible).toBe(false);
+      expect(summary.volumeAdherencePct).toBe(0);
+      expect(summary.hasTrainingData).toBe(true);
+
+      const status = classifyVolumeAdherence(summary);
+      expect(status.classification).toBe("calibrating");
+      expect(status.badgeVariant).toBe("warning");
+      expect(status.label).toBe("Calibrating");
+      expect(status.isOnTarget).toBe(false);
+      expect(status.isExcessive).toBe(false);
+    });
+
+    it("3 eligible workout days => isEligible true and On Target classification", () => {
+      const logs: WorkoutLog[] = [
+        {
+          id: "w1",
+          exerciseName: "Barbell Bench Press",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: START_TIME + MS_PER_DAY,
+          adherenceDay: "Thu Aug 06 2026",
+        },
+        {
+          id: "w2",
+          exerciseName: "Squat",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: START_TIME + 2 * MS_PER_DAY,
+          adherenceDay: "Fri Aug 07 2026",
+        },
+        {
+          id: "w3",
+          exerciseName: "Deadlift",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: START_TIME + 3 * MS_PER_DAY,
+          adherenceDay: "Sat Aug 08 2026",
+        },
+      ];
+      const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+      expect(summary.workoutsCompleted).toBe(3);
+      expect(summary.isEligible).toBe(true);
+      expect(summary.volumeAdherencePct).toBe(100);
+      expect(summary.hasTrainingData).toBe(true);
+
+      const status = classifyVolumeAdherence(summary);
+      expect(status.classification).toBe("on_target");
+      expect(status.badgeVariant).toBe("success");
+      expect(status.label).toBe("On Target");
+      expect(status.isOnTarget).toBe(true);
+      expect(status.isExcessive).toBe(false);
+    });
+
+    it("edge case: multiple workouts on the same calendar day count as 1 eligible day => Calibrating", () => {
+      const logs: WorkoutLog[] = [
+        {
+          id: "w1",
+          exerciseName: "Bench Press",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: START_TIME + MS_PER_DAY,
+          adherenceDay: "Thu Aug 06 2026",
+        },
+        {
+          id: "w2",
+          exerciseName: "Incline Press",
+          setsPerformed: 3,
+          recommendedSets: 3,
+          timestamp: START_TIME + MS_PER_DAY + 3600000,
+          adherenceDay: "Thu Aug 06 2026",
+        },
+        {
+          id: "w3",
+          exerciseName: "Cable Fly",
+          setsPerformed: 3,
+          recommendedSets: 3,
+          timestamp: START_TIME + MS_PER_DAY + 7200000,
+          adherenceDay: "Thu Aug 06 2026",
+        },
+        {
+          id: "w4",
+          exerciseName: "Squat",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: START_TIME + 2 * MS_PER_DAY,
+          adherenceDay: "Fri Aug 07 2026",
+        },
+      ];
+      const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+      expect(summary.workoutsCompleted).toBe(2);
+      expect(summary.isEligible).toBe(false);
+
+      const status = classifyVolumeAdherence(summary);
+      expect(status.classification).toBe("calibrating");
+      expect(status.badgeVariant).toBe("warning");
+      expect(status.label).toBe("Calibrating");
+    });
+
+    it("edge case: workouts outside the weekly window are excluded => Calibrating", () => {
+      const logs: WorkoutLog[] = [
+        {
+          id: "w-past",
+          exerciseName: "Bench Press",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: START_TIME - 1000,
+          adherenceDay: "Tue Aug 04 2026",
+        },
+        {
+          id: "w-inside",
+          exerciseName: "Squat",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: START_TIME + MS_PER_DAY,
+          adherenceDay: "Thu Aug 06 2026",
+        },
+        {
+          id: "w-future",
+          exerciseName: "Deadlift",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: END_TIME_EXCLUSIVE + 1000,
+          adherenceDay: "Thu Aug 13 2026",
+        },
+      ];
+      const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+      expect(summary.workoutsCompleted).toBe(1);
+      expect(summary.isEligible).toBe(false);
+
+      const status = classifyVolumeAdherence(summary);
+      expect(status.classification).toBe("calibrating");
+    });
+
+    it("edge case: workouts with zero sets handled safely without NaN or crash", () => {
+      const logs: WorkoutLog[] = [
+        {
+          id: "w1",
+          exerciseName: "Bench Press",
+          setsPerformed: 0,
+          recommendedSets: 4,
+          timestamp: START_TIME + MS_PER_DAY,
+          adherenceDay: "Thu Aug 06 2026",
+        },
+      ];
+      const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+      expect(summary.totalSetsPerformed).toBe(0);
+      expect(summary.totalRecommendedSets).toBe(4);
+      expect(summary.volumeAdherencePct).toBe(0);
+      expect(Number.isFinite(summary.volumeAdherencePct)).toBe(true);
+
+      const status = classifyVolumeAdherence(summary);
+      expect(status.classification).toBe("calibrating");
+    });
+
+    it("edge case: workouts with missing or invalid recommended sets handled safely", () => {
+      const logs: WorkoutLog[] = [
+        {
+          id: "w1",
+          exerciseName: "Bench Press",
+          setsPerformed: 3,
+          recommendedSets: NaN,
+          timestamp: START_TIME + MS_PER_DAY,
+          adherenceDay: "Thu Aug 06 2026",
+        },
+        {
+          id: "w2",
+          exerciseName: "Squat",
+          setsPerformed: 3,
+          recommendedSets: -5,
+          timestamp: START_TIME + 2 * MS_PER_DAY,
+          adherenceDay: "Fri Aug 07 2026",
+        },
+      ];
+      const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+      expect(summary.totalRecommendedSets).toBe(0);
+      expect(summary.volumeAdherencePct).toBe(0);
+      expect(Number.isFinite(summary.volumeAdherencePct)).toBe(true);
+
+      const status = classifyVolumeAdherence(summary);
+      expect(status.classification).toBe("calibrating");
+    });
+
+    it("edge case: duplicate workout records on the same day do not inflate eligible days", () => {
+      const logs: WorkoutLog[] = [
+        {
+          id: "dup-1",
+          exerciseName: "Bench Press",
+          setsPerformed: 3,
+          recommendedSets: 3,
+          timestamp: START_TIME + MS_PER_DAY,
+          adherenceDay: "Thu Aug 06 2026",
+        },
+        {
+          id: "dup-2",
+          exerciseName: "Bench Press",
+          setsPerformed: 3,
+          recommendedSets: 3,
+          timestamp: START_TIME + MS_PER_DAY,
+          adherenceDay: "Thu Aug 06 2026",
+        },
+      ];
+      const summary = computeWeeklyTrainingSummary(logs, START_TIME, END_TIME_EXCLUSIVE);
+      expect(summary.workoutsCompleted).toBe(1);
+      expect(summary.isEligible).toBe(false);
+
+      const status = classifyVolumeAdherence(summary);
+      expect(status.classification).toBe("calibrating");
+    });
+
+    it("edge case: valid workouts mixed with invalid/corrupted records handled without throwing", () => {
+      const mixedLogs = [
+        null as unknown as WorkoutLog,
+        undefined as unknown as WorkoutLog,
+        {
+          id: "w-corrupt",
+          exerciseName: "Corrupted Log",
+          setsPerformed: -2,
+          recommendedSets: -1,
+          timestamp: NaN,
+        } as unknown as WorkoutLog,
+        {
+          id: "w1",
+          exerciseName: "Barbell Bench Press",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: START_TIME + MS_PER_DAY,
+          adherenceDay: "Thu Aug 06 2026",
+        },
+        {
+          id: "w2",
+          exerciseName: "Squat",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: START_TIME + 2 * MS_PER_DAY,
+          adherenceDay: "Fri Aug 07 2026",
+        },
+        {
+          id: "w3",
+          exerciseName: "Deadlift",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: START_TIME + 3 * MS_PER_DAY,
+          adherenceDay: "Sat Aug 08 2026",
+        },
+      ];
+      const summary = computeWeeklyTrainingSummary(mixedLogs, START_TIME, END_TIME_EXCLUSIVE);
+      expect(summary.workoutsCompleted).toBe(3);
+      expect(summary.isEligible).toBe(true);
+      expect(summary.totalSetsPerformed).toBe(12);
+      expect(summary.totalRecommendedSets).toBe(12);
+      expect(summary.volumeAdherencePct).toBe(100);
+
+      const status = classifyVolumeAdherence(summary);
+      expect(status.classification).toBe("on_target");
+      expect(status.badgeVariant).toBe("success");
+      expect(status.isOnTarget).toBe(true);
     });
   });
 });

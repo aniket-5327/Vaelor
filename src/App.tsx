@@ -2589,13 +2589,29 @@ function AppInner() {
           const dir = recoveryData.weeklyWeightDelta > 0 ? "+" : "";
           let weightCtx = "";
           if (strategy === "Cut") {
-            if (recoveryData.weeklyWeightDelta >= -0.7 && recoveryData.weeklyWeightDelta <= -0.2) weightCtx = ", on track for your Cut strategy";
-            else if (recoveryData.weeklyWeightDelta > -0.2) weightCtx = ", above the target Cut rate";
-            else weightCtx = ", below the safe Cut floor";
+            if (recoveryData.ratePct >= recoveryData.expMinPct && recoveryData.ratePct <= recoveryData.expMaxPct) {
+              weightCtx = ", on track for your Cut strategy";
+            } else if (recoveryData.ratePct > recoveryData.expMaxPct) {
+              weightCtx = recoveryData.weeklyWeightDelta > 0 ? ", gaining weight against your Cut target" : ", losing slower than the target Cut rate";
+            } else {
+              weightCtx = ", losing faster than the safe Cut floor";
+            }
           } else if (strategy === "Lean Bulk") {
-            if (recoveryData.weeklyWeightDelta >= 0.1 && recoveryData.weeklyWeightDelta <= 0.4) weightCtx = ", on track for your Lean Bulk";
-            else if (recoveryData.weeklyWeightDelta < 0.1) weightCtx = ", below the target Bulk rate";
-            else weightCtx = ", above the safe Bulk ceiling";
+            if (recoveryData.ratePct >= recoveryData.expMinPct && recoveryData.ratePct <= recoveryData.expMaxPct) {
+              weightCtx = ", on track for your Lean Bulk";
+            } else if (recoveryData.ratePct < recoveryData.expMinPct) {
+              weightCtx = recoveryData.weeklyWeightDelta < 0 ? ", losing weight against your Lean Bulk target" : ", gaining slower than the target Bulk rate";
+            } else {
+              weightCtx = ", gaining faster than the safe Bulk ceiling";
+            }
+          } else {
+            if (recoveryData.ratePct >= recoveryData.expMinPct && recoveryData.ratePct <= recoveryData.expMaxPct) {
+              weightCtx = `, on track for your ${strategy} strategy`;
+            } else if (recoveryData.ratePct > recoveryData.expMaxPct) {
+              weightCtx = ", drifting above your target maintenance band";
+            } else {
+              weightCtx = ", drifting below your target maintenance band";
+            }
           }
           parts.push(`Weight moved ${dir}${recoveryData.weeklyWeightDelta.toFixed(1)} kg this week${weightCtx}.`);
         }
@@ -2705,8 +2721,8 @@ function AppInner() {
         title = "Consistent Protein Shortfall";
         context = `Averaging ${Math.round(fact.avgDailyPro)}g daily against a ${Math.round(fact.targetPro)}g target — a ${Math.round(fact.deficit)}g gap across all ${fact.trackedProDays} tracked days this week.`;
         action = foodHint
-          ? `Add a serving of ${foodHint} to one meal today. Based on your recent logs, this single addition would close most of today's protein gap.`
-          : `Prioritise a protein-first meal approach today. Daily gaps of this size are the hardest to recover from across a week.`;
+          ? `Add a serving of ${foodHint} to one meal daily. Based on your recent logs, this single addition would close most of the protein gap.`
+          : `Prioritise a protein-first meal approach going forward. Daily gaps of this size are the hardest to recover from across a week.`;
       }
     } else if (fact.type === 'calorieDeficit') {
       if (fact.pattern === 'weekdayHeavy') {
@@ -2735,31 +2751,31 @@ function AppInner() {
       } else {
         title = "Sleep Below Recovery Threshold";
         context = `Averaging ${avgHrsFmt} nightly — ${Math.floor(fact.sleepDeficit)}h ${Math.round((fact.sleepDeficit % 1) * 60)}m below the 7-hour recovery minimum. Sleep is the highest-weighted factor in the recovery score at 35%.`;
-        action = `Move bedtime ${Math.round(fact.sleepDeficit * 60)} minutes earlier tonight and maintain it for 3 consecutive nights. Brief, consistent extensions compound faster than a single long recovery night.`;
+        action = `Shift your nightly bedtime ${Math.round(fact.sleepDeficit * 60)} minutes earlier and maintain it consistently. Brief, consistent extensions compound faster than a single long recovery night.`;
       }
     } else if (fact.type === 'weightTrend') {
       const wd = fact.weeklyWeightDelta;
       if (fact.pattern === 'cutGain') {
         title = "Weight Trending Up on a Cut";
-        context = `Weight moved +${wd.toFixed(1)} kg this week against a Cut target of −0.2 to −0.7 kg/wk.`;
-        action = `Audit the largest calorie meal in your recent logs. Reducing one high-calorie addition today is usually enough to flip the weekly balance back to deficit.`;
+        context = `Weight moved +${wd.toFixed(1)} kg this week against your Cut deficit target.`;
+        action = `Audit the largest calorie meal in your recent logs. Reducing one high-calorie addition is usually enough to realign the weekly balance.`;
       } else if (fact.pattern === 'cutLossFast') {
         title = "Dropping Weight Too Fast";
-        context = `Losing ${Math.abs(wd).toFixed(1)} kg/wk on a Cut — above the −0.7 kg safe ceiling.`;
-        action = `Add 200–250 kcal to today's intake distributed across two meals. Slowing the rate protects lean tissue.`;
+        context = `Losing ${Math.abs(wd).toFixed(1)} kg/wk on a Cut — exceeding the safe fat loss rate.`;
+        action = `Add 200–250 kcal to your daily intake distributed across meals. Slowing the rate protects lean tissue.`;
       } else if (fact.pattern === 'bulkLoss') {
         title = "Weight Dropping on a Bulk";
-        context = `Weight trended −${Math.abs(wd).toFixed(1)} kg this week while targeting a +0.1 to +0.4 kg/wk Lean Bulk.`;
-        action = `Add 200–300 kcal to the meal closest to training today. Closing the energy gap is the highest-priority recovery action this week.`;
+        context = `Weight dropped ${Math.abs(wd).toFixed(1)} kg this week while targeting a Lean Bulk surplus.`;
+        action = `Add 200–300 kcal to the meal closest to training. Closing the energy gap is the highest-priority recovery action for the upcoming week.`;
       } else {
         title = "Gaining Faster Than Planned";
-        context = `+${wd.toFixed(1)} kg this week exceeds the +0.4 kg/wk Lean Bulk ceiling.`;
-        action = `Reduce your highest-calorie logged meal by 150–200 kcal for the next 3–4 days and re-evaluate the trend before making larger adjustments.`;
+        context = `+${wd.toFixed(1)} kg this week exceeds the recommended Lean Bulk surplus ceiling.`;
+        action = `Reduce your highest-calorie logged meal by 150–200 kcal over the next several days and re-evaluate the trend before making larger adjustments.`;
       }
     } else if (fact.type === 'consistency') {
       title = "Recovery Data Gaps";
       context = `${fact.missingDays} of the last 7 days ${fact.missingDays === 1 ? "has" : "have"} missing sleep or food logs${fact.missingDayNames.length > 0 ? ` (${fact.missingDayNames.slice(0, 3).join(", ")})` : ""}. Incomplete days lower the score directly via the 20% consistency weighting.`;
-      action = `Log tonight's sleep and today's meals, even if approximate. Partial entries are meaningfully better than no data for your readiness score.`;
+      action = `Aim for complete daily sleep and meal logs going forward. Consistent entries sharpen weekly recovery and adaptive target accuracy.`;
     }
     return { title, context, action, impact: fact.impact };
   }
