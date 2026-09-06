@@ -3,6 +3,7 @@ import {
   getCalendarWeekBounds,
   getCompletedCalendarWeeks,
   getCurrentCalendarWeekDays,
+  getWeeklyWeightTrend,
   getIsoWeek,
   formatDayRange,
   formatYmd,
@@ -272,4 +273,190 @@ describe('calendarWeek.ts test suite', () => {
       expect(days.every(d => !d.isFuture)).toBe(true);
     });
   });
+
+  describe('Group 6 — getWeeklyWeightTrend (genuine weekly weight trends)', () => {
+    it('returns N consecutive calendar week buckets ending with current week', () => {
+      // Wednesday Sep 2, 2026 (2026-W36)
+      const currentTime = new Date(2026, 8, 2, 14, 0, 0, 0).getTime();
+      const result = getWeeklyWeightTrend([], currentTime, 7);
+
+      expect(result.buckets).toHaveLength(7);
+      expect(result.buckets.map(b => b.weekKey)).toEqual([
+        '2026-W30',
+        '2026-W31',
+        '2026-W32',
+        '2026-W33',
+        '2026-W34',
+        '2026-W35',
+        '2026-W36',
+      ]);
+      expect(result.buckets.map(b => b.weekLabel)).toEqual([
+        'W30', 'W31', 'W32', 'W33', 'W34', 'W35', 'W36'
+      ]);
+
+      // Only the last bucket is the current week
+      expect(result.buckets[6].isCurrentWeek).toBe(true);
+      expect(result.buckets.slice(0, 6).every(b => !b.isCurrentWeek)).toBe(true);
+    });
+
+    it('averages intraday weigh-ins within an adherence day before computing weekly mean', () => {
+      const currentTime = new Date(2026, 8, 2, 14, 0, 0, 0).getTime(); // Wed in 2026-W36
+
+      // On Tuesday Sep 1: morning 80.0 kg, evening 81.0 kg -> daily avg = 80.5 kg
+      const tueMorning = new Date(2026, 8, 1, 8, 0, 0, 0).getTime();
+      const tueEvening = new Date(2026, 8, 1, 20, 0, 0, 0).getTime();
+
+      // On Wednesday Sep 2: morning 79.5 kg -> daily avg = 79.5 kg
+      const wedMorning = new Date(2026, 8, 2, 8, 0, 0, 0).getTime();
+
+      const weightLogs = [
+        { weight: 80.0, timestamp: tueMorning },
+        { weight: 81.0, timestamp: tueEvening },
+        { weight: 79.5, timestamp: wedMorning },
+      ];
+
+      const result = getWeeklyWeightTrend(weightLogs, currentTime, 7);
+      const currentBucket = result.buckets[6];
+
+      expect(currentBucket.weekKey).toBe('2026-W36');
+      expect(currentBucket.entriesCount).toBe(2); // 2 distinct adherence days
+      // Weekly average: (80.5 + 79.5) / 2 = 80.0 kg
+      expect(currentBucket.weight).toBe(80.0);
+      expect(result.entriesThisWeek).toBe(2);
+      expect(result.hasData).toBe(true);
+    });
+
+    it('handles multiple historical weeks with sparse logging correctly', () => {
+      const currentTime = new Date(2026, 8, 2, 14, 0, 0, 0).getTime(); // 2026-W36
+
+      // Log in W34 (Aug 18, 2026): 82.0 kg
+      const w34Log = new Date(2026, 7, 18, 10, 0, 0, 0).getTime();
+      // Log in W35 (Aug 26, 2026): 81.2 kg
+      const w35Log = new Date(2026, 7, 26, 10, 0, 0, 0).getTime();
+      // Log in W36 (Sep 1, 2026): 80.4 kg
+      const w36Log = new Date(2026, 8, 1, 10, 0, 0, 0).getTime();
+
+      const result = getWeeklyWeightTrend([
+        { weight: 82.0, timestamp: w34Log },
+        { weight: 81.2, timestamp: w35Log },
+        { weight: 80.4, timestamp: w36Log },
+      ], currentTime, 7);
+
+      // W30..W33 have no logs -> weight = 0, entriesCount = 0
+      expect(result.buckets[0].weight).toBe(0);
+      expect(result.buckets[1].weight).toBe(0);
+      expect(result.buckets[2].weight).toBe(0);
+      expect(result.buckets[3].weight).toBe(0);
+
+      // W34
+      expect(result.buckets[4].weekKey).toBe('2026-W34');
+      expect(result.buckets[4].weight).toBe(82.0);
+      expect(result.buckets[4].entriesCount).toBe(1);
+
+      // W35
+      expect(result.buckets[5].weekKey).toBe('2026-W35');
+      expect(result.buckets[5].weight).toBe(81.2);
+      expect(result.buckets[5].entriesCount).toBe(1);
+
+      // W36
+      expect(result.buckets[6].weekKey).toBe('2026-W36');
+      expect(result.buckets[6].weight).toBe(80.4);
+      expect(result.buckets[6].entriesCount).toBe(1);
+
+      // Chart bounds padded nicely around 80.4 - 82.0:
+      // minW: floor(80.4) - 1 = 79, maxW: ceil(82.0) + 1 = 83
+      expect(result.minW).toBe(79);
+      expect(result.maxW).toBe(83);
+    });
+
+    it('respects 04:30 AM adherence day cutoff across calendar week boundaries', () => {
+      // Monday Sep 7 at 02:00 AM (still Sunday adherence day of 2026-W36)
+      const lateSundayLog = new Date(2026, 8, 7, 2, 0, 0, 0).getTime();
+      // Monday Sep 7 at 05:00 AM (Monday adherence day of 2026-W37)
+      const earlyMondayLog = new Date(2026, 8, 7, 5, 0, 0, 0).getTime();
+
+      // Probe time: Tuesday Sep 8 (2026-W37)
+      const probeTime = new Date(2026, 8, 8, 12, 0, 0, 0).getTime();
+
+      const result = getWeeklyWeightTrend([
+        { weight: 75.0, timestamp: lateSundayLog },
+        { weight: 74.0, timestamp: earlyMondayLog },
+      ], probeTime, 3);
+
+      expect(result.buckets).toHaveLength(3);
+      // Buckets: W35, W36, W37
+      const w36 = result.buckets.find(b => b.weekKey === '2026-W36');
+      const w37 = result.buckets.find(b => b.weekKey === '2026-W37');
+
+      expect(w36?.weight).toBe(75.0); // 02:00 AM Monday assigned to W36 Sunday
+      expect(w37?.weight).toBe(74.0); // 05:00 AM Monday assigned to W37 Monday
+    });
+
+    it('handles year rollover (e.g. 2026-W53 -> 2027-W01) seamlessly', () => {
+      // Thursday Jan 7, 2027 (2027-W01)
+      const probeTime = new Date(2027, 0, 7, 12, 0, 0, 0).getTime();
+      const result = getWeeklyWeightTrend([], probeTime, 5);
+
+      expect(result.buckets.map(b => b.weekKey)).toEqual([
+        '2026-W50',
+        '2026-W51',
+        '2026-W52',
+        '2026-W53',
+        '2027-W01',
+      ]);
+    });
+
+    it('handles completely empty logs with hasData: false and minW/maxW = 0', () => {
+      const result = getWeeklyWeightTrend([], Date.now(), 7);
+      expect(result.hasData).toBe(false);
+      expect(result.minW).toBe(0);
+      expect(result.maxW).toBe(0);
+      expect(result.entriesThisWeek).toBe(0);
+      expect(result.buckets.every(b => b.weight === 0)).toBe(true);
+    });
+
+    it('produces identical weekly weight trend regardless of intraday weigh-in insertion order', () => {
+      // Test reference: probe on Friday Sep 11, 2026 (2026-W37)
+      const probeTime = new Date(2026, 8, 11, 12, 0, 0, 0).getTime();
+
+      // Three weigh-ins on Tuesday Sep 8 (same adherence day):
+      // Morning (07:00), Afternoon (14:00), Evening (21:00)
+      // Daily average: (76.2 + 76.8 + 76.5) / 3 = 76.5 kg
+      const tueMorning = { weight: 76.2, timestamp: new Date(2026, 8, 8, 7, 0, 0, 0).getTime() };
+      const tueAfternoon = { weight: 76.8, timestamp: new Date(2026, 8, 8, 14, 0, 0, 0).getTime() };
+      const tueEvening = { weight: 76.5, timestamp: new Date(2026, 8, 8, 21, 0, 0, 0).getTime() };
+
+      // Two weigh-ins on Thursday Sep 10 (same adherence day):
+      // Morning (06:30), Evening (20:00)
+      // Daily average: (75.8 + 76.2) / 2 = 76.0 kg
+      const thuMorning = { weight: 75.8, timestamp: new Date(2026, 8, 10, 6, 30, 0, 0).getTime() };
+      const thuEvening = { weight: 76.2, timestamp: new Date(2026, 8, 10, 20, 0, 0, 0).getTime() };
+
+      // Expected week average for W37: (76.5 + 76.0) / 2 = 76.25 -> rounded to 76.3 kg (2 distinct adherence days)
+
+      // 1. Chronological order
+      const chronologicalLogs = [tueMorning, tueAfternoon, tueEvening, thuMorning, thuEvening];
+      const resChronological = getWeeklyWeightTrend(chronologicalLogs, probeTime, 3);
+
+      // 2. Reverse chronological order
+      const reverseLogs = [thuEvening, thuMorning, tueEvening, tueAfternoon, tueMorning];
+      const resReverse = getWeeklyWeightTrend(reverseLogs, probeTime, 3);
+
+      // 3. Shuffled / interleaved order
+      const shuffledLogs = [tueAfternoon, thuEvening, tueMorning, thuMorning, tueEvening];
+      const resShuffled = getWeeklyWeightTrend(shuffledLogs, probeTime, 3);
+
+      // Assert complete structural and numerical identity
+      expect(resChronological).toEqual(resReverse);
+      expect(resChronological).toEqual(resShuffled);
+
+      // Verify specific calculated values in W37
+      const currentWeekBucket = resChronological.buckets[resChronological.buckets.length - 1];
+      expect(currentWeekBucket.weekKey).toBe('2026-W37');
+      expect(currentWeekBucket.weight).toBe(76.3);
+      expect(currentWeekBucket.entriesCount).toBe(2);
+      expect(resChronological.entriesThisWeek).toBe(2);
+    });
+  });
 });
+

@@ -20,7 +20,7 @@ import { tryConsumeUsage, getCachedUsage, isLimitReached } from "../utils/usageL
 import { auth } from "../utils/firebase";
 
 import { resolveAdherenceDay, isLogOnAdherenceDay } from "../utils/timeTracker";
-import { getCurrentCalendarWeekDays } from "../utils/calendarWeek";
+import { getCurrentCalendarWeekDays, getWeeklyWeightTrend } from "../utils/calendarWeek";
 import { formatScore, formatWeight } from "../utils/formatters";
 import { OFFProduct, isNutritionPlausible, parseOFFProduct } from "../utils/offParser";
 import { NumericInput } from "./NumericInput";
@@ -1498,52 +1498,28 @@ export function ProgressScreen({
   }, [todayLogs, sleepLogs, consumedCals, consumedPro, targetCals, targetPro, metrics]);
 
   const weightGraphData = React.useMemo(() => {
-    const weekDays = getCurrentCalendarWeekDays(currentTime);
-    const arr: { weight: number; dayOfWeek: string; isFuture: boolean }[] = weekDays.map(d => ({
-      weight: 0,
-      dayOfWeek: d.dayLabel,
-      isFuture: d.isFuture,
+    const trend = getWeeklyWeightTrend(weightLogs, currentTime, 7);
+    const arr = trend.buckets.map(b => ({
+      weight: b.weight,
+      dayOfWeek: b.weekLabel,
+      weekLabel: b.weekLabel,
+      fullLabel: b.fullLabel,
+      dayRange: b.dayRange,
+      isFuture: false,
+      isCurrentWeek: b.isCurrentWeek,
+      entriesCount: b.entriesCount,
     }));
-    const dayStrs = weekDays.map(d => d.dateStr);
 
-    // Bucket the latest weigh-in per adherence day into its slot in the current cycle.
-    [...weightLogs].sort((a, b) => a.timestamp - b.timestamp).forEach(log => {
-      if (log.weight > 0) {
-        const idx = dayStrs.indexOf(resolveAdherenceDay(log));
-        if (idx >= 0) arr[idx].weight = log.weight;
-      }
-    });
-
-    let minW = 999;
-    let maxW = 0;
-    let hasData = false;
-    arr.forEach(d => {
-       if (d.weight > 0) {
-           hasData = true;
-           if (d.weight < minW) minW = d.weight;
-           if (d.weight > maxW) maxW = d.weight;
-       }
-    });
-
-    if (!hasData) {
-        minW = 0;
-        maxW = 0;
-    } else {
-        let chartMin = Math.floor(minW) - 1;
-        let chartMax = Math.ceil(maxW) + 1;
-
-        if (chartMax <= chartMin) {
-            chartMax = chartMin + 2;
-        }
-
-        minW = chartMin;
-        maxW = chartMax;
-    }
-
-    const entriesThisCycle = arr.filter(a => a.weight > 0).length;
-
-    return { arr, minW, maxW, hasData, entriesThisCycle };
+    return {
+      arr,
+      minW: trend.minW,
+      maxW: trend.maxW,
+      hasData: trend.hasData,
+      entriesThisCycle: trend.entriesThisWeek,
+      entriesThisWeek: trend.entriesThisWeek,
+    };
   }, [weightLogs, currentTime]);
+
 
   const calorieGraphData = React.useMemo(() => {
     const weekDays = getCurrentCalendarWeekDays(currentTime);
@@ -1606,10 +1582,10 @@ export function ProgressScreen({
     return text;
   }, [calorieGraphData.avgSurplusDeficit, calorieGraphData.activeDays]);
 
-  // Reuses weightGraphData's own current-cycle bucketing (which already resolves
-  // each log's stamped adherence day) instead of re-deriving the same 7-day
-  // cycle boundary a second, subtly different way.
-  const hasLoggedWeightThisWeek = weightGraphData.entriesThisCycle > 0;
+  // Reuses weightGraphData's current-week bucketing (which already resolves
+  // each log's stamped adherence day) instead of re-deriving the calendar
+  // week boundary a second, subtly different way.
+  const hasLoggedWeightThisWeek = weightGraphData.entriesThisWeek > 0;
 
   const hasLoggedSleepToday = React.useMemo(() => {
     return sleepLogs.some(s => isLogOnAdherenceDay(s, currentTime));
@@ -2014,35 +1990,43 @@ export function ProgressScreen({
           <div ref={weightLogRef} className={`${CARD_RADIUS} border ${BORDER.hairline} ${BACKGROUND.surface} p-6 overflow-hidden relative group`}>
             <div className="relative h-40 pt-4 pb-8 flex items-end justify-between space-x-1">
               <div className="absolute inset-x-0 bottom-8 top-4 flex items-end justify-between">
-                {weightGraphData.arr.map((day, i) => {
+                {weightGraphData.arr.map((bucket, i) => {
                   let heightPct = 0;
-                  if (day.weight > 0) {
+                  if (bucket.weight > 0) {
                     if (weightGraphData.maxW === weightGraphData.minW) {
                       heightPct = 50;
                     } else {
                       const range = weightGraphData.maxW - weightGraphData.minW;
-                      const ratio = (day.weight - weightGraphData.minW) / range;
+                      const ratio = (bucket.weight - weightGraphData.minW) / range;
                       heightPct = 10 + Math.max(0, ratio * 90);
                     }
                   }
 
+                  const tooltipText = bucket.weight > 0
+                    ? `${bucket.fullLabel} (${bucket.dayRange})\nAvg: ${formatWeightPref(bucket.weight)} (${bucket.entriesCount} ${bucket.entriesCount === 1 ? 'day' : 'days'})`
+                    : `${bucket.fullLabel} (${bucket.dayRange})\nNo weight logged`;
+
                   return (
-                    <div key={i} className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end">
-                      {day.weight > 0 ? (
+                    <div
+                      key={i}
+                      title={tooltipText}
+                      className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end cursor-default"
+                    >
+                      {bucket.weight > 0 ? (
                         <div
                           className={`w-full max-w-[12px] rounded-t-sm transition-all duration-500 group-hover:scale-105 opacity-100 relative flex justify-center ${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`}
                           style={{ height: `${heightPct}%` }}
                         >
                           <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter`}>
-                            {formatWeightPref(day.weight)}
+                            {formatWeightPref(bucket.weight)}
                           </span>
                         </div>
-                      ) : day.isFuture ? (
-                        <div className={`w-[12px] h-[2px] ${SURFACE.subtle} opacity-30 ${RADIUS.full}`} />
                       ) : (
-                        <div className={`w-[12px] h-[2px] ${SURFACE.default} ${RADIUS.full}`} />
+                        <div className={`w-[12px] h-[2px] ${SURFACE.default} opacity-40 ${RADIUS.full}`} />
                       )}
-                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase ${day.weight > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? `${TEXT.disabled} opacity-40` : TEXT.disabled}`}>{day.dayOfWeek}</span>
+                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase ${bucket.isCurrentWeek ? `${TEXT.primary} font-semibold` : bucket.weight > 0 ? `${TEXT.primary} font-medium` : `${TEXT.disabled} opacity-40`}`}>
+                        {bucket.weekLabel}
+                      </span>
                     </div>
                   );
                 })}

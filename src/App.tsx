@@ -30,7 +30,7 @@ import { FONT } from "./styles/typography";
 import { runPhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
 import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionState } from "./types";
 import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, loadWorkoutLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, saveWorkoutLogs, mergeLogs, addToDeletedLogs, loadDeletedLogIds, loadWeeklySnapshots, saveWeeklySnapshots, safeSetItem, setStorageFailureHandler } from "./utils/storageSync";
-import { executeReconnectSync } from "./utils/reconcileSync";
+import { executeReconnectSync, getWeeklySnapshotUniqueKey } from "./utils/reconcileSync";
 import {
   MealTemplate, loadTemplates, loadCachedTemplates, saveTemplate, saveTemplates,
   markTemplateDeletedLocally, removeTombstone, mergeTemplates, validateTemplates,
@@ -1297,15 +1297,11 @@ function AppInner() {
             if (cloudSnapshots && isStillActiveUser()) {
               const localSnapshots = loadWeeklySnapshots();
               let mergedSnapshots = cloudSnapshots;
-              const getSnapUniqueKey = (snap: WeeklySnapshot): string => {
-                if (snap.snapshotVersion === 2 && snap.weekKey) return `cw-${snap.weekKey}`;
-                return `v1-${snap.weekNumber}`;
-              };
 
               if (localSnapshots !== null) {
                 const byKey = new Map<string, WeeklySnapshot>();
-                for (const snap of cloudSnapshots) byKey.set(getSnapUniqueKey(snap), snap);
-                for (const snap of localSnapshots) byKey.set(getSnapUniqueKey(snap), snap);
+                for (const snap of cloudSnapshots) byKey.set(getWeeklySnapshotUniqueKey(snap), snap);
+                for (const snap of localSnapshots) byKey.set(getWeeklySnapshotUniqueKey(snap), snap);
                 mergedSnapshots = Array.from(byKey.values()).sort((a, b) => {
                   const aTime = a.weekStartTimestamp ?? a.timestamp;
                   const bTime = b.weekStartTimestamp ?? b.timestamp;
@@ -1318,8 +1314,8 @@ function AppInner() {
 
               // Push back any week the cloud is missing (generated offline, or
               // before snapshots had a cloud copy at all).
-              const cloudKeys = new Set(cloudSnapshots.map(s => getSnapUniqueKey(s)));
-              const missingInCloud = mergedSnapshots.filter(s => !cloudKeys.has(getSnapUniqueKey(s)));
+              const cloudKeys = new Set(cloudSnapshots.map(s => getWeeklySnapshotUniqueKey(s)));
+              const missingInCloud = mergedSnapshots.filter(s => !cloudKeys.has(getWeeklySnapshotUniqueKey(s)));
               if (missingInCloud.length > 0) {
                 saveUserWeeklySnapshots(firebaseUser.uid, missingInCloud).catch(err => {
                   console.error("[Vaelor Snapshots] Backfill push failed:", err);

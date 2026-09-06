@@ -166,7 +166,7 @@ const RATE_PCT_BULK_FAST = 0.64;   // was Δ > 0.50 kg/wk
  * rule: the longest run of consecutive *fully-logged* days (sleep AND food on
  * the same adherence day) within the current activity epoch. Because progress
  * and unlock share one quantity (`maxConsecutive`), a surface can never show
- * "Day 7 of 7" while still locked.
+ * 7 of 7 required baseline days while still locked.
  *
  * Calibration is permanent once reached — `maxConsecutive` only ever grows
  * within an epoch — so an isolated missed day after completion never sends a

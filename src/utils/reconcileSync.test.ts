@@ -625,4 +625,46 @@ describe("reconcileSync — Contract & Invariants Verification", () => {
     expect(result.domains.weeklySnapshots.uploadedCount).toBe(0);
     expect(result.domains.weeklySnapshots.status).toBe("synced");
   });
+
+  // Scenario 18: Parity across v1 and v2 snapshot shapes
+  it("Scenario 18: getWeeklySnapshotUniqueKey generates canonical deterministic keys for v1 and v2 shapes matching App.tsx contract", () => {
+    // 1. Standard v2 calendar week snapshot
+    const v2Snap = createWeeklySnapshot(36, { weekKey: "2026-W36", snapshotVersion: 2 });
+    expect(getWeeklySnapshotUniqueKey(v2Snap)).toBe("cw-2026-W36");
+
+    // 2. v2 snapshot across year boundary (53-week year)
+    const v2Week53 = createWeeklySnapshot(53, { weekKey: "2026-W53", snapshotVersion: 2 });
+    expect(getWeeklySnapshotUniqueKey(v2Week53)).toBe("cw-2026-W53");
+
+    // 3. Legacy v1 snapshot (explicit snapshotVersion: 1)
+    const legacyV1Snap = createWeeklySnapshot(5, { snapshotVersion: 1 });
+    expect(getWeeklySnapshotUniqueKey(legacyV1Snap)).toBe("v1-5");
+
+    // 4. Legacy v1 snapshot without snapshotVersion field (historical legacy doc)
+    const unversionedLegacySnap: WeeklySnapshot = {
+      ...createWeeklySnapshot(12),
+      snapshotVersion: undefined as any,
+      weekKey: undefined,
+    };
+    expect(getWeeklySnapshotUniqueKey(unversionedLegacySnap)).toBe("v1-12");
+
+    // 5. Corrupt or edge-case v2 snapshot missing weekKey falls back safely to v1-weekNumber
+    const corruptV2Snap: WeeklySnapshot = {
+      ...createWeeklySnapshot(40),
+      snapshotVersion: 2,
+      weekKey: undefined,
+    };
+    expect(getWeeklySnapshotUniqueKey(corruptV2Snap)).toBe("v1-40");
+
+    // 6. Verify Map deduplication behavior matches App.tsx hydration contract:
+    // When cloud and local both contain the same weekKey, local overwrites cloud without creating duplicate keys
+    const cloudV2 = createWeeklySnapshot(36, { weekKey: "2026-W36", snapshotVersion: 2, timestamp: 1000 });
+    const localV2 = createWeeklySnapshot(36, { weekKey: "2026-W36", snapshotVersion: 2, timestamp: 2000 });
+    const dedupeMap = new Map<string, WeeklySnapshot>();
+    dedupeMap.set(getWeeklySnapshotUniqueKey(cloudV2), cloudV2);
+    dedupeMap.set(getWeeklySnapshotUniqueKey(localV2), localV2);
+
+    expect(dedupeMap.size).toBe(1);
+    expect(dedupeMap.get("cw-2026-W36")?.timestamp).toBe(2000);
+  });
 });

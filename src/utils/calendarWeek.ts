@@ -213,3 +213,149 @@ export function getCurrentCalendarWeekDays(currentTime: number = Date.now()): Ca
 
   return days;
 }
+
+export interface CalendarWeekWeightBucket {
+  /** Canonical ISO week string: "YYYY-Www" (e.g. "2026-W36"). */
+  weekKey: string;
+  /** ISO week number (1..53). */
+  isoWeekNumber: number;
+  /** Short label for chart x-axis: "W36". */
+  weekLabel: string;
+  /** Full label: "Week 36, 2026". */
+  fullLabel: string;
+  /** Human-readable date range: "Aug 31 – Sep 6, 2026". */
+  dayRange: string;
+  /** Start of week (Monday 04:30:00 local time). */
+  startTimestamp: number;
+  /** End of week (following Monday 04:30:00 local time exclusive). */
+  endTimestampExclusive: number;
+  /** Average weight across all distinct adherence days logged in this week (0 if none). */
+  weight: number;
+  /** Number of distinct adherence days logged in this week (0..7). */
+  entriesCount: number;
+  /** Whether this bucket represents the current active calendar week. */
+  isCurrentWeek: boolean;
+}
+
+export interface WeeklyWeightTrendResult {
+  /** Trailing weeks array in chronological order (oldest to newest/current). */
+  buckets: CalendarWeekWeightBucket[];
+  /** Minimum chart bound (kg). */
+  minW: number;
+  /** Maximum chart bound (kg). */
+  maxW: number;
+  /** Whether at least one week has logged weight data. */
+  hasData: boolean;
+  /** Number of distinct adherence days logged in the current calendar week. */
+  entriesThisWeek: number;
+}
+
+/**
+ * Computes genuine weekly weight trend buckets across trailing calendar weeks.
+ * 
+ * - Each bucket represents one canonical Monday 04:30 -> Monday 04:30 calendar week.
+ * - Intraday weigh-ins within the same adherence day are averaged first to prevent distortion.
+ * - Weekly weight is the arithmetic mean across all distinct logged adherence days in that week.
+ * - Returns `numWeeks` chronological buckets ending with the current in-progress calendar week.
+ */
+export function getWeeklyWeightTrend(
+  weightLogs: { weight: number; timestamp: number }[],
+  currentTime: number = Date.now(),
+  numWeeks: number = 7
+): WeeklyWeightTrendResult {
+  if (numWeeks < 1) numWeeks = 1;
+
+  const currentBounds = getCalendarWeekBounds(currentTime);
+  const buckets: CalendarWeekWeightBucket[] = [];
+
+  // Step backwards from the current week's Monday to construct numWeeks consecutive calendar weeks
+  for (let i = numWeeks - 1; i >= 0; i--) {
+    const monday = new Date(
+      currentBounds.mondayDate.getFullYear(),
+      currentBounds.mondayDate.getMonth(),
+      currentBounds.mondayDate.getDate() - i * 7
+    );
+    // Probe at Monday noon to obtain canonical week bounds safely across DST and timezones
+    const probeTs = monday.getTime() + 12 * 60 * 60 * 1000;
+    const bounds = getCalendarWeekBounds(probeTs);
+    const isCurrentWeek = (i === 0);
+
+    // Filter logs belonging to this calendar week using adherence day matching
+    const adherenceSet = new Set(bounds.adherenceDays);
+
+    // Group by adherence day to average intraday weigh-ins
+    const dayWeights = new Map<string, { sum: number; count: number }>();
+    for (const log of weightLogs) {
+      if (log && typeof log.weight === "number" && isFinite(log.weight) && log.weight > 0) {
+        const adhDay = getAdherenceDate(log.timestamp).toDateString();
+        if (adherenceSet.has(adhDay)) {
+          const entry = dayWeights.get(adhDay);
+          if (entry) {
+            entry.sum += log.weight;
+            entry.count += 1;
+          } else {
+            dayWeights.set(adhDay, { sum: log.weight, count: 1 });
+          }
+        }
+      }
+    }
+
+    let weeklyWeight = 0;
+    if (dayWeights.size > 0) {
+      let totalDailyAvg = 0;
+      for (const entry of dayWeights.values()) {
+        totalDailyAvg += entry.sum / entry.count;
+      }
+      weeklyWeight = Math.round((totalDailyAvg / dayWeights.size) * 10) / 10;
+    }
+
+    buckets.push({
+      weekKey: bounds.weekKey,
+      isoWeekNumber: bounds.isoWeekNumber,
+      weekLabel: `W${bounds.isoWeekNumber}`,
+      fullLabel: bounds.label,
+      dayRange: bounds.dayRange,
+      startTimestamp: bounds.startTimestamp,
+      endTimestampExclusive: bounds.endTimestampExclusive,
+      weight: weeklyWeight,
+      entriesCount: dayWeights.size,
+      isCurrentWeek,
+    });
+  }
+
+  let minW = 999;
+  let maxW = 0;
+  let hasData = false;
+
+  for (const b of buckets) {
+    if (b.weight > 0) {
+      hasData = true;
+      if (b.weight < minW) minW = b.weight;
+      if (b.weight > maxW) maxW = b.weight;
+    }
+  }
+
+  if (!hasData) {
+    minW = 0;
+    maxW = 0;
+  } else {
+    let chartMin = Math.floor(minW) - 1;
+    let chartMax = Math.ceil(maxW) + 1;
+    if (chartMax <= chartMin) {
+      chartMax = chartMin + 2;
+    }
+    minW = chartMin;
+    maxW = chartMax;
+  }
+
+  const currentWeekBucket = buckets[buckets.length - 1];
+  const entriesThisWeek = currentWeekBucket ? currentWeekBucket.entriesCount : 0;
+
+  return {
+    buckets,
+    minW,
+    maxW,
+    hasData,
+    entriesThisWeek,
+  };
+}

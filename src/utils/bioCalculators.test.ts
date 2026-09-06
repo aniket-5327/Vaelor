@@ -1003,8 +1003,10 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       expect(context.progressDiagnosis).not.toBeNull();
     });
 
-    it("C10: Weekly Report Snapshot Immutability", () => {
-      const historicalSnapshot: WeeklySnapshot = {
+    it("C10: Weekly Report Snapshot Immutability (v1 legacy compatibility & v2 modern)", () => {
+      // 1. Legacy v1 backward-compatibility fixture (verifies historical snapshots remain valid and immutable)
+      const historicalLegacyV1Snapshot: WeeklySnapshot = {
+        snapshotVersion: 1,
         weekNumber: 1,
         weekStartDay: 20260801,
         weekEndDay: 20260807,
@@ -1043,6 +1045,50 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
         topActions: [],
       };
 
+      // 2. Modern v2 calendar-week snapshot fixture (canonical Monday 04:30 system)
+      const modernV2Snapshot: WeeklySnapshot = {
+        snapshotVersion: 2,
+        weekKey: "2026-W31",
+        weekNumber: 31,
+        weekStartTimestamp: 1785213000000,
+        weekEndTimestampExclusive: 1785817800000,
+        availableDaysCount: 7,
+        isPartialWeek: false,
+        label: "Week 31, 2026",
+        dayRange: "Jul 27 – Aug 2, 2026",
+        timestamp: 1785817800000,
+        finalScore: 92,
+        oneSentence: "Excellent weekly compliance.",
+        coachParagraph: "Nutritional targets were dialed in.",
+        dataConfidencePct: 100,
+        sleepScore: 92,
+        nutritionScore: 90,
+        consistencyScore: 95,
+        weightTrendScore: 90,
+        scoreVersion: 2,
+        avgDailyCals: 1880,
+        targetCals: 1880,
+        calDelta: 0,
+        calAdherenceDays: 7,
+        avgDailyPro: 141,
+        targetPro: 141,
+        proDelta: 0,
+        proAdherenceDays: 7,
+        avgDailyCarbs: 185,
+        targetCarbs: 185,
+        avgDailyFats: 60,
+        targetFats: 60,
+        avgSleepHours: 8.1,
+        weeklyWeightDelta: -0.5,
+        recentWeight: [],
+        strategy: "Cut",
+        cnsStatus: "OPTIMAL",
+        cnsSub: "Recovery peaked",
+        cnsColor: "emerald",
+        warnings: [],
+        topActions: [],
+      };
+
       // User changes active protocol from 12 Weeks (1880 kcal) to 16 Weeks (2048 kcal)
       const updatedAnswers: OnboardingAnswers = {
         ...baseAnswers,
@@ -1054,9 +1100,12 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       const newActiveProtocol = resolveActiveProtocol(updatedAnswers);
       expect(newActiveProtocol.targetCalories).toBe(2048);
 
-      // Historical snapshot remains completely immutable
-      expect(historicalSnapshot.targetCals).toBe(1880);
-      expect(historicalSnapshot.targetPro).toBe(141);
+      // Both historical legacy v1 and modern v2 snapshots remain completely immutable
+      expect(historicalLegacyV1Snapshot.targetCals).toBe(1880);
+      expect(historicalLegacyV1Snapshot.targetPro).toBe(141);
+      expect(modernV2Snapshot.targetCals).toBe(1880);
+      expect(modernV2Snapshot.targetPro).toBe(141);
+      expect(modernV2Snapshot.weekKey).toBe("2026-W31");
     });
   });
 
