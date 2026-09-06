@@ -374,6 +374,11 @@ export function cleanWeeklySnapshots(snapshots: any[]): WeeklySnapshot[] {
     if (typeof snap.finalScore !== "number") return false;
     if (typeof snap.oneSentence !== "string") return false;
     if (typeof snap.coachParagraph !== "string") return false;
+    if (snap.snapshotVersion === 2) {
+      if (typeof snap.weekKey !== "string" || !/^\d{4}-W\d{2}$/.test(snap.weekKey)) {
+        return false;
+      }
+    }
     return true;
   });
 }

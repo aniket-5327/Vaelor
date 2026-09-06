@@ -40,6 +40,67 @@ function BackButton({ onBack }: { onBack?: () => void }) {
   );
 }
 
+export const WEEKLY_REPORT_EMPTY_STATE = {
+  title: "No weekly report available yet.",
+  description: "Log at least 3 days before Monday to unlock your first report.",
+};
+
+export function generateReportText(snapshot: WeeklySnapshot | null): string {
+  if (!snapshot) return "";
+  const factorDenom = snapshot.availableDaysCount ?? 7;
+  const lines: string[] = [
+    "VAELOR WEEKLY REPORT",
+    `${snapshot.label} · ${snapshot.dayRange}`,
+    "",
+    `Readiness: ${snapshot.finalScore}/100`,
+    "",
+  ];
+
+  if (snapshot.avgDailyCals > 0) {
+    lines.push("Nutrition");
+    lines.push(`• Calories on target: ${snapshot.calAdherenceDays}/${factorDenom} days`);
+    lines.push(`• Protein on target: ${snapshot.proAdherenceDays}/${factorDenom} days`);
+    lines.push(`• Avg calories: ${Math.round(snapshot.avgDailyCals)} kcal/day`);
+    lines.push(`• Avg protein: ${Math.round(snapshot.avgDailyPro)}g/day`);
+    lines.push("");
+  }
+
+  if (snapshot.trainingSummary && snapshot.trainingSummary.hasTrainingData) {
+    const ts = snapshot.trainingSummary;
+    const isEligible = ts.isEligible ?? (ts.workoutsCompleted >= 3);
+    lines.push("Training Execution");
+    lines.push(`• Workouts completed: ${ts.workoutsCompleted}`);
+    if (isEligible) {
+      lines.push(`• Sets performed: ${ts.totalSetsPerformed} / ${ts.totalRecommendedSets} (${ts.volumeAdherencePct}%)`);
+    } else {
+      lines.push(`• Sets performed: ${ts.totalSetsPerformed} (Calibrating · ${ts.workoutsCompleted}/3 days)`);
+    }
+    if (ts.muscleGroupsTrained.length > 0) {
+      lines.push(`• Focus: ${ts.muscleGroupsTrained.join(", ")}`);
+    }
+    lines.push("");
+  }
+
+  if (snapshot.avgSleepHours > 0) {
+    lines.push("Sleep");
+    lines.push(`• Average: ${snapshot.avgSleepHours.toFixed(1)} hrs/night`);
+    lines.push("");
+  }
+
+  if (snapshot.warnings.length > 0) {
+    lines.push("Issues");
+    snapshot.warnings.forEach(w => lines.push(`• ${w.message}`));
+    lines.push("");
+  }
+
+  if (snapshot.topActions.length > 0) {
+    lines.push("Primary Focus");
+    lines.push(`• ${snapshot.topActions[0].title} — ${snapshot.topActions[0].action}`);
+  }
+
+  return lines.join("\n");
+}
+
 export function WeeklyReportScreen({
   snapshots,
   onScroll,
@@ -51,61 +112,6 @@ export function WeeklyReportScreen({
   // Share Report state
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
-
-  function generateReportText(): string {
-    if (!latestSnapshot) return "";
-    const lines: string[] = [
-      "VAELOR WEEKLY REPORT",
-      `${latestSnapshot.label} · ${latestSnapshot.dayRange}`,
-      "",
-      `Readiness: ${latestSnapshot.finalScore}/100`,
-      "",
-    ];
-
-    if (latestSnapshot.avgDailyCals > 0) {
-      lines.push("Nutrition");
-      lines.push(`• Calories on target: ${latestSnapshot.calAdherenceDays}/7 days`);
-      lines.push(`• Protein on target: ${latestSnapshot.proAdherenceDays}/7 days`);
-      lines.push(`• Avg calories: ${Math.round(latestSnapshot.avgDailyCals)} kcal/day`);
-      lines.push(`• Avg protein: ${Math.round(latestSnapshot.avgDailyPro)}g/day`);
-      lines.push("");
-    }
-
-    if (latestSnapshot.trainingSummary && latestSnapshot.trainingSummary.hasTrainingData) {
-      const ts = latestSnapshot.trainingSummary;
-      const isEligible = ts.isEligible ?? (ts.workoutsCompleted >= 3);
-      lines.push("Training Execution");
-      lines.push(`• Workouts completed: ${ts.workoutsCompleted}`);
-      if (isEligible) {
-        lines.push(`• Sets performed: ${ts.totalSetsPerformed} / ${ts.totalRecommendedSets} (${ts.volumeAdherencePct}%)`);
-      } else {
-        lines.push(`• Sets performed: ${ts.totalSetsPerformed} (Calibrating · ${ts.workoutsCompleted}/3 days)`);
-      }
-      if (ts.muscleGroupsTrained.length > 0) {
-        lines.push(`• Focus: ${ts.muscleGroupsTrained.join(", ")}`);
-      }
-      lines.push("");
-    }
-
-    if (latestSnapshot.avgSleepHours > 0) {
-      lines.push("Sleep");
-      lines.push(`• Average: ${latestSnapshot.avgSleepHours.toFixed(1)} hrs/night`);
-      lines.push("");
-    }
-
-    if (latestSnapshot.warnings.length > 0) {
-      lines.push("Issues");
-      latestSnapshot.warnings.forEach(w => lines.push(`• ${w.message}`));
-      lines.push("");
-    }
-
-    if (latestSnapshot.topActions.length > 0) {
-      lines.push("Primary Focus");
-      lines.push(`• ${latestSnapshot.topActions[0].title} — ${latestSnapshot.topActions[0].action}`);
-    }
-
-    return lines.join("\n");
-  }
 
   function markCopied() {
     setCopyFailed(false);
@@ -141,7 +147,7 @@ export function WeeklyReportScreen({
   }
 
   function handleCopy() {
-    const text = generateReportText();
+    const text = generateReportText(latestSnapshot);
 
     // Modern path — guard for clipboard existence (undefined in insecure contexts).
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
@@ -180,15 +186,18 @@ export function WeeklyReportScreen({
             transition={{ duration: 0.5 }}
             className={`${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} px-6 py-16 flex flex-col items-center gap-4`}
           >
-            <span className={`${FONT.body} text-base font-medium ${TEXT.primary}`}>No weekly report available yet.</span>
+            <span className={`${FONT.body} text-base font-medium ${TEXT.primary}`}>{WEEKLY_REPORT_EMPTY_STATE.title}</span>
             <span className={`${TYPE.body.secondary} leading-relaxed max-w-[280px]`}>
-              Complete your first 7 days of tracking to unlock your first report.
+              {WEEKLY_REPORT_EMPTY_STATE.description}
             </span>
           </motion.div>
         </div>
       </div>
     );
   }
+
+  const factorDenom = latestSnapshot.availableDaysCount ?? 7;
+  const loggedDaysCount = latestSnapshot.totalLoggedDays ?? latestSnapshot.calAdherenceDays;
 
   // Score Breakdown — color is no longer per-category. A factor at or above 90%
   // of its 0-100 max is highlighted in the intelligence (purple) accent; anything
@@ -207,12 +216,14 @@ export function WeeklyReportScreen({
     {
       label: "Consistency",
       score: latestSnapshot.consistencyScore,
-      sub: `${latestSnapshot.calAdherenceDays}/7 days logged`,
+      sub: `${loggedDaysCount}/${factorDenom} days logged${latestSnapshot.isPartialWeek ? " (initial week)" : ""}`,
     },
     {
       label: "Recovery Score",
       score: latestSnapshot.finalScore,
-      sub: `${Math.round(latestSnapshot.finalScore)}/100 overall`,
+      sub: latestSnapshot.sleepScore === 0 && latestSnapshot.nutritionScore === 0
+        ? "No recovery data"
+        : `${Math.round(latestSnapshot.finalScore)}/100 overall`,
     },
   ];
 
@@ -245,10 +256,21 @@ export function WeeklyReportScreen({
           >
             <div className="flex flex-col">
               <span className={`${FONT.body} text-sm font-medium ${TEXT.secondary}`}>{latestSnapshot.label}</span>
-              <span className={TYPE.body.secondary}>{latestSnapshot.dayRange}</span>
+              <span className={TYPE.body.secondary}>
+                {latestSnapshot.dayRange}
+                {latestSnapshot.isPartialWeek && " • Partial Initial Week"}
+              </span>
             </div>
             <span className={badge(latestSnapshot.dataConfidencePct >= 70 ? 'success' : latestSnapshot.dataConfidencePct >= 40 ? 'warning' : 'neutral')}>
-              {latestSnapshot.dataConfidencePct}% data
+              {latestSnapshot.foodDaysCount !== undefined && latestSnapshot.sleepDaysCount !== undefined ? (
+                latestSnapshot.sleepDaysCount > 0 && latestSnapshot.foodDaysCount > 0
+                  ? `${latestSnapshot.foodDaysCount}d Food • ${latestSnapshot.sleepDaysCount}d Sleep`
+                  : latestSnapshot.foodDaysCount > 0
+                  ? `${latestSnapshot.foodDaysCount}d Food Logged`
+                  : `${latestSnapshot.sleepDaysCount}d Sleep Tracked`
+              ) : (
+                `${latestSnapshot.dataConfidencePct}% data`
+              )}
             </span>
           </motion.div>
         </div>
@@ -323,7 +345,7 @@ export function WeeklyReportScreen({
                 </div>
                 <div className={`flex items-center justify-between ${TYPE.body.secondary}`}>
                   <span>Target {Math.round(latestSnapshot.targetCals)} kcal</span>
-                  <span>{latestSnapshot.calAdherenceDays}/7 days on target</span>
+                  <span>{latestSnapshot.calAdherenceDays}/{factorDenom} days on target</span>
                 </div>
               </div>
 
@@ -344,7 +366,7 @@ export function WeeklyReportScreen({
                 </div>
                 <div className={`flex items-center justify-between ${TYPE.body.secondary}`}>
                   <span>Target {Math.round(latestSnapshot.targetPro)}g</span>
-                  <span>{latestSnapshot.proAdherenceDays}/7 days on target</span>
+                  <span>{latestSnapshot.proAdherenceDays}/{factorDenom} days on target</span>
                 </div>
               </div>
 

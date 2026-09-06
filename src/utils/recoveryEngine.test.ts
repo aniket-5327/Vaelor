@@ -1238,4 +1238,191 @@ describe("recoveryEngine", () => {
       expect(review.recommendedCalories).toBe(4500);
     });
   });
+
+  describe("Group 15 — tenure fairness availableDaysCount consistency score", () => {
+    it("normalizes consistency score against availableDaysCount for partial initial week (Thursday signup = 4 days)", () => {
+      // 4 days of logs (days 0, 1, 2, 3)
+      const days4 = [0, 1, 2, 3];
+      const foodLogs = days4.map(perfectFood);
+      const sleepLogs = days4.map(d => sleep(d, 480));
+
+      const result = computeRecoveryData({
+        foodLogs,
+        sleepLogs,
+        weightLogs: [],
+        currentTime: NOW,
+        strategy: "Maintain",
+        ...TARGETS,
+        availableDaysCount: 4,
+      });
+
+      // 4 logged days out of 4 available days = 100% consistency, not 4/7 (57%)
+      expect(result.consistencyScore).toBe(100);
+    });
+
+    it("normalizes consistency score against availableDaysCount for partial initial week (Friday signup = 3 days)", () => {
+      // 3 days of logs (days 0, 1, 2)
+      const days3 = [0, 1, 2];
+      const foodLogs = days3.map(perfectFood);
+      const sleepLogs = days3.map(d => sleep(d, 480));
+
+      const result = computeRecoveryData({
+        foodLogs,
+        sleepLogs,
+        weightLogs: [],
+        currentTime: NOW,
+        strategy: "Maintain",
+        ...TARGETS,
+        availableDaysCount: 3,
+      });
+
+      // 3 logged days out of 3 available days = 100% consistency
+      expect(result.consistencyScore).toBe(100);
+    });
+
+    it("calculates partial consistency proportionately (2 days out of 4 available = 50%)", () => {
+      const days2 = [0, 1];
+      const foodLogs = days2.map(perfectFood);
+      const sleepLogs = days2.map(d => sleep(d, 480));
+
+      const result = computeRecoveryData({
+        foodLogs,
+        sleepLogs,
+        weightLogs: [],
+        currentTime: NOW,
+        strategy: "Maintain",
+        ...TARGETS,
+        availableDaysCount: 4,
+      });
+
+      expect(result.consistencyScore).toBe(50);
+    });
+
+    it("preserves standard 7-day denominator when availableDaysCount is omitted (rolling recovery)", () => {
+      const days4 = [0, 1, 2, 3];
+      const foodLogs = days4.map(perfectFood);
+      const sleepLogs = days4.map(d => sleep(d, 480));
+
+      const result = computeRecoveryData({
+        foodLogs,
+        sleepLogs,
+        weightLogs: [],
+        currentTime: NOW,
+        strategy: "Maintain",
+        ...TARGETS,
+      });
+
+      // 4 / 7 * 100 = 57.14 -> rounds to 57
+      expect(result.consistencyScore).toBe(57);
+    });
+  });
+
+  describe("Group 16 — Domain-aware consistency and decoupled domain confidence", () => {
+    it("domain_aware: 7 days food with 0 sleep awards 100% consistency to single-domain nutrition logger", () => {
+      const foodLogs = DAYS7.map(perfectFood);
+      const result = computeRecoveryData({
+        foodLogs,
+        sleepLogs: [],
+        weightLogs: [],
+        currentTime: NOW,
+        strategy: "Maintain",
+        ...TARGETS,
+        consistencyMode: "domain_aware",
+      });
+
+      expect(result.consistencyScore).toBe(100);
+      expect(result.foodConfidence).toBe("High");
+      expect(result.sleepConfidence).toBe("Low");
+    });
+
+    it("domain_aware: 7 days sleep with 0 food awards 100% consistency to single-domain sleep logger", () => {
+      const sleepLogs = DAYS7.map(d => sleep(d, 480));
+      const result = computeRecoveryData({
+        foodLogs: [],
+        sleepLogs,
+        weightLogs: [],
+        currentTime: NOW,
+        strategy: "Maintain",
+        ...TARGETS,
+        consistencyMode: "domain_aware",
+      });
+
+      expect(result.consistencyScore).toBe(100);
+      expect(result.foodConfidence).toBe("Low");
+      expect(result.sleepConfidence).toBe("High");
+    });
+
+    it("domain_aware: partial initial week evaluates active domain against availableDaysCount", () => {
+      const days3 = [0, 1, 2];
+      const foodLogs = days3.map(perfectFood);
+      const result = computeRecoveryData({
+        foodLogs,
+        sleepLogs: [],
+        weightLogs: [],
+        currentTime: NOW,
+        strategy: "Maintain",
+        ...TARGETS,
+        availableDaysCount: 4,
+        consistencyMode: "domain_aware",
+      });
+
+      // 3 food days / 4 available days = 75% consistency
+      expect(result.consistencyScore).toBe(75);
+      expect(result.foodConfidence).toBe("Medium");
+    });
+
+    it("domain_aware: 7 food days + 1 incidental sleep log does NOT penalize consistency to 14% (sleep lacks sufficient evidence)", () => {
+      const foodLogs = DAYS7.map(perfectFood);
+      const sleepLogs = [sleep(0, 480)]; // only 1 sleep night
+      const result = computeRecoveryData({
+        foodLogs,
+        sleepLogs,
+        weightLogs: [],
+        currentTime: NOW,
+        strategy: "Maintain",
+        ...TARGETS,
+        consistencyMode: "domain_aware",
+      });
+
+      // Since food >= 3 and sleep < 3, food is the primary evidence domain: 7/7 = 100%
+      expect(result.consistencyScore).toBe(100);
+      expect(result.foodConfidence).toBe("High");
+      expect(result.sleepConfidence).toBe("Low");
+    });
+
+    it("domain_aware: dual-domain cross-domain calculation activates when both domains have >= 3 days evidence", () => {
+      const foodLogs = DAYS7.map(perfectFood);
+      const sleepDays = [0, 1, 2, 3]; // 4 nights of sleep
+      const sleepLogs = sleepDays.map(d => sleep(d, 480));
+      const result = computeRecoveryData({
+        foodLogs,
+        sleepLogs,
+        weightLogs: [],
+        currentTime: NOW,
+        strategy: "Maintain",
+        ...TARGETS,
+        consistencyMode: "domain_aware",
+      });
+
+      // Both food (7) and sleep (4) have >= 3 days evidence.
+      // Days with both food & sleep = 4. Consistency = 4 / 7 * 100 = 57.14 -> 57%
+      expect(result.consistencyScore).toBe(57);
+      expect(result.foodConfidence).toBe("High");
+      expect(result.sleepConfidence).toBe("Medium");
+    });
+
+    it("default cross_domain: preserves backward-compatible 168h dual requirement (0 consistency when sleep missing)", () => {
+      const foodLogs = DAYS7.map(perfectFood);
+      const result = computeRecoveryData({
+        foodLogs,
+        sleepLogs: [],
+        weightLogs: [],
+        currentTime: NOW,
+        strategy: "Maintain",
+        ...TARGETS,
+      });
+
+      expect(result.consistencyScore).toBe(0);
+    });
+  });
 });

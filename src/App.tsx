@@ -30,6 +30,7 @@ import { FONT } from "./styles/typography";
 import { runPhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
 import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionState } from "./types";
 import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, loadWorkoutLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, saveWorkoutLogs, mergeLogs, addToDeletedLogs, loadDeletedLogIds, loadWeeklySnapshots, saveWeeklySnapshots, safeSetItem, setStorageFailureHandler } from "./utils/storageSync";
+import { executeReconnectSync } from "./utils/reconcileSync";
 import {
   MealTemplate, loadTemplates, loadCachedTemplates, saveTemplate, saveTemplates,
   markTemplateDeletedLocally, removeTombstone, mergeTemplates, validateTemplates,
@@ -43,6 +44,7 @@ import { Capacitor } from "@capacitor/core";
 import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
 import { computeWeeklyTrainingSummary } from "./utils/trainingEngine";
 import { getAdherenceDateStr, getAdherenceDate, resolveAdherenceDay, isLogOnAdherenceDay } from "./utils/timeTracker";
+import { getCompletedCalendarWeeks } from "./utils/calendarWeek";
 import { DailySleepCheckInModal } from "./components/DailySleepCheckInModal";
 import { initAppBootReminders } from "./utils/notificationEngine";
 import { clearHealthDataConsent, saveHealthDataConsent, createHealthDataConsentRecord, isHealthConsentActive } from "./utils/consent";
@@ -1283,9 +1285,9 @@ function AppInner() {
 
           // ─── Weekly snapshot hydration ───────────────────────────────────────
           // Restores report history on a reinstall / new device. Merged by
-          // weekNumber (snapshots have no id field), cloud losing to local on a
-          // collision since the local copy was generated from this device's own
-          // full log history.
+          // unique snapshot key (cw-YYYY-Www for version 2, v1-weekNumber for legacy),
+          // cloud losing to local on a collision since the local copy was generated
+          // from this device's own full log history.
           //
           // A null return means the FETCH FAILED — distinct from [] meaning
           // "genuinely none". Treating those the same would blank a user's whole
@@ -1295,19 +1297,29 @@ function AppInner() {
             if (cloudSnapshots && isStillActiveUser()) {
               const localSnapshots = loadWeeklySnapshots();
               let mergedSnapshots = cloudSnapshots;
+              const getSnapUniqueKey = (snap: WeeklySnapshot): string => {
+                if (snap.snapshotVersion === 2 && snap.weekKey) return `cw-${snap.weekKey}`;
+                return `v1-${snap.weekNumber}`;
+              };
+
               if (localSnapshots !== null) {
-                const byWeek = new Map<number, WeeklySnapshot>();
-                for (const snap of cloudSnapshots) byWeek.set(snap.weekNumber, snap);
-                for (const snap of localSnapshots) byWeek.set(snap.weekNumber, snap);
-                mergedSnapshots = Array.from(byWeek.values()).sort((a, b) => a.weekNumber - b.weekNumber);
+                const byKey = new Map<string, WeeklySnapshot>();
+                for (const snap of cloudSnapshots) byKey.set(getSnapUniqueKey(snap), snap);
+                for (const snap of localSnapshots) byKey.set(getSnapUniqueKey(snap), snap);
+                mergedSnapshots = Array.from(byKey.values()).sort((a, b) => {
+                  const aTime = a.weekStartTimestamp ?? a.timestamp;
+                  const bTime = b.weekStartTimestamp ?? b.timestamp;
+                  if (aTime !== bTime) return aTime - bTime;
+                  return a.weekNumber - b.weekNumber;
+                });
                 setWeeklySnapshots(mergedSnapshots);
                 saveWeeklySnapshots(mergedSnapshots);
               }
 
               // Push back any week the cloud is missing (generated offline, or
               // before snapshots had a cloud copy at all).
-              const cloudWeeks = new Set(cloudSnapshots.map(s => s.weekNumber));
-              const missingInCloud = mergedSnapshots.filter(s => !cloudWeeks.has(s.weekNumber));
+              const cloudKeys = new Set(cloudSnapshots.map(s => getSnapUniqueKey(s)));
+              const missingInCloud = mergedSnapshots.filter(s => !cloudKeys.has(getSnapUniqueKey(s)));
               if (missingInCloud.length > 0) {
                 saveUserWeeklySnapshots(firebaseUser.uid, missingInCloud).catch(err => {
                   console.error("[Vaelor Snapshots] Backfill push failed:", err);
@@ -1664,50 +1676,33 @@ function AppInner() {
     return () => unsubscribe();
   }, []);
 
-  // Push-only reconciliation for reconnect/resume. Uploads local logs missing
-  // from the cloud and re-attempts tombstoned deletes still present in the cloud.
+  // Re-entry guard for reconnect & foreground push reconciliation (reconcilePushOnly).
+  // Prevents concurrent online + appStateChange events from running duplicate upload/delete passes.
+  // Released in a finally block so transient network or storage errors never cause a permanent lockout.
+  const isReconcilePushInProgress = useRef(false);
+
+  // Push-only reconciliation for reconnect/resume. Uploads local logs (food, sleep, weight,
+  // workout) and weekly snapshots missing from the cloud, and re-attempts tombstoned deletes
+  // still present in the cloud.
   // Deliberately NEVER pulls cloud→local (that stays in the auth-state sync), so
   // a reconnect can't stale-overwrite in-memory edits. No-op if the active user
   // changed mid-flight.
   const reconcilePushOnly = async (uid: string) => {
-    if (!CLOUD_SYNC_ENABLED || auth.currentUser?.uid !== uid) return;
+    if (!CLOUD_SYNC_ENABLED || (typeof navigator !== "undefined" && !navigator.onLine) || auth.currentUser?.uid !== uid) return;
+    if (isReconcilePushInProgress.current) {
+      console.log("[Vaelor Reconnect] Reconcile already in progress; skipping duplicate trigger.");
+      return;
+    }
+    isReconcilePushInProgress.current = true;
     try {
-      const [fLogs, sLogs, wLogs] = await Promise.all([
-        fetchUserFoodLogs(uid),
-        fetchUserSleepLogs(uid),
-        fetchUserWeightLogs(uid),
-      ]);
-      if (auth.currentUser?.uid !== uid) return;
-      const cloudFood = new Set(fLogs.map((l) => l.id));
-      const cloudSleep = new Set(sLogs.map((l) => l.id));
-      const cloudWeight = new Set(wLogs.map((l) => l.id));
-      const deletedIds = loadDeletedLogIds();
-      if (!deletedIds) return;
-      const localFood = loadFoodLogs();
-      if (!localFood) return;
-      const localSleep = loadSleepLogs();
-      if (!localSleep) return;
-      const localWeight = loadWeightLogs();
-      if (!localWeight) return;
-      const foodUp = localFood.filter((l) => !cloudFood.has(l.id) && !deletedIds.has(l.id));
-      const sleepUp = localSleep.filter((l) => !cloudSleep.has(l.id) && !deletedIds.has(l.id));
-      const weightUp = localWeight.filter((l) => !cloudWeight.has(l.id) && !deletedIds.has(l.id));
-      const foodDel = fLogs.filter((l) => deletedIds.has(l.id));
-      const sleepDel = sLogs.filter((l) => deletedIds.has(l.id));
-      const weightDel = wLogs.filter((l) => deletedIds.has(l.id));
-      const ops = foodUp.length + sleepUp.length + weightUp.length + foodDel.length + sleepDel.length + weightDel.length;
-      if (ops === 0) return;
-      console.log(`[Vaelor Reconnect] Reconciling ${ops} pending log op(s) after reconnect/resume.`);
-      await Promise.allSettled([
-        ...foodUp.map((l) => saveUserFoodLog(uid, l)),
-        ...sleepUp.map((l) => saveUserSleepLog(uid, l)),
-        ...weightUp.map((l) => saveUserWeightLog(uid, l)),
-        ...foodDel.map((l) => deleteUserFoodLog(uid, l.id)),
-        ...sleepDel.map((l) => deleteUserSleepLog(uid, l.id)),
-        ...weightDel.map((l) => deleteUserWeightLog(uid, l.id)),
-      ]);
+      await executeReconnectSync(uid, {
+        isStillActiveUser: () => auth.currentUser?.uid === uid,
+        isOnline: () => (typeof navigator !== "undefined" ? navigator.onLine : true),
+      });
     } catch (e) {
-      console.warn("[Vaelor Reconnect] Reconciliation failed (will retry on next event):", e);
+      console.warn("[Vaelor Reconnect] Unexpected reconciliation error:", e);
+    } finally {
+      isReconcilePushInProgress.current = false;
     }
   };
 
@@ -2394,28 +2389,13 @@ function AppInner() {
       safeSetItem(LOCAL_STORAGE_KEYS.JOURNEY_START, journeyStartTs.toString());
     }
 
-    const msPerDay = 24 * 60 * 60 * 1000;
-    const adherenceOffsetMs = 4.5 * 60 * 60 * 1000;
     const now = Date.now();
 
     // Adherence-aligned day boundaries (the 4:30am cutoff used everywhere else). Using
     // getAdherenceDate here — rather than raw calendar midnight — ensures a founding log
-    // made between midnight and 4:30am is attributed to the correct adherence day and
-    // therefore falls inside Week 1's window (previously it was silently excluded).
+    // made between midnight and 4:30am is attributed to the correct adherence day.
     const startDay = getAdherenceDate(journeyStartTs);
     startDay.setHours(0, 0, 0, 0);
-    const todayDay = getAdherenceDate(now);
-    todayDay.setHours(0, 0, 0, 0);
-
-    const daysSinceStart = Math.max(
-      1,
-      Math.round((todayDay.getTime() - startDay.getTime()) / msPerDay) + 1
-    );
-    const currentActiveWeek = Math.ceil(daysSinceStart / 7);
-
-    // Latest completed week
-    const latestCompletedWeek = currentActiveWeek - 1;
-    if (latestCompletedWeek < 1) return;
 
     // Derive from storage, not from mount-time state. `weeklySnapshots` is
     // seeded by `loadWeeklySnapshots() ?? []`, so an unreadable read would make
@@ -2429,6 +2409,28 @@ function AppInner() {
     let updatedSnapshots = [...storedSnapshots];
     let hasNewSnapshots = false;
 
+    // Legacy snapshots preservation & migration boundary:
+    // If the user has legacy snapshots (snapshotVersion !== 2), their latest legacy week
+    // covers up to startDay + (maxLegacyWeekNum * 7 days) + 4.5h.
+    // Calendar weeks begin after that point so history is never relabeled or duplicated.
+    const legacySnapshots = updatedSnapshots.filter(s => s.snapshotVersion !== 2);
+    let calendarStartTs = journeyStartTs;
+    if (legacySnapshots.length > 0) {
+      const maxLegacyWeekNum = Math.max(...legacySnapshots.map(s => s.weekNumber));
+      // Use calendar Date arithmetic (not fixed msPerDay addition) so the cutoff
+      // lands at exactly 04:30:00.000 local time across DST transitions.
+      const cutoffDate = new Date(
+        startDay.getFullYear(),
+        startDay.getMonth(),
+        startDay.getDate() + (maxLegacyWeekNum * 7),
+        4, 30, 0, 0
+      );
+      calendarStartTs = cutoffDate.getTime();
+    }
+
+    const completedWeeks = getCompletedCalendarWeeks(calendarStartTs, now);
+    if (completedWeeks.length === 0) return;
+
     // Core biomechanics calculation from canonical profile answers
     const biomechanics = runPhysiqueCore(answers);
 
@@ -2438,42 +2440,68 @@ function AppInner() {
     const targetFats = biomechanics.macros.fats.grams;
     const strategy = biomechanics.recommendedStrategy;
 
-    for (let wNum = 1; wNum <= latestCompletedWeek; wNum++) {
-      const alreadyHas = updatedSnapshots.some(s => s.weekNumber === wNum);
+    for (const weekBounds of completedWeeks) {
+      const alreadyHas = updatedSnapshots.some(s => s.weekKey === weekBounds.weekKey);
       if (alreadyHas) continue;
 
-      // Calculate timestamps for this completed week
-      const weekStartDayNum = (wNum - 1) * 7 + 1;
-      const weekEndDayNum = wNum * 7;
-      const weekStartTime = startDay.getTime() + (weekStartDayNum - 1) * msPerDay + adherenceOffsetMs;
-      const weekEndTimeExclusive = startDay.getTime() + weekEndDayNum * msPerDay + adherenceOffsetMs;
+      // Filter logs for this specific calendar week using adherence day matching
+      const weekAdherenceSet = new Set(weekBounds.adherenceDays);
+      const weekFood = foodLogs.filter(f => weekAdherenceSet.has(resolveAdherenceDay(f)));
+      const weekSleep = sleepLogs.filter(s => weekAdherenceSet.has(resolveAdherenceDay(s)));
+      const weekWeight = weightLogs.filter(w => weekAdherenceSet.has(resolveAdherenceDay(w)));
+      const weekWorkouts = workoutLogs.filter(w => weekAdherenceSet.has(resolveAdherenceDay(w)));
 
-      // Filter logs for this specific week
-      const weekFood = foodLogs.filter(f => f.timestamp >= weekStartTime && f.timestamp < weekEndTimeExclusive);
-      const weekSleep = sleepLogs.filter(s => s.timestamp >= weekStartTime && s.timestamp < weekEndTimeExclusive);
-      const weekWeight = weightLogs.filter(w => w.timestamp >= weekStartTime && w.timestamp < weekEndTimeExclusive);
-      const weekWorkouts = workoutLogs.filter(w => w.timestamp >= weekStartTime && w.timestamp < weekEndTimeExclusive);
+      // Distinct adherence days with logs in this week
+      const sleepDates = new Set(weekSleep.map(s => resolveAdherenceDay(s)));
+      const foodDates = new Set(weekFood.map(f => resolveAdherenceDay(f)));
+      const weightDates = new Set(weekWeight.map(w => resolveAdherenceDay(w)));
+      const workoutDates = new Set(weekWorkouts.map(w => resolveAdherenceDay(w)));
+      const totalLoggedDays = new Set([
+        ...Array.from(sleepDates),
+        ...Array.from(foodDates),
+        ...Array.from(weightDates),
+        ...Array.from(workoutDates),
+      ]).size;
+      const weekLoggedDayCount = totalLoggedDays;
+      const behavioralLoggedDays = new Set([
+        ...Array.from(sleepDates),
+        ...Array.from(foodDates),
+        ...Array.from(workoutDates),
+      ]).size;
 
-      // Do NOT backfill a snapshot for a completely empty week — only generate reports for
-      // weeks the user actually logged something in. (A week with zero data added no value
-      // and previously produced confusing 0%-confidence "Week Complete" cards.) If logs for
-      // this past week arrive later via cloud merge, the snapshot is generated on that pass.
+      // User tenure in this calendar week:
+      const signupAdherenceDay = resolveAdherenceDay({ timestamp: journeyStartTs });
+      const signupAdherenceIndex = weekBounds.adherenceDays.indexOf(signupAdherenceDay);
+      const isInitialWeek = signupAdherenceIndex >= 0;
+      const availableDaysInWeek = isInitialWeek ? Math.max(1, 7 - signupAdherenceIndex) : 7;
+      const isPartialWeek = isInitialWeek && availableDaysInWeek < 7;
+
+      // Onboarding-ramp gate & meaningful evidence gate:
+      // 1. Initial week requires available tenure >= 4 days (joined on or before Thursday).
+      //    Friday, Saturday, and Sunday signups do not receive a premature weekly snapshot at first close.
+      // 2. Initial week requires meaningful evidence of at least 3 logged adherence days,
+      //    including at least one active behavioral tracking domain (food, sleep, or workouts).
+      if (isInitialWeek && (availableDaysInWeek < 4 || totalLoggedDays < 3 || behavioralLoggedDays === 0)) continue;
+
+      // For any subsequent week, a completely empty week is not backfilled.
       if (weekFood.length === 0 && weekSleep.length === 0 && weekWeight.length === 0 && weekWorkouts.length === 0) continue;
 
-      const trainingSummary = computeWeeklyTrainingSummary(weekWorkouts, weekStartTime, weekEndTimeExclusive);
+      const trainingSummary = computeWeeklyTrainingSummary(weekWorkouts, weekBounds.startTimestamp, weekBounds.endTimestampExclusive);
 
-      // Compute recovery parameters
+      // Compute recovery parameters evaluated at week close with domain-aware consistency
       const recoveryData = computeRecoveryData({
         foodLogs: weekFood,
         sleepLogs: weekSleep,
         weightLogs: weekWeight,
-        currentTime: weekEndTimeExclusive - 1000,
+        currentTime: weekBounds.endTimestampExclusive - 1000,
         targetCals,
         targetPro,
         targetCarbs,
         targetFats,
         strategy,
-        bodyweightFallback: answers.weight
+        bodyweightFallback: answers.weight,
+        availableDaysCount: availableDaysInWeek,
+        consistencyMode: 'domain_aware',
       });
 
       // Compute warnings & top action
@@ -2482,20 +2510,14 @@ function AppInner() {
       const facts = computeTopActionFacts({ recoveryData, targetCals, targetPro, strategy });
       const actions = facts.map(factToAction);
 
-      // Weekly Report specific derived confidence
-      const sleepDates = new Set(weekSleep.map(s => resolveAdherenceDay(s)));
-      const foodDates = new Set(weekFood.map(f => resolveAdherenceDay(f)));
-      // Week-appropriate data-sufficiency signal for the narrative. Distinct days with a
-      // sleep OR food log (not the whole-history 7-consecutive-day calibration check, which
-      // was near-impossible to satisfy inside a single week and left strong weeks showing a
-      // generic "not enough data" line next to a real score).
-      const weekLoggedDayCount = new Set([...Array.from(sleepDates), ...Array.from(foodDates)]).size;
-      let fullyLoggedDays = 0;
-      for (let dayNum = weekStartDayNum; dayNum <= weekEndDayNum; dayNum++) {
-        const dayStr = new Date(startDay.getTime() + (dayNum - 1) * msPerDay).toDateString();
-        if (sleepDates.has(dayStr) && foodDates.has(dayStr)) fullyLoggedDays++;
-      }
-      const dataConfidencePct = Math.min(100, Math.round((fullyLoggedDays / 7) * 100));
+      // Task 27 aligned domain confidence levels for Weekly Intelligence
+      const foodConfidenceLevel: 'None' | 'Low' | 'Medium' | 'High' =
+        foodDates.size === 0 ? 'None' : foodDates.size < 3 ? 'Low' : foodDates.size < 5 ? 'Medium' : 'High';
+      const sleepConfidenceLevel: 'None' | 'Low' | 'Medium' | 'High' =
+        sleepDates.size === 0 ? 'None' : sleepDates.size < 3 ? 'Low' : sleepDates.size < 5 ? 'Medium' : 'High';
+
+      // Aggregate logging coverage percentage across available tenure days (backward-compatible)
+      const dataConfidencePct = Math.min(100, Math.round((totalLoggedDays / availableDaysInWeek) * 100));
 
       let calAdherenceDays = 0;
       recoveryData.calsByDay.forEach(cals => {
@@ -2514,23 +2536,45 @@ function AppInner() {
       let oneSentence = "No data recorded this week.";
       if (weekLoggedDayCount < 3) {
         oneSentence = "Limited data this week — log at least 3 days for a full breakdown.";
+      } else if (!recoveryData.hasData) {
+        oneSentence = weekWorkouts.length > 0
+          ? "Workouts recorded this week — log sleep or nutrition to unlock recovery insights."
+          : "Weight recorded this week — log sleep or nutrition to unlock recovery insights.";
       } else if (recoveryData.finalScore >= 80) {
-        if (proAdherenceDays >= 5 && calAdherenceDays >= 5) {
-          oneSentence = "Strong week. Recovery remained high and protein adherence stayed consistent.";
-        } else if (recoveryData.sleepScore >= 75 && recoveryData.nutritionScore >= 75) {
-          oneSentence = "Strong week with high readiness across all recovery factors.";
-        } else if (recoveryData.sleepScore < 75 && recoveryData.avgSleepHours > 0) {
-          oneSentence = `Strong week overall. Sleep averaged ${recoveryData.avgSleepHours.toFixed(1)} hrs but recovery held up through solid nutrition.`;
+        if (weekFood.length > 0 && weekSleep.length > 0) {
+          if (proAdherenceDays >= 5 && calAdherenceDays >= 5) {
+            oneSentence = "Strong week. Recovery remained high and protein adherence stayed consistent.";
+          } else if (recoveryData.sleepScore >= 75 && recoveryData.nutritionScore >= 75) {
+            oneSentence = "Strong week with high readiness across all recovery factors.";
+          } else if (recoveryData.sleepScore < 75 && recoveryData.avgSleepHours > 0) {
+            oneSentence = `Strong week overall. Sleep averaged ${recoveryData.avgSleepHours.toFixed(1)} hrs but recovery held up through solid nutrition.`;
+          } else {
+            oneSentence = "Strong week with high readiness across most recovery factors.";
+          }
+        } else if (weekFood.length > 0) {
+          if (proAdherenceDays >= 5 && calAdherenceDays >= 5) {
+            oneSentence = "Strong week. Nutrition execution remained high with consistent calorie and protein targets.";
+          } else if (recoveryData.nutritionScore >= 75) {
+            oneSentence = "Strong week with high nutrition adherence on tracked days.";
+          } else {
+            oneSentence = "Strong week overall based on your tracked nutrition.";
+          }
+        } else if (weekSleep.length > 0) {
+          if (recoveryData.sleepScore >= 75) {
+            oneSentence = "Strong week. Sleep quality and duration remained high across tracked nights.";
+          } else {
+            oneSentence = "Strong week overall based on your tracked sleep.";
+          }
         } else {
-          oneSentence = "Strong week with high readiness across most recovery factors.";
+          oneSentence = "Strong week with high readiness across tracked factors.";
         }
       } else if (recoveryData.finalScore >= 60) {
-        if (recoveryData.sleepScore < 75 && recoveryData.avgSleepHours > 0 && recoveryData.avgSleepHours < 7) {
-          oneSentence = recoveryData.nutritionScore >= 70
+        if (weekSleep.length > 0 && recoveryData.sleepScore < 75 && recoveryData.avgSleepHours > 0 && recoveryData.avgSleepHours < 7) {
+          oneSentence = (weekFood.length > 0 && recoveryData.nutritionScore >= 70)
             ? "Sleep consistency limited recovery despite solid nutrition execution."
             : `Sleep averaged ${recoveryData.avgSleepHours.toFixed(1)} hrs this week — below the recovery threshold.`;
-        } else if (recoveryData.nutritionScore < 75) {
-          oneSentence = proAdherenceDays < 4 && weekFood.length > 0
+        } else if (weekFood.length > 0 && recoveryData.nutritionScore < 75) {
+          oneSentence = proAdherenceDays < 4
             ? "Protein adherence was the primary bottleneck this week."
             : "Nutrition consistency fell short of target, limiting recovery potential this week.";
         } else if (recoveryData.consistencyScore < 75) {
@@ -2539,9 +2583,9 @@ function AppInner() {
           oneSentence = "Moderate week — one or more recovery factors fell short of target.";
         }
       } else {
-        if (recoveryData.sleepScore < 75) {
+        if (weekSleep.length > 0 && recoveryData.sleepScore < 75) {
           oneSentence = `Sleep was significantly below threshold this week, limiting recovery to ${Math.round(recoveryData.finalScore)}/100.`;
-        } else if (recoveryData.nutritionScore < 75) {
+        } else if (weekFood.length > 0 && recoveryData.nutritionScore < 75) {
           oneSentence = `Nutrition adherence broke down across multiple factors, limiting recovery to ${Math.round(recoveryData.finalScore)}/100.`;
         } else {
           oneSentence = `Recovery was significantly impaired this week, scoring ${Math.round(recoveryData.finalScore)}/100.`;
@@ -2551,7 +2595,11 @@ function AppInner() {
       let coachParagraph = "";
       if (weekLoggedDayCount >= 3) {
         const parts: string[] = [];
-        parts.push(`Your readiness scored ${Math.round(recoveryData.finalScore)}/100 this week on your ${strategy} strategy.`);
+        if (recoveryData.hasData) {
+          parts.push(`Your readiness scored ${Math.round(recoveryData.finalScore)}/100 this week on your ${strategy} strategy.`);
+        } else {
+          parts.push(`Recovery readiness requires sleep or nutrition logs to evaluate on your ${strategy} strategy.`);
+        }
 
         if (weekSleep.length > 0 && recoveryData.avgSleepHours > 0) {
           const nights = weekSleep.length;
@@ -2634,11 +2682,15 @@ function AppInner() {
       }
 
       const snapshot: WeeklySnapshot = {
-        weekNumber: wNum,
-        weekStartDay: weekStartDayNum,
-        weekEndDay: weekEndDayNum,
-        label: `Week ${wNum} Complete`,
-        dayRange: `Days ${weekStartDayNum}-${weekEndDayNum}`,
+        snapshotVersion: 2,
+        weekKey: weekBounds.weekKey,
+        weekNumber: weekBounds.isoWeekNumber,
+        startDate: weekBounds.startDate,
+        endDate: weekBounds.endDate,
+        weekStartTimestamp: weekBounds.startTimestamp,
+        weekEndTimestampExclusive: weekBounds.endTimestampExclusive,
+        label: weekBounds.label,
+        dayRange: weekBounds.dayRange,
         timestamp: Date.now(),
         scoreVersion: 2,
         finalScore: Math.round(recoveryData.finalScore),
@@ -2665,12 +2717,35 @@ function AppInner() {
         weeklyWeightDelta: recoveryData.weeklyWeightDelta,
         recentWeight: weekWeight,
         strategy,
-        cnsStatus: recoveryData.finalScore >= 80 ? "High Readiness" : recoveryData.finalScore >= 60 ? "Moderate Readiness" : recoveryData.finalScore >= 40 ? "Low Readiness" : "Critical Fatigue",
+        cnsStatus: !recoveryData.hasData
+          ? "Insufficient Data"
+          : recoveryData.finalScore >= 80
+          ? "High Readiness"
+          : recoveryData.finalScore >= 60
+          ? "Moderate Readiness"
+          : recoveryData.finalScore >= 40
+          ? "Low Readiness"
+          : "Critical Fatigue",
         cnsSub: review ? review.reasonText : "",
-        cnsColor: recoveryData.finalScore >= 80 ? "text-emerald-400" : recoveryData.finalScore >= 60 ? "text-white" : recoveryData.finalScore >= 40 ? "text-amber-400" : "text-red-400",
+        cnsColor: !recoveryData.hasData
+          ? "text-zinc-400"
+          : recoveryData.finalScore >= 80
+          ? "text-emerald-400"
+          : recoveryData.finalScore >= 60
+          ? "text-white"
+          : recoveryData.finalScore >= 40
+          ? "text-amber-400"
+          : "text-red-400",
         warnings: recoveryData.warnings,
         topActions: actions,
-        trainingSummary
+        trainingSummary,
+        isPartialWeek,
+        availableDaysCount: availableDaysInWeek,
+        totalLoggedDays,
+        foodDaysCount: foodDates.size,
+        sleepDaysCount: sleepDates.size,
+        foodConfidence: foodConfidenceLevel,
+        sleepConfidence: sleepConfidenceLevel,
       };
 
       updatedSnapshots.push(snapshot);
@@ -2678,7 +2753,12 @@ function AppInner() {
     }
 
     if (hasNewSnapshots) {
-      updatedSnapshots.sort((a, b) => a.weekNumber - b.weekNumber);
+      updatedSnapshots.sort((a, b) => {
+        const aTime = a.weekStartTimestamp ?? a.timestamp;
+        const bTime = b.weekStartTimestamp ?? b.timestamp;
+        if (aTime !== bTime) return aTime - bTime;
+        return a.weekNumber - b.weekNumber;
+      });
       setWeeklySnapshots(updatedSnapshots);
       saveWeeklySnapshots(updatedSnapshots);
 
@@ -2686,7 +2766,7 @@ function AppInner() {
       // the one data type in the app with no cloud copy at all — so a reinstall,
       // device change, or Android "clear storage" silently destroyed the user's
       // entire report history with no recovery path. Doc ids are deterministic
-      // from weekNumber, so this is an idempotent upsert, never duplicate weeks.
+      // from weekKey or weekNumber, so this is an idempotent upsert, never duplicate weeks.
       // Fire-and-forget with an explicit catch: handleFirestoreError rethrows on
       // non-offline errors, and a failed mirror must not break local generation.
       if (auth.currentUser) {

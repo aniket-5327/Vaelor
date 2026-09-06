@@ -1,0 +1,215 @@
+import { getAdherenceDate } from './timeTracker';
+
+export interface CalendarWeekBounds {
+  /** Canonical ISO week string: "YYYY-Www" (e.g. "2026-W36"). Unique identifier. */
+  weekKey: string;
+  /** ISO year for this week (e.g. 2026). */
+  year: number;
+  /** ISO week number (1..53). */
+  isoWeekNumber: number;
+  /** ISO date string of Monday 00:00: "YYYY-MM-DD". */
+  startDate: string;
+  /** ISO date string of Sunday 23:59: "YYYY-MM-DD". */
+  endDate: string;
+  /** Epoch ms of Monday 04:30:00.000 local time (inclusive start of the calendar week). */
+  startTimestamp: number;
+  /** Epoch ms of the following Monday 04:30:00.000 local time (exclusive end of Sunday adherence day). */
+  endTimestampExclusive: number;
+  /** User-facing label: "Week 36, 2026". */
+  label: string;
+  /** User-facing date range: "Aug 31 – Sep 6, 2026" or "Sep 7 – 13, 2026". */
+  dayRange: string;
+  /** 7 consecutive adherence date strings: ["Mon Aug 31 2026", ..., "Sun Sep 06 2026"]. */
+  adherenceDays: string[];
+  /** Monday 00:00:00 local Date. */
+  mondayDate: Date;
+  /** Sunday 00:00:00 local Date. */
+  sundayDate: Date;
+}
+
+export interface CalendarWeekDay {
+  /** Adherence day string: e.g. "Mon Aug 31 2026". Matches resolveAdherenceDay(). */
+  dateStr: string;
+  /** Short weekday label: "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun". */
+  dayLabel: string;
+  /** ISO date string: "2026-08-31". */
+  isoDate: string;
+  /** Whether this day is after the current adherence day. */
+  isFuture: boolean;
+}
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/**
+ * Formats a Date object to "YYYY-MM-DD" in local time.
+ */
+export function formatYmd(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Computes ISO 8601 week number and ISO year for any given Date.
+ * Defensively normalizes any input date to its Monday before calculating Thursday and week offset.
+ * In ISO 8601, the week belongs to the year containing its Thursday.
+ */
+export function getIsoWeek(date: Date): { year: number; week: number } {
+  const day = date.getDay(); // 0 is Sunday, 1 is Monday ... 6 is Saturday
+  const isoDay = day === 0 ? 7 : day; // 1 is Monday ... 7 is Sunday
+  const diffToMonday = 1 - isoDay;
+
+  const mondayDate = new Date(date.getFullYear(), date.getMonth(), date.getDate() + diffToMonday);
+  mondayDate.setHours(0, 0, 0, 0);
+
+  const thursday = new Date(mondayDate.getFullYear(), mondayDate.getMonth(), mondayDate.getDate() + 3);
+  const targetYear = thursday.getFullYear();
+  const jan4 = new Date(targetYear, 0, 4);
+  const jan4Day = jan4.getDay() === 0 ? 7 : jan4.getDay();
+  const week1Monday = new Date(targetYear, 0, 4 - (jan4Day - 1));
+  week1Monday.setHours(0, 0, 0, 0);
+
+  const diffMs = mondayDate.getTime() - week1Monday.getTime();
+  const weekNumber = 1 + Math.round(diffMs / (7 * 24 * 60 * 60 * 1000));
+  return { year: targetYear, week: weekNumber };
+}
+
+/**
+ * Formats a concise human-readable date range for Monday through Sunday.
+ * - Same month: "Sep 7 – 13, 2026"
+ * - Different months: "Aug 31 – Sep 6, 2026"
+ * - Cross-year: "Dec 28, 2026 – Jan 3, 2027"
+ */
+export function formatDayRange(monday: Date, sunday: Date): string {
+  const startMonth = MONTH_NAMES[monday.getMonth()];
+  const endMonth = MONTH_NAMES[sunday.getMonth()];
+  const startDate = monday.getDate();
+  const endDate = sunday.getDate();
+  const startYear = monday.getFullYear();
+  const endYear = sunday.getFullYear();
+
+  if (startYear !== endYear) {
+    return `${startMonth} ${startDate}, ${startYear} – ${endMonth} ${endDate}, ${endYear}`;
+  }
+  if (startMonth !== endMonth) {
+    return `${startMonth} ${startDate} – ${endMonth} ${endDate}, ${startYear}`;
+  }
+  return `${startMonth} ${startDate} – ${endDate}, ${startYear}`;
+}
+
+/**
+ * Returns canonical Monday–Sunday calendar week bounds for any given timestamp or Date.
+ * 
+ * Boundary semantics:
+ * - Uses Vaelor's 04:30 AM adherence day cutoff (getAdherenceDate).
+ * - A log on Monday at 01:00 AM has an adherence day of Sunday, so it belongs to the previous week.
+ * - The week start (inclusive) is Monday 04:30:00.000 local time.
+ * - The week end (exclusive) is the following Monday 04:30:00.000 local time.
+ */
+export function getCalendarWeekBounds(dateOrTimestamp: Date | number): CalendarWeekBounds {
+  const timestamp = typeof dateOrTimestamp === "number" ? dateOrTimestamp : dateOrTimestamp.getTime();
+  const adhDate = getAdherenceDate(timestamp);
+  adhDate.setHours(0, 0, 0, 0);
+
+  const dayOfWeek = adhDate.getDay(); // 0 is Sunday, 1 is Monday ... 6 is Saturday
+  const isoDay = dayOfWeek === 0 ? 7 : dayOfWeek; // 1 is Monday ... 7 is Sunday
+
+  const monday = new Date(adhDate.getFullYear(), adhDate.getMonth(), adhDate.getDate() - (isoDay - 1));
+  monday.setHours(0, 0, 0, 0);
+
+  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+  sunday.setHours(0, 0, 0, 0);
+
+  const startTimestamp = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate(), 4, 30, 0, 0).getTime();
+  const endTimestampExclusive = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7, 4, 30, 0, 0).getTime();
+
+  const adherenceDays: string[] = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    d.setHours(0, 0, 0, 0);
+    adherenceDays.push(d.toDateString());
+  }
+
+  const { year: isoYear, week: isoWeekNumber } = getIsoWeek(monday);
+  const weekKey = `${isoYear}-W${String(isoWeekNumber).padStart(2, "0")}`;
+  const label = `Week ${isoWeekNumber}, ${isoYear}`;
+  const dayRange = formatDayRange(monday, sunday);
+
+  return {
+    weekKey,
+    year: isoYear,
+    isoWeekNumber,
+    startDate: formatYmd(monday),
+    endDate: formatYmd(sunday),
+    startTimestamp,
+    endTimestampExclusive,
+    label,
+    dayRange,
+    adherenceDays,
+    mondayDate: monday,
+    sundayDate: sunday,
+  };
+}
+
+/**
+ * Returns all complete, elapsed Monday–Sunday canonical calendar weeks between startTs and endTs.
+ * 
+ * Canonical week model:
+ * - A user enters the system during the canonical week containing startTs (whether Monday 04:30,
+ *   Monday daytime, Wednesday, or Friday).
+ * - A canonical week is completed if and only if endTs >= week.endTimestampExclusive (Monday 04:30 local time).
+ * - This function returns all elapsed canonical weeks. Domain-specific weekly report eligibility
+ *   and data sufficiency (e.g. >= 3 logged days for narratives, >= 3 workouts for volume adherence,
+ *   reliable weight trend thresholds) are evaluated downstream by the intelligence engine.
+ */
+export function getCompletedCalendarWeeks(startTs: number, endTs: number): CalendarWeekBounds[] {
+  if (startTs >= endTs) return [];
+
+  const firstWeek = getCalendarWeekBounds(startTs);
+  let currentProbeTs = firstWeek.startTimestamp + 12 * 60 * 60 * 1000;
+
+  const completedWeeks: CalendarWeekBounds[] = [];
+
+  while (true) {
+    const bounds = getCalendarWeekBounds(currentProbeTs);
+    if (endTs < bounds.endTimestampExclusive) {
+      // Still in progress
+      break;
+    }
+    completedWeeks.push(bounds);
+    currentProbeTs = bounds.endTimestampExclusive + 12 * 60 * 60 * 1000;
+  }
+
+  return completedWeeks;
+}
+
+/**
+ * Generates the 7 days of the current calendar week for Progress charts (Sleep, Weight, Calories).
+ * Returns Monday through Sunday with their respective adherence day string and isFuture flag.
+ */
+export function getCurrentCalendarWeekDays(currentTime: number = Date.now()): CalendarWeekDay[] {
+  const bounds = getCalendarWeekBounds(currentTime);
+  const currentAdherenceDate = getAdherenceDate(currentTime);
+  currentAdherenceDate.setHours(0, 0, 0, 0);
+  const currentAdhTime = currentAdherenceDate.getTime();
+
+  const days: CalendarWeekDay[] = [];
+
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(bounds.mondayDate.getFullYear(), bounds.mondayDate.getMonth(), bounds.mondayDate.getDate() + i);
+    d.setHours(0, 0, 0, 0);
+    const dateStr = d.toDateString();
+    const isFuture = d.getTime() > currentAdhTime;
+
+    days.push({
+      dateStr,
+      dayLabel: WEEKDAY_LABELS[i],
+      isoDate: formatYmd(d),
+      isFuture,
+    });
+  }
+
+  return days;
+}

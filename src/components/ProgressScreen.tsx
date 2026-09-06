@@ -19,7 +19,8 @@ import { getCachedPaidEntitlementVerification } from "../utils/revenuecat";
 import { tryConsumeUsage, getCachedUsage, isLimitReached } from "../utils/usageLimits";
 import { auth } from "../utils/firebase";
 
-import { getAdherenceDate, resolveAdherenceDay, isLogOnAdherenceDay } from "../utils/timeTracker";
+import { resolveAdherenceDay, isLogOnAdherenceDay } from "../utils/timeTracker";
+import { getCurrentCalendarWeekDays } from "../utils/calendarWeek";
 import { formatScore, formatWeight } from "../utils/formatters";
 import { OFFProduct, isNutritionPlausible, parseOFFProduct } from "../utils/offParser";
 import { NumericInput } from "./NumericInput";
@@ -1394,25 +1395,7 @@ export function ProgressScreen({
   };
 
   const sleepGraphData = React.useMemo(() => {
-    let firstLogTs = currentTime;
-    if (sleepLogs.length > 0) {
-      firstLogTs = Math.min(...sleepLogs.map(l => l.timestamp));
-    }
-
-    const startD = getAdherenceDate(firstLogTs);
-    startD.setHours(0, 0, 0, 0);
-
-    const currentD = getAdherenceDate(currentTime);
-    currentD.setHours(0, 0, 0, 0);
-
-    const msPerDay = 1000 * 60 * 60 * 24;
-    const totalDays = Math.round((currentD.getTime() - startD.getTime()) / msPerDay);
-    
-    // Cycle starts every 7 days. If totalDays is negative (shouldn't happen), default to 0
-    const cycleDayIndex = Math.max(0, totalDays) % 7;
-    
-    const cycleStartD = new Date(currentD.getTime());
-    cycleStartD.setDate(cycleStartD.getDate() - cycleDayIndex);
+    const weekDays = getCurrentCalendarWeekDays(currentTime);
 
     interface SleepGraphDay {
       dateStr: string;
@@ -1420,19 +1403,15 @@ export function ProgressScreen({
       dayOfWeek: string;
       isFuture: boolean;
     }
-    const arr: SleepGraphDay[] = [];
+    const arr: SleepGraphDay[] = weekDays.map(d => ({
+      dateStr: d.dateStr,
+      minutes: 0,
+      dayOfWeek: d.dayLabel,
+      isFuture: d.isFuture,
+    }));
     let maxMins = 0;
     let minMins = 9999;
     let hasData = false;
-    
-    for (let i = 0; i < 7; i++) {
-      const dayD = new Date(cycleStartD.getTime());
-      dayD.setDate(cycleStartD.getDate() + i);
-      const targetDateStr = dayD.toDateString();
-      const dayLabel = `Day ${i + 1}`;
-      
-      arr.push({ dateStr: targetDateStr, minutes: 0, dayOfWeek: dayLabel, isFuture: dayD.getTime() > currentD.getTime() });
-    }
     
     sleepLogs.forEach(log => {
       const logDateStr = resolveAdherenceDay(log);
@@ -1519,32 +1498,13 @@ export function ProgressScreen({
   }, [todayLogs, sleepLogs, consumedCals, consumedPro, targetCals, targetPro, metrics]);
 
   const weightGraphData = React.useMemo(() => {
-    // Rolling current 7-day cycle (mirrors calorieGraphData below) so the chart always
-    // reflects the user's most recent week of weigh-ins. The previous implementation took
-    // the first 7 unique days ever logged, which froze the chart on week 1 forever.
-    let firstLogTs = currentTime;
-    if (weightLogs.length > 0) {
-      firstLogTs = Math.min(...weightLogs.map(l => l.timestamp));
-    }
-    const startD = getAdherenceDate(firstLogTs);
-    startD.setHours(0, 0, 0, 0);
-    const currentD = getAdherenceDate(currentTime);
-    currentD.setHours(0, 0, 0, 0);
-    const msPerDay = 1000 * 60 * 60 * 24;
-    const totalDays = Math.round((currentD.getTime() - startD.getTime()) / msPerDay);
-    const cycleDayIndex = Math.max(0, totalDays) % 7;
-    const cycleStartD = new Date(currentD.getTime());
-    cycleStartD.setDate(cycleStartD.getDate() - cycleDayIndex);
-
-    const arr: { weight: number; dayOfWeek: string }[] = [];
-    const dayStrs: string[] = [];
-    for (let i = 0; i < 7; i++) {
-      const dayD = new Date(cycleStartD.getTime());
-      dayD.setDate(cycleStartD.getDate() + i);
-      dayStrs.push(dayD.toDateString());
-      const dayLabel = dayD.toLocaleDateString('en-US', { weekday: 'short' });
-      arr.push({ weight: 0, dayOfWeek: dayLabel });
-    }
+    const weekDays = getCurrentCalendarWeekDays(currentTime);
+    const arr: { weight: number; dayOfWeek: string; isFuture: boolean }[] = weekDays.map(d => ({
+      weight: 0,
+      dayOfWeek: d.dayLabel,
+      isFuture: d.isFuture,
+    }));
+    const dayStrs = weekDays.map(d => d.dateStr);
 
     // Bucket the latest weigh-in per adherence day into its slot in the current cycle.
     [...weightLogs].sort((a, b) => a.timestamp - b.timestamp).forEach(log => {
@@ -1586,25 +1546,7 @@ export function ProgressScreen({
   }, [weightLogs, currentTime]);
 
   const calorieGraphData = React.useMemo(() => {
-    let firstLogTs = currentTime;
-    if (foodLogs.length > 0) {
-      firstLogTs = Math.min(...foodLogs.map(l => l.timestamp));
-    }
-
-    const startD = getAdherenceDate(firstLogTs);
-    startD.setHours(0, 0, 0, 0);
-
-    const currentD = getAdherenceDate(currentTime);
-    currentD.setHours(0, 0, 0, 0);
-
-    const msPerDay = 1000 * 60 * 60 * 24;
-    const totalDays = Math.round((currentD.getTime() - startD.getTime()) / msPerDay);
-    
-    // Cycle starts every 7 days. If totalDays is negative (shouldn't happen), default to 0
-    const cycleDayIndex = Math.max(0, totalDays) % 7;
-    
-    const cycleStartD = new Date(currentD.getTime());
-    cycleStartD.setDate(cycleStartD.getDate() - cycleDayIndex);
+    const weekDays = getCurrentCalendarWeekDays(currentTime);
 
     interface CalorieGraphDay {
       dateStr: string;
@@ -1612,18 +1554,14 @@ export function ProgressScreen({
       displayDate: string;
       isFuture: boolean;
     }
-    const arr: CalorieGraphDay[] = [];
+    const arr: CalorieGraphDay[] = weekDays.map(d => ({
+      dateStr: d.dateStr,
+      calories: 0,
+      displayDate: d.dayLabel,
+      isFuture: d.isFuture,
+    }));
     let maxCals = targetCals;
     let totalSurplus = 0;
-    
-    for (let i = 0; i < 7; i++) {
-      const dayD = new Date(cycleStartD.getTime());
-      dayD.setDate(cycleStartD.getDate() + i);
-      const targetDateStr = dayD.toDateString();
-      const displayDate = `Day ${i + 1}`;
-      
-      arr.push({ dateStr: targetDateStr, calories: 0, displayDate, isFuture: dayD.getTime() > currentD.getTime() });
-    }
     
     foodLogs.forEach(log => {
       const logDateStr = resolveAdherenceDay(log);
@@ -1807,10 +1745,12 @@ export function ProgressScreen({
                                {day.calories}
                              </span>
                            </div>
-                        ) : (
-                           <div className={`w-[12px] h-[2px] ${SURFACE.default} ${RADIUS.full}`} />
-                        )}
-                        <span className="absolute top-full mt-2 text-[9px] font-sans text-[var(--text-tertiary)] uppercase">{day.displayDate}</span>
+                        ) : day.isFuture ? (
+                            <div className={`w-[12px] h-[2px] ${SURFACE.subtle} opacity-30 ${RADIUS.full}`} />
+                         ) : (
+                            <div className={`w-[12px] h-[2px] ${SURFACE.default} ${RADIUS.full}`} />
+                         )}
+                         <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase ${day.calories > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? `${TEXT.disabled} opacity-40` : TEXT.tertiary}`}>{day.displayDate}</span>
                      </div>
                    )
                 })}
@@ -1953,10 +1893,12 @@ export function ProgressScreen({
                             {formatSleepTime(day.minutes).replace(' 00m', '')}
                           </span>
                         </div>
+                      ) : day.isFuture ? (
+                        <div className={`w-[12px] h-[2px] ${SURFACE.subtle} opacity-30 ${RADIUS.full}`} />
                       ) : (
                         <div className={`w-[12px] h-[2px] ${SURFACE.default} ${RADIUS.full}`} />
                       )}
-                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase ${day.minutes > 0 ? `${TEXT.primary} font-medium` : TEXT.disabled}`}>{day.dayOfWeek}</span>
+                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase ${day.minutes > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? `${TEXT.disabled} opacity-40` : TEXT.disabled}`}>{day.dayOfWeek}</span>
                     </div>
                   );
                 })}
@@ -2095,10 +2037,12 @@ export function ProgressScreen({
                             {formatWeightPref(day.weight)}
                           </span>
                         </div>
+                      ) : day.isFuture ? (
+                        <div className={`w-[12px] h-[2px] ${SURFACE.subtle} opacity-30 ${RADIUS.full}`} />
                       ) : (
                         <div className={`w-[12px] h-[2px] ${SURFACE.default} ${RADIUS.full}`} />
                       )}
-                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase ${day.weight > 0 ? `${TEXT.primary} font-medium` : TEXT.disabled}`}>{day.dayOfWeek}</span>
+                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase ${day.weight > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? `${TEXT.disabled} opacity-40` : TEXT.disabled}`}>{day.dayOfWeek}</span>
                     </div>
                   );
                 })}

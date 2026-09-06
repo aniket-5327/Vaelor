@@ -249,9 +249,34 @@ export interface WeeklyTrainingSummary {
 }
 
 export interface WeeklySnapshot {
+  /**
+   * Version of the snapshot schema:
+   * 1 = legacy journey-relative (pre-Task 43, default if absent)
+   * 2 = canonical Monday-Sunday calendar week
+   */
+  snapshotVersion?: 1 | 2;
+
+  /** Canonical ISO week string: "YYYY-Www" (e.g. "2026-W36"). Present for version 2. */
+  weekKey?: string;
+
+  /** Sequential week number or calendar week index. */
   weekNumber: number;
-  weekStartDay: number;
-  weekEndDay: number;
+
+  /** Legacy journey-relative day index (e.g. 1, 8). Optional in v2. */
+  weekStartDay?: number;
+  /** Legacy journey-relative day index (e.g. 7, 14). Optional in v2. */
+  weekEndDay?: number;
+
+  /** ISO date string of Monday: "YYYY-MM-DD" (version 2) */
+  startDate?: string;
+  /** ISO date string of Sunday: "YYYY-MM-DD" (version 2) */
+  endDate?: string;
+
+  /** Epoch ms of Monday 04:30:00 local (version 2) */
+  weekStartTimestamp?: number;
+  /** Epoch ms of next Monday 04:30:00 local exclusive (version 2) */
+  weekEndTimestampExclusive?: number;
+
   label: string;
   dayRange: string;
   timestamp: number;
@@ -308,6 +333,20 @@ export interface WeeklySnapshot {
     impact: number;
   }>;
   trainingSummary?: WeeklyTrainingSummary;
+
+  /** Whether this snapshot represents a partial initial tenure week (< 7 available days) */
+  isPartialWeek?: boolean;
+  /** Number of available adherence days during user tenure in this week (1-7) */
+  availableDaysCount?: number;
+  /** Total distinct days logged across any domain in this week */
+  totalLoggedDays?: number;
+  /** Number of distinct days with food logs in this week */
+  foodDaysCount?: number;
+  /** Number of distinct days with sleep logs in this week */
+  sleepDaysCount?: number;
+  /** Decoupled domain confidence levels (Task 27 aligned) */
+  foodConfidence?: 'None' | 'Low' | 'Medium' | 'High';
+  sleepConfidence?: 'None' | 'Low' | 'Medium' | 'High';
 }
 
 

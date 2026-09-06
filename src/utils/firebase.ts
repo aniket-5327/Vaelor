@@ -1212,15 +1212,20 @@ export async function deleteUserWorkoutTemplate(uid: string, templateId: string)
 const WEEKLY_SNAPSHOT_BATCH_LIMIT = 450;
 
 /**
- * Deterministic doc id for a given week. Zero-padded so Firestore's default
- * __name__ ordering matches chronological order (`week-0002` < `week-0010`,
- * whereas raw `"2"` > `"10"` lexicographically), and prefixed so the id is never
- * a bare numeric string. Deterministic means the same week always targets the
- * same document, so re-running the App.tsx backfill is an idempotent upsert
- * rather than a source of duplicate history.
+ * Deterministic doc id for a given week snapshot.
+ * - For version 2 (Monday-Sunday calendar weeks): prefixed with `cw-` and keyed
+ *   by ISO weekKey (e.g. `cw-2026-W36`). This guarantees version 2 snapshots
+ *   never collide with or overwrite legacy snapshots.
+ * - For legacy snapshots or numeric weekNumber: `week-0001` (4-wide zero-padded).
  */
-export function weeklySnapshotDocId(weekNumber: number): string {
-  return `week-${String(weekNumber).padStart(4, "0")}`;
+export function weeklySnapshotDocId(target: number | WeeklySnapshot): string {
+  if (typeof target === "object" && target !== null) {
+    if (target.snapshotVersion === 2 && target.weekKey) {
+      return `cw-${target.weekKey}`;
+    }
+    return `week-${String(target.weekNumber).padStart(4, "0")}`;
+  }
+  return `week-${String(target).padStart(4, "0")}`;
 }
 
 // A NaN/undefined weekNumber would otherwise produce a `week-NaN` document and
@@ -1228,6 +1233,19 @@ export function weeklySnapshotDocId(weekNumber: number): string {
 // above sorts correctly (191 years of weeks).
 function isValidWeekNumber(weekNumber: unknown): weekNumber is number {
   return typeof weekNumber === "number" && Number.isInteger(weekNumber) && weekNumber >= 1 && weekNumber <= 9999;
+}
+
+function isValidSnapshot(snapshot: unknown): snapshot is WeeklySnapshot {
+  if (!snapshot || typeof snapshot !== "object") return false;
+  const s = snapshot as Partial<WeeklySnapshot>;
+  if (s.snapshotVersion === 2) {
+    return (
+      typeof s.weekKey === "string" &&
+      /^\d{4}-W\d{2}$/.test(s.weekKey) &&
+      isValidWeekNumber(s.weekNumber)
+    );
+  }
+  return isValidWeekNumber(s.weekNumber);
 }
 
 /**
@@ -1265,7 +1283,12 @@ export async function fetchUserWeeklySnapshots(uid: string): Promise<WeeklySnaps
   const path = `users/${uid}/weeklySnapshots`;
   try {
     const snap = await getDocs(collection(db, "users", uid, "weeklySnapshots"));
-    return cleanWeeklySnapshots(snap.docs.map((d) => d.data())).sort((a, b) => a.weekNumber - b.weekNumber);
+    return cleanWeeklySnapshots(snap.docs.map((d) => d.data())).sort((a, b) => {
+      const aTime = a.weekStartTimestamp ?? a.timestamp;
+      const bTime = b.weekStartTimestamp ?? b.timestamp;
+      if (aTime !== bTime) return aTime - bTime;
+      return a.weekNumber - b.weekNumber;
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, path);
     return null;
@@ -1274,14 +1297,14 @@ export async function fetchUserWeeklySnapshots(uid: string): Promise<WeeklySnaps
 
 /**
  * Upserts a single weekly snapshot. Safe to call repeatedly for the same week —
- * the doc id is derived from `weekNumber`, so a re-run overwrites in place.
+ * the doc id is derived from `weekKey` or `weekNumber`, so a re-run overwrites in place.
  */
 export async function saveUserWeeklySnapshot(uid: string, snapshot: WeeklySnapshot): Promise<void> {
   if (!CLOUD_SYNC_ENABLED || !isHealthConsentActive()) return;
-  if (!isValidWeekNumber(snapshot?.weekNumber)) return;
+  if (!isValidSnapshot(snapshot)) return;
 
   await ensureFirestoreReady();
-  const docId = weeklySnapshotDocId(snapshot.weekNumber);
+  const docId = weeklySnapshotDocId(snapshot);
   const path = `users/${uid}/weeklySnapshots/${docId}`;
   try {
     await setDoc(doc(db, "users", uid, "weeklySnapshots", docId), {
@@ -1302,13 +1325,13 @@ export async function saveUserWeeklySnapshot(uid: string, snapshot: WeeklySnapsh
  * on a mobile connection. Chunked under Firestore's 500-op batch limit.
  *
  * Batches are atomic, so a chunk either fully lands or fully fails; a later retry
- * is a harmless idempotent re-upsert because doc ids derive from `weekNumber`.
- * Snapshots with an invalid week number are skipped rather than failing the batch.
+ * is a harmless idempotent re-upsert because doc ids derive from `weekKey` or `weekNumber`.
+ * Snapshots with an invalid week number/key are skipped rather than failing the batch.
  */
 export async function saveUserWeeklySnapshots(uid: string, snapshots: WeeklySnapshot[]): Promise<void> {
   if (!CLOUD_SYNC_ENABLED || !isHealthConsentActive()) return;
 
-  const valid = (snapshots || []).filter((s) => isValidWeekNumber(s?.weekNumber));
+  const valid = (snapshots || []).filter((s) => isValidSnapshot(s));
   if (valid.length === 0) return;
 
   // writeBatch isn't one of this file's module-scoped bindings, so take it from
@@ -1319,7 +1342,7 @@ export async function saveUserWeeklySnapshots(uid: string, snapshots: WeeklySnap
     for (let i = 0; i < valid.length; i += WEEKLY_SNAPSHOT_BATCH_LIMIT) {
       const batch = writeBatch(db);
       for (const snapshot of valid.slice(i, i + WEEKLY_SNAPSHOT_BATCH_LIMIT)) {
-        batch.set(doc(db, "users", uid, "weeklySnapshots", weeklySnapshotDocId(snapshot.weekNumber)), {
+        batch.set(doc(db, "users", uid, "weeklySnapshots", weeklySnapshotDocId(snapshot)), {
           ...sanitizeSnapshotForFirestore(snapshot),
           syncVersion: WEEKLY_SNAPSHOT_SYNC_VERSION,
         });

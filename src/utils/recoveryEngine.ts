@@ -29,8 +29,16 @@ export interface RecoveryDataInputs {
   targetCarbs: number;
   targetFats: number;
   strategy: string;
-  /** answers.weight â€” used as a single-point baseline when only one weight log exists */
+  /** answers.weight — used as a single-point baseline when only one weight log exists */
   bodyweightFallback?: number;
+  /** Optional available days in the week for tenure fairness (defaults to 7) */
+  availableDaysCount?: number;
+  /**
+   * Consistency scoring mode:
+   * - 'cross_domain' (default): Requires both food and sleep logs on an adherence day (rolling 168h recovery model).
+   * - 'domain_aware': Evaluates active domains (single-domain for food-only/sleep-only; cross-domain for dual).
+   */
+  consistencyMode?: 'cross_domain' | 'domain_aware';
 }
 
 export type WarningCategory = 'sleep' | 'energy_intake' | 'protein_sufficiency' | 'weight_trajectory' | 'data_confidence';
@@ -57,8 +65,11 @@ export interface RecoveryData {
   consistencyScoreRaw: number;
   weightTrendScoreRaw: number;
   finalScore: number;
-  /** 'High' | 'Medium' | 'Low' â€” confidence model output */
+  /** 'High' | 'Medium' | 'Low' — confidence model output */
   confidence: string;
+  /** Task 27 decoupled domain confidence levels */
+  foodConfidence: 'Low' | 'Medium' | 'High';
+  sleepConfidence: 'Low' | 'Medium' | 'High';
   hasData: boolean;
   isLocked: boolean;
   /** Calibration state — see computeCalibration (single source of truth). */
@@ -260,6 +271,8 @@ export function computeRecoveryData({
   targetFats,
   strategy,
   bodyweightFallback,
+  availableDaysCount,
+  consistencyMode = 'cross_domain',
 }: RecoveryDataInputs): RecoveryData {
   if (!isHealthConsentActive()) {
     return {
@@ -272,6 +285,8 @@ export function computeRecoveryData({
       consistencyScoreRaw: 0,
       weightTrendScoreRaw: 0,
       confidence: "insufficient",
+      foodConfidence: "Low",
+      sleepConfidence: "Low",
       finalScore: 0,
       hasData: false,
       isLocked: true,
@@ -378,8 +393,8 @@ export function computeRecoveryData({
   const sleepDaysCount = sleepByDay.size;
   const foodDaysCount = calsByDay.size;
 
-  const sleepConfidence = sleepDaysCount < 3 ? 'Low' : (sleepDaysCount < 5 ? 'Medium' : 'High');
-  const foodConfidence = foodDaysCount < 3 ? 'Low' : (foodDaysCount < 5 ? 'Medium' : 'High');
+  const sleepConfidence: 'Low' | 'Medium' | 'High' = sleepDaysCount < 3 ? 'Low' : (sleepDaysCount < 5 ? 'Medium' : 'High');
+  const foodConfidence: 'Low' | 'Medium' | 'High' = foodDaysCount < 3 ? 'Low' : (foodDaysCount < 5 ? 'Medium' : 'High');
 
   let confidence = 'High';
   if (sleepConfidence === 'Low' || foodConfidence === 'Low') {
@@ -477,17 +492,54 @@ export function computeRecoveryData({
     avgDailyFats = totalFats / foodDayKeys.length;
   }
 
-  // ===== CONSISTENCY SCORE (both logs / 7, 20% weight) =====
-  let daysWithBothLogs = 0;
-  for (let d = 0; d < 7; d++) {
-    const day = new Date(todayD);
-    day.setDate(day.getDate() - d);
-    const dayStr = day.toDateString();
-    if (activeSleepDates.has(dayStr) && activeFoodDates.has(dayStr)) {
-      daysWithBothLogs++;
+  // ===== CONSISTENCY SCORE (20% weight) =====
+  // For tenure fairness on partial weeks, denominator normalizes to available tenure days.
+  // When consistencyMode === 'domain_aware':
+  // - Dual-domain tracking evaluates cross-domain consistency (both logs / denom).
+  // - Single-domain tracking evaluates active domain consistency without penalizing for unmeasured domains.
+  // When consistencyMode === 'cross_domain' (default rolling 168h model):
+  // - Requires both food and sleep logs on each adherence day.
+  const consistencyDenominator = Math.max(1, Math.min(7, availableDaysCount ?? 7));
+  let daysWithActiveLogs = 0;
+
+  if (consistencyMode === 'domain_aware') {
+    const minEvidenceDays = Math.min(3, consistencyDenominator);
+    const hasSufficientFood = foodDayKeys.length >= minEvidenceDays;
+    const hasSufficientSleep = sleepByDay.size >= minEvidenceDays;
+
+    if (hasSufficientFood && hasSufficientSleep) {
+      // Dual-domain tracking: both domains have sufficient evidence to evaluate cross-domain habit
+      for (let d = 0; d < 7; d++) {
+        const day = new Date(todayD);
+        day.setDate(day.getDate() - d);
+        const dayStr = day.toDateString();
+        if (activeSleepDates.has(dayStr) && activeFoodDates.has(dayStr)) {
+          daysWithActiveLogs++;
+        }
+      }
+    } else if (hasSufficientFood) {
+      // Primary nutrition tracking: sparse/incidental sleep logs do not drag down consistency
+      daysWithActiveLogs = foodDayKeys.length;
+    } else if (hasSufficientSleep) {
+      // Primary sleep tracking: sparse/incidental food logs do not drag down consistency
+      daysWithActiveLogs = sleepByDay.size;
+    } else {
+      // Sparse tracking in both domains: evaluate unique active logged days without false cross-domain zeroing
+      const activeDaysSet = new Set([...foodDayKeys, ...Array.from(sleepByDay.keys())]);
+      daysWithActiveLogs = activeDaysSet.size;
+    }
+  } else {
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(todayD);
+      day.setDate(day.getDate() - d);
+      const dayStr = day.toDateString();
+      if (activeSleepDates.has(dayStr) && activeFoodDates.has(dayStr)) {
+        daysWithActiveLogs++;
+      }
     }
   }
-  const consistencyScore = (daysWithBothLogs / 7) * 100;
+
+  const consistencyScore = Math.min(100, (daysWithActiveLogs / consistencyDenominator) * 100);
 
   // ===== WEIGHT TREND SCORE (15% weight) =====
   let weightTrendScore = 50; // neutral default when no data
@@ -887,6 +939,8 @@ export function computeRecoveryData({
     consistencyScoreRaw: consistencyScore,
     weightTrendScoreRaw: weightTrendScore,
     confidence,
+    foodConfidence,
+    sleepConfidence,
     finalScore,
     hasData: loggedDays.size > 0,
     isLocked,
