@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, Suspense } from "react";
+import React, { useState, useRef, useEffect, useCallback, Suspense } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { MainAppLayout } from "./MainAppLayout";
@@ -194,7 +194,7 @@ export function MainAppScreen({
     safeSetItem(LOCAL_STORAGE_RESET_KEY, today);
   }, []);
   
-  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
     const currentScrollY = e.currentTarget.scrollTop;
     const diff = currentScrollY - lastScrollY.current;
     
@@ -213,7 +213,7 @@ export function MainAppScreen({
       }
       lastScrollY.current = currentScrollY;
     }
-  };
+  }, []);
 
   const handleOpenProfile = () => {
     const basePath = isPreview ? '/preview-' : '/';

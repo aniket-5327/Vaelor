@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef as useReactRef } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Plus, Check, X, ChevronDown, Moon, Scale, Trash2, Zap } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import type { Html5Qrcode } from "html5-qrcode";
@@ -622,6 +622,13 @@ export function ProgressScreen({
   // ── History pagination (see HISTORY_PAGE_SIZE) ──
   const [sleepHistoryLimit, setSleepHistoryLimit] = useState(HISTORY_PAGE_SIZE);
   const [weightHistoryLimit, setWeightHistoryLimit] = useState(HISTORY_PAGE_SIZE);
+
+  const prefersReducedMotion = useReducedMotion();
+
+  // ── Graph Inspection states ────────────────────────────────────────────────
+  const [selectedCalorieDate, setSelectedCalorieDate] = useState<string | null>(null);
+  const [selectedSleepDate, setSelectedSleepDate] = useState<string | null>(null);
+  const [selectedWeekKey, setSelectedWeekKey] = useState<string | null>(null);
 
   // ── Double-submit locks ──────────────────────────────────────────────────────
   // Same ref-based pattern as isLoggingTemplateRef: the ref is the actual guard
@@ -1400,6 +1407,7 @@ export function ProgressScreen({
     interface SleepGraphDay {
       dateStr: string;
       minutes: number;
+      quality?: 'Poor' | 'Fair' | 'Good' | 'Optimal';
       dayOfWeek: string;
       isFuture: boolean;
     }
@@ -1410,7 +1418,6 @@ export function ProgressScreen({
       isFuture: d.isFuture,
     }));
     let maxMins = 0;
-    let minMins = 9999;
     let hasData = false;
     
     sleepLogs.forEach(log => {
@@ -1418,34 +1425,22 @@ export function ProgressScreen({
       const match = arr.find(a => a.dateStr === logDateStr);
       if (match) {
         match.minutes += log.totalMinutes;
+        if (log.quality) {
+          match.quality = log.quality;
+        }
       }
     });
 
     arr.forEach(d => {
        if (d.minutes > 0) {
           if (d.minutes > maxMins) maxMins = d.minutes;
-          if (d.minutes < minMins) minMins = d.minutes;
           hasData = true;
        }
     });
 
-    if (!hasData) {
-        maxMins = 480;
-        minMins = 0;
-    } else {
-        let chartMinHours = Math.floor(minMins / 60) - 1;
-        if (chartMinHours < 0) chartMinHours = 0;
-        let chartMaxHours = Math.ceil(maxMins / 60) + 1;
-        
-        if (chartMaxHours <= chartMinHours) {
-            chartMaxHours = chartMinHours + 2;
-        }
-        
-        minMins = chartMinHours * 60;
-        maxMins = chartMaxHours * 60;
-    }
+    const chartMaxMins = Math.max(540, maxMins > 0 ? Math.ceil(maxMins / 60) * 60 + 60 : 480);
 
-    return { arr, maxMins, minMins, hasData };
+    return { arr, maxMins: chartMaxMins, hasData };
   }, [sleepLogs, currentTime]);
 
   const adherence = React.useMemo(() => {
@@ -1500,6 +1495,7 @@ export function ProgressScreen({
   const weightGraphData = React.useMemo(() => {
     const trend = getWeeklyWeightTrend(weightLogs, currentTime, 7);
     const arr = trend.buckets.map(b => ({
+      weekKey: b.weekKey,
       weight: b.weight,
       dayOfWeek: b.weekLabel,
       weekLabel: b.weekLabel,
@@ -1527,12 +1523,18 @@ export function ProgressScreen({
     interface CalorieGraphDay {
       dateStr: string;
       calories: number;
+      protein: number;
+      carbs: number;
+      fats: number;
       displayDate: string;
       isFuture: boolean;
     }
     const arr: CalorieGraphDay[] = weekDays.map(d => ({
       dateStr: d.dateStr,
       calories: 0,
+      protein: 0,
+      carbs: 0,
+      fats: 0,
       displayDate: d.dayLabel,
       isFuture: d.isFuture,
     }));
@@ -1544,6 +1546,9 @@ export function ProgressScreen({
       const match = arr.find(a => a.dateStr === logDateStr);
       if (match) {
         match.calories += log.calories;
+        match.protein += log.protein;
+        match.carbs += log.carbs;
+        match.fats += log.fats;
       }
     });
 
@@ -1687,6 +1692,8 @@ export function ProgressScreen({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.35 }}
           className="flex flex-col gap-4"
+          role="region"
+          aria-label="7-Day Calorie Adherence, 7-day visualization"
         >
           <div className="flex justify-between items-end">
             <span className={SECTION_BADGE_CLASS}>
@@ -1695,47 +1702,158 @@ export function ProgressScreen({
           </div>
 
           <div className={`${CARD_RADIUS} border ${BORDER.hairline} ${BACKGROUND.surface} p-6 overflow-hidden relative group`}>
+            {/* Header Inspection Banner (fixed h-7 to prevent CLS) */}
+            <div className="h-7 mb-2 flex items-center justify-between border-b border-zinc-800/60 pb-1.5 text-xs transition-opacity duration-200">
+              {(() => {
+                const selectedDay = calorieGraphData.arr.find(d => d.dateStr === selectedCalorieDate);
+                if (selectedDay) {
+                  if (selectedDay.calories > 0) {
+                    const delta = selectedDay.calories - targetCals;
+                    return (
+                      <>
+                        <div className="flex items-center gap-1.5 text-xs text-white font-medium">
+                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                          <span>{selectedDay.displayDate} ({selectedDay.dateStr.slice(5)})</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs font-semibold text-white tabular-nums">
+                          <span>{selectedDay.calories.toLocaleString()} kcal</span>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-normal ${
+                            delta > 100 
+                              ? 'bg-rose-950 text-rose-300 border border-rose-800/60' 
+                              : delta < -100 
+                              ? 'bg-zinc-800 text-zinc-300 border border-zinc-700/60' 
+                              : 'bg-emerald-950 text-emerald-300 border border-emerald-800/60'
+                          }`}>
+                            {delta > 0 ? `+${delta.toLocaleString()} over` : `${Math.abs(delta).toLocaleString()} under`}
+                          </span>
+                        </div>
+                      </>
+                    );
+                  }
+                  return (
+                    <>
+                      <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+                        <span>{selectedDay.displayDate} ({selectedDay.dateStr.slice(5)})</span>
+                      </div>
+                      <span className="text-[11px] text-zinc-500">
+                        {selectedDay.isFuture ? "Future day · Awaiting data" : "No calories logged"}
+                      </span>
+                    </>
+                  );
+                }
+                return (
+                  <>
+                    <span className="text-[11px] text-zinc-400 tracking-wide">
+                      Target: {targetCals.toLocaleString()} kcal / day
+                    </span>
+                    <span className="text-[10px] text-zinc-500 uppercase tracking-wider hidden sm:inline">
+                      Tap bar to inspect
+                    </span>
+                  </>
+                );
+              })()}
+            </div>
+
+            {/* Screen Reader Accessible Table Fallback */}
+            <div className="sr-only">
+              <table>
+                <caption>7-Day Calorie Adherence</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Day</th>
+                    <th scope="col">Intake</th>
+                    <th scope="col">Target</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {calorieGraphData.arr.map((day) => (
+                    <tr key={day.dateStr}>
+                      <td>{day.displayDate} ({day.dateStr})</td>
+                      <td>{day.calories > 0 ? `${day.calories} kcal` : day.isFuture ? 'Future day' : 'No data logged'}</td>
+                      <td>{targetCals} kcal</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
             <div className="relative h-40 pt-4 pb-8 flex items-end justify-between space-x-1">
               {/* Chart Coordinate Container */}
               <div className="absolute inset-x-0 bottom-8 top-4 flex items-end justify-between">
-                {/* Target Line (properly aligned relative to bars) */}
+                {/* Target Line (properly aligned relative to bars, label anchored on right) */}
                 <div 
                   className="absolute left-0 right-0 z-0 pointer-events-none"
-                  style={{ bottom: `${(targetCals / calorieGraphData.maxCals) * 100}%` }} 
+                  style={{ bottom: `${Math.min(100, (targetCals / calorieGraphData.maxCals) * 100)}%` }} 
                 >
-                  <div className={`absolute -top-3.5 left-0 font-sans tracking-widest text-[8px] ${TEXT.tertiary}`}>TARGET {targetCals}</div>
+                  <div className={`absolute -top-3.5 right-0 text-right font-sans tracking-widest text-[8px] ${TEXT.tertiary}`}>
+                    TARGET {targetCals}
+                  </div>
                   <div className={`absolute top-0 left-0 right-0 border-t border-dashed ${BORDER.strong}`} />
                 </div>
 
                 {calorieGraphData.arr.map((day, i) => {
                    const heightPct = Math.min(100, Math.max(2, (day.calories / calorieGraphData.maxCals) * 100));
                    const isOver = day.calories > targetCals + 100;
+                   const isSelected = selectedCalorieDate === day.dateStr;
+                   const accessibleLabel = day.calories > 0
+                     ? `${day.displayDate}, ${day.calories} kilocalories, ${day.calories > targetCals ? `${day.calories - targetCals} over target` : `${targetCals - day.calories} under target`}`
+                     : day.isFuture
+                     ? `${day.displayDate}, future day`
+                     : `${day.displayDate}, no data logged`;
+
                    return (
-                     <div key={i} className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end">
+                     <div 
+                       key={day.dateStr}
+                       role="button"
+                       tabIndex={0}
+                       aria-label={accessibleLabel}
+                       aria-pressed={isSelected}
+                       onClick={() => setSelectedCalorieDate(prev => prev === day.dateStr ? null : day.dateStr)}
+                       onKeyDown={(e) => {
+                         if (e.key === 'Enter' || e.key === ' ') {
+                           e.preventDefault();
+                           setSelectedCalorieDate(prev => prev === day.dateStr ? null : day.dateStr);
+                         }
+                       }}
+                       className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 rounded-sm"
+                     >
                         {day.calories > 0 ? (
-                           <div
-                             className={`w-full max-w-[12px] rounded-t-sm transition-all duration-500 group-hover:scale-105 opacity-100 relative flex justify-center ${isOver ? `${COLOR.danger.solid} shadow-[0_0_15px_var(--color-danger-ring)]` : `${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`}`}
-                             style={{ height: `${heightPct}%` }}
+                           <motion.div
+                             initial={prefersReducedMotion ? false : { scaleY: 0 }}
+                             animate={{ scaleY: 1 }}
+                             transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.35, delay: i * 0.035, ease: [0.16, 1, 0.3, 1] }}
+                             style={{ transformOrigin: 'bottom', height: `${heightPct}%` }}
+                             className={`w-full max-w-[12px] sm:max-w-[16px] lg:max-w-[20px] rounded-t-sm transition-all duration-300 relative flex justify-center ${
+                               isSelected ? 'ring-2 ring-white shadow-[0_0_15px_rgba(255,255,255,0.4)]' : 'group-hover:scale-105'
+                             } ${
+                               isOver 
+                                 ? `${COLOR.danger.solid} shadow-[0_0_15px_var(--color-danger-ring)]` 
+                                 : `${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`
+                             }`}
                            >
-                             <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter`}>
+                             <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter ${isSelected ? 'font-bold text-white' : ''}`}>
                                {day.calories}
                              </span>
-                           </div>
+                           </motion.div>
                         ) : day.isFuture ? (
-                            <div className={`w-[12px] h-[2px] ${SURFACE.subtle} opacity-30 ${RADIUS.full}`} />
+                            <div className={`w-3 h-1 rounded-full border border-zinc-800/80 bg-zinc-900/40 opacity-60 transition-all ${isSelected ? 'ring-1 ring-zinc-400' : ''}`} />
                          ) : (
-                            <div className={`w-[12px] h-[2px] ${SURFACE.default} ${RADIUS.full}`} />
+                            <div className={`w-3 h-1 rounded-full bg-zinc-800 border border-zinc-700/60 transition-all ${isSelected ? 'ring-1 ring-zinc-400' : ''}`} />
                          )}
-                         <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase ${day.calories > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? `${TEXT.disabled} opacity-40` : TEXT.tertiary}`}>{day.displayDate}</span>
+                         <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase transition-colors ${
+                           isSelected ? 'text-white font-bold' : day.calories > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? `${TEXT.disabled} opacity-40` : TEXT.tertiary
+                         }`}>
+                           {day.displayDate}
+                         </span>
                      </div>
-                   )
+                   );
                 })}
               </div>
             </div>
 
             <div className={`mt-2 pt-4 border-t ${BORDER.hairline} flex items-center justify-between`}>
               <span className={TYPE.label}>Projected Trend</span>
-              <span className={`${FONT.body} tracking-wide ${projectedWeightChange === 'Insufficient data' ? `text-sm font-semibold uppercase tracking-[0.08em] ${COLOR.danger.text}` : `text-xs ${TEXT.primary}`}`}>
+              <span className={`${FONT.body} tracking-wide ${projectedWeightChange === 'Insufficient data' ? `text-xs uppercase tracking-[0.08em] ${TEXT.tertiary}` : `text-xs ${TEXT.primary}`}`}>
                 {projectedWeightChange}
               </span>
             </div>
@@ -1823,19 +1941,27 @@ export function ProgressScreen({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.5 }}
           className="flex flex-col gap-4"
+          role="region"
+          aria-label="Daily Sleep Log, 7-day visualization"
         >
           <div className="flex justify-between items-end">
             <span className={SECTION_BADGE_CLASS}>
               Daily Sleep Log
             </span>
             {hasLoggedSleepToday ? (
-              <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-[var(--surface-default)] px-2.5 py-1 font-sans font-medium uppercase text-xs tracking-[0.06em] ${TEXT.tertiary}`}>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setSleepFormError(null); setShowSleepModal(true); }}
+                className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-2.5 py-1 font-sans font-medium uppercase text-xs tracking-[0.06em] ${TEXT.tertiary} transition-all active:scale-95`}
+                title="Edit or add sleep record"
+              >
                 Sleep Logged
-              </span>
+              </button>
             ) : (
               <button
+                type="button"
                 onClick={(e) => { e.stopPropagation(); setSleepFormError(null); setShowSleepModal(true); }}
-                className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} flex items-center gap-1 bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-3 py-1.5 ${RADIUS.full} transition-all border ${BORDER.hairline}`}
+                className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} flex items-center gap-1 bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-3 py-1.5 ${RADIUS.full} transition-all border ${BORDER.hairline} active:scale-95`}
               >
                 <Plus className="w-3 h-3" />
                 Add Record
@@ -1844,37 +1970,143 @@ export function ProgressScreen({
           </div>
 
           <div ref={sleepLogRef} className={`${CARD_RADIUS} border ${BORDER.hairline} ${BACKGROUND.surface} p-6 overflow-hidden relative group`}>
+            {/* Header Inspection Banner (fixed h-7 to prevent CLS) */}
+            <div className="h-7 mb-2 flex items-center justify-between border-b border-zinc-800/60 pb-1.5 text-xs transition-opacity duration-200">
+              {(() => {
+                const selectedDay = sleepGraphData.arr.find(d => d.dateStr === selectedSleepDate);
+                if (selectedDay) {
+                  if (selectedDay.minutes > 0) {
+                    return (
+                      <>
+                        <div className="flex items-center gap-1.5 text-xs text-white font-medium">
+                          <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse" />
+                          <span>{selectedDay.dayOfWeek} ({selectedDay.dateStr.slice(5)})</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs font-semibold text-white tabular-nums">
+                          <span>{formatSleepTime(selectedDay.minutes)}</span>
+                          {selectedDay.quality && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded font-normal bg-violet-950/80 text-violet-300 border border-violet-800/60">
+                              {selectedDay.quality}
+                            </span>
+                          )}
+                        </div>
+                      </>
+                    );
+                  }
+                  return (
+                    <>
+                      <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+                        <span>{selectedDay.dayOfWeek} ({selectedDay.dateStr.slice(5)})</span>
+                      </div>
+                      <span className="text-[11px] text-zinc-500">
+                        {selectedDay.isFuture ? "Future day · Awaiting data" : "No sleep logged"}
+                      </span>
+                    </>
+                  );
+                }
+                return (
+                  <>
+                    <span className="text-[11px] text-zinc-400 tracking-wide">
+                      Target: 8.0h / night (480 mins)
+                    </span>
+                    <span className="text-[10px] text-zinc-500 uppercase tracking-wider hidden sm:inline">
+                      Tap bar to inspect
+                    </span>
+                  </>
+                );
+              })()}
+            </div>
+
+            {/* Screen Reader Accessible Table Fallback */}
+            <div className="sr-only">
+              <table>
+                <caption>Daily Sleep Log, 7-day visualization</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Day</th>
+                    <th scope="col">Sleep Duration</th>
+                    <th scope="col">Target</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sleepGraphData.arr.map((day) => (
+                    <tr key={day.dateStr}>
+                      <td>{day.dayOfWeek} ({day.dateStr})</td>
+                      <td>{day.minutes > 0 ? formatSleepTime(day.minutes) : day.isFuture ? 'Future day' : 'No data logged'}</td>
+                      <td>8h 00m</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
             <div className="relative h-40 pt-4 pb-8 flex items-end justify-between space-x-1">
               <div className="absolute inset-x-0 bottom-8 top-4 flex items-end justify-between">
-                {/* Target Line at 8.0h (480 mins) */}
+                {/* Target Line at 8.0h (480 mins, label anchored on right) */}
                 <div
                   className="absolute left-0 right-0 z-0 pointer-events-none"
-                  style={{ bottom: `${(480 / Math.max(540, sleepGraphData.maxMins || 480)) * 100}%` }}
+                  style={{ bottom: `${(480 / Math.max(480, sleepGraphData.maxMins)) * 100}%` }}
                 >
-                  <div className={`absolute -top-3.5 left-0 font-sans tracking-widest text-[8px] ${TEXT.tertiary}`}>TARGET 8h</div>
+                  <div className={`absolute -top-3.5 right-0 text-right font-sans tracking-widest text-[8px] ${TEXT.tertiary}`}>
+                    TARGET 8h
+                  </div>
                   <div className={`absolute top-0 left-0 right-0 border-t border-dashed ${BORDER.strong}`} />
                 </div>
 
                 {sleepGraphData.arr.map((day, i) => {
-                  const maxM = Math.max(540, sleepGraphData.maxMins || 480);
+                  const maxM = Math.max(480, sleepGraphData.maxMins);
                   const heightPct = day.minutes > 0 ? Math.min(100, Math.max(4, (day.minutes / maxM) * 100)) : 0;
+                  const isSelected = selectedSleepDate === day.dateStr;
+                  const accessibleLabel = day.minutes > 0
+                    ? `${day.dayOfWeek}, ${formatSleepTime(day.minutes)}${day.quality ? `, ${day.quality} quality` : ''}`
+                    : day.isFuture
+                    ? `${day.dayOfWeek}, future day`
+                    : `${day.dayOfWeek}, no sleep logged`;
+
+                  const compactSleep = day.minutes > 0
+                    ? `${Math.floor(day.minutes / 60)}${day.minutes % 60 > 0 ? `h${day.minutes % 60}` : 'h'}`
+                    : '';
+
                   return (
-                    <div key={i} className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end">
+                    <div 
+                      key={day.dateStr}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={accessibleLabel}
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedSleepDate(prev => prev === day.dateStr ? null : day.dateStr)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedSleepDate(prev => prev === day.dateStr ? null : day.dateStr);
+                        }
+                      }}
+                      className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 rounded-sm"
+                    >
                       {day.minutes > 0 ? (
-                        <div
-                          className={`w-full max-w-[12px] rounded-t-sm transition-all duration-500 group-hover:scale-105 opacity-100 relative flex justify-center ${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`}
-                          style={{ height: `${heightPct}%` }}
+                        <motion.div
+                          initial={prefersReducedMotion ? false : { scaleY: 0 }}
+                          animate={{ scaleY: 1 }}
+                          transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.35, delay: i * 0.035, ease: [0.16, 1, 0.3, 1] }}
+                          style={{ transformOrigin: 'bottom', height: `${heightPct}%` }}
+                          className={`w-full max-w-[12px] sm:max-w-[16px] lg:max-w-[20px] rounded-t-sm transition-all duration-300 relative flex justify-center ${
+                            isSelected ? 'ring-2 ring-violet-400 shadow-[0_0_15px_rgba(168,85,247,0.4)]' : 'group-hover:scale-105'
+                          } ${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`}
                         >
-                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter`}>
-                            {formatSleepTime(day.minutes).replace(' 00m', '')}
+                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter ${isSelected ? 'font-bold text-white' : ''}`}>
+                            {compactSleep}
                           </span>
-                        </div>
+                        </motion.div>
                       ) : day.isFuture ? (
-                        <div className={`w-[12px] h-[2px] ${SURFACE.subtle} opacity-30 ${RADIUS.full}`} />
+                        <div className={`w-3 h-1 rounded-full border border-zinc-800/80 bg-zinc-900/40 opacity-60 transition-all ${isSelected ? 'ring-1 ring-zinc-400' : ''}`} />
                       ) : (
-                        <div className={`w-[12px] h-[2px] ${SURFACE.default} ${RADIUS.full}`} />
+                        <div className={`w-3 h-1 rounded-full bg-zinc-800 border border-zinc-700/60 transition-all ${isSelected ? 'ring-1 ring-zinc-400' : ''}`} />
                       )}
-                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase ${day.minutes > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? `${TEXT.disabled} opacity-40` : TEXT.disabled}`}>{day.dayOfWeek}</span>
+                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase transition-colors ${
+                        isSelected ? 'text-white font-bold' : day.minutes > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? `${TEXT.disabled} opacity-40` : TEXT.disabled
+                      }`}>
+                        {day.dayOfWeek}
+                      </span>
                     </div>
                   );
                 })}
@@ -1962,24 +2194,37 @@ export function ProgressScreen({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.6 }}
           className="flex flex-col gap-4"
+          role="region"
+          aria-label="Weekly Weight Trend, 7-week history"
         >
           <div className="flex justify-between items-end">
             <span className={SECTION_BADGE_CLASS}>
               Weekly Weight Trend
             </span>
             {hasLoggedWeightThisWeek ? (
-              <span className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-[var(--surface-default)] px-2.5 py-1 font-sans font-medium uppercase text-xs tracking-[0.06em] ${TEXT.tertiary}`}>
-                Weight Logged
-              </span>
-            ) : (
               <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   setWeightValue(toDisplayWeight(Math.round(answers.weight) || 75));
                   setWeightFormError(null);
                   setShowWeightModal(true);
                 }}
-                className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} flex items-center gap-1 bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-3 py-1.5 ${RADIUS.full} transition-all border ${BORDER.hairline}`}
+                className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-2.5 py-1 font-sans font-medium uppercase text-xs tracking-[0.06em] ${TEXT.tertiary} transition-all active:scale-95`}
+                title="Edit or add weight log"
+              >
+                Weight Logged
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setWeightValue(toDisplayWeight(Math.round(answers.weight) || 75));
+                  setWeightFormError(null);
+                  setShowWeightModal(true);
+                }}
+                className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} flex items-center gap-1 bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-3 py-1.5 ${RADIUS.full} transition-all border ${BORDER.hairline} active:scale-95`}
               >
                 <Plus className="w-3 h-3" />
                 Add Record
@@ -1988,8 +2233,91 @@ export function ProgressScreen({
           </div>
 
           <div ref={weightLogRef} className={`${CARD_RADIUS} border ${BORDER.hairline} ${BACKGROUND.surface} p-6 overflow-hidden relative group`}>
+            {/* Header Inspection Banner (fixed h-7 to prevent CLS) */}
+            <div className="h-7 mb-2 flex items-center justify-between border-b border-zinc-800/60 pb-1.5 text-xs transition-opacity duration-200">
+              {(() => {
+                const selectedBucket = weightGraphData.arr.find(b => b.weekKey === selectedWeekKey);
+                if (selectedBucket) {
+                  if (selectedBucket.weight > 0) {
+                    return (
+                      <>
+                        <div className="flex items-center gap-1.5 text-xs text-white font-medium">
+                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                          <span>{selectedBucket.fullLabel}</span>
+                          <span className="text-[10px] text-zinc-400 font-normal hidden sm:inline">({selectedBucket.dayRange})</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs font-semibold text-white tabular-nums">
+                          <span>{formatWeightPref(selectedBucket.weight)}</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded font-normal bg-zinc-800 text-zinc-300 border border-zinc-700/60">
+                            {selectedBucket.entriesCount} {selectedBucket.entriesCount === 1 ? 'day' : 'days'}
+                          </span>
+                        </div>
+                      </>
+                    );
+                  }
+                  return (
+                    <>
+                      <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+                        <span>{selectedBucket.fullLabel}</span>
+                        <span className="text-[10px] text-zinc-500 font-normal hidden sm:inline">({selectedBucket.dayRange})</span>
+                      </div>
+                      <span className="text-[11px] text-zinc-500">No weight logged</span>
+                    </>
+                  );
+                }
+                return (
+                  <>
+                    <span className="text-[11px] text-zinc-400 tracking-wide">
+                      7-Week Historical Trend · Unit: {weightUnitLabel}
+                    </span>
+                    <span className="text-[10px] text-zinc-500 uppercase tracking-wider hidden sm:inline">
+                      Tap bar to inspect
+                    </span>
+                  </>
+                );
+              })()}
+            </div>
+
+            {/* Screen Reader Accessible Table Fallback */}
+            <div className="sr-only">
+              <table>
+                <caption>Weekly Weight Trend, 7-week history</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Week</th>
+                    <th scope="col">Average Weight</th>
+                    <th scope="col">Entries</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {weightGraphData.arr.map((bucket) => (
+                    <tr key={bucket.weekKey}>
+                      <td>{bucket.fullLabel} ({bucket.dayRange})</td>
+                      <td>{bucket.weight > 0 ? formatWeightPref(bucket.weight) : 'No weight logged'}</td>
+                      <td>{bucket.entriesCount} days</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
             <div className="relative h-40 pt-4 pb-8 flex items-end justify-between space-x-1">
               <div className="absolute inset-x-0 bottom-8 top-4 flex items-end justify-between">
+                {/* Optional Target Weight Line when target is within chart range */}
+                {answers.targetWeight != null && isFinite(answers.targetWeight) && answers.targetWeight >= weightGraphData.minW && answers.targetWeight <= weightGraphData.maxW && (
+                  <div
+                    className="absolute left-0 right-0 z-0 pointer-events-none"
+                    style={{
+                      bottom: `${weightGraphData.maxW === weightGraphData.minW ? 50 : 10 + Math.max(0, Math.min(1, (answers.targetWeight - weightGraphData.minW) / (weightGraphData.maxW - weightGraphData.minW))) * 90}%`
+                    }}
+                  >
+                    <div className={`absolute -top-3.5 right-0 text-right font-sans tracking-widest text-[8px] ${TEXT.tertiary} pr-1`}>
+                      GOAL {formatWeightPref(answers.targetWeight)}
+                    </div>
+                    <div className={`absolute top-0 left-0 right-0 border-t border-dashed ${BORDER.strong}`} />
+                  </div>
+                )}
+
                 {weightGraphData.arr.map((bucket, i) => {
                   let heightPct = 0;
                   if (bucket.weight > 0) {
@@ -2002,29 +2330,61 @@ export function ProgressScreen({
                     }
                   }
 
-                  const tooltipText = bucket.weight > 0
-                    ? `${bucket.fullLabel} (${bucket.dayRange})\nAvg: ${formatWeightPref(bucket.weight)} (${bucket.entriesCount} ${bucket.entriesCount === 1 ? 'day' : 'days'})`
-                    : `${bucket.fullLabel} (${bucket.dayRange})\nNo weight logged`;
+                  const isSelected = selectedWeekKey === bucket.weekKey;
+                  const accessibleLabel = bucket.weight > 0
+                    ? `${bucket.fullLabel}, average ${formatWeightPref(bucket.weight)}, ${bucket.entriesCount} ${bucket.entriesCount === 1 ? 'day' : 'days'}`
+                    : `${bucket.fullLabel}, no weight logged`;
+
+                  const compactWeight = bucket.weight > 0
+                    ? (isLbs ? (bucket.weight * LBS_PER_KG).toFixed(1) : bucket.weight.toFixed(1))
+                    : '';
 
                   return (
                     <div
-                      key={i}
-                      title={tooltipText}
-                      className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end cursor-default"
+                      key={bucket.weekKey}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={accessibleLabel}
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedWeekKey(prev => prev === bucket.weekKey ? null : bucket.weekKey)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedWeekKey(prev => prev === bucket.weekKey ? null : bucket.weekKey);
+                        }
+                      }}
+                      className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 rounded-sm"
                     >
                       {bucket.weight > 0 ? (
-                        <div
-                          className={`w-full max-w-[12px] rounded-t-sm transition-all duration-500 group-hover:scale-105 opacity-100 relative flex justify-center ${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`}
-                          style={{ height: `${heightPct}%` }}
+                        <motion.div
+                          initial={prefersReducedMotion ? false : { scaleY: 0 }}
+                          animate={{ scaleY: 1 }}
+                          transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.35, delay: i * 0.035, ease: [0.16, 1, 0.3, 1] }}
+                          style={{ transformOrigin: 'bottom', height: `${heightPct}%` }}
+                          className={`w-full max-w-[12px] sm:max-w-[16px] lg:max-w-[20px] rounded-t-sm transition-all duration-300 relative flex justify-center ${
+                            isSelected 
+                              ? 'ring-2 ring-white shadow-[0_0_15px_rgba(255,255,255,0.4)]' 
+                              : bucket.isCurrentWeek 
+                              ? 'ring-1 ring-zinc-500/80 shadow-[0_0_8px_rgba(255,255,255,0.15)] group-hover:scale-105'
+                              : 'group-hover:scale-105'
+                          } ${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`}
                         >
-                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter`}>
-                            {formatWeightPref(bucket.weight)}
+                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter ${isSelected ? 'font-bold text-white' : ''}`}>
+                            {compactWeight}
                           </span>
-                        </div>
+                        </motion.div>
                       ) : (
-                        <div className={`w-[12px] h-[2px] ${SURFACE.default} opacity-40 ${RADIUS.full}`} />
+                        <div className={`w-3 h-1 rounded-full bg-zinc-800 border border-zinc-700/60 transition-all ${isSelected ? 'ring-1 ring-zinc-400' : ''}`} />
                       )}
-                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase ${bucket.isCurrentWeek ? `${TEXT.primary} font-semibold` : bucket.weight > 0 ? `${TEXT.primary} font-medium` : `${TEXT.disabled} opacity-40`}`}>
+                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase transition-colors ${
+                        isSelected 
+                          ? 'text-white font-bold' 
+                          : bucket.isCurrentWeek 
+                          ? `${TEXT.primary} font-semibold` 
+                          : bucket.weight > 0 
+                          ? `${TEXT.primary} font-medium` 
+                          : `${TEXT.disabled} opacity-40`
+                      }`}>
                         {bucket.weekLabel}
                       </span>
                     </div>
@@ -2119,6 +2479,9 @@ export function ProgressScreen({
     hasLoggedWeightThisWeek,
     hasLoggedSleepToday,
     adherence,
+    selectedCalorieDate,
+    selectedSleepDate,
+    selectedWeekKey,
     onDeleteWeightLog,
     onDeleteSleepLog,
     onDeleteFoodLog,
