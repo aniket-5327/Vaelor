@@ -234,7 +234,13 @@ export interface WorkoutLog {
   recommendedSets: number; // snapshot of what was recommended at log time, for history/progression — not re-derived later
   timestamp: number;
   adherenceDay?: string;
-  setLoads?: number[]; // load in kg for each performed set (0.5 kg increments, bounded 0–300 kg)
+  setLoads?: number[]; // load in kg for each performed set (0.5 kg increments, bounded 0–500 kg in storage)
+  /**
+   * Qualitative effort rating: 1 (Very Light), 2 (Light), 3 (Moderate), 4 (Hard), 5 (Max Effort / Failure).
+   * Missing/undefined means unknown/unrecorded (never treated as 0).
+   * For single-exercise logs, represents exercise-level effort; for template sessions, represents overall session effort.
+   */
+  intensity?: 1 | 2 | 3 | 4 | 5;
 }
 
 export interface WeeklyTrainingSummary {

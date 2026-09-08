@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { X, Minus, Plus, ArrowLeft, ArrowRight, Check } from "lucide-react";
-import { OnboardingAnswers, WorkoutLog, ActiveProtocol } from "../../types";
+import { OnboardingAnswers, WorkoutLog, ActiveProtocol, Exercise } from "../../types";
 import { WorkoutTemplate } from "../../utils/workoutTemplates";
 import { computeRecommendedSets } from "../../utils/trainingEngine";
 import { formatSetCount, formatLoadKg } from "../../utils/formatters";
@@ -11,6 +11,13 @@ import { RADIUS, CARD_RADIUS } from "../../styles/radii";
 import { ELEVATION } from "../../styles/elevation";
 import { FONT } from "../../styles/typography";
 import { button } from "../../styles/buttons";
+import { resolveExerciseByNameOrAlias } from "../../utils/exerciseSearch";
+import { getExerciseLoadMetadata, mapPrefillLoads, formatExerciseSetLoad } from "../../utils/trainingLoadMetadata";
+
+export interface TemplateSessionModalTestHooks {
+  setSessionIntensity: (val: 1 | 2 | 3 | 4 | 5) => void;
+  saveSession: () => void;
+}
 
 interface TemplateSessionModalProps {
   template: WorkoutTemplate;
@@ -23,6 +30,10 @@ interface TemplateSessionModalProps {
   isPremium: boolean;
   onSave: (logs: WorkoutLog[]) => void;
   onCancel: () => void;
+  /** Optional initial session effort/intensity rating (defaults to 3) */
+  initialIntensity?: 1 | 2 | 3 | 4 | 5;
+  /** Internal test hooks for behavioral test verification without external DOM simulation */
+  _testHooks?: (hooks: TemplateSessionModalTestHooks) => void;
 }
 
 type Step = "overview" | "loads";
@@ -38,8 +49,11 @@ export function TemplateSessionModal({
   isPremium,
   onSave,
   onCancel,
+  initialIntensity,
+  _testHooks,
 }: TemplateSessionModalProps) {
   const [sets, setSets] = useState<number[]>(() => template.items.map((item) => item.targetSets));
+  const [sessionIntensity, setSessionIntensity] = useState<1 | 2 | 3 | 4 | 5>(initialIntensity ?? 3);
   const [step, setStep] = useState<Step>("overview");
   const [currentActiveIdx, setCurrentActiveIdx] = useState(0);
   const [currentSetIdx, setCurrentSetIdx] = useState(0);
@@ -67,6 +81,22 @@ export function TemplateSessionModal({
     return template.items.map((_, i) => i).filter((i) => sets[i] > 0);
   }, [template.items, sets]);
 
+  const exerciseMetadataList = useMemo(() => {
+    return template.items.map((item) => {
+      const fallback: Exercise = {
+        name: item.exerciseName,
+        muscleGroup: "Full Body",
+        equipment: "Barbell",
+      };
+      const resolved = resolveExerciseByNameOrAlias(item.exerciseName) ?? fallback;
+      return getExerciseLoadMetadata(resolved);
+    });
+  }, [template.items]);
+
+  const activeIndicesWithLoads = useMemo(() => {
+    return activeIndices.filter((i) => exerciseMetadataList[i]?.behavior !== "bodyweight_only");
+  }, [activeIndices, exerciseMetadataList]);
+
   const canProceed = activeIndices.length > 0 && !isSaving;
 
   // Helper to get previous load for an exercise
@@ -79,31 +109,29 @@ export function TemplateSessionModal({
 
   const getMappedLoadsForExercise = (exerciseName: string, count: number): number[] => {
     const lastLog = getLastLogForExercise(exerciseName);
-    if (lastLog && Array.isArray(lastLog.setLoads) && lastLog.setLoads.length > 0) {
-      const prev = lastLog.setLoads;
-      if (count <= prev.length) {
-        return prev.slice(0, count);
-      }
-      const lastVal = prev[prev.length - 1] ?? 0;
-      const res = [...prev];
-      while (res.length < count) {
-        res.push(lastVal);
-      }
-      return res;
-    }
-    return Array(count).fill(0);
+    return mapPrefillLoads(lastLog?.setLoads, count);
   };
 
   const handleStartLoads = () => {
     const initialMap: Record<number, number[]> = {};
     activeIndices.forEach((i) => {
-      initialMap[i] = getMappedLoadsForExercise(template.items[i].exerciseName, sets[i]);
+      if (exerciseMetadataList[i]?.behavior === "bodyweight_only") {
+        initialMap[i] = Array(sets[i]).fill(0);
+      } else {
+        initialMap[i] = getMappedLoadsForExercise(template.items[i].exerciseName, sets[i]);
+      }
     });
     setExerciseLoads(initialMap);
+
+    if (activeIndicesWithLoads.length === 0) {
+      handleFinalSave(initialMap);
+      return;
+    }
+
     setCurrentActiveIdx(0);
     setCurrentSetIdx(0);
 
-    const firstItem = template.items[activeIndices[0]];
+    const firstItem = template.items[activeIndicesWithLoads[0]];
     const hasPrev = getLastLogForExercise(firstItem.exerciseName) !== null;
     setSubStep(hasPrev ? "confirm" : "slider");
     setStep("loads");
@@ -122,14 +150,35 @@ export function TemplateSessionModal({
       recommendedSets: recommendedByIndex[itemIdx],
       timestamp: now + seq, // preserves template order in history
       setLoads: finalMap[itemIdx] ?? Array(sets[itemIdx]).fill(0),
+      intensity: sessionIntensity,
     }));
 
     onSave(logs);
   };
 
+  if (_testHooks) {
+    _testHooks({
+      setSessionIntensity,
+      saveSession: () => {
+        const initialMap: Record<number, number[]> = {};
+        activeIndices.forEach((i) => {
+          initialMap[i] = Array(sets[i] ?? 3).fill(0);
+        });
+        handleFinalSave(initialMap);
+      },
+    });
+  }
+
   // Active exercise properties in "loads" step
-  const currentItemIdx = activeIndices[currentActiveIdx] ?? 0;
+  const currentItemIdx = activeIndicesWithLoads[currentActiveIdx] ?? 0;
   const currentItem = template.items[currentItemIdx];
+  const currentLoadMeta = exerciseMetadataList[currentItemIdx] ?? {
+    behavior: "external_load",
+    maxLoadKg: 300,
+    stepKg: 0.5,
+    unitLabel: "kg",
+    allowsAddedLoad: true,
+  };
   const currentNumSets = sets[currentItemIdx] ?? 0;
   const currentLastLog = currentItem ? getLastLogForExercise(currentItem.exerciseName) : null;
   const currentHasPrev = currentLastLog !== null;
@@ -138,7 +187,9 @@ export function TemplateSessionModal({
   const currentSetLoad = currentExerciseLoads[currentSetIdx] ?? 0;
 
   const updateCurrentSetLoad = (val: number) => {
-    const clamped = Math.min(300, Math.max(0, Math.round(val * 2) / 2));
+    // Instruction 7: Never silently clamp historical values that exceed practical ceiling
+    const effectiveMax = Math.max(currentLoadMeta.maxLoadKg, currentSetLoad);
+    const clamped = Math.min(effectiveMax, Math.max(0, Math.round(val * 2) / 2));
     setExerciseLoads((prev) => {
       const nextArr = [...(prev[currentItemIdx] ?? Array(currentNumSets).fill(0))];
       nextArr[currentSetIdx] = clamped;
@@ -151,9 +202,9 @@ export function TemplateSessionModal({
     const nextMap = { ...exerciseLoads, [currentItemIdx]: mapped };
     setExerciseLoads(nextMap);
 
-    if (currentActiveIdx < activeIndices.length - 1) {
+    if (currentActiveIdx < activeIndicesWithLoads.length - 1) {
       const nextActiveIdx = currentActiveIdx + 1;
-      const nextItem = template.items[activeIndices[nextActiveIdx]];
+      const nextItem = template.items[activeIndicesWithLoads[nextActiveIdx]];
       const nextHasPrev = getLastLogForExercise(nextItem.exerciseName) !== null;
       setCurrentActiveIdx(nextActiveIdx);
       setCurrentSetIdx(0);
@@ -178,9 +229,9 @@ export function TemplateSessionModal({
       setCurrentSetIdx(nextSetIdx);
     } else {
       // Completed all sets for this exercise
-      if (currentActiveIdx < activeIndices.length - 1) {
+      if (currentActiveIdx < activeIndicesWithLoads.length - 1) {
         const nextActiveIdx = currentActiveIdx + 1;
-        const nextItem = template.items[activeIndices[nextActiveIdx]];
+        const nextItem = template.items[activeIndicesWithLoads[nextActiveIdx]];
         const nextHasPrev = getLastLogForExercise(nextItem.exerciseName) !== null;
         setCurrentActiveIdx(nextActiveIdx);
         setCurrentSetIdx(0);
@@ -198,7 +249,7 @@ export function TemplateSessionModal({
       setSubStep("confirm");
     } else if (currentActiveIdx > 0) {
       const prevActiveIdx = currentActiveIdx - 1;
-      const prevItem = template.items[activeIndices[prevActiveIdx]];
+      const prevItem = template.items[activeIndicesWithLoads[prevActiveIdx]];
       const prevHasPrev = getLastLogForExercise(prevItem.exerciseName) !== null;
       setCurrentActiveIdx(prevActiveIdx);
       setCurrentSetIdx(0);
@@ -220,7 +271,7 @@ export function TemplateSessionModal({
             <span className={`text-sm font-semibold ${TEXT.primary} truncate`}>{template.name}</span>
             {step === "loads" && (
               <span className={`text-xs ${COLOR.info.text} font-medium tracking-wide truncate`}>
-                Exercise {currentActiveIdx + 1} of {activeIndices.length} · {currentItem?.exerciseName}
+                Exercise {currentActiveIdx + 1} of {activeIndicesWithLoads.length} · {currentItem?.exerciseName}
               </span>
             )}
           </div>
@@ -244,7 +295,9 @@ export function TemplateSessionModal({
                     <span className={`text-sm ${TEXT.primary} truncate`}>{item.exerciseName}</span>
                     {isPremium && (
                       <span className={`text-xs ${TEXT.tertiary} ${FONT.body}`}>
-                        Recommended {formatSetCount(recommendedByIndex[i])}
+                        {recoveryData?.calibrationComplete
+                          ? `Recommended ${formatSetCount(recommendedByIndex[i])}`
+                          : `Calibrating (Day ${recoveryData?.calibrationProgressDays ?? 0}/${recoveryData?.calibrationRequiredDays ?? 7})`}
                       </span>
                     )}
                   </div>
@@ -269,6 +322,43 @@ export function TemplateSessionModal({
                   </div>
                 </div>
               ))}
+
+              {/* Session Effort / Intensity Selector */}
+              <div className={`mt-2 p-3.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-2`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex flex-col">
+                    <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>
+                      Session Effort
+                    </span>
+                    <span className={`text-[10px] ${TEXT.tertiary}`}>
+                      Overall effort applied to template session
+                    </span>
+                  </div>
+                  <span className={`text-xs ${TEXT.secondary} font-medium`}>
+                    {sessionIntensity === 1 && "1 · Very Light"}
+                    {sessionIntensity === 2 && "2 · Light"}
+                    {sessionIntensity === 3 && "3 · Moderate"}
+                    {sessionIntensity === 4 && "4 · Hard"}
+                    {sessionIntensity === 5 && "5 · Max Effort / Failure"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 gap-2">
+                  {([1, 2, 3, 4, 5] as const).map((level) => (
+                    <button
+                      key={level}
+                      type="button"
+                      onClick={() => setSessionIntensity(level)}
+                      className={`py-2 ${RADIUS.md} border text-xs font-semibold transition-all ${
+                        sessionIntensity === level
+                          ? `${SURFACE.default} border-[var(--color-info)] ${COLOR.info.text} shadow-[0_0_10px_var(--icon-badge-glow-info-soft)]`
+                          : `${SURFACE.subtle} ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary}`
+                      }`}
+                    >
+                      {level}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
             <div className={`px-4 py-3 border-t ${BORDER.hairline} shrink-0`}>
@@ -277,8 +367,8 @@ export function TemplateSessionModal({
                 disabled={!canProceed}
                 className={`w-full ${button("primary", "lg")} uppercase tracking-[0.15em] text-xs disabled:opacity-60 flex items-center justify-center gap-2`}
               >
-                Continue to Loads
-                <ArrowRight className="w-4 h-4" />
+                {activeIndicesWithLoads.length === 0 ? "Log Workout" : "Continue to Loads"}
+                {activeIndicesWithLoads.length > 0 && <ArrowRight className="w-4 h-4" />}
               </button>
             </div>
           </>
@@ -289,7 +379,7 @@ export function TemplateSessionModal({
               <div className="flex flex-col gap-5">
                 <div className="flex flex-col gap-1">
                   <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>
-                    Exercise {currentActiveIdx + 1} of {activeIndices.length}
+                    Exercise {currentActiveIdx + 1} of {activeIndicesWithLoads.length}
                   </span>
                   <span className={`text-lg font-semibold ${TEXT.primary}`}>
                     {currentItem.exerciseName}
@@ -304,7 +394,7 @@ export function TemplateSessionModal({
                     Previous Load
                   </span>
                   <p className={`text-xs ${TEXT.secondary} leading-relaxed font-mono`}>
-                    {currentLastLog.setLoads!.map((w, i) => `Set ${i + 1}: ${formatLoadKg(w)}`).join(" · ")}
+                    {currentLastLog.setLoads!.map((w, i) => `Set ${i + 1}: ${formatExerciseSetLoad(w, currentLoadMeta)}`).join(" · ")}
                   </p>
                 </div>
 
@@ -317,7 +407,7 @@ export function TemplateSessionModal({
                     <Check className="w-4 h-4" />
                     {isSaving
                       ? "Logging…"
-                      : currentActiveIdx === activeIndices.length - 1
+                      : currentActiveIdx === activeIndicesWithLoads.length - 1
                       ? "Keep Same & Log Workout"
                       : "Keep Same & Next Exercise"}
                   </button>
@@ -351,11 +441,26 @@ export function TemplateSessionModal({
                   <span className={`text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
                     {currentItem.exerciseName} · Set {currentSetIdx + 1} of {currentNumSets}
                   </span>
-                  <span className={`${FONT.display} text-5xl font-semibold ${TEXT.primary} tabular-nums`}>
-                    {formatLoadKg(currentSetLoad)}
-                  </span>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className={`${FONT.display} text-5xl font-semibold ${TEXT.primary} tabular-nums`}>
+                      {currentLoadMeta.behavior === "bodyweight_plus_load" && currentSetLoad > 0 ? "+" : ""}
+                      {formatLoadKg(currentSetLoad)}
+                    </span>
+                    <span className={`text-xs ${COLOR.info.text} font-semibold uppercase tracking-wider`}>
+                      {currentLoadMeta.unitLabel}
+                    </span>
+                  </div>
+                  {currentLoadMeta.behavior === "dumbbell" && (
+                    <span className={`text-[11px] ${COLOR.info.text} font-medium`}>
+                      Enter weight of ONE dumbbell (one hand)
+                    </span>
+                  )}
                   <span className={`text-xs ${TEXT.tertiary}`}>
-                    {currentSetLoad === 0 ? "Bodyweight / Unweighted" : `${formatSetCount(currentNumSets)} total`}
+                    {currentSetLoad === 0
+                      ? currentLoadMeta.behavior === "bodyweight_plus_load"
+                        ? "Bodyweight only (no added load)"
+                        : "Unweighted"
+                      : `${formatSetCount(currentNumSets)} total`}
                   </span>
                 </div>
 
@@ -364,18 +469,18 @@ export function TemplateSessionModal({
                   <div className="flex items-center gap-3 w-full">
                     <button
                       type="button"
-                      onClick={() => updateCurrentSetLoad(currentSetLoad - 0.5)}
+                      onClick={() => updateCurrentSetLoad(currentSetLoad - (currentLoadMeta.stepKg || 0.5))}
                       disabled={currentSetLoad <= 0}
                       className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold shrink-0`}
                     >
-                      -0.5
+                      -{currentLoadMeta.stepKg || 0.5}
                     </button>
                     <div className="flex-1 px-1">
                       <input
                         type="range"
                         min={0}
-                        max={300}
-                        step={0.5}
+                        max={Math.max(currentLoadMeta.maxLoadKg, currentSetLoad)}
+                        step={currentLoadMeta.stepKg || 0.5}
                         value={currentSetLoad}
                         onChange={(e) => updateCurrentSetLoad(parseFloat(e.target.value))}
                         className="w-full accent-[var(--color-info)] h-2 bg-[var(--surface-default)] rounded-lg cursor-pointer transition-all"
@@ -383,18 +488,18 @@ export function TemplateSessionModal({
                     </div>
                     <button
                       type="button"
-                      onClick={() => updateCurrentSetLoad(currentSetLoad + 0.5)}
-                      disabled={currentSetLoad >= 300}
+                      onClick={() => updateCurrentSetLoad(currentSetLoad + (currentLoadMeta.stepKg || 0.5))}
+                      disabled={currentSetLoad >= Math.max(currentLoadMeta.maxLoadKg, currentSetLoad)}
                       className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold shrink-0`}
                     >
-                      +0.5
+                      +{currentLoadMeta.stepKg || 0.5}
                     </button>
                   </div>
 
                   <div className="flex justify-between text-[11px] text-[var(--text-disabled)] px-1">
                     <span>0.0 kg</span>
-                    <span>150.0 kg</span>
-                    <span>300.0 kg</span>
+                    <span>{(Math.max(currentLoadMeta.maxLoadKg, currentSetLoad) / 2).toFixed(1)} kg</span>
+                    <span>{Math.max(currentLoadMeta.maxLoadKg, currentSetLoad).toFixed(1)} kg</span>
                   </div>
                 </div>
 
@@ -418,10 +523,10 @@ export function TemplateSessionModal({
                       ? "Logging…"
                       : currentSetIdx < currentNumSets - 1
                       ? `Next (Set ${currentSetIdx + 2})`
-                      : currentActiveIdx < activeIndices.length - 1
+                      : currentActiveIdx < activeIndicesWithLoads.length - 1
                       ? "Next Exercise"
                       : "Log Workout"}
-                    {(currentSetIdx < currentNumSets - 1 || currentActiveIdx < activeIndices.length - 1) && (
+                    {(currentSetIdx < currentNumSets - 1 || currentActiveIdx < activeIndicesWithLoads.length - 1) && (
                       <ArrowRight className="w-4 h-4" />
                     )}
                   </button>

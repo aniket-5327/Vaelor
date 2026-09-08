@@ -284,3 +284,269 @@ Acceptance is last by repository rule. The implementation task that follows this
 **Unverified:** Production Firestore contents were not inspected; live user snapshot distribution and any external migration tooling remain unverified. The exact product policy for historical snapshots and partial first calendar weeks is intentionally left for measured implementation/spec review rather than invented here.
 
 **Verification:** Repository process files, current source excerpts, current package scripts, and the historical journey-week commit were read from the live `main` tree before this task was appended. No application code or production tests were changed.
+
+---
+
+### Task 44 — Modular Training Load Metadata, Bodyweight/Dumbbell Semantics, Exercise-Level Intensity, and Calibration Safety Gate
+
+**Status:** OPEN — specification written 2026-09-08 after independent repository audit + Anti-Gravity audit reconciliation. No implementation performed.
+
+### OBJECTIVE
+
+Implement modular exercise-load metadata resolution (`getExerciseLoadMetadata`), calibrate practical load slider ceilings per exercise category, enforce correct bodyweight and single-hand dumbbell load semantics without altering historical logs or calculations, introduce a 1–5 exercise-level qualitative effort/intensity rating on `WorkoutLog`, and gate training set recommendations behind the canonical 7-day Recovery calibration state (`recoveryData.calibrationComplete`).
+
+### FILES IN SCOPE
+
+```text
+src/types.ts
+src/utils/trainingLoadMetadata.ts (NEW)
+src/components/Training/WorkoutLogModal.tsx
+src/components/Training/TemplateSessionModal.tsx
+src/components/TrainingScreen.tsx
+src/utils/storageSync.ts
+src/utils/trainingLoadMetadata.test.ts (NEW)
+src/utils/storageSync.test.ts
+src/utils/trainingIntelligence.test.ts
+```
+
+Nothing else unless measurement proves a directly required dependency; stop and document any additional file before modifying it.
+
+### WHY
+
+The Training feature currently exhibits five distinct load-logging and gating limitations:
+
+1. **Unbounded global 300 kg slider across all 382 exercises**:
+   In `src/components/Training/WorkoutLogModal.tsx:141-148`:
+   ```ts
+   const updateCurrentLoad = (val: number) => {
+     const clamped = Math.min(300, Math.max(0, Math.round(val * 2) / 2));
+     setSetLoads((prev) => {
+       const next = [...prev];
+       next[currentSetIndex] = clamped;
+       return next;
+     });
+   };
+   ```
+   and lines 331-335:
+   ```tsx
+   <input
+     type="range"
+     min={0}
+     max={300}
+     step={0.5}
+     value={currentLoad}
+     onChange={(e) => updateCurrentLoad(parseFloat(e.target.value))}
+     className="w-full accent-[var(--color-info)] h-2 bg-[var(--surface-default)] rounded-lg cursor-pointer transition-all"
+   />
+   ```
+   and identical lines in `src/components/Training/TemplateSessionModal.tsx:141-147` and `375-380`.
+   Lateral raises, dumbbell bicep curls, rear delt flies, wrist curls, and planks are presented with a 300 kg ceiling, making granular load adjustment difficult on touchscreen sliders and allowing physically absurd entries.
+
+2. **Bodyweight load behavior confusion**:
+   In `src/components/Training/WorkoutLogModal.tsx:314`:
+   ```tsx
+   {currentLoad === 0 ? "Bodyweight / Unweighted" : `${formatSetCount(setsPerformed)} total`}
+   ```
+   and in `src/components/Training/TemplateSessionModal.tsx:358`:
+   ```tsx
+   {currentSetLoad === 0 ? "Bodyweight / Unweighted" : `${formatSetCount(currentNumSets)} total`}
+   ```
+   30 pure bodyweight exercises (e.g. `Plank`, `Burpee`, `Ab Wheel Rollout`, `Bodyweight Squat`) present a load slider where external resistance has no physiological meaning. 34 bodyweight-plus-load exercises (e.g. `Pull-Up`, `Dip`, `Push-Up`) do not clarify whether the entered number is total weight (bodyweight + load) or just added weight (weight belt/vest).
+
+3. **Dumbbell load ambiguity (single dumbbell vs pair)**:
+   The catalog has 93 dumbbell exercises. Nowhere in `WorkoutLogModal.tsx`, `TemplateSessionModal.tsx`, or `src/utils/formatters.ts:16-20` is it stated whether a user logging dumbbell bench press with two 25 kg dumbbells enters 25 kg or 50 kg. Standard strength-training and progressive-overload tracking convention requires "weight of ONE dumbbell / ONE working hand" (`25 kg (each hand)`).
+
+4. **Missing exertion / intensity rating**:
+   In `src/types.ts:230-238`:
+   ```ts
+   export interface WorkoutLog {
+     id: string;
+     exerciseName: string; // matches Exercise.name in trainingDatabase.ts
+     setsPerformed: number;
+     recommendedSets: number; // snapshot of what was recommended at log time, for history/progression — not re-derived later
+     timestamp: number;
+     adherenceDay?: string;
+     setLoads?: number[]; // load in kg for each performed set (0.5 kg increments, bounded 0–300 kg)
+   }
+   ```
+   There is no qualitative exertion indicator. Repetition tracking was deliberately rejected to preserve Vaelor's frictionless, rapid set logging. A 1–5 qualitative exercise-level effort/intensity selector (RIR proxy) provides session-level fatigue and intensity tracking with a single tap.
+
+5. **Calibration safety gate on Training set recommendations**:
+   In `src/utils/trainingEngine.ts:170-176`:
+   ```ts
+   if (
+     recoveryData &&
+     recoveryData.calibrationComplete &&
+     !recoveryData.isLocked &&
+     recoveryData.hasData &&
+     recoveryData.confidence !== 'Low'
+   ) {
+   ```
+   While `computeRecommendedSets` checks `recoveryData.calibrationComplete` before applying the downward recovery brake, the Training screen and modals (`WorkoutLogModal.tsx:51-57` and `TrainingScreen.tsx`) do not surface the calibration state to the user. When calibration is incomplete, users are shown set recommendations that appear fully calibrated even though baseline physiology is still being established. Training set recommendations must be gated by the canonical 7-day calibration state (`recoveryData.calibrationComplete`), with clear user feedback during calibration.
+
+### ENGINEERING DECISION
+
+**Decision boundary 1 — Modular Metadata Resolver (`getExerciseLoadMetadata(exercise: Exercise)`).**
+- *Rejected*: Adding `loadType: 'bodyweight_only' | 'bodyweight_plus_load' | 'dumbbell' | 'external_load'`, `maxLoadKg`, and `stepKg` directly to `Exercise` in `src/types.ts` and editing all 382 records in `src/utils/trainingDatabase.ts`. Also rejected: string-based lookup in the resolver.
+- *Reason*: Option A touches 382 catalog lines in `trainingDatabase.ts`, impacts 11 importing files, expands bundle size, introduces merge risk, and churns test fixtures. String-based lookup is ambiguous and duplicates catalog resolution already performed at UI call sites.
+- *Selected*: A dedicated, modular helper `src/utils/trainingLoadMetadata.ts` exporting `getExerciseLoadMetadata(exercise: Exercise): ExerciseLoadMetadata`. UI callers pass the already-resolved `Exercise` object. Uses catalog `equipment` as default (`Dumbbell` -> `dumbbell`, `Bodyweight` -> `bodyweight_only` vs `bodyweight_plus_load` ID set, other -> `external_load`) with explicit overrides for catalog misclassifications (`svend-press`, `plate-pinch-hold`, etc.). Touches 0 lines of catalog data, guarantees 100% backward compatibility, and isolates unit testing.
+
+**Decision boundary 2 — UI Practical Ceiling vs Permissive Storage Ceiling (0–500 kg).**
+- *Rejected*: Tightening `cleanWorkoutLogs` (`src/utils/storageSync.ts:178`) to enforce exercise-specific practical ceilings.
+- *Reason*: In `storageSync.ts:160-185`, if ANY load fails validation, `cleanWorkoutLogs` **drops the entire workout log permanently**. Tightening storage bounds would risk dropping valid historical logs or heavy lifts (e.g. 400 kg deadlift / leg press).
+- *Selected*: Keep `storageSync.ts` permissive at 0–500 kg (step 0.5 kg, with boundary tests: 400 kg accepted, 500 kg accepted, 500.5 kg rejected), while enforcing practical ceilings strictly at the UI slider level via `getExerciseLoadMetadata`. Furthermore, historical `setLoads` exceeding a new practical UI ceiling must NEVER be silently clamped or mutated on prefill — the historical value is preserved as-is.
+
+**Decision boundary 3 — Dumbbell Load Semantics and Historical Integrity.**
+- *Rejected*: Retroactively doubling or reinterpreting existing historical dumbbell records.
+- *Reason*: Verified across all 66 occurrences of `setLoads` in 10 files: **ZERO calculations consume `setLoads`** (`computeWeeklyTrainingSummary` aggregates only `setsPerformed` and `recommendedSets`). Retroactive alterations would distort user lift history with zero algorithmic gain.
+- *Selected*: Dumbbell load = mass of ONE dumbbell / ONE working hand. For bilateral movements, the value represents each dumbbell individually. For unilateral movements, it represents the single dumbbell being used. UI copy makes this convention explicit (`(each hand)` / `/ db`), leaving historical data intact.
+
+**Decision boundary 4 — Intensity Scale Granularity: 1–5 Qualitative Effort Rating Across Both Logging Paths.**
+- *Rejected*: Per-set RPE or rep tracking.
+- *Reason*: Rep tracking is explicitly prohibited. Per-set RPE requires 3–15 taps per workout, ruining Vaelor's fast logging UX.
+- *Selected*: A single 1–5 qualitative effort rating per exercise logged (1 = Very Light / Warmup [5+ RIR], 2 = Light [3–4 RIR], 3 = Moderate [2–3 RIR], 4 = Hard [1 RIR], 5 = Maximum Effort [0 RIR / Failure]). 1 tap per exercise. Stored on `WorkoutLog` as optional `intensity?: 1 | 2 | 3 | 4 | 5`. Persists through BOTH `WorkoutLogModal` and `TemplateSessionModal`. Validated at runtime in `cleanWorkoutLogs` because persisted data is untyped. RIR descriptions serve as explanatory anchors, not physiological measurements.
+
+**Decision boundary 5 — Calibration Semantics and Safety Gate.**
+- *Rejected*: Creating an independent Training calibration counter, modifying `computeCalibration`, or corrupting `recommendedSets`.
+- *Reason*: Violates single source of truth rule. `computeCalibration` in `src/utils/recoveryEngine.ts:188-260` is the canonical 7-day consecutive food+sleep logging calibration engine.
+- *Selected*: During incomplete Recovery calibration (`!recoveryData?.calibrationComplete`):
+  - Do not present engine-derived sets as a personalized recommendation.
+  - Display calibration state as Day X/7.
+  - Use 3 sets only as the neutral fallback/default.
+  - Preserve `recommendedSets` calculation and semantics without corruption.
+  - When `recoveryData?.calibrationComplete` becomes true, restore the personalized recommendation flow.
+
+### TRAPS
+
+- `cleanWorkoutLogs` in `src/utils/storageSync.ts:160-185`: If `intensity` is invalid, the entire log is dropped. Must strictly validate `log.intensity === undefined || (typeof log.intensity === "number" && Number.isInteger(log.intensity) && log.intensity >= 1 && log.intensity <= 5)`.
+- `cleanWorkoutLogs` load ceiling: Currently `w <= 300`. Must be updated to `w <= 500` to allow heavy leg presses / deadlifts without dropping logs. Boundary tests: 400 kg pass, 500 kg pass, 500.5 kg fail.
+- Historical prefill safety: If an existing log has a load > practical ceiling (e.g. 80 kg on a 70 kg dumbbell exercise), the UI prefill must NOT silently clamp it to 70 kg and overwrite history on save. It must preserve the historical value.
+- Catalog misclassifications in `src/utils/trainingDatabase.ts`:
+  - `svend-press` (`trainingDatabase.ts:203`): listed as `Bodyweight`, actually `external_load` (plates squeezed together).
+  - `plate-pinch-hold` (`trainingDatabase.ts:377`): listed as `Bodyweight`, actually `external_load` (pinch plates).
+  - `weighted-wall-sit` (`trainingDatabase.ts:106`), `weighted-pull-up` (`trainingDatabase.ts:278`), `weighted-chin-up` (`trainingDatabase.ts:279`), `weighted-neutral-grip-pull-up` (`trainingDatabase.ts:305`): listed as `Bodyweight`, actually `bodyweight_plus_load`.
+  The modular resolver MUST handle these explicitly.
+- Floating-point precision in slider updates: `Math.round(val * 2) / 2` must be used on every slider change to prevent floating-point drift (e.g. `22.5000000001`), which would cause `Math.abs(w * 2 - Math.round(w * 2)) < 1e-6` in `storageSync.ts:179` to fail and drop the log.
+- Invariant: `setLoads.length === setsPerformed`. When `bodyweight_only` exercises are logged, `setLoads` must be an array of zeros `[0, 0, ...]`, NOT empty or undefined, to preserve `storageSync.ts:172`.
+- Template logging with mixed exercise types: `TemplateSessionModal.tsx` steps through multiple exercises. When transitioning between exercises, the slider bounds, step, unit label, and default loads must re-resolve per exercise via `getExerciseLoadMetadata`, and `bodyweight_only` exercises must skip the slider. Intensity must be captured and persisted in the resulting `WorkoutLog[]`.
+
+### TARGET SET
+
+The repository audit established the exact catalog distribution across all 382 exercises in `src/utils/trainingDatabase.ts`:
+
+#### 1. Catalog Load Behavior Distribution (382 exercises total)
+- `external_load`: 225 exercises (Barbell: 79, Cable: 68, Machine: 60, Kettlebell: 16, plus Svend Press and Plate Pinch Hold)
+- `dumbbell`: 93 exercises (all catalog Dumbbell exercises)
+- `bodyweight_plus_load`: 34 exercises (Push-Up, Dips, Pull-Ups, Chin-Ups, Inverted Rows, Hyperextensions, Weighted Wall Sit, etc.)
+- `bodyweight_only`: 30 exercises (Planks, Burpees, Ab Wheel Rollouts, Bodyweight Squats, Hanging Leg Raises, Side Planks, etc.)
+
+#### 2. Practical Load Ceilings Matrix
+
+| Category / Pattern | Behavior | maxLoadKg | stepKg | Unit Label | Example Exercises |
+|---|---|---|---|---|---|
+| Bodyweight Only | `bodyweight_only` | 0 | 0 | kg | Plank, Burpee, Ab Wheel Rollout, Bodyweight Squat |
+| Bodyweight Plus Load | `bodyweight_plus_load` | 100 | 0.5 | +kg added | Pull-Up, Dip, Push-Up, Weighted Wall Sit |
+| Dumbbell (all) | `dumbbell` | 70 | 0.5 | kg (each hand) | Dumbbell Bench Press, Incline DB Curl, DB Lateral Raise |
+| External - Isolation | `external_load` | 80 | 0.5 | kg | Cable Lateral Raise, Bicep Curl, Triceps Pushdown |
+| External - Upper Compound | `external_load` | 250 | 0.5 | kg | Barbell Bench Press, Overhead Press, Lat Pulldown |
+| External - Heavy Compound | `external_load` | 400 | 0.5 | kg | Barbell Back Squat, Deadlift, Leg Press, Barbell Hip Thrust |
+| External - Default Fallback | `external_load` | 300 | 0.5 | kg | Any other barbell/cable/machine/kettlebell exercise |
+
+#### 3. 1–5 Intensity Rating Scale
+
+| Value | Rating Label | Description / RIR Anchor |
+|---|---|---|
+| 1 | Very Light | Warmup pace, 5+ reps in reserve (RIR) |
+| 2 | Light | Comfortable effort, 3–4 RIR |
+| 3 | Moderate | Working effort, 2–3 RIR |
+| 4 | Hard | Challenging effort, 1 RIR |
+| 5 | Maximum Effort | Limit set, 0 RIR / failure reached |
+
+#### 4. Calibration Gating States
+
+| Calibration State (`recoveryData.calibrationComplete`) | Training Screen Banner | WorkoutLogModal Recommendation Display | Default Sets Selected |
+|---|---|---|---|
+| `false` (Days 0–6) | "Calibrating Training Volume: Day X/7. Recommendations unlock after 7 consecutive days of complete nutrition and sleep tracking." | "Calibrating (Day X of 7)" badge; info sheet explains calibration requirement | 3 (neutral UX fallback) |
+| `true` (Day 7+) | Normal Training Hub hero card | "Recommended {N} sets" with personalized basis points | `recommendedSets` |
+
+### FINDINGS
+
+1. `src/utils/trainingDatabase.ts:203` classifies `Svend Press` as `equipment: "Bodyweight"`.
+2. `src/utils/trainingDatabase.ts:377` classifies `Plate Pinch Hold` as `equipment: "Bodyweight"`.
+3. `src/utils/trainingDatabase.ts:106, 278, 279, 305` classifies `Weighted Wall Sit`, `Weighted Pull-Up`, `Weighted Chin-Up`, and `Weighted Neutral-Grip Pull-Up` as `equipment: "Bodyweight"`.
+4. `cleanWorkoutLogs` in `src/utils/storageSync.ts:178` hardcodes `w <= 300`. Any log with a load > 300 kg causes the entire workout log to be silently dropped. Permissive storage integrity ceiling is `w <= 500` in 0.5 kg steps, strictly decoupled from practical UI ceilings.
+5. `computeWeeklyTrainingSummary` in `src/utils/trainingEngine.ts` defines training volume strictly in sets performed (`totalSetsPerformed`). Changing dumbbell semantics to single-hand or logging 0 kg for bodyweight has zero effect on training volume calculations or recovery scoring.
+6. Bodyweight-only exercises (30 catalog items) are formatted as `Bodyweight` (never `0.0 kg`) in recent workouts and previous load cards to avoid behaving as zero-load resistance exercises.
+7. Dumbbell exercises (93 catalog items) are consistently formatted with `(each hand)` indicators in both active sliders and summary views.
+8. Uncalibrated 3-set default is strictly presentation/logging behavior; it never mutates or overwrites `log.recommendedSets`, which stores the true engine recommendation snapshot.
+
+### DO NOT
+
+- Do NOT edit any of the 382 exercise records in `src/utils/trainingDatabase.ts`.
+- Do NOT add repetition tracking or set timers.
+- Do NOT create a separate Training calibration counter or separate calibration rules.
+- Do NOT redesign Recovery or modify `computeCalibration` in `src/utils/recoveryEngine.ts`.
+- Do NOT alter existing training/recovery scoring formulas (`computeWeeklyTrainingSummary`, `computeRecommendedSets`, `computeRecoveryData`).
+- Do NOT retroactively double or reinterpret historical dumbbell logs in storage or Firestore.
+- Do NOT tighten `storageSync.ts` load validation to exercise-specific ceilings.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing summarized:
+
+```text
+### npm test
+<paste real output>
+
+### npm run lint
+<paste real output>
+
+### npm run build
+<paste real output>
+
+### Mutation Verification
+Mutation 1: In src/utils/trainingLoadMetadata.ts, change Dumbbell equipment mapping to return 'external_load' instead of 'dumbbell'.
+Expected Behaviour: Fails test verifying dumbbell unit label is 'kg (each hand)' and max load is 70 kg.
+Observed Behaviour: <paste failing test output>
+Business Impact: Dumbbell exercises display inaccurate 300 kg ceiling and lack single-hand clarification.
+
+Mutation 2: In src/utils/trainingLoadMetadata.ts, classify 'Plank' as 'bodyweight_plus_load'.
+Expected Behaviour: Fails test verifying 'Plank' is 'bodyweight_only'.
+Observed Behaviour: <paste failing test output>
+Business Impact: Users are presented with added-load slider on pure bodyweight plank exercises.
+
+Mutation 3: In src/utils/storageSync.ts:178, change load validation ceiling from 500 to 200.
+Expected Behaviour: Fails test verifying a 250 kg deadlift log passes cleanWorkoutLogs.
+Observed Behaviour: <paste failing test output>
+Business Impact: High-load legitimate workouts are permanently dropped from storage and sync.
+
+Mutation 4: In src/utils/storageSync.ts:182, validate log.intensity >= 2 instead of >= 1.
+Expected Behaviour: Fails test verifying intensity 1 (Very Light) is accepted.
+Observed Behaviour: <paste failing test output>
+Business Impact: Warmup / very light intensity workouts are dropped by storage sanitizer.
+
+Mutation 5: In src/components/Training/WorkoutLogModal.tsx, omit intensity from onSave payload.
+Expected Behaviour: Fails test verifying saved WorkoutLog contains the selected intensity rating.
+Observed Behaviour: <paste failing test output>
+Business Impact: User-selected effort rating is lost on save.
+
+Mutation 6: In src/components/TrainingScreen.tsx, invert calibration check (!recoveryData?.calibrationComplete -> recoveryData?.calibrationComplete).
+Expected Behaviour: Fails test verifying calibration banner is visible when calibration is incomplete.
+Observed Behaviour: <paste failing test output>
+Business Impact: Calibrated users see calibration warnings while uncalibrated users do not.
+
+Mutation 7: In src/components/Training/TemplateSessionModal.tsx, omit intensity from template logs onSave payload.
+Expected Behaviour: Fails test verifying template session logs preserve selected intensity.
+Observed Behaviour: <paste failing test output>
+Business Impact: User effort rating is lost when logging workouts via templates.
+
+Mutation 8: In src/components/Training/WorkoutLogModal.tsx (or getMappedLoadsForCount), silently clamp historical load exceeding new ceiling (e.g. Math.min(maxLoadKg, val)).
+Expected Behaviour: Fails test verifying historical 80 kg prefill on dumbbell exercise is preserved rather than clamped to 70 kg.
+Observed Behaviour: <paste failing test output>
+Business Impact: Historical user lift records are silently degraded and rewritten on re-logging.
+
+### git status --short
+<paste real output — only .agents/READY_TASKS.md and files in scope may appear>
+```
+
+Acceptance is last by repository rule. The implementation task that follows this spec must preserve these exact semantic boundaries and modular architecture.

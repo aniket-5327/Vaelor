@@ -22,7 +22,8 @@ import { WorkoutTemplate } from "../utils/workoutTemplates";
 import { isPremiumAccess } from "../utils/subscription";
 import { resolveExerciseByNameOrAlias } from "../utils/exerciseSearch";
 import { getCachedPaidEntitlementVerification } from "../utils/revenuecat";
-import { formatSetCount, formatSetLoadsSummary } from "../utils/formatters";
+import { formatSetCount } from "../utils/formatters";
+import { getExerciseLoadMetadata, formatExerciseLoadsSummary } from "../utils/trainingLoadMetadata";
 import type { RecoveryData } from "../utils/recoveryEngine";
 import type { ProgressDiagnosisResult } from "../utils/progressDiagnosisEngine";
 import { LockedFeatureSheet } from "./LockedFeatureSheet";
@@ -128,26 +129,47 @@ export function TrainingScreen({
       {/* ── Main content ── */}
       <div className={`${LAYOUT.screenGutter} pt-0 flex flex-col ${LAYOUT.stackGap} max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}>
 
-        {/* ── Training Hub hero card ── */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
-          className={`${CARD_RADIUS} border ${COLOR.info.border} ${COLOR.info.tint} ${LAYOUT.cardPadding} flex items-start gap-4 relative overflow-hidden`}
-        >
-          <div className="absolute inset-0 bg-gradient-to-br from-[var(--card-sheen-info)] to-transparent pointer-events-none" />
-          <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-[var(--color-info-tint)] to-transparent border ${COLOR.info.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_var(--icon-badge-glow-info-soft)] relative z-10`}>
-            <Dumbbell className={`w-5 h-5 ${COLOR.info.text}`} />
-          </div>
-          <div className="flex flex-col gap-2 min-w-0 pt-0.5 relative z-10 flex-1">
-            <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-info)]`}>
-              Training Hub
-            </span>
-            <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
-              Log training sessions, browse your templates, and see set recommendations built from your biometrics.
-            </p>
-          </div>
-        </motion.div>
+        {/* ── Training Hub hero card / Calibration Banner ── */}
+        {!recoveryData?.calibrationComplete ? (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
+            className={`${CARD_RADIUS} border ${COLOR.info.border} ${COLOR.info.tint} ${LAYOUT.cardPadding} flex items-start gap-4 relative overflow-hidden`}
+          >
+            <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-[var(--color-info-tint)] to-transparent border ${COLOR.info.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_var(--icon-badge-glow-info-soft)] relative z-10`}>
+              <Dumbbell className={`w-5 h-5 ${COLOR.info.text}`} />
+            </div>
+            <div className="flex flex-col gap-1.5 min-w-0 pt-0.5 relative z-10 flex-1">
+              <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-info)]`}>
+                Calibrating Training Volume: Day {recoveryData?.calibrationProgressDays ?? 0}/{recoveryData?.calibrationRequiredDays ?? 7}
+              </span>
+              <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
+                Recommendations unlock after 7 consecutive days of complete nutrition and sleep tracking.
+              </p>
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
+            className={`${CARD_RADIUS} border ${COLOR.info.border} ${COLOR.info.tint} ${LAYOUT.cardPadding} flex items-start gap-4 relative overflow-hidden`}
+          >
+            <div className="absolute inset-0 bg-gradient-to-br from-[var(--card-sheen-info)] to-transparent pointer-events-none" />
+            <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-[var(--color-info-tint)] to-transparent border ${COLOR.info.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_var(--icon-badge-glow-info-soft)] relative z-10`}>
+              <Dumbbell className={`w-5 h-5 ${COLOR.info.text}`} />
+            </div>
+            <div className="flex flex-col gap-2 min-w-0 pt-0.5 relative z-10 flex-1">
+              <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-info)]`}>
+                Training Hub
+              </span>
+              <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
+                Log training sessions, browse your templates, and see set recommendations built from your biometrics.
+              </p>
+            </div>
+          </motion.div>
+        )}
 
         {/* ── Action cards ── */}
         <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-2">
@@ -390,6 +412,17 @@ interface RecentWorkoutsSheetProps {
 }
 
 function RecentWorkoutsSheet({ logs, onSelectExercise, onDelete, onCancel }: RecentWorkoutsSheetProps) {
+  const exerciseMetaMap = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof getExerciseLoadMetadata>>();
+    for (const l of logs) {
+      if (!map.has(l.exerciseName)) {
+        const ex = resolveExerciseByNameOrAlias(l.exerciseName);
+        if (ex) map.set(l.exerciseName, getExerciseLoadMetadata(ex));
+      }
+    }
+    return map;
+  }, [logs]);
+
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       <div className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)]" onClick={onCancel} />
@@ -423,7 +456,7 @@ function RecentWorkoutsSheet({ logs, onSelectExercise, onDelete, onCancel }: Rec
                     <span className={`text-sm ${TEXT.primary} truncate`}>{log.exerciseName}</span>
                     <span className={`text-xs ${TEXT.tertiary} shrink-0`}>
                       {formatSetCount(log.setsPerformed)}
-                      {log.setLoads && log.setLoads.length > 0 && ` · ${formatSetLoadsSummary(log.setLoads)}`}
+                      {log.setLoads && log.setLoads.length > 0 && ` · ${formatExerciseLoadsSummary(log.setLoads, exerciseMetaMap.get(log.exerciseName))}`}
                     </span>
                   </button>
                   <button

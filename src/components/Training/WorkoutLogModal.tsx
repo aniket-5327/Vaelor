@@ -4,6 +4,7 @@ import { X, Info, Minus, Plus, Lock, ArrowLeft, ArrowRight, Check } from "lucide
 import { Exercise, OnboardingAnswers, WorkoutLog, ActiveProtocol } from "../../types";
 import { computeRecommendedSets } from "../../utils/trainingEngine";
 import { formatSetCount, formatLoadKg } from "../../utils/formatters";
+import { getExerciseLoadMetadata, mapPrefillLoads, formatExerciseSetLoad, formatExerciseLoadsSummary } from "../../utils/trainingLoadMetadata";
 import type { RecoveryData } from "../../utils/recoveryEngine";
 import type { ProgressDiagnosisResult } from "../../utils/progressDiagnosisEngine";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../../styles/colors";
@@ -12,8 +13,14 @@ import { ELEVATION } from "../../styles/elevation";
 import { FONT } from "../../styles/typography";
 import { button } from "../../styles/buttons";
 
-// Neutral default for free users, who don't see the (gated) recommendation.
+// Neutral default for free users or calibrating users.
 const FREE_DEFAULT_SETS = 3;
+
+export interface WorkoutLogModalTestHooks {
+  setIntensity: (val: 1 | 2 | 3 | 4 | 5) => void;
+  saveWithCurrentLoads: () => void;
+  saveWithLoads: (loads: number[]) => void;
+}
 
 interface WorkoutLogModalProps {
   exercise: Exercise;
@@ -29,6 +36,10 @@ interface WorkoutLogModalProps {
   onUnlock: () => void;
   onSave: (log: WorkoutLog) => void;
   onCancel: () => void;
+  /** Optional initial effort/intensity rating (defaults to 3) */
+  initialIntensity?: 1 | 2 | 3 | 4 | 5;
+  /** Internal test hooks for behavioral test verification without external DOM simulation */
+  _testHooks?: (hooks: WorkoutLogModalTestHooks) => void;
 }
 
 type Step = "count" | "load";
@@ -44,7 +55,12 @@ export function WorkoutLogModal({
   onUnlock,
   onSave,
   onCancel,
+  initialIntensity,
+  _testHooks,
 }: WorkoutLogModalProps) {
+  const loadMeta = useMemo(() => getExerciseLoadMetadata(exercise), [exercise]);
+  const isCalibrated = recoveryData?.calibrationComplete ?? false;
+
   // Always computed (and stored on the log) even for free users, so history is
   // consistent and the progressive-overload signal still works if they upgrade.
   // Only the *display* of the number is gated, not its computation/storage.
@@ -53,8 +69,14 @@ export function WorkoutLogModal({
     [exercise.name, answers, recentLogsForExercise, recoveryData, progressDiagnosis, biomechanics]
   );
 
-  const initialSets = isPremium ? recommendedSets : FREE_DEFAULT_SETS;
+  // During incomplete Recovery calibration:
+  // - Do not present engine-derived sets as a personalized recommendation.
+  // - Display calibration state as Day X/7.
+  // - Use 3 sets only as the neutral fallback/default.
+  // - Do not corrupt or overwrite the semantic meaning of recommendedSets.
+  const initialSets = (isPremium && isCalibrated) ? recommendedSets : FREE_DEFAULT_SETS;
   const [setsPerformed, setSetsPerformed] = useState(initialSets);
+  const [intensity, setIntensity] = useState<1 | 2 | 3 | 4 | 5>(initialIntensity ?? 3);
   const [step, setStep] = useState<Step>("count");
   const [currentSetIndex, setCurrentSetIndex] = useState(0);
   const [showInfo, setShowInfo] = useState(false);
@@ -78,19 +100,7 @@ export function WorkoutLogModal({
 
   // Helper to resolve loads for a given count based on previous history
   const getMappedLoadsForCount = (count: number): number[] => {
-    if (lastLogWithLoads && Array.isArray(lastLogWithLoads.setLoads) && lastLogWithLoads.setLoads.length > 0) {
-      const prev = lastLogWithLoads.setLoads;
-      if (count <= prev.length) {
-        return prev.slice(0, count);
-      }
-      const lastVal = prev[prev.length - 1] ?? 0;
-      const res = [...prev];
-      while (res.length < count) {
-        res.push(lastVal);
-      }
-      return res;
-    }
-    return Array(count).fill(0);
+    return mapPrefillLoads(lastLogWithLoads?.setLoads, count);
   };
 
   const [setLoads, setSetLoads] = useState<number[]>(() => getMappedLoadsForCount(initialSets));
@@ -123,6 +133,7 @@ export function WorkoutLogModal({
       recommendedSets,
       timestamp: now,
       setLoads: finalLoads,
+      intensity,
     };
     onSave(log);
   };
@@ -132,14 +143,30 @@ export function WorkoutLogModal({
     doSave(mapped);
   };
 
+  if (_testHooks) {
+    _testHooks({
+      setIntensity,
+      saveWithCurrentLoads: () => doSave(getMappedLoadsForCount(setsPerformed)),
+      saveWithLoads: (loads: number[]) => doSave(loads),
+    });
+  }
+
   const handleStartLoadFlow = () => {
+    if (loadMeta.behavior === "bodyweight_only") {
+      doSave(Array(setsPerformed).fill(0));
+      return;
+    }
     setSetLoads(getMappedLoadsForCount(setsPerformed));
     setCurrentSetIndex(0);
     setStep("load");
   };
 
+  const currentLoad = setLoads[currentSetIndex] ?? 0;
+
   const updateCurrentLoad = (val: number) => {
-    const clamped = Math.min(300, Math.max(0, Math.round(val * 2) / 2));
+    // Instruction 7: Never silently clamp historical values that exceed practical ceiling
+    const effectiveMax = Math.max(loadMeta.maxLoadKg, currentLoad);
+    const clamped = Math.min(effectiveMax, Math.max(0, Math.round(val * 2) / 2));
     setSetLoads((prev) => {
       const next = [...prev];
       next[currentSetIndex] = clamped;
@@ -148,7 +175,6 @@ export function WorkoutLogModal({
   };
 
   const handleNextSet = () => {
-    const currentLoad = setLoads[currentSetIndex] ?? 0;
     if (currentSetIndex < setsPerformed - 1) {
       const nextIdx = currentSetIndex + 1;
       setSetLoads((prev) => {
@@ -171,8 +197,6 @@ export function WorkoutLogModal({
       setStep("count");
     }
   };
-
-  const currentLoad = setLoads[currentSetIndex] ?? 0;
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
@@ -203,12 +227,18 @@ export function WorkoutLogModal({
 
         {step === "count" ? (
           <div className="px-6 py-6 flex flex-col gap-6">
-            {/* Recommended — Vaelor Plus */}
+            {/* Recommended — Vaelor Plus & Calibration Gate */}
             {isPremium ? (
               <div className={`flex items-center justify-between p-4 ${RADIUS.md} border ${COLOR.info.border} ${COLOR.info.tint}`}>
                 <div className="flex flex-col gap-0.5">
-                  <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>Recommended</span>
-                  <span className={`text-2xl font-semibold ${TEXT.primary}`}>{formatSetCount(recommendedSets)}</span>
+                  <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>
+                    {isCalibrated ? "Recommended" : "Calibrating"}
+                  </span>
+                  <span className={`text-2xl font-semibold ${TEXT.primary}`}>
+                    {isCalibrated
+                      ? formatSetCount(recommendedSets)
+                      : `Day ${recoveryData?.calibrationProgressDays ?? 0} of ${recoveryData?.calibrationRequiredDays ?? 7}`}
+                  </span>
                 </div>
                 <button
                   onClick={() => setShowInfo(true)}
@@ -258,20 +288,50 @@ export function WorkoutLogModal({
               </div>
             </div>
 
+            {/* Exercise Effort / Intensity Selector (1-5) */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className={`text-xs uppercase tracking-[0.15em] ${TEXT.disabled}`}>Effort / Intensity</span>
+                <span className={`text-xs ${COLOR.info.text} font-medium`}>
+                  {intensity === 1 && "1 · Very Light"}
+                  {intensity === 2 && "2 · Light"}
+                  {intensity === 3 && "3 · Moderate"}
+                  {intensity === 4 && "4 · Hard"}
+                  {intensity === 5 && "5 · Max Effort / Failure"}
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-2">
+                {([1, 2, 3, 4, 5] as const).map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => setIntensity(level)}
+                    className={`py-2.5 ${RADIUS.md} border text-xs font-semibold transition-all ${
+                      intensity === level
+                        ? `${SURFACE.default} border-[var(--color-info)] ${COLOR.info.text} shadow-[0_0_10px_var(--icon-badge-glow-info-soft)]`
+                        : `${SURFACE.subtle} ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary}`
+                    }`}
+                  >
+                    {level}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Previous load card (if returning exercise with load history) */}
-            {hasPreviousLoads && lastLogWithLoads && (
+            {hasPreviousLoads && lastLogWithLoads && loadMeta.behavior !== "bodyweight_only" && (
               <div className={`flex flex-col gap-2 p-3.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
                 <span className={`text-[10px] uppercase font-bold tracking-[0.15em] ${TEXT.tertiary}`}>
                   Previous Load
                 </span>
                 <p className={`text-xs ${TEXT.secondary} leading-relaxed font-mono`}>
-                  {lastLogWithLoads.setLoads!.map((w, i) => `Set ${i + 1}: ${formatLoadKg(w)}`).join(" · ")}
+                  {lastLogWithLoads.setLoads!.map((w, i) => `Set ${i + 1}: ${formatExerciseSetLoad(w, loadMeta)}`).join(" · ")}
                 </p>
               </div>
             )}
 
             {/* Action buttons */}
-            {hasPreviousLoads ? (
+            {hasPreviousLoads && loadMeta.behavior !== "bodyweight_only" ? (
               <div className="flex flex-col gap-2.5">
                 <button
                   onClick={handleKeepSame}
@@ -279,7 +339,7 @@ export function WorkoutLogModal({
                   className={`w-full ${button("primary", "lg")} uppercase tracking-[0.15em] text-xs disabled:opacity-60 flex items-center justify-center gap-2`}
                 >
                   <Check className="w-4 h-4" />
-                  {isSaving ? "Logging…" : "Keep Load Same"}
+                  {isSaving ? "Logging…" : `Keep Load Same (${formatExerciseLoadsSummary(getMappedLoadsForCount(setsPerformed), loadMeta)})`}
                 </button>
                 <button
                   onClick={handleStartLoadFlow}
@@ -295,8 +355,8 @@ export function WorkoutLogModal({
                 disabled={isSaving}
                 className={`w-full ${button("primary", "lg")} uppercase tracking-[0.15em] text-xs disabled:opacity-60 flex items-center justify-center gap-2`}
               >
-                Continue to Load
-                <ArrowRight className="w-4 h-4" />
+                {loadMeta.behavior === "bodyweight_only" ? "Log Workout" : "Continue to Load"}
+                {loadMeta.behavior !== "bodyweight_only" && <ArrowRight className="w-4 h-4" />}
               </button>
             )}
           </div>
@@ -305,13 +365,21 @@ export function WorkoutLogModal({
           <div className="px-6 py-6 flex flex-col gap-6">
             <div className="flex flex-col items-center justify-center gap-1.5 py-4">
               <span className={`text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
-                Set {currentSetIndex + 1} Load
+                Set {currentSetIndex + 1} {loadMeta.loadPrompt}
               </span>
               <span className={`${FONT.display} text-5xl font-semibold ${TEXT.primary} tabular-nums`}>
-                {formatLoadKg(currentLoad)}
+                {loadMeta.behavior === "bodyweight_plus_load" && currentLoad > 0
+                  ? `+${formatLoadKg(currentLoad)}`
+                  : formatLoadKg(currentLoad)}
               </span>
               <span className={`text-xs ${TEXT.tertiary}`}>
-                {currentLoad === 0 ? "Bodyweight / Unweighted" : `${formatSetCount(setsPerformed)} total`}
+                {loadMeta.behavior === "dumbbell"
+                  ? `(each hand) · ${formatSetCount(setsPerformed)} total`
+                  : loadMeta.behavior === "bodyweight_plus_load"
+                  ? `Added resistance · ${formatSetCount(setsPerformed)} total`
+                  : currentLoad === 0
+                  ? "Unweighted"
+                  : `${formatSetCount(setsPerformed)} total`}
               </span>
             </div>
 
@@ -320,18 +388,18 @@ export function WorkoutLogModal({
               <div className="flex items-center gap-3 w-full">
                 <button
                   type="button"
-                  onClick={() => updateCurrentLoad(currentLoad - 0.5)}
+                  onClick={() => updateCurrentLoad(currentLoad - (loadMeta.stepKg || 0.5))}
                   disabled={currentLoad <= 0}
                   className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold shrink-0`}
                 >
-                  -0.5
+                  -{loadMeta.stepKg || 0.5}
                 </button>
                 <div className="flex-1 px-1">
                   <input
                     type="range"
                     min={0}
-                    max={300}
-                    step={0.5}
+                    max={Math.max(loadMeta.maxLoadKg, currentLoad)}
+                    step={loadMeta.stepKg || 0.5}
                     value={currentLoad}
                     onChange={(e) => updateCurrentLoad(parseFloat(e.target.value))}
                     className="w-full accent-[var(--color-info)] h-2 bg-[var(--surface-default)] rounded-lg cursor-pointer transition-all"
@@ -339,19 +407,29 @@ export function WorkoutLogModal({
                 </div>
                 <button
                   type="button"
-                  onClick={() => updateCurrentLoad(currentLoad + 0.5)}
-                  disabled={currentLoad >= 300}
+                  onClick={() => updateCurrentLoad(currentLoad + (loadMeta.stepKg || 0.5))}
+                  disabled={currentLoad >= Math.max(loadMeta.maxLoadKg, currentLoad)}
                   className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold shrink-0`}
                 >
-                  +0.5
+                  +{loadMeta.stepKg || 0.5}
                 </button>
               </div>
 
               <div className="flex justify-between text-[11px] text-[var(--text-disabled)] px-1">
                 <span>0.0 kg</span>
-                <span>150.0 kg</span>
-                <span>300.0 kg</span>
+                <span>{Math.round(Math.max(loadMeta.maxLoadKg, currentLoad) / 2)}.0 kg</span>
+                <span>{Math.max(loadMeta.maxLoadKg, currentLoad)}.0 kg</span>
               </div>
+              {loadMeta.behavior === "dumbbell" && (
+                <span className={`text-[11px] ${TEXT.disabled} text-center px-2`}>
+                  Dumbbell weight is entered for one dumbbell (each hand).
+                </span>
+              )}
+              {loadMeta.behavior === "bodyweight_plus_load" && (
+                <span className={`text-[11px] ${TEXT.disabled} text-center px-2`}>
+                  Bodyweight is base resistance. Enter additional load from belt, vest, or dumbbell.
+                </span>
+              )}
             </div>
 
             {/* Navigation buttons */}
@@ -404,7 +482,9 @@ export function WorkoutLogModal({
               className={`fixed z-[140] bottom-0 left-0 right-0 m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col`}
             >
               <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline}`}>
-                <span className={`text-sm font-semibold ${TEXT.primary}`}>Why {formatSetCount(recommendedSets)}?</span>
+                <span className={`text-sm font-semibold ${TEXT.primary}`}>
+                  {isCalibrated ? `Why ${formatSetCount(recommendedSets)}?` : "Calibration in Progress"}
+                </span>
                 <button
                   onClick={() => setShowInfo(false)}
                   className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
@@ -413,20 +493,39 @@ export function WorkoutLogModal({
                 </button>
               </div>
               <div className="p-5">
-                <ul className="space-y-2">
-                  {basis.map((point, i) => (
-                    <li key={i} className={`flex gap-2.5 text-sm ${TEXT.secondary}`}>
-                      <span className={`shrink-0 ${COLOR.info.text}`}>•</span>
-                      <span className="capitalize">{point}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className={`text-xs ${TEXT.disabled} mt-4 leading-relaxed`}>
-                  Built from your onboarding profile and your logged history for this
-                  exercise, then adjusted by your Recovery Score (a downward safety brake
-                  when recovery is low) and your Progress signals. This is a deterministic
-                  estimate, not medical or coaching advice.
-                </p>
+                {isCalibrated ? (
+                  <>
+                    <ul className="space-y-2">
+                      {basis.map((point, i) => (
+                        <li key={i} className={`flex gap-2.5 text-sm ${TEXT.secondary}`}>
+                          <span className={`shrink-0 ${COLOR.info.text}`}>•</span>
+                          <span className="capitalize">{point}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className={`text-xs ${TEXT.disabled} mt-4 leading-relaxed`}>
+                      Built from your onboarding profile and your logged history for this
+                      exercise, then adjusted by your Recovery Score (a downward safety brake
+                      when recovery is low) and your Progress signals. This is a deterministic
+                      estimate, not medical or coaching advice.
+                    </p>
+                  </>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
+                      Vaelor requires 7 consecutive days of complete nutrition and sleep logging to calibrate your physiological baseline.
+                    </p>
+                    <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex items-center justify-between`}>
+                      <span className={`text-xs uppercase tracking-wide ${TEXT.tertiary}`}>Calibration Progress</span>
+                      <span className={`text-sm font-semibold ${COLOR.info.text}`}>
+                        Day {recoveryData?.calibrationProgressDays ?? 0} of {recoveryData?.calibrationRequiredDays ?? 7}
+                      </span>
+                    </div>
+                    <p className={`text-xs ${TEXT.disabled} leading-relaxed`}>
+                      During calibration, a neutral default of 3 sets is recommended. Personalized volume recommendations automatically unlock once calibration is complete.
+                    </p>
+                  </div>
+                )}
               </div>
             </motion.div>
           </>

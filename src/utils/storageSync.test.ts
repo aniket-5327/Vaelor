@@ -197,10 +197,36 @@ describe("cleanWorkoutLogs validates setLoads and preserves backward compatibili
     expect(logs[0].setsPerformed).toBe(4);
   });
 
+  it("preserves boundary loads up to 500 kg (400 kg accepted, 500 kg accepted)", () => {
+    const logs = cleanWorkoutLogs([
+      validWorkoutLog("w400", 1, [400]),
+      validWorkoutLog("w500", 1, [500]),
+    ]);
+    expect(logs).toHaveLength(2);
+    expect(logs[0].setLoads).toEqual([400]);
+    expect(logs[1].setLoads).toEqual([500]);
+  });
+
+  it("validates intensity rating (1-5 accepted, out-of-range/non-integers dropped, undefined preserved)", () => {
+    const valid1 = { ...validWorkoutLog("v1", 1, [100]), intensity: 1 as const };
+    const valid5 = { ...validWorkoutLog("v5", 1, [100]), intensity: 5 as const };
+    const validUndef = validWorkoutLog("vUndef", 1, [100]);
+    const bad0 = { ...validWorkoutLog("b0", 1, [100]), intensity: 0 as any };
+    const bad6 = { ...validWorkoutLog("b6", 1, [100]), intensity: 6 as any };
+    const badFloat = { ...validWorkoutLog("bFloat", 1, [100]), intensity: 3.5 as any };
+    const badStr = { ...validWorkoutLog("bStr", 1, [100]), intensity: "4" as any };
+
+    const cleaned = cleanWorkoutLogs([valid1, valid5, validUndef, bad0, bad6, badFloat, badStr]);
+    expect(cleaned.map((l) => l.id)).toEqual(["v1", "v5", "vUndef"]);
+    expect(cleaned[0].intensity).toBe(1);
+    expect(cleaned[1].intensity).toBe(5);
+    expect(cleaned[2].intensity).toBeUndefined();
+  });
+
   it.each([
     ["invalid fractional increments such as 80.3", [80.0, 80.3, 80.0]],
     ["negative load values", [-0.5, 60, 60]],
-    ["loads exceeding 300 kg UI/safety ceiling", [60, 300.5, 60]],
+    ["loads exceeding 500 kg UI/safety ceiling (e.g. 500.5 kg rejected)", [60, 500.5, 60]],
     ["non-finite loads (Infinity)", [60, Number.POSITIVE_INFINITY, 60]],
     ["NaN loads", [60, Number.NaN, 60]],
     ["mismatched setLoads array length (2 loads for 3 sets)", [60, 60]],

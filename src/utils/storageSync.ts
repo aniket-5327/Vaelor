@@ -175,10 +175,20 @@ export function cleanWorkoutLogs(logs: any[]): WorkoutLog[] {
           typeof w === "number" &&
           Number.isFinite(w) &&
           w >= 0 &&
-          w <= 300 &&
+          w <= 500 &&
           Math.abs(w * 2 - Math.round(w * 2)) < 1e-6
       );
       if (!validLoads) return false;
+    }
+    if (log.intensity !== undefined) {
+      if (
+        typeof log.intensity !== "number" ||
+        !Number.isInteger(log.intensity) ||
+        log.intensity < 1 ||
+        log.intensity > 5
+      ) {
+        return false;
+      }
     }
     return true;
   });
