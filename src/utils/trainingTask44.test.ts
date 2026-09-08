@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { TrainingScreen } from "../components/TrainingScreen";
 import { WorkoutLogModal } from "../components/Training/WorkoutLogModal";
 import { TemplateSessionModal } from "../components/Training/TemplateSessionModal";
+import { IntensitySelector, INTENSITY_CONFIG, INTENSITY_LEVELS } from "../components/Training/IntensitySelector";
 
 describe("Task 44 — Training Logger Enhancements", () => {
   // Mutation 1 Coverage: Dumbbell equipment mapping
@@ -123,6 +124,50 @@ describe("Task 44 — Training Logger Enhancements", () => {
       expect(cleaned[0].id).toBe("w_int_5");
       expect(cleaned[0].intensity).toBe(5);
     });
+
+    it("verifies all 5 intensity levels match the exact RIR definitions and design tokens", () => {
+      expect(INTENSITY_LEVELS).toEqual([1, 2, 3, 4, 5]);
+
+      expect(INTENSITY_CONFIG[1].label).toBe("Very Easy");
+      expect(INTENSITY_CONFIG[1].description).toBe("You could have done 5+ more reps before failure.");
+      expect(INTENSITY_CONFIG[1].badgeClass).toContain("color-success");
+
+      expect(INTENSITY_CONFIG[2].label).toBe("Easy");
+      expect(INTENSITY_CONFIG[2].description).toBe("You could have done about 4–5 more reps before failure.");
+      expect(INTENSITY_CONFIG[2].badgeClass).toContain("color-info");
+
+      expect(INTENSITY_CONFIG[3].label).toBe("Moderate");
+      expect(INTENSITY_CONFIG[3].description).toBe("You could have done about 2–3 more reps before failure.");
+      expect(INTENSITY_CONFIG[3].badgeClass).toContain("color-intelligence");
+
+      expect(INTENSITY_CONFIG[4].label).toBe("Hard");
+      expect(INTENSITY_CONFIG[4].description).toBe("You could have done about 1 more rep before failure.");
+      expect(INTENSITY_CONFIG[4].badgeClass).toContain("color-warning");
+
+      expect(INTENSITY_CONFIG[5].label).toBe("Max Effort");
+      expect(INTENSITY_CONFIG[5].description).toBe("You reached failure or had approximately 0 reps left in reserve.");
+      expect(INTENSITY_CONFIG[5].badgeClass).toContain("color-danger");
+    });
+
+    it("renders IntensitySelector standalone component with aria labels and active styling", () => {
+      let selected: any = 3;
+      const html = renderToStaticMarkup(
+        React.createElement(IntensitySelector, {
+          value: 3,
+          onChange: (val) => {
+            selected = val;
+          },
+          title: "Session Effort",
+          subtitle: "Overall effort applied to template session",
+        })
+      );
+      expect(html).toContain("Session Effort");
+      expect(html).toContain("Overall effort applied to template session");
+      expect(html).toContain("3 · Moderate");
+      expect(html).toContain("You could have done about 2–3 more reps before failure.");
+      expect(html).toContain('aria-pressed="true"');
+      expect(selected).toBe(3);
+    });
   });
 
 const mockAnswers: OnboardingAnswers = {
@@ -177,6 +222,73 @@ const mockAnswers: OnboardingAnswers = {
       const cleaned = cleanWorkoutLogs([savedLog!]);
       expect(cleaned).toHaveLength(1);
       expect(cleaned[0].intensity).toBe(4);
+    });
+
+    it("renders effort UI directly below sets for bodyweight-only exercises and persists intensity", () => {
+      let savedLog: WorkoutLog | null = null;
+      const exercise = resolveExerciseByNameOrAlias("Plank")!;
+      expect(exercise).toBeDefined();
+
+      const html = renderToStaticMarkup(
+        React.createElement(WorkoutLogModal, {
+          exercise,
+          answers: mockAnswers,
+          recentLogsForExercise: [],
+          isPremium: true,
+          initialIntensity: 2,
+          onUnlock: () => {},
+          onSave: (log) => {
+            savedLog = log;
+          },
+          onCancel: () => {},
+          _testHooks: (hooks) => {
+            hooks.saveWithCurrentLoads();
+          },
+        })
+      );
+
+      expect(html).toContain("Effort / Intensity");
+      expect(html).toContain("2 · Easy");
+      expect(html).toContain("You could have done about 4–5 more reps before failure.");
+
+      expect(savedLog).not.toBeNull();
+      expect(savedLog!.exerciseName).toBe("Plank");
+      expect(savedLog!.intensity).toBe(2);
+      expect(savedLog!.setLoads).toEqual([0, 0, 0]);
+    });
+
+    it("renders effort UI immediately below weight/load input on Step 2 (load entry)", () => {
+      let savedLog: WorkoutLog | null = null;
+      const exercise = resolveExerciseByNameOrAlias("Barbell Bench Press")!;
+      expect(exercise).toBeDefined();
+
+      const html = renderToStaticMarkup(
+        React.createElement(WorkoutLogModal, {
+          exercise,
+          answers: mockAnswers,
+          recentLogsForExercise: [],
+          isPremium: true,
+          initialIntensity: 5,
+          initialStep: "load",
+          onUnlock: () => {},
+          onSave: (log) => {
+            savedLog = log;
+          },
+          onCancel: () => {},
+          _testHooks: (hooks) => {
+            hooks.saveWithLoads([80, 80, 80]);
+          },
+        })
+      );
+
+      expect(html).toContain("Set 1 Load");
+      expect(html).toContain("Effort / Intensity");
+      expect(html).toContain("5 · Max Effort");
+      expect(html).toContain("You reached failure or had approximately 0 reps left in reserve.");
+
+      expect(savedLog).not.toBeNull();
+      expect(savedLog!.intensity).toBe(5);
+      expect(savedLog!.setLoads).toEqual([80, 80, 80]);
     });
   });
 

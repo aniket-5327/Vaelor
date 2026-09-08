@@ -12,6 +12,7 @@ import { RADIUS, CARD_RADIUS } from "../../styles/radii";
 import { ELEVATION } from "../../styles/elevation";
 import { FONT } from "../../styles/typography";
 import { button } from "../../styles/buttons";
+import { IntensitySelector } from "./IntensitySelector";
 
 // Neutral default for free users or calibrating users.
 const FREE_DEFAULT_SETS = 3;
@@ -38,6 +39,8 @@ interface WorkoutLogModalProps {
   onCancel: () => void;
   /** Optional initial effort/intensity rating (defaults to 3) */
   initialIntensity?: 1 | 2 | 3 | 4 | 5;
+  /** Optional initial step (defaults to 'count') */
+  initialStep?: Step;
   /** Internal test hooks for behavioral test verification without external DOM simulation */
   _testHooks?: (hooks: WorkoutLogModalTestHooks) => void;
 }
@@ -56,6 +59,7 @@ export function WorkoutLogModal({
   onSave,
   onCancel,
   initialIntensity,
+  initialStep,
   _testHooks,
 }: WorkoutLogModalProps) {
   const loadMeta = useMemo(() => getExerciseLoadMetadata(exercise), [exercise]);
@@ -77,7 +81,7 @@ export function WorkoutLogModal({
   const initialSets = (isPremium && isCalibrated) ? recommendedSets : FREE_DEFAULT_SETS;
   const [setsPerformed, setSetsPerformed] = useState(initialSets);
   const [intensity, setIntensity] = useState<1 | 2 | 3 | 4 | 5>(initialIntensity ?? 3);
-  const [step, setStep] = useState<Step>("count");
+  const [step, setStep] = useState<Step>(() => initialStep ?? "count");
   const [currentSetIndex, setCurrentSetIndex] = useState(0);
   const [showInfo, setShowInfo] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -206,9 +210,9 @@ export function WorkoutLogModal({
         initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className={`relative z-[110] w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${ELEVATION.raised}`}
+        className={`relative z-[110] w-full max-w-md max-h-[min(90vh,700px)] ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${ELEVATION.raised}`}
       >
-        <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline}`}>
+        <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
           <div className="flex flex-col min-w-0">
             <span className={`text-sm font-semibold ${TEXT.primary} truncate`}>{exercise.name}</span>
             {step === "load" && (
@@ -226,7 +230,7 @@ export function WorkoutLogModal({
         </div>
 
         {step === "count" ? (
-          <div className="px-6 py-6 flex flex-col gap-6">
+          <div className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-6">
             {/* Recommended — Vaelor Plus & Calibration Gate */}
             {isPremium ? (
               <div className={`flex items-center justify-between p-4 ${RADIUS.md} border ${COLOR.info.border} ${COLOR.info.tint}`}>
@@ -288,35 +292,12 @@ export function WorkoutLogModal({
               </div>
             </div>
 
-            {/* Exercise Effort / Intensity Selector (1-5) */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <span className={`text-xs uppercase tracking-[0.15em] ${TEXT.disabled}`}>Effort / Intensity</span>
-                <span className={`text-xs ${COLOR.info.text} font-medium`}>
-                  {intensity === 1 && "1 · Very Light"}
-                  {intensity === 2 && "2 · Light"}
-                  {intensity === 3 && "3 · Moderate"}
-                  {intensity === 4 && "4 · Hard"}
-                  {intensity === 5 && "5 · Max Effort / Failure"}
-                </span>
-              </div>
-              <div className="grid grid-cols-5 gap-2">
-                {([1, 2, 3, 4, 5] as const).map((level) => (
-                  <button
-                    key={level}
-                    type="button"
-                    onClick={() => setIntensity(level)}
-                    className={`py-2.5 ${RADIUS.md} border text-xs font-semibold transition-all ${
-                      intensity === level
-                        ? `${SURFACE.default} border-[var(--color-info)] ${COLOR.info.text} shadow-[0_0_10px_var(--icon-badge-glow-info-soft)]`
-                        : `${SURFACE.subtle} ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary}`
-                    }`}
-                  >
-                    {level}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {/* Effort / Intensity Selector directly in primary flow */}
+            <IntensitySelector
+              value={intensity}
+              onChange={setIntensity}
+              title="Effort / Intensity"
+            />
 
             {/* Previous load card (if returning exercise with load history) */}
             {hasPreviousLoads && lastLogWithLoads && loadMeta.behavior !== "bodyweight_only" && (
@@ -362,7 +343,7 @@ export function WorkoutLogModal({
           </div>
         ) : (
           /* Step 2: Sequential One-Slider Load Entry */
-          <div className="px-6 py-6 flex flex-col gap-6">
+          <div className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-6">
             <div className="flex flex-col items-center justify-center gap-1.5 py-4">
               <span className={`text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
                 Set {currentSetIndex + 1} {loadMeta.loadPrompt}
@@ -431,6 +412,13 @@ export function WorkoutLogModal({
                 </span>
               )}
             </div>
+
+            {/* Effort / Intensity Selector immediately below weight/load input */}
+            <IntensitySelector
+              value={intensity}
+              onChange={setIntensity}
+              title="Effort / Intensity"
+            />
 
             {/* Navigation buttons */}
             <div className="flex items-center gap-3 pt-2">

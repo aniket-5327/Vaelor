@@ -13,6 +13,7 @@ import { FONT } from "../../styles/typography";
 import { button } from "../../styles/buttons";
 import { resolveExerciseByNameOrAlias } from "../../utils/exerciseSearch";
 import { getExerciseLoadMetadata, mapPrefillLoads, formatExerciseSetLoad } from "../../utils/trainingLoadMetadata";
+import { IntensitySelector } from "./IntensitySelector";
 
 export interface TemplateSessionModalTestHooks {
   setSessionIntensity: (val: 1 | 2 | 3 | 4 | 5) => void;
@@ -263,8 +264,7 @@ export function TemplateSessionModal({
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       <div className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)]" onClick={onCancel} />
       <div
-        className={`relative z-[110] w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${ELEVATION.raised}`}
-        style={{ maxHeight: "min(85vh, 640px)" }}
+        className={`relative z-[110] w-full max-w-md max-h-[min(90vh,720px)] ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${ELEVATION.raised}`}
       >
         <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
           <div className="flex flex-col min-w-0">
@@ -324,40 +324,13 @@ export function TemplateSessionModal({
               ))}
 
               {/* Session Effort / Intensity Selector */}
-              <div className={`mt-2 p-3.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-2`}>
-                <div className="flex items-center justify-between">
-                  <div className="flex flex-col">
-                    <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>
-                      Session Effort
-                    </span>
-                    <span className={`text-[10px] ${TEXT.tertiary}`}>
-                      Overall effort applied to template session
-                    </span>
-                  </div>
-                  <span className={`text-xs ${TEXT.secondary} font-medium`}>
-                    {sessionIntensity === 1 && "1 · Very Light"}
-                    {sessionIntensity === 2 && "2 · Light"}
-                    {sessionIntensity === 3 && "3 · Moderate"}
-                    {sessionIntensity === 4 && "4 · Hard"}
-                    {sessionIntensity === 5 && "5 · Max Effort / Failure"}
-                  </span>
-                </div>
-                <div className="grid grid-cols-5 gap-2">
-                  {([1, 2, 3, 4, 5] as const).map((level) => (
-                    <button
-                      key={level}
-                      type="button"
-                      onClick={() => setSessionIntensity(level)}
-                      className={`py-2 ${RADIUS.md} border text-xs font-semibold transition-all ${
-                        sessionIntensity === level
-                          ? `${SURFACE.default} border-[var(--color-info)] ${COLOR.info.text} shadow-[0_0_10px_var(--icon-badge-glow-info-soft)]`
-                          : `${SURFACE.subtle} ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary}`
-                      }`}
-                    >
-                      {level}
-                    </button>
-                  ))}
-                </div>
+              <div className={`mt-2 p-3.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+                <IntensitySelector
+                  value={sessionIntensity}
+                  onChange={setSessionIntensity}
+                  title="Session Effort"
+                  subtitle="Overall effort applied to template session"
+                />
               </div>
             </div>
 
@@ -374,7 +347,7 @@ export function TemplateSessionModal({
           </>
         ) : (
           /* Step 2: Sequential Exercise Load Entry (1 slider at a time) */
-          <div className="px-6 py-6 flex flex-col gap-6">
+          <div className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-6">
             {subStep === "confirm" && currentHasPrev && currentLastLog ? (
               <div className="flex flex-col gap-5">
                 <div className="flex flex-col gap-1">
@@ -398,7 +371,16 @@ export function TemplateSessionModal({
                   </p>
                 </div>
 
-                <div className="flex flex-col gap-2.5 pt-2">
+                {/* Session-level Intensity selector directly below load section */}
+                <IntensitySelector
+                  value={sessionIntensity}
+                  onChange={setSessionIntensity}
+                  title="Session Effort"
+                  subtitle="Overall effort applied to template session"
+                  compact
+                />
+
+                <div className="flex flex-col gap-2.5 pt-1">
                   <button
                     onClick={handleKeepSameForExercise}
                     disabled={isSaving}
@@ -502,6 +484,14 @@ export function TemplateSessionModal({
                     <span>{Math.max(currentLoadMeta.maxLoadKg, currentSetLoad).toFixed(1)} kg</span>
                   </div>
                 </div>
+
+                {/* Session-level Intensity selector directly below load input */}
+                <IntensitySelector
+                  value={sessionIntensity}
+                  onChange={setSessionIntensity}
+                  title="Session Effort"
+                  subtitle="Overall effort applied to template session"
+                />
 
                 {/* Navigation buttons */}
                 <div className="flex items-center gap-3 pt-2">
