@@ -59,7 +59,8 @@ const CLASSIFICATION_CONFIDENCE_THRESHOLD = 0.3;
  * large one (e.g. a 3500 kcal bulk), matching the same fix in recoveryEngine's
  * calorie sub-score. 6% mirrors that scale (150 / ~2500 kcal reference ≈ 6%).
  */
-const INTAKE_GAP_THRESHOLD_PCT = 0.06;
+export const INTAKE_GAP_THRESHOLD_PCT = 0.06;
+export const CALORIE_DEVIATION_THRESHOLD_PERCENT = INTAKE_GAP_THRESHOLD_PCT;
 
 function toConfidence(raw: string): DiagnosisConfidence {
   return raw === 'High' || raw === 'Medium' || raw === 'Low' ? raw : 'Medium';

@@ -15,9 +15,10 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
   const navigate = useNavigate();
 
   // Extract active tab from location name, fallback to dashboard
-  const tabPath = location.pathname.replace('/preview-', '/').replace('/', '') || 'dashboard';
+  const tabPath = location.pathname.replace('/preview-', '/').replace(/^\//, '') || 'dashboard';
+  const rootTab = tabPath.split('/')[0];
   // Standardize active tab
-  const activeTab = ['dashboard', 'nutrition', 'training', 'progress', 'recovery'].includes(tabPath) ? tabPath : 'dashboard';
+  const activeTab = ['dashboard', 'nutrition', 'training', 'progress', 'recovery'].includes(rootTab) ? rootTab : 'dashboard';
 
   const basePath = location.pathname.startsWith('/preview-') ? '/preview-' : '/';
 

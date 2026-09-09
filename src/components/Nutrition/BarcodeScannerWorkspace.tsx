@@ -1,0 +1,1021 @@
+/**
+ * BarcodeScannerWorkspace.tsx — Canonical barcode scanning engine and resolver.
+ *
+ * Extracted from ProgressScreen.tsx to establish one authoritative barcode
+ * scanner implementation across Vaelor.
+ *
+ * Capabilities:
+ * - Dynamic lazy import of `html5-qrcode` keeping startup critical path light
+ * - Hardware BarcodeDetector preference with automatic ZXing fallback
+ * - Restricted retail symbologies (EAN-13, EAN-8, UPC-A, UPC-E)
+ * - Custom aspect-ratio viewfinder qrbox and continuous autofocus
+ * - Native background-pause via `@capacitor/app`
+ * - L1 local storage cache + L2 shared Firestore cache with schema versioning
+ * - OpenFoodFacts fetch with 8-second hard timeout abort controller
+ * - Nutrition plausibility validation via `parseOFFProduct`
+ * - Scanned product configuration card with unit/serving adjuster
+ * - Free-tier usage metering via `tryConsumeUsage("barcodeScan")`
+ */
+
+import React, { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence } from "motion/react";
+import { X } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import type { Html5Qrcode } from "html5-qrcode";
+import type { FoodLog, NIFood } from "../../types";
+import { OFFProduct, parseOFFProduct, isNutritionPlausible, cleanServingDisplay } from "../../utils/offParser";
+import { formatScore } from "../../utils/formatters";
+import { saveRecentFood } from "../../utils/recentFoods";
+import {
+  BARCODE_CACHE_SCHEMA_VERSION,
+  BarcodeCacheDoc,
+  getBarcodeCacheEntry,
+  saveBarcodeCacheEntry,
+  isBarcodeCacheStale,
+  auth
+} from "../../utils/firebase";
+import {
+  getScannerVisibility,
+  configureScannerVideoElement,
+  attachVideoReadiness,
+} from "../../utils/scannerReadiness";
+import { safeSetItem } from "../../utils/storageSync";
+import { tryConsumeUsage, getCachedUsage, isLimitReached } from "../../utils/usageLimits";
+import { UsageLimitSheet } from "../UsageLimitSheet";
+import { COLOR, SURFACE, BORDER, TEXT } from "../../styles/colors";
+import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../../styles/radii";
+import { FONT, TYPE } from "../../styles/typography";
+
+const BARCODE_LS_PREFIX = "vaelor_barcode_";
+const LOCAL_TTL_COMPLETE_MS = 90 * 24 * 60 * 60 * 1000;
+const LOCAL_TTL_INCOMPLETE_MS = 14 * 24 * 60 * 60 * 1000;
+
+interface BarcodeCacheEnvelope {
+  product: OFFProduct;
+  cachedAt: number;
+}
+
+const isLocalEntryStale = (product: OFFProduct, cachedAt: number): boolean => {
+  const isComplete =
+    product.hasCalories && product.hasProtein && product.hasCarbs && product.hasFat;
+  const ttl = isComplete ? LOCAL_TTL_COMPLETE_MS : LOCAL_TTL_INCOMPLETE_MS;
+  return Date.now() - cachedAt > ttl;
+};
+
+const getCachedProduct = (barcode: string): OFFProduct | null => {
+  try {
+    const cached = localStorage.getItem(`${BARCODE_LS_PREFIX}${barcode}`);
+    if (!cached) return null;
+    const parsed = JSON.parse(cached) as Partial<BarcodeCacheEnvelope>;
+    if (!parsed || typeof parsed.cachedAt !== "number" || !parsed.product) return null;
+    if (parsed.product.schemaVersion !== BARCODE_CACHE_SCHEMA_VERSION) return null;
+    if (isLocalEntryStale(parsed.product, parsed.cachedAt)) return null;
+    return parsed.product;
+  } catch (e) {
+    console.error("Error reading barcode cache", e);
+  }
+  return null;
+};
+
+const pruneBarcodeCache = () => {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(BARCODE_LS_PREFIX)) keys.push(key);
+    }
+    keys.forEach((k) => localStorage.removeItem(k));
+  } catch (e) {
+    console.error("Error pruning barcode cache", e);
+  }
+};
+
+const setCachedProduct = (barcode: string, product: OFFProduct) => {
+  const envelope: BarcodeCacheEnvelope = { product, cachedAt: Date.now() };
+  try {
+    safeSetItem(`${BARCODE_LS_PREFIX}${barcode}`, JSON.stringify(envelope));
+  } catch (e) {
+    console.error("Error writing barcode cache", e);
+    pruneBarcodeCache();
+    try {
+      safeSetItem(`${BARCODE_LS_PREFIX}${barcode}`, JSON.stringify(envelope));
+    } catch {
+      // Degrade gracefully if storage full
+    }
+  }
+};
+
+const fromBarcodeCacheDoc = (entry: BarcodeCacheDoc): OFFProduct => {
+  const plausible = isNutritionPlausible({
+    calories: entry.calories,
+    protein: entry.protein,
+    carbs: entry.carbs,
+    fat: entry.fat,
+    hasCalories: entry.hasCalories,
+    hasProtein: entry.hasProtein,
+    hasCarbs: entry.hasCarbs,
+    hasFat: entry.hasFat,
+  });
+  if (!plausible && import.meta.env.DEV) {
+    console.warn(`Rejected implausible cached nutrition for "${entry.name}"`);
+  }
+
+  return {
+    name: entry.name,
+    calories: plausible ? entry.calories : 0,
+    protein: plausible ? entry.protein : 0,
+    carbs: plausible ? entry.carbs : 0,
+    fat: plausible ? entry.fat : 0,
+    servingSizeGrams: entry.servingSizeGrams,
+    servingSizeDisplay: entry.servingSizeDisplay,
+    hasCalories: plausible && entry.hasCalories,
+    hasProtein: plausible && entry.hasProtein,
+    hasCarbs: plausible && entry.hasCarbs,
+    hasFat: plausible && entry.hasFat,
+    hasServingSize: entry.hasServingSize,
+    nutritionUnavailable: !plausible || entry.nutritionUnavailable,
+    schemaVersion: BARCODE_CACHE_SCHEMA_VERSION,
+  };
+};
+
+interface BarcodeScannerWorkspaceProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSwitchToManual: () => void;
+  onAddFoodLog: (log: FoodLog) => Promise<boolean> | void;
+  isVaelorPlus: boolean;
+  onNavigateToVaelorPlus?: () => void;
+}
+
+export function BarcodeScannerWorkspace({
+  isOpen,
+  onClose,
+  onSwitchToManual,
+  onAddFoodLog,
+  isVaelorPlus,
+  onNavigateToVaelorPlus,
+}: BarcodeScannerWorkspaceProps) {
+  const [cameraReady, setCameraReady] = useState(false);
+  const [cameraInitializing, setCameraInitializing] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+
+  const [isLookingUp, setIsLookingUp] = useState(false);
+  const [lookupTimedOut, setLookupTimedOut] = useState(false);
+  const [productNotFound, setProductNotFound] = useState(false);
+
+  const [scannedProduct, setScannedProduct] = useState<OFFProduct | null>(null);
+  const [scannedQty, setScannedQty] = useState<number | string>(100);
+  const [scannedUnit, setScannedUnit] = useState<"g" | "ml" | "serving" | "piece">("g");
+  const [loggingScanned, setLoggingScanned] = useState(false);
+  const [showBarcodeLimitSheet, setShowBarcodeLimitSheet] = useState(false);
+  const [isQuotaExhausted, setIsQuotaExhausted] = useState(false);
+
+  const html5QrcodeRef = useRef<Html5Qrcode | null>(null);
+  const activeBarcodeRef = useRef<string | null>(null);
+  const lookupAbortControllerRef = useRef<AbortController | null>(null);
+  const isShuttingDownRef = useRef(false);
+  const scannedProductRef = useRef<OFFProduct | null>(null);
+  scannedProductRef.current = scannedProduct;
+  const showBarcodeLimitSheetRef = useRef(false);
+  showBarcodeLimitSheetRef.current = showBarcodeLimitSheet;
+
+  // Check if daily barcodeScan limit is exhausted before activating camera
+  useEffect(() => {
+    if (!isOpen) return;
+    if (isVaelorPlus) {
+      setIsQuotaExhausted(false);
+      return;
+    }
+
+    const uid = auth.currentUser?.uid ?? "guest";
+    const usage = getCachedUsage(uid);
+    if (isLimitReached(usage, "barcodeScan")) {
+      setIsQuotaExhausted(true);
+      setShowBarcodeLimitSheet(true);
+    } else {
+      setIsQuotaExhausted(false);
+    }
+  }, [isOpen, isVaelorPlus]);
+
+  const scannerVisibility = getScannerVisibility({
+    isScanning: isOpen && !isQuotaExhausted,
+    cameraReady,
+    cameraInitializing,
+    cameraError,
+  });
+
+  // Calculate preview macros based on unit and qty
+  const scannedPreview = React.useMemo(() => {
+    if (!scannedProduct) return null;
+    const qty = typeof scannedQty === "string" ? parseFloat(scannedQty) : scannedQty;
+    if (!qty || isNaN(qty) || qty <= 0) {
+      return { calories: 0, protein: 0, carbs: 0, fat: 0 };
+    }
+
+    let multiplier = 1;
+    if (scannedUnit === "g" || scannedUnit === "ml") {
+      multiplier = qty / 100;
+    } else if (scannedUnit === "serving") {
+      if (scannedProduct.hasServingSize && scannedProduct.servingSizeGrams > 0) {
+        multiplier = (qty * scannedProduct.servingSizeGrams) / 100;
+      } else {
+        multiplier = qty;
+      }
+    } else if (scannedUnit === "piece") {
+      multiplier = qty;
+    }
+
+    return {
+      calories: Math.round(scannedProduct.calories * multiplier),
+      protein: Math.round(scannedProduct.protein * multiplier * 10) / 10,
+      carbs: Math.round(scannedProduct.carbs * multiplier * 10) / 10,
+      fat: Math.round(scannedProduct.fat * multiplier * 10) / 10,
+    };
+  }, [scannedProduct, scannedQty, scannedUnit]);
+
+  // Apply resolved product
+  const applyScannedProduct = (product: OFFProduct) => {
+    if (product.hasServingSize) {
+      setScannedUnit("serving");
+      setScannedQty(1);
+    } else {
+      setScannedUnit("g");
+      setScannedQty(100);
+    }
+    setScannedProduct(product);
+
+    if (!isVaelorPlus) {
+      tryConsumeUsage("barcodeScan").then(({ allowed }) => {
+        if (!allowed) {
+          setScannedProduct(null);
+          setShowBarcodeLimitSheet(true);
+        }
+      });
+    }
+  };
+
+  const handleBarcodeScanned = async (barcode: string) => {
+    activeBarcodeRef.current = barcode;
+    setIsLookingUp(true);
+    setLookupTimedOut(false);
+    setProductNotFound(false);
+    setScannedProduct(null);
+
+    // L1: local storage cache
+    const cached = getCachedProduct(barcode);
+    if (cached) {
+      if (activeBarcodeRef.current === barcode) {
+        applyScannedProduct(cached);
+        setIsLookingUp(false);
+      }
+      return;
+    }
+
+    // L2: shared Firestore cache
+    try {
+      const sharedEntry = await getBarcodeCacheEntry(barcode);
+      if (activeBarcodeRef.current !== barcode) return;
+
+      if (sharedEntry && !isBarcodeCacheStale(sharedEntry)) {
+        const product = fromBarcodeCacheDoc(sharedEntry);
+        setCachedProduct(barcode, product);
+        applyScannedProduct(product);
+        setIsLookingUp(false);
+        return;
+      }
+    } catch (e) {
+      console.error("Error reading shared barcode cache", e);
+    }
+
+    const controller = new AbortController();
+    lookupAbortControllerRef.current = controller;
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+    try {
+      const response = await fetch(
+        `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json`,
+        { signal: controller.signal }
+      );
+      if (!response.ok) throw new Error("Network response was not ok");
+      const data = await response.json();
+
+      if (activeBarcodeRef.current !== barcode) return;
+
+      const parsed = parseOFFProduct(data, BARCODE_CACHE_SCHEMA_VERSION);
+      if (parsed) {
+        setCachedProduct(barcode, parsed);
+        applyScannedProduct(parsed);
+        saveBarcodeCacheEntry(barcode, parsed).catch((err) => {
+          console.error("Error writing shared barcode cache", err);
+        });
+      } else {
+        setProductNotFound(true);
+      }
+    } catch (e) {
+      if (activeBarcodeRef.current !== barcode) return;
+      if (e instanceof Error && e.name === "AbortError") {
+        setLookupTimedOut(true);
+      } else {
+        console.error("Error fetching product details:", e);
+        setProductNotFound(true);
+      }
+    } finally {
+      clearTimeout(timeoutId);
+      lookupAbortControllerRef.current = null;
+      if (activeBarcodeRef.current === barcode) {
+        setIsLookingUp(false);
+      }
+    }
+  };
+
+  // Camera start & lifecycle effect
+  useEffect(() => {
+    if (!isOpen) return;
+
+    let active = true;
+    let scanner: Html5Qrcode | null = null;
+    let detachReadiness: (() => void) | null = null;
+    let observer: MutationObserver | null = null;
+
+    setCameraError(null);
+    setCameraInitializing(true);
+    setCameraReady(false);
+    isShuttingDownRef.current = false;
+
+    const doCleanup = async (s: Html5Qrcode) => {
+      if (detachReadiness) {
+        detachReadiness();
+        detachReadiness = null;
+      }
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+      const reader = document.getElementById("vaelor-barcode-reader");
+      const v = reader?.querySelector("video");
+      if (v) v.onpause = null;
+      try {
+        if ((s as unknown as { isScanning: boolean }).isScanning) {
+          await s.stop();
+        }
+        s.clear();
+      } catch (e) {
+        console.error("Scanner cleanup error:", e);
+      }
+      if (active) {
+        setCameraReady(false);
+        setCameraInitializing(false);
+      }
+    };
+
+    const initScanner = async () => {
+      if (!isOpen) return;
+
+      // Quota preflight: do not start camera if daily limit is reached
+      if (!isVaelorPlus) {
+        const uid = auth.currentUser?.uid ?? "guest";
+        const usage = getCachedUsage(uid);
+        if (isLimitReached(usage, "barcodeScan")) {
+          if (active) {
+            setCameraReady(false);
+            setCameraInitializing(false);
+          }
+          return;
+        }
+      }
+
+      const element = document.getElementById("vaelor-barcode-reader");
+      if (!element) {
+        if (active) {
+          setCameraReady(false);
+          setCameraInitializing(false);
+          setCameraError("Scanner element not found");
+        }
+        return;
+      }
+
+      const handleVideoFound = (videoEl: HTMLVideoElement) => {
+        configureScannerVideoElement(videoEl);
+        if (!detachReadiness) {
+          detachReadiness = attachVideoReadiness(videoEl, () => {
+            if (active && !isShuttingDownRef.current) {
+              videoEl.style.opacity = "1";
+              videoEl.style.visibility = "visible";
+              setCameraReady(true);
+              setCameraInitializing(false);
+            }
+          });
+        }
+      };
+
+      const existingVideo = element.querySelector("video");
+      if (existingVideo) {
+        handleVideoFound(existingVideo);
+      }
+
+      observer = new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+          for (const node of mutation.addedNodes) {
+            if (node instanceof HTMLVideoElement) {
+              handleVideoFound(node);
+            } else if (node instanceof HTMLElement) {
+              const nestedVideo = node.querySelector("video");
+              if (nestedVideo) handleVideoFound(nestedVideo);
+            }
+          }
+        }
+      });
+      observer.observe(element, { childList: true, subtree: true });
+
+      let Html5QrcodeImpl!: typeof import("html5-qrcode").Html5Qrcode;
+      let Formats!: typeof import("html5-qrcode").Html5QrcodeSupportedFormats;
+      try {
+        ({ Html5Qrcode: Html5QrcodeImpl, Html5QrcodeSupportedFormats: Formats } =
+          await import("html5-qrcode"));
+      } catch (err) {
+        console.error("Failed to load scanner chunk:", err);
+        if (active) {
+          setCameraReady(false);
+          setCameraInitializing(false);
+          setCameraError("Couldn't load the scanner. Check your connection and try again.");
+        }
+        return;
+      }
+
+      if (!active || isShuttingDownRef.current) return;
+
+      // Native Android camera permission preflight before hardware access
+      if (Capacitor.isNativePlatform()) {
+        try {
+          if (navigator.permissions?.query) {
+            const perm = await navigator.permissions.query({ name: "camera" as PermissionName }).catch(() => null);
+            if (perm?.state === "denied") {
+              if (active) {
+                setCameraReady(false);
+                setCameraInitializing(false);
+                setCameraError("Camera permission denied or camera not found");
+              }
+              return;
+            }
+          }
+        } catch {
+          // Fall through to scanner.start
+        }
+      }
+
+      try {
+        scanner = new Html5QrcodeImpl("vaelor-barcode-reader", {
+          formatsToSupport: [
+            Formats.EAN_13,
+            Formats.EAN_8,
+            Formats.UPC_A,
+            Formats.UPC_E
+          ],
+          useBarCodeDetectorIfSupported: true,
+          verbose: false
+        });
+        html5QrcodeRef.current = scanner;
+
+        await scanner.start(
+          { facingMode: "environment" },
+          {
+            fps: 15,
+            qrbox: (viewfinderWidth, viewfinderHeight) => {
+              const width = Math.floor(viewfinderWidth * 0.9);
+              const height = Math.floor(
+                Math.min(width * 0.45, viewfinderHeight * 0.7)
+              );
+              return { width, height };
+            },
+            videoConstraints: {
+              facingMode: "environment",
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              advanced: [{ focusMode: "continuous" } as unknown as MediaTrackConstraintSet]
+            }
+          },
+          async (decodedText) => {
+            if (!active || isShuttingDownRef.current) return;
+            active = false;
+            isShuttingDownRef.current = true;
+            if (detachReadiness) {
+              detachReadiness();
+              detachReadiness = null;
+            }
+            if (observer) {
+              observer.disconnect();
+              observer = null;
+            }
+            const reader = document.getElementById("vaelor-barcode-reader");
+            const v = reader?.querySelector("video");
+            if (v) v.onpause = null;
+
+            handleBarcodeScanned(decodedText);
+            setCameraReady(false);
+            setCameraInitializing(false);
+            if (scanner) {
+              doCleanup(scanner).catch(() => {});
+            }
+            html5QrcodeRef.current = null;
+          },
+          () => {}
+        );
+
+        if (!active || isShuttingDownRef.current) {
+          if (scanner) await doCleanup(scanner);
+          return;
+        }
+
+        const postStartVideo = element.querySelector("video");
+        if (postStartVideo) {
+          handleVideoFound(postStartVideo);
+          postStartVideo.onpause = () => {
+            if (active && !isShuttingDownRef.current) {
+              postStartVideo.play().catch(() => {});
+            }
+          };
+        }
+      } catch (err) {
+        console.error("Failed to start camera:", err);
+        if (active) {
+          setCameraReady(false);
+          setCameraInitializing(false);
+          setCameraError("Camera permission denied or camera not found");
+        }
+      }
+    };
+
+    initScanner();
+
+    return () => {
+      active = false;
+      isShuttingDownRef.current = true;
+      if (detachReadiness) {
+        detachReadiness();
+        detachReadiness = null;
+      }
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+      setCameraReady(false);
+      setCameraInitializing(false);
+      if (scanner) {
+        const s = scanner;
+        html5QrcodeRef.current = null;
+        setTimeout(() => {
+          doCleanup(s);
+        }, 0);
+      }
+    };
+  }, [isOpen]);
+
+  // Native Android listeners: background pause and hardware back button
+  useEffect(() => {
+    if (!isOpen || !Capacitor.isNativePlatform()) return;
+    let removeAppState = () => {};
+    let removeBackButton = () => {};
+
+    import("@capacitor/app")
+      .then(({ App: CapApp }) => {
+        CapApp.addListener("appStateChange", ({ isActive }) => {
+          if (!isActive) {
+            isShuttingDownRef.current = true;
+            onClose();
+          }
+        }).then((h) => {
+          removeAppState = () => h.remove();
+        });
+
+        CapApp.addListener("backButton", () => {
+          // Priority 1: If UsageLimitSheet is open, dismiss it without closing the scanner workspace
+          if (showBarcodeLimitSheetRef.current) {
+            setShowBarcodeLimitSheet(false);
+            return;
+          }
+
+          // Priority 2: If a scanned product card is currently displayed, dismiss it first
+          if (scannedProductRef.current) {
+            setScannedProduct(null);
+            return;
+          }
+
+          // Priority 3: When neither overlay is open, close scanner workspace cleanly
+          isShuttingDownRef.current = true;
+          onClose();
+        }).then((h) => {
+          removeBackButton = () => h.remove();
+        });
+      })
+      .catch((e) => {
+        console.warn("[Vaelor] @capacitor/app listeners unavailable:", e);
+      });
+
+    return () => {
+      removeAppState();
+      removeBackButton();
+    };
+  }, [isOpen, onClose]);
+
+  const handleLogScannedProduct = async () => {
+    if (!scannedProduct || !scannedPreview || loggingScanned) return;
+    setLoggingScanned(true);
+
+    const parsedQty = typeof scannedQty === "string" ? parseFloat(scannedQty) : scannedQty;
+    const qty = isNaN(parsedQty) || parsedQty <= 0 ? 1 : parsedQty;
+    const label = `${scannedProduct.name} (${qty}${scannedUnit})`;
+
+    const result = await onAddFoodLog({
+      id: Date.now().toString(),
+      name: label,
+      calories: scannedPreview.calories,
+      protein: scannedPreview.protein,
+      carbs: scannedPreview.carbs,
+      fats: scannedPreview.fat,
+      timestamp: Date.now(),
+    });
+
+    setLoggingScanned(false);
+    if (result !== false) {
+      // Save to recent foods — synthesise an NIFood-shaped entry from the
+      // per-100g OFFProduct values so it can be recalled from the quick-add list.
+      // "ml" maps to "g" since the scale is identical.
+      const recentUnit = (scannedUnit === "ml" ? "g" : scannedUnit) as "g" | "kg" | "serving" | "piece";
+      const syntheticNIFood: NIFood = {
+        name: scannedProduct.name,
+        cal: Math.round(scannedProduct.calories),
+        pro: scannedProduct.protein,
+        carb: scannedProduct.carbs,
+        fat: scannedProduct.fat,
+        category: "Barcode",
+        gramsPerServing: scannedProduct.servingSizeGrams > 0
+          ? scannedProduct.servingSizeGrams
+          : undefined,
+      };
+      saveRecentFood(syntheticNIFood, qty, recentUnit);
+
+      setScannedProduct(null);
+      onClose();
+    }
+  };
+
+  return (
+    <div className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-6 flex flex-col items-center gap-4 text-center relative`}>
+      {/* Scanner Viewport */}
+      <div className={`w-full max-w-[280px] aspect-square ${CARD_RADIUS} border ${BORDER.default} overflow-hidden relative bg-[var(--recessed-panel-strong)] flex flex-col items-center justify-center`}>
+        {isQuotaExhausted ? (
+          <div className="p-5 text-center flex flex-col items-center gap-2.5">
+            <span className={`${TYPE.label} ${COLOR.warning.text}`}>Daily Limit Reached</span>
+            <p className={`text-xs ${TEXT.secondary} leading-relaxed`}>
+              You have reached today's barcode scan limit. Upgrade to Vaelor Plus for unlimited scans, or enter macros manually.
+            </p>
+            <button
+              type="button"
+              onClick={onSwitchToManual}
+              className={`mt-2 py-2 px-3.5 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} ${COLOR.intelligence.text} text-xs font-semibold uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all`}
+            >
+              Log Manually
+            </button>
+          </div>
+        ) : cameraError ? (
+          <div className={`p-4 text-center text-xs ${TEXT.disabled}`}>
+            {cameraError}
+          </div>
+        ) : (
+          <>
+            <div
+              id="vaelor-barcode-reader"
+              data-camera-ready={scannerVisibility.dataCameraReady}
+              className={`w-full h-full transition-opacity duration-200 ${scannerVisibility.readerOpacityClass}`}
+            />
+            {scannerVisibility.showLoading && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--bg-surface)] z-10">
+                <div className={`w-8 h-8 border-2 ${BORDER.default} border-t-[var(--color-warning)] ${RADIUS.full} animate-spin`} />
+                <span className={`${TEXT.secondary} ${FONT.body} text-xs tracking-wider uppercase font-semibold`}>
+                  Starting camera...
+                </span>
+              </div>
+            )}
+            {scannerVisibility.showLaser && (
+              <div className={`absolute left-0 right-0 h-[2px] ${COLOR.danger.solid} shadow-[0_0_10px_var(--color-danger-ring)] animate-pulse top-1/2 pointer-events-none z-10`} />
+            )}
+          </>
+        )}
+      </div>
+
+      <div className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide text-center`}>
+        {isQuotaExhausted
+          ? "Daily barcode scanning quota reached for free tier"
+          : cameraError
+          ? "The scanner can't reach your camera. You can still log this item by hand."
+          : scannerVisibility.showLoading
+          ? "Initializing camera preview..."
+          : "Align barcode inside the frame to scan"}
+      </div>
+
+      {cameraError && !isQuotaExhausted && (
+        <button
+          type="button"
+          onClick={onSwitchToManual}
+          className={`w-full min-h-[44px] py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
+        >
+          Manual Entry
+        </button>
+      )}
+
+      <button
+        type="button"
+        onClick={onSwitchToManual}
+        className={`text-xs font-semibold ${COLOR.warning.text} hover:underline mt-1`}
+      >
+        Barcode won't scan? Enter manually →
+      </button>
+
+      {/* Looking up modal */}
+      <AnimatePresence>
+        {isLookingUp && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-[var(--backdrop-scrim)]" />
+            <div className={`relative z-[110] w-full max-w-xs bg-[var(--bg-surface)] border border-[var(--border-default)] ${CARD_RADIUS} p-6 shadow-[var(--shadow-raised)] flex flex-col items-center justify-center gap-5`}>
+              <div className={`w-10 h-10 border-2 ${BORDER.default} border-t-[var(--color-intelligence)] ${RADIUS.full} animate-spin`} />
+              <span className={`${TEXT.primary} ${FONT.body} text-xs tracking-wider uppercase font-semibold`}>
+                Looking up product...
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (lookupAbortControllerRef.current) {
+                    lookupAbortControllerRef.current.abort();
+                  }
+                }}
+                className={`${TEXT.disabled} hover:${TEXT.secondary} text-xs ${FONT.body} tracking-widest uppercase transition-colors min-h-[44px] px-4`}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Lookup timed out modal */}
+      <AnimatePresence>
+        {lookupTimedOut && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="absolute inset-0 bg-[var(--backdrop-scrim)]"
+              onClick={() => { setLookupTimedOut(false); onClose(); }}
+            />
+            <motion.div
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 15 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className={`relative z-[110] w-full max-w-sm bg-[var(--bg-surface)] border border-[var(--border-default)] ${CARD_RADIUS} p-6 shadow-[var(--shadow-raised)] flex flex-col gap-5 items-center text-center`}
+            >
+              <div className={`w-full flex justify-between items-center pb-4 border-b ${BORDER.hairline}`}>
+                <span className={`text-xs ${FONT.body} uppercase tracking-wider font-semibold ${COLOR.warning.text}`}>
+                  Lookup Timeout
+                </span>
+                <button
+                  type="button"
+                  onClick={() => { setLookupTimedOut(false); onClose(); }}
+                  className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors p-3 min-w-[44px] min-h-[44px] flex items-center justify-center`}
+                  aria-label="Close timeout modal"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <h3 className={`${TEXT.primary} text-sm font-semibold tracking-wide`}>Lookup timed out</h3>
+                <p className={`${TEXT.disabled} text-xs font-light leading-relaxed max-w-[200px]`}>
+                  The product database took too long to respond. Try scanning again or enter details manually.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2 w-full mt-1">
+                <button
+                  type="button"
+                  onClick={() => { setLookupTimedOut(false); onSwitchToManual(); }}
+                  className={`w-full min-h-[44px] py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
+                >
+                  Manual Entry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setLookupTimedOut(false); onClose(); }}
+                  className={`w-full min-h-[44px] py-3.5 bg-transparent hover:bg-[var(--surface-default)] ${TEXT.tertiary} hover:${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.hairline}`}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Product Not Found modal */}
+      <AnimatePresence>
+        {productNotFound && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-[var(--backdrop-scrim)]"
+              onClick={() => { setProductNotFound(false); onClose(); }}
+            />
+            <motion.div
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 15 }}
+              className={`relative z-[110] w-full max-w-sm bg-[var(--bg-surface)] border border-[var(--border-default)] ${CARD_RADIUS} p-6 shadow-[var(--shadow-raised)] flex flex-col gap-6 items-center text-center`}
+            >
+              <div className={`w-full flex justify-between items-center pb-4 border-b ${BORDER.hairline}`}>
+                <span className={`text-xs ${FONT.body} uppercase tracking-wider font-semibold ${COLOR.danger.text}`}>
+                  Product Not Found
+                </span>
+                <button
+                  type="button"
+                  onClick={() => { setProductNotFound(false); onClose(); }}
+                  className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors p-3 min-w-[44px] min-h-[44px] flex items-center justify-center`}
+                  aria-label="Close not found modal"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="flex flex-col gap-1">
+                <h3 className={`${TEXT.primary} text-base font-bold tracking-widest uppercase`}>
+                  Product not found
+                </h3>
+                <p className={`${TEXT.disabled} text-xs font-light max-w-[200px] leading-relaxed`}>
+                  We couldn't retrieve this item from the barcode database.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2 w-full mt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProductNotFound(false);
+                    onSwitchToManual();
+                  }}
+                  className={`w-full min-h-[44px] py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
+                >
+                  Manual Entry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setProductNotFound(false); onClose(); }}
+                  className={`w-full min-h-[44px] py-3.5 bg-transparent hover:bg-[var(--surface-default)] ${TEXT.tertiary} hover:${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.hairline}`}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Product Scanned & Resolved Modal */}
+      <AnimatePresence>
+        {scannedProduct && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-[var(--backdrop-scrim)]"
+              onClick={() => setScannedProduct(null)}
+            />
+            <motion.div
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 15 }}
+              className={`relative z-[110] w-full max-w-sm bg-[var(--bg-surface)] border border-[var(--border-default)] ${CARD_RADIUS} p-6 shadow-[var(--shadow-raised)] flex flex-col gap-6 text-left`}
+            >
+              <div className={`flex justify-between items-center pb-4 border-b ${BORDER.hairline}`}>
+                <span className={`text-xs ${FONT.body} uppercase tracking-wider font-semibold ${COLOR.success.text}`}>
+                  Product Scanned
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setScannedProduct(null)}
+                  className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors p-3 min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0`}
+                  aria-label="Close product modal"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <h3 className={`${TEXT.primary} text-base font-medium tracking-wide leading-tight`}>
+                  {scannedProduct.name}
+                </h3>
+                {scannedProduct.hasServingSize ? (
+                  <span className={`text-xs ${TEXT.tertiary} font-light mt-0.5`}>
+                    {(() => {
+                      const cleanDisplay = cleanServingDisplay(scannedProduct.servingSizeDisplay);
+                      const hasGram = cleanDisplay.toLowerCase().includes("g") || cleanDisplay.toLowerCase().includes("oz") || cleanDisplay.toLowerCase().includes("ml");
+                      return `Serving Size: ${cleanDisplay}${!hasGram && scannedProduct.servingSizeGrams > 0 ? ` (${scannedProduct.servingSizeGrams} g)` : ""}`;
+                    })()}
+                  </span>
+                ) : (
+                  <span className={`text-xs ${COLOR.warning.text}/80 font-light mt-0.5`}>
+                    No serving size on package — values shown per 100g
+                  </span>
+                )}
+              </div>
+
+              {/* Nutrition grid */}
+              {scannedProduct.nutritionUnavailable ? (
+                <div className={`flex items-center justify-center p-6 ${COLOR.danger.tint} border ${COLOR.danger.border} ${CARD_RADIUS}`}>
+                  <span className={`text-sm font-light ${COLOR.danger.text}`}>Nutrition data unavailable.</span>
+                </div>
+              ) : (
+                <div className={`grid grid-cols-4 gap-2 ${SURFACE.subtle} border ${BORDER.hairline} ${CARD_RADIUS} p-4`}>
+                  {[
+                    { label: "Calories", value: scannedPreview?.calories ?? "—", unit: "kcal", color: TEXT.primary },
+                    { label: "Protein", value: scannedPreview ? formatScore(scannedPreview.protein) : "—", unit: "g", color: COLOR.success.text },
+                    { label: "Carbs", value: scannedPreview ? formatScore(scannedPreview.carbs) : "—", unit: "g", color: COLOR.intelligence.text },
+                    { label: "Fat", value: scannedPreview ? formatScore(scannedPreview.fat) : "—", unit: "g", color: COLOR.warning.text },
+                  ].map((m) => (
+                    <div key={m.label} className={`flex flex-col items-center gap-0.5 bg-[var(--recessed-chip)] ${RADIUS.md} py-2 px-1`}>
+                      <span className={`text-sm font-semibold leading-none ${m.color}`}>{m.value}</span>
+                      <span className={`text-xs ${TEXT.disabled} ${FONT.body} uppercase mt-1`}>{m.unit}</span>
+                      <span className={`text-xs ${TEXT.disabled} ${FONT.body} uppercase tracking-wider mt-0.5`}>{m.label}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Quantity & Unit Controls */}
+              <div className="flex gap-3 items-end">
+                <div className="flex flex-col gap-1 flex-1">
+                  <label htmlFor="scanned-product-qty" className={TYPE.label}>Quantity</label>
+                  <input
+                    id="scanned-product-qty"
+                    type="number"
+                    step="any"
+                    value={scannedQty}
+                    aria-label="Scanned product quantity"
+                    onChange={(e) => setScannedQty(e.target.value)}
+                    className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-2.5 ${TEXT.primary} text-sm outline-none focus:border-[var(--color-warning-border)] transition-all ${FONT.body}`}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className={TYPE.label}>Unit</label>
+                  <div className="flex gap-1">
+                    {(["g", "ml", "serving", "piece"] as const).map((u) => (
+                      <button
+                        key={u}
+                        type="button"
+                        onClick={() => setScannedUnit(u)}
+                        className={`px-2.5 py-2 min-h-[44px] ${RADIUS.sm} text-xs ${FONT.body} uppercase tracking-wide border transition-all ${
+                          scannedUnit === u
+                            ? `${COLOR.warning.tint} ${COLOR.warning.border} ${COLOR.warning.text}`
+                            : `bg-[var(--surface-default)] ${BORDER.default} ${TEXT.disabled} hover:${BORDER.strong}`
+                        }`}
+                      >
+                        {u}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 mt-2">
+                <button
+                  type="button"
+                  disabled={!!scannedProduct.nutritionUnavailable || loggingScanned}
+                  onClick={handleLogScannedProduct}
+                  className={`w-full min-h-[44px] py-3.5 text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold disabled:opacity-40 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white`}
+                >
+                  {loggingScanned ? "Logging…" : "Log Item"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScannedProduct(null)}
+                  className={`w-full min-h-[44px] py-3.5 bg-transparent hover:bg-[var(--surface-default)] ${TEXT.tertiary} hover:${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.hairline}`}
+                >
+                  Cancel
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <UsageLimitSheet
+        feature="barcodeScan"
+        isOpen={showBarcodeLimitSheet}
+        onDismiss={() => setShowBarcodeLimitSheet(false)}
+        onUnlock={() => {
+          setShowBarcodeLimitSheet(false);
+          onNavigateToVaelorPlus?.();
+        }}
+      />
+    </div>
+  );
+}

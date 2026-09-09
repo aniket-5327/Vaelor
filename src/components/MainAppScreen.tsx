@@ -4,12 +4,14 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { MainAppLayout } from "./MainAppLayout";
 import ResultsDashboard from "./ResultsDashboard";
 import { ScreenFallback } from "./ScreenFallback";
-import type { FoodFlow } from "./NutritionScreen";
 import { lazyWithRetry } from "../utils/lazyWithRetry";
 import { safeSetItem } from "../utils/storageSync";
 // Non-default tabs are code-split: only the Dashboard ships in the initial
 // chunk; Nutrition/Progress/Weekly/Recovery load on first tab activation.
 const NutritionScreen = lazyWithRetry(() => import("./NutritionScreen").then(m => ({ default: m.NutritionScreen })));
+const FoodLoggerPage = lazyWithRetry(() => import("./Nutrition/FoodLoggerPage").then(m => ({ default: m.FoodLoggerPage })));
+const NutritionalIntelligencePage = lazyWithRetry(() => import("./Nutrition/NutritionalIntelligencePage").then(m => ({ default: m.NutritionalIntelligencePage })));
+const MealTemplatesPage = lazyWithRetry(() => import("./Nutrition/MealTemplatesPage").then(m => ({ default: m.MealTemplatesPage })));
 const TrainingScreen = lazyWithRetry(() => import("./TrainingScreen").then(m => ({ default: m.TrainingScreen })));
 const ProgressScreen = lazyWithRetry(() => import("./ProgressScreen").then(m => ({ default: m.ProgressScreen })));
 const WeeklyReportScreen = lazyWithRetry(() => import("./WeeklyReportScreen").then(m => ({ default: m.WeeklyReportScreen })));
@@ -122,9 +124,10 @@ export function MainAppScreen({
   const dismissLockedSheet = (tab: string) =>
     setDismissedLockedSheets(prev => ({ ...prev, [tab]: true }));
 
-  // Re-arm a tab's sheet once the user navigates away from it, so returning to a
-  // locked tab shows the upsell again (the documented intent).
+  // Re-arm a tab/route's sheet once the user navigates away from it, so returning to a
+  // locked view shows the upsell again (the documented intent).
   const previousTabRef = useRef<string | null>(null);
+  const previousCleanPathRef = useRef<string | null>(null);
 
   // Determine active tab while preserving state when drawer is opened
   const [lastValidTab, setLastValidTab] = useState<'dashboard' | 'nutrition' | 'training' | 'progress' | 'recovery' | 'weekly-report'>(() => {
@@ -141,25 +144,42 @@ export function MainAppScreen({
     if (['dashboard', 'nutrition', 'training', 'progress', 'recovery', 'weekly-report'].includes(firstPart)) {
       setLastValidTab(firstPart as 'dashboard' | 'nutrition' | 'training' | 'progress' | 'recovery' | 'weekly-report');
     }
-    setPendingFlow(null);
   }, [cleanPath]);
 
   const activeTab = lastValidTab;
 
-  // Re-arm a locked tab's upsell sheet once the user has navigated away from it
+  // Re-arm a locked tab/path's upsell sheet once the user has navigated away from it
   // and come back, which is the behavior the sheet's own comment describes.
   useEffect(() => {
-    const previous = previousTabRef.current;
-    if (previous && previous !== activeTab && dismissedLockedSheets[previous]) {
-      setDismissedLockedSheets(prev => {
-        if (!prev[previous]) return prev;
-        const next = { ...prev };
-        delete next[previous];
-        return next;
-      });
-    }
+    const prevCleanPath = previousCleanPathRef.current;
+    const prevTab = previousTabRef.current;
+
+    setDismissedLockedSheets(prev => {
+      let changed = false;
+      const next = { ...prev };
+
+      // Re-arm meal-templates when navigating away from /nutrition/meal-templates
+      if (prevCleanPath === 'nutrition/meal-templates' && cleanPath !== 'nutrition/meal-templates') {
+        if (next['meal-templates']) {
+          delete next['meal-templates'];
+          changed = true;
+        }
+      }
+
+      // Re-arm locked tabs (recovery, weekly-report) when navigating away from them
+      if (prevTab && prevTab !== activeTab) {
+        if (next[prevTab]) {
+          delete next[prevTab];
+          changed = true;
+        }
+      }
+
+      return changed ? next : prev;
+    });
+
+    previousCleanPathRef.current = cleanPath;
     previousTabRef.current = activeTab;
-  }, [activeTab, dismissedLockedSheets]);
+  }, [cleanPath, activeTab]);
   
   const [showDock, setShowDock] = useState(true);
   const lastScrollY = useRef(0);
@@ -256,17 +276,6 @@ export function MainAppScreen({
     }
   }, [answers, biomechanics, foodLogs, sleepLogs, weightLogs]);
 
-  // ── NutritionScreen → ProgressScreen flow bridge ─────────────────────────
-  const [pendingFlow, setPendingFlow] = useState<FoodFlow | null>(null);
-
-  const handleOpenFlow = (flow: FoodFlow) => {
-    setPendingFlow(flow);
-  };
-
-  const handleFlowClosed = () => {
-    setPendingFlow(null);
-  };
-
   const handleOpenWeeklyReport = () => {
     setLastValidTab('weekly-report');
     const basePath = isPreview ? "/preview-" : "/";
@@ -313,7 +322,98 @@ export function MainAppScreen({
             </motion.div>
           )}
           
-          {activeTab === 'nutrition' && (
+          {cleanPath === 'nutrition/food-logger' && (
+            <motion.div
+              key="nutrition-food-logger"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="w-full h-full absolute inset-0"
+            >
+              <ScreenErrorBoundary screenName="food-logger">
+                <Suspense fallback={<ScreenFallback />}>
+                  <FoodLoggerPage
+                    answers={answers}
+                    biomechanics={biomechanics}
+                    foodLogs={foodLogs}
+                    onAddFoodLog={onAddFoodLog}
+                    onDeleteFoodLog={onDeleteFoodLog}
+                    onScroll={handleScroll}
+                    subscriptionState={subscriptionState}
+                    onNavigateToVaelorPlus={goToVaelorPlus}
+                  />
+                </Suspense>
+              </ScreenErrorBoundary>
+            </motion.div>
+          )}
+
+          {cleanPath === 'nutrition/nutritional-intelligence' && (
+            <motion.div
+              key="nutrition-intelligence"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="w-full h-full absolute inset-0"
+            >
+              <ScreenErrorBoundary screenName="nutritional-intelligence">
+                <Suspense fallback={<ScreenFallback />}>
+                  <NutritionalIntelligencePage
+                    answers={answers}
+                    biomechanics={biomechanics}
+                    foodLogs={foodLogs}
+                    weightLogs={weightLogs}
+                    onScroll={handleScroll}
+                    subscriptionState={subscriptionState}
+                    onNavigateToVaelorPlus={goToVaelorPlus}
+                  />
+                </Suspense>
+              </ScreenErrorBoundary>
+            </motion.div>
+          )}
+
+          {cleanPath === 'nutrition/meal-templates' && (
+            <motion.div
+              key="nutrition-meal-templates"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="w-full h-full absolute inset-0"
+            >
+              <ScreenErrorBoundary screenName="meal-templates">
+                <Suspense fallback={<ScreenFallback />}>
+                  {isVaelorPlus ? (
+                    <MealTemplatesPage
+                      answers={answers}
+                      templates={templates}
+                      onAddTemplate={onAddTemplate}
+                      onDeleteTemplate={onDeleteTemplate}
+                      onAddFoodLog={onAddFoodLog}
+                      onScroll={handleScroll}
+                      subscriptionState={subscriptionState}
+                      onNavigateToVaelorPlus={goToVaelorPlus}
+                    />
+                  ) : (
+                    <LockedTabTeaser
+                      feature="mealTemplates"
+                      onBack={() => navigate(isPreview ? '/preview-nutrition' : '/nutrition')}
+                    >
+                      <LockedFeatureSheet
+                        feature="mealTemplates"
+                        isOpen={!dismissedLockedSheets['meal-templates']}
+                        onDismiss={() => dismissLockedSheet('meal-templates')}
+                        onUnlock={goToVaelorPlus}
+                      />
+                    </LockedTabTeaser>
+                  )}
+                </Suspense>
+              </ScreenErrorBoundary>
+            </motion.div>
+          )}
+
+          {cleanPath === 'nutrition' && (
             <motion.div
               key="nutrition"
               initial={{ opacity: 0 }}
@@ -326,9 +426,12 @@ export function MainAppScreen({
                 <Suspense fallback={<ScreenFallback />}>
                   <NutritionScreen
                     onScroll={handleScroll}
-                    onOpenFlow={handleOpenFlow}
                     foodLogs={foodLogs}
                     onDeleteFoodLog={onDeleteFoodLog}
+                    answers={answers}
+                    biomechanics={biomechanics}
+                    templates={templates}
+                    subscriptionState={subscriptionState}
                   />
                 </Suspense>
               </ScreenErrorBoundary>
@@ -366,14 +469,14 @@ export function MainAppScreen({
             </motion.div>
           )}
 
-          {(activeTab === 'progress' || pendingFlow !== null) && (
+          {activeTab === 'progress' && (
             <motion.div
-              key={activeTab === 'progress' ? "progress" : "progress-overlay"}
+              key="progress"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15 }}
-              className="w-full h-full absolute inset-0 z-50"
+              className="w-full h-full absolute inset-0"
             >
               <ScreenErrorBoundary screenName="progress">
                 <Suspense fallback={<ScreenFallback />}>
@@ -382,23 +485,12 @@ export function MainAppScreen({
                   foodLogs={foodLogs}
                   sleepLogs={sleepLogs}
                   weightLogs={weightLogs}
-                  onAddFoodLog={onAddFoodLog}
                   onAddSleepLog={onAddSleepLog}
                   onAddWeightLog={onAddWeightLog}
                   onDeleteWeightLog={onDeleteWeightLog}
                   onDeleteSleepLog={onDeleteSleepLog}
-                  onDeleteFoodLog={onDeleteFoodLog}
                   onScroll={handleScroll}
                   biomechanics={biomechanics}
-                  initialFlow={pendingFlow}
-                  onFlowConsumed={() => {}}
-                  onFlowClosed={handleFlowClosed}
-                  templates={templates}
-                  onAddTemplate={onAddTemplate}
-                  onDeleteTemplate={onDeleteTemplate}
-                  subscriptionState={subscriptionState}
-                  onNavigateToVaelorPlus={goToVaelorPlus}
-                  hideDashboardBody={pendingFlow !== null && activeTab === 'nutrition'}
                 />
                 </Suspense>
               </ScreenErrorBoundary>
@@ -494,7 +586,7 @@ export function MainAppScreen({
 }
 
 interface LockedTabTeaserProps {
-  feature: "recoveryScore" | "weeklyReport";
+  feature: "recoveryScore" | "weeklyReport" | "mealTemplates";
   onBack?: () => void;
   children: React.ReactNode;
 }
@@ -507,7 +599,7 @@ interface LockedTabTeaserProps {
  * the actual upgrade copy; this is just what remains visible once dismissed.
  */
 function LockedTabTeaser({ feature, onBack, children }: LockedTabTeaserProps) {
-  const label = feature === "recoveryScore" ? "Recovery Score" : "Weekly Report";
+  const label = feature === "recoveryScore" ? "Recovery Score" : feature === "mealTemplates" ? "Meal Templates" : "Weekly Report";
   return (
     <div className={`w-full h-full flex flex-col items-center justify-center gap-4 ${BACKGROUND.canvas} ${FONT.body} px-8 text-center relative`}>
       {onBack && (
