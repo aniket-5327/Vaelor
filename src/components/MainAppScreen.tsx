@@ -10,7 +10,6 @@ import { safeSetItem } from "../utils/storageSync";
 // chunk; Nutrition/Progress/Weekly/Recovery load on first tab activation.
 const NutritionScreen = lazyWithRetry(() => import("./NutritionScreen").then(m => ({ default: m.NutritionScreen })));
 const FoodLoggerPage = lazyWithRetry(() => import("./Nutrition/FoodLoggerPage").then(m => ({ default: m.FoodLoggerPage })));
-const NutritionalIntelligencePage = lazyWithRetry(() => import("./Nutrition/NutritionalIntelligencePage").then(m => ({ default: m.NutritionalIntelligencePage })));
 const MealTemplatesPage = lazyWithRetry(() => import("./Nutrition/MealTemplatesPage").then(m => ({ default: m.MealTemplatesPage })));
 const TrainingScreen = lazyWithRetry(() => import("./TrainingScreen").then(m => ({ default: m.TrainingScreen })));
 const ProgressScreen = lazyWithRetry(() => import("./ProgressScreen").then(m => ({ default: m.ProgressScreen })));
@@ -339,31 +338,6 @@ export function MainAppScreen({
                     foodLogs={foodLogs}
                     onAddFoodLog={onAddFoodLog}
                     onDeleteFoodLog={onDeleteFoodLog}
-                    onScroll={handleScroll}
-                    subscriptionState={subscriptionState}
-                    onNavigateToVaelorPlus={goToVaelorPlus}
-                  />
-                </Suspense>
-              </ScreenErrorBoundary>
-            </motion.div>
-          )}
-
-          {cleanPath === 'nutrition/nutritional-intelligence' && (
-            <motion.div
-              key="nutrition-intelligence"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
-              className="w-full h-full absolute inset-0"
-            >
-              <ScreenErrorBoundary screenName="nutritional-intelligence">
-                <Suspense fallback={<ScreenFallback />}>
-                  <NutritionalIntelligencePage
-                    answers={answers}
-                    biomechanics={biomechanics}
-                    foodLogs={foodLogs}
-                    weightLogs={weightLogs}
                     onScroll={handleScroll}
                     subscriptionState={subscriptionState}
                     onNavigateToVaelorPlus={goToVaelorPlus}

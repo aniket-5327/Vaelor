@@ -452,9 +452,6 @@ export function FoodLoggerPage({
                       <h3 className={`${FONT.display} text-lg font-bold ${TEXT.primary} mt-0.5`}>
                         {niSelected.name}
                       </h3>
-                      <span className={TYPE.body.secondary}>
-                        Base: {niSelected.cal} kcal · {niSelected.pro}g P · {niSelected.carb}g C · {niSelected.fat}g F per 100g
-                      </span>
                     </div>
 
                     <button
@@ -466,9 +463,9 @@ export function FoodLoggerPage({
                     </button>
                   </div>
 
-                  {/* Quantity & Unit Row */}
+                  {/* Quantity & Unit Row — Compacted */}
                   <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3 items-end">
-                    <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-col gap-1">
                       <label className={TYPE.label}>Quantity</label>
                       <input
                         type="number"
@@ -477,11 +474,11 @@ export function FoodLoggerPage({
                         placeholder="Enter amount"
                         onChange={(e) => setNiQty(e.target.value)}
                         onFocus={(e) => e.target.select()}
-                        className={`w-full ${SURFACE.subtle} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-base font-semibold outline-none focus:border-[var(--color-warning-border)] transition-all ${FONT.body}`}
+                        className={`w-full ${SURFACE.subtle} border ${BORDER.default} ${INPUT_RADIUS} px-3 py-2 ${TEXT.primary} text-sm font-semibold outline-none focus:border-[var(--color-warning-border)] transition-all ${FONT.body}`}
                       />
                     </div>
 
-                    <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-col gap-1">
                       <label className={TYPE.label}>Unit</label>
                       <div className="flex gap-1.5">
                         {(["g", "serving", "piece"] as const)
@@ -496,7 +493,7 @@ export function FoodLoggerPage({
                               key={u}
                               type="button"
                               onClick={() => setNiUnit(u)}
-                              className={`flex-1 py-3 px-2 ${RADIUS.md} text-xs ${FONT.body} uppercase tracking-wider font-semibold border transition-all ${
+                              className={`flex-1 py-2 px-2 ${RADIUS.md} text-xs ${FONT.body} uppercase tracking-wider font-semibold border transition-all ${
                                 niUnit === u
                                   ? `${COLOR.warning.tint} ${COLOR.warning.border} ${COLOR.warning.text} shadow-sm`
                                   : `bg-[var(--surface-subtle)] ${BORDER.default} ${TEXT.disabled} hover:${TEXT.secondary}`
@@ -511,7 +508,7 @@ export function FoodLoggerPage({
 
                   {/* ── BOLD, PROMINENT NUTRITION VALUES ── */}
                   {niPreview && (
-                    <div className={`${CARD_RADIUS} bg-[var(--recessed-chip)] border ${BORDER.hairline} p-4 flex flex-col gap-3`}>
+                    <div className={`${CARD_RADIUS} bg-[var(--recessed-chip)] border ${BORDER.hairline} p-3 sm:p-4 flex flex-col gap-2.5`}>
                       <div className="flex items-center justify-between">
                         <span className={`${TYPE.label} ${COLOR.warning.textMuted}`}>Calculated Nutrition</span>
                         <span className={`text-xs ${TEXT.tertiary} font-medium`}>
@@ -520,36 +517,36 @@ export function FoodLoggerPage({
                       </div>
 
                       <div className="grid grid-cols-4 gap-2">
-                        {/* Calories - Visual Dominance */}
-                        <div className={`col-span-1 flex flex-col items-center justify-center p-3 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
-                          <span className={`${FONT.display} text-2xl @[480px]:text-3xl font-bold ${TEXT.primary} leading-none`}>
+                        {/* Calories */}
+                        <div className={`col-span-1 flex flex-col items-center justify-center p-2.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                          <span className={`${FONT.display} text-xl @[480px]:text-2xl font-bold ${TEXT.primary} leading-none`}>
                             {Math.round(niPreview.calories)}
                           </span>
-                          <span className={`text-xs uppercase tracking-wider font-bold ${TEXT.tertiary} mt-1`}>kcal</span>
+                          <span className={`text-[10px] sm:text-xs uppercase tracking-wider font-semibold ${TEXT.tertiary} mt-1.5`}>kcal</span>
                         </div>
 
                         {/* Protein */}
-                        <div className={`col-span-1 flex flex-col items-center justify-center p-3 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                        <div className={`col-span-1 flex flex-col items-center justify-center p-2.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
                           <span className={`${FONT.display} text-xl @[480px]:text-2xl font-bold ${COLOR.success.text} leading-none`}>
                             {formatScore(niPreview.protein)}
                           </span>
-                          <span className={`text-xs uppercase tracking-wider font-bold ${COLOR.success.text} mt-1`}>Protein (g)</span>
+                          <span className={`text-[10px] sm:text-xs uppercase tracking-wider font-semibold ${COLOR.success.text} mt-1.5`}>Protein</span>
                         </div>
 
                         {/* Carbs */}
-                        <div className={`col-span-1 flex flex-col items-center justify-center p-3 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                        <div className={`col-span-1 flex flex-col items-center justify-center p-2.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
                           <span className={`${FONT.display} text-xl @[480px]:text-2xl font-bold ${COLOR.intelligence.text} leading-none`}>
                             {formatScore(niPreview.carbs)}
                           </span>
-                          <span className={`text-xs uppercase tracking-wider font-bold ${COLOR.intelligence.text} mt-1`}>Carbs (g)</span>
+                          <span className={`text-[10px] sm:text-xs uppercase tracking-wider font-semibold ${COLOR.intelligence.text} mt-1.5`}>Carbs</span>
                         </div>
 
                         {/* Fat */}
-                        <div className={`col-span-1 flex flex-col items-center justify-center p-3 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                        <div className={`col-span-1 flex flex-col items-center justify-center p-2.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
                           <span className={`${FONT.display} text-xl @[480px]:text-2xl font-bold ${COLOR.warning.text} leading-none`}>
                             {formatScore(niPreview.fat)}
                           </span>
-                          <span className={`text-xs uppercase tracking-wider font-bold ${COLOR.warning.text} mt-1`}>Fats (g)</span>
+                          <span className={`text-[10px] sm:text-xs uppercase tracking-wider font-semibold ${COLOR.warning.text} mt-1.5`}>Fats</span>
                         </div>
                       </div>
                     </div>

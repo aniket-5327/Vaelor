@@ -60,7 +60,6 @@ const CLASSIFICATION_CONFIDENCE_THRESHOLD = 0.3;
  * calorie sub-score. 6% mirrors that scale (150 / ~2500 kcal reference ≈ 6%).
  */
 export const INTAKE_GAP_THRESHOLD_PCT = 0.06;
-export const CALORIE_DEVIATION_THRESHOLD_PERCENT = INTAKE_GAP_THRESHOLD_PCT;
 
 function toConfidence(raw: string): DiagnosisConfidence {
   return raw === 'High' || raw === 'Medium' || raw === 'Low' ? raw : 'Medium';

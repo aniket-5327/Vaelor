@@ -274,10 +274,36 @@ export function MealTemplatesPage({
                       <span className={`text-xs uppercase font-semibold ${TEXT.tertiary} mt-1`}>kcal</span>
                     </div>
 
-                    <div className="flex items-center gap-3 text-xs font-semibold">
-                      <span className={COLOR.success.text}>P: {totals.protein}g</span>
-                      <span className={COLOR.intelligence.text}>C: {totals.carbs}g</span>
-                      <span className={COLOR.warning.text}>F: {totals.fats}g</span>
+                    <div className="flex items-center gap-3.5 sm:gap-4">
+                      {/* Protein */}
+                      <div className="flex flex-col items-center">
+                        <span className={`${FONT.display} text-base @[480px]:text-lg font-bold ${COLOR.success.text} leading-none`}>
+                          {totals.protein}g
+                        </span>
+                        <span className="text-[10px] uppercase font-semibold text-[var(--text-tertiary)] tracking-wider mt-1">
+                          Protein
+                        </span>
+                      </div>
+
+                      {/* Carbs */}
+                      <div className="flex flex-col items-center">
+                        <span className={`${FONT.display} text-base @[480px]:text-lg font-bold ${COLOR.intelligence.text} leading-none`}>
+                          {totals.carbs}g
+                        </span>
+                        <span className="text-[10px] uppercase font-semibold text-[var(--text-tertiary)] tracking-wider mt-1">
+                          Carbs
+                        </span>
+                      </div>
+
+                      {/* Fats */}
+                      <div className="flex flex-col items-center">
+                        <span className={`${FONT.display} text-base @[480px]:text-lg font-bold ${COLOR.warning.text} leading-none`}>
+                          {totals.fats}g
+                        </span>
+                        <span className="text-[10px] uppercase font-semibold text-[var(--text-tertiary)] tracking-wider mt-1">
+                          Fats
+                        </span>
+                      </div>
                     </div>
                   </div>
 
