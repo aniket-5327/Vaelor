@@ -11,6 +11,7 @@ import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../styles/radii";
 import { FONT, TYPE } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
+import { sectionHeadingPill } from "../styles/badges";
 const SUBMIT_LOCK_MS = 800;
 
 /**
@@ -43,8 +44,7 @@ const HISTORY_PAGE_SIZE = 50;
  * rather than the smaller `badge()` helper from styles/badges since these are
  * an intentionally larger px-4/py-2/text-xs pill, not the 11px tag-style badge.
  */
-const SECTION_BADGE_CLASS =
-  `inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-[var(--surface-hover)] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_var(--badge-glow)]`;
+const SECTION_BADGE_CLASS = sectionHeadingPill("progress");
 
 interface ProgressScreenProps {
   answers: OnboardingAnswers;

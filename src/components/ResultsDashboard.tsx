@@ -16,6 +16,7 @@ import { TYPE, FONT } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { badge } from "../styles/badges";
+import { SectionHeading } from "./SectionHeading";
 import { LAYOUT } from "../styles/spacing";
 import { ELEVATION, BACKDROP } from "../styles/elevation";
 
@@ -1447,9 +1448,9 @@ export default function ResultsDashboard({
         {/* NUTRITION PLAN */}
         <div className="space-y-4">
           <div className="flex justify-between items-end">
-            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-[var(--surface-hover)] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_var(--badge-glow)]`}>
+            <SectionHeading variant="nutrition">
               Nutrition Plan
-            </span>
+            </SectionHeading>
           </div>
 
           <motion.div
@@ -1521,9 +1522,9 @@ export default function ResultsDashboard({
         {/* PHYSIQUE INTELLIGENCE BRIEFING (CARDS) */}
         <div className="space-y-4">
           <div className="flex justify-between items-end">
-            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.strong} bg-[var(--surface-hover)] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_var(--badge-glow-strong)]`}>
+            <SectionHeading variant="neutral">
               Physique Breakdown
-            </span>
+            </SectionHeading>
           </div>
 
           <div className="flex flex-col gap-2 relative z-20">

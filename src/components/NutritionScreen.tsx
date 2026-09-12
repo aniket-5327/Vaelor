@@ -24,6 +24,7 @@ import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { FONT, TYPE } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
+import { SectionHeading } from "./SectionHeading";
 
 export type FoodFlow = "modal" | "barcode" | "templates" | "manual";
 
@@ -69,8 +70,6 @@ export function NutritionScreen({
   const targetCarbsGrams = biomechanics?.macros?.carbs.grams || 240;
   const targetFatsGrams = biomechanics?.macros?.fats.grams || 65;
 
-  const caloriesRemaining = targetCalories - todayCalories;
-
   const navigateToSecondary = (path: string) => {
     navigate(`${basePath}${path}`);
   };
@@ -100,14 +99,14 @@ export function NutritionScreen({
           Nutrition
         </motion.h1>
 
-        {/* Target/context copy */}
+        {/* Subtitle copy — concise explanation without duplicating target calories */}
         <motion.p
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.06, ease: EASE }}
           className={`text-sm ${TEXT.secondary} leading-relaxed`}
         >
-          Target: {targetCalories.toLocaleString()} kcal · Track daily intake to power recovery and body composition insights.
+          Track daily meals and macronutrients to fuel performance and recovery.
         </motion.p>
       </div>
 
@@ -119,35 +118,22 @@ export function NutritionScreen({
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: EASE, delay: 0.1 }}
-          className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 relative overflow-hidden shadow-xl`}
+          className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-4 relative overflow-hidden shadow-xl`}
         >
-          <div className="flex flex-col @[600px]:flex-row @[600px]:items-center justify-between gap-4 pb-4 border-b border-[var(--border-hairline)]">
-            <div className="flex flex-col gap-0.5">
-              <span className={TYPE.label}>Today's Energy Balance</span>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className={`${FONT.display} text-4xl font-bold tracking-tight ${TEXT.primary}`}>
-                  {todayCalories.toLocaleString()}
-                </span>
-                <span className={`text-sm ${TEXT.tertiary}`}>
-                  / {targetCalories.toLocaleString()} kcal target
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className={`px-3 py-1.5 ${RADIUS.md} ${caloriesRemaining >= 0 ? COLOR.success.tint : COLOR.warning.tint} border ${caloriesRemaining >= 0 ? COLOR.success.border : COLOR.warning.border} flex flex-col`}>
-                <span className={`text-[10px] uppercase tracking-wider font-semibold ${caloriesRemaining >= 0 ? COLOR.success.text : COLOR.warning.text}`}>
-                  {caloriesRemaining >= 0 ? "Remaining" : "Surplus"}
-                </span>
-                <span className={`text-base font-bold ${caloriesRemaining >= 0 ? COLOR.success.text : COLOR.warning.text}`}>
-                  {Math.abs(caloriesRemaining).toLocaleString()} <span className="text-xs font-normal">kcal</span>
-                </span>
-              </div>
+          <div className="flex flex-col gap-0.5 pb-3 border-b border-[var(--border-hairline)]">
+            <span className={TYPE.label}>Today's Energy Balance</span>
+            <div className="flex items-baseline gap-2.5 mt-0.5">
+              <span className={`${FONT.display} text-5xl @[480px]:text-6xl font-extrabold tracking-tight ${TEXT.primary} leading-none`}>
+                {todayCalories.toLocaleString()}
+              </span>
+              <span className={`text-base @[480px]:text-lg font-bold ${TEXT.secondary}`}>
+                / {targetCalories.toLocaleString()} kcal target
+              </span>
             </div>
           </div>
 
           {/* Macro Progress Bars: LABEL -> PROGRESS BAR -> CURRENT / TARGET */}
-          <div className="grid grid-cols-3 gap-3 pt-4">
+          <div className="grid grid-cols-3 gap-3 pt-3">
             {/* Protein */}
             <div className="flex flex-col gap-1.5">
               <span className={`text-xs font-semibold ${COLOR.success.text}`}>Protein</span>
@@ -188,7 +174,9 @@ export function NutritionScreen({
 
         {/* ── SECONDARY EXPERIENCE PORTALS ── */}
         <div className="flex flex-col gap-3">
-          <span className={TYPE.label}>Nutrition Experiences</span>
+          <div>
+            <SectionHeading variant="nutrition">Nutrition Experiences</SectionHeading>
+          </div>
 
           <div className="grid grid-cols-1 @[640px]:grid-cols-2 gap-3">
 
@@ -264,15 +252,15 @@ export function NutritionScreen({
         {/* ── TODAY'S LOGGED MEALS INLINE OVERVIEW ── */}
         <div className="flex flex-col gap-3 pt-2">
           <div className="flex items-center gap-2">
-            <Utensils className={`w-4 h-4 ${TEXT.tertiary}`} />
-            <h2 className={`${FONT.display} text-base font-semibold ${TEXT.primary}`}>
-              Today's Logged Meals
-            </h2>
-            {todayMeals.length > 0 && (
-              <span className={`text-xs font-bold px-2 py-0.5 ${RADIUS.full} ${COLOR.success.tint} ${COLOR.success.text} border ${COLOR.success.border}`}>
-                {todayMeals.length}
-              </span>
-            )}
+            <SectionHeading variant="nutrition">
+              <Utensils className="w-3.5 h-3.5" />
+              <span>Today's Logged Meals</span>
+              {todayMeals.length > 0 && (
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 ${RADIUS.full} ${COLOR.success.tint} ${COLOR.success.text} border ${COLOR.success.border} ml-1`}>
+                  {todayMeals.length}
+                </span>
+              )}
+            </SectionHeading>
           </div>
 
           {todayMeals.length === 0 ? (

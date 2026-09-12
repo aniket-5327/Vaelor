@@ -18,6 +18,7 @@ import { LAYOUT } from "../styles/spacing";
 import { ELEVATION, BACKDROP } from "../styles/elevation";
 import { badge } from "../styles/badges";
 import { button } from "../styles/buttons";
+import { SectionHeading } from "./SectionHeading";
 
 
 
@@ -370,9 +371,9 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             </div>
           </div>
           <div className="mt-4 flex flex-col items-center gap-3 max-w-xs mx-auto text-center">
-            <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-[var(--surface-hover)] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_var(--badge-glow)]`}>
+            <SectionHeading variant="recovery">
               Recovery Score
-            </span>
+            </SectionHeading>
             <span className={`${TYPE.body.secondary} text-center`}>
               {(!recoveryData.isLocked && recoveryData.isStale)
                 ? "Your logging has paused, so this score is on hold. Log sleep and meals again to refresh it."
@@ -510,9 +511,9 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             className="flex flex-col gap-3"
           >
             <div className="flex items-center justify-between">
-              <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-[var(--surface-hover)] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_var(--badge-glow)]`}>
+              <SectionHeading variant="recovery">
                 Active Physiological Warnings
-              </span>
+              </SectionHeading>
               <button
                 type="button"
                 aria-label="What data powers these warnings?"
@@ -604,9 +605,11 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
           className="flex flex-col gap-3"
         >
           {/* Recovery Insights — unified heading for Primary Limiter, Adaptive Target, Weekly Report */}
-          <span className={`inline-flex items-center ${RADIUS.full} border ${BORDER.default} bg-[var(--surface-hover)] px-4 py-2 ${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.primary} shadow-[0_0_20px_var(--badge-glow)] self-start mt-2`}>
-            Recovery Insights
-          </span>
+          <div className="mt-2">
+            <SectionHeading variant="recovery">
+              Recovery Insights
+            </SectionHeading>
+          </div>
 
           {/* Training Volume — contextual weekly training demand and volume adherence */}
           <button

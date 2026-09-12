@@ -12,6 +12,7 @@ import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../../styles/radii";
 import { ELEVATION } from "../../styles/elevation";
 import { FONT } from "../../styles/typography";
+import { SectionHeading } from "../SectionHeading";
 
 interface WorkoutSearchSheetProps {
   onSelect: (exercise: Exercise) => void;
@@ -47,9 +48,9 @@ export function WorkoutSearchSheet({ onSelect, onCancel }: WorkoutSearchSheetPro
         style={{ maxHeight: "min(80vh, 560px)" }}
       >
         <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
-          <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
+          <SectionHeading variant="training">
             Search Workout
-          </span>
+          </SectionHeading>
           <button
             onClick={onCancel}
             className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}

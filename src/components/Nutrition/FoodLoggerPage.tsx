@@ -37,6 +37,7 @@ import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../../styles/radii";
 import { FONT, TYPE } from "../../styles/typography";
 import { LAYOUT } from "../../styles/spacing";
 import { button } from "../../styles/buttons";
+import { SectionHeading } from "../SectionHeading";
 
 const FOOD_NAME_MAX = 60;
 const MANUAL_MAX_CALORIES = 5000;
@@ -84,15 +85,12 @@ export function FoodLoggerPage({
   }, []);
 
   // Today's logged meals and totals via canonical calculation helper
-  const { todayMeals, todayCalories, todayMacros } = useMemo(() => {
+  const { todayMeals, todayCalories } = useMemo(() => {
     return getDailyNutritionTotals(foodLogs, currentTime);
   }, [foodLogs, currentTime]);
 
   // Target values from ActiveProtocol
   const targetCalories = biomechanics?.targetCalories || 2400;
-  const targetProteinGrams = biomechanics?.macros?.protein.grams || 160;
-  const targetCarbsGrams = biomechanics?.macros?.carbs.grams || 240;
-  const targetFatsGrams = biomechanics?.macros?.fats.grams || 65;
 
   const caloriesRemaining = targetCalories - todayCalories;
 
@@ -299,84 +297,6 @@ export function FoodLoggerPage({
           </p>
         </div>
 
-        {/* ── Daily Nutrition Hero Stat Bar ── */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: EASE }}
-          className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 relative overflow-hidden shadow-lg`}
-        >
-          <div className="flex flex-col @[600px]:flex-row @[600px]:items-center justify-between gap-4 pb-4 border-b border-[var(--border-hairline)]">
-            <div className="flex flex-col gap-0.5">
-              <span className={TYPE.label}>Today's Energy Balance</span>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className={`${FONT.display} text-4xl font-bold tracking-tight ${TEXT.primary}`}>
-                  {todayCalories.toLocaleString()}
-                </span>
-                <span className={`text-sm ${TEXT.tertiary}`}>
-                  / {targetCalories.toLocaleString()} kcal target
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 self-start @[600px]:self-auto">
-              <div className={`px-3 py-1.5 ${RADIUS.md} ${caloriesRemaining >= 0 ? COLOR.success.tint : COLOR.warning.tint} border ${caloriesRemaining >= 0 ? COLOR.success.border : COLOR.warning.border} flex flex-col`}>
-                <span className={`text-[10px] uppercase tracking-wider font-semibold ${caloriesRemaining >= 0 ? COLOR.success.text : COLOR.warning.text}`}>
-                  {caloriesRemaining >= 0 ? "Remaining" : "Surplus"}
-                </span>
-                <span className={`text-sm font-bold ${caloriesRemaining >= 0 ? COLOR.success.text : COLOR.warning.text}`}>
-                  {Math.abs(caloriesRemaining).toLocaleString()} kcal
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Macro Progress Bars */}
-          <div className="grid grid-cols-3 gap-3 pt-4">
-            {/* Protein */}
-            <div className="flex flex-col gap-1.5">
-              <div className="flex justify-between items-center text-xs">
-                <span className={`font-semibold ${COLOR.success.text}`}>Protein</span>
-                <span className={TEXT.secondary}>{Math.round(todayMacros.protein)}g / {targetProteinGrams}g</span>
-              </div>
-              <div className={`h-2 ${RADIUS.full} bg-[var(--surface-hover)] overflow-hidden`}>
-                <div
-                  className={`h-full ${COLOR.success.solid} ${RADIUS.full} transition-all duration-500`}
-                  style={{ width: `${Math.min(100, Math.round((todayMacros.protein / (targetProteinGrams || 1)) * 100))}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Carbs */}
-            <div className="flex flex-col gap-1.5">
-              <div className="flex justify-between items-center text-xs">
-                <span className={`font-semibold ${COLOR.intelligence.text}`}>Carbs</span>
-                <span className={TEXT.secondary}>{Math.round(todayMacros.carbs)}g / {targetCarbsGrams}g</span>
-              </div>
-              <div className={`h-2 ${RADIUS.full} bg-[var(--surface-hover)] overflow-hidden`}>
-                <div
-                  className={`h-full ${COLOR.intelligence.solid} ${RADIUS.full} transition-all duration-500`}
-                  style={{ width: `${Math.min(100, Math.round((todayMacros.carbs / (targetCarbsGrams || 1)) * 100))}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Fats */}
-            <div className="flex flex-col gap-1.5">
-              <div className="flex justify-between items-center text-xs">
-                <span className={`font-semibold ${COLOR.warning.text}`}>Fats</span>
-                <span className={TEXT.secondary}>{Math.round(todayMacros.fats)}g / {targetFatsGrams}g</span>
-              </div>
-              <div className={`h-2 ${RADIUS.full} bg-[var(--surface-hover)] overflow-hidden`}>
-                <div
-                  className={`h-full ${COLOR.warning.solid} ${RADIUS.full} transition-all duration-500`}
-                  style={{ width: `${Math.min(100, Math.round((todayMacros.fats / (targetFatsGrams || 1)) * 100))}%` }}
-                />
-              </div>
-            </div>
-          </div>
-        </motion.div>
-
         {/* ── Mode Switching Tabs ── */}
         <div className={`flex items-center gap-1.5 p-1.5 ${RADIUS.lg} ${SURFACE.subtle} border ${BORDER.hairline}`}>
           <button
@@ -384,8 +304,8 @@ export function FoodLoggerPage({
             onClick={() => setActiveMode("search")}
             className={`flex-1 py-2.5 px-3 ${RADIUS.md} flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider transition-all ${
               activeMode === "search"
-                ? `${BACKGROUND.canvas} ${TEXT.primary} shadow-sm border ${BORDER.default}`
-                : `${TEXT.tertiary} hover:${TEXT.secondary}`
+                ? `bg-[var(--color-warning-tint)] text-[var(--color-warning-text)] border border-[var(--color-warning-border)] shadow-[0_0_14px_var(--icon-badge-glow-warning-soft)]`
+                : `border border-transparent ${TEXT.tertiary} hover:${TEXT.secondary} hover:bg-[var(--surface-hover)]`
             }`}
           >
             <Zap className={`w-3.5 h-3.5 ${activeMode === "search" ? COLOR.warning.text : "currentColor"}`} />
@@ -397,8 +317,8 @@ export function FoodLoggerPage({
             onClick={handleOpenBarcode}
             className={`flex-1 py-2.5 px-3 ${RADIUS.md} flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider transition-all ${
               activeMode === "barcode"
-                ? `${BACKGROUND.canvas} ${TEXT.primary} shadow-sm border ${BORDER.default}`
-                : `${TEXT.tertiary} hover:${TEXT.secondary}`
+                ? `bg-[var(--color-warning-tint)] text-[var(--color-warning-text)] border border-[var(--color-warning-border)] shadow-[0_0_14px_var(--icon-badge-glow-warning-soft)]`
+                : `border border-transparent ${TEXT.tertiary} hover:${TEXT.secondary} hover:bg-[var(--surface-hover)]`
             }`}
           >
             <ScanBarcode className={`w-3.5 h-3.5 ${activeMode === "barcode" ? COLOR.warning.text : "currentColor"}`} />
@@ -410,8 +330,8 @@ export function FoodLoggerPage({
             onClick={() => setActiveMode("manual")}
             className={`flex-1 py-2.5 px-3 ${RADIUS.md} flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider transition-all ${
               activeMode === "manual"
-                ? `${BACKGROUND.canvas} ${TEXT.primary} shadow-sm border ${BORDER.default}`
-                : `${TEXT.tertiary} hover:${TEXT.secondary}`
+                ? `bg-[var(--color-warning-tint)] text-[var(--color-warning-text)] border border-[var(--color-warning-border)] shadow-[0_0_14px_var(--icon-badge-glow-warning-soft)]`
+                : `border border-transparent ${TEXT.tertiary} hover:${TEXT.secondary} hover:bg-[var(--surface-hover)]`
             }`}
           >
             <PenLine className={`w-3.5 h-3.5 ${activeMode === "manual" ? COLOR.warning.text : "currentColor"}`} />
@@ -426,7 +346,9 @@ export function FoodLoggerPage({
           <div className="flex flex-col gap-5">
             {/* Search Input Box */}
             <div className="flex flex-col gap-2">
-              <span className={TYPE.label}>Search Verified Food Database</span>
+              <div>
+                <SectionHeading variant="nutrition">Search Verified Food Database</SectionHeading>
+              </div>
               <NISearchBox
                 onSelect={setNiSelected}
                 niSelected={niSelected}
@@ -577,7 +499,7 @@ export function FoodLoggerPage({
             {recentFoods.length > 0 && !niSelected && !niSearchActive && (
               <div className="flex flex-col gap-2.5">
                 <div className="flex items-center justify-between">
-                  <span className={TYPE.label}>Quick-Add Recent Foods</span>
+                  <SectionHeading variant="nutrition">Quick-Add Recent Foods</SectionHeading>
                   <span className={`text-xs ${TEXT.tertiary}`}>Tap to configure</span>
                 </div>
                 <div className="grid grid-cols-1 @[600px]:grid-cols-2 gap-2">
@@ -739,17 +661,15 @@ export function FoodLoggerPage({
         {/* ── TODAY'S LOGGED MEALS SECTION ── */}
         <div className="flex flex-col gap-3 pt-4 border-t border-[var(--border-hairline)]">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Clock className={`w-4 h-4 ${TEXT.tertiary}`} />
-              <h2 className={`${FONT.display} text-lg font-semibold ${TEXT.primary}`}>
-                Today's Logged Meals
-              </h2>
+            <SectionHeading variant="nutrition">
+              <Clock className="w-3.5 h-3.5" />
+              <span>Today's Logged Meals</span>
               {todayMeals.length > 0 && (
-                <span className={`text-xs font-bold px-2 py-0.5 ${RADIUS.full} ${COLOR.success.tint} ${COLOR.success.text} border ${COLOR.success.border}`}>
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 ${RADIUS.full} ${COLOR.success.tint} ${COLOR.success.text} border ${COLOR.success.border} ml-1`}>
                   {todayMeals.length}
                 </span>
               )}
-            </div>
+            </SectionHeading>
 
             {todayMeals.length > 0 && (
               <span className={`text-xs font-semibold ${TEXT.primary}`}>

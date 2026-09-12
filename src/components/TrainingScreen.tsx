@@ -31,6 +31,7 @@ import { WorkoutSearchSheet } from "./Training/WorkoutSearchSheet";
 import { WorkoutTemplateBuilder } from "./Training/WorkoutTemplateBuilder";
 import { WorkoutLogModal } from "./Training/WorkoutLogModal";
 import { TemplateSessionModal } from "./Training/TemplateSessionModal";
+import { SectionHeading } from "./SectionHeading";
 
 interface TrainingScreenProps {
   answers: OnboardingAnswers;
@@ -304,9 +305,9 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, 
         style={{ maxHeight: "min(80vh, 560px)" }}
       >
         <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
-          <span className={`text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
+          <SectionHeading variant="training">
             Workout Templates · {templates.length}/10
-          </span>
+          </SectionHeading>
           <button
             onClick={onCancel}
             className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
@@ -431,7 +432,7 @@ function RecentWorkoutsSheet({ logs, onSelectExercise, onDelete, onCancel }: Rec
         style={{ maxHeight: "min(80vh, 560px)" }}
       >
         <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
-          <span className={`text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>Recent Workouts</span>
+          <SectionHeading variant="training">Recent Workouts</SectionHeading>
           <button
             onClick={onCancel}
             className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
