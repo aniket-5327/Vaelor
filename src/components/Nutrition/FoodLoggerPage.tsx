@@ -37,6 +37,7 @@ import { FONT, TYPE } from "../../styles/typography";
 import { LAYOUT } from "../../styles/spacing";
 import { button } from "../../styles/buttons";
 import { SectionHeading } from "../SectionHeading";
+import { useBackHandler } from "../../utils/backButtonRegistry";
 
 const FOOD_NAME_MAX = 60;
 const MANUAL_MAX_CALORIES = 5000;
@@ -97,6 +98,13 @@ export function FoodLoggerPage({
   const [addingNi, setAddingNi] = useState(false);
   const isAddingNiRef = useRef(false);
   const [showLogSuccess, setShowLogSuccess] = useState(false);
+
+  // Android Back dismisses the quantity-picker panel (niSelected) if open.
+  useBackHandler(!!niSelected, () => {
+    setNiSelected(null);
+    setNiQty(100);
+    setNiUnit("g");
+  });
 
   // Recents
   const [recentFoods, setRecentFoods] = useState<RecentFoodEntry[]>(() => loadRecentFoods() ?? []);
@@ -258,11 +266,11 @@ export function FoodLoggerPage({
           <div className="flex items-center gap-2">
             <span className={`${TYPE.label} ${COLOR.warning.text}`}>Nutrition Workspace</span>
           </div>
-          <div className="flex items-center gap-2 -ml-1.5">
+          <div className="flex items-center gap-2 -ml-2.5">
             <button
               type="button"
               onClick={handleBackToNutrition}
-              className={`p-1.5 ${RADIUS.md} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] active:scale-95 transition-all shrink-0`}
+              className={`p-2.5 ${RADIUS.md} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] active:scale-95 transition-all shrink-0`}
               aria-label="Back to Nutrition"
             >
               <ChevronLeft className="w-6 h-6" />
@@ -453,32 +461,32 @@ export function FoodLoggerPage({
 
                         <div className="grid grid-cols-4 gap-2">
                           {/* Calories */}
-                          <div className={`col-span-1 flex flex-col items-center justify-center p-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
-                            <span className={`${FONT.display} text-lg sm:text-xl font-bold ${TEXT.primary} leading-none`}>
+                          <div className={`col-span-1 flex flex-col items-center justify-center px-1 py-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                            <span className={`${FONT.display} text-base sm:text-lg font-bold ${TEXT.primary} leading-none`}>
                               {Math.round(niPreview.calories)}
                             </span>
                             <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold ${TEXT.tertiary} mt-1`}>kcal</span>
                           </div>
 
                           {/* Protein */}
-                          <div className={`col-span-1 flex flex-col items-center justify-center p-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
-                            <span className={`${FONT.display} text-lg sm:text-xl font-bold ${COLOR.success.text} leading-none`}>
+                          <div className={`col-span-1 flex flex-col items-center justify-center px-1 py-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                            <span className={`${FONT.display} text-base sm:text-lg font-bold ${COLOR.success.text} leading-none`}>
                               {formatScore(niPreview.protein)}
                             </span>
                             <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold ${COLOR.success.text} mt-1`}>Protein</span>
                           </div>
 
                           {/* Carbs */}
-                          <div className={`col-span-1 flex flex-col items-center justify-center p-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
-                            <span className={`${FONT.display} text-lg sm:text-xl font-bold ${COLOR.intelligence.text} leading-none`}>
+                          <div className={`col-span-1 flex flex-col items-center justify-center px-1 py-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                            <span className={`${FONT.display} text-base sm:text-lg font-bold ${COLOR.intelligence.text} leading-none`}>
                               {formatScore(niPreview.carbs)}
                             </span>
                             <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold ${COLOR.intelligence.text} mt-1`}>Carbs</span>
                           </div>
 
                           {/* Fat */}
-                          <div className={`col-span-1 flex flex-col items-center justify-center p-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
-                            <span className={`${FONT.display} text-lg sm:text-xl font-bold ${COLOR.warning.text} leading-none`}>
+                          <div className={`col-span-1 flex flex-col items-center justify-center px-1 py-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                            <span className={`${FONT.display} text-base sm:text-lg font-bold ${COLOR.warning.text} leading-none`}>
                               {formatScore(niPreview.fat)}
                             </span>
                             <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold ${COLOR.warning.text} mt-1`}>Fats</span>
@@ -685,7 +693,7 @@ export function FoodLoggerPage({
 
         {/* ── TODAY'S LOGGED MEALS SECTION ── */}
         <div className="flex flex-col gap-3 pt-4 border-t border-[var(--border-hairline)]">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <SectionHeading variant="nutrition">
               <Clock className="w-3.5 h-3.5" />
               <span>Today's Logged Meals</span>
@@ -697,7 +705,7 @@ export function FoodLoggerPage({
             </SectionHeading>
 
             {todayMeals.length > 0 && (
-              <span className={`text-xs font-semibold ${TEXT.primary}`}>
+              <span className={`text-xs font-semibold ${TEXT.primary} shrink-0 ml-auto`}>
                 {todayCalories.toLocaleString()} <span className="text-xs text-[var(--text-tertiary)]">kcal total</span>
               </span>
             )}

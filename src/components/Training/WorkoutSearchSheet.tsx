@@ -13,6 +13,7 @@ import { RADIUS, CARD_RADIUS } from "../../styles/radii";
 import { ELEVATION } from "../../styles/elevation";
 import { FONT } from "../../styles/typography";
 import { SectionHeading } from "../SectionHeading";
+import { useBackHandler } from "../../utils/backButtonRegistry";
 
 interface WorkoutSearchSheetProps {
   onSelect: (exercise: Exercise) => void;
@@ -23,6 +24,8 @@ const CATEGORIES: Exercise["muscleGroup"][] = ["Chest", "Back", "Shoulders", "Ar
 const EQUIPMENT_TYPES: Exercise["equipment"][] = ["Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight", "Kettlebell"];
 
 export function WorkoutSearchSheet({ onSelect, onCancel }: WorkoutSearchSheetProps) {
+  useBackHandler(true, onCancel);
+
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<Exercise["muscleGroup"] | null>(null);
   const [activeEquipment, setActiveEquipment] = useState<Exercise["equipment"] | null>(null);
@@ -38,14 +41,20 @@ export function WorkoutSearchSheet({ onSelect, onCancel }: WorkoutSearchSheetPro
   }, [query, hasQuery, activeCategory, activeEquipment]);
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 z-[200] flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      style={{
+        paddingTop: "calc(0.75rem + env(safe-area-inset-top, 0px))",
+        paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
+      }}
+    >
       <div
-        className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)]"
+        className="fixed inset-0 z-[100] bg-[var(--backdrop-scrim)]"
         onClick={onCancel}
       />
       <div
-        className={`relative z-[110] w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${ELEVATION.raised}`}
-        style={{ maxHeight: "min(80vh, 560px)" }}
+        className={`relative z-[110] w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${ELEVATION.raised} my-auto sm:my-0`}
+        style={{ maxHeight: "min(85vh, 560px)" }}
       >
         <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
           <SectionHeading variant="training">
@@ -128,7 +137,7 @@ export function WorkoutSearchSheet({ onSelect, onCancel }: WorkoutSearchSheetPro
                   onClick={() => onSelect(exercise)}
                   className={`flex items-center justify-between gap-3 w-full text-left px-3.5 py-3 ${RADIUS.md} hover:bg-[var(--surface-hover)] transition-colors`}
                 >
-                  <span className={`text-sm ${TEXT.primary} truncate`}>{exercise.name}</span>
+                  <span className={`flex-1 min-w-0 text-sm ${TEXT.primary} truncate`}>{exercise.name}</span>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className={`text-[11px] uppercase tracking-wide ${TEXT.disabled}`}>
                       {exercise.equipment}

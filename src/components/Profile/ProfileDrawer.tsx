@@ -25,6 +25,7 @@ import { SUPPORT_EMAIL, LEGAL_ROUTES } from "../../config/legal";
 import { createHealthDataConsentRecord, saveHealthDataConsent, loadHealthDataConsent, hasValidHealthConsent, clearHealthDataConsent } from "../../utils/consent";
 import { loadNotificationPrefs, saveNotificationPrefs, NotificationPrefs, DEFAULT_NOTIFICATION_PREFS } from "../../utils/storageSync";
 import { requestNotificationPermission, syncMealReminders, MealType } from "../../utils/notificationEngine";
+import { useBackHandler } from "../../utils/backButtonRegistry";
 
 interface ProfileDrawerProps {
   isOpen: boolean;
@@ -67,6 +68,8 @@ export function ProfileDrawer({
   showSyncError,
   vaelorId
 }: ProfileDrawerProps) {
+  // Android hardware/gesture Back closes the profile drawer when it is open.
+  useBackHandler(isOpen, onClose);
 
   const navigate = useNavigate();
   const { resolvedTheme, setPreference: setThemePreference } = useTheme();

@@ -9,7 +9,7 @@
 
 import React, { useState, useRef as useReactRef } from "react";
 import { motion } from "motion/react";
-import { X, Plus, Trash2 } from "lucide-react";
+import { X, Plus, Trash2, BookOpen } from "lucide-react";
 import { NIFood } from "../types";
 import { MealTemplate, TemplateItem, createTemplateId, SCHEMA_VERSION } from "../utils/templates";
 import { NISearchBox } from "./NISearchBox";
@@ -19,6 +19,8 @@ import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { FONT } from "../styles/typography";
 import { button } from "../styles/buttons";
+import { SectionHeading } from "./SectionHeading";
+import { useBackHandler } from "../utils/backButtonRegistry";
 
 interface TemplateBuilderOverlayProps {
   onSave: (template: MealTemplate) => void;
@@ -26,6 +28,9 @@ interface TemplateBuilderOverlayProps {
 }
 
 export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOverlayProps) {
+  // Register Android back handler — Back dismisses this overlay, not the route.
+  useBackHandler(true, onCancel);
+
   // ── Builder-isolated state (never touches ProgressScreen niSelected etc.) ──
   const [builderName, setBuilderName] = useState("");
   const [builderItems, setBuilderItems] = useState<TemplateItem[]>([]);
@@ -141,13 +146,15 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
       >
       {/* ── Header ── */}
       <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
-        <div className={`inline-flex items-center gap-2 bg-gradient-to-r from-[var(--chip-gradient-from)] to-[var(--chip-gradient-to)] border ${COLOR.warning.border} ${RADIUS.full} px-3 py-1.5 self-start shadow-[0_0_15px_var(--chip-glow-warning)]`}>
-          <svg className={`w-3.5 h-3.5 ${COLOR.warning.text}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-          </svg>
-          <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.warning.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-warning)]`}>Add Template</span>
-        </div>
-        <button onClick={onCancel} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors`}>
+        <SectionHeading variant="nutrition">
+          <BookOpen className="w-3.5 h-3.5" />
+          Add Template
+        </SectionHeading>
+        <button
+          onClick={onCancel}
+          className={`p-2.5 -mr-1.5 ${RADIUS.md} ${TEXT.disabled} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] transition-colors`}
+          aria-label="Cancel"
+        >
           <X className="w-5 h-5" />
         </button>
       </div>

@@ -86,6 +86,7 @@ import {
   isFirebaseSetupPlaceholder,
   CLOUD_SYNC_ENABLED
 } from "./utils/firebase";
+import { dispatchBackHandler } from "./utils/backButtonRegistry";
 import { startVaelorPlusTrial, isPremiumAccess, shouldShowTrialExpiryScreen, toPersistableSubscriptionPatch } from "./utils/subscription";
 import { tryConsumeUsage } from "./utils/usageLimits";
 import { initRevenueCat, logInRevenueCat, logOutRevenueCat, onCustomerInfoChange, getCurrentCustomerInfo, mapCustomerInfoToSubscriptionState, getCachedPaidEntitlementVerification } from "./utils/revenuecat";
@@ -1745,6 +1746,12 @@ function AppInner() {
           }).then((h) => removers.push(() => h.remove()));
 
           CapApp.addListener("backButton", ({ canGoBack }) => {
+            // Priority 1: If any modal/sheet/overlay is active, dismiss topmost overlay
+            if (dispatchBackHandler()) {
+              return;
+            }
+
+            // Priority 2: Standard route back navigation or app exit
             const path = window.location.pathname;
             const atRoot = path === "/" || path === "/dashboard";
             if (canGoBack && !atRoot) {

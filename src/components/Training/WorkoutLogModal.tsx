@@ -13,6 +13,7 @@ import { ELEVATION } from "../../styles/elevation";
 import { FONT } from "../../styles/typography";
 import { button } from "../../styles/buttons";
 import { IntensitySelector } from "./IntensitySelector";
+import { useBackHandler } from "../../utils/backButtonRegistry";
 
 // Neutral default for free users or calibrating users.
 const FREE_DEFAULT_SETS = 3;
@@ -62,6 +63,9 @@ export function WorkoutLogModal({
   initialStep,
   _testHooks,
 }: WorkoutLogModalProps) {
+  // Android hardware/gesture Back dismisses this modal, not the route.
+  useBackHandler(true, onCancel);
+
   const loadMeta = useMemo(() => getExerciseLoadMetadata(exercise), [exercise]);
   const isCalibrated = recoveryData?.calibrationComplete ?? false;
 

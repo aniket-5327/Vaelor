@@ -5,6 +5,7 @@ import { SleepLog } from "../types";
 import { COLOR, BACKGROUND, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { FONT, TYPE } from "../styles/typography";
+import { useBackHandler } from "../utils/backButtonRegistry";
 
 export interface DailySleepCheckInModalProps {
   userName?: string;
@@ -39,6 +40,9 @@ export function DailySleepCheckInModal({
   onSave,
   onDismiss,
 }: DailySleepCheckInModalProps) {
+  // Android hardware/gesture Back dismisses this modal, not the route.
+  useBackHandler(true, onDismiss);
+
   const [durationHours, setDurationHours] = useState<number>(8.0);
   const [qualityRating, setQualityRating] = useState<SleepQualityRating>(3);
   const [isSaving, setIsSaving] = useState(false);

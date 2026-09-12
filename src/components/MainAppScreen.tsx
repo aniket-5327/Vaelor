@@ -16,7 +16,7 @@ const ProgressScreen = lazyWithRetry(() => import("./ProgressScreen").then(m => 
 const WeeklyReportScreen = lazyWithRetry(() => import("./WeeklyReportScreen").then(m => ({ default: m.WeeklyReportScreen })));
 const RecoveryScreen = lazyWithRetry(() => import("./RecoveryScreen").then(m => ({ default: m.RecoveryScreen })));
 import { TopNavigation } from "./TopNavigation";
-import { Lock } from "lucide-react";
+import { Lock, User } from "lucide-react";
 import ScreenErrorBoundary from "./ScreenErrorBoundary";
 import { ProfileDrawer } from "./Profile/ProfileDrawer";
 import { LockedFeatureSheet } from "./LockedFeatureSheet";
@@ -298,6 +298,18 @@ export function MainAppScreen({
         </ScreenErrorBoundary>
       )}
       
+      {/* Floating profile button on non-dashboard tabs — top-right, safe-area inset */}
+      {!isDashboard && !isProfileOpen && (
+        <button
+          aria-label="Open profile"
+          onClick={handleOpenProfile}
+          style={{ top: 'calc(0.75rem + env(safe-area-inset-top, 0px))', right: '1rem' }}
+          className={`fixed z-[80] w-9 h-9 ${RADIUS.full} ${BACKGROUND.raised} border border-[var(--border-default)] flex items-center justify-center shadow-md ${TEXT.secondary} hover:${TEXT.primary} active:scale-95 transition-all`}
+        >
+          <User className="w-4 h-4" />
+        </button>
+      )}
+
       <div
         style={{
           top: isDashboard

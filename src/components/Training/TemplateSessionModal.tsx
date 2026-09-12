@@ -14,6 +14,7 @@ import { button } from "../../styles/buttons";
 import { resolveExerciseByNameOrAlias } from "../../utils/exerciseSearch";
 import { getExerciseLoadMetadata, mapPrefillLoads, formatExerciseSetLoad } from "../../utils/trainingLoadMetadata";
 import { IntensitySelector } from "./IntensitySelector";
+import { useBackHandler } from "../../utils/backButtonRegistry";
 
 export interface TemplateSessionModalTestHooks {
   setSessionIntensity: (val: 1 | 2 | 3 | 4 | 5) => void;
@@ -53,6 +54,9 @@ export function TemplateSessionModal({
   initialIntensity,
   _testHooks,
 }: TemplateSessionModalProps) {
+  // Android hardware/gesture Back dismisses this modal, not the route.
+  useBackHandler(true, onCancel);
+
   const [sets, setSets] = useState<number[]>(() => template.items.map((item) => item.targetSets));
   const [sessionIntensity, setSessionIntensity] = useState<1 | 2 | 3 | 4 | 5>(initialIntensity ?? 3);
   const [step, setStep] = useState<Step>("overview");

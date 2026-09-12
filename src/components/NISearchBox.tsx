@@ -245,9 +245,9 @@ export const NISearchBox = React.memo(({
                 }}
                 className={`w-full flex items-center justify-between px-4 py-2.5 hover:${SURFACE.hover} active:${SURFACE.hover} transition-colors text-left border-b ${BORDER.hairline} last:border-b-0`}
               >
-                <div className="flex flex-col">
-                  <span className={`text-xs ${TEXT.primary} font-medium`}>{food.name}</span>
-                  <span className={`text-xs ${TEXT.tertiary} mt-0.5`}>
+                <div className="flex flex-col flex-1 min-w-0">
+                  <span className={`text-xs ${TEXT.primary} font-medium truncate`}>{food.name}</span>
+                  <span className={`text-xs ${TEXT.tertiary} mt-0.5 truncate`}>
                     {food.cal} kcal · {food.pro}g P · {food.carb}g C · {food.fat}g F per 100g
                   </span>
                 </div>
