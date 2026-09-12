@@ -275,12 +275,6 @@ export function MainAppScreen({
     }
   }, [answers, biomechanics, foodLogs, sleepLogs, weightLogs]);
 
-  const handleOpenWeeklyReport = () => {
-    setLastValidTab('weekly-report');
-    const basePath = isPreview ? "/preview-" : "/";
-    navigate(`${basePath}weekly-report`);
-  };
-
   // Weekly Report always returns to Recovery (never the dock's last tab).
   const handleBackFromWeeklyReport = () => {
     setLastValidTab('recovery');
@@ -535,7 +529,7 @@ export function MainAppScreen({
               <ScreenErrorBoundary screenName="recovery">
                 <Suspense fallback={<ScreenFallback />}>
                 {isVaelorPlus ? (
-                  <RecoveryScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} workoutLogs={workoutLogs} onScroll={handleScroll} biomechanics={biomechanics} onOpenWeeklyReport={handleOpenWeeklyReport} />
+                  <RecoveryScreen answers={answers} foodLogs={foodLogs} sleepLogs={sleepLogs} weightLogs={weightLogs} workoutLogs={workoutLogs} onScroll={handleScroll} biomechanics={biomechanics} />
                 ) : (
                   <LockedTabTeaser feature="recoveryScore">
                     <LockedFeatureSheet

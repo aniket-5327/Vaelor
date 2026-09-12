@@ -412,7 +412,7 @@ describe("computeProgressExplanation", () => {
       hasTrainingData: true,
     };
 
-    it("identifies Training Stimulus Bottleneck when recovery & nutrition are high (>= 75) but 0 workouts logged", () => {
+    it("does NOT trigger Training Stimulus Bottleneck when 0 workouts are logged (missing logs = unknown data)", () => {
       const res = computeProgressExplanation({
         recoveryData: mockRecoveryData({
           sleepScoreRaw: 85,
@@ -428,11 +428,102 @@ describe("computeProgressExplanation", () => {
         trainingSummary: emptyTrainingSummary,
       });
 
-      expect(res.primaryDriver).toBe("Training Stimulus Bottleneck");
-      expect(res.explanation).toBe(
-        "Nutrition and sleep are supporting recovery well, but no training sessions were recorded this week — consistent progressive stimulus is required to drive physique adaptation."
-      );
+      // Missing workout logs must be treated as unknown, not zero workouts, and must NOT trigger a false Training Stimulus Bottleneck
+      expect(res.primaryDriver).toBe("Strong Momentum");
       expect(res.confidence).toBe("High");
+    });
+
+    it("identifies Training Stimulus Bottleneck when trainingIntelligence confirms insufficient stimulus", () => {
+      const res = computeProgressExplanation({
+        recoveryData: mockRecoveryData({
+          sleepScoreRaw: 85,
+          nutritionScoreRaw: 85,
+          consistencyScoreRaw: 85,
+          weightTrendScoreRaw: 85,
+          confidence: "High",
+        }),
+        adaptiveTargetReview: mockReview({ severity: "GREEN" }),
+        recommendedStrategy: "Cut",
+        targetCalories: 2000,
+        targetProteinGrams: 150,
+        trainingIntelligence: {
+          hasData: true,
+          stimulusAdequacy: "inadequate",
+          progressionState: "stalled",
+          recoveryLoadStatus: "supported",
+          isBottleneckCandidate: true,
+          bottleneckType: "inadequate_exposure",
+          bottleneckReason: "Working set volume is inadequate to establish consistent training demand.",
+          confidence: "High",
+          loggedDaysCount: 3,
+          intendedFrequency: 4,
+          frequencyDisplay: "3/4 days logged",
+          isPartialWeek: true,
+          totalSetsPerformed: 4,
+          avgSetsPerSession: 1.3,
+          avgSetsPerExercise: 1.0,
+          exercisesLoggedCount: 4,
+          stimulusSummary: "Working volume is below baseline exposure thresholds.",
+          volumeClassification: "too_low",
+          volumeExplanation: "Total logged volume is below adaptive recommendations.",
+          progressionExplanation: "Volume is flat.",
+          recoveryLoadExplanation: "Recovery is strong.",
+          muscleGroupStimulus: [],
+          primaryStimulatedMusclesSummary: "",
+          topTrainingAction: "Increase volume to 3–4 working sets.",
+          confidenceReason: "Calibrated data.",
+        },
+      });
+
+      expect(res.primaryDriver).toBe("Training Stimulus Bottleneck");
+      expect(res.explanation).toContain("Working set volume is inadequate");
+      expect(res.confidence).toBe("High");
+    });
+
+    it("identifies Training Stimulus Bottleneck when excessive volume strains recovery", () => {
+      const res = computeProgressExplanation({
+        recoveryData: mockRecoveryData({
+          sleepScoreRaw: 80,
+          nutritionScoreRaw: 80,
+          consistencyScoreRaw: 80,
+          finalScore: 58,
+          confidence: "High",
+        }),
+        adaptiveTargetReview: mockReview({ severity: "GREEN" }),
+        recommendedStrategy: "Cut",
+        targetCalories: 2000,
+        targetProteinGrams: 150,
+        trainingIntelligence: {
+          hasData: true,
+          stimulusAdequacy: "excessive",
+          progressionState: "regressing",
+          recoveryLoadStatus: "excessive_load",
+          isBottleneckCandidate: true,
+          bottleneckType: "excessive_volume_relative_to_recovery",
+          bottleneckReason: "Training volume (32 sets) is excessive relative to compromised recovery capacity.",
+          confidence: "High",
+          loggedDaysCount: 5,
+          intendedFrequency: 5,
+          frequencyDisplay: "5/5 days logged",
+          isPartialWeek: false,
+          totalSetsPerformed: 32,
+          avgSetsPerSession: 6.4,
+          avgSetsPerExercise: 3.2,
+          exercisesLoggedCount: 10,
+          stimulusSummary: "Training volume is outpacing recovery.",
+          volumeClassification: "excessive",
+          volumeExplanation: "High volume compounds fatigue.",
+          progressionExplanation: "Performance regressing.",
+          recoveryLoadExplanation: "Load conflicts with recovery.",
+          muscleGroupStimulus: [],
+          primaryStimulatedMusclesSummary: "",
+          topTrainingAction: "Cap working sets at 2-3 per exercise.",
+          confidenceReason: "Calibrated.",
+        },
+      });
+
+      expect(res.primaryDriver).toBe("Training Stimulus Bottleneck");
+      expect(res.explanation).toContain("Training volume (32 sets) is excessive");
     });
 
     it("does not override Insufficient Data when adaptiveTargetReview is unavailable", () => {

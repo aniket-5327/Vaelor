@@ -1,6 +1,7 @@
 import type { RecoveryData, AdaptiveTargetReviewResult } from './recoveryEngine';
 import type { PhysiqueClassification } from './physiqueClassification';
 import type { WeeklyTrainingSummary } from '../types';
+import type { PersonalizedTrainingIntelligence } from './trainingEngine';
 
 export type ProgressDriver =
   | 'Insufficient Data'
@@ -26,6 +27,7 @@ export interface ProgressExplanationInputs {
   targetProteinGrams: number;
   classification?: PhysiqueClassification;
   trainingSummary?: WeeklyTrainingSummary | null;
+  trainingIntelligence?: PersonalizedTrainingIntelligence | null;
 }
 
 /** Below this, axis placement is too close to the threshold to flavor copy with. */
@@ -224,20 +226,16 @@ export function computeProgressExplanation(inputs: ProgressExplanationInputs): P
     };
   }
 
-  // 6. Training Stimulus Bottleneck — fires when nutrition and sleep recovery are
-  // supporting adaptation (scores >= 75), but training stimulus is missing (0 logged sessions).
-  if (
-    inputs.trainingSummary &&
-    !inputs.trainingSummary.hasTrainingData &&
-    recoveryData.hasData &&
-    nutritionScoreRaw >= 75 &&
-    sleepScoreRaw >= 75
-  ) {
-    const explanation = "Nutrition and sleep are supporting recovery well, but no training sessions were recorded this week — consistent progressive stimulus is required to drive physique adaptation.";
+  // 6. Training Stimulus Bottleneck — fires when there is genuine evidence of inadequate training
+  // exposure, inconsistent frequency, insufficient progressive stimulus, or stalled progression.
+  // Missing workout logs represent unknown data and NEVER trigger this bottleneck.
+  const ti = inputs.trainingIntelligence;
+  if (ti && ti.isBottleneckCandidate && ti.confidence !== 'Low') {
+    const explanation = ti.bottleneckReason || ti.stimulusSummary;
     return {
       primaryDriver: 'Training Stimulus Bottleneck',
       explanation,
-      confidence: toConfidence(dataConfidence),
+      confidence: ti.confidence,
     };
   }
 

@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { computeWeeklyTrainingSummary } from "./trainingEngine";
+import { computeWeeklyTrainingSummary, computePersonalizedTrainingIntelligence } from "./trainingEngine";
 import { computeProgressExplanation } from "./progressExplanationEngine";
+import { computeAdaptiveTargetReview } from "./recoveryEngine";
 import type { RecoveryData, AdaptiveTargetReviewResult } from "./recoveryEngine";
-import { WorkoutLog, WeeklySnapshot, WeeklyTrainingSummary } from "../types";
+import { WorkoutLog, WeeklySnapshot, WeeklyTrainingSummary, OnboardingAnswers } from "../types";
 
 describe("computeWeeklyTrainingSummary", () => {
   const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -687,7 +688,7 @@ describe("Primary Limiter & Recovery Tile Integration (Stage 3)", () => {
       ...overrides,
     } as AdaptiveTargetReviewResult);
 
-  it("1. Primary Limiter: returns Training Stimulus Bottleneck with valid evidence (0 workouts, high nutrition & sleep)", () => {
+  it("1. Primary Limiter: 0 workouts is treated as unknown data and does not trigger false Training Stimulus Bottleneck", () => {
     const emptyTrainingSummary = computeWeeklyTrainingSummary([], ONE_WEEK_AGO, NOW);
     const explanation = computeProgressExplanation({
       recoveryData: mockRecoveryData({ sleepScoreRaw: 85, nutritionScoreRaw: 85 }),
@@ -698,23 +699,48 @@ describe("Primary Limiter & Recovery Tile Integration (Stage 3)", () => {
       trainingSummary: emptyTrainingSummary,
     });
 
-    expect(explanation.primaryDriver).toBe("Training Stimulus Bottleneck");
-    expect(explanation.explanation).toContain("no training sessions were recorded this week");
+    expect(explanation.primaryDriver).toBe("Strong Momentum");
     expect(explanation.confidence).toBe("High");
   });
 
-  it("2. Primary Limiter: No training data (empty array) produces Training Stimulus Bottleneck when recovery is active", () => {
-    const summary = computeWeeklyTrainingSummary([], ONE_WEEK_AGO, NOW);
+  it("2. Primary Limiter: Evidenced bottleneck triggers Training Stimulus Bottleneck", () => {
     const explanation = computeProgressExplanation({
       recoveryData: mockRecoveryData({ sleepScoreRaw: 80, nutritionScoreRaw: 80 }),
       adaptiveTargetReview: mockReview(),
       recommendedStrategy: "Bulk",
       targetCalories: 2800,
       targetProteinGrams: 180,
-      trainingSummary: summary,
+      trainingIntelligence: {
+        hasData: true,
+        stimulusAdequacy: "inadequate",
+        progressionState: "stalled",
+        recoveryLoadStatus: "supported",
+        isBottleneckCandidate: true,
+        bottleneckType: "inadequate_exposure",
+        bottleneckReason: "Working volume is inadequate to establish consistent training demand.",
+        confidence: "High",
+        loggedDaysCount: 3,
+        intendedFrequency: 4,
+        frequencyDisplay: "3/4 days logged",
+        isPartialWeek: true,
+        totalSetsPerformed: 3,
+        avgSetsPerSession: 1.0,
+        avgSetsPerExercise: 1.0,
+        exercisesLoggedCount: 3,
+        stimulusSummary: "Working volume is below effective threshold.",
+        volumeClassification: "too_low",
+        volumeExplanation: "Total logged volume is below adaptive recommendations.",
+        progressionExplanation: "Volume is flat.",
+        recoveryLoadExplanation: "Recovery is strong.",
+        muscleGroupStimulus: [],
+        primaryStimulatedMusclesSummary: "",
+        topTrainingAction: "Increase volume to 3–4 working sets.",
+        confidenceReason: "Calibrated.",
+      },
     });
 
     expect(explanation.primaryDriver).toBe("Training Stimulus Bottleneck");
+    expect(explanation.explanation).toContain("Working volume is inadequate");
   });
 
   it("3. Primary Limiter: Insufficient Data gate takes precedence when review is unavailable", () => {
@@ -1546,6 +1572,383 @@ describe("Training Volume 3-Day Confidence Gate & Adherence Precision", () => {
     expect(eligibleSummary.hasTrainingData).toBe(true);
     expect(eligibleSummary.isEligible).toBe(true);
     expect(eligibleSummary.volumeAdherencePct).toBe(100);
+  });
+});
+
+describe("computePersonalizedTrainingIntelligence — Instruction 15 Verification", () => {
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+  const NOW = Date.UTC(2026, 7, 5, 12, 0, 0); // Wednesday noon
+  const ONE_WEEK_AGO = NOW - 7 * MS_PER_DAY;
+
+  const mockAnswers = (overrides: Partial<OnboardingAnswers> = {}): OnboardingAnswers => ({
+    firstName: "Test",
+    goal: "Muscle Gain",
+    trainingExperience: "1–2 YEARS",
+    activityLevel: "5 DAYS/WEEK",
+    weight: 75,
+    gender: "male",
+    age: 28,
+    height: 178,
+    bodyFatPercentage: 15,
+    biggestFrustrations: [],
+    desiredPhysiqueStyle: "Athletic",
+    ...overrides,
+  } as unknown as OnboardingAnswers);
+
+  const mockRecovery = (overrides: Partial<RecoveryData> = {}): RecoveryData => ({
+    score: 80,
+    finalScore: 80,
+    confidence: "High",
+    hasData: true,
+    isLocked: false,
+    calibrationComplete: true,
+    sleepScoreRaw: 85,
+    nutritionScoreRaw: 85,
+    consistencyScoreRaw: 85,
+    weightTrendScoreRaw: 85,
+    weeklyWeightDelta: 0.2,
+    weightTrendDirection: "up",
+    hasReliableWeightTrend: true,
+    calsByDay: new Map([["Sun Aug 02 2026", 2000], ["Mon Aug 03 2026", 2000], ["Tue Aug 04 2026", 2000], ["Wed Aug 05 2026", 2000]]),
+    avgSleepHours: 7.5,
+    avgDailyCals: 2000,
+    avgDailyPro: 150,
+    sleepIssueType: "duration",
+    warnings: [],
+    ...overrides,
+  } as RecoveryData);
+
+  it("Scenario 1: 3/5 logged days & incomplete week reports 3/5 in progress and avoids false 100% or bottleneck", () => {
+    const logs: WorkoutLog[] = [
+      { id: "w1", exerciseName: "Bench Press", setsPerformed: 4, recommendedSets: 4, timestamp: NOW - 3 * MS_PER_DAY, adherenceDay: "Sun Aug 02 2026" },
+      { id: "w2", exerciseName: "Squat", setsPerformed: 4, recommendedSets: 4, timestamp: NOW - 2 * MS_PER_DAY, adherenceDay: "Mon Aug 03 2026" },
+      { id: "w3", exerciseName: "Deadlift", setsPerformed: 4, recommendedSets: 4, timestamp: NOW - MS_PER_DAY, adherenceDay: "Tue Aug 04 2026" },
+    ];
+
+    const intel = computePersonalizedTrainingIntelligence({
+      workoutLogs: logs,
+      answers: mockAnswers({ activityLevel: "5 DAYS/WEEK" }),
+      recoveryData: mockRecovery(),
+      strategy: "Cut",
+      startTime: ONE_WEEK_AGO,
+      endTimeExclusive: NOW,
+    });
+
+    expect(intel.loggedDaysCount).toBe(3);
+    expect(intel.intendedFrequency).toBe(5);
+    expect(intel.isPartialWeek).toBe(true);
+    expect(intel.frequencyDisplay).toBe("3/5 days logged");
+    expect(intel.confidence).toBe("Medium");
+    expect(intel.confidenceReason).toContain("in-progress week tracking");
+    expect(intel.bottleneckType).not.toBe("inconsistent_frequency");
+  });
+
+  it("Scenario 2: 5/5 logged days marks target frequency achieved with High confidence", () => {
+    const logs: WorkoutLog[] = [
+      { id: "w1", exerciseName: "Bench Press", setsPerformed: 4, recommendedSets: 4, timestamp: NOW - 5 * MS_PER_DAY, adherenceDay: "Fri Jul 31 2026" },
+      { id: "w2", exerciseName: "Squat", setsPerformed: 4, recommendedSets: 4, timestamp: NOW - 4 * MS_PER_DAY, adherenceDay: "Sat Aug 01 2026" },
+      { id: "w3", exerciseName: "Deadlift", setsPerformed: 4, recommendedSets: 4, timestamp: NOW - 3 * MS_PER_DAY, adherenceDay: "Sun Aug 02 2026" },
+      { id: "w4", exerciseName: "Overhead Press", setsPerformed: 4, recommendedSets: 4, timestamp: NOW - 2 * MS_PER_DAY, adherenceDay: "Mon Aug 03 2026" },
+      { id: "w5", exerciseName: "Barbell Row", setsPerformed: 4, recommendedSets: 4, timestamp: NOW - MS_PER_DAY, adherenceDay: "Tue Aug 04 2026" },
+    ];
+
+    const intel = computePersonalizedTrainingIntelligence({
+      workoutLogs: logs,
+      answers: mockAnswers({ activityLevel: "5 DAYS/WEEK" }),
+      recoveryData: mockRecovery(),
+      strategy: "Maintain",
+      startTime: ONE_WEEK_AGO,
+      endTimeExclusive: NOW,
+    });
+
+    expect(intel.loggedDaysCount).toBe(5);
+    expect(intel.intendedFrequency).toBe(5);
+    expect(intel.isPartialWeek).toBe(false);
+    expect(intel.confidence).toBe("High");
+    expect(intel.confidenceReason).toContain("Target training frequency achieved");
+  });
+
+  it("Scenario 3: 0 logged days & missing workout logs treated as unknown data rather than zero workouts", () => {
+    const intel = computePersonalizedTrainingIntelligence({
+      workoutLogs: [],
+      answers: mockAnswers({ activityLevel: 4 }),
+      recoveryData: mockRecovery(),
+      strategy: "Cut",
+      startTime: ONE_WEEK_AGO,
+      endTimeExclusive: NOW,
+    });
+
+    expect(intel.hasData).toBe(false);
+    expect(intel.stimulusAdequacy).toBe("unknown");
+    expect(intel.volumeClassification).toBe("unknown");
+    expect(intel.confidence).toBe("Low");
+    expect(intel.confidenceReason).toContain("unknown stimulus rather than zero training");
+    expect(intel.isBottleneckCandidate).toBe(false);
+  });
+
+  it("Scenario 4: Insufficient history yields inconclusive progression baseline", () => {
+    const currentLogs: WorkoutLog[] = [
+      { id: "w1", exerciseName: "Incline DB Press", setsPerformed: 4, recommendedSets: 4, timestamp: NOW - MS_PER_DAY, adherenceDay: "Tue Aug 04 2026" },
+    ];
+
+    const intel = computePersonalizedTrainingIntelligence({
+      workoutLogs: currentLogs,
+      answers: mockAnswers({ activityLevel: 3 }),
+      recoveryData: mockRecovery(),
+      strategy: "Maintain",
+      startTime: ONE_WEEK_AGO,
+      endTimeExclusive: NOW,
+    });
+
+    expect(intel.progressionState).toBe("inconclusive");
+    expect(intel.progressionExplanation).toContain("Establishing baseline training volume");
+  });
+
+  it("Scenario 5: Load progression detected session-to-session when load increases", () => {
+    const priorLogs: WorkoutLog[] = [
+      { id: "p1", exerciseName: "Barbell Bench Press", setsPerformed: 3, recommendedSets: 3, setLoads: [80, 80, 80], timestamp: NOW - 10 * MS_PER_DAY, adherenceDay: "Thu Jul 26 2026" },
+    ];
+    const currentLogs: WorkoutLog[] = [
+      ...priorLogs,
+      { id: "c1", exerciseName: "Barbell Bench Press", setsPerformed: 4, recommendedSets: 4, setLoads: [85, 85, 85, 85], timestamp: NOW - 2 * MS_PER_DAY, adherenceDay: "Mon Aug 03 2026" },
+    ];
+
+    const intel = computePersonalizedTrainingIntelligence({
+      workoutLogs: currentLogs,
+      answers: mockAnswers(),
+      recoveryData: mockRecovery(),
+      strategy: "Lean Bulk",
+      startTime: ONE_WEEK_AGO,
+      endTimeExclusive: NOW,
+    });
+
+    expect(intel.progressionState).toBe("progressing");
+    expect(intel.progressionExplanation).toContain("meeting or exceeding previous targets");
+  });
+
+  it("Scenario 6: Set-only history evaluates volume exposure without falsely asserting strength progression", () => {
+    const priorLogs: WorkoutLog[] = [
+      { id: "p1", exerciseName: "Barbell Bench Press", setsPerformed: 3, recommendedSets: 3, timestamp: NOW - 10 * MS_PER_DAY, adherenceDay: "Thu Jul 26 2026" },
+    ];
+    const currentLogs: WorkoutLog[] = [
+      ...priorLogs,
+      { id: "c1", exerciseName: "Barbell Bench Press", setsPerformed: 4, recommendedSets: 4, timestamp: NOW - 2 * MS_PER_DAY, adherenceDay: "Mon Aug 03 2026" },
+    ];
+
+    const intel = computePersonalizedTrainingIntelligence({
+      workoutLogs: currentLogs,
+      answers: mockAnswers(),
+      recoveryData: mockRecovery(),
+      strategy: "Maintain",
+      startTime: ONE_WEEK_AGO,
+      endTimeExclusive: NOW,
+    });
+
+    expect(intel.progressionExplanation).toContain("Log resistance loads (kg) to evaluate strength progression");
+  });
+
+  it("Scenario 7: High training exposure + good recovery is classified as supported (NOT excessive)", () => {
+    const heavyLogs: WorkoutLog[] = [
+      { id: "w1", exerciseName: "Barbell Bench Press", setsPerformed: 10, recommendedSets: 4, timestamp: NOW - 4 * MS_PER_DAY, adherenceDay: "Sat Aug 01 2026" },
+      { id: "w2", exerciseName: "Barbell Back Squat", setsPerformed: 12, recommendedSets: 4, timestamp: NOW - 3 * MS_PER_DAY, adherenceDay: "Sun Aug 02 2026" },
+      { id: "w3", exerciseName: "Barbell Deadlift", setsPerformed: 10, recommendedSets: 4, timestamp: NOW - 2 * MS_PER_DAY, adherenceDay: "Mon Aug 03 2026" },
+    ];
+
+    const intel = computePersonalizedTrainingIntelligence({
+      workoutLogs: heavyLogs,
+      answers: mockAnswers({ activityLevel: 3 }),
+      recoveryData: mockRecovery({ finalScore: 85 }),
+      strategy: "Maintain",
+      startTime: ONE_WEEK_AGO,
+      endTimeExclusive: NOW,
+    });
+
+    expect(intel.recoveryLoadStatus).toBe("supported");
+    expect(intel.stimulusAdequacy).toBe("appropriate");
+    expect(intel.volumeClassification).toBe("appropriate");
+    expect(intel.isBottleneckCandidate).toBe(false);
+  });
+
+  it("Scenario 8: High training exposure + poor recovery (< 60%) triggers excessive volume bottleneck", () => {
+    const heavyLogs: WorkoutLog[] = [
+      { id: "w1", exerciseName: "Barbell Bench Press", setsPerformed: 10, recommendedSets: 4, timestamp: NOW - 3 * MS_PER_DAY, adherenceDay: "Sun Aug 02 2026" },
+      { id: "w2", exerciseName: "Barbell Back Squat", setsPerformed: 12, recommendedSets: 4, timestamp: NOW - 2 * MS_PER_DAY, adherenceDay: "Mon Aug 03 2026" },
+      { id: "w3", exerciseName: "Barbell Deadlift", setsPerformed: 10, recommendedSets: 4, timestamp: NOW - MS_PER_DAY, adherenceDay: "Tue Aug 04 2026" },
+    ];
+
+    const intel = computePersonalizedTrainingIntelligence({
+      workoutLogs: heavyLogs,
+      answers: mockAnswers({ activityLevel: 3 }),
+      recoveryData: mockRecovery({ finalScore: 50 }),
+      strategy: "Cut",
+      startTime: ONE_WEEK_AGO,
+      endTimeExclusive: NOW,
+    });
+
+    expect(intel.recoveryLoadStatus).toBe("excessive_load");
+    expect(intel.stimulusAdequacy).toBe("excessive");
+    expect(intel.isBottleneckCandidate).toBe(true);
+    expect(intel.bottleneckType).toBe("excessive_volume_relative_to_recovery");
+  });
+
+  it("Scenario 9: Conflicting signals — poor sleep retains Recovery Bottleneck precedence over training", () => {
+    const heavyLogs: WorkoutLog[] = [
+      { id: "w1", exerciseName: "Barbell Bench Press", setsPerformed: 10, recommendedSets: 4, timestamp: NOW - 3 * MS_PER_DAY, adherenceDay: "Sun Aug 02 2026" },
+      { id: "w2", exerciseName: "Barbell Back Squat", setsPerformed: 12, recommendedSets: 4, timestamp: NOW - 2 * MS_PER_DAY, adherenceDay: "Mon Aug 03 2026" },
+      { id: "w3", exerciseName: "Barbell Deadlift", setsPerformed: 10, recommendedSets: 4, timestamp: NOW - MS_PER_DAY, adherenceDay: "Tue Aug 04 2026" },
+    ];
+
+    const intel = computePersonalizedTrainingIntelligence({
+      workoutLogs: heavyLogs,
+      answers: mockAnswers({ activityLevel: 3 }),
+      recoveryData: mockRecovery({ finalScore: 55, sleepScoreRaw: 50, avgSleepHours: 5.0 }),
+      strategy: "Cut",
+      startTime: ONE_WEEK_AGO,
+      endTimeExclusive: NOW,
+    });
+
+    const explanation = computeProgressExplanation({
+      recoveryData: mockRecovery({ finalScore: 55, sleepScoreRaw: 50, avgSleepHours: 5.0, nutritionScoreRaw: 80, consistencyScoreRaw: 80 }),
+      adaptiveTargetReview: {
+        isAvailable: true,
+        severity: "GREEN",
+        verdict: "On Track",
+        reasonText: "",
+        currentCalories: 2000,
+        recommendedCalories: 2000,
+        recommendationText: "",
+        expectedImpactText: "",
+        evidenceWeightTrend: "",
+        evidenceCalorieAdherence: "",
+        evidenceRecoveryScore: "",
+        evidenceLoggedDays: "",
+      },
+      recommendedStrategy: "Cut",
+      targetCalories: 2000,
+      targetProteinGrams: 150,
+      trainingIntelligence: intel,
+    });
+
+    expect(explanation.primaryDriver).toBe("Recovery Bottleneck");
+    expect(explanation.explanation).toContain("Sleep is the primary limiter");
+  });
+
+  it("Scenario 10: Primary Limiter selects Training Stimulus Bottleneck when positive evidence supports it", () => {
+    const logs: WorkoutLog[] = [
+      { id: "w1", exerciseName: "Barbell Bench Press", setsPerformed: 1, recommendedSets: 4, timestamp: NOW - 3 * MS_PER_DAY, adherenceDay: "Sun Aug 02 2026" },
+      { id: "w2", exerciseName: "Barbell Back Squat", setsPerformed: 1, recommendedSets: 4, timestamp: NOW - 2 * MS_PER_DAY, adherenceDay: "Mon Aug 03 2026" },
+      { id: "w3", exerciseName: "Barbell Deadlift", setsPerformed: 1, recommendedSets: 4, timestamp: NOW - MS_PER_DAY, adherenceDay: "Tue Aug 04 2026" },
+    ];
+
+    const intel = computePersonalizedTrainingIntelligence({
+      workoutLogs: logs,
+      answers: mockAnswers({ activityLevel: 3 }),
+      recoveryData: mockRecovery(),
+      strategy: "Cut",
+      startTime: ONE_WEEK_AGO,
+      endTimeExclusive: NOW,
+    });
+
+    const explanation = computeProgressExplanation({
+      recoveryData: mockRecovery({ sleepScoreRaw: 85, nutritionScoreRaw: 85, consistencyScoreRaw: 85 }),
+      adaptiveTargetReview: {
+        isAvailable: true,
+        severity: "GREEN",
+        verdict: "On Track",
+        reasonText: "",
+        currentCalories: 2000,
+        recommendedCalories: 2000,
+        recommendationText: "",
+        expectedImpactText: "",
+        evidenceWeightTrend: "",
+        evidenceCalorieAdherence: "",
+        evidenceRecoveryScore: "",
+        evidenceLoggedDays: "",
+      },
+      recommendedStrategy: "Cut",
+      targetCalories: 2000,
+      targetProteinGrams: 150,
+      trainingIntelligence: intel,
+    });
+
+    expect(explanation.primaryDriver).toBe("Training Stimulus Bottleneck");
+    expect(explanation.explanation).toContain("Working set volume");
+  });
+
+  it("Scenario 11: Stalled progression is detected when volume and loads remain flat", () => {
+    const priorLogs: WorkoutLog[] = [
+      { id: "p1", exerciseName: "Barbell Bench Press", setsPerformed: 3, recommendedSets: 3, setLoads: [80, 80, 80], timestamp: NOW - 10 * MS_PER_DAY, adherenceDay: "Thu Jul 26 2026" },
+    ];
+    const currentLogs: WorkoutLog[] = [
+      ...priorLogs,
+      { id: "c1", exerciseName: "Barbell Bench Press", setsPerformed: 3, recommendedSets: 3, setLoads: [80, 80, 80], timestamp: NOW - 2 * MS_PER_DAY, adherenceDay: "Mon Aug 03 2026" },
+    ];
+
+    const intel = computePersonalizedTrainingIntelligence({
+      workoutLogs: currentLogs,
+      answers: mockAnswers({ activityLevel: 3 }),
+      recoveryData: mockRecovery({ sleepScoreRaw: 85, nutritionScoreRaw: 85 }),
+      strategy: "Lean Bulk",
+      startTime: ONE_WEEK_AGO,
+      endTimeExclusive: NOW,
+    });
+
+    expect(intel.progressionState).toBe("stalled");
+    expect(intel.progressionExplanation).toContain("remained flat");
+  });
+
+  it("Scenario 12: Adaptive Target uses training contextual evidence without modifying core targets", () => {
+    const logs: WorkoutLog[] = [
+      { id: "w1", exerciseName: "Barbell Bench Press", setsPerformed: 12, recommendedSets: 4, timestamp: NOW - 3 * MS_PER_DAY, adherenceDay: "Sun Aug 02 2026" },
+      { id: "w2", exerciseName: "Barbell Back Squat", setsPerformed: 12, recommendedSets: 4, timestamp: NOW - 2 * MS_PER_DAY, adherenceDay: "Mon Aug 03 2026" },
+      { id: "w3", exerciseName: "Barbell Deadlift", setsPerformed: 12, recommendedSets: 4, timestamp: NOW - MS_PER_DAY, adherenceDay: "Tue Aug 04 2026" },
+    ];
+
+    const intel = computePersonalizedTrainingIntelligence({
+      workoutLogs: logs,
+      answers: mockAnswers({ activityLevel: 3 }),
+      recoveryData: mockRecovery({ finalScore: 50 }),
+      strategy: "Cut",
+      startTime: ONE_WEEK_AGO,
+      endTimeExclusive: NOW,
+    });
+
+    const review = computeAdaptiveTargetReview(
+      mockRecovery({ finalScore: 50 }),
+      "Cut",
+      2000,
+      intel
+    );
+
+    expect(review.evidenceTrainingLoad).toContain("High training volume");
+    expect(review.evidenceTrainingLoad).toContain("straining recovery capacity");
+    expect(review.recommendedCalories).toBe(2000);
+  });
+
+  it("Scenario 13: Core Recovery Score independence — heavy workouts do not alter Recovery Score", () => {
+    const recoveryWithoutWorkouts = mockRecovery();
+    const recoveryScoreBaseline = recoveryWithoutWorkouts.finalScore;
+
+    const heavyWorkoutLogs: WorkoutLog[] = Array.from({ length: 15 }, (_, i) => ({
+      id: `w${i}`,
+      exerciseName: "Barbell Bench Press",
+      setsPerformed: 5,
+      recommendedSets: 5,
+      timestamp: NOW - ((i % 5) + 1) * MS_PER_DAY,
+      adherenceDay: `Day ${i % 5}`,
+    }));
+
+    const intel = computePersonalizedTrainingIntelligence({
+      workoutLogs: heavyWorkoutLogs,
+      answers: mockAnswers(),
+      recoveryData: recoveryWithoutWorkouts,
+      strategy: "Maintain",
+      startTime: ONE_WEEK_AGO,
+      endTimeExclusive: NOW,
+    });
+
+    expect(intel.totalSetsPerformed).toBe(75);
+    expect(recoveryWithoutWorkouts.finalScore).toBe(recoveryScoreBaseline);
   });
 });
 

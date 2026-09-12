@@ -18,6 +18,7 @@
 import { FoodLog, SleepLog, WeightLog } from "../types";
 import { getAdherenceDate, resolveAdherenceDay } from "./timeTracker";
 import { isHealthConsentActive } from "./consent";
+import type { PersonalizedTrainingIntelligence } from "./trainingEngine";
 
 export interface RecoveryDataInputs {
   foodLogs: FoodLog[];
@@ -788,7 +789,7 @@ export function computeRecoveryData({
           category: 'protein_sufficiency',
           title: 'Protein Deficit Risk',
           severity,
-          message: `Averaging ${avgProRound}g protein/day (${proPerKg.toFixed(2)} g/kg) against a ${targetProRound}g target (${proDiff}g ${proDirStr}) across ${foodDayKeys.length} logged days. Suboptimal for muscle recovery.`
+          message: `Averaging ${avgProRound}g protein/day (${proPerKg.toFixed(2)} g/kg) against a ${targetProRound}g target (${proDiff}g ${proDirStr}) across ${foodDayKeys.length} logged days. Below baseline target for recovery support.`
         });
       }
 
@@ -815,7 +816,7 @@ export function computeRecoveryData({
             category: 'energy_intake',
             title: 'Unintended Calorie Deficit',
             severity: 'moderate',
-            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal below target) across ${foodDayKeys.length} logged days. Intake is below the surplus required for Lean Bulk muscle growth.`
+            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal below target) across ${foodDayKeys.length} logged days. Intake is below the surplus required for Lean Bulk weight gain pacing.`
           });
         } else if (avgDailyCals > targetCals * 1.20 && foodDayKeys.length >= 4) {
           warnings.push({
@@ -1270,6 +1271,7 @@ export interface AdaptiveTargetReviewResult {
   evidenceCalorieAdherence: string;
   evidenceRecoveryScore: string;
   evidenceLoggedDays: string;
+  evidenceTrainingLoad?: string;
   recommendationText: string;
   expectedImpactText: string;
   reasonText: string;
@@ -1280,7 +1282,8 @@ export interface AdaptiveTargetReviewResult {
 export function computeAdaptiveTargetReview(
   recoveryData: RecoveryData,
   strategy: string,
-  targetCals: number
+  targetCals: number,
+  trainingIntelligence?: PersonalizedTrainingIntelligence | null
 ): AdaptiveTargetReviewResult {
   const loggedFoodDays = recoveryData.calsByDay.size;
   const hasReliableWeightTrend = recoveryData.hasReliableWeightTrend;
@@ -1303,6 +1306,18 @@ export function computeAdaptiveTargetReview(
   const evidenceRecoveryScore = `Recovery score: ${finalScore}%`;
   const evidenceLoggedDays = `Logged days: ${loggedDays28Count}/28`;
 
+  let evidenceTrainingLoad: string | undefined;
+  if (trainingIntelligence) {
+    if (!trainingIntelligence.hasData || trainingIntelligence.confidence === 'Low') {
+      evidenceTrainingLoad = `Training demand: Incomplete tracking (${trainingIntelligence.loggedDaysCount}/${trainingIntelligence.intendedFrequency} days logged — low confidence)`;
+    } else {
+      const loadNote = trainingIntelligence.recoveryLoadStatus === 'excessive_load'
+        ? '; High training volume straining recovery capacity'
+        : '';
+      evidenceTrainingLoad = `Training demand: ${trainingIntelligence.totalSetsPerformed} sets (${trainingIntelligence.loggedDaysCount}/${trainingIntelligence.intendedFrequency} days logged, ${trainingIntelligence.stimulusAdequacy} exposure${loadNote})`;
+    }
+  }
+
   // Count partial logging days (< 40% of target calories)
   let partialLoggingDays = 0;
   recoveryData.calsByDay.forEach((cals) => {
@@ -1323,6 +1338,11 @@ export function computeAdaptiveTargetReview(
     partialLoggingDays >= 3 ||
     recoveryData.consistencyScore < 60
   ) {
+    let insufficientReason = 'Tracking consistency is below the minimum threshold required to calculate metabolic shifts. Calibration requires at least 4 logged days of food and weight data without substantial missing meals.';
+    if (trainingIntelligence && trainingIntelligence.confidence === 'Low') {
+      insufficientReason += ' Additionally, workout tracking is incomplete, reducing confidence in weekly energy expenditure.';
+    }
+
     return {
       isAvailable: false,
       severity: 'GRAY',
@@ -1331,9 +1351,10 @@ export function computeAdaptiveTargetReview(
       evidenceCalorieAdherence,
       evidenceRecoveryScore,
       evidenceLoggedDays,
+      evidenceTrainingLoad,
       recommendationText: `Maintain ${targetCals} kcal`,
       expectedImpactText: 'Establish a consistent logging routine.',
-      reasonText: 'Tracking consistency is below the minimum threshold required to calculate metabolic shifts. Calibration requires at least 4 logged days of food and weight data without substantial missing meals.',
+      reasonText: insufficientReason,
       currentCalories: targetCals,
       recommendedCalories: targetCals,
     };
@@ -1366,6 +1387,7 @@ export function computeAdaptiveTargetReview(
       evidenceCalorieAdherence,
       evidenceRecoveryScore,
       evidenceLoggedDays,
+      evidenceTrainingLoad,
       recommendationText: `Increase to ${recommendedCalories} kcal`,
       expectedImpactText: 'Expected recovery improvement: Moderate',
       reasonText: `Your weight is decreasing rapidly at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week (${Math.abs(ratePct).toFixed(1)}% bodyweight/week), which exceeds safe fat-loss pacing and risks lean mass catabolism.`,
@@ -1389,6 +1411,7 @@ export function computeAdaptiveTargetReview(
         evidenceCalorieAdherence,
         evidenceRecoveryScore,
         evidenceLoggedDays,
+        evidenceTrainingLoad,
         recommendationText: `Maintain ${MIN_SAFE_CALORIES} kcal floor`,
         expectedImpactText: 'Prioritize non-exercise activity and logging accuracy',
         reasonText: `Your weight is trending upward at +${weeklyWeightDelta.toFixed(2)} kg/week during a Cut, but your target is already at the ${MIN_SAFE_CALORIES} kcal clinical floor. Caloric intake cannot be safely reduced further. Verify tracking accuracy or increase daily activity.`,
@@ -1410,6 +1433,7 @@ export function computeAdaptiveTargetReview(
       evidenceCalorieAdherence,
       evidenceRecoveryScore,
       evidenceLoggedDays,
+      evidenceTrainingLoad,
       recommendationText,
       expectedImpactText: 'Re-establishes a moderate caloric deficit',
       reasonText: `Your weight is trending upward at +${weeklyWeightDelta.toFixed(2)} kg/week (+${ratePct.toFixed(1)}% bodyweight/week) during a Cut strategy. Caloric targets may need tightening to re-establish fat loss.`,
@@ -1426,6 +1450,24 @@ export function computeAdaptiveTargetReview(
     nutritionScore >= 75 &&
     recoveryData.consistencyScore >= 70
   ) {
+    if (trainingIntelligence?.recoveryLoadStatus === 'excessive_load') {
+      return {
+        isAvailable: true,
+        severity: 'AMBER',
+        verdict: 'Fat loss stalled amid high training fatigue',
+        evidenceWeightTrend,
+        evidenceCalorieAdherence,
+        evidenceRecoveryScore,
+        evidenceLoggedDays,
+        evidenceTrainingLoad,
+        recommendationText: `Maintain ${targetCals} kcal`,
+        expectedImpactText: 'Restore recovery capacity before reducing calories',
+        reasonText: `Your weight is stagnant at ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week while training volume is high (${trainingIntelligence.totalSetsPerformed} sets) and recovery is compromised (Recovery Score: ${finalScore}%). Do not reduce calories further; prioritize managing training fatigue and recovery before tightening intake.`,
+        currentCalories: targetCals,
+        recommendedCalories: targetCals,
+      };
+    }
+
     if (targetCals <= MIN_SAFE_CALORIES) {
       return {
         isAvailable: true,
@@ -1435,6 +1477,7 @@ export function computeAdaptiveTargetReview(
         evidenceCalorieAdherence,
         evidenceRecoveryScore,
         evidenceLoggedDays,
+        evidenceTrainingLoad,
         recommendationText: `Maintain ${MIN_SAFE_CALORIES} kcal floor`,
         expectedImpactText: 'Break plateau via expenditure, not further restriction',
         reasonText: `Your weight is stagnant at ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week while calorie adherence is high (${nutritionScore}%), but your target is already at the ${MIN_SAFE_CALORIES} kcal clinical floor. Caloric intake cannot be safely reduced further. Increase non-exercise activity or conditioning to create an energy deficit.`,
@@ -1452,6 +1495,7 @@ export function computeAdaptiveTargetReview(
       evidenceCalorieAdherence,
       evidenceRecoveryScore,
       evidenceLoggedDays,
+      evidenceTrainingLoad,
       recommendationText: `Reduce to ${recommendedCalories} kcal`,
       expectedImpactText: 'Expected fat loss: 0.4–0.6 kg/week',
       reasonText: `Your weight is stagnant at ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week while calorie adherence is high (${nutritionScore}%), indicating your current caloric floor is too close to maintenance.`,
@@ -1475,8 +1519,9 @@ export function computeAdaptiveTargetReview(
       evidenceCalorieAdherence,
       evidenceRecoveryScore,
       evidenceLoggedDays,
+      evidenceTrainingLoad,
       recommendationText: `Reduce to ${recommendedCalories} kcal`,
-      expectedImpactText: 'Restricts weight gain to optimal lean mass accumulation',
+      expectedImpactText: 'Supports steady, lean weight gain pacing',
       reasonText: `Your bulking rate of +${weeklyWeightDelta.toFixed(2)} kg/week (+${ratePct.toFixed(1)}% bodyweight/week) exceeds the safe Lean Bulk ceiling, increasing non-lean mass accumulation risk.`,
       currentCalories: targetCals,
       recommendedCalories,
@@ -1501,8 +1546,9 @@ export function computeAdaptiveTargetReview(
       evidenceCalorieAdherence,
       evidenceRecoveryScore,
       evidenceLoggedDays,
+      evidenceTrainingLoad,
       recommendationText: `Increase to ${recommendedCalories} kcal`,
-      expectedImpactText: 'Expected muscle gain: 0.1–0.3 kg/week',
+      expectedImpactText: 'Expected weight gain: 0.1–0.3 kg/week',
       reasonText: `Your bulking rate of ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week is slower than expected despite high adherence (${nutritionScore}%) and consistent tracking.`,
       currentCalories: targetCals,
       recommendedCalories,
@@ -1524,9 +1570,10 @@ export function computeAdaptiveTargetReview(
       evidenceCalorieAdherence,
       evidenceRecoveryScore,
       evidenceLoggedDays,
+      evidenceTrainingLoad,
       recommendationText: `Increase to ${recommendedCalories} kcal`,
-      expectedImpactText: 'Restores caloric surplus for muscle growth',
-      reasonText: `Your weight is falling at ${weeklyWeightDelta.toFixed(2)} kg/week during a Lean Bulk strategy. An energy surplus is required to drive muscle hypertrophy.`,
+      expectedImpactText: 'Restores target caloric surplus pacing',
+      reasonText: `Your weight is falling at ${weeklyWeightDelta.toFixed(2)} kg/week during a Lean Bulk strategy. An energy surplus is required to support lean mass gain.`,
       currentCalories: targetCals,
       recommendedCalories,
     };
@@ -1544,6 +1591,7 @@ export function computeAdaptiveTargetReview(
         evidenceCalorieAdherence,
         evidenceRecoveryScore,
         evidenceLoggedDays,
+        evidenceTrainingLoad,
         recommendationText: `Reduce to ${recommendedCalories} kcal`,
         expectedImpactText: 'Restores energy balance to stabilize weight',
         reasonText: `Your weight is trending upward at +${weeklyWeightDelta.toFixed(2)} kg/week (+${ratePct.toFixed(1)}% bodyweight/week) during a Maintenance protocol.`,
@@ -1560,6 +1608,7 @@ export function computeAdaptiveTargetReview(
         evidenceCalorieAdherence,
         evidenceRecoveryScore,
         evidenceLoggedDays,
+        evidenceTrainingLoad,
         recommendationText: `Increase to ${recommendedCalories} kcal`,
         expectedImpactText: 'Restores energy balance to stabilize weight',
         reasonText: `Your weight is trending downward at ${weeklyWeightDelta.toFixed(2)} kg/week (${ratePct.toFixed(1)}% bodyweight/week) during a Maintenance protocol.`,
@@ -1581,6 +1630,7 @@ export function computeAdaptiveTargetReview(
       evidenceCalorieAdherence,
       evidenceRecoveryScore,
       evidenceLoggedDays,
+      evidenceTrainingLoad,
       recommendationText: `Hold ${targetCals} kcal`,
       expectedImpactText: 'Establish consistent target adherence before adjusting calories.',
       reasonText: `Weight trend is moving at ${formattedWeightDelta}, but adherence (${nutritionScore}%) is insufficient to determine if a caloric change is needed. Hold current targets and focus on adherence.`,
@@ -1603,6 +1653,10 @@ export function computeAdaptiveTargetReview(
     reasonText = `Your weight trend of ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week ${recoveryContext} matches your active target range.`;
   }
 
+  if (trainingIntelligence && trainingIntelligence.stimulusAdequacy === 'appropriate' && finalScore >= 75) {
+    reasonText += ` Training demand (${trainingIntelligence.totalSetsPerformed} sets across ${trainingIntelligence.loggedDaysCount} sessions) is well-supported by your recovery capacity.`;
+  }
+
   return {
     isAvailable: true,
     severity: 'GREEN',
@@ -1611,6 +1665,7 @@ export function computeAdaptiveTargetReview(
     evidenceCalorieAdherence,
     evidenceRecoveryScore,
     evidenceLoggedDays,
+    evidenceTrainingLoad,
     recommendationText: 'Target Appears Correct',
     expectedImpactText: 'Continued progress toward your physique goals.',
     reasonText,
