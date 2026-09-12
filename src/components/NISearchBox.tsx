@@ -224,7 +224,7 @@ export const NISearchBox = React.memo(({
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             style={{ willChange: "transform, opacity" }}
-            className={`absolute left-0 right-0 top-full mt-1.5 z-[100] ${BACKGROUND.raised} border ${BORDER.default} ${RADIUS.md} overflow-y-auto max-h-[280px] ${ELEVATION.raised}`}
+            className={`absolute left-0 right-0 top-full mt-1.5 z-[100] ${BACKGROUND.raised} border ${BORDER.default} ${RADIUS.md} overflow-y-auto max-h-[min(55vh,440px)] ${ELEVATION.raised}`}
           >
             {results.map((food, i) => (
               <button

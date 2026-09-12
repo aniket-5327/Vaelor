@@ -288,14 +288,22 @@ export function MainAppScreen({
     navigate(`${basePath}recovery`);
   };
 
+  const isDashboard = activeTab === 'dashboard';
+
   return (
     <MainAppLayout showDock={showDock}>
-      <ScreenErrorBoundary screenName="top-navigation">
-        <TopNavigation onOpenProfile={handleOpenProfile} activeTab={activeTab} />
-      </ScreenErrorBoundary>
+      {isDashboard && (
+        <ScreenErrorBoundary screenName="top-navigation">
+          <TopNavigation onOpenProfile={handleOpenProfile} activeTab={activeTab} />
+        </ScreenErrorBoundary>
+      )}
       
       <div
-        style={{ top: 'calc(4.25rem + env(safe-area-inset-top, 0px))' }}
+        style={{
+          top: isDashboard
+            ? 'calc(4.25rem + env(safe-area-inset-top, 0px))'
+            : 'env(safe-area-inset-top, 0px)',
+        }}
         className="absolute bottom-0 left-0 right-0"
       >
         <AnimatePresence mode="sync">

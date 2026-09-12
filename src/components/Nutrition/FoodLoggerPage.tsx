@@ -15,8 +15,7 @@ import {
   Trash2,
   UtensilsCrossed,
   Clock,
-  Flame,
-  RotateCcw
+  X
 } from "lucide-react";
 import type { OnboardingAnswers, FoodLog, NIFood, ActiveProtocol, SubscriptionState } from "../../types";
 import { calcNI } from "../../utils/niHelpers";
@@ -58,7 +57,7 @@ interface FoodLoggerPageProps {
 
 export function FoodLoggerPage({
   answers: _answers,
-  biomechanics,
+  biomechanics: _biomechanics,
   foodLogs = [],
   onAddFoodLog,
   onDeleteFoodLog,
@@ -88,11 +87,6 @@ export function FoodLoggerPage({
   const { todayMeals, todayCalories } = useMemo(() => {
     return getDailyNutritionTotals(foodLogs, currentTime);
   }, [foodLogs, currentTime]);
-
-  // Target values from ActiveProtocol
-  const targetCalories = biomechanics?.targetCalories || 2400;
-
-  const caloriesRemaining = targetCalories - todayCalories;
 
   // ── Database Search State ──────────────────────────────────────────────────
   const [niSelected, setNiSelected] = useState<NIFood | null>(null);
@@ -257,31 +251,6 @@ export function FoodLoggerPage({
       onScroll={onScroll}
       style={{ paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" }}
     >
-      {/* ── Top Navigation Header ── */}
-      <div className={`${LAYOUT.screenGutter} pt-3 pb-4 border-b ${BORDER.hairline} bg-[var(--bg-canvas)]/80 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between`}>
-        <button
-          type="button"
-          onClick={handleBackToNutrition}
-          className={`inline-flex items-center gap-1.5 py-1.5 px-2.5 -ml-2 ${RADIUS.md} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] active:scale-95 transition-all`}
-          aria-label="Back to Nutrition"
-        >
-          <ChevronLeft className="w-5 h-5 shrink-0" />
-          <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${FONT.body}`}>
-            Nutrition
-          </span>
-        </button>
-
-        {/* Status Pill */}
-        <div className={`inline-flex items-center gap-2 px-3 py-1 ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.hairline}`}>
-          <Flame className={`w-3.5 h-3.5 ${COLOR.warning.text}`} />
-          <span className={`text-xs font-medium ${caloriesRemaining >= 0 ? TEXT.secondary : COLOR.warning.text}`}>
-            {caloriesRemaining >= 0
-              ? `${caloriesRemaining.toLocaleString()} kcal left`
-              : `${Math.abs(caloriesRemaining).toLocaleString()} kcal over`}
-          </span>
-        </div>
-      </div>
-
       <div className={`${LAYOUT.screenGutter} pt-4 flex flex-col gap-6 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}>
 
         {/* ── Page Title & Summary ── */}
@@ -289,9 +258,19 @@ export function FoodLoggerPage({
           <div className="flex items-center gap-2">
             <span className={`${TYPE.label} ${COLOR.warning.text}`}>Nutrition Workspace</span>
           </div>
-          <h1 className={`${FONT.display} text-3xl font-bold tracking-tight ${TEXT.primary}`}>
-            Food Logger
-          </h1>
+          <div className="flex items-center gap-2 -ml-1.5">
+            <button
+              type="button"
+              onClick={handleBackToNutrition}
+              className={`p-1.5 ${RADIUS.md} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] active:scale-95 transition-all shrink-0`}
+              aria-label="Back to Nutrition"
+            >
+              <ChevronLeft className="w-6 h-6" />
+            </button>
+            <h1 className={`${FONT.display} text-3xl font-bold tracking-tight ${TEXT.primary}`}>
+              Food Logger
+            </h1>
+          </div>
           <p className={`text-sm ${TEXT.secondary}`}>
             Log meals from the verified database, barcode scan, or manual entry.
           </p>
@@ -358,140 +337,186 @@ export function FoodLoggerPage({
               />
             </div>
 
-            {/* Selected Food Detail Card */}
+            {/* ── Selected Food Modal (Upper-Half Viewport Overlay) ── */}
             <AnimatePresence>
               {niSelected && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.98, y: 8 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.98, y: 8 }}
-                  transition={{ duration: 0.25, ease: EASE }}
-                  className={`${CARD_RADIUS} ${SURFACE.default} border-2 ${COLOR.warning.border} p-5 flex flex-col gap-4 shadow-xl relative overflow-hidden`}
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="selected-food-modal-title"
+                  className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 overflow-y-auto"
+                  style={{
+                    paddingTop: "calc(0.75rem + env(safe-area-inset-top, 0px))",
+                  }}
                 >
-                  <div className="flex justify-between items-start gap-3">
-                    <div className="flex flex-col">
-                      <span className={`${TYPE.label} ${COLOR.warning.text}`}>Selected Food</span>
-                      <h3 className={`${FONT.display} text-lg font-bold ${TEXT.primary} mt-0.5`}>
-                        {niSelected.name}
-                      </h3>
-                    </div>
+                  {/* Dim Backdrop Scrim */}
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.18 }}
+                    onClick={() => setNiSelected(null)}
+                    className="fixed inset-0 bg-black/75 backdrop-blur-xs"
+                    aria-hidden="true"
+                  />
 
-                    <button
-                      type="button"
-                      onClick={() => setNiSelected(null)}
-                      className={`p-1.5 ${TEXT.tertiary} hover:${TEXT.primary} ${RADIUS.md} hover:bg-[var(--surface-hover)] transition-all`}
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* Quantity & Unit Row — Compacted */}
-                  <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3 items-end">
-                    <div className="flex flex-col gap-1">
-                      <label className={TYPE.label}>Quantity</label>
-                      <input
-                        type="number"
-                        step="any"
-                        value={niQty}
-                        placeholder="Enter amount"
-                        onChange={(e) => setNiQty(e.target.value)}
-                        onFocus={(e) => e.target.select()}
-                        className={`w-full ${SURFACE.subtle} border ${BORDER.default} ${INPUT_RADIUS} px-3 py-2 ${TEXT.primary} text-sm font-semibold outline-none focus:border-[var(--color-warning-border)] transition-all ${FONT.body}`}
-                      />
-                    </div>
-
-                    <div className="flex flex-col gap-1">
-                      <label className={TYPE.label}>Unit</label>
-                      <div className="flex gap-1.5">
-                        {(["g", "serving", "piece"] as const)
-                          .filter((u) => {
-                            if (u === "g") return true;
-                            if (u === "serving") return !!(niSelected?.gramsPerServing && niSelected.gramsPerServing > 0);
-                            if (u === "piece") return !!(niSelected?.gramsPerPiece && niSelected.gramsPerPiece > 0);
-                            return false;
-                          })
-                          .map((u) => (
-                            <button
-                              key={u}
-                              type="button"
-                              onClick={() => setNiUnit(u)}
-                              className={`flex-1 py-2 px-2 ${RADIUS.md} text-xs ${FONT.body} uppercase tracking-wider font-semibold border transition-all ${
-                                niUnit === u
-                                  ? `${COLOR.warning.tint} ${COLOR.warning.border} ${COLOR.warning.text} shadow-sm`
-                                  : `bg-[var(--surface-subtle)] ${BORDER.default} ${TEXT.disabled} hover:${TEXT.secondary}`
-                              }`}
-                            >
-                              {u}
-                            </button>
-                          ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* ── BOLD, PROMINENT NUTRITION VALUES ── */}
-                  {niPreview && (
-                    <div className={`${CARD_RADIUS} bg-[var(--recessed-chip)] border ${BORDER.hairline} p-3 sm:p-4 flex flex-col gap-2.5`}>
-                      <div className="flex items-center justify-between">
-                        <span className={`${TYPE.label} ${COLOR.warning.textMuted}`}>Calculated Nutrition</span>
-                        <span className={`text-xs ${TEXT.tertiary} font-medium`}>
-                          {Math.round(niPreview.grams)}g equivalent
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-4 gap-2">
-                        {/* Calories */}
-                        <div className={`col-span-1 flex flex-col items-center justify-center p-2.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
-                          <span className={`${FONT.display} text-xl @[480px]:text-2xl font-bold ${TEXT.primary} leading-none`}>
-                            {Math.round(niPreview.calories)}
-                          </span>
-                          <span className={`text-[10px] sm:text-xs uppercase tracking-wider font-semibold ${TEXT.tertiary} mt-1.5`}>kcal</span>
-                        </div>
-
-                        {/* Protein */}
-                        <div className={`col-span-1 flex flex-col items-center justify-center p-2.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
-                          <span className={`${FONT.display} text-xl @[480px]:text-2xl font-bold ${COLOR.success.text} leading-none`}>
-                            {formatScore(niPreview.protein)}
-                          </span>
-                          <span className={`text-[10px] sm:text-xs uppercase tracking-wider font-semibold ${COLOR.success.text} mt-1.5`}>Protein</span>
-                        </div>
-
-                        {/* Carbs */}
-                        <div className={`col-span-1 flex flex-col items-center justify-center p-2.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
-                          <span className={`${FONT.display} text-xl @[480px]:text-2xl font-bold ${COLOR.intelligence.text} leading-none`}>
-                            {formatScore(niPreview.carbs)}
-                          </span>
-                          <span className={`text-[10px] sm:text-xs uppercase tracking-wider font-semibold ${COLOR.intelligence.text} mt-1.5`}>Carbs</span>
-                        </div>
-
-                        {/* Fat */}
-                        <div className={`col-span-1 flex flex-col items-center justify-center p-2.5 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
-                          <span className={`${FONT.display} text-xl @[480px]:text-2xl font-bold ${COLOR.warning.text} leading-none`}>
-                            {formatScore(niPreview.fat)}
-                          </span>
-                          <span className={`text-[10px] sm:text-xs uppercase tracking-wider font-semibold ${COLOR.warning.text} mt-1.5`}>Fats</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Add Food Button */}
-                  <button
-                    type="button"
-                    onClick={handleAddNiFood}
-                    disabled={!niPreview || addingNi}
-                    className={`w-full ${button("primary", "lg")} text-xs uppercase tracking-widest font-semibold py-3.5 shadow-lg relative overflow-hidden`}
+                  {/* Modal Dialog Card (Anchored to upper half of viewport for mobile keyboard clearance) */}
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.96, y: -10 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.96, y: -10 }}
+                    transition={{ duration: 0.2, ease: EASE }}
+                    className={`relative w-full max-w-lg ${SURFACE.default} border border-[var(--color-warning-border)] ${CARD_RADIUS} p-4 sm:p-5 flex flex-col gap-3.5 sm:gap-4 shadow-2xl z-10 my-0 max-h-[calc(100dvh-2rem)] overflow-y-auto`}
                   >
-                    {showLogSuccess ? (
-                      <span className="inline-flex items-center gap-2 text-white">
-                        <Check className="w-4 h-4" /> Food Logged!
-                      </span>
-                    ) : addingNi ? (
-                      "Logging..."
-                    ) : (
-                      "Log Food to Today"
+                    {/* Modal Header */}
+                    <div className="flex justify-between items-start gap-3">
+                      <div className="flex flex-col min-w-0 pr-2">
+                        <div className="flex items-center gap-2">
+                          <span className={`${TYPE.label} ${COLOR.warning.text}`}>Selected Food</span>
+                          {niSelected.category && (
+                            <span className={`text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 ${RADIUS.full} ${SURFACE.subtle} ${BORDER.default} border ${TEXT.tertiary}`}>
+                              {niSelected.category}
+                            </span>
+                          )}
+                        </div>
+                        <h3
+                          id="selected-food-modal-title"
+                          className={`${FONT.display} text-lg sm:text-xl font-bold ${TEXT.primary} mt-1 line-clamp-2 break-words`}
+                          title={niSelected.name}
+                        >
+                          {niSelected.name}
+                        </h3>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setNiSelected(null)}
+                        className={`p-1.5 ${TEXT.tertiary} hover:${TEXT.primary} ${RADIUS.md} hover:bg-[var(--surface-hover)] active:scale-95 transition-all shrink-0`}
+                        aria-label="Close modal"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+
+                    {/* Quantity & Unit Row */}
+                    <div className="grid grid-cols-2 gap-3 items-end">
+                      <div className="flex flex-col gap-1">
+                        <label className={TYPE.label}>Quantity</label>
+                        <input
+                          type="number"
+                          step="any"
+                          value={niQty}
+                          placeholder="100"
+                          onChange={(e) => setNiQty(e.target.value)}
+                          onFocus={(e) => e.target.select()}
+                          className={`w-full ${SURFACE.subtle} border ${BORDER.default} ${INPUT_RADIUS} px-3 py-2 ${TEXT.primary} text-sm font-semibold outline-none focus:border-[var(--color-warning-border)] transition-all ${FONT.body}`}
+                        />
+                      </div>
+
+                      <div className="flex flex-col gap-1">
+                        <label className={TYPE.label}>Unit</label>
+                        <div className="flex gap-1.5">
+                          {(["g", "serving", "piece"] as const)
+                            .filter((u) => {
+                              if (u === "g") return true;
+                              if (u === "serving") return !!(niSelected?.gramsPerServing && niSelected.gramsPerServing > 0);
+                              if (u === "piece") return !!(niSelected?.gramsPerPiece && niSelected.gramsPerPiece > 0);
+                              return false;
+                            })
+                            .map((u) => (
+                              <button
+                                key={u}
+                                type="button"
+                                onClick={() => setNiUnit(u)}
+                                className={`flex-1 py-2 px-2 ${RADIUS.md} text-xs ${FONT.body} uppercase tracking-wider font-semibold border transition-all ${
+                                  niUnit === u
+                                    ? `${COLOR.warning.tint} ${COLOR.warning.border} ${COLOR.warning.text} shadow-sm`
+                                    : `bg-[var(--surface-subtle)] ${BORDER.default} ${TEXT.disabled} hover:${TEXT.secondary}`
+                                }`}
+                              >
+                                {u}
+                              </button>
+                            ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* ── Calculated Nutrition Values ── */}
+                    {niPreview && (
+                      <div className={`${CARD_RADIUS} bg-[var(--recessed-chip)] border ${BORDER.hairline} p-3 sm:p-3.5 flex flex-col gap-2`}>
+                        <div className="flex items-center justify-between">
+                          <span className={`${TYPE.label} ${COLOR.warning.textMuted}`}>Calculated Nutrition</span>
+                          <span className={`text-[11px] ${TEXT.tertiary} font-medium`}>
+                            {Math.round(niPreview.grams)}g equivalent
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-4 gap-2">
+                          {/* Calories */}
+                          <div className={`col-span-1 flex flex-col items-center justify-center p-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                            <span className={`${FONT.display} text-lg sm:text-xl font-bold ${TEXT.primary} leading-none`}>
+                              {Math.round(niPreview.calories)}
+                            </span>
+                            <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold ${TEXT.tertiary} mt-1`}>kcal</span>
+                          </div>
+
+                          {/* Protein */}
+                          <div className={`col-span-1 flex flex-col items-center justify-center p-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                            <span className={`${FONT.display} text-lg sm:text-xl font-bold ${COLOR.success.text} leading-none`}>
+                              {formatScore(niPreview.protein)}
+                            </span>
+                            <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold ${COLOR.success.text} mt-1`}>Protein</span>
+                          </div>
+
+                          {/* Carbs */}
+                          <div className={`col-span-1 flex flex-col items-center justify-center p-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                            <span className={`${FONT.display} text-lg sm:text-xl font-bold ${COLOR.intelligence.text} leading-none`}>
+                              {formatScore(niPreview.carbs)}
+                            </span>
+                            <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold ${COLOR.intelligence.text} mt-1`}>Carbs</span>
+                          </div>
+
+                          {/* Fat */}
+                          <div className={`col-span-1 flex flex-col items-center justify-center p-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                            <span className={`${FONT.display} text-lg sm:text-xl font-bold ${COLOR.warning.text} leading-none`}>
+                              {formatScore(niPreview.fat)}
+                            </span>
+                            <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold ${COLOR.warning.text} mt-1`}>Fats</span>
+                          </div>
+                        </div>
+                      </div>
                     )}
-                  </button>
-                </motion.div>
+
+                    {/* Action Buttons: Cancel and Log Food */}
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setNiSelected(null)}
+                        disabled={addingNi}
+                        className={`py-3 px-4 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] text-xs uppercase tracking-wider font-semibold transition-all`}
+                      >
+                        Cancel
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleAddNiFood}
+                        disabled={!niPreview || addingNi}
+                        className={`flex-1 ${button("primary", "lg")} text-xs uppercase tracking-widest font-semibold py-3 shadow-lg relative overflow-hidden`}
+                      >
+                        {showLogSuccess ? (
+                          <span className="inline-flex items-center gap-2 text-white">
+                            <Check className="w-4 h-4" /> Food Logged!
+                          </span>
+                        ) : addingNi ? (
+                          "Logging..."
+                        ) : (
+                          "Log Food to Today"
+                        )}
+                      </button>
+                    </div>
+                  </motion.div>
+                </div>
               )}
             </AnimatePresence>
 
