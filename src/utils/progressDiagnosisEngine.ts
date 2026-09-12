@@ -39,6 +39,7 @@ export interface ProgressDiagnosisResult {
   /** Which signal supports the conclusion. */
   signal: string;
   confidence: DiagnosisConfidence;
+  action: string;
 }
 
 export interface ProgressDiagnosisInputs {
@@ -170,6 +171,7 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
       why: 'A reliable read needs several days of both calorie logs and weigh-ins inside the same window.',
       signal: `Logged weigh-ins: ${loggedWeightDays} · ${adaptiveTargetReview.evidenceLoggedDays}`,
       confidence: 'Low',
+      action: "Log at least 3 days of food entries and consistent weigh-ins to enable progress diagnosis.",
     };
   }
 
@@ -232,6 +234,7 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
       ),
       signal: `Calorie gap ${gapFmt} kcal/day and weight sitting inside the expected ${recommendedStrategy} band.`,
       confidence: adaptiveTargetReview.severity === 'GREEN' ? 'High' : toConfidence(dataConfidence),
+      action: "Maintain your current nutrition and training routine; intake and scale trends are working as planned.",
     };
   }
 
@@ -248,6 +251,7 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
       why: withFlavor('Trend Ahead of Plan', `${why} Hold the current target unless the recommendation below says otherwise.`),
       signal: `Observed ${deltaFmt} is beyond the fast edge of the expected ${recommendedStrategy} band (intake ${gapFmt} kcal/day vs target).`,
       confidence: applyReviewEvidence(toConfidence(dataConfidence), adaptiveTargetReview.severity),
+      action: "Hold current targets while this trend settles, and review Adaptive Target before making any calorie changes.",
     };
   }
 
@@ -265,6 +269,7 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
       why: withFlavor('Intake Off Target', `${why} Bringing intake back toward target should realign the trend.`),
       signal: `Calorie gap ${gapFmt} kcal/day — large enough to account for the trend on its own.`,
       confidence: applyReviewEvidence(toConfidence(dataConfidence), adaptiveTargetReview.severity),
+      action: "Bring your daily intake back in line with your prescribed calorie target to re-establish expected progress.",
     };
   }
 
@@ -287,6 +292,7 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
       why: withFlavor('Logging Mismatch', `${why} The calorie recommendation below shows the adjustment.`),
       signal: `Logged intake says ${gapFmt} kcal/day vs target while the scale shows ${deltaFmt}.`,
       confidence: applyReviewEvidence(toConfidence(dataConfidence), adaptiveTargetReview.severity),
+      action: "Audit unlogged snacks, oils, or portion estimations, and consult your Adaptive Target recommendation below.",
     };
   }
 
@@ -302,6 +308,7 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
         ),
         signal: `Calorie gap ${gapFmt} kcal/day with active critical warning.`,
         confidence: 'High',
+        action: "Bring your daily intake back in line with your prescribed calorie target to re-establish expected progress.",
       };
     }
     return {
@@ -313,6 +320,7 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
       ),
       signal: `Critical warning: ${criticalWarning.message}`,
       confidence: 'High',
+      action: "Audit unlogged snacks, oils, or portion estimations, and consult your Adaptive Target recommendation below.",
     };
   }
 
@@ -327,5 +335,6 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
     ),
     signal: `Weight inside the expected ${recommendedStrategy} band with a calorie gap of ${gapFmt} kcal/day.`,
     confidence: adaptiveTargetReview.severity === 'GREEN' ? 'High' : toConfidence(dataConfidence),
+    action: "Maintain your current nutrition and training routine; intake and scale trends are working as planned.",
   };
 }

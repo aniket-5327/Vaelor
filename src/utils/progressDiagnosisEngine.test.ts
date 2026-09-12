@@ -684,3 +684,145 @@ describe('Critical Warning Suppression of Strong Alignment', () => {
     expect(result.diagnosis).toBe('Intake Off Target');
   });
 });
+
+describe('Group 8 — Progress Diagnosis Directive Action & Calorie Isolation', () => {
+  it('1. Insufficient Data emits non-empty grounded action', () => {
+    const result = run({
+      recoveryData: makeRD({ recentWeight: [] }),
+      adaptiveTargetReview: makeAR({ isAvailable: true }),
+      recommendedStrategy: 'Cut',
+      targetCalories: 2000,
+      targetProteinGrams: 150,
+    });
+
+    expect(result.diagnosis).toBe('Insufficient Data');
+    expect(result.action).toBe(
+      'Log at least 3 days of food entries and consistent weigh-ins to enable progress diagnosis.'
+    );
+  });
+
+  it('2. Strong Alignment (primary and fallback) emits non-empty grounded action', () => {
+    // Primary branch
+    const primary = run({
+      recoveryData: makeRD({ avgDailyCals: 2000, ratePct: -0.625, weeklyWeightDelta: -0.5 }),
+      adaptiveTargetReview: makeAR({ severity: 'GREEN' }),
+      recommendedStrategy: 'Cut',
+      targetCalories: 2000,
+      targetProteinGrams: 150,
+    });
+    expect(primary.diagnosis).toBe('Strong Alignment');
+    expect(primary.action).toBe(
+      'Maintain your current nutrition and training routine; intake and scale trends are working as planned.'
+    );
+
+    // Fallback branch
+    const fallback = run({
+      recoveryData: makeRD({ avgDailyCals: 2121, ratePct: -0.625, weeklyWeightDelta: -0.5 }),
+      adaptiveTargetReview: makeAR({ severity: 'GREEN' }),
+      recommendedStrategy: 'Cut',
+      targetCalories: 2000,
+      targetProteinGrams: 150,
+    });
+    expect(fallback.diagnosis).toBe('Strong Alignment');
+    expect(fallback.action).toBe(
+      'Maintain your current nutrition and training routine; intake and scale trends are working as planned.'
+    );
+  });
+
+  it('3. Trend Ahead of Plan emits non-empty grounded action', () => {
+    const result = run({
+      recoveryData: makeRD({
+        avgDailyCals: 1900,
+        ratePct: -1.1,
+        weeklyWeightDelta: -0.88,
+      }),
+      adaptiveTargetReview: makeAR({ severity: 'AMBER' }),
+      recommendedStrategy: 'Cut',
+      targetCalories: 2000,
+      targetProteinGrams: 150,
+    });
+    expect(result.diagnosis).toBe('Trend Ahead of Plan');
+    expect(result.action).toBe(
+      'Hold current targets while this trend settles, and review Adaptive Target before making any calorie changes.'
+    );
+  });
+
+  it('4. Intake Off Target (standard and critical suppression) emits non-empty grounded action', () => {
+    // Standard off-target branch
+    const standard = run({
+      recoveryData: makeRD({
+        avgDailyCals: 2300,
+        ratePct: 0.1,
+        weeklyWeightDelta: 0.08,
+        weightTrendDirection: 'up',
+      }),
+      adaptiveTargetReview: makeAR({ severity: 'RED' }),
+      recommendedStrategy: 'Cut',
+      targetCalories: 2000,
+      targetProteinGrams: 150,
+    });
+    expect(standard.diagnosis).toBe('Intake Off Target');
+    expect(standard.action).toBe(
+      'Bring your daily intake back in line with your prescribed calorie target to re-establish expected progress.'
+    );
+
+    // Critical warning suppression branch
+    const suppressed = run({
+      recoveryData: makeRD({
+        avgDailyCals: 2000,
+        ratePct: -0.625,
+        warnings: [{
+          title: 'Low Caloric & Protein Intake',
+          message: 'Intake is low.',
+          severity: 'critical',
+          category: 'energy_intake',
+        }],
+      }),
+      adaptiveTargetReview: makeAR({ severity: 'GREEN' }),
+      recommendedStrategy: 'Cut',
+      targetCalories: 2000,
+      targetProteinGrams: 150,
+    });
+    expect(suppressed.diagnosis).toBe('Intake Off Target');
+    expect(suppressed.action).toBe(
+      'Bring your daily intake back in line with your prescribed calorie target to re-establish expected progress.'
+    );
+  });
+
+  it('5. Logging Mismatch emits non-empty grounded action', () => {
+    const result = run({
+      recoveryData: makeRD({
+        avgDailyCals: 2000,
+        ratePct: 0.1,
+        weeklyWeightDelta: 0.08,
+        weightTrendDirection: 'up',
+      }),
+      adaptiveTargetReview: makeAR({ severity: 'RED' }),
+      recommendedStrategy: 'Cut',
+      targetCalories: 2000,
+      targetProteinGrams: 150,
+    });
+    expect(result.diagnosis).toBe('Logging Mismatch');
+    expect(result.action).toBe(
+      'Audit unlogged snacks, oils, or portion estimations, and consult your Adaptive Target recommendation below.'
+    );
+  });
+
+  it('6. Calorie adjustment isolation: ProgressDiagnosisResult has no calorie delta fields', () => {
+    const result = run({
+      recoveryData: makeRD({ avgDailyCals: 2000, ratePct: -0.625, weeklyWeightDelta: -0.5 }),
+      adaptiveTargetReview: makeAR({ severity: 'GREEN' }),
+      recommendedStrategy: 'Cut',
+      targetCalories: 2000,
+      targetProteinGrams: 150,
+    });
+
+    const keys = Object.keys(result);
+    expect(keys).toEqual(expect.arrayContaining(['diagnosis', 'confidence', 'what', 'why', 'signal', 'action']));
+    expect((result as any).calorieDelta).toBeUndefined();
+    expect((result as any).recommendedCalories).toBeUndefined();
+    expect((result as any).calorieAdjustment).toBeUndefined();
+    expect((result as any).adjustedCalories).toBeUndefined();
+  });
+});
+

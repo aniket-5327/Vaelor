@@ -600,6 +600,16 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                       <p className={`${FONT.body} text-xs ${TEXT.secondary} leading-relaxed mt-0.5`}>
                         {w.message}
                       </p>
+                      {w.action && (
+                        <div className={`mt-2 pt-2 border-t ${isCritical ? 'border-red-500/20' : 'border-amber-500/20'} flex items-start gap-1.5`}>
+                          <span className={`text-[10px] font-bold tracking-wider uppercase ${isCritical ? COLOR.danger.text : COLOR.warning.text} shrink-0 mt-0.5`}>
+                            Protocol:
+                          </span>
+                          <span className={`text-xs ${TEXT.primary} leading-relaxed`}>
+                            {w.action}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -789,21 +799,27 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
 
                 {/* Section 2 — Calorie ↔ Weight Analysis (Phase 5B) */}
                 <div className={`space-y-3 border-t ${BORDER.hairline} pt-5`}>
-                  <h3 className={TYPE.label}>Calorie ↔ Weight Analysis</h3>
+                  <div className="flex items-center justify-between">
+                    <h3 className={TYPE.label}>Calorie ↔ Weight Analysis</h3>
+                    <span className={`text-[11px] font-medium ${SURFACE.subtle} border ${BORDER.hairline} px-2 py-0.5 ${RADIUS.full} ${TEXT.secondary}`}>
+                      {progressDiagnosis.confidence} Confidence
+                    </span>
+                  </div>
                   <h2 className={`${TYPE.heading.section} leading-snug`}>{progressDiagnosis.diagnosis}</h2>
-                  <div className="space-y-3">
-                    <div className="flex flex-col gap-0.5">
-                      <span className={TYPE.label}>What</span>
-                      <p className={`${FONT.body} font-normal text-xs leading-[1.5] ${TEXT.primary}`}>{progressDiagnosis.what}</p>
+                  <p className={`${FONT.body} font-normal text-xs leading-relaxed ${TEXT.primary}`}>
+                    {progressDiagnosis.what} {progressDiagnosis.why}
+                  </p>
+                  <div className={`p-3.5 ${BACKGROUND.raised} border ${BORDER.hairline} ${RADIUS.md} space-y-2`}>
+                    <div className="flex items-start gap-1.5">
+                      <span className={`text-[10px] font-bold uppercase tracking-wider ${TEXT.tertiary} shrink-0 mt-0.5`}>Evidence:</span>
+                      <span className={`${FONT.body} text-xs ${TEXT.secondary} leading-relaxed`}>{progressDiagnosis.signal}</span>
                     </div>
-                    <div className="flex flex-col gap-0.5">
-                      <span className={TYPE.label}>Why</span>
-                      <p className={`${FONT.body} font-normal text-xs leading-[1.5] ${TEXT.primary}`}>{progressDiagnosis.why}</p>
-                    </div>
-                    <div className="flex flex-col gap-0.5">
-                      <span className={TYPE.label}>Signal</span>
-                      <p className={`${FONT.body} font-normal text-xs leading-[1.5] ${TEXT.primary}`}>{progressDiagnosis.signal}</p>
-                    </div>
+                    {progressDiagnosis.action && (
+                      <div className={`flex items-start gap-1.5 pt-2 border-t ${BORDER.hairline}`}>
+                        <span className={`text-[10px] font-bold uppercase tracking-wider ${COLOR.intelligence.text} shrink-0 mt-0.5`}>Directive:</span>
+                        <span className={`${FONT.body} text-xs ${TEXT.primary} font-medium leading-relaxed`}>{progressDiagnosis.action}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -989,8 +1005,35 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                   </h2>
                 </div>
 
+                {/* Caloric target recommendation & expected impact */}
+                <div className={`grid grid-cols-2 gap-4 border-t ${BORDER.hairline} pt-5`}>
+                  <div className="flex flex-col gap-1">
+                    <span className={TYPE.label}>
+                      Recommendation
+                    </span>
+                    <span className={`text-base font-semibold tracking-tight ${FONT.body} ${
+                      review.recommendedCalories !== review.currentCalories ? COLOR.success.text : TEXT.primary
+                    }`}>
+                      {review.recommendationText}
+                    </span>
+                    {review.recommendedCalories !== review.currentCalories && (
+                      <span className={TYPE.body.secondary}>
+                        Adjust from {review.currentCalories} kcal
+                      </span>
+                    )}
+                  </div>
+                  <div className={`flex flex-col gap-1 border-l ${BORDER.hairline} pl-4`}>
+                    <span className={TYPE.label}>
+                      Expected Impact
+                    </span>
+                    <span className={`${FONT.body} text-xs font-medium ${TEXT.primary} leading-relaxed`}>
+                      {review.expectedImpactText}
+                    </span>
+                  </div>
+                </div>
+
                 {/* Why Vaelor Thinks This (Real Evidence) */}
-                <div className="space-y-3">
+                <div className={`space-y-3 border-t ${BORDER.hairline} pt-5`}>
                   <h3 className={TYPE.label}>
                     Why Vaelor Thinks This
                   </h3>
@@ -1024,33 +1067,6 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                     Coaching Assessment
                   </span>
                   <p>{review.reasonText}</p>
-                </div>
-
-                {/* Caloric target recommendation & expected impact */}
-                <div className={`grid grid-cols-2 gap-4 border-t ${BORDER.hairline} pt-5`}>
-                  <div className="flex flex-col gap-1">
-                    <span className={TYPE.label}>
-                      Recommendation
-                    </span>
-                    <span className={`text-base font-semibold tracking-tight ${FONT.body} ${
-                      review.recommendedCalories !== review.currentCalories ? COLOR.success.text : TEXT.primary
-                    }`}>
-                      {review.recommendationText}
-                    </span>
-                    {review.recommendedCalories !== review.currentCalories && (
-                      <span className={TYPE.body.secondary}>
-                        Adjust from {review.currentCalories} kcal
-                      </span>
-                    )}
-                  </div>
-                  <div className={`flex flex-col gap-1 border-l ${BORDER.hairline} pl-4`}>
-                    <span className={TYPE.label}>
-                      Expected Impact
-                    </span>
-                    <span className={`${FONT.body} text-xs font-medium ${TEXT.primary} leading-relaxed`}>
-                      {review.expectedImpactText}
-                    </span>
-                  </div>
                 </div>
 
               </div>
@@ -1106,47 +1122,27 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               </div>
 
               <div className="p-5 flex-1 overflow-y-auto space-y-4 no-scrollbar">
-                {[
-                  {
-                    question: "1. What is this card?",
-                    answer: "Active Physiological Warnings detect acute divergences across sleep deficit, nutritional deficits, rapid weight fluctuations, and tracking drop-offs.",
-                  },
-                  {
-                    question: "2. Why this specific status right now?",
-                    answer: recoveryData.warnings.length === 0
-                      ? "No active warnings. All monitored recovery, nutritional, and bodyweight markers are within normal physiological bounds."
-                      : `You currently have ${recoveryData.warnings.length} active warning(s): ${recoveryData.warnings.map(w => w.title || w.severity).join(', ')}.`,
-                  },
-                  {
-                    question: "3. What exact user data caused it?",
-                    answer: recoveryData.warnings.length === 0
-                      ? `7-day rolling data (sleep: ${recoveryData.avgSleepHours.toFixed(1)}h, cals: ${Math.round(recoveryData.avgDailyCals)} kcal, pro: ${Math.round(recoveryData.avgDailyPro)}g) shows no anomalous fatigue or adherence divergence.`
-                      : recoveryData.warnings.map(w => `${w.title || 'Warning'}: ${w.message}`).join(' '),
-                  },
-                  {
-                    question: "4. What does it mean for progression?",
-                    answer: recoveryData.warnings.some(w => w.severity === 'critical')
-                      ? "Critical warnings indicate acute physiological strain or severe under-recovery that impairs neuromuscular performance and elevates injury risk."
-                      : recoveryData.warnings.length > 0
-                      ? "Moderate warnings indicate emerging fatigue or adherence drift that may stall progression if sustained."
-                      : "No physiological impediments to progression are currently detected.",
-                  },
-                  {
-                    question: "5. What should I do next?",
-                    answer: recoveryData.warnings.length > 0
-                      ? "Address the root factor identified in the warning card before increasing training volume or intensity."
-                      : "Continue current nutrition, sleep, and training protocols.",
-                  },
-                ].map((qa, idx) => (
-                  <div key={idx} className="space-y-1">
-                    <span className={`${FONT.body} text-xs font-semibold ${COLOR.warning.text}`}>
-                      {qa.question}
-                    </span>
-                    <p className={`${TYPE.body.base} leading-relaxed`}>
-                      {qa.answer}
-                    </p>
-                  </div>
-                ))}
+                <div className="space-y-1.5">
+                  <span className={`${FONT.body} text-xs font-semibold ${COLOR.warning.text}`}>
+                    About Recovery Alerts
+                  </span>
+                  <p className={`${TYPE.body.base} leading-relaxed`}>
+                    Alerts trigger when logged sleep, intake, or bodyweight trends diverge from your targets or established recovery thresholds.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className={`${FONT.body} text-xs font-semibold ${COLOR.warning.text}`}>
+                    Current Status
+                  </span>
+                  <p className={`${TYPE.body.base} leading-relaxed`}>
+                    {!recoveryData.hasData
+                      ? "Insufficient logging history to evaluate recovery markers. Log sleep and food for at least 3 days to calibrate alerts."
+                      : recoveryData.warnings.length === 0
+                      ? "No active recovery alerts. Monitored markers are currently tracking within expected ranges."
+                      : `You currently have ${recoveryData.warnings.length} active alert(s). Review each card for specific action protocols.`}
+                  </p>
+                </div>
               </div>
 
               <div className={`p-4 shrink-0 ${BACKGROUND.surface} border-t ${BORDER.hairline} flex gap-3`}>

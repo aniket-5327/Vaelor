@@ -49,6 +49,7 @@ export interface RecoveryWarning {
   severity: 'critical' | 'moderate';
   category?: WarningCategory;
   title?: string;
+  action?: string;
 }
 
 export interface RecoveryData {
@@ -676,21 +677,24 @@ export function computeRecoveryData({
       category: 'data_confidence',
       title: 'Low Data Confidence',
       severity: 'moderate',
-      message: "Low Data Confidence: Less than 3 days of sleep or food logs recorded in the last week. Recovery score may not fully reflect current physiological state."
+      message: "Low Data Confidence: Less than 3 days of sleep or food logs recorded in the last week. Recovery score may not fully reflect current physiological state.",
+      action: "Log at least 3 days of food and sleep to unlock calibrated recovery scoring and physiological alerts."
     });
   } else if (sleepConfidence === 'Low') {
     warnings.push({
       category: 'data_confidence',
       title: 'Low Sleep Data Confidence',
       severity: 'moderate',
-      message: "Low Sleep Data Confidence: Less than 3 days of sleep logs recorded in the last week. Sleep recovery warnings are suppressed."
+      message: "Low Sleep Data Confidence: Less than 3 days of sleep logs recorded in the last week. Sleep recovery warnings are suppressed.",
+      action: "Log at least 3 nights of sleep this week to enable sleep recovery analysis."
     });
   } else if (foodConfidence === 'Low') {
     warnings.push({
       category: 'data_confidence',
       title: 'Low Food Data Confidence',
       severity: 'moderate',
-      message: "Low Food Data Confidence: Less than 3 days of food logs recorded in the last week. Nutrition recovery warnings are suppressed."
+      message: "Low Food Data Confidence: Less than 3 days of food logs recorded in the last week. Nutrition recovery warnings are suppressed.",
+      action: "Log at least 3 days of meals this week to enable nutrition recovery analysis."
     });
   }
 
@@ -701,14 +705,16 @@ export function computeRecoveryData({
         category: 'sleep',
         title: 'Critical Sleep Deficit',
         severity: 'critical',
-        message: `Averaging ${avgSleepHours.toFixed(1)} hrs sleep/night across ${sleepDayValues.length} nights logged (target 7.0–9.0 hrs). Central recovery severely impaired.`
+        message: `Averaging ${avgSleepHours.toFixed(1)} hrs sleep/night across ${sleepDayValues.length} nights logged (target 7.0–9.0 hrs). Central recovery severely impaired.`,
+        action: "Prioritize sleep opportunity tonight to bring your nightly average toward the 7.0–9.0 hour target."
       });
     } else if (avgSleepHours < 6.5) {
       warnings.push({
         category: 'sleep',
         title: 'Suboptimal Sleep Duration',
         severity: 'moderate',
-        message: `Averaging ${avgSleepHours.toFixed(1)} hrs sleep/night across ${sleepDayValues.length} nights logged (target 7.0–9.0 hrs).`
+        message: `Averaging ${avgSleepHours.toFixed(1)} hrs sleep/night across ${sleepDayValues.length} nights logged (target 7.0–9.0 hrs).`,
+        action: "Increase nightly sleep duration toward your 7.0–9.0 hour baseline target."
       });
     } else if (sleepIssueType === 'consistency' && sleepDayValues.length >= 4) {
       const sleepDayMinsArr = Array.from(sleepByDay.values());
@@ -720,7 +726,8 @@ export function computeRecoveryData({
           category: 'sleep',
           title: 'Sleep Duration Range',
           severity: 'moderate',
-          message: `Sleep duration variability: day-to-day range (${sleepRangeHours.toFixed(1)} hrs) across ${sleepDayValues.length} logged nights disrupts recovery.`
+          message: `Sleep duration variability: day-to-day range (${sleepRangeHours.toFixed(1)} hrs) across ${sleepDayValues.length} logged nights disrupts recovery.`,
+          action: "Maintain more consistent sleep and wake times across the week to reduce duration variability."
         });
       }
     }
@@ -753,7 +760,8 @@ export function computeRecoveryData({
         category: 'data_confidence',
         title: 'Incomplete Food Logging',
         severity: 'moderate',
-        message: `Incomplete food entries detected on ${partialLoggingDays} days. Daily intake totals may reflect missing logged meals rather than an actual physiological calorie deficit.`
+        message: `Incomplete food entries detected on ${partialLoggingDays} days. Daily intake totals may reflect missing logged meals rather than an actual physiological calorie deficit.`,
+        action: "Record all daily meals and snacks to prevent incomplete entries from distorting intake averages."
       });
     }
 
@@ -779,7 +787,8 @@ export function computeRecoveryData({
         category: 'energy_intake',
         title: 'Low Caloric & Protein Intake',
         severity: 'critical',
-        message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal ${calDirStr}) and ${avgProRound}g protein/day (${proPerKg.toFixed(2)} g/kg) across ${foodDayKeys.length} logged days. Severe deficit during a Cut risks muscle mass loss.`
+        message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal ${calDirStr}) and ${avgProRound}g protein/day (${proPerKg.toFixed(2)} g/kg) across ${foodDayKeys.length} logged days. Severe deficit during a Cut risks muscle mass loss.`,
+        action: `Increase daily intake closer to your targets (${targetCalsRound} kcal and ${targetProRound}g protein) to protect lean muscle mass.`
       });
     } else {
       // Protein Sufficiency Warning (Rule 3)
@@ -789,7 +798,8 @@ export function computeRecoveryData({
           category: 'protein_sufficiency',
           title: 'Protein Deficit Risk',
           severity,
-          message: `Averaging ${avgProRound}g protein/day (${proPerKg.toFixed(2)} g/kg) against a ${targetProRound}g target (${proDiff}g ${proDirStr}) across ${foodDayKeys.length} logged days. Below baseline target for recovery support.`
+          message: `Averaging ${avgProRound}g protein/day (${proPerKg.toFixed(2)} g/kg) against a ${targetProRound}g target (${proDiff}g ${proDirStr}) across ${foodDayKeys.length} logged days. Below baseline target for recovery support.`,
+          action: `Increase daily protein intake toward your ${targetProRound}g target to support muscle recovery.`
         });
       }
 
@@ -800,14 +810,16 @@ export function computeRecoveryData({
             category: 'energy_intake',
             title: 'Severe Caloric Intake Deficit',
             severity: 'critical',
-            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal below target) across ${foodDayKeys.length} logged days. Intake is severely below safety threshold for Cut strategy.`
+            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal below target) across ${foodDayKeys.length} logged days. Intake is severely below safety threshold for Cut strategy.`,
+            action: `Raise daily calorie intake toward your ${targetCalsRound} kcal target to keep the deficit within safe boundaries.`
           });
         } else if (avgDailyCals > targetCals * 1.10 && foodDayKeys.length >= 4) {
           warnings.push({
             category: 'energy_intake',
             title: 'Unintended Calorie Surplus',
             severity: 'moderate',
-            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal above target) across ${foodDayKeys.length} logged days.`
+            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal above target) across ${foodDayKeys.length} logged days.`,
+            action: `Moderate daily intake toward your ${targetCalsRound} kcal Cut target to resume planned fat loss.`
           });
         }
       } else if (isBulk) {
@@ -816,14 +828,16 @@ export function computeRecoveryData({
             category: 'energy_intake',
             title: 'Unintended Calorie Deficit',
             severity: 'moderate',
-            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal below target) across ${foodDayKeys.length} logged days. Intake is below the surplus required for Lean Bulk weight gain pacing.`
+            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal below target) across ${foodDayKeys.length} logged days. Intake is below the surplus required for Lean Bulk weight gain pacing.`,
+            action: `Increase daily intake to meet your ${targetCalsRound} kcal target and sustain the surplus needed for weight gain.`
           });
         } else if (avgDailyCals > targetCals * 1.20 && foodDayKeys.length >= 4) {
           warnings.push({
             category: 'energy_intake',
             title: 'Excessive Calorie Surplus',
             severity: 'moderate',
-            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal above target) across ${foodDayKeys.length} logged days.`
+            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal above target) across ${foodDayKeys.length} logged days.`,
+            action: `Bring daily calories closer to your ${targetCalsRound} kcal target to avoid gaining faster than planned.`
           });
         }
       } else if (isMaintenance) {
@@ -834,7 +848,8 @@ export function computeRecoveryData({
             category: 'energy_intake',
             title: 'Sustained Calorie Drift',
             severity,
-            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal ${calDirStr}) across ${foodDayKeys.length} logged days.`
+            message: `Averaging ${avgCalsRound} kcal/day against a ${targetCalsRound} kcal target (${calDiff} kcal ${calDirStr}) across ${foodDayKeys.length} logged days.`,
+            action: `Stabilize daily intake around your ${targetCalsRound} kcal maintenance baseline to preserve energy balance.`
           });
         }
       }
@@ -860,14 +875,16 @@ export function computeRecoveryData({
           severity,
           message: severity === 'critical'
             ? `Weight is changing at an excessive rate (${kgStr}, ${pctStr}).`
-            : `Weight is changing at an elevated rate (${kgStr}, ${pctStr}).`
+            : `Weight is changing at an elevated rate (${kgStr}, ${pctStr}).`,
+          action: "Moderate your rate of loss by bringing daily intake closer to target, or review Adaptive Target recommendations below."
         });
       } else if (weeklyWeightDelta > 0.4) {
         warnings.push({
           category: 'weight_trajectory',
           title: 'Weight Loss Stagnation',
           severity: 'moderate',
-          message: `Weight is trending upward (+${weeklyWeightDelta.toFixed(1)} kg/week, ${pctStr}) during a Cut strategy.`
+          message: `Weight is trending upward (+${weeklyWeightDelta.toFixed(1)} kg/week, ${pctStr}) during a Cut strategy.`,
+          action: "Confirm logging accuracy across meals and check your Adaptive Target review for recommended adjustments."
         });
       }
     } else if (isBulk) {
@@ -876,14 +893,16 @@ export function computeRecoveryData({
           category: 'weight_trajectory',
           title: 'Rapid Weight Gain Rate',
           severity: 'critical',
-          message: `Weight is rising at +${weeklyWeightDelta.toFixed(1)} kg/week (${pctStr}), faster than the target rate for your Lean Bulk strategy.`
+          message: `Weight is rising at +${weeklyWeightDelta.toFixed(1)} kg/week (${pctStr}), faster than the target rate for your Lean Bulk strategy.`,
+          action: "Moderate intake pace toward your target calories to keep weight gain within the planned rate."
         });
       } else if (weeklyWeightDelta < -0.4) {
         warnings.push({
           category: 'weight_trajectory',
           title: 'Unintended Weight Loss',
           severity: 'moderate',
-          message: `Weight is falling (${kgStr}, ${pctStr}) during a Lean Bulk strategy.`
+          message: `Weight is falling (${kgStr}, ${pctStr}) during a Lean Bulk strategy.`,
+          action: "Increase daily intake toward target to halt weight loss and restore your planned surplus."
         });
       }
     } else if (isMaintenance) {
@@ -892,7 +911,8 @@ export function computeRecoveryData({
           category: 'weight_trajectory',
           title: 'Weight Instability',
           severity: 'moderate',
-          message: `Weight is changing at ${kgStr} (${pctStr}) during ${strategy === 'Recomp' ? 'Recomp' : 'Maintenance'}.`
+          message: `Weight is changing at ${kgStr} (${pctStr}) during ${strategy === 'Recomp' ? 'Recomp' : 'Maintenance'}.`,
+          action: "Align daily intake with your maintenance target to stabilize scale weight fluctuations."
         });
       }
     }

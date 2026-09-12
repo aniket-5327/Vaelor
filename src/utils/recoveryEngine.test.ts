@@ -1425,4 +1425,251 @@ describe("recoveryEngine", () => {
       expect(result.consistencyScore).toBe(0);
     });
   });
+
+  describe("Group 9 — Recovery Warnings Exhaustive 19-Producer Action Coverage", () => {
+    it("1. L675: Low Data Confidence (1 food, 1 sleep)", () => {
+      const result = run([food(0, 2000, 150, 200, 60)], [sleep(0, 480)], []);
+      const w = result.warnings.find(x => x.title === "Low Data Confidence");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("data_confidence");
+      expect(w?.severity).toBe("moderate");
+      expect(w?.action).toBe("Log at least 3 days of food and sleep to unlock calibrated recovery scoring and physiological alerts.");
+    });
+
+    it("2. L682: Low Sleep Data Confidence (7 food, 1 sleep)", () => {
+      const result = run(DAYS7.map(perfectFood), [sleep(0, 480)], []);
+      const w = result.warnings.find(x => x.title === "Low Sleep Data Confidence");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("data_confidence");
+      expect(w?.severity).toBe("moderate");
+      expect(w?.action).toBe("Log at least 3 nights of sleep this week to enable sleep recovery analysis.");
+    });
+
+    it("3. L689: Low Food Data Confidence (1 food, 7 sleep)", () => {
+      const result = run([perfectFood(0)], DAYS7.map(d => sleep(d, 480)), []);
+      const w = result.warnings.find(x => x.title === "Low Food Data Confidence");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("data_confidence");
+      expect(w?.severity).toBe("moderate");
+      expect(w?.action).toBe("Log at least 3 days of meals this week to enable nutrition recovery analysis.");
+    });
+
+    it("4. L700: Critical Sleep Deficit (< 5.5 hrs)", () => {
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 300)), []);
+      const w = result.warnings.find(x => x.title === "Critical Sleep Deficit");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("sleep");
+      expect(w?.severity).toBe("critical");
+      expect(w?.action).toBe("Prioritize sleep opportunity tonight to bring your nightly average toward the 7.0–9.0 hour target.");
+    });
+
+    it("5. L707: Suboptimal Sleep Duration (5.5 - 6.5 hrs) and boundary at 6.5h", () => {
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 360)), []);
+      const w = result.warnings.find(x => x.title === "Suboptimal Sleep Duration");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("sleep");
+      expect(w?.severity).toBe("moderate");
+      expect(w?.action).toBe("Increase nightly sleep duration toward your 7.0–9.0 hour baseline target.");
+
+      // Boundary: 6.5h (390 mins) produces no duration warning
+      const bResult = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 390)), []);
+      expect(bResult.warnings.find(x => x.category === "sleep")).toBeUndefined();
+    });
+
+    it("6. L719: Sleep Duration Range (variability >= 1.5 hrs)", () => {
+      // 4 nights: three at 5.5h (330m) + one at 10h (600m).
+      // sleepScore = (30*3 + 100)/4 = 47.5 (< 75, not < 40).
+      // avgSleepHours = 6.625 (>= 6.5). Variance = 4.5h (> 1.5h).
+      // sleepIssueType = 'consistency', sleepDayValues.length = 4 >= 4.
+      const sleepLogs = [sleep(0, 330), sleep(1, 330), sleep(2, 330), sleep(3, 600)];
+      const result = computeRecoveryData({
+        foodLogs: DAYS7.map(perfectFood),
+        sleepLogs,
+        weightLogs: [],
+        currentTime: NOW,
+        strategy: "Cut",
+        ...TARGETS,
+      });
+      const w = result.warnings.find(x => x.title === "Sleep Duration Range");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("sleep");
+      expect(w?.severity).toBe("moderate");
+      expect(w?.action).toBe("Maintain more consistent sleep and wake times across the week to reduce duration variability.");
+    });
+
+    it("7. L752: Incomplete Food Logging (3 partial logging days)", () => {
+      const foodLogs = [food(0, 500, 30, 50, 15), food(1, 500, 30, 50, 15), food(2, 500, 30, 50, 15), perfectFood(3)];
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), []);
+      const w = result.warnings.find(x => x.title === "Incomplete Food Logging");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("data_confidence");
+      expect(w?.severity).toBe("moderate");
+      expect(w?.action).toBe("Record all daily meals and snacks to prevent incomplete entries from distorting intake averages.");
+    });
+
+    it("8. L778: Low Caloric & Protein Intake (Cut with severe deficit & low protein)", () => {
+      const foodLogs = [food(0, 1100, 60, 120, 35), food(1, 1100, 60, 120, 35), food(2, 1100, 60, 120, 35), food(3, 1100, 60, 120, 35)];
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Cut");
+      const w = result.warnings.find(x => x.title === "Low Caloric & Protein Intake");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("energy_intake");
+      expect(w?.severity).toBe("critical");
+      expect(w?.action).toBe("Increase daily intake closer to your targets (2000 kcal and 150g protein) to protect lean muscle mass.");
+    });
+
+    it("9. L788: Protein Deficit Risk (protein low with adequate calories)", () => {
+      const foodLogs = DAYS7.map(d => food(d, 2000, 70, 250, 60));
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Cut");
+      const w = result.warnings.find(x => x.title === "Protein Deficit Risk");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("protein_sufficiency");
+      expect(w?.severity).toBe("critical");
+      expect(w?.action).toBe("Increase daily protein intake toward your 150g target to support muscle recovery.");
+    });
+
+    it("10. L799: Severe Caloric Intake Deficit (Cut with cals < 65% target)", () => {
+      const foodLogs = [food(0, 1100, 160, 80, 15), food(1, 1100, 160, 80, 15), food(2, 1100, 160, 80, 15), food(3, 1100, 160, 80, 15)];
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Cut");
+      const w = result.warnings.find(x => x.title === "Severe Caloric Intake Deficit");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("energy_intake");
+      expect(w?.severity).toBe("critical");
+      expect(w?.action).toBe("Raise daily calorie intake toward your 2000 kcal target to keep the deficit within safe boundaries.");
+    });
+
+    it("11. L806: Unintended Calorie Surplus (Cut with cals > 110% target)", () => {
+      const foodLogs = DAYS7.map(d => food(d, 2400, 150, 250, 80));
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Cut");
+      const w = result.warnings.find(x => x.title === "Unintended Calorie Surplus");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("energy_intake");
+      expect(w?.severity).toBe("moderate");
+      expect(w?.action).toBe("Moderate daily intake toward your 2000 kcal Cut target to resume planned fat loss.");
+    });
+
+    it("12. L815: Unintended Calorie Deficit (Bulk with cals < 90% target)", () => {
+      const foodLogs = DAYS7.map(d => food(d, 2100, 160, 230, 60));
+      const result = computeRecoveryData({
+        foodLogs,
+        sleepLogs: DAYS7.map(d => sleep(d, 480)),
+        weightLogs: [],
+        currentTime: NOW,
+        strategy: "Lean Bulk",
+        targetCals: 2600,
+        targetPro: 160,
+        targetCarbs: 300,
+        targetFats: 70,
+      });
+      const w = result.warnings.find(x => x.title === "Unintended Calorie Deficit");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("energy_intake");
+      expect(w?.severity).toBe("moderate");
+      expect(w?.action).toBe("Increase daily intake to meet your 2600 kcal target and sustain the surplus needed for weight gain.");
+    });
+
+    it("13. L822: Excessive Calorie Surplus (Bulk with cals > 120% target)", () => {
+      const foodLogs = DAYS7.map(d => food(d, 3300, 160, 350, 100));
+      const result = computeRecoveryData({
+        foodLogs,
+        sleepLogs: DAYS7.map(d => sleep(d, 480)),
+        weightLogs: [],
+        currentTime: NOW,
+        strategy: "Lean Bulk",
+        targetCals: 2600,
+        targetPro: 160,
+        targetCarbs: 300,
+        targetFats: 70,
+      });
+      const w = result.warnings.find(x => x.title === "Excessive Calorie Surplus");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("energy_intake");
+      expect(w?.severity).toBe("moderate");
+      expect(w?.action).toBe("Bring daily calories closer to your 2600 kcal target to avoid gaining faster than planned.");
+    });
+
+    it("14. L833: Sustained Calorie Drift (Maintenance with cals drifting >= 15%)", () => {
+      const foodLogs = DAYS7.map(d => food(d, 2400, 150, 250, 80));
+      const result = run(foodLogs, DAYS7.map(d => sleep(d, 480)), [], "Maintenance");
+      const w = result.warnings.find(x => x.title === "Sustained Calorie Drift");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("energy_intake");
+      expect(w?.severity).toBe("moderate");
+      expect(w?.action).toBe("Stabilize daily intake around your 2000 kcal maintenance baseline to preserve energy balance.");
+    });
+
+    it("15. L857: Excessive Fat-Loss Rate & Elevated Fat-Loss Rate (Cut)", () => {
+      // Critical (>= 1.25% BW/wk): -1.2 kg on 80kg = 1.5%
+      const weightLogs = [weigh(6, 81.2), weigh(4, 80.8), weigh(2, 80.4), weigh(0, 80.0)];
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Cut");
+      const w = result.warnings.find(x => x.title === "Excessive Fat-Loss Rate");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("weight_trajectory");
+      expect(w?.severity).toBe("critical");
+      expect(w?.action).toBe("Moderate your rate of loss by bringing daily intake closer to target, or review Adaptive Target recommendations below.");
+
+      // Moderate (1.0% < rate < 1.25%): -0.75 kg on 80kg over 6 days = -0.875 kg/wk = 1.09% BW/wk
+      const modWeightLogs = [weigh(6, 80.75), weigh(4, 80.5), weigh(2, 80.25), weigh(0, 80.0)];
+      const modResult = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), modWeightLogs, "Cut");
+      const modW = modResult.warnings.find(x => x.title === "Elevated Fat-Loss Rate");
+      expect(modW).toBeDefined();
+      expect(modW?.severity).toBe("moderate");
+      expect(modW?.action).toBe("Moderate your rate of loss by bringing daily intake closer to target, or review Adaptive Target recommendations below.");
+    });
+
+    it("16. L866: Weight Loss Stagnation (Cut with weight delta > 0.4)", () => {
+      const weightLogs = [weigh(6, 79.4), weigh(4, 79.6), weigh(2, 79.8), weigh(0, 80.0)];
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Cut");
+      const w = result.warnings.find(x => x.title === "Weight Loss Stagnation");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("weight_trajectory");
+      expect(w?.severity).toBe("moderate");
+      expect(w?.action).toBe("Confirm logging accuracy across meals and check your Adaptive Target review for recommended adjustments.");
+    });
+
+    it("17. L875: Rapid Weight Gain Rate (Bulk with gain > 1.0% BW/wk)", () => {
+      const weightLogs = [weigh(6, 79.0), weigh(4, 79.3), weigh(2, 79.6), weigh(0, 80.0)];
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Lean Bulk");
+      const w = result.warnings.find(x => x.title === "Rapid Weight Gain Rate");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("weight_trajectory");
+      expect(w?.severity).toBe("critical");
+      expect(w?.action).toBe("Moderate intake pace toward your target calories to keep weight gain within the planned rate.");
+    });
+
+    it("18. L882: Unintended Weight Loss (Bulk with weight delta < -0.4)", () => {
+      const weightLogs = [weigh(6, 80.6), weigh(4, 80.4), weigh(2, 80.2), weigh(0, 80.0)];
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Lean Bulk");
+      const w = result.warnings.find(x => x.title === "Unintended Weight Loss");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("weight_trajectory");
+      expect(w?.severity).toBe("moderate");
+      expect(w?.action).toBe("Increase daily intake toward target to halt weight loss and restore your planned surplus.");
+    });
+
+    it("19. L891: Weight Instability (Maintenance with rate >= 1.0% BW/wk)", () => {
+      const weightLogs = [weigh(6, 81.0), weigh(4, 80.6), weigh(2, 80.3), weigh(0, 80.0)];
+      const result = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Maintenance");
+      const w = result.warnings.find(x => x.title === "Weight Instability");
+      expect(w).toBeDefined();
+      expect(w?.category).toBe("weight_trajectory");
+      expect(w?.severity).toBe("moderate");
+      expect(w?.action).toBe("Align daily intake with your maintenance target to stabilize scale weight fluctuations.");
+    });
+
+    it("20. Empty / uncalibrated logs produce Low Data Confidence warning with hasData: false", () => {
+      const emptyResult = computeRecoveryData({
+        foodLogs: [],
+        sleepLogs: [],
+        weightLogs: [],
+        currentTime: NOW,
+        strategy: "Cut",
+        ...TARGETS,
+      });
+      expect(emptyResult.warnings).toHaveLength(1);
+      expect(emptyResult.warnings[0].title).toBe("Low Data Confidence");
+      expect(emptyResult.warnings[0].action).toBe("Log at least 3 days of food and sleep to unlock calibrated recovery scoring and physiological alerts.");
+      expect(emptyResult.hasData).toBe(false);
+      expect(emptyResult.isLocked).toBe(true);
+    });
+  });
 });
