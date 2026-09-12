@@ -4,53 +4,71 @@
  */
 
 import { classifyPhysique } from './physiqueClassification';
-import { OnboardingAnswers, WorkoutFrequency, TrainingExperience, ActiveProtocol } from '../types';
+import { OnboardingAnswers, WorkoutFrequencyDays, ActivityLevel, TrainingExperience, ActiveProtocol } from '../types';
 import { parseTimelineWeeks, evaluateProtocolRisk } from './protocolRiskEngine';
 
+export const CADENCE_CAPTIONS: Record<WorkoutFrequencyDays, string> = {
+  0: "Rest & recovery / sedentary focus",
+  1: "Introductory cadence · 1 session/week",
+  2: "Light cadence · 2 sessions/week",
+  3: "Standard cadence · 3 sessions/week",
+  4: "Progressive split · 4 sessions/week",
+  5: "Dedicated split · 5 sessions/week",
+  6: "High volume split · 6 sessions/week",
+  7: "Daily training schedule · 7 sessions/week",
+};
+
 /**
- * Deterministically normalizes any legacy or arbitrary workout frequency / activity level string.
- * Preserves user intent safely via best-effort mapping without falling through to corrupt/empty state.
+ * Deterministically normalizes any legacy or arbitrary workout frequency / activity level.
+ * Returns strictly a WorkoutFrequencyDays integer (0..7).
  */
-export function normalizeWorkoutFrequency(raw: unknown): WorkoutFrequency {
-  if (typeof raw !== "string") return "3–4 DAYS/WEEK";
+export function normalizeWorkoutFrequency(raw: unknown): WorkoutFrequencyDays {
+  if (typeof raw === "number") {
+    if (isNaN(raw)) return 3;
+    const rounded = Math.round(raw);
+    if (rounded < 0) return 0;
+    if (rounded > 7) return 7;
+    return rounded as WorkoutFrequencyDays;
+  }
+
+  if (typeof raw !== "string") return 3;
   const s = raw.trim().toUpperCase();
-  if (s === "1–2 DAYS/WEEK" || s === "1-2 DAYS/WEEK") return "1–2 DAYS/WEEK";
-  if (s === "3–4 DAYS/WEEK" || s === "3-4 DAYS/WEEK") return "3–4 DAYS/WEEK";
-  if (s === "5 DAYS/WEEK") return "5 DAYS/WEEK";
-  if (s === "6–7 DAYS/WEEK" || s === "6-7 DAYS/WEEK") return "6–7 DAYS/WEEK";
 
-  // Best-effort legacy ActivityLevel translation mapping for new frequency contexts
-  if (s.includes("SEDENTARY") || s.includes("LIGHTLY")) return "1–2 DAYS/WEEK";
-  if (s.includes("MODERATELY")) return "3–4 DAYS/WEEK";
-  if (s.includes("VERY ACTIVE")) return "5 DAYS/WEEK";
-  if (s.includes("EXTRA ACTIVE")) return "6–7 DAYS/WEEK";
+  // Exact numeric values or "{d} DAYS/WEEK"
+  if (s === "0" || s === "0 DAYS/WEEK" || s === "SEDENTARY") return 0;
+  if (s === "1" || s === "1 DAYS/WEEK") return 1;
+  if (s === "2" || s === "2 DAYS/WEEK" || s === "1–2 DAYS/WEEK" || s === "1-2 DAYS/WEEK" || s === "LIGHTLY ACTIVE" || s === "LIGHTLY") return 2;
+  if (s === "3" || s === "3 DAYS/WEEK" || s === "3–4 DAYS/WEEK" || s === "3-4 DAYS/WEEK" || s === "MODERATELY ACTIVE" || s === "MODERATELY") return 3;
+  if (s === "4" || s === "4 DAYS/WEEK") return 4;
+  if (s === "5" || s === "5 DAYS/WEEK" || s === "VERY ACTIVE") return 5;
+  if (s === "6" || s === "6 DAYS/WEEK" || s === "6–7 DAYS/WEEK" || s === "6-7 DAYS/WEEK" || s === "EXTRA ACTIVE") return 6;
+  if (s === "7" || s === "7 DAYS/WEEK") return 7;
 
-  return "3–4 DAYS/WEEK";
+  // Partial match for legacy descriptive ActivityLevel strings
+  if (s.includes("SEDENTARY")) return 0;
+  if (s.includes("LIGHTLY")) return 2;
+  if (s.includes("MODERATELY")) return 3;
+  if (s.includes("VERY ACTIVE")) return 5;
+  if (s.includes("EXTRA ACTIVE")) return 6;
+
+  const parsed = parseInt(s, 10);
+  if (!isNaN(parsed)) {
+    if (parsed < 0) return 0;
+    if (parsed > 7) return 7;
+    return parsed as WorkoutFrequencyDays;
+  }
+
+  return 3;
 }
 
 /**
- * Resolves the caloric activity/workout multiplier.
- * - Preserves existing legacy ActivityLevel semantics (Sedentary = 1.20, Lightly Active = 1.35, Moderately Active = 1.45, Very Active = 1.65, Extra Active = 1.80)
- * - Uses approved Workout Frequency multipliers (1–2 DAYS/WEEK = 1.35, 3–4 DAYS/WEEK = 1.45, 5 DAYS/WEEK = 1.65, 6–7 DAYS/WEEK = 1.80)
+ * Resolves the caloric activity/workout multiplier using Model 2:
+ * M(d) = 1.250 + 0.065 * d
+ * Evaluated with 4-decimal precision: Number((1.250 + 0.065 * d).toFixed(4)).
  */
 export function resolveActivityMultiplier(activityLevel: unknown): number {
-  if (typeof activityLevel !== "string") return 1.45;
-  const s = activityLevel.trim().toUpperCase();
-
-  // 1. Legacy Activity Level values (preserve exact pre-redesign TDEE multiplier)
-  if (s === "SEDENTARY") return 1.20;
-  if (s === "LIGHTLY ACTIVE" || s === "LIGHTLY") return 1.35;
-  if (s === "MODERATELY ACTIVE" || s === "MODERATELY") return 1.45;
-  if (s === "VERY ACTIVE") return 1.65;
-  if (s === "EXTRA ACTIVE") return 1.80;
-
-  // 2. New Workout Frequency values
-  if (s === "1–2 DAYS/WEEK" || s === "1-2 DAYS/WEEK") return 1.35;
-  if (s === "3–4 DAYS/WEEK" || s === "3-4 DAYS/WEEK") return 1.45;
-  if (s === "5 DAYS/WEEK") return 1.65;
-  if (s === "6–7 DAYS/WEEK" || s === "6-7 DAYS/WEEK") return 1.80;
-
-  return 1.45;
+  const d = normalizeWorkoutFrequency(activityLevel);
+  return Number((1.250 + 0.065 * d).toFixed(4));
 }
 
 /**
@@ -72,7 +90,7 @@ export function calculatePhysiqueCore(
   height: number, // in cm
   age: number,
   gender: 'male' | 'female' | 'other',
-  activityLevel: string = "3–4 DAYS/WEEK",
+  activityLevel: ActivityLevel | string = 3,
   bodyFat: number,
   goal: string,
   trainingExperience: string = "1–2 YEARS",
@@ -433,7 +451,7 @@ export function resolveActiveProtocol(answers: OnboardingAnswers): ActiveProtoco
   const age = answers.age && answers.age > 0 ? answers.age : 25;
   const gender = answers.gender === "female" ? "female" : (answers.gender === "other" ? "other" : "male");
   const bodyFat = answers.bodyFatPercentage !== undefined && answers.bodyFatPercentage > 0 ? answers.bodyFatPercentage : 15;
-  const activityLevel = answers.activityLevel || "3–4 DAYS/WEEK";
+  const activityLevel = answers.activityLevel != null ? answers.activityLevel : 3;
   const goal = answers.goal || "Recomp";
   const targetTimeline = answers.targetTimeline || "12 Weeks";
 

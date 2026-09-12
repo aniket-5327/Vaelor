@@ -157,7 +157,7 @@ describe("Adversarial Intelligence Suite — Training + Recovery Extreme Cases",
 
       expect(recLow.recommendedSets).toBe(3);
       expect(recHigh.recommendedSets).toBe(4);
-      expect(recHigh.basis).toContain("6–7 days/week workout frequency");
+      expect(recHigh.basis).toContain("6 days/week workout frequency");
     });
 
     it("recommendation is bounded strictly inside [2, 6] under extreme stack of modifiers", () => {

@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ChevronRight, ChevronLeft, Sparkles, Check, HelpCircle, X } from "lucide-react";
-import { OnboardingAnswers, PhysiqueGoal, WorkoutFrequency, TrainingExperience } from "../types";
-import { normalizeWorkoutFrequency, normalizeTrainingExperience } from "../utils/bioCalculators";
+import { OnboardingAnswers, PhysiqueGoal, WorkoutFrequency, WorkoutFrequencyDays, TrainingExperience } from "../types";
+import { normalizeWorkoutFrequency, normalizeTrainingExperience, CADENCE_CAPTIONS } from "../utils/bioCalculators";
 import { TYPE } from "../styles/typography";
 import { COLOR, TEXT, BORDER, BACKGROUND } from "../styles/colors";
 import { ELEVATION, BACKDROP } from "../styles/elevation";
@@ -73,7 +73,7 @@ const DRAFT_DEFAULTS: OnboardingDraft = {
   age: 28,
   height: 178,
   weight: 76,
-  activityLevel: "3–4 DAYS/WEEK",
+  activityLevel: 3,
   bodyFatPercentage: 18,
   trainingExperience: "0–1 YEARS",
   biggestFrustrations: [],
@@ -560,11 +560,13 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
         // Body Fat
         return bodyFatPercentage > 20 ? 'Adipose tissue is just stored energy waiting to be burned.' :
                'Refining the details separates good from elite.';
-      case 8:
+      case 8: {
         // Workout Frequency
-        return activityLevel === '1–2 DAYS/WEEK' ? 'Every great transformation begins with a single movement.' :
-               activityLevel === '3–4 DAYS/WEEK' ? 'Consistency is the invisible bridge to mastery.' :
+        const normalizedDays = normalizeWorkoutFrequency(activityLevel);
+        return normalizedDays <= 2 ? 'Every great transformation begins with a single movement.' :
+               normalizedDays <= 4 ? 'Consistency is the invisible bridge to mastery.' :
                'Elite output requires elite recovery.';
+      }
       case 9:
         // Training Experience
         return trainingExperience === '0–1 YEARS' ? 'The steepest gains are always first. Every rep from here compounds.' :
@@ -934,43 +936,54 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
             )}
 
             {/* STEP 8: ACTIVITY LEVEL */}
-            {step === 8 && (
-              <div id="step-activity" className="flex flex-col space-y-6">
-                <div className="space-y-2 mb-6">
-                  <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">08</span>
-                  <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">How many days per week do you train?</h2>
-                  <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Helps us calculate your daily energy expenditure.</p>
-                </div>
-                <div className="grid grid-cols-1 gap-2.5">
-                  {([
-                    { name: "1–2 DAYS/WEEK", label: "Light cadence", sub: "Introductory or maintenance frequency" },
-                    { name: "3–4 DAYS/WEEK", label: "Standard cadence", sub: "Consistent progressive resistance training" },
-                    { name: "5 DAYS/WEEK", label: "High frequency", sub: "Dedicated multi-day training split" },
-                    { name: "6–7 DAYS/WEEK", label: "Daily training", sub: "High volume daily training schedule" }
-                  ] as const).map((act) => (
-                    <button
-                      key={act.name}
-                      onClick={() => setActivityLevel(act.name)}
-                      className={`flex flex-col text-left p-4 ${RADIUS.md} border transition-all duration-200 active:scale-[0.99] ${
-                        activityLevel === act.name
-                          ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)]"
-                          : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] text-[var(--sandbox-chip-text)] hover:border-[var(--border-strong)]"
-                      }`}
-                    >
-                      <div className="flex justify-between items-center w-full">
-                        <span className="text-xs font-semibold tracking-wider">{act.name}</span>
-                        <span className={`text-xs font-sans uppercase ${activityLevel === act.name ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
-                          {act.label}
-                        </span>
+            {step === 8 && (() => {
+              const canonicalDays = normalizeWorkoutFrequency(activityLevel);
+              return (
+                <div id="step-activity" className="flex flex-col space-y-6">
+                  <div className="space-y-2 mb-6">
+                    <span className="text-[5rem] sm:text-[6rem] leading-none mb-4 font-heading font-black text-[var(--text-primary)] block opacity-10 tracking-tighter">08</span>
+                    <h2 className="text-[1.35rem] leading-tight sm:text-[1.75rem] font-bold font-heading text-[var(--text-primary)] tracking-tight">How many days per week do you train?</h2>
+                    <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Helps us calculate your daily energy expenditure.</p>
+                  </div>
+
+                  <div className="flex flex-col items-center justify-center py-10">
+                    <div className="text-4xl sm:text-5xl font-heading font-extrabold tracking-tight text-[var(--text-primary)] mb-2">
+                      {canonicalDays} <span className="text-sm font-light text-[var(--text-tertiary)] uppercase tracking-widest">DAYS/WEEK</span>
+                    </div>
+                    <div className={`${TYPE.body.secondary} tracking-wide mb-6 text-center`}>
+                      {CADENCE_CAPTIONS[canonicalDays]}
+                    </div>
+                    <div className="w-full px-4">
+                      <input
+                        type="range"
+                        min="0"
+                        max="7"
+                        step="1"
+                        value={canonicalDays}
+                        onChange={(e) => setActivityLevel(parseInt(e.target.value, 10) as WorkoutFrequencyDays)}
+                        className={`w-full bg-[var(--surface-default)] ${RADIUS.sm} appearance-none h-1.5 focus:outline-none cursor-pointer`}
+                        style={{ accentColor: "var(--slider-accent)" }}
+                        aria-label="Workout frequency in days per week"
+                        aria-valuemin={0}
+                        aria-valuemax={7}
+                        aria-valuenow={canonicalDays}
+                        aria-valuetext={`${canonicalDays} DAYS/WEEK`}
+                      />
+                      <div className={`flex justify-between text-xs font-sans ${TEXT.disabled} mt-2`}>
+                        <span>0</span>
+                        <span>1</span>
+                        <span>2</span>
+                        <span>3</span>
+                        <span>4</span>
+                        <span>5</span>
+                        <span>6</span>
+                        <span>7</span>
                       </div>
-                      <p className={`text-xs leading-snug mt-1 ${activityLevel === act.name ? "text-[var(--sandbox-header-ink-muted)]" : "text-[var(--text-tertiary)]"}`}>
-                        {act.sub}
-                      </p>
-                    </button>
-                  ))}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* STEP 9: TRAINING CALIBER */}
             {step === 9 && (

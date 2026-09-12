@@ -565,8 +565,8 @@ describe("protocolRiskEngine", () => {
         desiredPhysiqueStyle: "Lean aesthetic",
         targetTimeline: "12 Weeks",
       });
-      expect(res80.tdee).toBe(2948);
-      expect(res80.targetCalories).toBe(2452);
+      expect(res80.tdee).toBe(2814);
+      expect(res80.targetCalories).toBe(2320);
     });
 
     it("Fixture 6: Boundary Fixtures 77 kg / 8 weeks (Optimal limit is 72.38 kg)", () => {

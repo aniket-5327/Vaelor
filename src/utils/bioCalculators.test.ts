@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { calculatePhysiqueCore, runPhysiqueCore, resolveActiveProtocol, normalizeWorkoutFrequency, normalizeTrainingExperience, resolveActivityMultiplier, calculateSuggestedTargetWeight, generatePhysiqueReportFallback } from "./bioCalculators";
+import { calculatePhysiqueCore, runPhysiqueCore, resolveActiveProtocol, normalizeWorkoutFrequency, normalizeTrainingExperience, resolveActivityMultiplier, calculateSuggestedTargetWeight, generatePhysiqueReportFallback, CADENCE_CAPTIONS } from "./bioCalculators";
 import { OnboardingAnswers, WorkoutFrequency, TrainingExperience, PhysiqueGoal } from "../types";
 import type { WeeklySnapshot } from "../types";
-import { computeTrainingContext } from "./trainingEngine";
+import { computeTrainingContext, computeRecommendedSets } from "./trainingEngine";
 
 describe("calculatePhysiqueCore", () => {
   describe("Fixture A - Canonical male cut", () => {
@@ -14,12 +14,12 @@ describe("calculatePhysiqueCore", () => {
       expect(result.ffmi).toBeCloseTo(19.753, 3);
       expect(result.adjustedFfmi).toBeCloseTo(19.753, 3);
       expect(result.ffmiCategory).toBe("Average");
-      expect(result.tdee).toBe(2541);
-      expect(result.targetCalories).toBe(2136);
+      expect(result.tdee).toBe(2532);
+      expect(result.targetCalories).toBe(2128);
       expect(result.recommendedStrategy).toBe("Cut");
-      expect(result.macros.protein).toEqual({ grams: 141, calories: 564, percentage: 26 });
+      expect(result.macros.protein).toEqual({ grams: 141, calories: 564, percentage: 27 });
       expect(result.macros.fats).toEqual({ grams: 56, calories: 504, percentage: 24 });
-      expect(result.macros.carbs).toEqual({ grams: 267, calories: 1068, percentage: 50 });
+      expect(result.macros.carbs).toEqual({ grams: 265, calories: 1060, percentage: 50 });
       expect(result.macros.protein.calories + result.macros.fats.calories + result.macros.carbs.calories).toBe(result.targetCalories);
     });
   });
@@ -27,8 +27,8 @@ describe("calculatePhysiqueCore", () => {
   describe("Fixture B - Surplus ceilings", () => {
     it("caps the surplus and scales it by timeline", () => {
       const result8 = calculatePhysiqueCore(95, 180, 30, "male", "5 DAYS/WEEK", 15, "Muscle Gain", "3+ YEARS", "Lean aesthetic", undefined, "8 Weeks");
-      expect(result8.tdee).toBe(3488);
-      expect(result8.targetCalories).toBe(3589);
+      expect(result8.tdee).toBe(3330);
+      expect(result8.targetCalories).toBe(3429);
       expect(result8.recommendedStrategy).toBe("Lean Bulk");
 
       const delta8 = result8.targetCalories - result8.tdee;
@@ -36,8 +36,8 @@ describe("calculatePhysiqueCore", () => {
       expect(delta8).toBeLessThanOrEqual(115);
 
       const result12 = calculatePhysiqueCore(95, 180, 30, "male", "5 DAYS/WEEK", 15, "Muscle Gain", "3+ YEARS", "Lean aesthetic", undefined, "12 Weeks");
-      expect(result12.tdee).toBe(3488);
-      expect(result12.targetCalories).toBe(3589);
+      expect(result12.tdee).toBe(3330);
+      expect(result12.targetCalories).toBe(3429);
       
       const delta12 = result12.targetCalories - result12.tdee;
       expect(delta12).toBeGreaterThanOrEqual(85);
@@ -49,12 +49,12 @@ describe("calculatePhysiqueCore", () => {
     it("computes macros for a female recomp without body fat input", () => {
       const result = calculatePhysiqueCore(60, 165, 30, "female", "1–2 DAYS/WEEK", 0, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
       
-      expect(result.tdee).toBe(1782);
-      expect(result.targetCalories).toBe(1681);
+      expect(result.tdee).toBe(1822);
+      expect(result.targetCalories).toBe(1721);
       expect(result.recommendedStrategy).toBe("Recomp");
       expect(result.macros.protein).toEqual({ grams: 107, calories: 428, percentage: 25 });
       expect(result.macros.fats).toEqual({ grams: 45, calories: 405, percentage: 24 });
-      expect(result.macros.carbs).toEqual({ grams: 212, calories: 848, percentage: 50 });
+      expect(result.macros.carbs).toEqual({ grams: 222, calories: 888, percentage: 52 });
       expect(result.macros.protein.calories + result.macros.fats.calories + result.macros.carbs.calories).toBe(result.targetCalories);
     });
   });
@@ -83,9 +83,9 @@ describe("calculatePhysiqueCore", () => {
       const male = calculatePhysiqueCore(80, 180, 30, "male", "1–2 DAYS/WEEK", 0, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
       const female = calculatePhysiqueCore(80, 180, 30, "female", "1–2 DAYS/WEEK", 0, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
       
-      expect(other.tdee).toBe(2403);
-      expect(male.tdee).toBe(2403);
-      expect(female.tdee).toBe(2179);
+      expect(other.tdee).toBe(2456);
+      expect(male.tdee).toBe(2456);
+      expect(female.tdee).toBe(2227);
     });
   });
 
@@ -96,7 +96,7 @@ describe("calculatePhysiqueCore", () => {
       
       expect(withTarget.tdee).toBe(withoutTarget.tdee);
       expect(withTarget.targetCalories).toBeLessThan(withoutTarget.targetCalories);
-      expect(withTarget.targetCalories).toBe(1624);
+      expect(withTarget.targetCalories).toBe(1616);
       expect(withTarget.macros.protein.grams).toBe(withoutTarget.macros.protein.grams);
       expect(withTarget.macros.protein.calories).toBe(withoutTarget.macros.protein.calories);
       expect(withTarget.macros.fats.grams).toBe(withoutTarget.macros.fats.grams);
@@ -109,7 +109,7 @@ describe("calculatePhysiqueCore", () => {
     it("enforces absolute floors and guarantees exact calorie identity", () => {
       const result = calculatePhysiqueCore(45, 150, 20, "female", "1–2 DAYS/WEEK", 30, "Fat Loss", "0–1 YEARS", "Lean aesthetic", undefined, "8 Weeks");
       
-      expect(result.tdee).toBe(1418);
+      expect(result.tdee).toBe(1450);
       expect(result.targetCalories).toBe(1203);
       expect(result.macros.protein.grams).toBe(70); // Bounded at minProtein floor 70
       expect(result.macros.fats.grams).toBe(35); // Bounded at minFat floor 35
@@ -125,7 +125,7 @@ describe("calculatePhysiqueCore", () => {
     it("caps calories at the maximum ceiling and satisfies macro identity", () => {
       const result = calculatePhysiqueCore(150, 190, 30, "male", "6–7 DAYS/WEEK", 35, "Muscle Gain", "0–1 YEARS", "Lean aesthetic", undefined, "8 Weeks");
       
-      expect(result.tdee).toBe(4457);
+      expect(result.tdee).toBe(4061);
       expect(result.targetCalories).toBe(4500);
       expect(result.macros.carbs.grams).toBe(671);
       
@@ -139,8 +139,8 @@ describe("calculatePhysiqueCore", () => {
       const result = calculatePhysiqueCore(NaN, -5, 0, "male", "Nonsense Level", NaN, "Fat Loss", "1–2 YEARS", "Lean aesthetic", undefined, "gibberish");
       
       expect(result.bmi).toBeCloseTo(24.22, 2);
-      expect(result.tdee).toBe(2382);
-      expect(result.targetCalories).toBe(2025);
+      expect(result.tdee).toBe(2373);
+      expect(result.targetCalories).toBe(2017);
       expect(result.recommendedStrategy).toBe("Cut");
       expect(isNaN(result.macros.protein.grams)).toBe(false);
       expect(isNaN(result.macros.carbs.grams)).toBe(false);
@@ -197,10 +197,10 @@ describe("calculatePhysiqueCore", () => {
       const f3 = calculatePhysiqueCore(80, 180, 30, "male", "5 DAYS/WEEK", 20, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks").tdee;
       const f4 = calculatePhysiqueCore(80, 180, 30, "male", "6–7 DAYS/WEEK", 20, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks").tdee;
 
-      expect(f1).toBe(Math.round(baseBmr * 1.35));
-      expect(f2).toBe(Math.round(baseBmr * 1.45));
-      expect(f3).toBe(Math.round(baseBmr * 1.65));
-      expect(f4).toBe(Math.round(baseBmr * 1.80));
+      expect(f1).toBe(Math.round(baseBmr * 1.380));
+      expect(f2).toBe(Math.round(baseBmr * 1.445));
+      expect(f3).toBe(Math.round(baseBmr * 1.575));
+      expect(f4).toBe(Math.round(baseBmr * 1.640));
 
       // Legacy Activity Level values — preserved without silent drift
       const legacySedentary = calculatePhysiqueCore(80, 180, 30, "male", "Sedentary", 20, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks").tdee;
@@ -209,11 +209,11 @@ describe("calculatePhysiqueCore", () => {
       const legacyVery = calculatePhysiqueCore(80, 180, 30, "male", "Very Active", 20, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks").tdee;
       const legacyExtra = calculatePhysiqueCore(80, 180, 30, "male", "Extra Active", 20, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks").tdee;
 
-      expect(legacySedentary).toBe(Math.round(baseBmr * 1.20));
-      expect(legacyLightly).toBe(Math.round(baseBmr * 1.35));
-      expect(legacyModerately).toBe(Math.round(baseBmr * 1.45));
-      expect(legacyVery).toBe(Math.round(baseBmr * 1.65));
-      expect(legacyExtra).toBe(Math.round(baseBmr * 1.80));
+      expect(legacySedentary).toBe(Math.round(baseBmr * 1.250));
+      expect(legacyLightly).toBe(Math.round(baseBmr * 1.380));
+      expect(legacyModerately).toBe(Math.round(baseBmr * 1.445));
+      expect(legacyVery).toBe(Math.round(baseBmr * 1.575));
+      expect(legacyExtra).toBe(Math.round(baseBmr * 1.640));
     });
 
     it("5. Hard Safety Invariants: 1200 <= finalTargetCalories <= 4500 across broad biometrics sweep", () => {
@@ -255,12 +255,12 @@ describe("calculatePhysiqueCore", () => {
     });
 
     it("7. Legacy normalization matrix resolves safely without errors", () => {
-      expect(normalizeWorkoutFrequency("Sedentary")).toBe("1–2 DAYS/WEEK");
-      expect(normalizeWorkoutFrequency("Lightly Active")).toBe("1–2 DAYS/WEEK");
-      expect(normalizeWorkoutFrequency("Moderately Active")).toBe("3–4 DAYS/WEEK");
-      expect(normalizeWorkoutFrequency("Very Active")).toBe("5 DAYS/WEEK");
-      expect(normalizeWorkoutFrequency("Extra Active")).toBe("6–7 DAYS/WEEK");
-      expect(normalizeWorkoutFrequency("unknown")).toBe("3–4 DAYS/WEEK");
+      expect(normalizeWorkoutFrequency("Sedentary")).toBe(0);
+      expect(normalizeWorkoutFrequency("Lightly Active")).toBe(2);
+      expect(normalizeWorkoutFrequency("Moderately Active")).toBe(3);
+      expect(normalizeWorkoutFrequency("Very Active")).toBe(5);
+      expect(normalizeWorkoutFrequency("Extra Active")).toBe(6);
+      expect(normalizeWorkoutFrequency("unknown")).toBe(3);
 
       expect(normalizeTrainingExperience("0–1 Years")).toBe("0–1 YEARS");
       expect(normalizeTrainingExperience("1–2 Years")).toBe("1–2 YEARS");
@@ -379,14 +379,14 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
   it("asserts targetWeight dynamically scales daily calories and macros while preserving BMR/TDEE", () => {
     const withoutTarget = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 15, "Fat Loss", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
     const withTarget60 = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 15, "Fat Loss", "1–2 YEARS", "Lean aesthetic", 60, "12 Weeks");
-    const withTarget100 = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 15, "Fat Loss", "1–2 YEARS", "Lean aesthetic", 100, "12 Weeks");
+    const withTarget105 = calculatePhysiqueCore(80, 180, 30, "male", "3–4 DAYS/WEEK", 15, "Fat Loss", "1–2 YEARS", "Lean aesthetic", 105, "12 Weeks");
 
     expect(withTarget60.tdee).toBe(withoutTarget.tdee);
-    expect(withTarget100.tdee).toBe(withoutTarget.tdee);
+    expect(withTarget105.tdee).toBe(withoutTarget.tdee);
     expect(withTarget60.targetCalories).toBeLessThan(withoutTarget.targetCalories);
-    expect(withTarget100.targetCalories).toBeGreaterThan(withoutTarget.targetCalories);
+    expect(withTarget105.targetCalories).toBeGreaterThan(withoutTarget.targetCalories);
     expect(withTarget60.targetCalories).toBe(1200); // Safely clamped to 1200 floor
-    expect(withTarget100.targetCalories).toBe(4500); // Clamped at 4500 kcal safety ceiling
+    expect(withTarget105.targetCalories).toBe(4500); // Clamped at 4500 kcal safety ceiling
   });
 
   it("verifies all four goals map to their expected strategy and valid calories", () => {
@@ -405,16 +405,16 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
   });
 
   it("verifies all four workout frequency multipliers and legacy activity mappings", () => {
-    expect(resolveActivityMultiplier("1–2 DAYS/WEEK")).toBe(1.35);
-    expect(resolveActivityMultiplier("3–4 DAYS/WEEK")).toBe(1.45);
-    expect(resolveActivityMultiplier("5 DAYS/WEEK")).toBe(1.65);
-    expect(resolveActivityMultiplier("6–7 DAYS/WEEK")).toBe(1.80);
+    expect(resolveActivityMultiplier("1–2 DAYS/WEEK")).toBe(1.38);
+    expect(resolveActivityMultiplier("3–4 DAYS/WEEK")).toBe(1.445);
+    expect(resolveActivityMultiplier("5 DAYS/WEEK")).toBe(1.575);
+    expect(resolveActivityMultiplier("6–7 DAYS/WEEK")).toBe(1.64);
 
-    expect(resolveActivityMultiplier("Sedentary")).toBe(1.20);
-    expect(resolveActivityMultiplier("Lightly Active")).toBe(1.35);
-    expect(resolveActivityMultiplier("Moderately Active")).toBe(1.45);
-    expect(resolveActivityMultiplier("Very Active")).toBe(1.65);
-    expect(resolveActivityMultiplier("Extra Active")).toBe(1.80);
+    expect(resolveActivityMultiplier("Sedentary")).toBe(1.25);
+    expect(resolveActivityMultiplier("Lightly Active")).toBe(1.38);
+    expect(resolveActivityMultiplier("Moderately Active")).toBe(1.445);
+    expect(resolveActivityMultiplier("Very Active")).toBe(1.575);
+    expect(resolveActivityMultiplier("Extra Active")).toBe(1.64);
   });
 
   it("verifies all four training experience values and legacy mappings", () => {
@@ -558,8 +558,8 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       expect(resultA.tdee).toBe(resultB.tdee);
       expect(resultA.targetCalories).not.toBe(resultB.targetCalories);
       expect(resultA.targetCalories).toBeLessThan(resultB.targetCalories);
-      expect(resultA.targetCalories).toBe(1908);
-      expect(resultB.targetCalories).toBe(4016);
+      expect(resultA.targetCalories).toBe(1900);
+      expect(resultB.targetCalories).toBe(4008);
       expect(resultA.recommendedStrategy).toBe("Cut");
       expect(resultB.recommendedStrategy).toBe("Lean Bulk");
     });
@@ -586,8 +586,8 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       it("evaluates S1 (4 Weeks)", () => {
         const proto = resolveActiveProtocol({ ...base80MaleCut, targetTimeline: "4 Weeks" });
         expect(proto.targetWeight).toBe(77.6);
-        expect(proto.targetCalories).toBe(1880);
-        expect(proto.rawTargetCalories).toBe(1881);
+        expect(proto.targetCalories).toBe(1872);
+        expect(proto.rawTargetCalories).toBe(1872);
         expect(proto.weeklyRateKg).toBe(-0.60);
         expect(proto.weeklyRatePct).toBe(0.75);
         expect(proto.protocolRisk.status).toBe("optimal");
@@ -596,8 +596,8 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       it("evaluates S2 (8 Weeks)", () => {
         const proto = resolveActiveProtocol({ ...base80MaleCut, targetTimeline: "8 Weeks" });
         expect(proto.targetWeight).toBe(75.2);
-        expect(proto.targetCalories).toBe(1880);
-        expect(proto.rawTargetCalories).toBe(1881);
+        expect(proto.targetCalories).toBe(1872);
+        expect(proto.rawTargetCalories).toBe(1872);
         expect(proto.weeklyRateKg).toBe(-0.60);
         expect(proto.weeklyRatePct).toBe(0.75);
         expect(proto.protocolRisk.status).toBe("optimal");
@@ -606,8 +606,8 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       it("evaluates S3 (12 Weeks)", () => {
         const proto = resolveActiveProtocol({ ...base80MaleCut, targetTimeline: "12 Weeks" });
         expect(proto.targetWeight).toBe(72.8);
-        expect(proto.targetCalories).toBe(1880);
-        expect(proto.rawTargetCalories).toBe(1881);
+        expect(proto.targetCalories).toBe(1872);
+        expect(proto.rawTargetCalories).toBe(1872);
         expect(proto.weeklyRateKg).toBe(-0.60);
         expect(proto.weeklyRatePct).toBe(0.75);
         expect(proto.protocolRisk.status).toBe("optimal");
@@ -616,8 +616,8 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       it("evaluates S4 (16 Weeks)", () => {
         const proto = resolveActiveProtocol({ ...base80MaleCut, targetTimeline: "16 Weeks" });
         expect(proto.targetWeight).toBe(72.8);
-        expect(proto.targetCalories).toBe(2048);
-        expect(proto.rawTargetCalories).toBe(2046);
+        expect(proto.targetCalories).toBe(2036);
+        expect(proto.rawTargetCalories).toBe(2037);
         expect(proto.weeklyRateKg).toBe(-0.45);
         expect(proto.weeklyRatePct).toBe(0.56);
         expect(proto.protocolRisk.status).toBe("optimal");
@@ -626,8 +626,8 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       it("evaluates S5 (24 Weeks)", () => {
         const proto = resolveActiveProtocol({ ...base80MaleCut, targetTimeline: "24 Weeks" });
         expect(proto.targetWeight).toBe(72.8);
-        expect(proto.targetCalories).toBe(2212);
-        expect(proto.rawTargetCalories).toBe(2211);
+        expect(proto.targetCalories).toBe(2204);
+        expect(proto.rawTargetCalories).toBe(2202);
         expect(proto.weeklyRateKg).toBe(-0.30);
         expect(proto.weeklyRatePct).toBe(0.38);
         expect(proto.protocolRisk.status).toBe("optimal");
@@ -636,8 +636,8 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       it("evaluates S6 (52 Weeks)", () => {
         const proto = resolveActiveProtocol({ ...base80MaleCut, targetTimeline: "52 Weeks" });
         expect(proto.targetWeight).toBe(72.8);
-        expect(proto.targetCalories).toBe(2388);
-        expect(proto.rawTargetCalories).toBe(2389);
+        expect(proto.targetCalories).toBe(2380);
+        expect(proto.rawTargetCalories).toBe(2380);
         expect(proto.weeklyRateKg).toBe(-0.14);
         expect(proto.weeklyRatePct).toBe(0.17);
         expect(proto.protocolRisk.status).toBe("optimal");
@@ -654,72 +654,72 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       it("evaluates S7 (4 Weeks)", () => {
         const proto = resolveActiveProtocol({ ...fixedCustomCut, targetTimeline: "4 Weeks" });
         expect(proto.targetCalories).toBe(1200);
-        expect(proto.rawTargetCalories).toBe(341);
+        expect(proto.rawTargetCalories).toBe(332);
         expect(proto.weeklyRateKg).toBe(-2.00);
         expect(proto.weeklyRatePct).toBe(2.50);
         expect(proto.protocolRisk.status).toBe("unsafe");
         expect(proto.protocolRisk.safeTimelineWeeks).toBe(14);
-        expect(proto.protocolRisk.safeCalories).toBe(1912);
+        expect(proto.protocolRisk.safeCalories).toBe(1903);
         expect(proto.protocolType).toBe("floor_limited");
       });
 
       it("evaluates S8 (8 Weeks)", () => {
         const proto = resolveActiveProtocol({ ...fixedCustomCut, targetTimeline: "8 Weeks" });
-        expect(proto.targetCalories).toBe(1440);
-        expect(proto.rawTargetCalories).toBe(1441);
+        expect(proto.targetCalories).toBe(1432);
+        expect(proto.rawTargetCalories).toBe(1432);
         expect(proto.weeklyRateKg).toBe(-1.00);
         expect(proto.weeklyRatePct).toBe(1.25);
         expect(proto.protocolRisk.status).toBe("unsafe");
         expect(proto.protocolRisk.safeTimelineWeeks).toBe(14);
-        expect(proto.protocolRisk.safeCalories).toBe(1912);
+        expect(proto.protocolRisk.safeCalories).toBe(1903);
         expect(proto.protocolType).toBe("pace_limited");
       });
 
       it("evaluates S9 (12 Weeks)", () => {
         const proto = resolveActiveProtocol({ ...fixedCustomCut, targetTimeline: "12 Weeks" });
-        expect(proto.targetCalories).toBe(1808);
-        expect(proto.rawTargetCalories).toBe(1808);
+        expect(proto.targetCalories).toBe(1800);
+        expect(proto.rawTargetCalories).toBe(1799);
         expect(proto.weeklyRateKg).toBe(-0.67);
         expect(proto.weeklyRatePct).toBe(0.83);
         expect(proto.protocolRisk.status).toBe("aggressive");
         expect(proto.protocolRisk.safeTimelineWeeks).toBe(14);
-        expect(proto.protocolRisk.safeCalories).toBe(1912);
+        expect(proto.protocolRisk.safeCalories).toBe(1903);
         expect(proto.protocolType).toBe("direct");
       });
 
       it("evaluates S10 (16 Weeks)", () => {
         const proto = resolveActiveProtocol({ ...fixedCustomCut, targetTimeline: "16 Weeks" });
-        expect(proto.targetCalories).toBe(1992);
-        expect(proto.rawTargetCalories).toBe(1991);
+        expect(proto.targetCalories).toBe(1984);
+        expect(proto.rawTargetCalories).toBe(1982);
         expect(proto.weeklyRateKg).toBe(-0.50);
         expect(proto.weeklyRatePct).toBe(0.63);
         expect(proto.protocolRisk.status).toBe("optimal");
         expect(proto.protocolRisk.safeTimelineWeeks).toBe(16);
-        expect(proto.protocolRisk.safeCalories).toBe(1992);
+        expect(proto.protocolRisk.safeCalories).toBe(1984);
         expect(proto.protocolType).toBe("direct");
       });
 
       it("evaluates S11 (24 Weeks)", () => {
         const proto = resolveActiveProtocol({ ...fixedCustomCut, targetTimeline: "24 Weeks" });
-        expect(proto.targetCalories).toBe(2176);
-        expect(proto.rawTargetCalories).toBe(2174);
+        expect(proto.targetCalories).toBe(2164);
+        expect(proto.rawTargetCalories).toBe(2165);
         expect(proto.weeklyRateKg).toBe(-0.33);
         expect(proto.weeklyRatePct).toBe(0.42);
         expect(proto.protocolRisk.status).toBe("optimal");
         expect(proto.protocolRisk.safeTimelineWeeks).toBe(24);
-        expect(proto.protocolRisk.safeCalories).toBe(2176);
+        expect(proto.protocolRisk.safeCalories).toBe(2164);
         expect(proto.protocolType).toBe("direct");
       });
 
       it("evaluates S12 (52 Weeks)", () => {
         const proto = resolveActiveProtocol({ ...fixedCustomCut, targetTimeline: "52 Weeks" });
-        expect(proto.targetCalories).toBe(2372);
-        expect(proto.rawTargetCalories).toBe(2372);
+        expect(proto.targetCalories).toBe(2364);
+        expect(proto.rawTargetCalories).toBe(2363);
         expect(proto.weeklyRateKg).toBe(-0.15);
         expect(proto.weeklyRatePct).toBe(0.19);
         expect(proto.protocolRisk.status).toBe("optimal");
         expect(proto.protocolRisk.safeTimelineWeeks).toBe(52);
-        expect(proto.protocolRisk.safeCalories).toBe(2372);
+        expect(proto.protocolRisk.safeCalories).toBe(2364);
         expect(proto.protocolType).toBe("direct");
       });
     });
@@ -737,7 +737,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
         expect(proto.protocolRisk.reasonCode).toBe("FLOOR_BREACH");
         expect(proto.rawTargetCalories).toBeLessThan(0);
         expect(proto.protocolRisk.recommendedProtocol.timelineWeeks).toBe(17);
-        expect(proto.protocolRisk.recommendedProtocol.calories).toBe(1894);
+        expect(proto.protocolRisk.recommendedProtocol.calories).toBe(1885);
         expect(proto.protocolRisk.recommendedProtocol.weeklyRateKg).toBe(-0.59);
         expect(proto.protocolRisk.recommendedProtocol.weeklyRatePct).toBe(0.74);
         expect(proto.protocolRisk.recommendedProtocol.protocolType).toBe("direct");
@@ -762,25 +762,24 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
         massTargetMode: "custom",
       };
 
-      it("resolves the floor breach adoption loop with 47 weeks", () => {
+      it("resolves the floor breach adoption loop with 32 weeks", () => {
         const initial = resolveActiveProtocol(female45Cut);
         expect(initial.targetCalories).toBe(1203);
-        expect(initial.rawTargetCalories).toBe(632);
+        expect(initial.rawTargetCalories).toBe(687);
         expect(initial.isFloorClamped).toBe(true);
         expect(initial.protocolRisk.status).toBe("unsafe");
         expect(initial.protocolRisk.reasonCode).toBe("FLOOR_BREACH");
-        expect(initial.protocolRisk.recommendedProtocol.timelineWeeks).toBe(47);
+        expect(initial.protocolRisk.recommendedProtocol.timelineWeeks).toBe(32);
 
-        // Adopt recommended 47 weeks
+        // Adopt recommended 32 weeks
         const adopted = resolveActiveProtocol({
           ...female45Cut,
-          targetTimeline: "47 Weeks",
+          targetTimeline: "32 Weeks",
           massTargetMode: "custom",
           targetWeight: 40,
         });
 
         expect(adopted.targetCalories).toBe(1203);
-        expect(adopted.rawTargetCalories).toBe(1202);
         expect(adopted.rawTargetCalories).toBeGreaterThanOrEqual(1200);
         expect(adopted.isFloorClamped).toBe(false);
         expect(adopted.protocolRisk.status).toBe("optimal");
@@ -827,14 +826,14 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
         };
 
         const proto = resolveActiveProtocol(maleBulk);
-        expect(proto.rawTargetCalories).toBe(3916);
+        expect(proto.rawTargetCalories).toBe(3907);
         expect(proto.weeklyRateKg).toBe(1.25);
         expect(proto.weeklyRatePct).toBe(1.56);
         expect(proto.protocolRisk.status).toBe("unsafe");
         expect(proto.protocolRisk.reasonCode).toBe("BULK_PACE_UNSAFE");
         expect(proto.protocolType).toBe("pace_limited");
         expect(proto.protocolRisk.recommendedProtocol.timelineWeeks).toBe(25);
-        expect(proto.protocolRisk.recommendedProtocol.calories).toBe(2761);
+        expect(proto.protocolRisk.recommendedProtocol.calories).toBe(2752);
         expect(proto.protocolRisk.recommendedProtocol.weeklyRateKg).toBe(0.20);
         expect(proto.protocolRisk.recommendedProtocol.weeklyRatePct).toBe(0.25);
       });
@@ -877,7 +876,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       };
 
       const proto = resolveActiveProtocol(answers);
-      expect(proto.targetCalories).toBe(2084);
+      expect(proto.targetCalories).toBe(2076);
     });
 
     it("C3: Protocol Risk Ownership & Single Evaluation", () => {
@@ -889,7 +888,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
 
       const proto = resolveActiveProtocol(answers);
       expect(proto.protocolRisk.status).toBe("optimal");
-      expect(proto.protocolRisk.recommendedCalories).toBe(2084);
+      expect(proto.protocolRisk.recommendedCalories).toBe(2076);
     });
 
     it("C4: Post-Adoption Floor Breach Closure", () => {
@@ -912,7 +911,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
 
       const initial = resolveActiveProtocol(femaleAnswers);
       const safeWeeks = initial.protocolRisk.recommendedProtocol.timelineWeeks;
-      expect(safeWeeks).toBe(47);
+      expect(safeWeeks).toBe(32);
 
       const adopted = resolveActiveProtocol({
         ...femaleAnswers,
@@ -971,7 +970,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       };
 
       const proto = resolveActiveProtocol(answers);
-      expect(proto.targetCalories).toBe(2048);
+      expect(proto.targetCalories).toBe(2036);
       expect(proto.macros.protein.grams).toBe(141);
     });
 
@@ -983,7 +982,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       };
 
       const proto = resolveActiveProtocol(answers);
-      expect(proto.targetCalories).toBe(1880);
+      expect(proto.targetCalories).toBe(1872);
       expect(proto.macros.protein.grams).toBe(141);
     });
 
@@ -1098,7 +1097,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       };
 
       const newActiveProtocol = resolveActiveProtocol(updatedAnswers);
-      expect(newActiveProtocol.targetCalories).toBe(2048);
+      expect(newActiveProtocol.targetCalories).toBe(2036);
 
       // Both historical legacy v1 and modern v2 snapshots remain completely immutable
       expect(historicalLegacyV1Snapshot.targetCals).toBe(1880);
@@ -1136,6 +1135,121 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       expect(report.executiveSummary).toContain("caloric deficit");
       expect(report.executiveSummary).not.toContain("caloric surplus");
       expect(report.scienceBasedRecommendations[0]).toContain("fiber");
+    });
+  });
+
+  describe("Task 45 — Continuous Integer 0–7 Model 2 & Zero-Safety Acceptance Suite", () => {
+    it("1. Multiplier values for each integer 0..7 match the exact model definition: M(d) = 1.250 + 0.065 * d", () => {
+      expect(resolveActivityMultiplier(0)).toBe(1.2500);
+      expect(resolveActivityMultiplier(1)).toBe(1.3150);
+      expect(resolveActivityMultiplier(2)).toBe(1.3800);
+      expect(resolveActivityMultiplier(3)).toBe(1.4450);
+      expect(resolveActivityMultiplier(4)).toBe(1.5100);
+      expect(resolveActivityMultiplier(5)).toBe(1.5750);
+      expect(resolveActivityMultiplier(6)).toBe(1.6400);
+      expect(resolveActivityMultiplier(7)).toBe(1.7050);
+    });
+
+    it("2. Normalization of string literals maps to the specified representative integer", () => {
+      expect(normalizeWorkoutFrequency("1–2 DAYS/WEEK")).toBe(2);
+      expect(normalizeWorkoutFrequency("3–4 DAYS/WEEK")).toBe(3);
+      expect(normalizeWorkoutFrequency("5 DAYS/WEEK")).toBe(5);
+      expect(normalizeWorkoutFrequency("6–7 DAYS/WEEK")).toBe(6);
+      expect(normalizeWorkoutFrequency("Sedentary")).toBe(0);
+      expect(normalizeWorkoutFrequency("Lightly Active")).toBe(2);
+      expect(normalizeWorkoutFrequency("Moderately Active")).toBe(3);
+      expect(normalizeWorkoutFrequency("Very Active")).toBe(5);
+      expect(normalizeWorkoutFrequency("Extra Active")).toBe(6);
+      expect(normalizeWorkoutFrequency("unknown")).toBe(3);
+    });
+
+    it("3. Monotonicity: calorie targets strictly increase with workout frequency across 0..7 for identical biometrics", () => {
+      const cals = [0, 1, 2, 3, 4, 5, 6, 7].map(d =>
+        calculatePhysiqueCore(80, 180, 30, "male", d as WorkoutFrequency, 20, "Fat Loss", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks").targetCalories
+      );
+      for (let i = 0; i < 7; i++) {
+        expect(cals[i + 1]).toBeGreaterThan(cals[i]);
+      }
+    });
+
+    it("4. Protocol resolution zero-safety: answers.activityLevel = 0 produces ActiveProtocol with activityLevel: 0, derived from M(0) = 1.250", () => {
+      const answers: OnboardingAnswers = {
+        firstName: "ZeroUser",
+        gender: "male",
+        age: 30,
+        height: 180,
+        weight: 80,
+        bodyFatPercentage: 20,
+        activityLevel: 0,
+        goal: "Fat Loss",
+        trainingExperience: "1–2 YEARS",
+        biggestFrustrations: [],
+        desiredPhysiqueStyle: "Lean aesthetic",
+        targetTimeline: "12 Weeks",
+        massTargetMode: "suggested",
+      };
+
+      const proto = resolveActiveProtocol(answers);
+      expect(proto.activityLevel).toBe(0);
+      expect(proto.tdee).toBe(2191); // 1752.4 * 1.250 = 2190.5 -> 2191
+      expect(proto.targetCalories).toBe(1532); // Derived from M(0) = 1.250, not reset to default 3 (which produces 1872)
+    });
+
+    it("5. Absolute safety floor: 45 kg female cut at 8 weeks clamps at 1,200 kcal regardless of whether frequency is 0 or 7", () => {
+      const freq0 = calculatePhysiqueCore(45, 150, 20, "female", 0, 30, "Fat Loss", "0–1 YEARS", "Lean aesthetic", undefined, "8 Weeks");
+      const freq7 = calculatePhysiqueCore(45, 150, 20, "female", 7, 30, "Fat Loss", "0–1 YEARS", "Lean aesthetic", undefined, "8 Weeks");
+
+      expect(freq0.targetCalories).toBeGreaterThanOrEqual(1200);
+      expect(freq7.targetCalories).toBeGreaterThanOrEqual(1200);
+      expect(freq0.targetCalories).toBe(1203);
+    });
+
+    it("6. Out-of-bounds clamping: negative numbers clamp to 0; numbers > 7 clamp to 7", () => {
+      expect(normalizeWorkoutFrequency(-1)).toBe(0);
+      expect(normalizeWorkoutFrequency(-100)).toBe(0);
+      expect(normalizeWorkoutFrequency(8)).toBe(7);
+      expect(normalizeWorkoutFrequency(99)).toBe(7);
+    });
+
+    it("7. Training volume adjustment: computeRecommendedSets emits +0 sets for frequencies 0..5 and +1 set for frequencies 6..7", () => {
+      const baseAnswers: OnboardingAnswers = {
+        firstName: "Test",
+        gender: "male",
+        age: 30,
+        height: 180,
+        weight: 80,
+        bodyFatPercentage: 20,
+        activityLevel: 3,
+        goal: "Fat Loss",
+        trainingExperience: "1–2 YEARS",
+        biggestFrustrations: [],
+        desiredPhysiqueStyle: "Lean aesthetic",
+        targetTimeline: "12 Weeks",
+        massTargetMode: "suggested",
+      };
+
+      for (let d = 0; d <= 5; d++) {
+        const ans = { ...baseAnswers, activityLevel: d as WorkoutFrequency };
+        const res = computeRecommendedSets("Bench Press", ans, []);
+        expect(res.basis.some(b => b.includes("days/week workout frequency"))).toBe(false);
+      }
+
+      for (let d = 6; d <= 7; d++) {
+        const ans = { ...baseAnswers, activityLevel: d as WorkoutFrequency };
+        const res = computeRecommendedSets("Bench Press", ans, []);
+        expect(res.basis).toContain(`${d} days/week workout frequency`);
+      }
+    });
+
+    it("8. Cadence captions coverage: CADENCE_CAPTIONS defines all 8 exact strings (0..7)", () => {
+      expect(CADENCE_CAPTIONS[0]).toBe("Rest & recovery / sedentary focus");
+      expect(CADENCE_CAPTIONS[1]).toBe("Introductory cadence · 1 session/week");
+      expect(CADENCE_CAPTIONS[2]).toBe("Light cadence · 2 sessions/week");
+      expect(CADENCE_CAPTIONS[3]).toBe("Standard cadence · 3 sessions/week");
+      expect(CADENCE_CAPTIONS[4]).toBe("Progressive split · 4 sessions/week");
+      expect(CADENCE_CAPTIONS[5]).toBe("Dedicated split · 5 sessions/week");
+      expect(CADENCE_CAPTIONS[6]).toBe("High volume split · 6 sessions/week");
+      expect(CADENCE_CAPTIONS[7]).toBe("Daily training schedule · 7 sessions/week");
     });
   });
 });

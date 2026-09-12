@@ -21,7 +21,7 @@
  * the biometrics + own-history baseline.
  */
 
-import { OnboardingAnswers, TrainingExperience, WorkoutFrequency, WorkoutLog, FoodLog, SleepLog, WeightLog, WeeklyTrainingSummary, Exercise } from "../types";
+import { OnboardingAnswers, TrainingExperience, WorkoutFrequencyDays, WorkoutLog, FoodLog, SleepLog, WeightLog, WeeklyTrainingSummary, Exercise } from "../types";
 import type { ActiveProtocol } from "../types";
 import { normalizeWorkoutFrequency, normalizeTrainingExperience, resolveActiveProtocol } from "./bioCalculators";
 import { resolveAdherenceDay } from "./timeTracker";
@@ -51,11 +51,15 @@ const STRATEGY_ADJUSTMENT: Record<string, number> = {
   'Maintain': 0,
 };
 
-const ACTIVITY_ADJUSTMENT: Record<WorkoutFrequency, number> = {
-  '1–2 DAYS/WEEK': 0,
-  '3–4 DAYS/WEEK': 0,
-  '5 DAYS/WEEK': 0,
-  '6–7 DAYS/WEEK': 1,
+const ACTIVITY_ADJUSTMENT: Record<WorkoutFrequencyDays, number> = {
+  0: 0,
+  1: 0,
+  2: 0,
+  3: 0,
+  4: 0,
+  5: 0,
+  6: 1,
+  7: 1,
 };
 
 export interface RecommendedSetsResult {
@@ -107,7 +111,7 @@ export function computeRecommendedSets(
   const activityAdj = ACTIVITY_ADJUSTMENT[normalizedFreq] ?? 0;
   if (activityAdj !== 0) {
     sets += activityAdj;
-    basis.push(`${normalizedFreq.toLowerCase()} workout frequency`);
+    basis.push(`${normalizedFreq} days/week workout frequency`);
   }
 
   // Progressive nudge from this exercise's own logged history. Looks at the

@@ -547,6 +547,343 @@ Business Impact: Historical user lift records are silently degraded and rewritte
 
 ### git status --short
 <paste real output — only .agents/READY_TASKS.md and files in scope may appear>
+Acceptance is last by repository rule. The implementation task that follows this spec must preserve these exact semantic boundaries and modular architecture.
+
+---
+
+### Task 45 — Continuous Integer 0–7 Workout Frequency Calorie Model, Multiplier Continuity, Accessible Slider UI, and Backward-Compatible Migration
+
+**Status:** DONE — implemented 2026-09-12 with 0..7 integer Model 2, accessible slider UI, falsy-zero trap protection, and 100% passing tests (1048 passing across 37 test files).
+
+### OBJECTIVE
+
+Replace Vaelor's categorical workout-frequency calorie model (`'1–2 DAYS/WEEK'`, `'3–4 DAYS/WEEK'`, `'5 DAYS/WEEK'`, `'6–7 DAYS/WEEK'`) with a continuous, monotonic integer 0–7 day model ($M(d) = 1.250 + 0.065 \times d$) across the calculation engine, types, an accessible 8-position range slider UI (`0..7`), and training volume adjustment, eliminating artificial calorie cliffs (including the measured 340 kcal step jump between 4 and 5 days) while maintaining backward compatibility with legacy profiles and preserving Vaelor's existing 1,200 kcal product safety floor.
+
+### FILES IN SCOPE
+
+```text
+src/types.ts
+src/utils/bioCalculators.ts
+src/utils/trainingEngine.ts
+src/components/OnboardingFlow.tsx
+src/components/ResultsDashboard.tsx
+src/App.tsx
+src/components/BiomechanicalSandbox.test.ts
+src/utils/bioCalculators.test.ts
+src/utils/trainingEngine.test.ts
+src/utils/adversarialTrainingRecovery.test.ts
+src/utils/protocolRiskEngine.test.ts
+```
+
+Nothing else unless measurement proves a directly required dependency; stop and document any additional file before modifying it.
+
+### WHY
+
+The current calculation engine implements activity multipliers using coarse categorical step bands in `src/utils/bioCalculators.ts:36-54`:
+
+```ts
+export function resolveActivityMultiplier(activityLevel: unknown): number {
+  if (typeof activityLevel !== "string") return 1.45;
+  const s = activityLevel.trim().toUpperCase();
+
+  // 1. Legacy Activity Level values
+  if (s === "SEDENTARY") return 1.20;
+  if (s === "LIGHTLY ACTIVE" || s === "LIGHTLY") return 1.35;
+  if (s === "MODERATELY ACTIVE" || s === "MODERATELY") return 1.45;
+  if (s === "VERY ACTIVE") return 1.65;
+  if (s === "EXTRA ACTIVE") return 1.80;
+
+  // 2. New Workout Frequency values
+  if (s === "1–2 DAYS/WEEK" || s === "1-2 DAYS/WEEK") return 1.35;
+  if (s === "3–4 DAYS/WEEK" || s === "3-4 DAYS/WEEK") return 1.45;
+  if (s === "5 DAYS/WEEK") return 1.65;
+  if (s === "6–7 DAYS/WEEK" || s === "6-7 DAYS/WEEK") return 1.80;
+
+  return 1.45;
+}
+```
+
+This categorical model creates four distinct mathematical, architectural, and UX defects:
+
+1. **The 340 kcal Clifftop Deficit Cliff (The 2,195 → 1,855 kcal Incident):**
+   In a measured fixture (Male 75.1 kg, 178 cm, 28 yo, 18% BF, Cut, Target Weight = 68.45 kg over 12 Weeks, requiring a fixed 610 kcal/day deficit):
+   - Under `5 DAYS/WEEK` ($M = 1.65$): $\text{BMR} = 1700.17$, $\text{TDEE} = 2805\text{ kcal}$, Target Calories = $2805 - 610 = 2,195\text{ kcal}$.
+   - Under `3–4 DAYS/WEEK` ($M = 1.45$): $\text{BMR} = 1700.17$, $\text{TDEE} = 2465\text{ kcal}$, Target Calories = $2465 - 610 = 1,855\text{ kcal}$.
+   - Transition delta from 5 days to 4 days: $-340\text{ kcal}$ ($-18.3\%$) for training 1 day less.
+   - Transition delta from 4 days to 3 days: $0\text{ kcal}$ (both map to $1.45$).
+   A trainee reducing frequency from 5 to 4 days encounters an abrupt 340 kcal drop, while reducing from 4 to 3 days yields zero caloric adjustment.
+
+2. **The Falsy Zero Reset Trap in Protocol Resolution:**
+   In `src/utils/bioCalculators.ts:436`:
+   ```ts
+   const activityLevel = answers.activityLevel || "3–4 DAYS/WEEK";
+   ```
+   In JavaScript, `0` is falsy. If a user selects 0 days per week (rest/recovery focus), `0 || "3–4 DAYS/WEEK"` silently overwrites `0` with the 3-day fallback, making 0 days unreachable through `resolveActiveProtocol` and `runPhysiqueCore`.
+
+3. **Inflexible Categorical UI Buttons:**
+   `OnboardingFlow.tsx:945-970` and `ResultsDashboard.tsx:1255-1269` constrain users to 4 fixed buttons (`1–2`, `3–4`, `5`, `6–7`), preventing users from selecting exact 0, 1, 2, 3, 4, 5, 6, or 7 day training splits.
+
+4. **Type Ambiguity and Implicit Widening:**
+   `types.ts:87` defines `WorkoutFrequency` as a union of strings. Without an explicit integer literal union `WorkoutFrequencyDays = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7`, handlers risk widening to general `number`, allowing unconstrained floating-point values or invalid integers.
+
+### ENGINEERING DECISION
+
+**Decision boundary 1 — Selected mathematical model: Model 2 (Additive Baseline + Linear Slope).**
+
+- **Model definition:**
+  $$M(d) = 1.250 + 0.065 \times d$$
+  where $d \in \{0, 1, 2, 3, 4, 5, 6, 7\}$ is strictly an integer.
+- **Parameters as product model parameters:**
+  $1.250$ (baseline multiplier for 0 workout days) and $0.065$ (incremental slope per workout day) are defined as explicit product model parameters. They are not asserted as universally clinical laws, but as calibrated model parameters that provide a safe baseline and smooth monotonic scaling.
+- **Rounding rule:**
+  The multiplier is evaluated with 4-decimal precision: `Number((1.250 + 0.065 * d).toFixed(4))`.
+  $\text{TDEE} = \text{Math.round}(\text{BMR} \times M(d))$.
+- **Monotonic continuity:**
+  Produces uniform $+95\text{ to }+110\text{ kcal}$ steps per training day across the continuum, anchoring Day 3 at $M(3) = 1.445$ (within $0.3\%$ of the legacy $1.45$ standard).
+
+**Decision boundary 2 — Accessible 8-position compact range slider UI.**
+
+- The UI in both `OnboardingFlow.tsx` (Step 8) and `ResultsDashboard.tsx` (Biomechanical Sandbox) must replace the 4 categorical buttons with an accessible compact range slider:
+  - `min={0}`
+  - `max={7}`
+  - `step={1}`
+  - `value={canonicalDays}` (strictly integer, no decimals permitted)
+- **Accessibility & interaction contract:**
+  - Standard native `<input type="range" min="0" max="7" step="1" ... />` with touch drag support.
+  - Keyboard accessible: Left/Down decreases by 1 integer; Right/Up increases by 1 integer.
+  - Accessible labeling: `aria-label="Workout frequency in days per week"`, `aria-valuemin={0}`, `aria-valuemax={7}`, `aria-valuenow={canonicalDays}`, `aria-valuetext={`${canonicalDays} DAYS/WEEK`}`.
+- **Visual formatting contract:**
+  - Primary display value above the slider rendered prominently as `"{d} DAYS/WEEK"`.
+  - When $d = 0$, explicitly displays `"0 DAYS/WEEK"` (never `"—"` or empty).
+  - Descriptive cadence caption below the slider updating per day:
+    - 0: "Rest & recovery / sedentary focus"
+    - 1: "Introductory cadence · 1 session/week"
+    - 2: "Light cadence · 2 sessions/week"
+    - 3: "Standard cadence · 3 sessions/week"
+    - 4: "Progressive split · 4 sessions/week"
+    - 5: "Dedicated split · 5 sessions/week"
+    - 6: "High volume split · 6 sessions/week"
+    - 7: "Daily training schedule · 7 sessions/week"
+  - Active UI must contain zero legacy categorical buttons.
+
+**Decision boundary 3 — Type migration and backward compatibility.**
+
+- In `src/types.ts`:
+  ```ts
+  export type WorkoutFrequencyDays = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  export type LegacyWorkoutFrequency = '1–2 DAYS/WEEK' | '3–4 DAYS/WEEK' | '5 DAYS/WEEK' | '6–7 DAYS/WEEK';
+  export type WorkoutFrequency = WorkoutFrequencyDays | LegacyWorkoutFrequency;
+  export type ActivityLevel = WorkoutFrequency | 'Sedentary' | 'Lightly Active' | 'Moderately Active' | 'Very Active' | 'Extra Active';
+  ```
+- **Normalization mapping (`normalizeWorkoutFrequency`):**
+  Exhaustive normalization returning strictly `WorkoutFrequencyDays`:
+  - `1–2 DAYS/WEEK` / `1-2 DAYS/WEEK` / `Lightly Active` / `Lightly` $\to 2$
+  - `3–4 DAYS/WEEK` / `3-4 DAYS/WEEK` / `Moderately Active` / `Moderately` $\to 3$
+  - `5 DAYS/WEEK` / `Very Active` $\to 5$
+  - `6–7 DAYS/WEEK` / `6-7 DAYS/WEEK` / `Extra Active` $\to 6$
+  - `Sedentary` $\to 0$
+  - Integer numbers $0..7 \to d$
+  - String numbers `"0"`..`"7"` $\to$ parsed integer $0..7$
+  - Numbers $< 0 \to 0$ (clamped)
+  - Numbers $> 7 \to 7$ (clamped)
+  - `null` / `undefined` / unknown string $\to 3$ (safe fallback)
+- Existing stored profiles in localStorage and Firestore remain fully valid on read and transparently normalize to canonical integers on write.
+
+**Decision boundary 4 — Training volume linkage in `trainingEngine.ts`.**
+
+- `ACTIVITY_ADJUSTMENT`:
+  - $d \in \{0, 1, 2, 3, 4, 5\} \implies +0\text{ sets}$
+  - $d \in \{6, 7\} \implies +1\text{ set}$
+- **Legacy preservation:**
+  Because legacy `6–7 DAYS/WEEK` normalizes to $6$, existing users with high-frequency profiles continue receiving $+1\text{ set}$. Legacy profiles with `1–2`, `3–4`, or `5` days normalize to $2, 3, 5$ and continue receiving $+0\text{ sets}$. Exact parity with legacy volume behavior is preserved.
+- Basis explanation string: `${d} days/week workout frequency`.
+
+**Decision boundary 5 — Clarification of the 1,200 kcal safety floor.**
+
+- Vaelor enforces a $1,200\text{ kcal/day}$ target floor in `bioCalculators.ts:159, 218, 611` (`Math.max(1200, ...)`).
+- This is explicitly an existing product safety boundary designed to prevent dangerously low caloric prescriptions for small users on aggressive cuts, rather than a universal clinical constant.
+- It must remain intact and functional across all 0–7 workout frequencies.
+
+### TRAPS
+
+- **The JavaScript Falsy Zero Trap Across the Entire Stack:**
+  `0` is falsy in JavaScript. The following expressions will silently corrupt `0` into a fallback:
+  - `answers.activityLevel || "3–4 DAYS/WEEK"` in `bioCalculators.ts:436`
+  - `answers.activityLevel || 3`
+  - `displayAnswers.activityLevel || "—"` in `ResultsDashboard.tsx:376`
+  - `d.activityLevel || "3–4 DAYS/WEEK"` in `OnboardingFlow.tsx:125`
+  All sites must use nullish coalescing or explicit nullish checks:
+  `answers.activityLevel !== undefined && answers.activityLevel !== null ? ... : default` or `answers.activityLevel ?? default`.
+- **Accidental Type Widening to `number`:**
+  Do not type state as `number`. Ensure handlers and props strictly accept `WorkoutFrequency` or `WorkoutFrequencyDays`. Avoid `parseFloat` or unrounded math that could inject non-integers (e.g. `3.5`).
+- **IEEE 754 Floating-Point Multipliers:**
+  `1.250 + 0.065 * 3` equals `1.4450000000000003` in raw JavaScript floats. Multipliers must be formatted with `Number((1.250 + 0.065 * d).toFixed(4))` to guarantee exact comparisons and clean test assertions.
+- **ResultsDashboard Display Formatting:**
+  `displayAnswers.activityLevel` when stored as integer `0` must be formatted through a helper as `"0 DAYS/WEEK"`. Printing raw integers directly into UI string contexts causes raw `"0"` or `"—"` to render instead of the standard unit label.
+- **Existing Test Suite Migration:**
+  `bioCalculators.test.ts:408-417` explicitly tests for discontinued constants `1.35, 1.45, 1.65, 1.80`. These tests must be updated to assert Model 2 values ($1.250, 1.315, 1.380, 1.445, 1.510, 1.575, 1.640, 1.705$).
+
+### TARGET SET
+
+#### 1. Canonical 8-Day Target Set (Baseline Male: 80 kg, 180 cm, 30 yo, 15% BF, Fat Loss Cut, 12 Wks, No Target Weight)
+$\text{LBM} = 68.0\text{ kg}$, $\text{BMR} = 370 + 21.6 \times 68.0 = 1838.8\text{ kcal}$.
+
+| Day (d) | Multiplier M(d) | TDEE (kcal) | Target Calories (kcal) | Protein (g) | Fat (g) | Carbs (g) | Adjacent Transition Delta |
+|---|---|---|---|---|---|---|---|
+| **0** | **1.250** | 2299 | 1839 | 150 | 51 | 195 | Baseline |
+| **1** | **1.315** | 2418 | 1934 | 150 | 54 | 213 | **+95 kcal** (0→1) |
+| **2** | **1.380** | 2538 | 2030 | 150 | 56 | 231 | **+96 kcal** (1→2) |
+| **3** | **1.445** | 2657 | 2126 | 150 | 59 | 249 | **+96 kcal** (2→3) |
+| **4** | **1.510** | 2777 | 2222 | 150 | 62 | 267 | **+96 kcal** (3→4) |
+| **5** | **1.575** | 2896 | 2317 | 150 | 64 | 285 | **+95 kcal** (4→5) |
+| **6** | **1.640** | 3016 | 2413 | 150 | 67 | 303 | **+96 kcal** (5→6) |
+| **7** | **1.705** | 3135 | 2508 | 150 | 70 | 320 | **+95 kcal** (6→7) |
+
+*Measured characteristic:* Monotonic, uniform $+95\text{ to }+96\text{ kcal}$ adjustment per additional day of workout frequency across the entire continuum.
+
+#### 2. The 2,195 → 1,855 kcal Fixture Resolution (Male 75.1 kg, 178 cm, 28 yo, 18% BF, Cut, TW=68.45 kg, 12 Wks)
+$\text{LBM} = 61.582\text{ kg}$, $\text{BMR} = 1700.17\text{ kcal}$, Target Weight Deficit = $610\text{ kcal/day}$.
+
+| Cadence | Legacy Multiplier | Legacy TDEE | Legacy Target Cals | Model 2 Multiplier | Model 2 TDEE | Model 2 Target Cals | Model 2 Delta |
+|---|---|---|---|---|---|---|---|
+| **3 Days** | 1.450 | 2465 kcal | 1855 kcal | **1.445** | **2457 kcal** | **1847 kcal** | Anchor ($\approx$ Legacy) |
+| **4 Days** | 1.450 | 2465 kcal | 1855 kcal | **1.510** | **2567 kcal** | **1957 kcal** | **+110 kcal** |
+| **5 Days** | 1.650 | 2805 kcal | 2195 kcal | **1.575** | **2678 kcal** | **2068 kcal** | **+111 kcal** |
+
+*Measured impact:* The legacy $-340\text{ kcal}$ cliff between 5 and 4 days is completely replaced by a smooth, linear $+110\text{ kcal}$ progression per training session ($1847 \to 1957 \to 2068\text{ kcal}$).
+
+#### 3. Comprehensive 20-Profile Multi-Demographic Validation Matrix
+
+| ID | Profile Description | BMR (kcal) | d=0 TDEE / Cal | d=3 TDEE / Cal | d=5 TDEE / Cal | d=7 TDEE / Cal | Product Floor Clamping Behavior |
+|---|---|---|---|---|---|---|---|
+| **P1** | Avg Male Cut (80kg, 180cm, 30yo, 18% BF) | 1787 | 2234 / 1787 | 2582 / 2066 | 2814 / 2251 | 3047 / 2438 | Unclamped (Healthy Cut) |
+| **P2** | Avg Male Bulk (75kg, 178cm, 26yo, 12% BF) | 1796 | 2245 / 2470 | 2595 / 2855 | 2828 / 3111 | 3061 / 3367 | Unclamped (Smooth Surplus) |
+| **P3** | Avg Male Recomp (78kg, 176cm, 28yo, 16% BF) | 1785 | 2232 / 2232 | 2580 / 2580 | 2812 / 2812 | 3044 / 3044 | Unclamped (100% TDEE) |
+| **P4** | Avg Male Athletic (82kg, 182cm, 27yo, 14% BF) | 1893 | 2367 / 2367 | 2736 / 2736 | 2982 / 2982 | 3228 / 3228 | Unclamped (High Energy) |
+| **P5** | Small Female Cut (45kg, 155cm, 25yo, 24% BF) | 1109 | 1386 / **1200** | 1602 / 1282 | 1746 / 1397 | 1890 / 1512 | **Clamped at d=0 (1,200 kcal product floor)** |
+| **P6** | Small Female Aggressive Cut (45kg, 4 Wks) | 1109 | 1386 / **1200** | 1602 / 1282 | 1746 / 1397 | 1890 / 1512 | **Clamped at d=0 (1,200 kcal product floor)** |
+| **P7** | Small Female Custom Cut (48kg → 42kg, 8 Wks) | 1148 | 1435 / **1200** | 1658 / 1326 | 1807 / 1446 | 1957 / 1566 | **Clamped at d=0 (1,200 kcal product floor)** |
+| **P8** | Small Female Lean Bulk (46kg, 156cm, 20% BF) | 1165 | 1456 / 1602 | 1683 / 1851 | 1835 / 2019 | 1986 / 2185 | Unclamped (Safe Surplus) |
+| **P9** | Avg Female Cut (62kg, 165cm, 29yo, 28% BF) | 1334 | 1668 / 1334 | 1928 / 1542 | 2101 / 1681 | 2275 / 1820 | Unclamped (> 1,200 kcal) |
+| **P10** | Avg Female Recomp (60kg, 164cm, 31yo, 25% BF) | 1342 | 1678 / 1678 | 1939 / 1939 | 2114 / 2114 | 2288 / 2288 | Unclamped |
+| **P11** | Tall Male Cut (95kg, 195cm, 32yo, 20% BF) | 2012 | 2515 / 2012 | 2907 / 2326 | 3168 / 2534 | 3430 / 2744 | Unclamped |
+| **P12** | Heavy Male Cut (115kg, 185cm, 38yo, 34% BF) | 2009 | 2512 / 2010 | 2904 / 2323 | 3165 / 2532 | 3426 / 2741 | Unclamped |
+| **P13** | Heavy Male Aggressive Cut (120kg, 36% BF) | 2029 | 2536 / 2029 | 2932 / 2346 | 3195 / 2556 | 3459 / 2767 | Unclamped |
+| **P14** | Lean Male Hypertrophy (72kg, 175cm, 9% BF) | 1785 | 2232 / 2455 | 2580 / 2838 | 2812 / 3093 | 3044 / 3348 | Unclamped |
+| **P15** | Older Male Cut (84kg, 177cm, 55yo, 23% BF) | 1767 | 2209 / 1767 | 2553 / 2042 | 2783 / 2226 | 3013 / 2410 | Unclamped |
+| **P16** | Older Female Recomp (65kg, 162cm, 52yo, 30% BF) | 1353 | 1691 / 1691 | 1955 / 1955 | 2131 / 2131 | 2307 / 2307 | Unclamped |
+| **P17** | Novice Male Recomp (85kg, 178cm, 22yo, 25% BF) | 1747 | 2184 / 2184 | 2524 / 2524 | 2752 / 2752 | 2979 / 2979 | Unclamped |
+| **P18** | Adv Female Athletic (58kg, 168cm, 18% BF) | 1397 | 1747 / 1747 | 2019 / 2019 | 2201 / 2201 | 2382 / 2382 | Unclamped |
+| **P19** | High-BF Female Cut (90kg, 165cm, 42% BF) | 1498 | 1872 / 1498 | 2164 / 1731 | 2359 / 1887 | 2553 / 2042 | Unclamped |
+| **P20** | Ultra-Lean Male Peak (74kg, 180cm, 7% BF) | 1857 | 2321 / 2553 | 2683 / 2951 | 2924 / 3216 | 3165 / 3482 | Unclamped |
+
+#### 4. Legacy Normalization Mapping Table
+
+| Raw Input Value | Normalized Integer Days (`normalizeWorkoutFrequency`) | Multiplier M(d) |
+|---|---|---|
+| `0`, `"0"`, `"0 DAYS/WEEK"`, `"SEDENTARY"` | `0` | 1.250 |
+| `1`, `"1"`, `"1 DAYS/WEEK"` | `1` | 1.315 |
+| `2`, `"2"`, `"2 DAYS/WEEK"`, `"1–2 DAYS/WEEK"`, `"1-2 DAYS/WEEK"`, `"LIGHTLY ACTIVE"`, `"LIGHTLY"` | `2` | 1.380 |
+| `3`, `"3"`, `"3 DAYS/WEEK"`, `"3–4 DAYS/WEEK"`, `"3-4 DAYS/WEEK"`, `"MODERATELY ACTIVE"`, `"MODERATELY"` | `3` | 1.445 |
+| `4`, `"4"`, `"4 DAYS/WEEK"` | `4` | 1.510 |
+| `5`, `"5"`, `"5 DAYS/WEEK"`, `"VERY ACTIVE"` | `5` | 1.575 |
+| `6`, `"6"`, `"6 DAYS/WEEK"`, `"6–7 DAYS/WEEK"`, `"6-7 DAYS/WEEK"`, `"EXTRA ACTIVE"` | `6` | 1.640 |
+| `7`, `"7"`, `"7 DAYS/WEEK"` | `7` | 1.705 |
+| Numbers `< 0` (e.g. `-1`) | `0` (clamped) | 1.250 |
+| Numbers `> 7` (e.g. `9`) | `7` (clamped) | 1.705 |
+| `null`, `undefined`, unknown string | `3` (default fallback) | 1.445 |
+
+### FINDINGS
+
+1. `src/types.ts:87-90` currently defines `WorkoutFrequency` strictly as a union of 4 strings: `'1–2 DAYS/WEEK' | '3–4 DAYS/WEEK' | '5 DAYS/WEEK' | '6–7 DAYS/WEEK'`.
+2. `src/utils/bioCalculators.ts:14-29` defines `normalizeWorkoutFrequency` returning only string union members.
+3. `src/utils/bioCalculators.ts:36-54` defines `resolveActivityMultiplier` with a discrete 4-step lookup: 1.35, 1.45, 1.65, 1.80.
+4. `src/utils/bioCalculators.ts:436` has `const activityLevel = answers.activityLevel || "3–4 DAYS/WEEK";`, which creates a falsy-zero trap for integer `0`.
+5. `src/utils/trainingEngine.ts:54-59` maps `ACTIVITY_ADJUSTMENT` using string keys `'1–2 DAYS/WEEK': 0, '3–4 DAYS/WEEK': 0, '5 DAYS/WEEK': 0, '6–7 DAYS/WEEK': 1`.
+6. `src/components/OnboardingFlow.tsx:945-970` renders 4 hardcoded string buttons for step 8.
+7. `src/components/ResultsDashboard.tsx:1256-1268` renders 4 hardcoded buttons in the Biomechanical Sandbox.
+8. `src/App.tsx:2314` guards material profile changes with `(updates.activityLevel !== undefined && updates.activityLevel !== answers.activityLevel)`, which is already safely non-falsy.
+9. `src/components/BiomechanicalSandbox.test.ts:329` mirrors the exact `App.tsx` guard.
+10. Existing test suite has 1039 passing tests across 37 files. Modifying `bioCalculators.test.ts:408-417` to assert Model 2 values ($1.250\dots 1.705$) will be required.
+
+### DO NOT
+
+- Do NOT alter BMR formulas (Katch-McArdle or Mifflin-St Jeor).
+- Do NOT alter or remove the 1,200 kcal product safety floor.
+- Do NOT remove legacy string compatibility from `normalizeWorkoutFrequency` or `resolveActivityMultiplier`.
+- Do NOT use non-integer days in the UI or calculators (only $d \in \{0, 1, 2, 3, 4, 5, 6, 7\}$).
+- Do NOT retain legacy categorical buttons anywhere in the active UI of `OnboardingFlow` or `ResultsDashboard`.
+- Do NOT change training volume experience base sets (`BASE_SETS_BY_EXPERIENCE`) or strategy sets (`STRATEGY_ADJUSTMENT`) in `trainingEngine.ts`.
+- Do NOT implement application changes during this specification turn.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing summarized:
+
+```text
+### npm test
+<paste real output>
+
+### npm run lint
+<paste real output>
+
+### npm run build
+<paste real output>
+
+### Expanded Model 2 & Zero-Handling Test Verification
+<paste test run showing assertions passing for:
+ 1. All 8 multipliers: resolveActivityMultiplier(0..7) matches 1.250, 1.315, 1.380, 1.445, 1.510, 1.575, 1.640, 1.705.
+ 2. Normalization of all 8 integers and legacy strings ('1–2'->2, '3–4'->3, '5'->5, '6–7'->6, 'Sedentary'->0).
+ 3. Strict target calorie monotonicity: TargetCalories(d+1) > TargetCalories(d) for all adjacent days 0->1 through 6->7.
+ 4. Protocol resolution zero-safety: resolveActiveProtocol({ activityLevel: 0 }) and runPhysiqueCore({ activityLevel: 0 }) produce activityLevel === 0, TDEE derived from M(0)=1.250, and do not reset to 3 or 3–4.
+ 5. Product safety floor: 45kg aggressive cut at d=0 clamps at 1,200 kcal.
+ 6. Out-of-range clamping: -1 clamps to 0; 9 clamps to 7.
+ 7. TrainingEngine set recommendations: computeRecommendedSets with d=0..5 yields +0 sets; d=6..7 yields +1 set.>
+
+### Mutation Verification
+Mutation 1: In src/utils/bioCalculators.ts, change baseline multiplier from 1.250 to 1.200 (M(d) = 1.200 + 0.065 * d).
+Expected Behaviour: Fails test verifying Day 0 multiplier is 1.250 and baseline TDEE is 2299 kcal.
+Observed Behaviour: <paste failing test output>
+Business Impact: Every user's baseline TDEE is underestimated by 50–100 kcal, driving unintentional extreme deficits.
+
+Mutation 2: In src/utils/bioCalculators.ts, change slope from 0.065 to 0.050 (M(d) = 1.250 + 0.050 * d).
+Expected Behaviour: Fails test verifying Day 7 multiplier is 1.705 and adjacent transition delta is ~95–96 kcal.
+Observed Behaviour: <paste failing test output>
+Business Impact: Active users training 5–7 days are underfueled by 150–250 kcal/day.
+
+Mutation 3: In src/utils/bioCalculators.ts:normalizeWorkoutFrequency, return fallback 3 instead of 0 for input 0.
+Expected Behaviour: Fails test verifying normalizeWorkoutFrequency(0) === 0.
+Observed Behaviour: <paste failing test output>
+Business Impact: Non-training/sedentary users selecting 0 days are silently assigned 3 days frequency, inflating energy expenditure.
+
+Mutation 4: In src/utils/bioCalculators.ts:normalizeWorkoutFrequency, map '5 DAYS/WEEK' to 4 instead of 5.
+Expected Behaviour: Fails test verifying legacy profile '5 DAYS/WEEK' maps to integer 5 (M=1.575).
+Observed Behaviour: <paste failing test output>
+Business Impact: Migrated users with existing 5-day profiles get demoted to 4-day caloric expenditure.
+
+Mutation 5: In src/utils/bioCalculators.ts:resolveActiveProtocol (line 436), revert to `const activityLevel = answers.activityLevel || "3–4 DAYS/WEEK"` instead of nullish check `answers.activityLevel != null ? answers.activityLevel : 3`.
+Expected Behaviour: Fails test verifying resolveActiveProtocol({ activityLevel: 0 }) produces Day 0 protocol (M=1.250) instead of Day 3 protocol.
+Observed Behaviour: <paste failing test output>
+Business Impact: Falsy zero resets 0 days to 3 days in protocol resolution.
+
+Mutation 6: In src/utils/trainingEngine.ts:ACTIVITY_ADJUSTMENT, trigger volume adjustment at d >= 5 instead of d >= 6.
+Expected Behaviour: Fails test verifying 5-day trainees receive +0 volume adjustment and only 6–7 day trainees receive +1 volume adjustment.
+Observed Behaviour: <paste failing test output>
+Business Impact: 5-day trainees are prescribed excess training sets on top of high frequency, accelerating fatigue.
+
+Mutation 7: In src/components/ResultsDashboard.tsx:376, format activity level using `displayAnswers.activityLevel || "—"` instead of `${normalizeWorkoutFrequency(displayAnswers.activityLevel)} DAYS/WEEK`.
+Expected Behaviour: Fails test verifying ResultsDashboard displays "0 DAYS/WEEK" when draftAnswers.activityLevel === 0.
+Observed Behaviour: <paste failing test output>
+Business Impact: Users selecting 0 days see an empty "—" dash in the dashboard card due to JavaScript 0 || "—".
+
+Mutation 8: In src/utils/bioCalculators.ts:normalizeWorkoutFrequency, clamp out-of-range number 8 to 8 instead of 7 (Math.max(0, Math.min(7, raw))).
+Expected Behaviour: Fails test verifying out-of-range input 9 is clamped to 7.
+Observed Behaviour: <paste failing test output>
+Business Impact: Erroneous inputs produce uncurbed multipliers above the ceiling of 1.705.
+
+### git status --short
+<paste real output — for specification work, only .agents/READY_TASKS.md is permitted; for implementation work, only .agents/READY_TASKS.md and the named FILES IN SCOPE are permitted>
 ```
 
 Acceptance is last by repository rule. The implementation task that follows this spec must preserve these exact semantic boundaries and modular architecture.
+

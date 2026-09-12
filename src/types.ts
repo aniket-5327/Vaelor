@@ -84,7 +84,9 @@ export interface HealthDataConsentRecord {
 
 export type PhysiqueGoal = 'Fat Loss' | 'Muscle Gain' | 'Recomp' | 'Athletic Performance';
 
-export type WorkoutFrequency = '1–2 DAYS/WEEK' | '3–4 DAYS/WEEK' | '5 DAYS/WEEK' | '6–7 DAYS/WEEK';
+export type WorkoutFrequencyDays = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type LegacyWorkoutFrequency = '1–2 DAYS/WEEK' | '3–4 DAYS/WEEK' | '5 DAYS/WEEK' | '6–7 DAYS/WEEK';
+export type WorkoutFrequency = WorkoutFrequencyDays | LegacyWorkoutFrequency;
 
 /** Legacy alias for WorkoutFrequency, kept for backward compatibility with existing profile schemas. */
 export type ActivityLevel = WorkoutFrequency | 'Sedentary' | 'Lightly Active' | 'Moderately Active' | 'Very Active' | 'Extra Active';

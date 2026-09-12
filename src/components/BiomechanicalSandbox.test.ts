@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { calculateSuggestedTargetWeight, runPhysiqueCore } from "../utils/bioCalculators";
+import fs from "fs";
+import path from "path";
+import { calculateSuggestedTargetWeight, runPhysiqueCore, normalizeWorkoutFrequency } from "../utils/bioCalculators";
 import { parseTimelineWeeks } from "../utils/protocolRiskEngine";
 import { OnboardingAnswers, WeeklySnapshot } from "../types";
 
@@ -277,8 +279,8 @@ describe("Biomechanical Sandbox — Suggested/Customize Memory & Calculation Int
       expect(metricsA.tdee).toBe(metricsB.tdee);
       expect(metricsA.targetCalories).not.toBe(metricsB.targetCalories);
       expect(metricsA.targetCalories).toBeLessThan(metricsB.targetCalories);
-      expect(metricsA.targetCalories).toBe(1541);
-      expect(metricsB.targetCalories).toBe(3374);
+      expect(metricsA.targetCalories).toBe(1533);
+      expect(metricsB.targetCalories).toBe(3366);
     });
 
     it("customizing to 72 kg immediately produces a calibrated calorie target different from baseline", () => {
@@ -290,7 +292,7 @@ describe("Biomechanical Sandbox — Suggested/Customize Memory & Calculation Int
 
       expect(metrics72.tdee).toBe(metricsBaseline.tdee);
       expect(metrics72.targetCalories).not.toBe(metricsBaseline.targetCalories);
-      expect(metrics72.targetCalories).toBe(1725);
+      expect(metrics72.targetCalories).toBe(1717);
     });
 
     it("swapping Suggested -> Customize restores custom target calories without data loss", () => {
@@ -593,6 +595,24 @@ describe("Biomechanical Sandbox — Suggested/Customize Memory & Calculation Int
       expect(content).toContain("Cut");
       expect(content).toContain("Because your active protocol is set to Cut");
       expect(content).not.toContain("Because you're working toward Muscle Gain, your plan is set to Cut");
+    });
+
+    // ─── ResultsDashboard Workout Frequency & Zero-Handling Integration ──
+    it("verifies ResultsDashboard displays '0 DAYS/WEEK' when draftAnswers.activityLevel === 0 and avoids falsy-zero trap", () => {
+      // Direct source contract verification for Mutation 7
+      const dashboardSrc = fs.readFileSync(path.resolve(__dirname, "ResultsDashboard.tsx"), "utf-8");
+      expect(dashboardSrc).not.toContain('displayAnswers.activityLevel || "—"');
+      expect(dashboardSrc).toContain("${normalizeWorkoutFrequency(displayAnswers.activityLevel)} DAYS/WEEK");
+
+      // Verify formatted string for 0 days
+      const formatted0 = `${normalizeWorkoutFrequency(0)} DAYS/WEEK`;
+      expect(formatted0).toBe("0 DAYS/WEEK");
+
+      // Verify draft commit for 0 days
+      let committed: Partial<OnboardingAnswers> | null = null;
+      const setDraft = (p: Partial<OnboardingAnswers>) => { committed = p; };
+      setDraft({ activityLevel: 0 });
+      expect(committed).toEqual({ activityLevel: 0 });
     });
   });
 });

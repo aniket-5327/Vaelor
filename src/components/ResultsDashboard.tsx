@@ -6,8 +6,8 @@ import {
   Sliders, ChevronDown, CheckCircle, X, ArrowRight, Info,
   Calendar, ChevronRight
 } from "lucide-react";
-import { OnboardingAnswers, FoodLog, type ActiveProtocol } from "../types";
-import { generatePhysiqueReportFallback, runPhysiqueCore } from "../utils/bioCalculators";
+import { OnboardingAnswers, FoodLog, type ActiveProtocol, type WorkoutFrequencyDays } from "../types";
+import { generatePhysiqueReportFallback, runPhysiqueCore, normalizeWorkoutFrequency, CADENCE_CAPTIONS } from "../utils/bioCalculators";
 import { parseTimelineWeeks } from "../utils/protocolRiskEngine";
 import { describePhysiqueQuadrant } from "../utils/physiqueNarratives";
 import { formatWeight, formatPercentage } from "../utils/formatters";
@@ -373,7 +373,7 @@ export default function ResultsDashboard({
         { label: "Maintenance (TDEE)", value: `${Math.round(displayMetrics.tdee)} kcal` },
         { label: "Daily Target", value: `${Math.round(displayMetrics.targetCalories)} kcal` },
         { label: "Daily Adjustment", value: tdeeAdjustmentText },
-        { label: "Activity Level", value: displayAnswers.activityLevel || "—" },
+        { label: "Activity Level", value: `${normalizeWorkoutFrequency(displayAnswers.activityLevel)} DAYS/WEEK` },
       ],
     },
     muscle: {
@@ -1250,24 +1250,49 @@ export default function ResultsDashboard({
               <div className={`${LAYOUT.cardPaddingCompact} border-t ${BORDER.hairline} space-y-5 ${SURFACE.default} relative z-10`}>
 
               {/* Sandbox Workout Frequency */}
-              <div className="space-y-1">
-                <span className={`${TYPE.label} block mb-2`}>WORKOUT FREQUENCY</span>
-                <div className={`grid grid-cols-2 gap-2 ${FONT.body} text-xs`}>
-                  {["1–2 DAYS/WEEK", "3–4 DAYS/WEEK", "5 DAYS/WEEK", "6–7 DAYS/WEEK"].map((act) => (
-                    <button
-                      key={act}
-                      onClick={() => setDraft({ activityLevel: act as any })}
-                      className={`p-2 ${RADIUS.md} border text-center transition-all ${
-                        draftAnswers.activityLevel === act
-                          ? `${SURFACE.hover} border-[var(--border-strong)] ${TEXT.primary} font-bold`
-                          : "bg-[var(--sandbox-chip-bg)] border-[var(--border-strong)] text-[var(--sandbox-chip-text)] font-semibold hover:border-[var(--sandbox-chip-hover-border)] hover:text-[var(--sandbox-chip-hover-text)]"
-                      }`}
-                    >
-                      {act}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {(() => {
+                const canonicalDays = normalizeWorkoutFrequency(draftAnswers.activityLevel);
+                return (
+                  <div className="space-y-2 pt-1">
+                    <div className="flex justify-between items-center">
+                      <span className={`${TYPE.label} block`}>WORKOUT FREQUENCY</span>
+                      <span className={`${FONT.mono} text-xs font-bold text-[var(--text-primary)]`}>
+                        {canonicalDays} DAYS/WEEK
+                      </span>
+                    </div>
+                    <div className="space-y-1.5">
+                      <input
+                        type="range"
+                        min="0"
+                        max="7"
+                        step="1"
+                        value={canonicalDays}
+                        onChange={(e) => setDraft({ activityLevel: parseInt(e.target.value, 10) as WorkoutFrequencyDays })}
+                        className={`w-full h-1.5 ${RADIUS.sm} outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline} cursor-pointer`}
+                        style={{ accentColor: "var(--slider-accent)" }}
+                        aria-label="Workout frequency in days per week"
+                        aria-valuemin={0}
+                        aria-valuemax={7}
+                        aria-valuenow={canonicalDays}
+                        aria-valuetext={`${canonicalDays} DAYS/WEEK`}
+                      />
+                      <div className={`flex justify-between text-[11px] font-sans ${TEXT.disabled}`}>
+                        <span>0</span>
+                        <span>1</span>
+                        <span>2</span>
+                        <span>3</span>
+                        <span>4</span>
+                        <span>5</span>
+                        <span>6</span>
+                        <span>7</span>
+                      </div>
+                    </div>
+                    <p className={`${TYPE.body.secondary} text-[11px] leading-relaxed`}>
+                      {CADENCE_CAPTIONS[canonicalDays]}
+                    </p>
+                  </div>
+                );
+              })()}
 
               {/* Sandbox Goal — the four currently-offered goals, plus a read-only chip
                   for a retired goal still saved on the profile, so the user's actual
