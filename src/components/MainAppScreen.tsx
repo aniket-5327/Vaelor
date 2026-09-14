@@ -330,6 +330,9 @@ export function MainAppScreen({
                   onUpdateAnswers={onUpdateAnswers}
                   biomechanics={biomechanics}
                   foodLogs={foodLogs}
+                  sleepLogs={sleepLogs}
+                  weightLogs={weightLogs}
+                  workoutLogs={workoutLogs}
                 />
               </ScreenErrorBoundary>
             </motion.div>

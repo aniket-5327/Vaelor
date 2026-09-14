@@ -11,7 +11,9 @@ import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../styles/radii";
 import { FONT, TYPE } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
-import { sectionHeadingPill } from "../styles/badges";
+import { badge } from "../styles/badges";
+import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
+import { computeProgressDiagnosis } from "../utils/progressDiagnosisEngine";
 const SUBMIT_LOCK_MS = 800;
 
 /**
@@ -38,13 +40,9 @@ const MAX_SLEEP_MINUTES = 960;
 const HISTORY_PAGE_SIZE = 50;
 
 /**
- * Shared section/modal-header eyebrow-badge shell. Extracted to eliminate an
- * 8x-duplicated className string (Daily Performance, 7-Day Calorie Adherence,
- * Macro Compliance, and every modal header eyebrow). Kept as a local constant
- * rather than the smaller `badge()` helper from styles/badges since these are
- * an intentionally larger px-4/py-2/text-xs pill, not the 11px tag-style badge.
+ * Clean structural section header typography (DS v2).
  */
-const SECTION_BADGE_CLASS = sectionHeadingPill("progress");
+const SECTION_BADGE_CLASS = `${FONT.display} text-base font-bold text-white tracking-tight`;
 
 interface ProgressScreenProps {
   answers: OnboardingAnswers;
@@ -355,9 +353,6 @@ export function ProgressScreen({
         hitProtein: false,
         hitCalories: false,
         score: 0,
-        pace: "Awaiting Data",
-        paceSub: "Log metrics to calculate physiological trajectory.",
-        paceColor: TEXT.tertiary,
       };
     }
     const todaySleep = sleepLogs.filter(s => isLogOnAdherenceDay(s, currentTime));
@@ -373,27 +368,7 @@ export function ProgressScreen({
     if (hitProtein) score += 25;
     if (hitCalories) score += 25;
     
-    let pace = "Awaiting Data";
-    let paceSub = "Log metrics to calculate physiological trajectory.";
-    let paceColor: string = TEXT.tertiary;
-
-    if (loggedMeals || loggedSleep) {
-      if (score >= 75) {
-        pace = "Optimal Pace";
-        paceSub = hitCalories ? "Energy balance strictly aligned with physique goals." : "Protein synthesis favored, excellent execution.";
-        paceColor = COLOR.success.text;
-      } else if (score >= 50) {
-        pace = "On Track";
-        paceSub = "Consistent, prioritize missing targets for acceleration.";
-        paceColor = COLOR.intelligence.text;
-      } else {
-        pace = "Execution Deficit";
-        paceSub = "Adherence low. Adjust your daily habits.";
-        paceColor = COLOR.warning.text;
-      }
-    }
-    
-    return { loggedMeals, loggedSleep, hitProtein, hitCalories, score, pace, paceSub, paceColor };
+    return { loggedMeals, loggedSleep, hitProtein, hitCalories, score };
   }, [todayLogs, sleepLogs, consumedCals, consumedPro, targetCals, targetPro, metrics]);
 
   const weightGraphData = React.useMemo(() => {
@@ -500,6 +475,107 @@ export function ProgressScreen({
     return sleepLogs.some(s => isLogOnAdherenceDay(s, currentTime));
   }, [sleepLogs, currentTime]);
 
+  // Plan vs Reality Evaluation (Contract Section 5)
+  const recoveryData = React.useMemo(() => {
+    return computeRecoveryData({
+      foodLogs,
+      sleepLogs,
+      weightLogs,
+      currentTime,
+      targetCals,
+      targetPro: biomechanics.macros.protein.grams,
+      targetCarbs: biomechanics.macros.carbs.grams,
+      targetFats: biomechanics.macros.fats.grams,
+      strategy: biomechanics.recommendedStrategy,
+      bodyweightFallback: answers.weight,
+    });
+  }, [foodLogs, sleepLogs, weightLogs, currentTime, targetCals, biomechanics, answers.weight]);
+
+  const adaptiveTargetReview = React.useMemo(() => {
+    return computeAdaptiveTargetReview(recoveryData, biomechanics.recommendedStrategy, targetCals);
+  }, [recoveryData, biomechanics.recommendedStrategy, targetCals]);
+
+  const progressDiagnosis = React.useMemo(() => {
+    return computeProgressDiagnosis({
+      recoveryData,
+      adaptiveTargetReview,
+      recommendedStrategy: biomechanics.recommendedStrategy,
+      targetCalories: targetCals,
+      targetProteinGrams: biomechanics.macros.protein.grams,
+      classification: biomechanics.classification,
+    });
+  }, [recoveryData, adaptiveTargetReview, biomechanics, targetCals]);
+
+  const planVsRealityPresentation = React.useMemo(() => {
+    const { diagnosis } = progressDiagnosis;
+    const rateUnit = isLbs ? "lbs/wk" : "kg/wk";
+    const toDisplayRate = (kgPerWeek: number) => {
+      const val = isLbs ? kgPerWeek * LBS_PER_KG : kgPerWeek;
+      return `${val >= 0 ? "+" : ""}${val.toFixed(2)} ${rateUnit}`;
+    };
+
+    const plannedWeeklyKg = biomechanics.weeklyRateKg ?? 0;
+    const plannedPaceDisplay = toDisplayRate(plannedWeeklyKg);
+
+    const hasTrend = recoveryData.hasReliableWeightTrend;
+    const actualWeeklyKg = recoveryData.weeklyWeightDelta;
+    const actualPaceDisplay = hasTrend ? toDisplayRate(actualWeeklyKg) : "--";
+
+    switch (diagnosis) {
+      case "Strong Alignment":
+        return {
+          badge: "On Track",
+          badgeVariant: "success" as const,
+          headline: "Progress Matches Your Plan",
+          explanation: "Your weight trend and daily intake agree. Keep your current targets steady.",
+          plannedPace: plannedPaceDisplay,
+          actualPace: actualPaceDisplay,
+          hasValidPace: hasTrend,
+        };
+      case "Trend Ahead of Plan":
+        return {
+          badge: "Ahead of Plan",
+          badgeVariant: "warning" as const,
+          headline: "Losing Faster Than Planned",
+          explanation: "Weight is dropping faster than planned. Make sure you hit your calorie target to protect muscle.",
+          plannedPace: plannedPaceDisplay,
+          actualPace: actualPaceDisplay,
+          hasValidPace: hasTrend,
+        };
+      case "Intake Off Target":
+        return {
+          badge: "A Little Slow",
+          badgeVariant: "warning" as const,
+          headline: "Progress Slower Than Planned",
+          explanation: "Weight is moving slower than target. Tighten up weekend food logging to stay on pace.",
+          plannedPace: plannedPaceDisplay,
+          actualPace: actualPaceDisplay,
+          hasValidPace: hasTrend,
+        };
+      case "Logging Mismatch":
+        return {
+          badge: "Off Track",
+          badgeVariant: "danger" as const,
+          headline: "Intake and Scale Disagree",
+          explanation: "Your logged calories don't match the scale trend. Check for unlogged snacks or drinks.",
+          plannedPace: plannedPaceDisplay,
+          actualPace: actualPaceDisplay,
+          hasValidPace: hasTrend,
+        };
+      case "Insufficient Data":
+      default:
+        return {
+          badge: "Calibrating",
+          badgeVariant: "neutral" as const,
+          headline: "Learning Your Rate",
+          explanation: "Log at least 7 days of food and weigh-ins so Vaelor can compare your plan to reality.",
+          plannedPace: plannedPaceDisplay,
+          actualPace: "--",
+          hasValidPace: false,
+        };
+    }
+  }, [progressDiagnosis, isLbs, biomechanics.weeklyRateKg, recoveryData]);
+
   const dashboardBody = React.useMemo(() => (
     <div className="relative z-10 flex flex-col space-y-8 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full pt-4">
 
@@ -515,10 +591,54 @@ export function ProgressScreen({
           </motion.h1>
         </div>
 
+        {/* Plan vs Reality Card (Contract Section 5) */}
+        <motion.div
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.1 }}
+          className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 space-y-4`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold font-display text-white tracking-tight">
+              Plan vs Reality
+            </h2>
+            <span className={badge(planVsRealityPresentation.badgeVariant)}>
+              {planVsRealityPresentation.badge}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <span className="text-xs font-medium text-zinc-400 block">
+                Planned Pace
+              </span>
+              <span className="text-xl font-bold font-display text-zinc-300 block mt-0.5">
+                {planVsRealityPresentation.plannedPace}
+              </span>
+            </div>
+            <div>
+              <span className="text-xs font-medium text-zinc-400 block">
+                Actual Pace
+              </span>
+              <span className={`text-3xl font-black font-display block mt-0.5 ${
+                planVsRealityPresentation.hasValidPace ? "text-white" : "text-zinc-500"
+              }`}>
+                {planVsRealityPresentation.actualPace}
+              </span>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-zinc-800/60">
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              {planVsRealityPresentation.explanation}
+            </p>
+          </div>
+        </motion.div>
+
         {/* Daily Performance + 7-Day Adherence: stacked on mobile, side-by-side from tablet up */}
         <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-6">
 
-        {/* Daily Performance â€” heading matches sibling section headers exactly */}
+        {/* Daily Performance */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -787,8 +907,8 @@ export function ProgressScreen({
             <div className="flex flex-col gap-2">
               <div className="flex justify-between items-center font-sans">
                 <span className={`text-xs ${TEXT.secondary} font-medium`}>Protein</span>
-                <span className={`text-xs ${TEXT.tertiary}`}>
-                  <span className={`${TEXT.primary} font-medium`}>{formatScore(consumedPro)}g</span> / {formatScore(targetPro)}g
+                <span className="text-xs">
+                  <span className={`${TEXT.primary} text-sm font-semibold`}>{formatScore(consumedPro)}g</span> <span className={TEXT.tertiary}>/ {formatScore(targetPro)}g</span>
                 </span>
               </div>
               <div className={`w-full h-2 bg-[var(--surface-default)] ${RADIUS.full} overflow-hidden relative`}>
@@ -805,8 +925,8 @@ export function ProgressScreen({
             <div className="flex flex-col gap-2">
               <div className="flex justify-between items-center font-sans">
                 <span className={`text-xs ${TEXT.secondary} font-medium`}>Carbs</span>
-                <span className={`text-xs ${TEXT.tertiary}`}>
-                  <span className={`${TEXT.primary} font-medium`}>{formatScore(consumedCarbs)}g</span> / {formatScore(targetCarbs)}g
+                <span className="text-xs">
+                  <span className={`${TEXT.primary} text-sm font-semibold`}>{formatScore(consumedCarbs)}g</span> <span className={TEXT.tertiary}>/ {formatScore(targetCarbs)}g</span>
                 </span>
               </div>
               <div className={`w-full h-2 bg-[var(--surface-default)] ${RADIUS.full} overflow-hidden relative`}>
@@ -823,8 +943,8 @@ export function ProgressScreen({
             <div className="flex flex-col gap-2">
               <div className="flex justify-between items-center font-sans">
                 <span className={`text-xs ${TEXT.secondary} font-medium`}>Fats</span>
-                <span className={`text-xs ${TEXT.tertiary}`}>
-                  <span className={`${TEXT.primary} font-medium`}>{formatScore(consumedFats)}g</span> / {formatScore(targetFats)}g
+                <span className="text-xs">
+                  <span className={`${TEXT.primary} text-sm font-semibold`}>{formatScore(consumedFats)}g</span> <span className={TEXT.tertiary}>/ {formatScore(targetFats)}g</span>
                 </span>
               </div>
               <div className={`w-full h-2 bg-[var(--surface-default)] ${RADIUS.full} overflow-hidden relative`}>
@@ -1388,6 +1508,7 @@ export function ProgressScreen({
     selectedWeekKey,
     onDeleteWeightLog,
     onDeleteSleepLog,
+    planVsRealityPresentation,
   ]);
 
   if (!metrics) return <div className={`flex flex-col h-full ${BACKGROUND.canvas}`} />;

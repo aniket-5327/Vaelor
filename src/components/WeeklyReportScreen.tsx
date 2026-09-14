@@ -7,7 +7,7 @@
 
 import React, { useState } from "react";
 import { motion } from "motion/react";
-import { FileText, Copy, Check, ArrowLeft } from "lucide-react";
+import { FileText, Copy, Check, ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { WeeklySnapshot } from "../types";
 import { FONT } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
@@ -106,8 +106,13 @@ export function WeeklyReportScreen({
   onScroll,
   onBack,
 }: WeeklyReportScreenProps) {
-  // Always render the latest completed week snapshot (the last element in our chronological array)
-  const latestSnapshot = snapshots.length > 0 ? snapshots[snapshots.length - 1] : null;
+  const [selectedWeekIndex, setSelectedWeekIndex] = useState<number>(() =>
+    snapshots.length > 0 ? snapshots.length - 1 : 0
+  );
+
+  const activeIndex = Math.min(Math.max(0, selectedWeekIndex), Math.max(0, snapshots.length - 1));
+  const currentSnapshot = snapshots.length > 0 ? snapshots[activeIndex] : null;
+  const isLatest = activeIndex === snapshots.length - 1;
 
   // Share Report state
   const [copied, setCopied] = useState(false);
@@ -147,7 +152,7 @@ export function WeeklyReportScreen({
   }
 
   function handleCopy() {
-    const text = generateReportText(latestSnapshot);
+    const text = generateReportText(currentSnapshot);
 
     // Modern path — guard for clipboard existence (undefined in insecure contexts).
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
@@ -166,7 +171,7 @@ export function WeeklyReportScreen({
     else markCopyFailed();
   }
 
-  if (!latestSnapshot) {
+  if (!currentSnapshot) {
     return (
       <div
         className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body} flex items-center justify-center`}
@@ -196,8 +201,8 @@ export function WeeklyReportScreen({
     );
   }
 
-  const factorDenom = latestSnapshot.availableDaysCount ?? 7;
-  const loggedDaysCount = latestSnapshot.totalLoggedDays ?? latestSnapshot.calAdherenceDays;
+  const factorDenom = currentSnapshot.availableDaysCount ?? 7;
+  const loggedDaysCount = currentSnapshot.totalLoggedDays ?? currentSnapshot.calAdherenceDays;
 
   // Score Breakdown — color is no longer per-category. A factor at or above 90%
   // of its 0-100 max is highlighted in the intelligence (purple) accent; anything
@@ -205,25 +210,25 @@ export function WeeklyReportScreen({
   const factors = [
     {
       label: "Sleep",
-      score: latestSnapshot.sleepScore,
-      sub: latestSnapshot.avgSleepHours > 0 ? `${latestSnapshot.avgSleepHours.toFixed(1)} hrs avg` : "No data",
+      score: currentSnapshot.sleepScore,
+      sub: currentSnapshot.avgSleepHours > 0 ? `${currentSnapshot.avgSleepHours.toFixed(1)} hrs avg` : "No data",
     },
     {
       label: "Nutrition",
-      score: latestSnapshot.nutritionScore,
-      sub: latestSnapshot.avgDailyCals > 0 ? `${Math.round(latestSnapshot.avgDailyCals)} kcal avg` : "No data",
+      score: currentSnapshot.nutritionScore,
+      sub: currentSnapshot.avgDailyCals > 0 ? `${Math.round(currentSnapshot.avgDailyCals)} kcal avg` : "No data",
     },
     {
       label: "Consistency",
-      score: latestSnapshot.consistencyScore,
-      sub: `${loggedDaysCount}/${factorDenom} days logged${latestSnapshot.isPartialWeek ? " (initial week)" : ""}`,
+      score: currentSnapshot.consistencyScore,
+      sub: `${loggedDaysCount}/${factorDenom} days logged${currentSnapshot.isPartialWeek ? " (initial week)" : ""}`,
     },
     {
       label: "Recovery Score",
-      score: latestSnapshot.finalScore,
-      sub: latestSnapshot.sleepScore === 0 && latestSnapshot.nutritionScore === 0
+      score: currentSnapshot.finalScore,
+      sub: currentSnapshot.sleepScore === 0 && currentSnapshot.nutritionScore === 0
         ? "No recovery data"
-        : `${Math.round(latestSnapshot.finalScore)}/100 overall`,
+        : `${Math.round(currentSnapshot.finalScore)}/100 overall`,
     },
   ];
 
@@ -235,19 +240,70 @@ export function WeeklyReportScreen({
     >
       <div className="px-6 flex flex-col gap-5 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto">
 
-        {/* ── SECTION 1: Week Header ── */}
-        <div className="pt-2">
+        {/* ── SECTION 1: Week Header & History Navigator ── */}
+        <div className="pt-2 flex flex-col gap-4">
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: EASE }}
-            className="flex items-center gap-3 mb-2"
+            className="flex items-center justify-between gap-3 mb-1"
           >
-            <BackButton onBack={onBack} />
-            <h1 className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary}`}>
-              Weekly Report
-            </h1>
+            <div className="flex items-center gap-3">
+              <BackButton onBack={onBack} />
+              <h1 className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary}`}>
+                Weekly Report
+              </h1>
+            </div>
+            {isLatest && (
+              <span className={badge('intelligence')}>
+                Latest
+              </span>
+            )}
           </motion.div>
+
+          {/* Week History Navigator (when multiple snapshots exist) */}
+          {snapshots.length > 1 && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: EASE, delay: 0.05 }}
+              className={`flex items-center justify-between ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} p-1.5`}
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedWeekIndex(prev => Math.max(0, prev - 1))}
+                disabled={activeIndex === 0}
+                aria-label="Previous week"
+                className={`min-h-[44px] min-w-[44px] px-3 py-2 flex items-center gap-1.5 ${RADIUS.sm} ${TEXT.secondary} hover:${TEXT.primary} hover:${SURFACE.default} disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-medium`}
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Prev</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <span className={`${FONT.body} text-xs font-semibold ${TEXT.primary}`}>
+                  Week {activeIndex + 1} of {snapshots.length}
+                </span>
+                <span className={`${TEXT.tertiary} text-xs`}>•</span>
+                <span className={`${FONT.body} text-xs ${TEXT.secondary}`}>
+                  {currentSnapshot.label}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedWeekIndex(prev => Math.min(snapshots.length - 1, prev + 1))}
+                disabled={activeIndex === snapshots.length - 1}
+                aria-label="Next week"
+                className={`min-h-[44px] min-w-[44px] px-3 py-2 flex items-center gap-1.5 ${RADIUS.sm} ${TEXT.secondary} hover:${TEXT.primary} hover:${SURFACE.default} disabled:opacity-30 disabled:pointer-events-none transition-all text-xs font-medium`}
+              >
+                <span>Next</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </motion.div>
+          )}
+
+          {/* Snapshot metadata row */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -255,21 +311,21 @@ export function WeeklyReportScreen({
             className="flex items-center justify-between"
           >
             <div className="flex flex-col">
-              <span className={`${FONT.body} text-sm font-medium ${TEXT.secondary}`}>{latestSnapshot.label}</span>
+              <span className={`${FONT.body} text-sm font-medium ${TEXT.secondary}`}>{currentSnapshot.label}</span>
               <span className={TYPE.body.secondary}>
-                {latestSnapshot.dayRange}
-                {latestSnapshot.isPartialWeek && " • Partial Initial Week"}
+                {currentSnapshot.dayRange}
+                {currentSnapshot.isPartialWeek && " • Partial Initial Week"}
               </span>
             </div>
-            <span className={badge(latestSnapshot.dataConfidencePct >= 70 ? 'success' : latestSnapshot.dataConfidencePct >= 40 ? 'warning' : 'neutral')}>
-              {latestSnapshot.foodDaysCount !== undefined && latestSnapshot.sleepDaysCount !== undefined ? (
-                latestSnapshot.sleepDaysCount > 0 && latestSnapshot.foodDaysCount > 0
-                  ? `${latestSnapshot.foodDaysCount}d Food • ${latestSnapshot.sleepDaysCount}d Sleep`
-                  : latestSnapshot.foodDaysCount > 0
-                  ? `${latestSnapshot.foodDaysCount}d Food Logged`
-                  : `${latestSnapshot.sleepDaysCount}d Sleep Tracked`
+            <span className={badge(currentSnapshot.dataConfidencePct >= 70 ? 'success' : currentSnapshot.dataConfidencePct >= 40 ? 'warning' : 'neutral')}>
+              {currentSnapshot.foodDaysCount !== undefined && currentSnapshot.sleepDaysCount !== undefined ? (
+                currentSnapshot.sleepDaysCount > 0 && currentSnapshot.foodDaysCount > 0
+                  ? `${currentSnapshot.foodDaysCount}d Food • ${currentSnapshot.sleepDaysCount}d Sleep`
+                  : currentSnapshot.foodDaysCount > 0
+                  ? `${currentSnapshot.foodDaysCount}d Food Logged`
+                  : `${currentSnapshot.sleepDaysCount}d Sleep Tracked`
               ) : (
-                `${latestSnapshot.dataConfidencePct}% data`
+                `${loggedDaysCount}/${factorDenom} days logged`
               )}
             </span>
           </motion.div>
@@ -289,12 +345,12 @@ export function WeeklyReportScreen({
             Week in Review
           </p>
           <p className={`${FONT.display} text-xl font-semibold ${TEXT.primary} leading-snug tracking-tight`}>
-            {latestSnapshot.oneSentence}
+            {currentSnapshot.oneSentence}
           </p>
         </motion.div>
 
         {/* ── SECTION 3: Weekly Story — coach paragraph ── */}
-        {latestSnapshot.coachParagraph && (
+        {currentSnapshot.coachParagraph && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -306,7 +362,7 @@ export function WeeklyReportScreen({
             </p>
             <div className={`${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} px-5 py-5`}>
               <p className={`${FONT.body} text-sm ${TEXT.secondary} leading-[1.7]`}>
-                {latestSnapshot.coachParagraph}
+                {currentSnapshot.coachParagraph}
               </p>
             </div>
           </motion.div>
@@ -318,7 +374,7 @@ export function WeeklyReportScreen({
         <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-6 items-start">
 
         {/* ── SECTION 4: Nutrition Summary ── */}
-        {latestSnapshot.avgDailyCals > 0 && (
+        {currentSnapshot.avgDailyCals > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -335,17 +391,17 @@ export function WeeklyReportScreen({
                 <div className="flex items-baseline justify-between">
                   <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Avg Calories</span>
                   <div className="flex items-center gap-2">
-                    <span className={`${FONT.body} text-sm ${TEXT.primary} tabular-nums`}>
-                      {Math.round(latestSnapshot.avgDailyCals)} kcal
+                    <span className={`${FONT.body} text-base font-semibold ${TEXT.primary} tabular-nums`}>
+                      {Math.round(currentSnapshot.avgDailyCals)} kcal
                     </span>
-                    <span className={badge(Math.abs(latestSnapshot.calDelta) <= 100 ? 'success' : 'warning')}>
-                      {latestSnapshot.calDelta > 0 ? "+" : ""}{latestSnapshot.calDelta}
+                    <span className={badge(Math.abs(currentSnapshot.calDelta) <= 100 ? 'success' : 'warning')}>
+                      {currentSnapshot.calDelta > 0 ? "+" : ""}{currentSnapshot.calDelta}
                     </span>
                   </div>
                 </div>
                 <div className={`flex items-center justify-between ${TYPE.body.secondary}`}>
-                  <span>Target {Math.round(latestSnapshot.targetCals)} kcal</span>
-                  <span>{latestSnapshot.calAdherenceDays}/{factorDenom} days on target</span>
+                  <span>Target {Math.round(currentSnapshot.targetCals)} kcal</span>
+                  <span>{currentSnapshot.calAdherenceDays}/{factorDenom} days on target</span>
                 </div>
               </div>
 
@@ -356,37 +412,37 @@ export function WeeklyReportScreen({
                 <div className="flex items-baseline justify-between">
                   <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Avg Protein</span>
                   <div className="flex items-center gap-2">
-                    <span className={`${FONT.body} text-sm ${latestSnapshot.proDelta >= -15 ? TEXT.primary : COLOR.danger.text} tabular-nums`}>
-                      {Math.round(latestSnapshot.avgDailyPro)}g
+                    <span className={`${FONT.body} text-base font-semibold ${currentSnapshot.proDelta >= -15 ? TEXT.primary : COLOR.danger.text} tabular-nums`}>
+                      {Math.round(currentSnapshot.avgDailyPro)}g
                     </span>
-                    <span className={badge(latestSnapshot.proDelta >= -15 ? 'success' : 'danger')}>
-                      {latestSnapshot.proDelta > 0 ? "+" : ""}{latestSnapshot.proDelta}g
+                    <span className={badge(currentSnapshot.proDelta >= -15 ? 'success' : 'danger')}>
+                      {currentSnapshot.proDelta > 0 ? "+" : ""}{currentSnapshot.proDelta}g
                     </span>
                   </div>
                 </div>
                 <div className={`flex items-center justify-between ${TYPE.body.secondary}`}>
-                  <span>Target {Math.round(latestSnapshot.targetPro)}g</span>
-                  <span>{latestSnapshot.proAdherenceDays}/{factorDenom} days on target</span>
+                  <span>Target {Math.round(currentSnapshot.targetPro)}g</span>
+                  <span>{currentSnapshot.proAdherenceDays}/{factorDenom} days on target</span>
                 </div>
               </div>
 
               {/* Carbs + Fats secondary */}
-              {(latestSnapshot.avgDailyCarbs > 0 || latestSnapshot.avgDailyFats > 0) && (
+              {(currentSnapshot.avgDailyCarbs > 0 || currentSnapshot.avgDailyFats > 0) && (
                 <>
                   <div className={`h-px ${SURFACE.default}`} />
                   <div className="grid grid-cols-2 gap-4">
                     <div className="flex flex-col gap-1">
                       <span className={TYPE.body.secondary}>Avg Carbs</span>
                       <span className={`${FONT.body} text-xs ${TEXT.tertiary} tabular-nums`}>
-                        {Math.round(latestSnapshot.avgDailyCarbs)}g
-                        <span className={TEXT.disabled}> / {Math.round(latestSnapshot.targetCarbs)}g</span>
+                        {Math.round(currentSnapshot.avgDailyCarbs)}g
+                        <span className={TEXT.disabled}> / {Math.round(currentSnapshot.targetCarbs)}g</span>
                       </span>
                     </div>
                     <div className="flex flex-col gap-1">
                       <span className={TYPE.body.secondary}>Avg Fats</span>
                       <span className={`${FONT.body} text-xs ${TEXT.tertiary} tabular-nums`}>
-                        {Math.round(latestSnapshot.avgDailyFats)}g
-                        <span className={TEXT.disabled}> / {Math.round(latestSnapshot.targetFats)}g</span>
+                        {Math.round(currentSnapshot.avgDailyFats)}g
+                        <span className={TEXT.disabled}> / {Math.round(currentSnapshot.targetFats)}g</span>
                       </span>
                     </div>
                   </div>
@@ -397,9 +453,9 @@ export function WeeklyReportScreen({
         )}
 
         {/* ── SECTION: Training Execution ── */}
-        {latestSnapshot.trainingSummary && latestSnapshot.trainingSummary.hasTrainingData && (
+        {currentSnapshot.trainingSummary && currentSnapshot.trainingSummary.hasTrainingData && (
           (() => {
-            const ts = latestSnapshot.trainingSummary;
+            const ts = currentSnapshot.trainingSummary;
             const isEligible = ts.isEligible ?? (ts.workoutsCompleted >= 3);
             const volumeStatus = classifyVolumeAdherence(ts);
             return (
@@ -417,7 +473,7 @@ export function WeeklyReportScreen({
                     <div className="flex items-baseline justify-between">
                       <span className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Volume Adherence</span>
                       <div className="flex items-center gap-2">
-                        <span className={`${FONT.body} text-sm ${TEXT.primary} tabular-nums`}>
+                        <span className={`${FONT.body} text-base font-semibold ${TEXT.primary} tabular-nums`}>
                           {ts.totalSetsPerformed} sets
                         </span>
                         {isEligible ? (
@@ -458,7 +514,7 @@ export function WeeklyReportScreen({
         )}
 
         {/* ── SECTION 5: Issues This Week ── */}
-        {latestSnapshot.warnings.length > 0 && (
+        {currentSnapshot.warnings.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -469,7 +525,7 @@ export function WeeklyReportScreen({
               Issues This Week
             </p>
             <div className="flex flex-col gap-2">
-              {latestSnapshot.warnings.map((w, i) => (
+              {currentSnapshot.warnings.map((w, i) => (
                 <div
                   key={i}
                   className={`${RADIUS.md} border ${COLOR.intelligence.border} ${COLOR.intelligence.tint} px-4 py-3 flex items-start gap-3`}
@@ -506,7 +562,7 @@ export function WeeklyReportScreen({
               Why This Week Scored What It Did
             </p>
             <span className={`${FONT.body} text-xs ${TEXT.disabled} tabular-nums`}>
-              {latestSnapshot.finalScore}/100
+              {currentSnapshot.finalScore}/100
             </span>
           </div>
           <div className="grid grid-cols-2 @[1280px]:grid-cols-4 gap-2">
@@ -541,7 +597,7 @@ export function WeeklyReportScreen({
         </motion.div>
 
         {/* ── SECTION 7: Primary Focus Next Week (single card, no list) ── */}
-        {latestSnapshot.topActions.length > 0 && (
+        {currentSnapshot.topActions.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -553,14 +609,14 @@ export function WeeklyReportScreen({
             </p>
             <div className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} ${LAYOUT.cardPadding} flex flex-col gap-3`}>
               <span className={TYPE.subheading}>
-                {latestSnapshot.topActions[0].title}
+                {currentSnapshot.topActions[0].title}
               </span>
               <span className={`${TYPE.body.secondary} leading-relaxed`}>
-                {latestSnapshot.topActions[0].context}
+                {currentSnapshot.topActions[0].context}
               </span>
               <div className={`h-px ${SURFACE.default}`} />
               <span className={`${FONT.body} text-xs ${TEXT.secondary} leading-relaxed`}>
-                {latestSnapshot.topActions[0].action}
+                {currentSnapshot.topActions[0].action}
               </span>
             </div>
           </motion.div>

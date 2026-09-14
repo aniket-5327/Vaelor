@@ -63,13 +63,22 @@ export interface SectionHeadingProps {
   children: React.ReactNode;
   variant?: SectionHeadingVariant;
   className?: string;
+  asTitle?: boolean;
 }
 
 export function SectionHeading({
   children,
   variant = "nutrition",
   className = "",
+  asTitle = false,
 }: SectionHeadingProps) {
+  if (asTitle) {
+    return (
+      <h2 className={`${FONT.display} text-base font-bold text-white tracking-tight ${className}`}>
+        {children}
+      </h2>
+    );
+  }
   return (
     <span className={`${sectionHeadingPill(variant)} ${className}`}>
       {children}

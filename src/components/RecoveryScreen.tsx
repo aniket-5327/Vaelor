@@ -192,173 +192,74 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
     },
   };
 
-  // Dynamic 5-question info content grounded in active user data
-  interface MetricQuestionAnswer {
-    question: string;
-    answer: string;
+  // Dynamic coach info content grounded in active user data
+  interface FactorInsight {
+    title: string;
+    icon: React.ReactNode;
+    summary: string;
+    action: string;
   }
 
-  const getDynamicInfoData = (key: FactorKey): { title: string; icon: React.ReactNode; qa: MetricQuestionAnswer[] } => {
+  const getDynamicInfoData = (key: FactorKey): FactorInsight => {
     switch (key) {
       case "sleep":
         return {
-          title: "Sleep Readiness Assessment",
+          title: "Sleep Readiness",
           icon: <Moon className="w-4 h-4" />,
-          qa: [
-            {
-              question: "1. What happened?",
-              answer: "Sleep Readiness is evaluated over your rolling 7-day window, weighted at 35% of your total Recovery Score.",
-            },
-            {
-              question: "2. Why did Vaelor classify it this way?",
-              answer: recoveryData.isLocked
-                ? "Your sleep status is currently calibrating while initial tracking data builds."
-                : recoveryData.avgSleepHours > 0
-                ? `Your sleep score is ${recoveryData.sleepScore}%. You averaged ${recoveryData.avgSleepHours.toFixed(1)} hours per night with ${recoveryData.nightsAbove7}/7 nights meeting the 7+ hour threshold.`
-                : "Your sleep score is 0% because no sleep sessions have been logged in the past 7 days.",
-            },
-            {
-              question: "3. Which user data caused the classification?",
-              answer: recoveryData.recentSleep.length > 0
-                ? `${recoveryData.recentSleep.length} sleep session(s) recorded in the 7-day window. Primary factor: ${recoveryData.sleepIssueType === "consistency" ? "Schedule inconsistency across nights." : recoveryData.sleepIssueType === "duration" ? "Nightly duration below the 7-hour target." : "Consistent duration and regular schedule timing."}`
-                : "Zero sleep logs recorded in the rolling 7-day period. Unlogged nights count as zero hours.",
-            },
-            {
-              question: "4. How confident is Vaelor?",
-              answer: `${recoveryData.recentSleep.length >= 5 ? 'High confidence (5+ nights logged).' : recoveryData.recentSleep.length >= 3 ? 'Medium confidence (3–4 nights logged).' : 'Low confidence (<3 nights logged).'} ${recoveryData.sleepScore >= 75 ? 'Sufficient sleep supports physiological recovery and systemic readiness.' : 'Insufficient sleep elevates systemic fatigue.'}`,
-            },
-            {
-              question: "5. What should the user do?",
-              answer: recoveryData.sleepScore >= 75
-                ? "Maintain your regular sleep and wake timing to preserve current recovery momentum."
-                : "Target an earlier wind-down tonight to log at least 7.5 to 8 hours and stabilize your sleep schedule.",
-            },
-          ],
+          summary: recoveryData.isLocked
+            ? "Your sleep baseline is learning while initial tracking data builds."
+            : recoveryData.avgSleepHours > 0
+            ? `You're averaging ${recoveryData.avgSleepHours.toFixed(1)} hrs across ${recoveryData.recentSleep.length} logged night${recoveryData.recentSleep.length !== 1 ? 's' : ''} (${recoveryData.nightsAbove7}/7 hitting 7+ hrs). ${recoveryData.sleepIssueType === "consistency" ? "Varying sleep times are holding back your recovery." : recoveryData.sleepIssueType === "duration" ? "Shorter duration is limiting your physical recovery." : "Consistent timing and solid duration are driving strong recovery."}`
+            : "No sleep logged in the last 7 days. Tracking sleep gives you accurate readiness scoring.",
+          action: recoveryData.sleepScore >= 75
+            ? "Keep your sleep and wake schedule locked in to maintain recovery momentum."
+            : "Aim for an earlier wind-down tonight to bank at least 7.5 to 8 hours.",
         };
       case "consistency":
         return {
-          title: "Tracking Consistency Assessment",
+          title: "Tracking Consistency",
           icon: <ShieldCheck className="w-4 h-4" />,
-          qa: [
-            {
-              question: "1. What happened?",
-              answer: "Tracking Consistency measures logging density across sleep, meals, and bodyweight over the last 7 days, weighted at 20% of your total Recovery Score.",
-            },
-            {
-              question: "2. Why did Vaelor classify it this way?",
-              answer: recoveryData.isLocked
-                ? "Consistency is calibrating while tracking density builds across your first 7 days."
-                : `Your consistency score is ${recoveryData.consistencyScore}%, derived from ${recoveryData.loggedDays.size} out of 7 days with active logs.`,
-            },
-            {
-              question: "3. Which user data caused the classification?",
-              answer: `Active logged days: ${recoveryData.loggedDays.size}/7 days. Sleep logs: ${recoveryData.hasSleepData ? 'Present' : 'Missing'} · Nutrition logs: ${recoveryData.hasFoodData ? 'Present' : 'Missing'} · Weight logs: ${recoveryData.hasWeightData ? 'Present' : 'Missing'}.`,
-            },
-            {
-              question: "4. How confident is Vaelor?",
-              answer: `${recoveryData.loggedDays.size >= 5 ? 'High confidence (dense logging data).' : recoveryData.loggedDays.size >= 3 ? 'Medium confidence (partial logging).' : 'Low confidence (sparse logging).'} Incomplete logs reduce diagnostic precision. Unlogged days represent unknown data rather than physiological zero.`,
-            },
-            {
-              question: "5. What should the user do?",
-              answer: recoveryData.consistencyScore >= 75
-                ? "Continue daily tracking across meals, sleep, and weight to keep diagnostic precision high."
-                : "Log remaining meals and tonight's sleep to build continuous multi-day calibration density.",
-            },
-          ],
+          summary: recoveryData.isLocked
+            ? "Consistency is building as you track your first week."
+            : `You've logged ${recoveryData.loggedDays.size} of the last 7 days (${recoveryData.consistencyScore}% consistency). Daily tracking keeps your targets accurate and responsive to real progress.`,
+          action: recoveryData.consistencyScore >= 75
+            ? "Keep up daily logging across meals, sleep, and workouts."
+            : "Log remaining meals and tonight's sleep to keep your plan precise.",
         };
       case "primaryLimiter":
         return {
-          title: "Primary Limiter Assessment",
+          title: "Recovery Bottleneck",
           icon: <Brain className="w-4 h-4" />,
-          qa: [
-            {
-              question: "1. What happened?",
-              answer: `Primary Limiter identified: "${progressExplanation.primaryDriver}".`,
-            },
-            {
-              question: "2. Why did Vaelor classify it this way?",
-              answer: progressExplanation.primaryDriver !== "Insufficient Data"
-                ? `Cross-analysis of recovery (${recoveryData.finalScore}/100), nutrition adherence, and training exposure indicates this is your leading constraint.`
-                : "Primary Limiter requires sufficient tracking data to isolate an authoritative bottleneck.",
-            },
-            {
-              question: "3. Which user data caused the classification?",
-              answer: progressExplanation.explanation,
-            },
-            {
-              question: "4. How confident is Vaelor?",
-              answer: `Confidence: ${progressExplanation.confidence}. Evaluated across ${recoveryData.loggedDays.size}/7 recovery days and ${trainingIntelligence.frequencyDisplay}.`,
-            },
-            {
-              question: "5. What should the user do?",
-              answer: progressDiagnosis.action || "Follow your coaching insights and maintain consistent daily logging.",
-            },
-          ],
+          summary: progressExplanation.primaryDriver !== "Insufficient Data"
+            ? `${progressExplanation.primaryDriver}: ${progressExplanation.explanation}`
+            : "We need a few more days of consistent logs to pinpoint your main limiter.",
+          action: progressDiagnosis.action || "Follow your coaching plan and log daily to keep recommendations sharp.",
         };
       case "trainingReadiness":
         return {
-          title: "Training & Readiness Assessment",
+          title: "Training Readiness",
           icon: <Dumbbell className="w-4 h-4" />,
-          qa: [
-            {
-              question: "1. What is Training & Readiness?",
-              answer: "Training & Readiness synthesizes your systemic recovery score, recent lifting progression, session volume density, and nutritional support to answer what you should do in your upcoming workout.",
-            },
-            {
-              question: "2. Why did Vaelor assign this state?",
-              answer: trainingIntelligence.readinessReason || "Assessing recent workout volume and recovery capacity.",
-            },
-            {
-              question: "3. What data influenced this decision?",
-              answer: `Recent working volume: ${trainingIntelligence.totalSetsPerformed} sets (${trainingIntelligence.avgSetsPerSession} sets/session) · Progression: ${trainingIntelligence.progressionState} · Nutrition: ${trainingIntelligence.nutritionSupport} · Recovery Score: ${Math.round(recoveryData.finalScore)}%.`,
-            },
-            {
-              question: "4. How confident is Vaelor?",
-              answer: `${trainingIntelligence.decisionConfidence} confidence (${trainingIntelligence.confidenceReason}). Incomplete or calibrating data reduces decision confidence and favors conservative volume.`,
-            },
-            {
-              question: "5. What should you do next?",
-              answer: trainingIntelligence.recommendedAction || "Follow your scheduled workout with consistent execution.",
-            },
-          ],
+          summary: `${trainingIntelligence.readinessReason || "Assessing recent workout volume and recovery capacity."} You've completed ${trainingIntelligence.totalSetsPerformed} sets recently with ${trainingIntelligence.nutritionSupport ? trainingIntelligence.nutritionSupport.toLowerCase() : 'supportive'} nutrition support.`,
+          action: trainingIntelligence.recommendedAction || "Follow your scheduled workout with solid form and focus.",
         };
       case "adaptiveTarget": {
         const calDelta = review.recommendedCalories - review.currentCalories;
         const deltaStr = calDelta > 0 ? `+${calDelta}` : `${calDelta}`;
         return {
-          title: "Adaptive Target Assessment",
+          title: "Adaptive Target Review",
           icon: <Target className="w-4 h-4" />,
-          qa: [
-            {
-              question: "1. What happened?",
-              answer: `Adaptive Target audited your energy balance and metabolic expenditure: Verdict is "${review.verdict}".`,
-            },
-            {
-              question: "2. Why did Vaelor classify it this way?",
-              answer: review.isAvailable
-                ? `Current target is ${review.currentCalories} kcal vs recommended ${review.recommendedCalories} kcal (${deltaStr} kcal adjustment).`
-                : "Review is calibrating while tracking density builds.",
-            },
-            {
-              question: "3. Which user data caused the classification?",
-              answer: `${review.evidenceWeightTrend} · ${review.evidenceCalorieAdherence} · ${review.evidenceRecoveryScore} · ${review.evidenceTrainingLoad || 'Training load: Not measured'}`,
-            },
-            {
-              question: "4. How confident is Vaelor?",
-              answer: `Confidence: ${review.severity === 'GREEN' ? 'High' : review.severity === 'GRAY' ? 'Low' : 'Moderate'}. ${review.expectedImpactText}`,
-            },
-            {
-              question: "5. What should the user do?",
-              answer: `${review.recommendationText}. ${review.reasonText}`,
-            },
-          ],
+          summary: review.isAvailable
+            ? `Your current target is ${review.currentCalories} kcal vs recommended ${review.recommendedCalories} kcal (${deltaStr} kcal). ${review.expectedImpactText}`
+            : "Target review will calibrate as you log more days.",
+          action: `${review.recommendationText}. ${review.reasonText}`,
         };
       }
       default:
         return {
           title: "Recovery Assessment",
           icon: <Activity className="w-4 h-4" />,
-          qa: [],
+          summary: "Track your sleep and nutrition daily to unlock detailed recovery insights.",
+          action: "Log today's activities to update your score.",
         };
     }
   };
@@ -423,7 +324,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               Recovery Insights
             </span>
             <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
-              Combines your sleep quality, nutritional adherence, logging consistency, and physiological trends into a single readiness signal, so you always know whether to push or recover.
+              Combines your sleep, nutrition, logging consistency, and recovery trends into a clear daily readiness score, so you always know whether to push or recover.
             </p>
           </div>
         </motion.div>
@@ -470,13 +371,13 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             </div>
           </div>
           <div className="mt-4 flex flex-col items-center gap-3 max-w-xs mx-auto text-center">
-            <SectionHeading variant="recovery">
+            <SectionHeading asTitle variant="recovery">
               Recovery Score
             </SectionHeading>
             <span className={`${TYPE.body.secondary} text-center`}>
               {(!recoveryData.isLocked && recoveryData.isStale)
                 ? "Your logging has paused, so this score is on hold. Log sleep and meals again to refresh it."
-                : "Measures recovery quality, nutritional adherence, consistency, and physiological preparedness."}
+                : "Measures sleep quality, nutrition, logging consistency, and daily readiness."}
             </span>
           </div>
         </motion.div>
@@ -497,12 +398,12 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
 
               {/* Header row */}
               <div className="flex items-center justify-between relative z-10">
-                <div className={`inline-flex items-center gap-2 px-2 py-1 ${RADIUS.full} ${COLOR.warning.tint} border ${COLOR.warning.border}`}>
+                <div className={`inline-flex items-center gap-2 px-2.5 py-1 ${RADIUS.full} ${COLOR.warning.tint} border ${COLOR.warning.border}`}>
                   <div className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} animate-pulse`} />
-                  <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${COLOR.warning.text} font-semibold`}>Setting Up</span>
+                  <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${COLOR.warning.text} font-semibold`}>Learning Your Baseline</span>
                 </div>
                 <span className={TYPE.body.secondary}>
-                  {Math.round((recoveryData.calibrationProgressDays / recoveryData.calibrationRequiredDays) * 100)}% complete
+                  {recoveryData.calibrationProgressDays}/7 days logged
                 </span>
               </div>
 
@@ -512,20 +413,31 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                   Day {recoveryData.calibrationProgressDays} of {recoveryData.calibrationRequiredDays}
                 </span>
                 <span className={TYPE.body.secondary}>
-                  {recoveryData.calibrationRequiredDays - recoveryData.calibrationProgressDays > 0
-                    ? `Full analysis unlocks in ${recoveryData.calibrationRequiredDays - recoveryData.calibrationProgressDays} more day${recoveryData.calibrationRequiredDays - recoveryData.calibrationProgressDays !== 1 ? 's' : ''} of tracking`
-                    : 'Finalising recovery analysis…'}
+                  {recoveryData.calibrationProgressDays <= 2
+                    ? "Building initial baseline. Track sleep and nutrition daily."
+                    : recoveryData.calibrationProgressDays <= 4
+                    ? "Baseline forming. Sleep patterns becoming clear."
+                    : recoveryData.calibrationProgressDays <= 6
+                    ? "Almost calibrated. Full recovery precision unlocks soon."
+                    : "Baseline established."}
                 </span>
               </div>
 
-              {/* Progress bar */}
-              <div className={`h-1.5 w-full ${RADIUS.full} ${SURFACE.default} overflow-hidden relative z-10`}>
-                <motion.div
-                  className={`h-full ${RADIUS.full} bg-gradient-to-r from-[var(--progress-fill-warning-from)] to-[var(--progress-fill-warning-to)]`}
-                  initial={{ width: 0 }}
-                  animate={{ width: `${(recoveryData.calibrationProgressDays / recoveryData.calibrationRequiredDays) * 100}%` }}
-                  transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1], delay: 0.4 }}
-                />
+              {/* 7-Segment Progress Bar */}
+              <div className="grid grid-cols-7 gap-1.5 w-full relative z-10">
+                {Array.from({ length: 7 }).map((_, i) => {
+                  const isFilled = i < recoveryData.calibrationProgressDays;
+                  return (
+                    <div
+                      key={i}
+                      className={`h-1.5 ${RADIUS.full} transition-all duration-500 ${
+                        isFilled
+                          ? "bg-[var(--color-warning)]"
+                          : `${SURFACE.default} border ${BORDER.hairline}`
+                      }`}
+                    />
+                  );
+                })}
               </div>
             </div>
 
@@ -595,7 +507,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             {/* Explanation */}
             <div className={`px-4 py-3 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
               <p className={`${TYPE.body.secondary} leading-relaxed`}>
-                7 days of combined sleep and nutrition logs are required to generate your first Recovery Readiness score. Keep tracking — insights improve with every entry.
+                7 days of combined sleep and nutrition logs build your personal recovery baseline. Keep tracking — insights become sharper with every entry.
               </p>
             </div>
           </motion.div>
@@ -610,8 +522,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             className="flex flex-col gap-3"
           >
             <div className="flex items-center justify-between">
-              <SectionHeading variant="recovery">
-                Active Physiological Warnings
+              <SectionHeading asTitle variant="recovery">
+                Active Recovery Warnings
               </SectionHeading>
               <button
                 type="button"
@@ -645,7 +557,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                       {w.action && (
                         <div className={`mt-2 pt-2 border-t ${isCritical ? 'border-red-500/20' : 'border-amber-500/20'} flex items-start gap-1.5`}>
                           <span className={`text-[10px] font-bold tracking-wider uppercase ${isCritical ? COLOR.danger.text : COLOR.warning.text} shrink-0 mt-0.5`}>
-                            Protocol:
+                            Action:
                           </span>
                           <span className={`text-xs ${TEXT.primary} leading-relaxed`}>
                             {w.action}
@@ -715,7 +627,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
         >
           {/* Recovery Insights — unified heading for Primary Limiter & Adaptive Target */}
           <div className="mt-2">
-            <SectionHeading variant="recovery">
+            <SectionHeading asTitle variant="recovery">
               Recovery Insights
             </SectionHeading>
           </div>
@@ -852,7 +764,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                     <Brain className={`w-3 h-3 ${COLOR.intelligence.text}`} />
                   </div>
                   <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
-                    Primary Limiter &amp; Diagnosis
+                    Recovery Bottleneck
                   </span>
                 </div>
                 <button
@@ -877,9 +789,6 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 <div className={`space-y-3 border-t ${BORDER.hairline} pt-5`}>
                   <div className="flex items-center justify-between">
                     <h3 className={TYPE.label}>Calorie ↔ Weight Analysis</h3>
-                    <span className={`text-[11px] font-medium ${SURFACE.subtle} border ${BORDER.hairline} px-2 py-0.5 ${RADIUS.full} ${TEXT.secondary}`}>
-                      {progressDiagnosis.confidence} Confidence
-                    </span>
                   </div>
                   <h2 className={`${TYPE.heading.section} leading-snug`}>{progressDiagnosis.diagnosis}</h2>
                   <p className={`${FONT.body} font-normal text-xs leading-relaxed ${TEXT.primary}`}>
@@ -887,12 +796,12 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                   </p>
                   <div className={`p-3.5 ${BACKGROUND.raised} border ${BORDER.hairline} ${RADIUS.md} space-y-2`}>
                     <div className="flex items-start gap-1.5">
-                      <span className={`text-[10px] font-bold uppercase tracking-wider ${TEXT.tertiary} shrink-0 mt-0.5`}>Evidence:</span>
+                      <span className={`text-[10px] font-bold uppercase tracking-wider ${TEXT.tertiary} shrink-0 mt-0.5`}>Context:</span>
                       <span className={`${FONT.body} text-xs ${TEXT.secondary} leading-relaxed`}>{progressDiagnosis.signal}</span>
                     </div>
                     {progressDiagnosis.action && (
                       <div className={`flex items-start gap-1.5 pt-2 border-t ${BORDER.hairline}`}>
-                        <span className={`text-[10px] font-bold uppercase tracking-wider ${COLOR.intelligence.text} shrink-0 mt-0.5`}>Directive:</span>
+                        <span className={`text-[10px] font-bold uppercase tracking-wider ${COLOR.intelligence.text} shrink-0 mt-0.5`}>Action:</span>
                         <span className={`${FONT.body} text-xs ${TEXT.primary} font-medium leading-relaxed`}>{progressDiagnosis.action}</span>
                       </div>
                     )}
@@ -965,13 +874,6 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                     <span className={badge(readinessBadgeVariant)}>
                       {trainingIntelligence.readinessLabel ?? 'Calibrate'}
                     </span>
-                    <span className={`text-[10px] font-semibold uppercase px-2 py-0.5 ${RADIUS.full} border ${
-                      trainingIntelligence.decisionConfidence === 'High' ? `${COLOR.intelligence.tint} ${COLOR.intelligence.text} border ${COLOR.intelligence.border}` :
-                      trainingIntelligence.decisionConfidence === 'Medium' ? `${SURFACE.default} ${TEXT.secondary} border ${BORDER.hairline}` :
-                      `${SURFACE.default} ${TEXT.tertiary} border ${BORDER.hairline}`
-                    }`}>
-                      {trainingIntelligence.decisionConfidence ?? trainingIntelligence.confidence} Confidence
-                    </span>
                   </div>
                   <h2 className={`${TYPE.heading.section} leading-snug`}>
                     {trainingIntelligence.headline ?? 'Training & Readiness Evaluation'}
@@ -982,7 +884,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex flex-col gap-1.5`}>
                   <div className="flex items-center gap-1.5">
                     <span className={`text-[10px] font-bold uppercase tracking-wider ${COLOR.intelligence.text}`}>
-                      Next Training Priority
+                      Training Focus
                     </span>
                   </div>
                   <p className={`${FONT.body} text-xs font-semibold ${TEXT.primary} leading-relaxed`}>
@@ -1000,7 +902,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
 
                 {/* Supporting Context Grid */}
                 <div className={`space-y-2.5 border-t ${BORDER.hairline} pt-4`}>
-                  <span className={TYPE.label}>Supporting Evidence &amp; Context</span>
+                  <span className={TYPE.label}>Supporting Context</span>
                   <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-2.5">
                     {/* Training Demand */}
                     <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
@@ -1151,10 +1053,10 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                   </div>
                 </div>
 
-                {/* Why Vaelor Thinks This (Real Evidence) */}
+                {/* Why Vaelor Recommends This (Real Evidence) */}
                 <div className={`space-y-3 border-t ${BORDER.hairline} pt-5`}>
                   <h3 className={TYPE.label}>
-                    Why Vaelor Thinks This
+                    Why Vaelor Recommends This
                   </h3>
                   <div className={`${BACKGROUND.raised} border ${BORDER.hairline} ${RADIUS.md} ${LAYOUT.cardPaddingCompact} space-y-2`}>
                     <div className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
@@ -1229,7 +1131,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                     <Info className={`w-3 h-3 ${COLOR.intelligence.text}`} />
                   </div>
                   <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
-                    Active Physiological Warnings
+                    Active Recovery Warnings
                   </span>
                 </div>
                 <button
@@ -1259,7 +1161,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                       ? "Insufficient logging history to evaluate recovery markers. Log sleep and food for at least 3 days to calibrate alerts."
                       : recoveryData.warnings.length === 0
                       ? "No active recovery alerts. Monitored markers are currently tracking within expected ranges."
-                      : `You currently have ${recoveryData.warnings.length} active alert(s). Review each card for specific action protocols.`}
+                      : `You currently have ${recoveryData.warnings.length} active alert(s). Review each card for specific recommended actions.`}
                   </p>
                 </div>
               </div>
@@ -1372,16 +1274,22 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 </div>
 
                 <div className="p-5 flex-1 overflow-y-auto space-y-4 no-scrollbar">
-                  {dynamicData.qa.map((qaItem, idx) => (
-                    <div key={idx} className="space-y-1">
-                      <span className={`${FONT.body} text-xs font-semibold ${COLOR.intelligence.text}`}>
-                        {qaItem.question}
-                      </span>
-                      <p className={`${TYPE.body.base} leading-relaxed`}>
-                        {qaItem.answer}
-                      </p>
-                    </div>
-                  ))}
+                  <div className="space-y-1.5">
+                    <span className={`${FONT.body} text-xs font-semibold ${COLOR.intelligence.text}`}>
+                      What Vaelor Sees
+                    </span>
+                    <p className={`${TYPE.body.base} leading-relaxed`}>
+                      {dynamicData.summary}
+                    </p>
+                  </div>
+                  <div className={`space-y-1.5 border-t ${BORDER.hairline} pt-4`}>
+                    <span className={`${FONT.body} text-xs font-semibold ${TEXT.primary}`}>
+                      Next Step
+                    </span>
+                    <p className={`${TYPE.body.secondary} leading-relaxed`}>
+                      {dynamicData.action}
+                    </p>
+                  </div>
                 </div>
 
                 <div className={`p-4 shrink-0 ${BACKGROUND.surface} border-t ${BORDER.hairline} flex gap-3`}>
