@@ -156,21 +156,39 @@ export default function ResultsDashboard({
     const todayCals = todayFood.reduce((sum, f) => sum + (f.calories || 0), 0);
     const todayProtein = todayFood.reduce((sum, f) => sum + (f.protein || 0), 0);
     const targetProtein = metrics.macros.protein.grams;
-    const remainingCals = Math.max(0, Math.round(metrics.targetCalories - todayCals));
+    const rawRemainingCals = Math.round(metrics.targetCalories - todayCals);
     const remainingProtein = Math.max(0, Math.round(targetProtein - todayProtein));
 
     // Priority 1: Critical Recovery Warning
-    const hasCriticalWarning = recoveryData.warnings.some(w => w.severity === 'critical');
-    if (hasCriticalWarning) {
+    const criticalWarning = recoveryData.warnings.find(w => w.severity === 'critical');
+    if (criticalWarning) {
+      let title = "Prioritize Recovery Today";
+      let directive = criticalWarning.action || "Your body is carrying high fatigue from recent training. Take a rest day to recover.";
+      let why = criticalWarning.message || "Your readiness is strained with critical warnings active. Rest now to prevent burnout and injury.";
+
+      if (criticalWarning.category === 'weight_trajectory') {
+        title = "Address Weight Pacing Today";
+        directive = criticalWarning.action || "Your bodyweight is changing faster than your target rate. Adjust daily calorie intake to protect your progress.";
+        why = criticalWarning.message || "Your weight trend is outside safe boundaries for your goal. Pacing your rate of change protects muscle and energy.";
+      } else if (criticalWarning.category === 'sleep') {
+        title = "Prioritize Sleep Recovery";
+        directive = "Your body is carrying high fatigue from severe sleep deficit. Take a rest day and prioritize sleep tonight.";
+        why = criticalWarning.message || "A critical sleep deficit impairs muscle recovery and nervous system health. Rest today to avoid injury.";
+      } else if (criticalWarning.category === 'energy_intake' || criticalWarning.category === 'protein_sufficiency') {
+        title = "Address Nutrition Deficit";
+        directive = criticalWarning.action || "Your daily nutritional intake is below safe targets. Bring calories and protein closer to plan.";
+        why = criticalWarning.message || "Severe deficits in calories or protein impair recovery and increase muscle breakdown.";
+      }
+
       return {
         priority: 1,
-        title: "Prioritize Recovery Today",
-        directive: "Your body is carrying high fatigue from recent training and short sleep. Take a rest day to recover.",
-        why: `Your readiness is at ${Math.round(recoveryData.finalScore)}% with critical recovery warnings active. Rest now to prevent burnout and injury.`,
+        title,
+        directive,
+        why,
         badgeText: "Action Needed",
         badgeVariant: "warning" as const,
-        primaryNumber: `${Math.round(recoveryData.finalScore)}%`,
-        primaryLabel: "Readiness Score",
+        primaryNumber: recoveryData.isLocked ? undefined : `${Math.round(recoveryData.finalScore)}%`,
+        primaryLabel: recoveryData.isLocked ? undefined : "Readiness Score",
       };
     }
 
@@ -189,8 +207,48 @@ export default function ResultsDashboard({
       };
     }
 
+    // Calibration Gate (Baseline building period)
+    if (recoveryData.isLocked) {
+      if (todayWorkouts.length > 0) {
+        return {
+          priority: 5,
+          title: "Rest & Rebuild",
+          directive: "Great work on today's session. Hit your protein target, drink plenty of water, and get good sleep.",
+          why: "You completed today's workout. Giving your body rest and nutrition now helps your muscles recover.",
+          badgeText: "Rest & Rebuild",
+          badgeVariant: "neutral" as const,
+          primaryNumber: `${Math.round(recoveryData.avgSleepHours || 8)}h`,
+          primaryLabel: "Sleep Target",
+        };
+      }
+      const loggedDays = recoveryData.calibrationProgressDays ?? 0;
+      const requiredDays = recoveryData.calibrationRequiredDays ?? 7;
+      return {
+        priority: 6,
+        title: "Building Your Baseline",
+        directive: "Keep logging your meals, sleep, and workouts. Vaelor is calibrating your daily recovery targets.",
+        why: `You have logged ${loggedDays} of ${requiredDays} baseline days. Consistent daily tracking unlocks your personalized readiness score.`,
+        badgeText: "Calibrating",
+        badgeVariant: "neutral" as const,
+        primaryNumber: `${loggedDays}/${requiredDays}`,
+        primaryLabel: "Days Logged",
+      };
+    }
+
     // Priority 3: Training Day
     if (todayWorkouts.length === 0 && recoveryData.finalScore >= 60 && weeklyWorkouts < intendedFrequency && intendedFrequency > 0) {
+      if (currentHour >= 21) {
+        return {
+          priority: 3,
+          title: "Rest & Wind Down",
+          directive: "It is late in the evening. Wind down, stay hydrated, and get quality sleep to prepare for tomorrow.",
+          why: "Training compound lifts late at night disrupts sleep quality. Rest tonight so you can train with full energy tomorrow.",
+          badgeText: "Wind Down",
+          badgeVariant: "neutral" as const,
+          primaryNumber: `${Math.round(recoveryData.avgSleepHours || 8)}h`,
+          primaryLabel: "Sleep Target",
+        };
+      }
       const remainingSessions = intendedFrequency - weeklyWorkouts;
       return {
         priority: 3,
@@ -205,9 +263,47 @@ export default function ResultsDashboard({
     }
 
     // Priority 4: Evening Nutrition Pacing
-    if (currentHour >= 15 && (todayProtein < targetProtein * 0.65 || remainingCals < 500)) {
+    if (currentHour >= 15 && (todayCals >= metrics.targetCalories || todayProtein < targetProtein * 0.65 || rawRemainingCals < 500)) {
+      if (todayCals >= metrics.targetCalories + 200) {
+        return {
+          priority: 4,
+          title: "Calorie Budget Exceeded",
+          directive: "You have passed your calorie target for today. Drink plenty of water and hold off on additional snacks tonight.",
+          why: `You have consumed ${Math.round(todayCals)} kcal of your ${Math.round(metrics.targetCalories)} kcal budget. Giving your digestion rest tonight helps your body reset for tomorrow.`,
+          badgeText: "Nutrition",
+          badgeVariant: "neutral" as const,
+          primaryNumber: `${Math.round(todayCals - metrics.targetCalories)} kcal`,
+          primaryLabel: "Over Target",
+        };
+      }
+      if (todayCals >= metrics.targetCalories) {
+        return {
+          priority: 4,
+          title: "Daily Calories Reached",
+          directive: "You have reached your calorie target for today. Focus on hydration and getting good sleep tonight.",
+          why: `You have consumed ${Math.round(todayCals)} kcal of your ${Math.round(metrics.targetCalories)} kcal budget. Wrapping up meals for the day keeps your routine steady.`,
+          badgeText: "Nutrition",
+          badgeVariant: "success" as const,
+          primaryNumber: "0 kcal",
+          primaryLabel: "Calories Left",
+        };
+      }
+      // Nearly exhausted calories (<= 50 kcal remaining): calorie budget is functionally reached
+      if (rawRemainingCals <= 50) {
+        return {
+          priority: 4,
+          title: "Daily Calories Reached",
+          directive: "You have reached your calorie target for today. Focus on hydration and getting good sleep tonight.",
+          why: `You have consumed ${Math.round(todayCals)} kcal of your ${Math.round(metrics.targetCalories)} kcal budget. Wrapping up meals for the day keeps your routine steady.`,
+          badgeText: "Nutrition",
+          badgeVariant: "success" as const,
+          primaryNumber: `${rawRemainingCals} kcal`,
+          primaryLabel: "Calories Left",
+        };
+      }
       const isProteinBehind = todayProtein < targetProtein * 0.65;
-      if (isProteinBehind) {
+      const hasEnoughRoomForProtein = rawRemainingCals >= remainingProtein * 4;
+      if (isProteinBehind && hasEnoughRoomForProtein) {
         return {
           priority: 4,
           title: "Hit Your Protein Target",
@@ -222,17 +318,17 @@ export default function ResultsDashboard({
       return {
         priority: 4,
         title: "Pace Your Evening Calories",
-        directive: `You have ${remainingCals} kcal remaining today. Choose filling, nutrient-dense foods to finish the day on plan.`,
+        directive: `You have ${rawRemainingCals} kcal remaining today. Choose filling, nutrient-dense foods to finish the day on plan.`,
         why: `You have consumed ${Math.round(todayCals)} kcal of your ${Math.round(metrics.targetCalories)} kcal budget. Pacing your last meal keeps you on track.`,
         badgeText: "Nutrition",
         badgeVariant: "neutral" as const,
-        primaryNumber: `${remainingCals} kcal`,
+        primaryNumber: `${rawRemainingCals} kcal`,
         primaryLabel: "Calories Left",
       };
     }
 
     // Priority 5: Rest & Rebuild
-    if (todayWorkouts.length > 0 || weeklyWorkouts >= intendedFrequency || recoveryData.finalScore < 60) {
+    if (todayWorkouts.length > 0 || intendedFrequency === 0 || weeklyWorkouts >= intendedFrequency || recoveryData.finalScore < 60) {
       if (todayWorkouts.length > 0) {
         return {
           priority: 5,
@@ -245,7 +341,19 @@ export default function ResultsDashboard({
           primaryLabel: "Sleep Target",
         };
       }
-      if (weeklyWorkouts >= intendedFrequency) {
+      if (intendedFrequency === 0) {
+        return {
+          priority: 5,
+          title: "Active Recovery Day",
+          directive: "Your schedule is set to rest and recovery. Focus on gentle movement, stretching, and staying active throughout the day.",
+          why: "Taking time for active recovery keeps your joints healthy and energy steady without adding heavy training stress.",
+          badgeText: "Recovery",
+          badgeVariant: "neutral" as const,
+          primaryNumber: undefined,
+          primaryLabel: undefined,
+        };
+      }
+      if (intendedFrequency > 0 && weeklyWorkouts >= intendedFrequency) {
         return {
           priority: 5,
           title: "Weekly Workouts Complete",

@@ -532,16 +532,21 @@ export function ProgressScreen({
           actualPace: actualPaceDisplay,
           hasValidPace: hasTrend,
         };
-      case "Trend Ahead of Plan":
+      case "Trend Ahead of Plan": {
+        const isBulk = biomechanics.recommendedStrategy === "Lean Bulk" || biomechanics.recommendedStrategy === "Bulk";
+        const isGaining = isBulk || actualWeeklyKg > 0;
         return {
           badge: "Ahead of Plan",
           badgeVariant: "warning" as const,
-          headline: "Losing Faster Than Planned",
-          explanation: "Weight is dropping faster than planned. Make sure you hit your calorie target to protect muscle.",
+          headline: isGaining ? "Gaining Faster Than Planned" : "Losing Faster Than Planned",
+          explanation: isGaining
+            ? "Weight is rising faster than planned. Consider trimming your daily surplus to keep gains lean."
+            : "Weight is dropping faster than planned. Make sure you hit your calorie target to protect muscle.",
           plannedPace: plannedPaceDisplay,
           actualPace: actualPaceDisplay,
           hasValidPace: hasTrend,
         };
+      }
       case "Intake Off Target":
         return {
           badge: "A Little Slow",
@@ -574,7 +579,7 @@ export function ProgressScreen({
           hasValidPace: false,
         };
     }
-  }, [progressDiagnosis, isLbs, biomechanics.weeklyRateKg, recoveryData]);
+  }, [progressDiagnosis, isLbs, biomechanics.weeklyRateKg, biomechanics.recommendedStrategy, recoveryData]);
 
   const dashboardBody = React.useMemo(() => (
     <div className="relative z-10 flex flex-col space-y-8 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full pt-4">
