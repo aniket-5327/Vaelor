@@ -29,6 +29,7 @@ import {
   computeRecommendedSets,
   classifyVolumeAdherence,
   computeWeeklyTrainingSummary,
+  computePersonalizedTrainingIntelligence,
   VOLUME_ADHERENCE_ON_TARGET_MIN_PCT,
   VOLUME_ADHERENCE_EXCESSIVE_THRESHOLD_PCT,
 } from "./trainingEngine";
@@ -790,5 +791,971 @@ describe("the Recovery Score safety brake", () => {
       expect(status.badgeVariant).toBe("success");
       expect(status.isOnTarget).toBe(true);
     });
+  });
+});
+
+describe("Training & Readiness Decision Layer (Instruction 33: Scenarios A–T & Boundary Tests)", () => {
+  const BASE_NOW = Date.UTC(2026, 7, 10, 12, 0, 0); // Mon Aug 10 2026
+  const TEST_START = BASE_NOW - 7 * DAY;
+  const TEST_END = BASE_NOW + DAY;
+
+  const makeWLog = (
+    daysAgo: number,
+    exercise: string,
+    sets: number,
+    setLoads?: number[],
+    intensity?: 1 | 2 | 3 | 4 | 5
+  ): WorkoutLog => ({
+    id: `log_${daysAgo}_${exercise}`,
+    exerciseName: exercise,
+    setsPerformed: sets,
+    recommendedSets: sets,
+    timestamp: BASE_NOW - daysAgo * DAY,
+    adherenceDay: getAdherenceDateStr(BASE_NOW - daysAgo * DAY),
+    setLoads,
+    intensity,
+  });
+
+  const makeRecovery = (overrides: Partial<ReturnType<typeof computeRecoveryData>> = {}): ReturnType<typeof computeRecoveryData> => {
+    const testFood = (d: number) => ({
+      id: `tf${d}`,
+      name: "meal",
+      calories: 2000,
+      protein: 150,
+      carbs: 200,
+      fats: 60,
+      timestamp: BASE_NOW - d * DAY,
+      adherenceDay: getAdherenceDateStr(BASE_NOW - d * DAY),
+    });
+    const testSleep = (d: number) => ({
+      id: `ts${d}`,
+      totalMinutes: 480,
+      quality: "Good" as const,
+      timestamp: BASE_NOW - d * DAY,
+      adherenceDay: getAdherenceDateStr(BASE_NOW - d * DAY),
+    });
+    const base = computeRecoveryData({
+      foodLogs: [0, 1, 2, 3, 4, 5, 6].map(testFood),
+      sleepLogs: [0, 1, 2, 3, 4, 5, 6].map(testSleep),
+      weightLogs: [],
+      currentTime: BASE_NOW,
+      strategy: "Cut",
+      targetCals: 2000,
+      targetPro: 150,
+      targetCarbs: 200,
+      targetFats: 60,
+    });
+    return { ...base, ...overrides };
+  };
+
+  it("Scenario A: High recovery + adequate nutrition + credible load progression -> progress", () => {
+    const priorLogs = [makeWLog(10, "Barbell Bench Press", 3, [80, 80, 80])];
+    const currentLogs = [
+      makeWLog(2, "Barbell Bench Press", 3, [85, 85, 85]),
+      makeWLog(4, "Barbell Squat", 3, [100, 100, 100]),
+      makeWLog(6, "Barbell Deadlift", 3, [120, 120, 120]),
+    ];
+    const rec = makeRecovery({ finalScore: 82, confidence: "High", foodConfidence: "High" });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: [...priorLogs, ...currentLogs],
+      answers: ANSWERS,
+      recoveryData: rec,
+      strategy: "Cut",
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.progressionType).toBe("load_progression");
+    expect(result.nutritionSupport).toBe("adequate");
+    expect(result.readinessState).toBe("progress");
+    expect(result.readinessLabel).toBe("Progress");
+  });
+
+  it("Scenario B: High recovery + flat progression + normal training demand -> hold", () => {
+    const priorLogs = [makeWLog(10, "Barbell Bench Press", 3, [80, 80, 80])];
+    const currentLogs = [
+      makeWLog(2, "Barbell Bench Press", 3, [80, 80, 80]),
+      makeWLog(4, "Barbell Squat", 3, [100, 100, 100]),
+    ];
+    const rec = makeRecovery({ finalScore: 85, confidence: "High", foodConfidence: "High" });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: [...priorLogs, ...currentLogs],
+      answers: ANSWERS,
+      recoveryData: rec,
+      strategy: "Cut",
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.progressionType).toBe("flat");
+    expect(result.readinessState).toBe("hold");
+    expect(result.readinessLabel).toBe("Hold Demand");
+  });
+
+  it("Scenario C: High training demand + strained/poor recovery -> reduce_fatigue", () => {
+    const currentLogs = [
+      makeWLog(1, "Barbell Bench Press", 5),
+      makeWLog(2, "Barbell Squat", 5),
+      makeWLog(3, "Pull-up", 5),
+      makeWLog(4, "Overhead Press", 5),
+      makeWLog(5, "Romanian Deadlift", 5),
+    ];
+    const rec = makeRecovery({ finalScore: 55, confidence: "High" });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: currentLogs,
+      answers: ANSWERS,
+      recoveryData: rec,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.totalSetsPerformed).toBe(25);
+    expect(result.recoveryLoadStatus).toBe("excessive_load");
+    expect(result.readinessState).toBe("reduce_fatigue");
+    expect(result.readinessLabel).toBe("Reduce Fatigue");
+  });
+
+  it("Scenario D: Critical RecoveryEngine warning overrides progression -> recover or reduce_fatigue", () => {
+    const priorLogs = [makeWLog(10, "Barbell Bench Press", 3, [80, 80, 80])];
+    const currentLogs = [makeWLog(2, "Barbell Bench Press", 3, [85, 85, 85])];
+    const rec = makeRecovery({
+      finalScore: 78,
+      confidence: "High",
+      warnings: [
+        {
+          category: "sleep",
+          severity: "critical",
+          message: "Critical Sleep Deficit",
+          title: "Critical Sleep Deficit",
+        },
+      ],
+    });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: [...priorLogs, ...currentLogs],
+      answers: ANSWERS,
+      recoveryData: rec,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.progressionType).toBe("load_progression");
+    expect(result.readinessState).not.toBe("progress");
+    expect(["recover", "reduce_fatigue"]).toContain(result.readinessState);
+  });
+
+  it("Scenario E: Low food coverage results in unknown nutrition without guessing", () => {
+    const currentLogs = [makeWLog(2, "Barbell Bench Press", 3)];
+    const rec = makeRecovery({ foodConfidence: "Low", hasFoodData: false });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: currentLogs,
+      answers: ANSWERS,
+      recoveryData: rec,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.nutritionSupport).toBe("unknown");
+    expect(result.nutritionSupportInterpretation).toContain("insufficient");
+  });
+
+  it("Scenario F: Credible under-fueling with sufficient food data -> inadequate nutrition", () => {
+    const currentLogs = [makeWLog(2, "Barbell Bench Press", 4)];
+    const rec = makeRecovery({
+      foodConfidence: "High",
+      hasFoodData: true,
+      warnings: [
+        {
+          category: "energy_intake",
+          severity: "moderate",
+          message: "Severe Caloric Intake Deficit",
+        },
+      ],
+    });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: currentLogs,
+      answers: ANSWERS,
+      recoveryData: rec,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.nutritionSupport).toBe("inadequate");
+  });
+
+  it("Scenario G: Cut strategy with adequate nutrition does NOT falsely produce fatigue/under-fueling", () => {
+    const currentLogs = [makeWLog(2, "Barbell Bench Press", 3)];
+    const rec = makeRecovery({
+      finalScore: 82,
+      confidence: "High",
+      foodConfidence: "High",
+      hasFoodData: true,
+      warnings: [],
+    });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: currentLogs,
+      answers: ANSWERS,
+      recoveryData: rec,
+      strategy: "Cut",
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.nutritionSupport).toBe("adequate");
+    expect(result.readinessState).not.toBe("reduce_fatigue");
+    expect(result.readinessState).not.toBe("recover");
+  });
+
+  it("Scenario H: Reliable weight trend contributes to contextual interpretation", () => {
+    const currentLogs = [makeWLog(2, "Barbell Bench Press", 3)];
+    const rec = makeRecovery({
+      hasReliableWeightTrend: true,
+      weightTrendDirection: "down",
+      ratePct: -0.6,
+    });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: currentLogs,
+      answers: ANSWERS,
+      recoveryData: rec,
+      strategy: "Cut",
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.readinessReason).toBeDefined();
+  });
+
+  it("Scenario I: Unreliable/missing weight trend does not drive readiness", () => {
+    const currentLogs = [makeWLog(2, "Barbell Bench Press", 3)];
+    const rec = makeRecovery({
+      hasReliableWeightTrend: false,
+      weightTrendDirection: "stable",
+    });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: currentLogs,
+      answers: ANSWERS,
+      recoveryData: rec,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.readinessReason).not.toContain("Target loss rate of");
+  });
+
+  it("Scenario J: Load progression available -> load_progression", () => {
+    const priorLogs = [makeWLog(10, "Barbell Squat", 3, [100, 100, 100])];
+    const currentLogs = [makeWLog(2, "Barbell Squat", 3, [105, 105, 105])];
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: [...priorLogs, ...currentLogs],
+      answers: ANSWERS,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.progressionType).toBe("load_progression");
+    expect(result.progressionInterpretation).toContain("Progression identified via load increase");
+  });
+
+  it("Scenario K: No load data + increased sets -> volume_progression, NOT strength progression", () => {
+    const priorLogs = [makeWLog(10, "Push-up", 3)];
+    const currentLogs = [makeWLog(2, "Push-up", 4)];
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: [...priorLogs, ...currentLogs],
+      answers: ANSWERS,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.progressionType).toBe("volume_progression");
+    expect(result.progressionType).not.toBe("load_progression");
+    expect(result.progressionInterpretation).toContain("Volume exposure increased");
+  });
+
+  it("Scenario L: Regression with comparable load data -> regression", () => {
+    const priorLogs = [makeWLog(10, "Barbell Deadlift", 3, [140, 140, 140])];
+    const currentLogs = [makeWLog(2, "Barbell Deadlift", 3, [130, 130, 130])];
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: [...priorLogs, ...currentLogs],
+      answers: ANSWERS,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.progressionType).toBe("regression");
+  });
+
+  it("Scenario M: Stale recovery data restricts confidence and holds demand", () => {
+    const priorLogs = [makeWLog(10, "Barbell Bench Press", 3, [80, 80, 80])];
+    const currentLogs = [makeWLog(2, "Barbell Bench Press", 3, [85, 85, 85])];
+    const rec = makeRecovery({ isStale: true });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: [...priorLogs, ...currentLogs],
+      answers: ANSWERS,
+      recoveryData: rec,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.readinessState).toBe("hold");
+    expect(result.decisionConfidence).toBe("Low");
+    expect(result.headline).toContain("Recovery Data Stale");
+    expect(result.readinessReason).toContain("14 days");
+  });
+
+  it("Scenario N: Locked/calibrating recovery restricts confidence and holds demand", () => {
+    const currentLogs = [makeWLog(2, "Barbell Bench Press", 3)];
+    const rec = makeRecovery({ isLocked: true });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: currentLogs,
+      answers: ANSWERS,
+      recoveryData: rec,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.readinessState).toBe("hold");
+    expect(result.decisionConfidence).toBe("Low");
+    expect(result.headline).toContain("Baseline Calibrating");
+    expect(result.readinessReason).toContain("confidence");
+  });
+
+  it("Scenario O: Partial rolling-7-day adherence uses factual wording without 'on track' claim", () => {
+    const currentLogs = [
+      makeWLog(2, "Barbell Bench Press", 3),
+      makeWLog(4, "Barbell Squat", 3),
+    ];
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: currentLogs,
+      answers: { ...ANSWERS, activityLevel: 4 },
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.cadenceEvidence).toContain("2 of 4 target training days logged in the last 7 days");
+    expect(result.cadenceEvidence).not.toContain("on track");
+  });
+
+  it("Scenario P: Zero workout logs -> calibrate state with unmeasured stimulus", () => {
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: [],
+      answers: ANSWERS,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.hasData).toBe(false);
+    expect(result.readinessState).toBe("calibrate");
+    expect(result.stimulusAdequacy).toBe("unknown");
+  });
+
+  it("Scenario Q: High total volume distributed across multiple muscle groups vs single group", () => {
+    const balancedLogs = [
+      makeWLog(1, "Barbell Bench Press", 5),
+      makeWLog(2, "Pull-up", 5),
+      makeWLog(3, "Barbell Squat", 4),
+      makeWLog(4, "Overhead Press", 4),
+    ];
+    const rec = makeRecovery({ finalScore: 78 });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: balancedLogs,
+      answers: ANSWERS,
+      recoveryData: rec,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.totalSetsPerformed).toBe(18);
+    expect(result.trainingDemandLevel).toBe("moderate");
+  });
+
+  it("Scenario R: High intensity observations contribute to training demand", () => {
+    const intenseLogs = [
+      makeWLog(1, "Barbell Bench Press", 4, undefined, 5),
+      makeWLog(2, "Pull-up", 4, undefined, 5),
+      makeWLog(3, "Barbell Squat", 4, undefined, 5),
+      makeWLog(4, "Overhead Press", 4, undefined, 5),
+    ];
+    const rec = makeRecovery({ finalScore: 68 });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: intenseLogs,
+      answers: ANSWERS,
+      recoveryData: rec,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.trainingDemandLevel).toBe("high");
+    expect(result.trainingDemandInterpretation).toContain("hard or max effort");
+  });
+
+  it("Scenario S: Missing intensity remains unknown and is never imputed", () => {
+    const normalLogs = [
+      makeWLog(1, "Barbell Bench Press", 3),
+      makeWLog(2, "Barbell Squat", 3),
+    ];
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: normalLogs,
+      answers: ANSWERS,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.trainingDemandInterpretation).not.toContain("effort");
+  });
+
+  it("Scenario T: Progression + critical recovery warning -> recovery safety overrides progression", () => {
+    const priorLogs = [makeWLog(10, "Barbell Bench Press", 3, [80, 80, 80])];
+    const currentLogs = [makeWLog(2, "Barbell Bench Press", 3, [85, 85, 85])];
+    const rec = makeRecovery({
+      finalScore: 50,
+      confidence: "High",
+      warnings: [
+        {
+          category: "sleep",
+          severity: "critical",
+          message: "Critical Sleep Deficit",
+        },
+      ],
+    });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: [...priorLogs, ...currentLogs],
+      answers: ANSWERS,
+      recoveryData: rec,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.progressionType).toBe("load_progression");
+    expect(result.readinessState).not.toBe("progress");
+    expect(result.readinessState).toBe("recover");
+  });
+
+  describe("Instruction 14: Red-Team Adversarial Test Suite (20 Decision Boundaries)", () => {
+    it("Adv 1: Calibration incomplete + good recent training data + no critical warning -> hold demand with low confidence", () => {
+      const currentLogs = [
+        makeWLog(1, "Barbell Bench Press", 4),
+        makeWLog(2, "Barbell Squat", 4),
+        makeWLog(3, "Pull-up", 4),
+      ];
+      const rec = makeRecovery({
+        isLocked: true,
+        calibrationComplete: false,
+        calibrationProgressDays: 3,
+        calibrationRequiredDays: 7,
+      });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: currentLogs,
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.readinessState).toBe("hold");
+      expect(result.decisionConfidence).toBe("Low");
+      expect(result.headline).toContain("Baseline Calibrating");
+      expect(result.readinessReason).toContain("12 sets across 3 sessions");
+    });
+
+    it("Adv 2: Calibration incomplete + critical recovery warning -> recover takes priority", () => {
+      const currentLogs = [makeWLog(1, "Barbell Bench Press", 4)];
+      const rec = makeRecovery({
+        isLocked: true,
+        warnings: [
+          {
+            category: "sleep",
+            severity: "critical",
+            message: "Critical sleep deficit: <4 hours logged",
+          },
+        ],
+      });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: currentLogs,
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.readinessState).toBe("recover");
+      expect(result.headline).toContain("Prioritize Active Recovery");
+    });
+
+    it("Adv 3: Calibration incomplete + high recovery score caused by missing domains -> hold demand (never progress)", () => {
+      const currentLogs = [makeWLog(1, "Barbell Bench Press", 4)];
+      const rec = makeRecovery({
+        isLocked: true,
+        finalScore: 88,
+        confidence: "Low",
+      });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: currentLogs,
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.readinessState).toBe("hold");
+      expect(result.decisionConfidence).toBe("Low");
+      expect(result.readinessState).not.toBe("progress");
+    });
+
+    it("Adv 4: Stale recovery + recent training data -> hold demand with low confidence", () => {
+      const currentLogs = [
+        makeWLog(1, "Barbell Bench Press", 5),
+        makeWLog(2, "Barbell Squat", 5),
+        makeWLog(3, "Pull-up", 4),
+      ];
+      const rec = makeRecovery({ isStale: true });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: currentLogs,
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.readinessState).toBe("hold");
+      expect(result.decisionConfidence).toBe("Low");
+      expect(result.headline).toContain("Recovery Data Stale");
+      expect(result.readinessReason).toContain("14 sets across 3 sessions");
+    });
+
+    it("Adv 5: Low recovery + low training demand -> hold demand with light cadence explanation", () => {
+      const lowDemandLogs = [makeWLog(2, "Barbell Bench Press", 4)];
+      const rec = makeRecovery({ finalScore: 52 });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: lowDemandLogs,
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.readinessState).toBe("hold");
+      expect(result.headline).toContain("Maintain Light Cadence");
+      expect(result.readinessReason).toContain("fatigue is driven by sleep or lifestyle");
+    });
+
+    it("Adv 6: Low recovery + high training demand -> reduce_fatigue", () => {
+      const highDemandLogs = [
+        makeWLog(1, "Barbell Bench Press", 8),
+        makeWLog(3, "Barbell Squat", 8),
+        makeWLog(5, "Pull-up", 6),
+      ];
+      const rec = makeRecovery({ finalScore: 55 });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: highDemandLogs,
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.readinessState).toBe("reduce_fatigue");
+      expect(result.headline).toContain("Reduce Training Demand");
+    });
+
+    it("Adv 7: Adequate nutrition + Cut + stalled progression -> hold demand with Cut preservation context", () => {
+      const priorLogs = [makeWLog(10, "Barbell Bench Press", 4, [80, 80, 80, 80])];
+      const currentLogs = [makeWLog(2, "Barbell Bench Press", 4, [80, 80, 80, 80])];
+      const rec = makeRecovery({
+        finalScore: 78,
+        confidence: "High",
+        hasFoodData: true,
+        foodConfidence: "High",
+        calsByDay: new Map([
+          ["2026-09-08", 2000],
+          ["2026-09-09", 2050],
+          ["2026-09-10", 1980],
+        ]),
+        avgDailyCals: 2010,
+        avgDailyPro: 160,
+      });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: [...priorLogs, ...currentLogs],
+        answers: ANSWERS,
+        recoveryData: rec,
+        strategy: "Cut",
+        targetCalories: 2000,
+        targetProteinGrams: 150,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.readinessState).toBe("hold");
+      expect(result.readinessReason).toContain("caloric deficit");
+      expect(result.readinessReason).toContain("preserving working load");
+    });
+
+    it("Adv 8: Inadequate nutrition + low training demand -> hold demand (does not reduce volume)", () => {
+      const lowDemandLogs = [makeWLog(2, "Barbell Bench Press", 4)];
+      const rec = makeRecovery({
+        finalScore: 72,
+        confidence: "High",
+        hasFoodData: true,
+        foodConfidence: "High",
+        calsByDay: new Map([
+          ["2026-09-08", 1200],
+          ["2026-09-09", 1250],
+          ["2026-09-10", 1200],
+        ]),
+        avgDailyCals: 1216,
+        avgDailyPro: 60,
+        warnings: [
+          {
+            category: "protein_sufficiency",
+            severity: "moderate",
+            message: "Daily protein intake is below recovery targets",
+          },
+        ],
+      });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: lowDemandLogs,
+        answers: ANSWERS,
+        recoveryData: rec,
+        targetCalories: 2200,
+        targetProteinGrams: 150,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.nutritionSupport).toBe("inadequate");
+      expect(result.readinessState).toBe("hold");
+      expect(result.headline).toContain("Stabilize Volume, Fuel Recovery");
+    });
+
+    it("Adv 9: Inadequate nutrition + high training demand -> reduce_fatigue", () => {
+      const highDemandLogs = [
+        makeWLog(1, "Barbell Bench Press", 8),
+        makeWLog(2, "Barbell Squat", 8),
+        makeWLog(4, "Pull-up", 8),
+      ];
+      const rec = makeRecovery({
+        finalScore: 72,
+        confidence: "High",
+        hasFoodData: true,
+        foodConfidence: "High",
+        calsByDay: new Map([
+          ["2026-09-08", 1200],
+          ["2026-09-09", 1250],
+          ["2026-09-10", 1200],
+        ]),
+        avgDailyCals: 1216,
+        avgDailyPro: 60,
+        warnings: [
+          {
+            category: "protein_sufficiency",
+            severity: "moderate",
+            message: "Daily protein intake is below recovery targets",
+          },
+        ],
+      });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: highDemandLogs,
+        answers: ANSWERS,
+        recoveryData: rec,
+        targetCalories: 2200,
+        targetProteinGrams: 150,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.nutritionSupport).toBe("inadequate");
+      expect(result.readinessState).toBe("reduce_fatigue");
+      expect(result.headline).toContain("Inadequate Fueling");
+    });
+
+    it("Adv 10: High intensity + low volume -> low demand (intensity does not overwhelm volume)", () => {
+      const lowVolumeHighIntensity = [
+        makeWLog(1, "Barbell Bench Press", 4, undefined, 5),
+      ];
+      const rec = makeRecovery({ finalScore: 80 });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: lowVolumeHighIntensity,
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.totalSetsPerformed).toBe(4);
+      expect(result.trainingDemandLevel).toBe("low");
+    });
+
+    it("Adv 11: High volume + low intensity -> high demand driven by volume", () => {
+      const highVolumeLowIntensity = [
+        makeWLog(1, "Barbell Bench Press", 8, undefined, 2),
+        makeWLog(3, "Pull-up", 8, undefined, 2),
+        makeWLog(5, "Barbell Bench Press", 8, undefined, 2),
+      ];
+      const rec = makeRecovery({ finalScore: 78 });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: highVolumeLowIntensity,
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.totalSetsPerformed).toBe(24);
+      expect(result.trainingDemandLevel).toBe("high");
+    });
+
+    it("Adv 12: Distributed high volume -> moderate demand", () => {
+      const spreadLogs = [
+        makeWLog(1, "Barbell Bench Press", 6), // Chest
+        makeWLog(2, "Pull-up", 6),             // Back
+        makeWLog(3, "Barbell Squat", 6),        // Legs
+        makeWLog(4, "Overhead Press", 6),      // Shoulders
+      ];
+      const rec = makeRecovery({ finalScore: 80 });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: spreadLogs,
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.totalSetsPerformed).toBe(24);
+      expect(result.trainingDemandLevel).toBe("moderate");
+      expect(result.trainingDemandInterpretation).toContain("well-distributed across 4 muscle groups");
+    });
+
+    it("Adv 13: Concentrated high volume -> excessive demand", () => {
+      const concentratedLogs = [
+        makeWLog(1, "Barbell Bench Press", 12),
+        makeWLog(3, "Incline Dumbbell Press", 12),
+      ];
+      const rec = makeRecovery({ finalScore: 80 });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: concentratedLogs,
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.totalSetsPerformed).toBe(24);
+      expect(result.trainingDemandLevel).toBe("excessive");
+    });
+
+    it("Adv 14: Volume progression without load data -> volume_progression only", () => {
+      const priorLogs = [makeWLog(10, "Bodyweight Dips", 3)];
+      const currentLogs = [makeWLog(2, "Bodyweight Dips", 4)];
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: [...priorLogs, ...currentLogs],
+        answers: ANSWERS,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.progressionType).toBe("volume_progression");
+      expect(result.progressionType).not.toBe("load_progression");
+    });
+
+    it("Adv 15: Load progression with comparable set counts -> load_progression", () => {
+      const priorLogs = [makeWLog(10, "Barbell Squat", 3, [100, 100, 100])];
+      const currentLogs = [makeWLog(2, "Barbell Squat", 3, [105, 105, 105])];
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: [...priorLogs, ...currentLogs],
+        answers: ANSWERS,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.progressionType).toBe("load_progression");
+    });
+
+    it("Adv 16: Good recovery + legitimate volume progression but no load data -> progress", () => {
+      const priorLogs = [
+        makeWLog(10, "Pull-up", 3),
+        makeWLog(8, "Bodyweight Dips", 3),
+      ];
+      const currentLogs = [
+        makeWLog(4, "Bodyweight Dips", 4),
+        makeWLog(2, "Pull-up", 4),
+      ];
+      const rec = makeRecovery({
+        finalScore: 78,
+        confidence: "High",
+        hasFoodData: true,
+        foodConfidence: "High",
+        calsByDay: new Map([
+          ["2026-09-08", 2400],
+          ["2026-09-09", 2450],
+          ["2026-09-10", 2380],
+        ]),
+        avgDailyCals: 2410,
+        avgDailyPro: 170,
+      });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: [...priorLogs, ...currentLogs],
+        answers: ANSWERS,
+        recoveryData: rec,
+        targetCalories: 2400,
+        targetProteinGrams: 160,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.progressionType).toBe("volume_progression");
+      expect(result.readinessState).toBe("progress");
+      expect(result.recommendedAction).toContain("progressive training cadence");
+      expect(result.readinessReason).toContain("working set volume has steadily progressed");
+    });
+
+    it("Adv 17: Good recovery + inconclusive progression -> hold demand with baseline building headline", () => {
+      const singleLog = [makeWLog(2, "Barbell Bench Press", 3, [80, 80, 80])];
+      const rec = makeRecovery({
+        finalScore: 80,
+        confidence: "High",
+        hasFoodData: true,
+        foodConfidence: "High",
+        calsByDay: new Map([
+          ["2026-09-08", 2400],
+          ["2026-09-09", 2450],
+          ["2026-09-10", 2380],
+        ]),
+        avgDailyCals: 2410,
+        avgDailyPro: 170,
+      });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: singleLog,
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.progressionType).toBe("inconclusive");
+      expect(result.readinessState).toBe("hold");
+      expect(result.headline).toContain("Establishing Baseline History");
+    });
+
+    it("Adv 18: Critical warning + progression -> safety overrides progression", () => {
+      const priorLogs = [makeWLog(10, "Barbell Deadlift", 3, [140, 140, 140])];
+      const currentLogs = [makeWLog(2, "Barbell Deadlift", 3, [145, 145, 145])];
+      const rec = makeRecovery({
+        finalScore: 55,
+        confidence: "High",
+        warnings: [
+          {
+            category: "sleep",
+            severity: "critical",
+            message: "Acute sleep deprivation: <4 hours logged",
+          },
+        ],
+      });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: [...priorLogs, ...currentLogs],
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.progressionType).toBe("load_progression");
+      expect(result.readinessState).not.toBe("progress");
+      expect(["recover", "reduce_fatigue"]).toContain(result.readinessState);
+    });
+
+    it("Adv 19: High finalScore + low confidence -> hold demand with limited evidence headline", () => {
+      const priorLogs = [makeWLog(10, "Barbell Bench Press", 3, [80, 80, 80])];
+      const currentLogs = [makeWLog(2, "Barbell Bench Press", 3, [85, 85, 85])];
+      const rec = makeRecovery({
+        finalScore: 85,
+        confidence: "Low",
+        foodConfidence: "Low",
+        sleepConfidence: "Low",
+      });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: [...priorLogs, ...currentLogs],
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.readinessState).toBe("hold");
+      expect(result.readinessState).not.toBe("progress");
+      expect(result.headline).toContain("Limited Evidence");
+      expect(result.readinessReason).toContain("Low confidence");
+    });
+
+    it("Adv 20: Stale recovery + high finalScore -> hold demand with recovery data stale headline", () => {
+      const priorLogs = [makeWLog(10, "Barbell Bench Press", 3, [80, 80, 80])];
+      const currentLogs = [makeWLog(2, "Barbell Bench Press", 3, [85, 85, 85])];
+      const rec = makeRecovery({
+        finalScore: 88,
+        isStale: true,
+      });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: [...priorLogs, ...currentLogs],
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.readinessState).toBe("hold");
+      expect(result.readinessState).not.toBe("progress");
+      expect(result.headline).toContain("Recovery Data Stale");
+      expect(result.readinessReason).toContain("14 days");
+    });
+
+    it("Adv 21: Zero workout data + critical recovery warning -> recover overrides zero-workout calibration", () => {
+      const rec = makeRecovery({
+        finalScore: 45,
+        confidence: "High",
+        warnings: [
+          {
+            category: "sleep",
+            severity: "critical",
+            message: "Acute sleep deprivation: <4 hours logged",
+          },
+        ],
+      });
+      const result = computePersonalizedTrainingIntelligence({
+        workoutLogs: [],
+        answers: ANSWERS,
+        recoveryData: rec,
+        startTime: TEST_START,
+        endTimeExclusive: TEST_END,
+      });
+
+      expect(result.readinessState).toBe("recover");
+      expect(result.headline).toContain("Prioritize Active Recovery");
+    });
+  });
+
+  it("Boundary Tests: single log, missing domains, contradictory signals", () => {
+    const singleLog = [makeWLog(2, "Barbell Bench Press", 3, [80, 80, 80])];
+    const rSingle = computePersonalizedTrainingIntelligence({
+      workoutLogs: singleLog,
+      answers: ANSWERS,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+    expect(rSingle.progressionType).toBe("inconclusive");
+
+    const rLowConf = computePersonalizedTrainingIntelligence({
+      workoutLogs: singleLog,
+      answers: ANSWERS,
+      recoveryData: makeRecovery({ finalScore: 90, confidence: "Low" }),
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+    expect(rLowConf.readinessState).not.toBe("progress");
+
+    const rNullRec = computePersonalizedTrainingIntelligence({
+      workoutLogs: singleLog,
+      answers: ANSWERS,
+      recoveryData: null,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+    expect(rNullRec.readinessState).toBeDefined();
   });
 });

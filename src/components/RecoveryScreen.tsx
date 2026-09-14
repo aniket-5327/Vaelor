@@ -15,7 +15,7 @@ import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { LAYOUT } from "../styles/spacing";
 import { ELEVATION, BACKDROP } from "../styles/elevation";
-import { badge } from "../styles/badges";
+import { badge, type BadgeVariant } from "../styles/badges";
 import { button } from "../styles/buttons";
 import { SectionHeading } from "./SectionHeading";
 
@@ -35,9 +35,10 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [showTargetReviewModal, setShowTargetReviewModal] = useState(false);
   const [showIntelligenceModal, setShowIntelligenceModal] = useState(false);
+  const [showTrainingModal, setShowTrainingModal] = useState(false);
   const [showWarningsInfoModal, setShowWarningsInfoModal] = useState(false);
   // Dashboard-style expand/info system for Recovery metrics.
-  type FactorKey = "sleep" | "consistency" | "primaryLimiter" | "adaptiveTarget";
+  type FactorKey = "sleep" | "consistency" | "primaryLimiter" | "trainingReadiness" | "adaptiveTarget";
   const [expandedFactor, setExpandedFactor] = useState<FactorKey | null>(null);
   const [infoFactor, setInfoFactor] = useState<FactorKey | null>(null);
   const openFactorInfo = (key: FactorKey, e: React.MouseEvent | React.KeyboardEvent) => {
@@ -103,6 +104,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
       answers,
       recoveryData: r,
       strategy,
+      targetCalories: targetCals,
+      targetProteinGrams: targetPro,
       startTime: oneWeekAgoTs,
       endTimeExclusive: currentTime,
     });
@@ -288,7 +291,34 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             },
             {
               question: "5. What should the user do?",
-              answer: trainingIntelligence.topTrainingAction || "Follow your coaching insights and maintain consistent daily logging.",
+              answer: progressDiagnosis.action || "Follow your coaching insights and maintain consistent daily logging.",
+            },
+          ],
+        };
+      case "trainingReadiness":
+        return {
+          title: "Training & Readiness Assessment",
+          icon: <Dumbbell className="w-4 h-4" />,
+          qa: [
+            {
+              question: "1. What is Training & Readiness?",
+              answer: "Training & Readiness synthesizes your systemic recovery score, recent lifting progression, session volume density, and nutritional support to answer what you should do in your upcoming workout.",
+            },
+            {
+              question: "2. Why did Vaelor assign this state?",
+              answer: trainingIntelligence.readinessReason || "Assessing recent workout volume and recovery capacity.",
+            },
+            {
+              question: "3. What data influenced this decision?",
+              answer: `Recent working volume: ${trainingIntelligence.totalSetsPerformed} sets (${trainingIntelligence.avgSetsPerSession} sets/session) · Progression: ${trainingIntelligence.progressionState} · Nutrition: ${trainingIntelligence.nutritionSupport} · Recovery Score: ${Math.round(recoveryData.finalScore)}%.`,
+            },
+            {
+              question: "4. How confident is Vaelor?",
+              answer: `${trainingIntelligence.decisionConfidence} confidence (${trainingIntelligence.confidenceReason}). Incomplete or calibrating data reduces decision confidence and favors conservative volume.`,
+            },
+            {
+              question: "5. What should you do next?",
+              answer: trainingIntelligence.recommendedAction || "Follow your scheduled workout with consistent execution.",
             },
           ],
         };
@@ -324,6 +354,12 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
           ],
         };
       }
+      default:
+        return {
+          title: "Recovery Assessment",
+          icon: <Activity className="w-4 h-4" />,
+          qa: [],
+        };
     }
   };
 
@@ -340,6 +376,12 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
     review.severity === 'AMBER' ? 'Small adjustment recommended' :
     review.severity === 'RED' ? 'Strong adjustment recommended' :
     'Insufficient data';
+
+  const readinessBadgeVariant: BadgeVariant =
+    trainingIntelligence.readinessState === 'progress' ? 'intelligence' :
+    trainingIntelligence.readinessState === 'reduce_fatigue' ? 'warning' :
+    trainingIntelligence.readinessState === 'recover' ? 'danger' :
+    'neutral';
 
   return (
     <div onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar relative overflow-y-auto w-full ${LAYOUT.screenGutter}`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
@@ -706,11 +748,45 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                     {progressExplanation.primaryDriver}
                   </span>
                 </div>
-                <span className={TYPE.body.secondary}>Calorie–weight assessment, training exposure &amp; coaching guidance</span>
+                <span className={TYPE.body.secondary}>Systemic bottleneck identification &amp; progress diagnosis</span>
               </div>
               <ChevronRight className={`w-4 h-4 ${TEXT.disabled} shrink-0`} />
             </button>
           )}
+
+          {/* Training & Readiness — opens Training & Readiness modal */}
+          <button
+            onClick={() => setShowTrainingModal(true)}
+            className={`w-full ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${SURFACE.subtle} ${BORDER.hairline} transition-all duration-300 flex items-center gap-4 text-left hover:${BORDER.default} hover:${SURFACE.default} active:scale-[0.99]`}
+          >
+            <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
+              <Dumbbell className={`w-5 h-5 ${COLOR.intelligence.text}`} />
+            </div>
+            <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className={`${FONT.body} text-sm ${TEXT.primary}`}>Training &amp; Readiness</span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label="What is Training &amp; Readiness?"
+                    onClick={(e) => openFactorInfo("trainingReadiness", e)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo("trainingReadiness", e); }}
+                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} transition-all`}
+                  >
+                    <Info className="w-3.5 h-3.5 shrink-0" />
+                  </span>
+                </div>
+                <span className={badge(readinessBadgeVariant)}>
+                  {trainingIntelligence.readinessLabel ?? 'Calibrate'}
+                </span>
+              </div>
+              <span className={TYPE.body.secondary}>
+                {trainingIntelligence.headline ?? 'Awaiting workout logs to assess training readiness'}
+              </span>
+            </div>
+            <ChevronRight className={`w-4 h-4 ${TEXT.disabled} shrink-0`} />
+          </button>
 
           {/* Adaptive Target — opens Adaptive Target Review modal */}
           <button
@@ -776,7 +852,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                     <Brain className={`w-3 h-3 ${COLOR.intelligence.text}`} />
                   </div>
                   <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
-                    Recovery Insights
+                    Primary Limiter &amp; Diagnosis
                   </span>
                 </div>
                 <button
@@ -823,119 +899,162 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                   </div>
                 </div>
 
-                {/* Section 3 — Training Intelligence (5-Part Structure) */}
-                <div className={`space-y-3.5 border-t ${BORDER.hairline} pt-5`}>
-                  {/* 1. Training Header & Frequency */}
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Dumbbell className={`w-4 h-4 ${COLOR.intelligence.text}`} />
-                      <h3 className={TYPE.label}>Training</h3>
-                    </div>
-                    <span className={`text-[11px] font-medium ${SURFACE.subtle} border ${BORDER.hairline} px-2 py-0.5 ${RADIUS.full} ${TEXT.secondary}`}>
-                      {trainingIntelligence.intendedFrequency === 0
-                        ? `${trainingIntelligence.loggedDaysCount} sessions · Rest-focused`
-                        : `${trainingIntelligence.loggedDaysCount}/${trainingIntelligence.intendedFrequency} training days logged · ${trainingIntelligence.isPartialWeek ? 'In progress' : 'Target reached'}`}
-                    </span>
-                  </div>
+              </div>
 
-                  {/* 2. Current State */}
-                  <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex items-center justify-between`}>
-                    <div className="flex flex-col gap-0.5">
-                      <span className={TYPE.label}>Current State</span>
-                      <span className={`${FONT.display} text-sm font-semibold capitalize ${
-                        trainingIntelligence.stimulusAdequacy === 'appropriate' ? COLOR.intelligence.text :
-                        trainingIntelligence.stimulusAdequacy === 'excessive' ? COLOR.warning.text :
-                        trainingIntelligence.stimulusAdequacy === 'inadequate' ? COLOR.warning.text : TEXT.secondary
-                      }`}>
-                        {trainingIntelligence.stimulusAdequacy === 'appropriate' ? 'Volume Exposure Aligned' :
-                         trainingIntelligence.stimulusAdequacy === 'excessive' ? 'High Demand Relative to Recovery' :
-                         trainingIntelligence.stimulusAdequacy === 'inadequate' ? 'Low Exposure Volume' :
-                         'Awaiting Workout Data'}
-                      </span>
-                    </div>
+              {/* Action Button at bottom of modal */}
+              <div className={`p-4 shrink-0 ${BACKGROUND.surface} border-t ${BORDER.hairline} flex gap-3`}>
+                <button
+                  onClick={() => setShowIntelligenceModal(false)}
+                  className={`${button('secondary')} w-full`}
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Training & Readiness Modal */}
+      <AnimatePresence>
+        {showTrainingModal && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              onClick={() => setShowTrainingModal(false)}
+              className={`fixed inset-0 ${BACKDROP.scrim} z-[100]`}
+            />
+
+            {/* Bottom-Sheet Panel */}
+            <motion.div
+              initial={{ opacity: 0, y: 50, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 40, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
+            >
+              {/* Header */}
+              <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
+                <div className="flex items-center gap-2">
+                  <div className={`w-5 h-5 ${RADIUS.full} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center`}>
+                    <Dumbbell className={`w-3 h-3 ${COLOR.intelligence.text}`} />
+                  </div>
+                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
+                    Training &amp; Readiness
+                  </span>
+                </div>
+                <button
+                  onClick={() => setShowTrainingModal(false)}
+                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                  aria-label="Close modal"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Scrollable Content */}
+              <div className="p-5 flex-1 overflow-y-auto space-y-6 no-scrollbar">
+
+                {/* Readiness State Hero */}
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className={badge(readinessBadgeVariant)}>
+                      {trainingIntelligence.readinessLabel ?? 'Calibrate'}
+                    </span>
                     <span className={`text-[10px] font-semibold uppercase px-2 py-0.5 ${RADIUS.full} border ${
-                      trainingIntelligence.confidence === 'High' ? `${COLOR.intelligence.tint} ${COLOR.intelligence.text} border ${COLOR.intelligence.border}` :
-                      trainingIntelligence.confidence === 'Medium' ? `${SURFACE.default} ${TEXT.secondary} border ${BORDER.hairline}` :
+                      trainingIntelligence.decisionConfidence === 'High' ? `${COLOR.intelligence.tint} ${COLOR.intelligence.text} border ${COLOR.intelligence.border}` :
+                      trainingIntelligence.decisionConfidence === 'Medium' ? `${SURFACE.default} ${TEXT.secondary} border ${BORDER.hairline}` :
                       `${SURFACE.default} ${TEXT.tertiary} border ${BORDER.hairline}`
                     }`}>
-                      {trainingIntelligence.confidence} Confidence
+                      {trainingIntelligence.decisionConfidence ?? trainingIntelligence.confidence} Confidence
                     </span>
                   </div>
+                  <h2 className={`${TYPE.heading.section} leading-snug`}>
+                    {trainingIntelligence.headline ?? 'Training & Readiness Evaluation'}
+                  </h2>
+                </div>
 
-                  {/* 3. Why (Concise personalized explanation) */}
-                  <div className="flex flex-col gap-1">
-                    <span className={TYPE.label}>Why</span>
-                    <p className={`${FONT.body} font-normal text-xs leading-[1.5] ${TEXT.primary}`}>
-                      {trainingIntelligence.hasData
-                        ? trainingIntelligence.stimulusSummary
-                        : 'No workouts logged in the rolling 7-day window. Missing logs are treated as unmeasured exposure rather than missed training.'}
-                    </p>
+                {/* Primary Recommended Action */}
+                <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex flex-col gap-1.5`}>
+                  <div className="flex items-center gap-1.5">
+                    <span className={`text-[10px] font-bold uppercase tracking-wider ${COLOR.intelligence.text}`}>
+                      Next Training Priority
+                    </span>
                   </div>
+                  <p className={`${FONT.body} text-xs font-semibold ${TEXT.primary} leading-relaxed`}>
+                    {trainingIntelligence.recommendedAction ?? trainingIntelligence.topTrainingAction}
+                  </p>
+                </div>
 
-                  {/* 4. Evidence (2–4 meaningful data points) */}
-                  <div className="space-y-2">
-                    <span className={TYPE.label}>Evidence</span>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className={`p-2.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-0.5`}>
-                        <span className={`${TEXT.tertiary} text-[10px]`}>Working Sets</span>
-                        <span className={`${FONT.body} text-xs font-semibold ${TEXT.primary}`}>
+                {/* Why Vaelor Selected It */}
+                <div className={`space-y-1.5 border-t ${BORDER.hairline} pt-4`}>
+                  <span className={TYPE.label}>Why Vaelor Selected This</span>
+                  <p className={`${FONT.body} text-xs ${TEXT.secondary} leading-relaxed`}>
+                    {trainingIntelligence.readinessReason ?? trainingIntelligence.stimulusSummary}
+                  </p>
+                </div>
+
+                {/* Supporting Context Grid */}
+                <div className={`space-y-2.5 border-t ${BORDER.hairline} pt-4`}>
+                  <span className={TYPE.label}>Supporting Evidence &amp; Context</span>
+                  <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-2.5">
+                    {/* Training Demand */}
+                    <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
+                      <span className={`${TEXT.tertiary} text-[10px] font-bold uppercase tracking-wider`}>Training Demand</span>
+                      <div className="flex items-center justify-between">
+                        <span className={`${FONT.body} text-xs font-semibold ${TEXT.primary} capitalize`}>
+                          {trainingIntelligence.trainingDemandLevel ?? 'Unknown'}
+                        </span>
+                        <span className={`${TEXT.tertiary} text-[11px]`}>
                           {trainingIntelligence.totalSetsPerformed} sets ({trainingIntelligence.avgSetsPerSession}/session)
                         </span>
                       </div>
-                      <div className={`p-2.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-0.5`}>
-                        <span className={`${TEXT.tertiary} text-[10px]`}>Progression Signal</span>
-                        <span className={`${FONT.body} text-xs font-semibold capitalize ${
-                          trainingIntelligence.progressionState === 'progressing' ? COLOR.intelligence.text :
-                          trainingIntelligence.progressionState === 'regressing' ? COLOR.warning.text : TEXT.secondary
-                        }`}>
-                          {trainingIntelligence.progressionState}
-                        </span>
-                      </div>
+                      <p className={`${TEXT.secondary} text-[11px] leading-relaxed mt-0.5`}>
+                        {trainingIntelligence.trainingDemandInterpretation ?? trainingIntelligence.volumeExplanation}
+                      </p>
                     </div>
 
-                    {/* Top Logged Muscle Groups (Instruction 2 & 3) */}
-                    {trainingIntelligence.muscleGroupStimulus.filter(m => m.stimulusTier !== 'none').length > 0 && (
-                      <div className="space-y-1.5 pt-1">
-                        <span className={`${TEXT.tertiary} text-[10px] font-medium uppercase tracking-wider`}>
-                          Top Logged Muscle Groups
-                        </span>
-                        <div className="space-y-1">
-                          {trainingIntelligence.muscleGroupStimulus
-                            .filter(m => m.stimulusTier !== 'none')
-                            .slice(0, 3)
-                            .map((m) => (
-                              <div key={m.muscleGroup} className={`flex items-center justify-between px-2.5 py-1.5 ${RADIUS.sm} ${SURFACE.subtle} border ${BORDER.hairline} text-xs`}>
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                  <span className={`font-medium ${TEXT.primary} truncate`}>{m.muscleGroup}</span>
-                                  {m.exercises.length > 0 && (
-                                    <span className={`${TEXT.tertiary} text-[10px] truncate max-w-[120px]`}>({m.exercises[0]})</span>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-2 shrink-0">
-                                  <span className={`${FONT.body} font-medium ${COLOR.intelligence.text} text-[11px]`}>{m.setsPerformed} sets</span>
-                                  <span className={`text-[10px] px-2 py-0.5 ${RADIUS.full} font-medium border ${
-                                    m.stimulusTier === 'high' ? `${COLOR.intelligence.tint} ${COLOR.intelligence.text} border ${COLOR.intelligence.border}` :
-                                    m.stimulusTier === 'moderate' ? `${SURFACE.default} ${TEXT.secondary} border ${BORDER.hairline}` :
-                                    `${SURFACE.default} ${TEXT.tertiary} border ${BORDER.hairline}`
-                                  }`}>
-                                    {m.stimulusTier === 'high' ? 'High logged exposure' : m.stimulusTier === 'moderate' ? 'Moderate logged exposure' : 'Low logged exposure'}
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                    {/* Progression Trend */}
+                    <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
+                      <span className={`${TEXT.tertiary} text-[10px] font-bold uppercase tracking-wider`}>Progression Trend</span>
+                      <span className={`${FONT.body} text-xs font-semibold ${TEXT.primary} capitalize`}>
+                        {(!trainingIntelligence.progressionType || trainingIntelligence.progressionType === 'flat' || trainingIntelligence.progressionType === 'inconclusive')
+                          ? 'Flat / Inconclusive'
+                          : trainingIntelligence.progressionType.replace('_', ' ')}
+                      </span>
+                      <p className={`${TEXT.secondary} text-[11px] leading-relaxed mt-0.5`}>
+                        {trainingIntelligence.progressionInterpretation ?? trainingIntelligence.progressionExplanation}
+                      </p>
+                    </div>
 
-                  {/* 5. Action (one clear recommendation) */}
-                  <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex flex-col gap-1`}>
-                    <span className={`${FONT.body} text-[11px] font-semibold uppercase tracking-wider ${COLOR.intelligence.text}`}>
-                      Next Training Priority
-                    </span>
-                    <p className={`${FONT.body} text-xs ${TEXT.primary} leading-relaxed`}>
-                      {trainingIntelligence.topTrainingAction}
-                    </p>
+                    {/* Nutrition Support */}
+                    <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
+                      <span className={`${TEXT.tertiary} text-[10px] font-bold uppercase tracking-wider`}>Nutrition Support</span>
+                      <span className={`${FONT.body} text-xs font-semibold capitalize ${
+                        trainingIntelligence.nutritionSupport === 'adequate' ? COLOR.intelligence.text :
+                        trainingIntelligence.nutritionSupport === 'inadequate' ? COLOR.warning.text : TEXT.tertiary
+                      }`}>
+                        {trainingIntelligence.nutritionSupport ?? 'Unknown'}
+                      </span>
+                      <p className={`${TEXT.secondary} text-[11px] leading-relaxed mt-0.5`}>
+                        {trainingIntelligence.nutritionSupportInterpretation ?? 'Nutrition logging coverage is being evaluated.'}
+                      </p>
+                    </div>
+
+                    {/* Cadence & Decision Confidence */}
+                    <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
+                      <span className={`${TEXT.tertiary} text-[10px] font-bold uppercase tracking-wider`}>Observed Cadence</span>
+                      <span className={`${FONT.body} text-xs font-semibold ${TEXT.primary}`}>
+                        {trainingIntelligence.cadenceEvidence ?? trainingIntelligence.frequencyDisplay}
+                      </span>
+                      <p className={`${TEXT.secondary} text-[11px] leading-relaxed mt-0.5`}>
+                        {trainingIntelligence.confidenceReason}
+                      </p>
+                    </div>
                   </div>
                 </div>
 
@@ -944,7 +1063,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               {/* Action Button at bottom of modal */}
               <div className={`p-4 shrink-0 ${BACKGROUND.surface} border-t ${BORDER.hairline} flex gap-3`}>
                 <button
-                  onClick={() => setShowIntelligenceModal(false)}
+                  onClick={() => setShowTrainingModal(false)}
                   className={`${button('secondary')} w-full`}
                 >
                   Close
