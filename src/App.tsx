@@ -38,7 +38,9 @@ import {
 import {
   WorkoutTemplate, loadWorkoutTemplates, loadCachedWorkoutTemplates, saveWorkoutTemplate, saveWorkoutTemplates,
   mergeWorkoutTemplates, validateWorkoutTemplates, markWorkoutTemplateDeletedLocally, removeWorkoutTombstone,
+  WORKOUT_TEMPLATES_KEY,
 } from "./utils/workoutTemplates";
+import { RECENT_FOODS_KEY } from "./utils/recentFoods";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { Capacitor } from "@capacitor/core";
 import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
@@ -989,6 +991,8 @@ function AppInner() {
             localStorage.removeItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT);
             clearHealthDataConsent();
             localStorage.removeItem("vaelor_meal_templates");
+            localStorage.removeItem(WORKOUT_TEMPLATES_KEY);
+            localStorage.removeItem(RECENT_FOODS_KEY);
             localStorage.removeItem("vaelor_cache_owner_uid");
             localStorage.removeItem("vaelor_cache_owner_email");
             localStorage.removeItem("hasSeenIntro");
@@ -2093,6 +2097,8 @@ function AppInner() {
     localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
     // Cleared (not preserved) for the same cross-account-leak reason as handleLogout.
     localStorage.removeItem("vaelor_meal_templates");
+    localStorage.removeItem(WORKOUT_TEMPLATES_KEY);
+    localStorage.removeItem(RECENT_FOODS_KEY);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
     localStorage.removeItem("vaelor_session_active");
     navigate('/');
@@ -2144,6 +2150,8 @@ function AppInner() {
     localStorage.removeItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT);
     clearHealthDataConsent();
     localStorage.removeItem("vaelor_meal_templates");
+    localStorage.removeItem(WORKOUT_TEMPLATES_KEY);
+    localStorage.removeItem(RECENT_FOODS_KEY);
 
     localStorage.removeItem("hasSeenIntro");
     localStorage.removeItem("hasCompletedOnboarding");
@@ -2221,6 +2229,8 @@ function AppInner() {
     // with ONBOARDING_DRAFT_KEY in src/components/OnboardingFlow.tsx.
     localStorage.removeItem("vaelor_onboarding_draft");
     localStorage.removeItem("vaelor_meal_templates");
+    localStorage.removeItem(WORKOUT_TEMPLATES_KEY);
+    localStorage.removeItem(RECENT_FOODS_KEY);
     localStorage.removeItem("vaelor_cache_owner_uid");
     localStorage.removeItem("vaelor_cache_owner_email");
     localStorage.removeItem("hasSeenIntro");
@@ -2273,6 +2283,8 @@ function AppInner() {
     // B briefly render A's premium tier. Same-account re-login re-fetches both
     // from Firestore, so nothing is lost for the legitimate case.
     localStorage.removeItem("vaelor_meal_templates");
+    localStorage.removeItem(WORKOUT_TEMPLATES_KEY);
+    localStorage.removeItem(RECENT_FOODS_KEY);
     localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
     localStorage.removeItem("vaelor_cache_owner_uid");
     localStorage.removeItem("vaelor_cache_owner_email");
@@ -3430,7 +3442,7 @@ function AppInner() {
               ? runPhysiqueCore(answers).targetCalories
               : 0
           }
-          authState={user ? `AUTHENTICATED (${user.email || user.uid})` : (CLOUD_SYNC_ENABLED ? "NOT_AUTHENTICATED (Cloud Sync Active)" : "AUTHENTICATED (Offline Mode)")}
+          authState={user ? (import.meta.env.DEV ? `AUTHENTICATED (${user.email || user.uid})` : "AUTHENTICATED") : (CLOUD_SYNC_ENABLED ? "NOT_AUTHENTICATED (Cloud Sync Active)" : "AUTHENTICATED (Offline Mode)")}
           profileExists={answers !== null || !!localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS)}
           onboardingStarted={localStorage.getItem("hasSeenIntro") === "true" || !!localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS)}
           onboardingCompleted={(answers !== null && aiAnalysis !== null) || (!!localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS) && !!localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS))}

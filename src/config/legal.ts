@@ -34,4 +34,4 @@ export const LEGAL_ROUTES = {
  * a dead absolute URL.
  */
 export const ACCOUNT_DELETION_URL =
-  `${import.meta.env.VITE_PUBLIC_WEB_URL ?? ""}/account-deletion.html`;
+  `${import.meta.env.VITE_PUBLIC_WEB_URL || "https://vaelor-physique-intelligence.web.app"}/account-deletion.html`;

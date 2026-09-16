@@ -22,7 +22,7 @@
 
 | Path | Owner model | Fields |
 |---|---|---|
-| `users/{uid}` | owner-only (`uid == auth.uid`) | `uid`, `name`, `email`, `createdAt`, `profileCompleted`, `onboardingAnswers` (object), `onboardingAnalysis` (object), `subscriptionTier`, `trialStartedAt?`, `trialEndsAt?`, `entitlementSource?`, `healthDataConsent?` (object) |
+| `users/{uid}` | owner-only (`uid == auth.uid`) | `uid`, `name`, `email`, `createdAt`, `profileCompleted`, `onboardingAnswers` (object), `onboardingAnalysis` (object), `subscriptionTier`, `trialStartedAt?`, `trialEndsAt?`, `entitlementSource?`, `healthDataConsent?` (object), `vaelorId?` (8-digit ID) |
 | `users/{uid}/mealTemplates/{id}` | owner-only | `id`, `name`, `createdAt`, `updatedAt`, `items[]` (`food`,`qty`,`unit`), `schemaVersion`, `syncVersion` |
 | `foodLogs/{id}` | owner via `resource.data.userId` (update pinned to unchanged `userId`) | `id`, `userId`, `name`, `calories`, `protein`, `carbs`, `fats`, `timestamp` |
 | `sleepLogs/{id}` | owner via `userId` (update pinned to unchanged `userId`) | `id`, `userId`, `totalMinutes`, `quality`, `timestamp` |
@@ -30,6 +30,7 @@
 | `workoutLogs/{id}` | owner via `userId` (update pinned to unchanged `userId`) | `id`, `userId`, `exerciseName`, `setsPerformed`, `recommendedSets`, `timestamp`, `adherenceDay?` |
 | `users/{uid}/workoutTemplates/{id}` | owner-only | `id`, `name`, `createdAt`, `updatedAt`, `items[]` (`exerciseName`, `targetSets`), `schemaVersion` |
 | `users/{uid}/dailyUsage/{date}` | owner-only | `date` (YYYY-MM-DD, doc ID mirrors it), `foodLogCount`, `barcodeScanCount` — free-tier daily caps, reset by date rollover |
+| `vaelorIds/{idStr}` | **system reservation / uniqueness check** | `uid`, `createdAt` — ensures unique assignment of 8-digit Vaelor IDs across all users |
 | `trialClaims/{emailKey}` | **append-only, immutable anti-fraud ledger** | `emailKey` (normalized email), `claimedByUid`, `claimedAt` (ISO timestamp), `trialType` — **create-only; update & delete denied** to prevent trial abuse via account recreation |
 | `searchAnalytics/{id}` | **write-only, ANONYMOUS** | `event`, `query`, `resultCount`, `selectedFood?`, `selectedCategory?`, `selectedRank?`, `timestamp` — **no userId** |
 | `barcodeCache/{barcode}` | shared, any authed user reads; bounded writes | barcode + nutrition fields, `schemaVersion`, `source`, `offStatus`, timestamps, `verifiedCount` — **no PII** |
@@ -65,8 +66,9 @@ Client SDKs with **no data egress**: `html5-qrcode` (camera decode, local only),
 
 ## 5. Permissions
 
-- **Camera** — barcode scanning only (`html5-qrcode`); no frame captured, stored, or uploaded.
-- Not requested: geolocation, microphone, notifications, contacts, file storage.
+- **Camera (`CAMERA`)** — barcode scanning only (`html5-qrcode`); no frame captured, stored, or uploaded.
+- **Notifications (`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`)** — optional local meal reminders and recovery score alerts scheduled locally via `@capacitor/local-notifications`. Scheduled strictly on-device; no remote push tokens or remote servers used.
+- Not requested: geolocation, microphone, contacts, file/external storage.
 
 ## 6. Personal / health / sensitive data
 

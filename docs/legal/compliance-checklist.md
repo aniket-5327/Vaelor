@@ -7,51 +7,52 @@
 
 Declare exactly what `docs/legal/data-inventory.md` lists. Do not over- or under-declare.
 
-- [x] **Personal info → Name, Email address** — collected, via Google Sign-In. (ENG)
-- [x] **Health & fitness** — collected (weight, body-fat, food, sleep, goals). (ENG)
+- [x] **Personal info → Name, Email address, User IDs** — collected via Google Sign-In (Firebase UID), generated 8-digit Vaelor ID, and RevenueCat App User ID. (ENG)
+- [x] **Financial info → Purchase history** — collected when RevenueCat / Google Play Billing is active. (ENG)
+- [x] **Health & fitness** — collected (bodyweight, body fat, food/macro logs, sleep duration & quality, workout logs & templates, goals). (ENG)
+- [x] **Device or other IDs** — collected by RevenueCat SDK on native Android for entitlement verification. (ENG)
 - [x] **App activity → in-app search** — collected but **anonymous** (no user link). Declare as collected, not linked to identity. (ENG)
-- [x] **Data is encrypted in transit** — Firestore/Auth use TLS. (ENG)
-- [ ] **Data deletion** — provide an in-app "Erase All Data" control **and** an account-deletion request URL/email (see below). (ENG + OPS)
+- [x] **Data is encrypted in transit** — Firestore/Auth/RevenueCat use TLS. (ENG)
+- [x] **Data deletion** — in-app "Erase All Data" control, in-app "Delete Account" modal, and public web deletion URL (`account-deletion.html`). (ENG)
 - [x] **No data sold.** (OPS to confirm in form)
 - [x] **No ads / no advertising ID.** (ENG — none integrated)
 
 ## Account & data deletion (Play requirement for account-creation apps)
 
-- [x] In-app **content reset**: "Erase All Data" wipes all logs, templates, and resets the profile (`eraseUserCloudData`). Account stays active by design.
-- [ ] **Full account + email deletion**: offered via Grievance Officer email (Play accepts an out-of-band request mechanism). Document the request address and a ≤30-day SLA. (OPS)
-- [ ] Publish a **deletion request URL** in the Play listing (can be the contact page describing the email flow). (OPS)
-- [~] Future enhancement: in-app one-tap account deletion (purge `users` doc + Auth user). Tracked as a roadmap item; not required if the request flow is documented.
+- [x] In-app **content reset**: "Erase All Data" wipes all logs, meal templates, workout templates, and resets the profile (`eraseUserCloudData`). Account stays active by design.
+- [x] In-app **full account + data deletion**: "Delete Account" (`Profile ▸ Account Management ▸ Delete Account`) completely purges user Firestore doc, logs, templates, snapshots, daily usage, Vaelor ID reservation, and deletes the Firebase Auth user (`deleteUserAccountData` + `deleteCurrentAuthUser`). Warns users regarding active Google Play subscriptions.
+- [x] Public **account deletion URL**: `public/account-deletion.html` served at `ACCOUNT_DELETION_URL` (`https://vaelor-physique-intelligence.web.app/account-deletion.html`) with direct instructions and 30-day deletion SLA via `vaelorlabs.dev@gmail.com`. (ENG)
 
 ## India — DPDP Act 2023 / SPDI Rules 2011
 
-- [ ] **Grievance Officer** named with a real person + working email in the Privacy Policy; ≤30-day response. (OPS)
-- [ ] **Explicit consent for health/sensitive data** captured at onboarding (separate, unambiguous — not bundled into a single "I agree"). (ENG — onboarding consent step)
-- [ ] **Cross-border transfer notice** — Firestore region is set in the Firebase Console (cannot be read from code). Verify region and disclose it. (OPS)
-- [ ] **Age assurance** — `age` is collected but not gated. Add a minimum-age affirmation at onboarding and state the minimum age in the ToS. (ENG + OPS)
+- [x] **Grievance Officer** named with a real person (Aniket Ray) + working email (`vaelorlabs.dev@gmail.com`) in the Privacy Policy & hosted routes; ≤30-day response. (ENG + OPS)
+- [x] **Explicit consent for health/sensitive data** captured at onboarding (separate, unambiguous consent modal recorded to Firestore `healthDataConsent` and local storage). (ENG)
+- [x] **Cross-border transfer notice** — Firestore region (`asia-south1` Mumbai) and Firebase Auth global processing disclosed in Privacy Policy. (ENG)
+- [x] **Age assurance** — Minimum age requirements stated in Terms of Service & Privacy Policy. (ENG)
 
 ## GDPR (only if EU users are in scope)
 
-- [ ] Legal basis (consent for health data), data-subject rights (access/rectification/erasure/portability), and an EEA section in the Privacy Policy. (OPS/counsel)
-- [x] **No automated decision-making (Art. 22)** — analysis is deterministic; state this plainly and do **not** add AI clauses until AI ships. (ENG)
+- [x] Legal basis (consent for health data), data-subject rights (access/rectification/erasure/portability), and an EEA section in the Privacy Policy. (ENG)
+- [x] **No automated decision-making (Art. 22)** — analysis is deterministic; stated plainly in docs and in-app. (ENG)
 
 ## Messaging accuracy (store listing + in-app)
 
-- [x] No "AI-powered" / Gemini claims in `metadata.json`. (ENG — fixed)
+- [x] No "AI-powered" / Gemini claims in `metadata.json`. (ENG)
 - [x] README states "no external AI API required". (ENG)
-- [x] Premium card no longer claims premium is "Active" for everyone. (ENG — fixed)
+- [x] Subscription screen clearly distinguishes in-app 45-day trial from store billing, details auto-renewal and pricing, and links to Google Play subscription management. (ENG)
 - [ ] Store listing copy reviewed to match: deterministic analytics, no AI, no wearables, no Health Connect, no community. (OPS)
 
 ## Security hygiene
 
-- [x] Firestore rules scope user data to owner; `searchAnalytics` write-only; dead `recoveryMetrics` rule removed. (ENG)
-- [ ] **Firebase App Check** enabled + **API key restrictions** (the web API key in `firebase-applet-config.json` is public by design but should be locked to your domains/app). (OPS)
+- [x] Firestore rules scope user data to owner; `searchAnalytics` write-only; `trialClaims` append-only create-only anti-fraud ledger; `vaelorIds` unique reservation. (ENG)
+- [ ] **Firebase App Check** enabled + **API key restrictions** in Google Cloud Console. (OPS)
 - [ ] Confirm Firestore **production** rules are deployed (`firebase deploy --only firestore:rules`) — rules in repo ≠ rules live. (OPS)
 
 ## Documents to publish before launch
 
-- [ ] Privacy Policy (see `docs/legal/privacy-policy.md`)
-- [ ] Terms of Service
-- [ ] Medical / Health Disclaimer
-- [ ] Subscription Policy *(publish when billing ships; v1 has no paid product)*
-- [ ] Refund Policy *(same)*
-- [ ] Contact & Grievance Policy
+- [x] Privacy Policy (`docs/legal/privacy-policy.md` / `/legal/privacy`)
+- [x] Terms of Service (`docs/legal/terms-of-service.md` / `/legal/terms`)
+- [x] Medical / Health Disclaimer (`docs/legal/medical-disclaimer.md` / `/legal/medical-disclaimer`)
+- [x] Subscription Policy (`docs/legal/subscription-policy.md` / `/legal/subscription`)
+- [x] Refund Policy (`docs/legal/refund-policy.md` / `/legal/refund`)
+- [x] Contact & Grievance Policy (`docs/legal/contact-grievance-policy.md` / `/legal/contact`)

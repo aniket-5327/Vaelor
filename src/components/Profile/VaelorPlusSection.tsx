@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { ArrowLeft, Activity, FileBarChart, SlidersHorizontal, ChartNoAxesCombined, Bookmark, Check, Info, AlertTriangle } from "lucide-react";
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { ArrowLeft, Activity, FileBarChart, SlidersHorizontal, ChartNoAxesCombined, Bookmark, Check, Info, AlertTriangle, ExternalLink } from "lucide-react";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../../styles/colors";
 import { RADIUS } from "../../styles/radii";
 import { TYPE } from "../../styles/typography";
@@ -9,7 +10,6 @@ import { SubscriptionState } from "../../types";
 import {
   resolveEffectiveTier,
   trialDaysRemaining,
-  nextTrialCtaLabel,
   VAELOR_PLUS_MONTHLY_PRICE_INR,
   VAELOR_PLUS_YEARLY_PRICE_INR,
 } from "../../utils/subscription";
@@ -21,6 +21,7 @@ import {
   restoreVaelorPlusPurchases,
   getCachedPaidEntitlementVerification,
 } from "../../utils/revenuecat";
+import { LEGAL_ROUTES } from "../../config/legal";
 import type { PurchasesPackage, CustomerInfo } from "@revenuecat/purchases-capacitor";
 
 interface VaelorPlusSectionProps {
@@ -57,13 +58,40 @@ function hasActiveVaelorPlus(info: CustomerInfo | null | undefined): boolean {
 }
 
 export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChange }: VaelorPlusSectionProps) {
+  const navigate = useNavigate();
   const [selectedPlan, setSelectedPlan] = useState<"yearly" | "monthly">("yearly");
   const [busy, setBusy] = useState<"purchase" | "restore" | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "error" | "success" | "info"; message: string } | null>(null);
+  const [packages, setPackages] = useState<{ monthly: PurchasesPackage | null; yearly: PurchasesPackage | null }>({
+    monthly: null,
+    yearly: null,
+  });
+
+  useEffect(() => {
+    let active = true;
+    if (REVENUECAT_CONFIGURED) {
+      getVaelorPlusPackages()
+        .then((pkgs) => {
+          if (active) setPackages(pkgs);
+        })
+        .catch(() => {
+          // Fallback prices remain
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const tier = resolveEffectiveTier(subscriptionState, undefined, getCachedPaidEntitlementVerification());
   const daysLeft = trialDaysRemaining(subscriptionState);
-  const ctaLabel = nextTrialCtaLabel(subscriptionState);
+
+  const yearlyPriceDisplay = packages.yearly?.product?.priceString ?? `₹${VAELOR_PLUS_YEARLY_PRICE_INR}`;
+  const monthlyPriceDisplay = packages.monthly?.product?.priceString ?? `₹${VAELOR_PLUS_MONTHLY_PRICE_INR}`;
+  const yearlyPriceNum = packages.yearly?.product?.price;
+  const yearlyEquivDisplay = yearlyPriceNum
+    ? `≈ ${packages.yearly?.product?.currencyCode === "INR" ? "₹" : (packages.yearly?.product?.currencyCode ?? "")}${Math.round(yearlyPriceNum / 12)}/month`
+    : `≈ ₹${YEARLY_EQUIVALENT_MONTHLY}/month`;
 
   const statusBadge =
     tier === "premium" ? { variant: "premium" as const, label: "Active" } :
@@ -79,8 +107,8 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
     setFeedback(null);
     setBusy("purchase");
     try {
-      const { monthly, yearly } = await getVaelorPlusPackages();
-      const pkg: PurchasesPackage | null = selectedPlan === "yearly" ? yearly : monthly;
+      const livePkgs = (packages.monthly && packages.yearly) ? packages : await getVaelorPlusPackages();
+      const pkg: PurchasesPackage | null = selectedPlan === "yearly" ? livePkgs.yearly : livePkgs.monthly;
       if (!pkg) {
         setFeedback({ kind: "error", message: "Vaelor Plus isn't available for purchase yet. Please check back soon." });
         return;
@@ -192,9 +220,9 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
 
         {/* Plan selector — hidden once already subscribed */}
         {tier !== "premium" && (
-          <div className="space-y-2">
+          <div className="space-y-3">
             <span className={TYPE.label}>Choose a plan</span>
-            <div className="flex gap-2.5 mt-2">
+            <div className="flex gap-2.5 mt-1">
               <button
                 onClick={() => setSelectedPlan("yearly")}
                 className={`flex-1 text-left p-3.5 ${RADIUS.md} border relative transition-colors ${
@@ -205,8 +233,8 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
                   Save {YEARLY_SAVINGS_PCT}%
                 </span>
                 <span className={`block ${TYPE.label} mt-1.5`}>Yearly</span>
-                <span className={`block text-lg font-bold ${TEXT.primary} mt-0.5`}>₹{VAELOR_PLUS_YEARLY_PRICE_INR}</span>
-                <span className={`block text-xs ${TEXT.disabled}`}>≈ ₹{YEARLY_EQUIVALENT_MONTHLY}/month</span>
+                <span className={`block text-lg font-bold ${TEXT.primary} mt-0.5`}>{yearlyPriceDisplay}</span>
+                <span className={`block text-xs ${TEXT.disabled}`}>{yearlyEquivDisplay}</span>
               </button>
               <button
                 onClick={() => setSelectedPlan("monthly")}
@@ -215,28 +243,88 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
                 }`}
               >
                 <span className={`block ${TYPE.label} mt-1.5`}>Monthly</span>
-                <span className={`block text-lg font-bold ${TEXT.primary} mt-0.5`}>₹{VAELOR_PLUS_MONTHLY_PRICE_INR}</span>
+                <span className={`block text-lg font-bold ${TEXT.primary} mt-0.5`}>{monthlyPriceDisplay}</span>
                 <span className={`block text-xs ${TEXT.disabled}`}>per month</span>
               </button>
             </div>
 
-            {/* Same flag nextTrialCtaLabel uses for "Start free trial" vs "Subscribe" —
-                keeps this promise and the button it sits above impossible to disagree.
-                A lapsed-trial user (hasUsedTrial=true, tier=free) sees "Subscribe" with
-                no trial claim, since handlePurchase charges them immediately. */}
-            {!subscriptionState?.hasUsedTrial && REVENUECAT_CONFIGURED && (
-              <p className={`text-xs ${TEXT.disabled} text-center pt-1`}>
-                45-day free trial — cancel anytime, no charge until your trial ends.
+            {/* Clear billing terms & store renewal disclosures */}
+            <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} text-[11px] ${TEXT.secondary} space-y-1.5 leading-relaxed`}>
+              <div className="flex items-center justify-between font-medium">
+                <span className={TEXT.primary}>
+                  {selectedPlan === "yearly" ? "Billed annually" : "Billed monthly"}
+                </span>
+                <span className={TEXT.primary}>
+                  {selectedPlan === "yearly" ? `${yearlyPriceDisplay} / year` : `${monthlyPriceDisplay} / month`}
+                </span>
+              </div>
+              <p className={TEXT.tertiary}>
+                {tier === "trial"
+                  ? "Your 45-day in-app trial is free with no payment method required. Purchasing a plan starts a Google Play paid subscription immediately."
+                  : "Google Play subscriptions do not include a separate store trial and will be charged immediately upon purchase confirmation."}
               </p>
-            )}
+              <p className={TEXT.tertiary}>
+                Subscription renews automatically unless cancelled in Google Play at least 24 hours before the end of the current billing cycle.
+              </p>
+            </div>
 
             <button
               onClick={handlePurchase}
               disabled={busy !== null || !REVENUECAT_CONFIGURED}
               className={`w-full ${button("premium", "lg")} uppercase tracking-[0.15em] text-xs mt-2 disabled:opacity-60`}
             >
-              {!REVENUECAT_CONFIGURED ? "Unavailable in this build" : busy === "purchase" ? "Processing…" : ctaLabel}
+              {!REVENUECAT_CONFIGURED
+                ? "Unavailable in this build"
+                : busy === "purchase"
+                  ? "Processing…"
+                  : selectedPlan === "yearly"
+                    ? `Subscribe Yearly · ${yearlyPriceDisplay}`
+                    : `Subscribe Monthly · ${monthlyPriceDisplay}`}
             </button>
+
+            <div className="text-center pt-0.5">
+              <a
+                href="https://play.google.com/store/account/subscriptions"
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`text-[11px] ${TEXT.disabled} hover:${TEXT.secondary} transition-colors inline-flex items-center gap-1`}
+              >
+                <span>Manage Google Play Subscriptions</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+
+            <div className={`text-[11px] ${TEXT.disabled} text-center space-x-1 pt-1 leading-relaxed`}>
+              <span>By subscribing, you agree to our</span>
+              <button
+                onClick={() => navigate(LEGAL_ROUTES.terms)}
+                className={`underline hover:${TEXT.primary} transition-colors`}
+              >
+                Terms
+              </button>
+              <span>,</span>
+              <button
+                onClick={() => navigate(LEGAL_ROUTES.subscription)}
+                className={`underline hover:${TEXT.primary} transition-colors`}
+              >
+                Subscription Policy
+              </button>
+              <span>, &</span>
+              <button
+                onClick={() => navigate(LEGAL_ROUTES.refund)}
+                className={`underline hover:${TEXT.primary} transition-colors`}
+              >
+                Refund Policy
+              </button>
+              <span>. View</span>
+              <button
+                onClick={() => navigate(LEGAL_ROUTES.privacy)}
+                className={`underline hover:${TEXT.primary} transition-colors`}
+              >
+                Privacy Policy
+              </button>
+              <span>.</span>
+            </div>
           </div>
         )}
 

@@ -4,8 +4,8 @@
 
 This document describes the data practices of the Vaelor application ("Vaelor",
 "we", "us") as implemented in its first public release. It is written to match the
-app's actual behavior. `[CONTACT_EMAIL]` and `[GRIEVANCE_EMAIL]` are substituted at
-build time from `src/config/legal.ts` — every other value is final.
+app's actual behavior. The support and grievance contact email is
+`vaelorlabs.dev@gmail.com` — every other value is final.
 
 ---
 
@@ -25,16 +25,18 @@ Vaelor is a physique, nutrition, and recovery **tracking and analytics** tool.
 We collect only what the app needs to function:
 
 **a. Account information (via Google Sign-In).** When you sign in with Google, we
-receive your **name, email address, and a Google account identifier (uid)**. We do
-not receive your Google password.
+receive your **name, email address, and a Google account identifier (uid)**. We also
+generate and store an **8-digit unique account identifier (Vaelor ID)** associated
+with your account. We do not receive your Google password.
 
 **b. Profile and onboarding details you enter.** First name, goal, gender, age,
 height, weight, body-fat percentage, activity level, training experience, selected
 frustrations, and desired physique style. These are used to compute your estimates.
 
 **c. Tracking data you log.** Food/nutrition entries (name and calories/protein/
-carbs/fats), sleep entries (duration and a quality rating), bodyweight entries, and
-meal templates you create — each with a timestamp.
+carbs/fats), sleep entries (duration and quality rating), bodyweight entries, workout
+logs (exercises, sets, reps, weights), and custom meal and workout templates you create —
+each with a timestamp.
 
 **d. Derived analytics.** Estimates we calculate **on your device** from the above
 (e.g. TDEE, FFMI, recovery and adherence scores). These calculations are
@@ -104,7 +106,7 @@ To prevent free-trial abuse (repeatedly creating and deleting accounts to claim 
 ## 9. Your choices and rights
 
 - **Erase your data:** In the app, **Profile ▸ Erase All Data** permanently deletes
-  your logs, meal templates, and profile details. Your login remains active so you can
+  your logs, meal templates, workout templates, and profile details. Your login remains active so you can
   start fresh.
 - **Delete your account entirely** (including your email): in the app, **Profile ▸
   Account Management ▸ Delete Account** permanently deletes your profile, logs, templates,
@@ -130,7 +132,7 @@ or storage is perfectly secure.
 ## 12. Grievance Officer / contact
 
 In accordance with applicable Indian law, our Grievance Officer is:
-**Aniket Ray**, email **[GRIEVANCE_EMAIL]**, address
+**Aniket Ray**, email **vaelorlabs.dev@gmail.com**, address
 Kolkata, West Bengal, India. We aim to acknowledge and resolve complaints within 30 days.
 
 ## 13. Changes

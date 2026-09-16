@@ -950,6 +950,9 @@ export function ProfileDrawer({
                       <p>
                         You'll be signed out and won't be able to sign back in. This is different from Erase All Data, which keeps your account.
                       </p>
+                      <div className={`text-[11px] ${COLOR.warning.text} ${COLOR.warning.tint} border ${COLOR.warning.border} ${RADIUS.md} p-2.5 leading-relaxed`}>
+                        <span className="font-semibold">Important:</span> Deleting your Vaelor account does <span className="font-semibold underline">not</span> cancel active Google Play subscriptions. You must cancel active subscriptions separately in Google Play Store &gt; Payments &amp; subscriptions.
+                      </div>
                       <p className={`font-semibold ${TEXT.secondary}`}>
                         This cannot be undone.
                       </p>

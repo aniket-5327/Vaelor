@@ -201,14 +201,14 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   const errInfo: FirestoreErrorInfo = {
     error: errMsg,
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
+      userId: import.meta.env.DEV ? auth.currentUser?.uid : (auth.currentUser ? "[REDACTED]" : undefined),
+      email: import.meta.env.DEV ? auth.currentUser?.email : (auth.currentUser?.email ? "[REDACTED]" : undefined),
       emailVerified: auth.currentUser?.emailVerified,
       isAnonymous: auth.currentUser?.isAnonymous,
       tenantId: auth.currentUser?.tenantId,
       providerInfo: auth.currentUser?.providerData?.map(provider => ({
         providerId: provider.providerId,
-        email: provider.email,
+        email: import.meta.env.DEV ? provider.email : (provider.email ? "[REDACTED]" : null),
       })) || []
     },
     operationType,
@@ -494,7 +494,9 @@ export async function syncUserOnLogin(
       referenceTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       ...(assignedVaelorId ? { vaelorId: assignedVaelorId } : {})
     };
-    console.warn("[Vaelor Write Trace] syncUserOnLogin CREATING users/" + firebaseUser.uid + " (full setDoc, no merge)");
+    if (import.meta.env.DEV) {
+      console.warn("[Vaelor Write Trace] syncUserOnLogin CREATING users/" + firebaseUser.uid + " (full setDoc, no merge)");
+    }
     await setDoc(userRef, newDoc);
     if (assignedVaelorId) {
       cacheVaelorId(firebaseUser.uid, assignedVaelorId);
@@ -903,7 +905,9 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
   // safe. Deletes run via allSettled so one failure doesn't abort the rest;
   // we then throw if ANY step failed.
   const userRef = doc(db, "users", userId);
-  console.warn("[Vaelor Write Trace] eraseUserCloudData RUNNING for users/" + userId);
+  if (import.meta.env.DEV) {
+    console.warn("[Vaelor Write Trace] eraseUserCloudData RUNNING for users/" + userId);
+  }
   await setDoc(userRef, {
     uid: userId,
     email: auth.currentUser?.email || "",
@@ -956,7 +960,11 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
   const results = await Promise.allSettled(deletions);
   const failed = results.filter((r) => r.status === "rejected");
   if (failed.length > 0) {
-    console.error(`[Vaelor Cloud Purge] ${failed.length}/${deletions.length} erase delete(s) failed for user ${userId}.`);
+    if (import.meta.env.DEV) {
+      console.error(`[Vaelor Cloud Purge] ${failed.length}/${deletions.length} erase delete(s) failed for user ${userId}.`);
+    } else {
+      console.error(`[Vaelor Cloud Purge] ${failed.length}/${deletions.length} erase delete(s) failed.`);
+    }
     throw new Error(`erase-incomplete: ${failed.length} document(s) could not be deleted`);
   }
 
@@ -984,7 +992,9 @@ export async function eraseUserCloudData(userId: string): Promise<void> {
 export async function deleteUserAccountData(userId: string): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
-  console.warn("[Vaelor Write Trace] deleteUserAccountData RUNNING — DELETING users/" + userId);
+  if (import.meta.env.DEV) {
+    console.warn("[Vaelor Write Trace] deleteUserAccountData RUNNING — DELETING users/" + userId);
+  }
   await ensureFirestoreReady();
 
   // 1. Owned log collections (foodLogs, sleepLogs, weightLogs, workoutLogs).
