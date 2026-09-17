@@ -20,6 +20,7 @@ import { badge } from "../styles/badges";
 import { SectionHeading } from "./SectionHeading";
 import { LAYOUT } from "../styles/spacing";
 import { ELEVATION, BACKDROP } from "../styles/elevation";
+import { AmbientPageGlow } from "./AmbientPageGlow";
 
 /**
  * Goals the Physique Simulator currently offers — the four values in
@@ -1037,10 +1038,8 @@ export default function ResultsDashboard({
   return (
     <div id="results-dashboard-container" onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative overflow-y-auto`}>
 
-      {/* Background Ambient Moving Gradients */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] ambient-blob-1 opacity-50" />
-      </div>
+      {/* Background Ambient Page Glow */}
+      <AmbientPageGlow variant="dashboard" />
 
       <div className={`${LAYOUT.screenGutter} space-y-6 relative z-10`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
 

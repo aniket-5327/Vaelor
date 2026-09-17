@@ -32,6 +32,7 @@ import { WorkoutTemplateBuilder } from "./Training/WorkoutTemplateBuilder";
 import { WorkoutLogModal } from "./Training/WorkoutLogModal";
 import { TemplateSessionModal } from "./Training/TemplateSessionModal";
 import { SectionHeading } from "./SectionHeading";
+import { AmbientPageGlow } from "./AmbientPageGlow";
 
 interface TrainingScreenProps {
   answers: OnboardingAnswers;
@@ -103,12 +104,14 @@ export function TrainingScreen({
 
   return (
     <div
-      className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body}`}
+      className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body} relative`}
       onScroll={onScroll}
       style={{ paddingBottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
     >
+      <AmbientPageGlow variant="training" />
+
       {/* ── Header ── */}
-      <div className={`${LAYOUT.screenGutter} pt-2 pb-6 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}>
+      <div className={`${LAYOUT.screenGutter} pt-2 pb-6 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full relative z-10`}>
         <motion.h1
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -128,7 +131,7 @@ export function TrainingScreen({
       </div>
 
       {/* ── Main content ── */}
-      <div className={`${LAYOUT.screenGutter} pt-0 flex flex-col ${LAYOUT.stackGap} max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}>
+      <div className={`${LAYOUT.screenGutter} pt-0 flex flex-col ${LAYOUT.stackGap} max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full relative z-10`}>
 
         {/* ── Training Hub hero card / Calibration Banner ── */}
         {!recoveryData?.calibrationComplete ? (

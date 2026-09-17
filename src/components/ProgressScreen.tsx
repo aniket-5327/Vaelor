@@ -14,6 +14,7 @@ import { LAYOUT } from "../styles/spacing";
 import { badge } from "../styles/badges";
 import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
 import { computeProgressDiagnosis } from "../utils/progressDiagnosisEngine";
+import { AmbientPageGlow } from "./AmbientPageGlow";
 const SUBMIT_LOCK_MS = 800;
 
 /**
@@ -1520,7 +1521,10 @@ export function ProgressScreen({
 
   return (
     <div onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative overflow-y-auto w-full ${LAYOUT.screenGutter}`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
-      {dashboardBody}
+      <AmbientPageGlow variant="progress" />
+      <div className="relative z-10">
+        {dashboardBody}
+      </div>
 
       <AnimatePresence>
         {showSleepModal && (

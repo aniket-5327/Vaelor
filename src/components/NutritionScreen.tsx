@@ -25,6 +25,7 @@ import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { FONT, TYPE } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
 import { SectionHeading } from "./SectionHeading";
+import { AmbientPageGlow } from "./AmbientPageGlow";
 
 export type FoodFlow = "modal" | "barcode" | "templates" | "manual";
 
@@ -77,12 +78,14 @@ export function NutritionScreen({
 
   return (
     <div
-      className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body}`}
+      className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body} relative`}
       onScroll={onScroll}
       style={{ paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}
     >
+      <AmbientPageGlow variant="nutrition" />
+
       {/* ── Page Header ── */}
-      <div className={`${LAYOUT.screenGutter} pt-3 pb-5`}>
+      <div className={`${LAYOUT.screenGutter} pt-3 pb-5 relative z-10`}>
         {todayMeals.length > 0 && (
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 ${RADIUS.full} ${COLOR.success.tint} ${COLOR.success.text} border ${COLOR.success.border}`}>
@@ -112,7 +115,7 @@ export function NutritionScreen({
       </div>
 
       {/* ── Main Content Container ── */}
-      <div className={`${LAYOUT.screenGutter} pt-0 flex flex-col gap-6 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}>
+      <div className={`${LAYOUT.screenGutter} pt-0 flex flex-col gap-6 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full relative z-10`}>
 
         {/* ── HERO NUTRITION STAT CARD ── */}
         <motion.div

@@ -148,7 +148,27 @@
   --glass-chrome-border: rgba(255, 255, 255, 0.08);
   --glass-pill-bg: rgba(255, 255, 255, 0.03);
   --glass-pill-border: rgba(255, 255, 255, 0.05);
-  --ambient-blob: rgba(255, 255, 255, 0.01);
+
+  /* ── Ambient Page Glow System Tokens (OLED diffuse illumination) ── */
+  --glow-blur: 72px;
+  --glow-entrance-duration: 1.0s;
+  --glow-breathing-duration: 9s;
+
+  /* Page-specific glow colors (peak alpha ~0.075 - 0.09) */
+  --page-glow-dashboard: rgba(240, 244, 248, 0.075);
+  --page-glow-dashboard-subtle: rgba(240, 244, 248, 0.02);
+
+  --page-glow-training: rgba(6, 182, 212, 0.09);
+  --page-glow-training-subtle: rgba(6, 182, 212, 0.025);
+
+  --page-glow-nutrition: rgba(245, 158, 11, 0.085);
+  --page-glow-nutrition-subtle: rgba(245, 158, 11, 0.02);
+
+  --page-glow-recovery: rgba(139, 92, 246, 0.09);
+  --page-glow-recovery-subtle: rgba(139, 92, 246, 0.025);
+
+  --page-glow-progress: rgba(16, 185, 129, 0.085);
+  --page-glow-progress-subtle: rgba(16, 185, 129, 0.02);
   --edge-illumination-border: rgba(255, 255, 255, 0.05);
   --edge-illumination-border-hover: rgba(255, 255, 255, 0.1);
   --modal-sheen: rgba(63, 63, 70, 0.05);
@@ -318,7 +338,22 @@
   --glass-chrome-border: rgba(14, 14, 18, 0.08);
   --glass-pill-bg: rgba(14, 14, 18, 0.035);
   --glass-pill-border: rgba(14, 14, 18, 0.06);
-  --ambient-blob: rgba(79, 70, 229, 0.025);
+
+  /* Page-specific glow colors (light theme subtle sheens) */
+  --page-glow-dashboard: rgba(15, 23, 42, 0.035);
+  --page-glow-dashboard-subtle: rgba(15, 23, 42, 0.01);
+
+  --page-glow-training: rgba(6, 182, 212, 0.05);
+  --page-glow-training-subtle: rgba(6, 182, 212, 0.015);
+
+  --page-glow-nutrition: rgba(217, 119, 6, 0.045);
+  --page-glow-nutrition-subtle: rgba(217, 119, 6, 0.015);
+
+  --page-glow-recovery: rgba(124, 58, 237, 0.05);
+  --page-glow-recovery-subtle: rgba(124, 58, 237, 0.015);
+
+  --page-glow-progress: rgba(5, 150, 105, 0.045);
+  --page-glow-progress-subtle: rgba(5, 150, 105, 0.015);
   --edge-illumination-border: rgba(14, 14, 18, 0.06);
   --edge-illumination-border-hover: rgba(14, 14, 18, 0.12);
   --modal-sheen: rgba(14, 14, 18, 0.02);
@@ -451,10 +486,26 @@ body {
   100% { opacity: 0.2; }
 }
 
-@keyframes float-drift-1 {
-  0% { transform: translate(0px, 0px); }
-  50% { transform: translate(-5px, 5px); }
-  100% { transform: translate(0px, 0px); }
+@keyframes page-glow-entrance {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.92) translateY(-10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1) translateY(0);
+  }
+}
+
+@keyframes page-glow-breathe {
+  0% {
+    opacity: 0.88;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
 }
 
 @keyframes shine {
@@ -466,9 +517,67 @@ body {
   animation: shine 6s ease-in-out infinite;
 }
 
-.ambient-blob-1 {
-  background: radial-gradient(circle, var(--ambient-blob) 0%, transparent 60%);
-  animation: float-drift-1 120s ease-in-out infinite;
+/* ── Ambient Page Glow System (Under-Glass Atmospheric Illumination) ───────── */
+.page-glow-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 420px;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.page-glow-canvas {
+  position: absolute;
+  top: -60px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 860px;
+  height: 480px;
+  pointer-events: none;
+  animation: page-glow-entrance var(--glow-entrance-duration) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.page-glow-light {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 65% 55% at 50% 15%,
+    var(--glow-color) 0%,
+    var(--glow-color-subtle) 45%,
+    transparent 72%
+  );
+  filter: blur(var(--glow-blur));
+  will-change: transform, opacity;
+  animation: page-glow-breathe var(--glow-breathing-duration) ease-in-out infinite alternate;
+}
+
+.page-glow-dashboard {
+  --glow-color: var(--page-glow-dashboard);
+  --glow-color-subtle: var(--page-glow-dashboard-subtle);
+}
+
+.page-glow-training {
+  --glow-color: var(--page-glow-training);
+  --glow-color-subtle: var(--page-glow-training-subtle);
+}
+
+.page-glow-nutrition {
+  --glow-color: var(--page-glow-nutrition);
+  --glow-color-subtle: var(--page-glow-nutrition-subtle);
+}
+
+.page-glow-recovery {
+  --glow-color: var(--page-glow-recovery);
+  --glow-color-subtle: var(--page-glow-recovery-subtle);
+}
+
+.page-glow-progress {
+  --glow-color: var(--page-glow-progress);
+  --glow-color-subtle: var(--page-glow-progress-subtle);
 }
 
 .animate-subtle-fade {
@@ -510,7 +619,7 @@ body {
  * (data-app-hidden is toggled from main.tsx on visibilitychange), so a hidden
  * WebView isn't compositing an animated 50vw blur. */
 html[data-app-hidden="true"] .animate-shine,
-html[data-app-hidden="true"] .ambient-blob-1,
+html[data-app-hidden="true"] .page-glow-light,
 html[data-app-hidden="true"] .animate-subtle-fade {
   animation-play-state: paused;
 }
@@ -528,9 +637,20 @@ html[data-app-hidden="true"] .animate-subtle-fade {
   }
 
   .animate-shine,
-  .ambient-blob-1,
   .animate-subtle-fade {
     animation: none !important;
+  }
+
+  .page-glow-canvas {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: translateX(-50%) scale(1) translateY(0) !important;
+  }
+
+  .page-glow-light {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: scale(1) !important;
   }
 }
 
