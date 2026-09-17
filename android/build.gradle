@@ -22,6 +22,9 @@ allprojects {
         google()
         mavenCentral()
     }
+    configurations.configureEach {
+        exclude group: 'com.revenuecat.purchases', module: 'purchases-store-amazon'
+    }
 }
 
 task clean(type: Delete) {

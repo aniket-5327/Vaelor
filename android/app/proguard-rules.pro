@@ -12,13 +12,16 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Preserve the line number information for Play Console stack traces.
+-keepattributes SourceFile,LineNumberTable
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Hide the original source file name in stack traces while keeping line numbers.
+-renamesourcefileattribute SourceFile
+
+# Capacitor plugins are instantiated via reflection by Bridge using public constructors
+-keep public class * extends com.getcapacitor.Plugin {
+    public <init>();
+}
 
 # capacitor-firebase-authentication supports multiple auth providers (Google,
 # Facebook, Apple, etc.) behind one plugin. Vaelor only uses Google Sign-In and
@@ -29,3 +32,7 @@
 # expected/safe to ignore since that code path is never reached (no Facebook
 # provider is ever registered).
 -dontwarn com.facebook.**
+
+# purchases-store-amazon is excluded from the build because Vaelor publishes
+# exclusively to Google Play. Ignore any optional internal references in RevenueCat.
+-dontwarn com.revenuecat.purchases.amazon.**
