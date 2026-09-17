@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { User, Edit3, LogOut, ArrowLeft, FileText, Mail, Trash2, Sun, Moon, Check, Bell, AlertTriangle } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, SubscriptionState } from "../../types";
@@ -68,6 +68,7 @@ export function ProfileDrawer({
   showSyncError,
   vaelorId
 }: ProfileDrawerProps) {
+  const prefersReducedMotion = useReducedMotion();
   // Android hardware/gesture Back closes the profile drawer when it is open.
   useBackHandler(isOpen, onClose);
 
@@ -282,17 +283,17 @@ export function ProfileDrawer({
              initial={{ opacity: 0 }}
              animate={{ opacity: 1 }}
              exit={{ opacity: 0 }}
-             transition={{ duration: 0.25, ease: "easeOut" }}
+             transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.2, ease: "easeOut" }}
              onClick={handleClose}
              className={`fixed inset-0 ${BACKDROP.scrim} z-[100]`}
           />
           
           {/* Drawer Panel */}
           <motion.div
-             initial={{ x: "100%" }}
+             initial={prefersReducedMotion ? false : { x: "100%" }}
              animate={{ x: 0 }}
-             exit={{ x: "100%" }}
-             transition={{ type: "tween", ease: [0.16, 1, 0.3, 1], duration: 0.38 }}
+             exit={prefersReducedMotion ? { opacity: 0 } : { x: "100%" }}
+             transition={prefersReducedMotion ? { duration: 0 } : { type: "tween", ease: [0.16, 1, 0.3, 1], duration: 0.32 }}
              style={{ transform: "translate3d(0, 0, 0)", willChange: "transform" }}
              className={`fixed top-0 right-0 bottom-0 w-[85%] max-w-sm ${BACKGROUND.raised} border-l ${BORDER.hairline} z-[110] ${ELEVATION.raised} flex flex-col`}
           >

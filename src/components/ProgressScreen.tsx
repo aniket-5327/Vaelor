@@ -670,9 +670,9 @@ export function ProgressScreen({
                   strokeWidth="8"
                   strokeLinecap="round"
                   strokeDasharray={477}
-                  initial={{ strokeDashoffset: 477 }}
+                  initial={prefersReducedMotion ? false : { strokeDashoffset: 477 }}
                   animate={{ strokeDashoffset: 477 - (calPercent / 100) * 477 }}
-                  transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
+                  transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.85, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
                   style={{ filter: isOverCals ? "drop-shadow(0px 0px 12px var(--ring-glow-danger))" : "drop-shadow(0px 0px 12px var(--ring-glow-success))" }}
                 />
                 <circle cx="88" cy="88" r="68" fill="none" stroke="var(--ring-hairline-strong)" strokeWidth="1" />

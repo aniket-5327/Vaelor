@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { X, Info, Minus, Plus, Lock, ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Exercise, OnboardingAnswers, WorkoutLog, ActiveProtocol } from "../../types";
 import { computeRecommendedSets } from "../../utils/trainingEngine";
@@ -63,6 +63,7 @@ export function WorkoutLogModal({
   initialStep,
   _testHooks,
 }: WorkoutLogModalProps) {
+  const prefersReducedMotion = useReducedMotion();
   // Android hardware/gesture Back dismisses this modal, not the route.
   useBackHandler(true, onCancel);
 
@@ -208,12 +209,19 @@ export function WorkoutLogModal({
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
-      <div className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)]" onClick={onCancel} />
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.18 }}
+        className="absolute inset-0 z-[100] bg-[var(--backdrop-scrim)]"
+        onClick={onCancel}
+      />
 
       <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+        initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
         className={`relative z-[110] w-full max-w-md max-h-[min(90vh,700px)] ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${ELEVATION.raised}`}
       >
         <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Moon, Activity, ShieldCheck, ChevronRight, X, Brain, Target, Info, AlertTriangle, Dumbbell } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WorkoutLog } from "../types";
 import type { ActiveProtocol } from "../types";
@@ -32,6 +32,7 @@ interface RecoveryScreenProps {
 }
 
 export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, workoutLogs = [], onScroll, biomechanics }: RecoveryScreenProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [showTargetReviewModal, setShowTargetReviewModal] = useState(false);
   const [showIntelligenceModal, setShowIntelligenceModal] = useState(false);
@@ -351,9 +352,9 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 strokeWidth="8"
                 strokeLinecap="round"
                 strokeDasharray={477}
-                initial={{ strokeDashoffset: 477 }}
+                initial={prefersReducedMotion ? false : { strokeDashoffset: 477 }}
                 animate={{ strokeDashoffset: (!recoveryData.isLocked && !recoveryData.isStale) ? 477 - ((recoveryData.finalScore / 100) * 477) : 477 }}
-                transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
+                transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.85, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
                 style={{ filter: "drop-shadow(0px 0px 12px var(--ring-glow-intelligence))" }}
               />
               <circle cx="88" cy="88" r="68" fill="none" stroke="var(--ring-hairline-strong)" strokeWidth="1" />
@@ -430,7 +431,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                   return (
                     <div
                       key={i}
-                      className={`h-1.5 ${RADIUS.full} transition-all duration-500 ${
+                      className={`h-1.5 ${RADIUS.full} transition-[background-color,border-color] duration-300 ease-out ${
                         isFilled
                           ? "bg-[var(--color-warning)]"
                           : `${SURFACE.default} border ${BORDER.hairline}`
@@ -585,7 +586,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               key={factor.key}
               type="button"
               onClick={() => setExpandedFactor(factor.key)}
-              className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99] p-3.5`}
+              className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99] p-3.5`}
             >
               <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
               <div className="relative z-10 flex items-center gap-1.5">

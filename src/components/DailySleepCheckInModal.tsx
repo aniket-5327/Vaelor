@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Moon, X, Check } from "lucide-react";
 import { SleepLog } from "../types";
 import { COLOR, BACKGROUND, BORDER, TEXT } from "../styles/colors";
@@ -40,6 +40,7 @@ export function DailySleepCheckInModal({
   onSave,
   onDismiss,
 }: DailySleepCheckInModalProps) {
+  const prefersReducedMotion = useReducedMotion();
   // Android hardware/gesture Back dismisses this modal, not the route.
   useBackHandler(true, onDismiss);
 
@@ -83,17 +84,17 @@ export function DailySleepCheckInModal({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.22, ease: "easeOut" }}
+        transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: "easeOut" }}
         className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
         onClick={!isSaving ? onDismiss : undefined}
       />
 
       {/* Modal Card */}
       <motion.div
-        initial={{ opacity: 0, y: 16, scale: 0.98 }}
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 16, scale: 0.98 }}
-        transition={{ duration: 0.22, ease: "easeOut" }}
+        exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
+        transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: "easeOut" }}
         className={`relative z-10 w-full max-w-sm ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} p-6 shadow-[var(--shadow-raised)] flex flex-col gap-6 overflow-hidden`}
       >
         {/* Ambient Top Glow */}

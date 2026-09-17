@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Lock } from "lucide-react";
 import { BACKGROUND, BORDER, TEXT, COLOR } from "../styles/colors";
 import { RADIUS } from "../styles/radii";
@@ -24,6 +24,7 @@ interface LockedFeatureSheetProps {
  * exact text "Unlock with Vaelor Plus" (product decision — no variation).
  */
 export function LockedFeatureSheet({ feature, isOpen, onDismiss, onUnlock }: LockedFeatureSheetProps) {
+  const prefersReducedMotion = useReducedMotion();
   const copy = VAELOR_PLUS_FEATURES[feature];
 
   const handleUnlock = () => {
@@ -39,15 +40,15 @@ export function LockedFeatureSheet({ feature, isOpen, onDismiss, onUnlock }: Loc
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.18 }}
             onClick={onDismiss}
             className="absolute inset-0 bg-[var(--backdrop-scrim)]"
           />
           <motion.div
-            initial={{ y: "100%" }}
+            initial={prefersReducedMotion ? false : { y: "100%" }}
             animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "tween", ease: [0.16, 1, 0.3, 1], duration: 0.32 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { y: "100%" }}
+            transition={prefersReducedMotion ? { duration: 0 } : { type: "tween", ease: [0.16, 1, 0.3, 1], duration: 0.28 }}
             className={`relative w-full max-w-sm ${BACKGROUND.raised} border-t ${BORDER.hairline} ${RADIUS.lg} rounded-b-none px-6 pt-3 pb-8 ${FONT.body}`}
           >
             <div className={`w-9 h-1 bg-[var(--sheet-handle)] ${RADIUS.full} mx-auto mb-5`} />

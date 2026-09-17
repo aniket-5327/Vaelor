@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Copy as DashboardIcon, Utensils, Dumbbell, BarChart2, Moon } from "lucide-react";
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -11,6 +11,7 @@ interface MainAppLayoutProps {
 }
 
 export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
+  const prefersReducedMotion = useReducedMotion();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -47,10 +48,10 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
       <AnimatePresence>
         {showDock && (
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 20 }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 20 }}
+            transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
             className="absolute bottom-2 left-1/2 -translate-x-1/2 z-50 pointer-events-auto"
             style={{ bottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}
           >
@@ -65,13 +66,13 @@ export function MainAppLayout({ children, showDock }: MainAppLayoutProps) {
                     key={tab.id}
                     onClick={() => handleTabChange(tab.id)}
                     aria-label={tab.label}
-                    className={`relative w-11 h-11 ${RADIUS.full} flex items-center justify-center transition-all duration-400 ${TEXT.primary}`}
+                    className={`relative w-11 h-11 ${RADIUS.full} flex items-center justify-center transition-[transform,color] duration-150 active:scale-95 ease-out ${TEXT.primary}`}
                   >
                     {isActive && (
                       <motion.div
-                        layoutId="activeDockTab"
+                        layoutId={prefersReducedMotion ? undefined : "activeDockTab"}
                         className={`absolute inset-0 bg-[var(--nav-active-pill)] ${RADIUS.full} shadow-[0_0_15px_rgba(255,255,255,0.03)_inset]`}
-                        transition={{ type: "spring", bounce: 0, duration: 0.5 }}
+                        transition={prefersReducedMotion ? { duration: 0 } : { type: "spring", bounce: 0, duration: 0.35 }}
                       />
                     )}
                     <div

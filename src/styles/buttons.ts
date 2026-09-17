@@ -10,7 +10,7 @@ import { RADIUS } from "./radii";
 import { COLOR, TEXT, BACKGROUND, BORDER } from "./colors";
 
 export const BUTTON_BASE =
-  `inline-flex items-center justify-center font-semibold ${RADIUS.md} transition-all ` +
+  `inline-flex items-center justify-center font-semibold ${RADIUS.md} transition-[transform,background-color,border-color,opacity] duration-150 ease-out ` +
   `active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ` +
   `disabled:opacity-40 disabled:pointer-events-none`;
 

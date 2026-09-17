@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { motion, animate, AnimatePresence, useMotionValue, useTransform } from "motion/react";
+import { motion, animate, AnimatePresence, useMotionValue, useTransform, useReducedMotion } from "motion/react";
 import {
   Dumbbell, Activity, Flame, Scale, Target,
   Sliders, ChevronDown, CheckCircle, X, ArrowRight, Info,
@@ -40,18 +40,27 @@ const STANDARD_TIMELINES = [
 ] as const;
 
 const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecimal?: boolean }) => {
-  const motionValue = useMotionValue(0);
+  const prefersReducedMotion = useReducedMotion();
+  const motionValue = useMotionValue(value);
   const rounded = useTransform(motionValue, (latest) =>
     isDecimal ? latest.toFixed(1) : Math.round(latest).toString()
   );
 
   useEffect(() => {
+    if (prefersReducedMotion) {
+      motionValue.set(value);
+      return;
+    }
     const controls = animate(motionValue, value, {
-      duration: 1.2,
+      duration: 0.7,
       ease: [0.16, 1, 0.3, 1],
     });
     return controls.stop;
-  }, [value, motionValue]);
+  }, [value, motionValue, prefersReducedMotion]);
+
+  if (prefersReducedMotion) {
+    return <span>{isDecimal ? value.toFixed(1) : Math.round(value).toString()}</span>;
+  }
 
   return <motion.span>{rounded}</motion.span>;
 };
@@ -1320,7 +1329,7 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99] p-3.5`}>
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99] p-3.5`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className="relative z-10 flex items-center gap-1.5">
               <Flame className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
@@ -1351,7 +1360,7 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99] p-3.5`}>
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99] p-3.5`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-[var(--card-sheen-accent)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className="relative z-10 flex items-center gap-1.5">
               <Dumbbell className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
@@ -1384,7 +1393,7 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99] p-3.5`}>
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99] p-3.5`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-bl from-[var(--card-sheen-accent)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className="relative z-10 flex items-center gap-1.5">
               <Scale className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
@@ -1417,7 +1426,7 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-all duration-500 relative group text-left w-full active:scale-[0.99] p-3.5`}>
+            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99] p-3.5`}>
             <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tl from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
             <div className="relative z-10 flex items-center gap-1.5">
               <Target className={`w-4 h-4 ${TEXT.primary} shrink-0`} />

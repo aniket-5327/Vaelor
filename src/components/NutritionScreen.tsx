@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Utensils,
@@ -48,6 +48,7 @@ export function NutritionScreen({
   biomechanics,
   templates = [],
 }: NutritionScreenProps) {
+  const prefersReducedMotion = useReducedMotion();
   const navigate = useNavigate();
   const location = useLocation();
   const isPreview = location.pathname.startsWith('/preview-');
@@ -139,8 +140,8 @@ export function NutritionScreen({
               <span className={`text-xs font-semibold ${COLOR.success.text}`}>Protein</span>
               <div className={`h-2 ${RADIUS.full} bg-[var(--surface-hover)] overflow-hidden`}>
                 <div
-                  className={`h-full ${COLOR.success.solid} ${RADIUS.full} transition-all duration-500`}
-                  style={{ width: `${Math.min(100, Math.round((todayMacros.protein / (targetProteinGrams || 1)) * 100))}%` }}
+                  className={`h-full w-full origin-left ${COLOR.success.solid} ${RADIUS.full} transition-transform duration-300 ease-out`}
+                  style={{ transform: `scaleX(${Math.min(1, Math.max(0, todayMacros.protein / (targetProteinGrams || 1)))})` }}
                 />
               </div>
               <span className={`text-xs ${TEXT.secondary}`}>{Math.round(todayMacros.protein)}g / {targetProteinGrams}g</span>
@@ -151,8 +152,8 @@ export function NutritionScreen({
               <span className={`text-xs font-semibold ${COLOR.intelligence.text}`}>Carbs</span>
               <div className={`h-2 ${RADIUS.full} bg-[var(--surface-hover)] overflow-hidden`}>
                 <div
-                  className={`h-full ${COLOR.intelligence.solid} ${RADIUS.full} transition-all duration-500`}
-                  style={{ width: `${Math.min(100, Math.round((todayMacros.carbs / (targetCarbsGrams || 1)) * 100))}%` }}
+                  className={`h-full w-full origin-left ${COLOR.intelligence.solid} ${RADIUS.full} transition-transform duration-300 ease-out`}
+                  style={{ transform: `scaleX(${Math.min(1, Math.max(0, todayMacros.carbs / (targetCarbsGrams || 1)))})` }}
                 />
               </div>
               <span className={`text-xs ${TEXT.secondary}`}>{Math.round(todayMacros.carbs)}g / {targetCarbsGrams}g</span>
@@ -163,8 +164,8 @@ export function NutritionScreen({
               <span className={`text-xs font-semibold ${COLOR.warning.text}`}>Fats</span>
               <div className={`h-2 ${RADIUS.full} bg-[var(--surface-hover)] overflow-hidden`}>
                 <div
-                  className={`h-full ${COLOR.warning.solid} ${RADIUS.full} transition-all duration-500`}
-                  style={{ width: `${Math.min(100, Math.round((todayMacros.fats / (targetFatsGrams || 1)) * 100))}%` }}
+                  className={`h-full w-full origin-left ${COLOR.warning.solid} ${RADIUS.full} transition-transform duration-300 ease-out`}
+                  style={{ transform: `scaleX(${Math.min(1, Math.max(0, todayMacros.fats / (targetFatsGrams || 1)))})` }}
                 />
               </div>
               <span className={`text-xs ${TEXT.secondary}`}>{Math.round(todayMacros.fats)}g / {targetFatsGrams}g</span>
@@ -183,11 +184,11 @@ export function NutritionScreen({
             {/* Portal 1: Food Logger */}
             <motion.button
               type="button"
-              initial={{ opacity: 0, y: 10 }}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, ease: EASE, delay: 0.15 }}
+              transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.35, ease: EASE, delay: 0.1 }}
               onClick={() => navigateToSecondary("nutrition/food-logger")}
-              className={`flex flex-col justify-between ${CARD_RADIUS} ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:${BORDER.strong} p-4 text-left active:scale-[0.985] transition-all duration-150 group relative overflow-hidden shadow-md`}
+              className={`flex flex-col justify-between ${CARD_RADIUS} ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:${BORDER.strong} p-4 text-left active:scale-[0.985] transition-[transform,background-color,border-color] duration-150 ease-out group relative overflow-hidden shadow-md`}
             >
               <div className="flex items-center justify-between w-full mb-2.5">
                 <div className={`w-9 h-9 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center shrink-0`}>
@@ -216,11 +217,11 @@ export function NutritionScreen({
             {/* Portal 2: Meal Templates */}
             <motion.button
               type="button"
-              initial={{ opacity: 0, y: 10 }}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, ease: EASE, delay: 0.2 }}
+              transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.35, ease: EASE, delay: 0.15 }}
               onClick={() => navigateToSecondary("nutrition/meal-templates")}
-              className={`flex flex-col justify-between ${CARD_RADIUS} ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:${BORDER.strong} p-4 text-left active:scale-[0.985] transition-all duration-150 group relative overflow-hidden shadow-md`}
+              className={`flex flex-col justify-between ${CARD_RADIUS} ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:${BORDER.strong} p-4 text-left active:scale-[0.985] transition-[transform,background-color,border-color] duration-150 ease-out group relative overflow-hidden shadow-md`}
             >
               <div className="flex items-center justify-between w-full mb-2.5">
                 <div className={`w-9 h-9 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center shrink-0`}>
