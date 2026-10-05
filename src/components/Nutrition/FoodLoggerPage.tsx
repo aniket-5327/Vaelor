@@ -36,6 +36,7 @@ import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../../styles/radii";
 import { FONT, TYPE } from "../../styles/typography";
 import { LAYOUT } from "../../styles/spacing";
 import { button } from "../../styles/buttons";
+import { BACKDROP } from "../../styles/elevation";
 import { SectionHeading } from "../SectionHeading";
 import { useBackHandler } from "../../utils/backButtonRegistry";
 
@@ -364,7 +365,7 @@ export function FoodLoggerPage({
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.18 }}
                     onClick={() => setNiSelected(null)}
-                    className="fixed inset-0 bg-black/75 backdrop-blur-xs"
+                    className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-xs`}
                     aria-hidden="true"
                   />
 
@@ -374,7 +375,7 @@ export function FoodLoggerPage({
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.96, y: -10 }}
                     transition={{ duration: 0.2, ease: EASE }}
-                    className={`relative w-full max-w-lg ${SURFACE.default} border border-[var(--color-warning-border)] ${CARD_RADIUS} p-4 sm:p-5 flex flex-col gap-3.5 sm:gap-4 shadow-2xl z-10 my-0 max-h-[calc(100dvh-2rem)] overflow-y-auto`}
+                    className={`relative w-full max-w-lg ${BACKGROUND.surface} border border-[var(--color-warning-border)] ${CARD_RADIUS} p-4 sm:p-5 flex flex-col gap-3.5 sm:gap-4 shadow-2xl z-10 my-0 max-h-[calc(100dvh-2rem)] overflow-y-auto`}
                   >
                     {/* Modal Header */}
                     <div className="flex justify-between items-start gap-3">
@@ -776,7 +777,7 @@ export function FoodLoggerPage({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/80 backdrop-blur-xs"
+              className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-xs`}
               onClick={() => {
                 setBarcodeBetaAcknowledged();
                 setShowBetaModal(false);
@@ -787,7 +788,7 @@ export function FoodLoggerPage({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
               transition={{ duration: 0.2, ease: EASE }}
-              className={`relative w-full max-w-sm ${SURFACE.default} border ${COLOR.warning.border} ${CARD_RADIUS} p-6 shadow-2xl flex flex-col gap-4 z-10`}
+              className={`relative w-full max-w-sm ${BACKGROUND.surface} border ${COLOR.warning.border} ${CARD_RADIUS} p-6 shadow-2xl flex flex-col gap-4 z-10`}
             >
               <div className="flex items-center gap-3">
                 <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center shrink-0`}>
@@ -826,7 +827,7 @@ export function FoodLoggerPage({
                     setShowBetaModal(false);
                     setActiveMode("barcode");
                   }}
-                  className={`flex-1 py-2.5 text-xs ${FONT.body} uppercase tracking-wider text-black bg-[var(--color-warning-text)] hover:brightness-110 ${RADIUS.md} transition-all font-semibold`}
+                  className={`flex-1 ${button("primary", "md")}`}
                 >
                   Continue
                 </button>

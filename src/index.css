@@ -26,6 +26,8 @@
  * order, and never matches a nested `data-theme="dark"` container. */
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
+
   /* Backgrounds */
   --bg-canvas: #0D0D0D;
   --bg-surface: #141414;
@@ -238,6 +240,8 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
+
   --bg-canvas: #F7F7F9;
   --bg-surface: #FFFFFF;
   --bg-raised: #FFFFFF;
@@ -609,9 +613,38 @@ body {
  * has no dark-ink variant. Rather than fabricate a second exported asset
  * (a redesign decision, not an engineering one), invert its luminance in
  * light mode: filter: invert() only affects RGB, never the alpha channel,
- * so transparency is preserved and the mark stays legible on white. */
-:root[data-theme="light"] .theme-invertible-logo {
+ * so transparency is preserved and the mark stays legible on white.
+ * Nested [data-theme="dark"] containers explicitly reset this to filter: none. */
+[data-theme="light"] .theme-invertible-logo,
+[data-theme="light"].theme-invertible-logo {
   filter: invert(1);
+}
+
+[data-theme="dark"] .theme-invertible-logo,
+[data-theme="dark"].theme-invertible-logo {
+  filter: none;
+}
+
+/* Browser autofill / input styling — ensure theme background & text color persist */
+input:-webkit-autofill,
+input:-webkit-autofill:hover, 
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text-primary);
+  -webkit-box-shadow: 0 0 0px 1000px var(--bg-surface) inset;
+  box-shadow: 0 0 0px 1000px var(--bg-surface) inset;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Native select options theme inheritance */
+option {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
 }
 
 /* ── Animation lifecycle (battery / GPU) ─────────────────────────────────────

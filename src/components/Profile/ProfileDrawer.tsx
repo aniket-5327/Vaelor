@@ -545,7 +545,7 @@ export function ProfileDrawer({
                                 <Check className="w-4 h-4 text-[var(--color-intelligence-text)]" />
                                 <span className={`text-xs font-semibold ${TEXT.primary}`}>Health Data Consent Granted</span>
                               </div>
-                              <span className={`text-[10px] uppercase tracking-wider px-2 py-0.5 ${RADIUS.full} bg-emerald-500/10 text-emerald-400 border border-emerald-500/20`}>Active</span>
+                              <span className={badge("success")}>Active</span>
                             </div>
                             <p className={`text-xs ${TEXT.secondary} leading-relaxed`}>
                               You have authorized Vaelor to process bodyweight, nutrition, sleep, and recovery metrics for personalized tracking features.
@@ -561,10 +561,10 @@ export function ProfileDrawer({
                           <div className={`p-4 ${RADIUS.md} bg-[var(--surface-subtle)] border border-[var(--border-hairline)] space-y-2 mt-4`}>
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
-                                <AlertTriangle className="w-4 h-4 text-amber-400" />
+                                <AlertTriangle className={`w-4 h-4 ${COLOR.warning.text}`} />
                                 <span className={`text-xs font-semibold ${TEXT.primary}`}>Health Data Consent Pending / Withdrawn</span>
                               </div>
-                              <span className={`text-[10px] uppercase tracking-wider px-2 py-0.5 ${RADIUS.full} bg-amber-500/10 text-amber-400 border border-amber-500/20`}>Inactive</span>
+                              <span className={badge("warning")}>Inactive</span>
                             </div>
                             <p className={`text-xs ${TEXT.secondary} leading-relaxed`}>
                               Vaelor requires explicit consent to process your bodyweight, nutrition, sleep, and recovery metrics. Personalized analytics remain paused while consent is inactive.

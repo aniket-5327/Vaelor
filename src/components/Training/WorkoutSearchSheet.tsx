@@ -83,7 +83,7 @@ export function WorkoutSearchSheet({ onSelect, onCancel }: WorkoutSearchSheetPro
         </div>
 
         {/* Category & Equipment chips — browse without typing, or narrow an active search */}
-        <div className="flex flex-col gap-1.5 px-5 py-2.5 shrink-0 border-b border-white/[0.04]">
+        <div className={`flex flex-col gap-1.5 px-5 py-2.5 shrink-0 border-b ${BORDER.hairline}`}>
           <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
             {CATEGORIES.map((cat) => {
               const active = activeCategory === cat;

@@ -15,6 +15,7 @@
 import React from "react";
 import { RADIUS } from "../styles/radii";
 import { FONT } from "../styles/typography";
+import { TEXT } from "../styles/colors";
 
 export type SectionHeadingVariant =
   | "nutrition"
@@ -74,7 +75,7 @@ export function SectionHeading({
 }: SectionHeadingProps) {
   if (asTitle) {
     return (
-      <h2 className={`${FONT.display} text-base font-bold text-white tracking-tight ${className}`}>
+      <h2 className={`${FONT.display} text-base font-bold ${TEXT.primary} tracking-tight ${className}`}>
         {children}
       </h2>
     );

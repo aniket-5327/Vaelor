@@ -558,7 +558,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                         {w.message}
                       </p>
                       {w.action && (
-                        <div className={`mt-2 pt-2 border-t ${isCritical ? 'border-red-500/20' : 'border-amber-500/20'} flex items-start gap-1.5`}>
+                        <div className={`mt-2 pt-2 border-t ${isCritical ? COLOR.danger.border : COLOR.warning.border} flex items-start gap-1.5`}>
                           <span className={`text-[10px] font-bold tracking-wider uppercase ${isCritical ? COLOR.danger.text : COLOR.warning.text} shrink-0 mt-0.5`}>
                             Action:
                           </span>

@@ -4,13 +4,12 @@ import { LayoutDashboard, Dumbbell, TrendingUp, Moon, ChevronRight } from "lucid
 import { FONT } from "../styles/typography";
 import { COLOR, TEXT, BORDER, BACKGROUND, SURFACE, PALETTE } from "../styles/colors";
 import { RADIUS } from "../styles/radii";
-import { useTheme } from "../context/ThemeContext";
 
-// Resolved --text-primary hex per theme (src/index.css), needed because Framer
-// Motion's `color` keyframe animation interpolates through actual color values,
-// not CSS var() strings. Keeps the "rest" state theme-aware instead of a
-// hardcoded "#ffffff" that goes invisible (white-on-light) in light theme.
-const TEXT_PRIMARY_HEX = { dark: "#FFFFFF", light: "#0E0E12" } as const;
+// Resolved --text-primary hex for dark mode. IntroSequenceScreen is strictly
+// part of the pre-auth funnel, which is pinned to dark mode (data-theme="dark").
+// Using global resolvedTheme here caused black text on black background when the
+// system or user preference was light.
+const TEXT_PRIMARY_HEX = { dark: "#FFFFFF" } as const;
 
 interface IntroSequenceScreenProps {
   onComplete: () => void;
@@ -131,8 +130,7 @@ const IntelligenceTitle = ({
   accentColor: string;
   isActive: boolean;
 }) => {
-  const { resolvedTheme } = useTheme();
-  const restColor = TEXT_PRIMARY_HEX[resolvedTheme];
+  const restColor = TEXT_PRIMARY_HEX.dark;
 
   return (
     <div className="flex flex-col items-start text-left select-none w-full">

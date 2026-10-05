@@ -328,7 +328,7 @@ export function MealTemplatesPage({
                     disabled={isLogging}
                     className={`w-full py-3 ${RADIUS.md} text-xs uppercase tracking-widest font-semibold transition-all border shadow-sm ${
                       isSuccess
-                        ? `${COLOR.success.solid} text-white border-${COLOR.success.border}`
+                        ? `${COLOR.success.solid} text-white ${COLOR.success.border}`
                         : `${COLOR.warning.tint} ${COLOR.warning.border} ${COLOR.warning.text} hover:brightness-110 active:scale-[0.99]`
                     }`}
                   >

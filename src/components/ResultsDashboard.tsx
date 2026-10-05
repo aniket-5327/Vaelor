@@ -1066,7 +1066,7 @@ export default function ResultsDashboard({
           className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 space-y-3 relative overflow-hidden`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
+            <span className={`text-xs font-semibold ${TEXT.tertiary} uppercase tracking-wider`}>
               Today's Focus
             </span>
             <span className={badge(todayAction.badgeVariant)}>
@@ -1075,10 +1075,10 @@ export default function ResultsDashboard({
           </div>
 
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold font-display text-white tracking-tight">
+            <h2 className={`text-xl sm:text-2xl font-bold font-display ${TEXT.primary} tracking-tight`}>
               {todayAction.title}
             </h2>
-            <p className="text-sm text-zinc-300 leading-relaxed mt-1">
+            <p className={`text-sm ${TEXT.secondary} leading-relaxed mt-1`}>
               {todayAction.directive}
             </p>
           </div>
@@ -1090,7 +1090,7 @@ export default function ResultsDashboard({
               onClick={() => setIsWhyOpen(prev => !prev)}
               aria-expanded={isWhyOpen}
               aria-controls="today-action-why"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition-colors py-1 focus:outline-none"
+              className={`inline-flex items-center gap-1 text-xs font-semibold ${TEXT.tertiary} hover:${TEXT.primary} transition-colors py-1 focus:outline-none`}
             >
               <span>Why?</span>
               <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isWhyOpen ? "rotate-180" : ""}`} />
@@ -1105,7 +1105,7 @@ export default function ResultsDashboard({
                   transition={{ duration: 0.2, ease: "easeOut" }}
                   className="overflow-hidden mt-1.5"
                 >
-                  <div className="text-xs text-zinc-300 bg-zinc-900/60 border border-zinc-800/80 rounded-xl p-3 leading-relaxed">
+                  <div className={`text-xs ${TEXT.secondary} ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} p-3 leading-relaxed`}>
                     {todayAction.why}
                   </div>
                 </motion.div>
@@ -1114,11 +1114,11 @@ export default function ResultsDashboard({
           </div>
 
           {todayAction.primaryNumber && (
-            <div className="pt-3 border-t border-zinc-800/60 flex items-baseline justify-between">
-              <span className="text-xs text-zinc-400 font-medium">
+            <div className={`pt-3 border-t ${BORDER.hairline} flex items-baseline justify-between`}>
+              <span className={`text-xs ${TEXT.tertiary} font-medium`}>
                 {todayAction.primaryLabel}
               </span>
-              <span className="text-2xl font-bold font-display text-white">
+              <span className={`text-2xl font-bold font-display ${TEXT.primary}`}>
                 {todayAction.primaryNumber}
               </span>
             </div>
@@ -1292,11 +1292,11 @@ export default function ResultsDashboard({
                         </div>
 
                         {protocolRisk.recommendedProtocol.timelineWeeks > timelineWeeks && (
-                          <div className="pt-2 border-t border-zinc-800/60">
+                          <div className={`pt-2 border-t ${BORDER.hairline}`}>
                             <button
                               type="button"
                               onClick={() => handleAdoptRecommendedTimeline(protocolRisk.recommendedProtocol.timelineWeeks)}
-                              className={`w-full py-2 px-3 ${RADIUS.sm} bg-[var(--surface-hover)] hover:bg-[var(--surface-active)] border border-[var(--border-strong)] text-xs font-semibold ${TEXT.primary} transition-colors flex items-center justify-center gap-1.5`}
+                              className={`w-full py-2 px-3 ${RADIUS.sm} ${SURFACE.hover} hover:opacity-85 border border-[var(--border-strong)] text-xs font-semibold ${TEXT.primary} transition-colors flex items-center justify-center gap-1.5`}
                             >
                               Adopt ~{protocolRisk.recommendedProtocol.timelineWeeks}-Week Safe Timeline
                             </button>

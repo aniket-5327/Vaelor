@@ -225,7 +225,7 @@ function StandardAppScreen({
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-emerald-500/10 to-transparent animate-pulse" />
         <div className="absolute -top-[10%] left-1/2 -translate-x-1/2 w-64 h-64 bg-emerald-500/[0.01] rounded-full blur-3xl opacity-50" />
         <div className="h-16 w-16 mb-4 flex flex-col items-center justify-center relative select-none">
-          <img src="/vaelor-logo.png" alt="Vaelor" className="w-12 h-12 object-contain animate-pulse opacity-50" />
+          <img src="/vaelor-logo.png" alt="Vaelor" className="w-12 h-12 object-contain animate-pulse opacity-50 theme-invertible-logo" />
         </div>
         <div className={`text-xs font-sans tracking-[0.4em] ${TEXT.disabled} uppercase mb-1`}>
           Synchronizing Profile
@@ -3207,6 +3207,7 @@ function AppInner() {
               src="/vaelor-logo.png"
               aria-hidden="true"
               alt=""
+              className="theme-invertible-logo"
               style={{
                 display: 'block',
                 width: '240px',
@@ -3222,6 +3223,7 @@ function AppInner() {
             <img
               src="/vaelor-logo.png"
               alt="VAELOR"
+              className="theme-invertible-logo"
               style={{
                 display: 'block',
                 width: '280px',

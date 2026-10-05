@@ -19,14 +19,17 @@
           var html = document.documentElement;
           html.setAttribute('data-theme', resolved);
           if (resolved === 'light') {
+            html.classList.remove('dark');
             html.style.backgroundColor = '#F7F7F9';
             html.style.colorScheme = 'light';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#F7F7F9');
           }
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="bg-[#0d0d0d] text-zinc-100 antialiased selection:bg-zinc-800">
+  <body class="antialiased selection:bg-zinc-800">
     <div id="root"></div>
     <div id="vaelor-modal-root"></div>
     <script type="module" src="/src/main.tsx"></script>

@@ -1,5 +1,5 @@
 import { User } from "lucide-react";
-import { BACKGROUND, BORDER, TEXT, SURFACE, COLOR, PALETTE } from "../styles/colors";
+import { BACKGROUND, BORDER, TEXT, SURFACE } from "../styles/colors";
 import { FONT } from "../styles/typography";
 import { RADIUS } from "../styles/radii";
 
@@ -10,24 +10,23 @@ interface TopNavigationProps {
   activeTab?: ActiveTab;
 }
 
-// Logo tint per active tab, per product direction: neutral/white = Dashboard's
-// home, warning/amber ("yellow") = Nutrition, info/sky = Training's own page
-// identity, success/emerald ("green") = Progress, intelligence/indigo
-// ("purple" — see LEGACY_COLOR_MAP) = Recovery + its Weekly Report (both
-// Vaelor Plus-gated, kept paired).
-const TAB_LOGO_HEX: Record<ActiveTab, string> = {
-  dashboard: PALETTE.zinc[50],
-  nutrition: COLOR.warning.hex.base,
-  training: COLOR.info.hex.base,
-  progress: COLOR.success.hex.base,
-  recovery: COLOR.intelligence.hex.base,
-  'weekly-report': COLOR.intelligence.hex.base,
+// Logo tint per active tab, resolved via theme tokens: neutral/primary = Dashboard's
+// home (white in dark, near-black in light — never invisible white-on-white),
+// warning/amber = Nutrition, info/sky = Training's own page identity,
+// success/emerald = Progress, intelligence/indigo = Recovery + Weekly Report.
+const TAB_LOGO_TINT: Record<ActiveTab, string> = {
+  dashboard: "var(--text-primary)",
+  nutrition: "var(--color-warning)",
+  training: "var(--color-info)",
+  progress: "var(--color-success)",
+  recovery: "var(--color-intelligence)",
+  'weekly-report': "var(--color-intelligence)",
 };
 
 // DS v2 reference: tokenized colors/radii. Profile control uses the label
 // treatment (Inter, uppercase, 0.08em) at >=12px — no 0.3em / 10px holdovers.
 export function TopNavigation({ onOpenProfile, activeTab }: TopNavigationProps) {
-  const logoTint = activeTab ? TAB_LOGO_HEX[activeTab] : COLOR.success.hex.base;
+  const logoTint = activeTab ? TAB_LOGO_TINT[activeTab] : "var(--color-success)";
 
   return (
     <div

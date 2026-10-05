@@ -43,7 +43,7 @@ const HISTORY_PAGE_SIZE = 50;
 /**
  * Clean structural section header typography (DS v2).
  */
-const SECTION_BADGE_CLASS = `${FONT.display} text-base font-bold text-white tracking-tight`;
+const SECTION_BADGE_CLASS = `${FONT.display} text-base font-bold ${TEXT.primary} tracking-tight`;
 
 interface ProgressScreenProps {
   answers: OnboardingAnswers;
@@ -605,7 +605,7 @@ export function ProgressScreen({
           className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 space-y-4`}
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold font-display text-white tracking-tight">
+            <h2 className={`text-base font-bold font-display ${TEXT.primary} tracking-tight`}>
               Plan vs Reality
             </h2>
             <span className={badge(planVsRealityPresentation.badgeVariant)}>
@@ -615,27 +615,27 @@ export function ProgressScreen({
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <span className="text-xs font-medium text-zinc-400 block">
+              <span className={`text-xs font-medium ${TEXT.tertiary} block`}>
                 Planned Pace
               </span>
-              <span className="text-xl font-bold font-display text-zinc-300 block mt-0.5">
+              <span className={`text-xl font-bold font-display ${TEXT.primary} block mt-0.5`}>
                 {planVsRealityPresentation.plannedPace}
               </span>
             </div>
             <div>
-              <span className="text-xs font-medium text-zinc-400 block">
+              <span className={`text-xs font-medium ${TEXT.tertiary} block`}>
                 Actual Pace
               </span>
               <span className={`text-3xl font-black font-display block mt-0.5 ${
-                planVsRealityPresentation.hasValidPace ? "text-white" : "text-zinc-500"
+                planVsRealityPresentation.hasValidPace ? TEXT.primary : TEXT.disabled
               }`}>
                 {planVsRealityPresentation.actualPace}
               </span>
             </div>
           </div>
 
-          <div className="pt-3 border-t border-zinc-800/60">
-            <p className="text-xs text-zinc-300 leading-relaxed">
+          <div className={`pt-3 border-t ${BORDER.hairline}`}>
+            <p className={`text-xs ${TEXT.secondary} leading-relaxed`}>
               {planVsRealityPresentation.explanation}
             </p>
           </div>
@@ -733,7 +733,7 @@ export function ProgressScreen({
 
           <div className={`${CARD_RADIUS} border ${BORDER.hairline} ${BACKGROUND.surface} p-6 overflow-hidden relative group`}>
             {/* Header Inspection Banner (fixed h-7 to prevent CLS) */}
-            <div className="h-7 mb-2 flex items-center justify-between border-b border-zinc-800/60 pb-1.5 text-xs transition-opacity duration-200">
+            <div className={`h-7 mb-2 flex items-center justify-between border-b ${BORDER.hairline} pb-1.5 text-xs transition-opacity duration-200`}>
               {(() => {
                 const selectedDay = calorieGraphData.arr.find(d => d.dateStr === selectedCalorieDate);
                 if (selectedDay) {
@@ -741,18 +741,18 @@ export function ProgressScreen({
                     const delta = selectedDay.calories - targetCals;
                     return (
                       <>
-                        <div className="flex items-center gap-1.5 text-xs text-white font-medium">
-                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                        <div className={`flex items-center gap-1.5 text-xs ${TEXT.primary} font-medium`}>
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-primary)] animate-pulse" />
                           <span>{selectedDay.displayDate} ({selectedDay.dateStr.slice(5)})</span>
                         </div>
-                        <div className="flex items-center gap-2 text-xs font-semibold text-white tabular-nums">
+                        <div className={`flex items-center gap-2 text-xs font-semibold ${TEXT.primary} tabular-nums`}>
                           <span>{selectedDay.calories.toLocaleString()} kcal</span>
                           <span className={`text-[10px] px-1.5 py-0.5 rounded font-normal ${
                             delta > 100 
-                              ? 'bg-rose-950 text-rose-300 border border-rose-800/60' 
+                              ? `${COLOR.danger.tint} ${COLOR.danger.text} border ${COLOR.danger.border}` 
                               : delta < -100 
-                              ? 'bg-zinc-800 text-zinc-300 border border-zinc-700/60' 
-                              : 'bg-emerald-950 text-emerald-300 border border-emerald-800/60'
+                              ? `${SURFACE.default} ${TEXT.tertiary} border ${BORDER.default}` 
+                              : `${COLOR.success.tint} ${COLOR.success.text} border ${COLOR.success.border}`
                           }`}>
                             {delta > 0 ? `+${delta.toLocaleString()} over` : `${Math.abs(delta).toLocaleString()} under`}
                           </span>
@@ -762,10 +762,10 @@ export function ProgressScreen({
                   }
                   return (
                     <>
-                      <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+                      <div className={`flex items-center gap-1.5 text-xs ${TEXT.tertiary}`}>
                         <span>{selectedDay.displayDate} ({selectedDay.dateStr.slice(5)})</span>
                       </div>
-                      <span className="text-[11px] text-zinc-500">
+                      <span className={`text-[11px] ${TEXT.disabled}`}>
                         {selectedDay.isFuture ? "Future day · Awaiting data" : "No calories logged"}
                       </span>
                     </>
@@ -773,10 +773,10 @@ export function ProgressScreen({
                 }
                 return (
                   <>
-                    <span className="text-[11px] text-zinc-400 tracking-wide">
+                    <span className={`text-[11px] ${TEXT.tertiary} tracking-wide`}>
                       Target: {targetCals.toLocaleString()} kcal / day
                     </span>
-                    <span className="text-[10px] text-zinc-500 uppercase tracking-wider hidden sm:inline">
+                    <span className={`text-[10px] ${TEXT.disabled} uppercase tracking-wider hidden sm:inline`}>
                       Tap bar to inspect
                     </span>
                   </>
@@ -854,24 +854,24 @@ export function ProgressScreen({
                              transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.35, delay: i * 0.035, ease: [0.16, 1, 0.3, 1] }}
                              style={{ transformOrigin: 'bottom', height: `${heightPct}%` }}
                              className={`w-full max-w-[12px] sm:max-w-[16px] lg:max-w-[20px] rounded-t-sm transition-all duration-300 relative flex justify-center ${
-                               isSelected ? 'ring-2 ring-white shadow-[0_0_15px_rgba(255,255,255,0.4)]' : 'group-hover:scale-105'
+                               isSelected ? 'ring-2 ring-[var(--text-primary)] shadow-[0_0_15px_var(--glow-white)]' : 'group-hover:scale-105'
                              } ${
                                isOver 
                                  ? `${COLOR.danger.solid} shadow-[0_0_15px_var(--color-danger-ring)]` 
                                  : `${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`
                              }`}
                            >
-                             <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter ${isSelected ? 'font-bold text-white' : ''}`}>
+                             <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter ${isSelected ? `font-bold ${TEXT.primary}` : ''}`}>
                                {day.calories}
                              </span>
                            </motion.div>
                         ) : day.isFuture ? (
-                            <div className={`w-3 h-1 rounded-full border border-zinc-800/80 bg-zinc-900/40 opacity-60 transition-all ${isSelected ? 'ring-1 ring-zinc-400' : ''}`} />
+                            <div className={`w-3 h-1 rounded-full border ${BORDER.hairline} ${SURFACE.subtle} opacity-60 transition-all ${isSelected ? 'ring-1 ring-[var(--text-tertiary)]' : ''}`} />
                          ) : (
-                            <div className={`w-3 h-1 rounded-full bg-zinc-800 border border-zinc-700/60 transition-all ${isSelected ? 'ring-1 ring-zinc-400' : ''}`} />
+                            <div className={`w-3 h-1 rounded-full ${SURFACE.default} border ${BORDER.default} transition-all ${isSelected ? 'ring-1 ring-[var(--text-tertiary)]' : ''}`} />
                          )}
                          <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase transition-colors ${
-                           isSelected ? 'text-white font-bold' : day.calories > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? `${TEXT.disabled} opacity-40` : TEXT.tertiary
+                           isSelected ? `${TEXT.primary} font-bold` : day.calories > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? `${TEXT.disabled} opacity-40` : TEXT.tertiary
                          }`}>
                            {day.displayDate}
                          </span>
@@ -1001,21 +1001,21 @@ export function ProgressScreen({
 
           <div ref={sleepLogRef} className={`${CARD_RADIUS} border ${BORDER.hairline} ${BACKGROUND.surface} p-6 overflow-hidden relative group`}>
             {/* Header Inspection Banner (fixed h-7 to prevent CLS) */}
-            <div className="h-7 mb-2 flex items-center justify-between border-b border-zinc-800/60 pb-1.5 text-xs transition-opacity duration-200">
+            <div className={`h-7 mb-2 flex items-center justify-between border-b ${BORDER.hairline} pb-1.5 text-xs transition-opacity duration-200`}>
               {(() => {
                 const selectedDay = sleepGraphData.arr.find(d => d.dateStr === selectedSleepDate);
                 if (selectedDay) {
                   if (selectedDay.minutes > 0) {
                     return (
                       <>
-                        <div className="flex items-center gap-1.5 text-xs text-white font-medium">
+                        <div className={`flex items-center gap-1.5 text-xs ${TEXT.primary} font-medium`}>
                           <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse" />
                           <span>{selectedDay.dayOfWeek} ({selectedDay.dateStr.slice(5)})</span>
                         </div>
-                        <div className="flex items-center gap-2 text-xs font-semibold text-white tabular-nums">
+                        <div className={`flex items-center gap-2 text-xs font-semibold ${TEXT.primary} tabular-nums`}>
                           <span>{formatSleepTime(selectedDay.minutes)}</span>
                           {selectedDay.quality && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded font-normal bg-violet-950/80 text-violet-300 border border-violet-800/60">
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-normal ${COLOR.intelligence.tint} ${COLOR.intelligence.text} border ${COLOR.intelligence.border}`}>
                               {selectedDay.quality}
                             </span>
                           )}
@@ -1025,10 +1025,10 @@ export function ProgressScreen({
                   }
                   return (
                     <>
-                      <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+                      <div className={`flex items-center gap-1.5 text-xs ${TEXT.tertiary}`}>
                         <span>{selectedDay.dayOfWeek} ({selectedDay.dateStr.slice(5)})</span>
                       </div>
-                      <span className="text-[11px] text-zinc-500">
+                      <span className={`text-[11px] ${TEXT.disabled}`}>
                         {selectedDay.isFuture ? "Future day · Awaiting data" : "No sleep logged"}
                       </span>
                     </>
@@ -1036,10 +1036,10 @@ export function ProgressScreen({
                 }
                 return (
                   <>
-                    <span className="text-[11px] text-zinc-400 tracking-wide">
+                    <span className={`text-[11px] ${TEXT.tertiary} tracking-wide`}>
                       Target: 8.0h / night (480 mins)
                     </span>
-                    <span className="text-[10px] text-zinc-500 uppercase tracking-wider hidden sm:inline">
+                    <span className={`text-[10px] ${TEXT.disabled} uppercase tracking-wider hidden sm:inline`}>
                       Tap bar to inspect
                     </span>
                   </>
@@ -1123,17 +1123,17 @@ export function ProgressScreen({
                             isSelected ? 'ring-2 ring-violet-400 shadow-[0_0_15px_rgba(168,85,247,0.4)]' : 'group-hover:scale-105'
                           } ${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`}
                         >
-                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter ${isSelected ? 'font-bold text-white' : ''}`}>
+                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter ${isSelected ? `font-bold ${TEXT.primary}` : ''}`}>
                             {compactSleep}
                           </span>
                         </motion.div>
                       ) : day.isFuture ? (
-                        <div className={`w-3 h-1 rounded-full border border-zinc-800/80 bg-zinc-900/40 opacity-60 transition-all ${isSelected ? 'ring-1 ring-zinc-400' : ''}`} />
+                        <div className={`w-3 h-1 rounded-full border ${BORDER.hairline} ${SURFACE.subtle} opacity-60 transition-all ${isSelected ? 'ring-1 ring-[var(--text-tertiary)]' : ''}`} />
                       ) : (
-                        <div className={`w-3 h-1 rounded-full bg-zinc-800 border border-zinc-700/60 transition-all ${isSelected ? 'ring-1 ring-zinc-400' : ''}`} />
+                        <div className={`w-3 h-1 rounded-full ${SURFACE.default} border ${BORDER.default} transition-all ${isSelected ? 'ring-1 ring-[var(--text-tertiary)]' : ''}`} />
                       )}
                       <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase transition-colors ${
-                        isSelected ? 'text-white font-bold' : day.minutes > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? `${TEXT.disabled} opacity-40` : TEXT.disabled
+                        isSelected ? `${TEXT.primary} font-bold` : day.minutes > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? `${TEXT.disabled} opacity-40` : TEXT.disabled
                       }`}>
                         {day.dayOfWeek}
                       </span>
@@ -1264,21 +1264,21 @@ export function ProgressScreen({
 
           <div ref={weightLogRef} className={`${CARD_RADIUS} border ${BORDER.hairline} ${BACKGROUND.surface} p-6 overflow-hidden relative group`}>
             {/* Header Inspection Banner (fixed h-7 to prevent CLS) */}
-            <div className="h-7 mb-2 flex items-center justify-between border-b border-zinc-800/60 pb-1.5 text-xs transition-opacity duration-200">
+            <div className={`h-7 mb-2 flex items-center justify-between border-b ${BORDER.hairline} pb-1.5 text-xs transition-opacity duration-200`}>
               {(() => {
                 const selectedBucket = weightGraphData.arr.find(b => b.weekKey === selectedWeekKey);
                 if (selectedBucket) {
                   if (selectedBucket.weight > 0) {
                     return (
                       <>
-                        <div className="flex items-center gap-1.5 text-xs text-white font-medium">
-                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                        <div className={`flex items-center gap-1.5 text-xs ${TEXT.primary} font-medium`}>
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-primary)] animate-pulse" />
                           <span>{selectedBucket.fullLabel}</span>
-                          <span className="text-[10px] text-zinc-400 font-normal hidden sm:inline">({selectedBucket.dayRange})</span>
+                          <span className={`text-[10px] ${TEXT.tertiary} font-normal hidden sm:inline`}>({selectedBucket.dayRange})</span>
                         </div>
-                        <div className="flex items-center gap-2 text-xs font-semibold text-white tabular-nums">
+                        <div className={`flex items-center gap-2 text-xs font-semibold ${TEXT.primary} tabular-nums`}>
                           <span>{formatWeightPref(selectedBucket.weight)}</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded font-normal bg-zinc-800 text-zinc-300 border border-zinc-700/60">
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-normal ${SURFACE.default} ${TEXT.secondary} border ${BORDER.default}`}>
                             {selectedBucket.entriesCount} {selectedBucket.entriesCount === 1 ? 'day' : 'days'}
                           </span>
                         </div>
@@ -1287,20 +1287,20 @@ export function ProgressScreen({
                   }
                   return (
                     <>
-                      <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+                      <div className={`flex items-center gap-1.5 text-xs ${TEXT.tertiary}`}>
                         <span>{selectedBucket.fullLabel}</span>
-                        <span className="text-[10px] text-zinc-500 font-normal hidden sm:inline">({selectedBucket.dayRange})</span>
+                        <span className={`text-[10px] ${TEXT.disabled} font-normal hidden sm:inline`}>({selectedBucket.dayRange})</span>
                       </div>
-                      <span className="text-[11px] text-zinc-500">No weight logged</span>
+                      <span className={`text-[11px] ${TEXT.disabled}`}>No weight logged</span>
                     </>
                   );
                 }
                 return (
                   <>
-                    <span className="text-[11px] text-zinc-400 tracking-wide">
+                    <span className={`text-[11px] ${TEXT.tertiary} tracking-wide`}>
                       7-Week Historical Trend · Unit: {weightUnitLabel}
                     </span>
-                    <span className="text-[10px] text-zinc-500 uppercase tracking-wider hidden sm:inline">
+                    <span className={`text-[10px] ${TEXT.disabled} uppercase tracking-wider hidden sm:inline`}>
                       Tap bar to inspect
                     </span>
                   </>
@@ -1393,22 +1393,22 @@ export function ProgressScreen({
                           style={{ transformOrigin: 'bottom', height: `${heightPct}%` }}
                           className={`w-full max-w-[12px] sm:max-w-[16px] lg:max-w-[20px] rounded-t-sm transition-all duration-300 relative flex justify-center ${
                             isSelected 
-                              ? 'ring-2 ring-white shadow-[0_0_15px_rgba(255,255,255,0.4)]' 
+                              ? 'ring-2 ring-[var(--text-primary)] shadow-[0_0_15px_var(--glow-white)]' 
                               : bucket.isCurrentWeek 
-                              ? 'ring-1 ring-zinc-500/80 shadow-[0_0_8px_rgba(255,255,255,0.15)] group-hover:scale-105'
+                              ? 'ring-1 ring-[var(--border-strong)] shadow-[0_0_8px_var(--glow-white)] group-hover:scale-105'
                               : 'group-hover:scale-105'
                           } ${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`}
                         >
-                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter ${isSelected ? 'font-bold text-white' : ''}`}>
+                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter ${isSelected ? `font-bold ${TEXT.primary}` : ''}`}>
                             {compactWeight}
                           </span>
                         </motion.div>
                       ) : (
-                        <div className={`w-3 h-1 rounded-full bg-zinc-800 border border-zinc-700/60 transition-all ${isSelected ? 'ring-1 ring-zinc-400' : ''}`} />
+                        <div className={`w-3 h-1 rounded-full ${SURFACE.default} border ${BORDER.default} transition-all ${isSelected ? 'ring-1 ring-[var(--text-tertiary)]' : ''}`} />
                       )}
                       <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase transition-colors ${
                         isSelected 
-                          ? 'text-white font-bold' 
+                          ? `${TEXT.primary} font-bold` 
                           : bucket.isCurrentWeek 
                           ? `${TEXT.primary} font-semibold` 
                           : bucket.weight > 0 

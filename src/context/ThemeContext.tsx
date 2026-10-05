@@ -30,8 +30,18 @@ function readStoredPreference(): ThemePreference {
 function applyTheme(theme: ResolvedTheme) {
   const html = document.documentElement;
   html.setAttribute("data-theme", theme);
-  html.style.backgroundColor = theme === "light" ? "#F7F7F9" : "#09090b";
+  const bg = theme === "light" ? "#F7F7F9" : "#0D0D0D";
+  html.style.backgroundColor = bg;
   html.style.colorScheme = theme;
+  if (theme === "light") {
+    html.classList.remove("dark");
+  } else {
+    html.classList.add("dark");
+  }
+  const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+  if (metaThemeColor) {
+    metaThemeColor.setAttribute("content", bg);
+  }
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
