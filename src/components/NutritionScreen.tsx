@@ -23,7 +23,6 @@ import { getDailyNutritionTotals } from "../utils/nutritionCalculations";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { FONT, TYPE } from "../styles/typography";
-import { MetricNumber } from "./MetricNumber";
 import { LAYOUT } from "../styles/spacing";
 import { SectionHeading } from "./SectionHeading";
 import { AmbientPageGlow } from "./AmbientPageGlow";
@@ -128,10 +127,9 @@ export function NutritionScreen({
           <div className="flex flex-col gap-0.5 pb-3 border-b border-[var(--border-hairline)]">
             <span className={TYPE.label}>Today's Energy Balance</span>
             <div className="flex items-baseline gap-2.5 mt-0.5">
-              <MetricNumber
-                value={todayCalories}
-                size="hero"
-              />
+              <span className={`${FONT.display} text-5xl @[480px]:text-6xl font-extrabold tracking-tight ${TEXT.primary} leading-none`}>
+                {todayCalories.toLocaleString()}
+              </span>
               <span className={`text-base @[480px]:text-lg font-bold ${TEXT.secondary}`}>
                 / {targetCalories.toLocaleString()} kcal target
               </span>

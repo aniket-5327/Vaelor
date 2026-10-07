@@ -21,7 +21,6 @@ import { SectionHeading } from "./SectionHeading";
 import { LAYOUT } from "../styles/spacing";
 import { ELEVATION, BACKDROP } from "../styles/elevation";
 import { AmbientPageGlow } from "./AmbientPageGlow";
-import { MetricNumber } from "./MetricNumber";
 
 /**
  * Goals the Physique Simulator currently offers — the four values in
@@ -1336,7 +1335,7 @@ export default function ResultsDashboard({
               <span className={`${TYPE.label} whitespace-nowrap block`}>TDEE Score</span>
             </div>
             <div className="relative z-10 space-y-1 mt-2">
-              <span className="block"><MetricNumber value={displayMetrics.tdee} size="card" animated /></span>
+              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={displayMetrics.tdee} /></span>
               <div className="flex items-center gap-1.5 pt-0.5">
                 <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>Maintenance</span>
                 <span
@@ -1367,7 +1366,7 @@ export default function ResultsDashboard({
               <span className={`${TYPE.label} whitespace-nowrap block`}>FFMI Level</span>
             </div>
             <div className="relative z-10 space-y-1 mt-2">
-              <span className="block"><MetricNumber value={displayMetrics.ffmi} size="card" isDecimal animated /></span>
+              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={displayMetrics.ffmi} isDecimal /></span>
               <div className="flex items-center gap-1.5 pt-0.5">
                 <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
                   {displayMetrics.ffmiCategory}
@@ -1400,7 +1399,7 @@ export default function ResultsDashboard({
               <span className={`${TYPE.label} whitespace-nowrap block`}>BMI Reading</span>
             </div>
             <div className="relative z-10 space-y-1 mt-2">
-              <span className="block"><MetricNumber value={displayMetrics.bmi} size="card" isDecimal animated /></span>
+              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={displayMetrics.bmi} isDecimal /></span>
               <div className="flex items-center gap-1.5 pt-0.5">
                 <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
                   {displayMetrics.bmiCategory}
@@ -1433,13 +1432,8 @@ export default function ResultsDashboard({
               <span className={`${TYPE.label} whitespace-nowrap block`}>Body Fat Range</span>
             </div>
             <div className="relative z-10 space-y-1 mt-2">
-              <span className="block">
-                <MetricNumber
-                  value={currentBodyFat}
-                  unit="%"
-                  size="card"
-                  isDecimal={typeof currentBodyFat === "number" && !Number.isInteger(currentBodyFat)}
-                />
+              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}>
+                {currentBodyFat}%
               </span>
               <div className="flex items-center gap-1.5 pt-0.5">
                 <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>

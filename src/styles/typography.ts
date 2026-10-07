@@ -41,10 +41,9 @@
 // DS v2 — CANONICAL TOKENS
 // ============================================================================
 
-/** Font-family utilities. `display` = Outfit, `metric` = EDO, `body` = Inter, `mono` = debug only. */
+/** Font-family utilities. `display` = Outfit, `body` = Inter, `mono` = debug only. */
 export const FONT = {
   display: "font-heading", // Outfit — primary headings + hero metrics
-  metric:  "font-metric",  // EDO — dedicated numeric display font for primary cards and rings
   body:    "font-sans",    // Inter  — all UI and body text
   mono:    "font-mono",    // JetBrains Mono — DebugConsole only
 } as const;
@@ -69,12 +68,6 @@ export const TYPE = {
     // Minor section headers.
     section: "font-heading font-semibold text-[var(--text-primary)] tracking-tight text-xl leading-[1.15]",
   },
-  // Dedicated metric numbers inside cards and hero rings (EDO display font)
-  metric: {
-    hero: "font-metric font-normal text-[var(--text-primary)] text-4xl sm:text-5xl @[480px]:text-6xl leading-none [text-shadow:var(--metric-depth-shadow)]",
-    card: "font-metric font-normal text-[var(--text-primary)] text-3xl md:text-4xl leading-none [text-shadow:var(--metric-depth-shadow)]",
-    ring: "font-metric font-normal text-[var(--text-primary)] text-4xl sm:text-5xl leading-none [text-shadow:var(--metric-depth-shadow)]",
-  },
   // Card titles, insight titles, recovery-section titles.
   subheading: "font-sans font-semibold text-[var(--text-primary)] text-base leading-[1.3]",
   body: {
@@ -89,5 +82,4 @@ export const TYPE = {
 } as const;
 
 export type HeadingToken = keyof typeof TYPE.heading;
-export type MetricToken = keyof typeof TYPE.metric;
 export type BodyToken = keyof typeof TYPE.body;

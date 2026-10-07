@@ -16,7 +16,6 @@ import { LAYOUT } from "../styles/spacing";
 import { badge } from "../styles/badges";
 import { TYPE } from "../styles/typography";
 import { classifyVolumeAdherence } from "../utils/trainingEngine";
-import { MetricNumber } from "./MetricNumber";
 
 interface WeeklyReportScreenProps {
   snapshots: WeeklySnapshot[];
@@ -562,10 +561,9 @@ export function WeeklyReportScreen({
             <p className={TYPE.label}>
               Why This Week Scored What It Did
             </p>
-            <div className="flex items-baseline gap-1">
-              <MetricNumber value={Math.round(currentSnapshot.finalScore)} size="sm" />
-              <span className={`${FONT.body} text-xs ${TEXT.disabled}`}>/100</span>
-            </div>
+            <span className={`${FONT.body} text-xs ${TEXT.disabled} tabular-nums`}>
+              {currentSnapshot.finalScore}/100
+            </span>
           </div>
           <div className="grid grid-cols-2 @[1280px]:grid-cols-4 gap-2">
             {factors.map(factor => {
