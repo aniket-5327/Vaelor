@@ -3,16 +3,16 @@ import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { X, Info, Minus, Plus, Lock, ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Exercise, OnboardingAnswers, WorkoutLog, ActiveProtocol } from "../../types";
 import { computeRecommendedSets } from "../../utils/trainingEngine";
-import { formatSetCount, formatLoadKg } from "../../utils/formatters";
+import { formatSetCount } from "../../utils/formatters";
 import { getExerciseLoadMetadata, mapPrefillLoads, formatExerciseSetLoad, formatExerciseLoadsSummary } from "../../utils/trainingLoadMetadata";
 import type { RecoveryData } from "../../utils/recoveryEngine";
 import type { ProgressDiagnosisResult } from "../../utils/progressDiagnosisEngine";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../../styles/radii";
 import { ELEVATION } from "../../styles/elevation";
-import { FONT } from "../../styles/typography";
 import { button } from "../../styles/buttons";
 import { IntensitySelector } from "./IntensitySelector";
+import { MetricNumber } from "../MetricNumber";
 import { useBackHandler } from "../../utils/backButtonRegistry";
 
 // Neutral default for free users or calibrating users.
@@ -291,8 +291,12 @@ export function WorkoutLogModal({
                 >
                   <Minus className="w-4 h-4" />
                 </button>
-                <span className={`${FONT.display} text-4xl font-semibold ${TEXT.primary} w-14 text-center tabular-nums`}>
-                  {setsPerformed}
+                <span className="w-14 flex justify-center">
+                  <MetricNumber
+                    value={setsPerformed}
+                    size="card"
+                    className="justify-center"
+                  />
                 </span>
                 <button
                   onClick={() => handleSetsChange(setsPerformed + 1)}
@@ -360,11 +364,13 @@ export function WorkoutLogModal({
               <span className={`text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
                 Set {currentSetIndex + 1} {loadMeta.loadPrompt}
               </span>
-              <span className={`${FONT.display} text-5xl font-semibold ${TEXT.primary} tabular-nums`}>
-                {loadMeta.behavior === "bodyweight_plus_load" && currentLoad > 0
-                  ? `+${formatLoadKg(currentLoad)}`
-                  : formatLoadKg(currentLoad)}
-              </span>
+              <MetricNumber
+                value={currentLoad}
+                isDecimal
+                unit={loadMeta.unitLabel}
+                prefix={loadMeta.behavior === "bodyweight_plus_load" && currentLoad > 0 ? "+" : undefined}
+                size="hero"
+              />
               <span className={`text-xs ${TEXT.tertiary}`}>
                 {loadMeta.behavior === "dumbbell"
                   ? `(each hand) · ${formatSetCount(setsPerformed)} total`

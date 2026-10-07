@@ -15,6 +15,7 @@ import { badge } from "../styles/badges";
 import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
 import { computeProgressDiagnosis } from "../utils/progressDiagnosisEngine";
 import { AmbientPageGlow } from "./AmbientPageGlow";
+import { MetricNumber } from "./MetricNumber";
 const SUBMIT_LOCK_MS = 800;
 
 /**
@@ -626,10 +627,12 @@ export function ProgressScreen({
               <span className={`text-xs font-medium ${TEXT.tertiary} block`}>
                 Actual Pace
               </span>
-              <span className={`text-3xl font-black font-display block mt-0.5 ${
-                planVsRealityPresentation.hasValidPace ? TEXT.primary : TEXT.disabled
-              }`}>
-                {planVsRealityPresentation.actualPace}
+              <span className="block mt-0.5">
+                <MetricNumber
+                  value={planVsRealityPresentation.hasValidPace ? planVsRealityPresentation.actualPace : "--"}
+                  size="card"
+                  fallback="--"
+                />
               </span>
             </div>
           </div>
@@ -691,7 +694,7 @@ export function ProgressScreen({
                 </defs>
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className={`${FONT.display} text-3xl font-bold tracking-tight ${TEXT.primary}`}>{consumedCals}</span>
+                <MetricNumber value={consumedCals} size="ring" />
                 <span className={`${FONT.body} text-xs ${TEXT.disabled} tracking-wide mt-0.5`}>/ {targetCals} KCAL</span>
                 <span className={`${FONT.body} text-[9px] font-semibold uppercase tracking-wide mt-1.5 ${isOverCals ? COLOR.danger.text : COLOR.success.text}`}>
                   {isOverCals ? `+${Math.abs(remainingCals)} over` : `${remainingCals} left`}

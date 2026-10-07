@@ -3,7 +3,7 @@ import { X, Minus, Plus, ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { OnboardingAnswers, WorkoutLog, ActiveProtocol, Exercise } from "../../types";
 import { WorkoutTemplate } from "../../utils/workoutTemplates";
 import { computeRecommendedSets } from "../../utils/trainingEngine";
-import { formatSetCount, formatLoadKg } from "../../utils/formatters";
+import { formatSetCount } from "../../utils/formatters";
 import type { RecoveryData } from "../../utils/recoveryEngine";
 import type { ProgressDiagnosisResult } from "../../utils/progressDiagnosisEngine";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../../styles/colors";
@@ -14,6 +14,7 @@ import { button } from "../../styles/buttons";
 import { resolveExerciseByNameOrAlias } from "../../utils/exerciseSearch";
 import { getExerciseLoadMetadata, mapPrefillLoads, formatExerciseSetLoad } from "../../utils/trainingLoadMetadata";
 import { IntensitySelector } from "./IntensitySelector";
+import { MetricNumber } from "../MetricNumber";
 import { useBackHandler } from "../../utils/backButtonRegistry";
 
 export interface TemplateSessionModalTestHooks {
@@ -428,13 +429,14 @@ export function TemplateSessionModal({
                     {currentItem.exerciseName} · Set {currentSetIdx + 1} of {currentNumSets}
                   </span>
                   <div className="flex items-baseline gap-1.5">
-                    <span className={`${FONT.display} text-5xl font-semibold ${TEXT.primary} tabular-nums`}>
-                      {currentLoadMeta.behavior === "bodyweight_plus_load" && currentSetLoad > 0 ? "+" : ""}
-                      {formatLoadKg(currentSetLoad)}
-                    </span>
-                    <span className={`text-xs ${COLOR.info.text} font-semibold uppercase tracking-wider`}>
-                      {currentLoadMeta.unitLabel}
-                    </span>
+                    <MetricNumber
+                      value={currentSetLoad}
+                      isDecimal
+                      unit={currentLoadMeta.unitLabel}
+                      prefix={currentLoadMeta.behavior === "bodyweight_plus_load" && currentSetLoad > 0 ? "+" : undefined}
+                      unitClassName={`text-xs ${COLOR.info.text} font-semibold uppercase tracking-wider`}
+                      size="hero"
+                    />
                   </div>
                   {currentLoadMeta.behavior === "dumbbell" && (
                     <span className={`text-[11px] ${COLOR.info.text} font-medium`}>

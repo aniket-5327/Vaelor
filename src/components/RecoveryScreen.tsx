@@ -9,7 +9,7 @@ import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recov
 import { computeProgressExplanation } from "../utils/progressExplanationEngine";
 import { computeProgressDiagnosis } from "../utils/progressDiagnosisEngine";
 import { computePersonalizedTrainingIntelligence } from "../utils/trainingEngine";
-import { formatPercentage, formatScore } from "../utils/formatters";
+import { formatPercentage } from "../utils/formatters";
 import { TYPE, FONT } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
@@ -19,6 +19,7 @@ import { badge, type BadgeVariant } from "../styles/badges";
 import { button } from "../styles/buttons";
 import { SectionHeading } from "./SectionHeading";
 import { AmbientPageGlow } from "./AmbientPageGlow";
+import { MetricNumber } from "./MetricNumber";
 
 
 
@@ -370,7 +371,11 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               </defs>
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className={`${FONT.display} text-5xl font-bold tracking-tight ${TEXT.primary}`}>{(!recoveryData.isLocked && !recoveryData.isStale) ? formatScore(recoveryData.finalScore) : '--'}</span>
+              <MetricNumber
+                value={(!recoveryData.isLocked && !recoveryData.isStale) ? Math.round(recoveryData.finalScore) : null}
+                size="ring"
+                fallback="--"
+              />
             </div>
           </div>
           <div className="mt-4 flex flex-col items-center gap-3 max-w-xs mx-auto text-center">
@@ -596,8 +601,13 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 <span className={`${TYPE.label} whitespace-nowrap block`}>{factor.label}</span>
               </div>
               <div className="relative z-10 space-y-1 mt-2">
-                <span className={`text-3xl md:text-4xl font-semibold tracking-tight ${FONT.display} ${TEXT.primary} block`}>
-                  {!recoveryData.isLocked ? formatPercentage(factor.score) : '--'}
+                <span className="block">
+                  <MetricNumber
+                    value={!recoveryData.isLocked ? Math.round(factor.score) : null}
+                    unit="%"
+                    size="card"
+                    fallback="--"
+                  />
                 </span>
                 <div className="flex items-center gap-1.5 pt-0.5">
                   <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>{factor.sublabel}</span>
