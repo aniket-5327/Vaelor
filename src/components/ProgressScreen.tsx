@@ -586,15 +586,23 @@ export function ProgressScreen({
     <div className="relative z-10 flex flex-col space-y-8 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full pt-4">
 
         {/* Header */}
-        <div className="flex flex-col items-start gap-1">
+        <div className="space-y-1">
           <motion.h1
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-            className={`${TYPE.heading.title} sm:text-3xl mb-2`}
+            className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary} mb-2`}
           >
-            Daily Progress
+            Weekly Progress
           </motion.h1>
+          <motion.p
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+            className={`${FONT.body} text-sm ${TEXT.secondary}`}
+          >
+            Track weekly adherence, weight trends, and rate of progress.
+          </motion.p>
         </div>
 
         {/* Plan vs Reality Card (Contract Section 5) */}

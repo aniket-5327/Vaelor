@@ -299,7 +299,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
             className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary} mb-2`}
           >
-            Recovery & Readiness
+            Recovery
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 10 }}

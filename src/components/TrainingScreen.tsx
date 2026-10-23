@@ -111,23 +111,25 @@ export function TrainingScreen({
       <AmbientPageGlow variant="training" />
 
       {/* ── Header ── */}
-      <div className={`${LAYOUT.screenGutter} pt-2 pb-6 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full relative z-10`}>
-        <motion.h1
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: EASE }}
-          className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary} mb-2`}
-        >
-          Training
-        </motion.h1>
-        <motion.p
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.08, ease: EASE }}
-          className={`text-sm ${TEXT.secondary} leading-relaxed`}
-        >
-          Log training sessions and see set recommendations built from your biometrics.
-        </motion.p>
+      <div className={`${LAYOUT.screenGutter} pt-10 pb-8 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full relative z-10`}>
+        <div className="space-y-1">
+          <motion.h1
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: EASE }}
+            className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary} mb-2`}
+          >
+            Training
+          </motion.h1>
+          <motion.p
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.1, ease: EASE }}
+            className={`${FONT.body} text-sm ${TEXT.secondary}`}
+          >
+            Log training sessions and see set recommendations built from your biometrics.
+          </motion.p>
+        </div>
       </div>
 
       {/* ── Main content ── */}

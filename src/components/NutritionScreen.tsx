@@ -85,33 +85,34 @@ export function NutritionScreen({
       <AmbientPageGlow variant="nutrition" />
 
       {/* ── Page Header ── */}
-      <div className={`${LAYOUT.screenGutter} pt-3 pb-5 relative z-10`}>
-        {todayMeals.length > 0 && (
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 ${RADIUS.full} ${COLOR.success.tint} ${COLOR.success.text} border ${COLOR.success.border}`}>
-              Active Log
-            </span>
+      <div className={`${LAYOUT.screenGutter} pt-10 pb-8 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full relative z-10`}>
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5 mb-2">
+            <motion.h1
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, ease: EASE }}
+              className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary}`}
+            >
+              Nutrition
+            </motion.h1>
+            {todayMeals.length > 0 && (
+              <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 ${RADIUS.full} ${COLOR.success.tint} ${COLOR.success.text} border ${COLOR.success.border} shrink-0`}>
+                Active Log
+              </span>
+            )}
           </div>
-        )}
 
-        <motion.h1
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: EASE }}
-          className={`${FONT.display} text-3xl font-bold tracking-tight ${TEXT.primary} mb-1`}
-        >
-          Nutrition
-        </motion.h1>
-
-        {/* Subtitle copy — concise explanation without duplicating target calories */}
-        <motion.p
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.06, ease: EASE }}
-          className={`text-sm ${TEXT.secondary} leading-relaxed`}
-        >
-          Track daily meals and macronutrients to fuel performance and recovery.
-        </motion.p>
+          {/* Subtitle copy — concise explanation without duplicating target calories */}
+          <motion.p
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.1, ease: EASE }}
+            className={`${FONT.body} text-sm ${TEXT.secondary}`}
+          >
+            Track daily meals and macronutrients to fuel performance and recovery.
+          </motion.p>
+        </div>
       </div>
 
       {/* ── Main Content Container ── */}
