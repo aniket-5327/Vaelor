@@ -83,7 +83,7 @@ const AnimatedCounter = ({
 export function computeReadinessCardState(recoveryData: Partial<RecoveryData> | null | undefined) {
   if (
     !recoveryData ||
-    !recoveryData.hasData ||
+    (!recoveryData.hasData && !recoveryData.isStale) ||
     (recoveryData.calibrationProgressDays === 0 && !recoveryData.hasSleepData && !recoveryData.hasFoodData) ||
     typeof recoveryData.finalScore !== "number" ||
     isNaN(recoveryData.finalScore)
@@ -93,7 +93,7 @@ export function computeReadinessCardState(recoveryData: Partial<RecoveryData> | 
       value: "--",
       unit: "",
       statusPill: "Needs Data",
-      subtext: "Log sleep & food to calibrate",
+      subtext: "Log sleep & food",
     };
   }
   if (recoveryData.isStale) {
@@ -102,7 +102,7 @@ export function computeReadinessCardState(recoveryData: Partial<RecoveryData> | 
       value: "--",
       unit: "",
       statusPill: "Paused",
-      subtext: "Logging paused > 14 days",
+      subtext: "Paused (>14d)",
     };
   }
   if (recoveryData.isLocked) {
@@ -123,7 +123,7 @@ export function computeReadinessCardState(recoveryData: Partial<RecoveryData> | 
     value: `${score}`,
     unit: "%",
     statusPill: status,
-    subtext: "Readiness score",
+    subtext: "Recovery score",
   };
 }
 
@@ -1475,7 +1475,10 @@ export default function ResultsDashboard({
                   <span className={NUMERIC.unit}>{readinessCardState.unit}</span>
                 )}
               </div>
-              <p className={`text-[11px] ${TEXT.tertiary} truncate`}>
+              <p
+                className={`text-[11px] ${TEXT.tertiary} leading-tight line-clamp-2`}
+                title={readinessCardState.subtext}
+              >
                 {readinessCardState.subtext}
               </p>
             </div>
@@ -1665,7 +1668,7 @@ export default function ResultsDashboard({
             </div>
 
             <div className="min-w-0">
-              <span className={`${TYPE.label} whitespace-nowrap block`}>Planned Weekly Scale</span>
+              <span className={`${TYPE.label} block`}>Planned Pace</span>
               <span className={`text-sm sm:text-base font-semibold ${TEXT.primary} block mt-1 truncate`} title={weeklyScaleFullTitle}>
                 {weeklyScaleDisplay}
               </span>

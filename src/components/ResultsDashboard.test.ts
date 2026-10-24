@@ -4,6 +4,11 @@ import path from "path";
 import { NUMERIC } from "../styles/typography";
 import { button } from "../styles/buttons";
 import { normalizeWorkoutFrequency } from "../utils/bioCalculators";
+import { computeRecoveryData } from "../utils/recoveryEngine";
+import { installFakeLocalStorage } from "../test/fakeLocalStorage";
+import { saveHealthDataConsent, createHealthDataConsentRecord } from "../utils/consent";
+import { getAdherenceDateStr } from "../utils/timeTracker";
+import type { FoodLog, SleepLog } from "../types";
 import {
   computeReadinessCardState,
   computeWorkoutCardState,
@@ -84,7 +89,7 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
         value: "--",
         unit: "",
         statusPill: "Needs Data",
-        subtext: "Log sleep & food to calibrate",
+        subtext: "Log sleep & food",
       });
 
       expect(computeReadinessCardState({ hasData: false, finalScore: NaN })).toEqual({
@@ -92,7 +97,7 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
         value: "--",
         unit: "",
         statusPill: "Needs Data",
-        subtext: "Log sleep & food to calibrate",
+        subtext: "Log sleep & food",
       });
     });
 
@@ -106,7 +111,8 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
       expect(state.type).toBe("stale");
       expect(state.value).toBe("--");
       expect(state.statusPill).toBe("Paused");
-      expect(state.subtext).toContain("14 days");
+      expect(state.subtext).toBe("Paused (>14d)");
+      expect(state.subtext).toContain("14d");
     });
 
     it("renders Calibrating days progress when isLocked is true and never displays score percentage", () => {
@@ -121,6 +127,7 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
       expect(state.value).toBe("3/7");
       expect(state.unit).toBe("Days");
       expect(state.statusPill).toBe("Calibrating");
+      expect(state.subtext).toBe("Building baseline");
       expect(state.value).not.toContain("%");
     });
 
@@ -135,6 +142,202 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
       expect(state.value).toBe("85");
       expect(state.unit).toBe("%");
       expect(state.statusPill).toBe("Optimal");
+      expect(state.subtext).toBe("Recovery score");
+      expect(state.subtext).not.toContain("Readiness");
+    });
+
+    it("renders readiness card subtext with line-clamp-2 layout and desktop tooltip without truncate", () => {
+      expect(dashboardSource).toContain("leading-tight line-clamp-2");
+      expect(dashboardSource).toContain("title={readinessCardState.subtext}");
+      const readinessSubtextBlock = dashboardSource.match(
+        /<p[^>]*leading-tight line-clamp-2[^>]*>[\s\S]*?\{readinessCardState\.subtext\}[\s\S]*?<\/p>/
+      );
+      expect(readinessSubtextBlock).not.toBeNull();
+      expect(readinessSubtextBlock![0]).not.toContain("truncate");
+      expect(readinessSubtextBlock![0]).toContain("title={readinessCardState.subtext}");
+    });
+
+    it("differentiates genuine empty account (Needs Data) vs genuinely stale account (Paused) using runtime computeRecoveryData outputs", () => {
+      installFakeLocalStorage();
+      saveHealthDataConsent(createHealthDataConsentRecord(true));
+
+      const NOW = Date.UTC(2026, 7, 5, 12, 0, 0);
+      const DAY = 24 * 60 * 60 * 1000;
+      const dayStr = (d: number) => getAdherenceDateStr(NOW - d * DAY);
+
+      const baseInputs = {
+        currentTime: NOW,
+        targetCals: 2000,
+        targetPro: 150,
+        targetCarbs: 200,
+        targetFats: 60,
+        strategy: "Cut",
+        bodyweightFallback: 75,
+      };
+
+      // 1. Genuinely empty account: no logs ever
+      const emptyRecovery = computeRecoveryData({
+        foodLogs: [],
+        sleepLogs: [],
+        weightLogs: [],
+        ...baseInputs,
+      });
+
+      // Verify producer output contract for empty account:
+      expect(emptyRecovery.hasData).toBe(false);
+      expect(emptyRecovery.isStale).toBe(true); // mostRecentLogTs === 0 produces fallback isStale: true
+      expect(emptyRecovery.calibrationProgressDays).toBe(0);
+      expect(emptyRecovery.hasSleepData).toBe(false);
+      expect(emptyRecovery.hasFoodData).toBe(false);
+
+      // Verify readiness card correctly classifies as Needs Data (NOT Paused)
+      const emptyState = computeReadinessCardState(emptyRecovery);
+      expect(emptyState).toEqual({
+        type: "missing",
+        value: "--",
+        unit: "",
+        statusPill: "Needs Data",
+        subtext: "Log sleep & food",
+      });
+
+      // 2. Genuinely stale account: logged 7 consecutive days, but last log was 16 days ago (>14d)
+      const staleSleep: SleepLog[] = [16, 17, 18, 19, 20, 21, 22].map(d => ({
+        id: `s${d}`,
+        totalMinutes: 480,
+        quality: "Good",
+        timestamp: NOW - d * DAY,
+        adherenceDay: dayStr(d),
+      }));
+      const staleFood: FoodLog[] = [16, 17, 18, 19, 20, 21, 22].map(d => ({
+        id: `f${d}`,
+        name: "meal",
+        calories: 2000,
+        protein: 150,
+        carbs: 200,
+        fats: 60,
+        timestamp: NOW - d * DAY,
+        adherenceDay: dayStr(d),
+      }));
+
+      const staleRecovery = computeRecoveryData({
+        foodLogs: staleFood,
+        sleepLogs: staleSleep,
+        weightLogs: [],
+        ...baseInputs,
+      });
+
+      // Verify producer output contract for stale account:
+      expect(staleRecovery.hasData).toBe(false); // 0 logs in trailing 7 days
+      expect(staleRecovery.isStale).toBe(true); // last log > 14 days ago
+      expect(staleRecovery.calibrationProgressDays).toBe(7); // historical calibration preserved in 28-day window
+
+      // Verify readiness card correctly classifies as Paused (>14d)
+      const staleState = computeReadinessCardState(staleRecovery);
+      expect(staleState).toEqual({
+        type: "stale",
+        value: "--",
+        unit: "",
+        statusPill: "Paused",
+        subtext: "Paused (>14d)",
+      });
+
+      // 3. Genuinely stale calibrating account: logged 3 consecutive days 16..18 days ago
+      const staleCalibratingRecovery = computeRecoveryData({
+        foodLogs: staleFood.slice(0, 3),
+        sleepLogs: staleSleep.slice(0, 3),
+        weightLogs: [],
+        ...baseInputs,
+      });
+      expect(staleCalibratingRecovery.hasData).toBe(false);
+      expect(staleCalibratingRecovery.isStale).toBe(true);
+      expect(staleCalibratingRecovery.calibrationProgressDays).toBe(3);
+
+      const staleCalibratingState = computeReadinessCardState(staleCalibratingRecovery);
+      expect(staleCalibratingState).toEqual({
+        type: "stale",
+        value: "--",
+        unit: "",
+        statusPill: "Paused",
+        subtext: "Paused (>14d)",
+      });
+
+      // 4. Realistic active calibrating account: logged 3 consecutive days recently (1..3 days ago)
+      const activeSleep: SleepLog[] = [1, 2, 3].map(d => ({
+        id: `as${d}`,
+        totalMinutes: 480,
+        quality: "Good",
+        timestamp: NOW - d * DAY,
+        adherenceDay: dayStr(d),
+      }));
+      const activeFood: FoodLog[] = [1, 2, 3].map(d => ({
+        id: `af${d}`,
+        name: "meal",
+        calories: 2000,
+        protein: 150,
+        carbs: 200,
+        fats: 60,
+        timestamp: NOW - d * DAY,
+        adherenceDay: dayStr(d),
+      }));
+
+      const activeCalibratingRecovery = computeRecoveryData({
+        foodLogs: activeFood,
+        sleepLogs: activeSleep,
+        weightLogs: [],
+        ...baseInputs,
+      });
+      expect(activeCalibratingRecovery.hasData).toBe(true);
+      expect(activeCalibratingRecovery.isStale).toBe(false);
+      expect(activeCalibratingRecovery.calibrationProgressDays).toBe(3);
+      expect(activeCalibratingRecovery.isLocked).toBe(true);
+
+      const activeCalibratingState = computeReadinessCardState(activeCalibratingRecovery);
+      expect(activeCalibratingState).toEqual({
+        type: "calibrating",
+        value: "3/7",
+        unit: "Days",
+        statusPill: "Calibrating",
+        subtext: "Building baseline",
+      });
+
+      // 5. Realistic active unlocked account: logged 7 consecutive days recently (0..6 days ago)
+      const unlockedSleep: SleepLog[] = [0, 1, 2, 3, 4, 5, 6].map(d => ({
+        id: `us${d}`,
+        totalMinutes: 480,
+        quality: "Good",
+        timestamp: NOW - d * DAY,
+        adherenceDay: dayStr(d),
+      }));
+      const unlockedFood: FoodLog[] = [0, 1, 2, 3, 4, 5, 6].map(d => ({
+        id: `uf${d}`,
+        name: "meal",
+        calories: 2000,
+        protein: 150,
+        carbs: 200,
+        fats: 60,
+        timestamp: NOW - d * DAY,
+        adherenceDay: dayStr(d),
+      }));
+
+      const unlockedRecovery = computeRecoveryData({
+        foodLogs: unlockedFood,
+        sleepLogs: unlockedSleep,
+        weightLogs: [],
+        ...baseInputs,
+      });
+      expect(unlockedRecovery.hasData).toBe(true);
+      expect(unlockedRecovery.isStale).toBe(false);
+      expect(unlockedRecovery.calibrationProgressDays).toBe(7);
+      expect(unlockedRecovery.isLocked).toBe(false);
+
+      const unlockedState = computeReadinessCardState(unlockedRecovery);
+      expect(unlockedState).toEqual({
+        type: "unlocked",
+        value: `${Math.round(unlockedRecovery.finalScore)}`,
+        unit: "%",
+        statusPill: "Optimal",
+        subtext: "Recovery score",
+      });
     });
   });
 
@@ -258,10 +461,20 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
 
   // 10. Progress Pathway Card
   describe("10. Progress Pathway Card", () => {
-    it("renders target timeline, planned weekly scale, and navigation to ${basePath}progress", () => {
+    it("renders target timeline, planned pace, and navigation to ${basePath}progress", () => {
       expect(dashboardSource).toContain("Zone 5: Progress Pathway Card");
       expect(dashboardSource).toContain("navigate(`${basePath}progress`)");
       expect(dashboardSource).toContain("View Full Progress & Trend Analysis");
+    });
+
+    it("renders trajectory rate heading as Planned Pace without whitespace-nowrap", () => {
+      expect(dashboardSource).toContain("Planned Pace");
+      expect(dashboardSource).not.toContain("Planned Weekly Scale");
+      const trajectoryHeadingBlock = dashboardSource.match(
+        /<span[^>]*TYPE\.label[^>]*>Planned Pace<\/span>/
+      );
+      expect(trajectoryHeadingBlock).not.toBeNull();
+      expect(trajectoryHeadingBlock![0]).not.toContain("whitespace-nowrap");
     });
   });
 

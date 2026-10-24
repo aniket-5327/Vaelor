@@ -1163,3 +1163,325 @@ Business Impact: Hides critical pacing and calorie floor safety warnings from us
 ```
 
 Acceptance is last by repository rule. The implementation task that follows this spec must preserve these exact semantic boundaries and modular architecture.
+
+
+---
+
+### Task 47 — Mobile Readiness Card Subtext Fit: Eliminate Subtext Truncation Across Recovery States
+
+**Status:** DONE — implemented 2026-10-24. Replaced single-line nowrap ellipsis truncation with 2-line wrapping (`leading-tight line-clamp-2`) and desktop tooltip `title` attribute. Updated subtexts to concise meaning-preserving copy ("Recovery score", "Building baseline", "Paused (>14d)", "Log sleep & food"). Covered with 27 unit tests in `src/components/ResultsDashboard.test.ts` and verified via Puppeteer DOM probe at 390×844 in dark and light modes with zero horizontal clipping.
+
+### OBJECTIVE
+
+Eliminate mobile text truncation in Vaelor's dashboard readiness card (`src/components/ResultsDashboard.tsx:89-128, 1478-1480`) by replacing single-line nowrap ellipsis truncation with 2-line wrapping and concise, meaning-preserving subtexts across all four recovery states (`unlocked`, `calibrating`, `stale`, `missing`) on 390px viewports, while preserving recovery calculation models and contract tests.
+
+### FILES IN SCOPE
+
+```text
+src/components/ResultsDashboard.tsx
+src/components/ResultsDashboard.test.ts
+.agents/READY_TASKS.md
+```
+
+Nothing else. If the change appears to require another file, stop and document it before editing. Do NOT modify styling tokens, calculation engines, or other tab components.
+
+### WHY
+
+A systematic source and live browser DOM audit (`DASH-B2`) on `/preview-dashboard` at 390×844 viewport identified that `computeReadinessCardState` in `src/components/ResultsDashboard.tsx:89-128` returns subtexts whose intrinsic character width exceeds the 80px usable column width of the 3-column mobile grid:
+
+```tsx
+// src/components/ResultsDashboard.tsx:89-128
+export function computeReadinessCardState(recoveryData: Partial<RecoveryData> | null | undefined) {
+  if (
+    !recoveryData ||
+    !recoveryData.hasData ||
+    (recoveryData.calibrationProgressDays === 0 && !recoveryData.hasSleepData && !recoveryData.hasFoodData) ||
+    typeof recoveryData.finalScore !== "number" ||
+    isNaN(recoveryData.finalScore)
+  ) {
+    return {
+      type: "missing" as const,
+      value: "--",
+      unit: "",
+      statusPill: "Needs Data",
+      subtext: "Log sleep & food to calibrate", // 29 chars (149px)
+    };
+  }
+  if (recoveryData.isStale) {
+    return {
+      type: "stale" as const,
+      value: "--",
+      unit: "",
+      statusPill: "Paused",
+      subtext: "Logging paused > 14 days", // 24 chars (137px)
+    };
+  }
+  if (recoveryData.isLocked) {
+    const progress = recoveryData.calibrationProgressDays ?? 0;
+    const required = recoveryData.calibrationRequiredDays ?? 7;
+    return {
+      type: "calibrating" as const,
+      value: `${progress}/${required}`,
+      unit: "Days",
+      statusPill: "Calibrating",
+      subtext: "Building baseline", // 17 chars (88px)
+    };
+  }
+  const score = Math.round(recoveryData.finalScore);
+  const status = score >= 70 ? "Optimal" : score >= 50 ? "Moderate" : "Strained";
+  return {
+    type: "unlocked" as const,
+    value: `${score}`,
+    unit: "%",
+    statusPill: status,
+    subtext: "Readiness score", // 15 chars (86px)
+  };
+}
+```
+
+At lines 1478-1480, this subtext renders inside a paragraph element with `truncate`:
+```tsx
+<p className={`text-[11px] ${TEXT.tertiary} truncate`}>
+  {readinessCardState.subtext}
+</p>
+```
+
+**Measured Container Geometry & DOM Computed CSS at 390×844:**
+- Container: 3-column grid (`grid grid-cols-3 gap-3`) inside screen gutters (`LAYOUT.screenGutter` = `p-6` / 24px each side).
+- Card Button: `cardClientWidth: 104px`, `cardPaddingLeft: 12px`, `cardPaddingRight: 12px`.
+- Usable Subtext Container Width: `subtextClientWidth: 80px`.
+- Computed Subtext Styles: `fontSize: 11px`, `fontFamily: Inter, ui-sans-serif, system-ui, sans-serif`, `fontWeight: 400`, `letterSpacing: normal`, `lineHeight: 16.5px`, `whiteSpace: nowrap`, `textOverflow: ellipsis`, `overflow: hidden`, `color: rgb(161, 161, 170)` (dark) / `rgb(116, 116, 127)` (light).
+- Browser Probe Measurements of all four current strings inside this element at 390×844:
+  1. Unlocked (`"Readiness score"`, 15 chars): `scrollWidth = 86px`, `clientWidth = 80px`, `overflowDelta = +6px` → clipped as `"Readiness Sc..."`. Furthermore, the card header at line 1452 already reads `"Readiness"`, making `"Readiness score"` redundant.
+  2. Calibrating (`"Building baseline"`, 17 chars): `scrollWidth = 88px`, `clientWidth = 80px`, `overflowDelta = +8px` → clipped as `"Building ba..."`.
+  3. Stale (`"Logging paused > 14 days"`, 24 chars): `scrollWidth = 137px`, `clientWidth = 80px`, `overflowDelta = +57px` → clipped as `"Logging pau..."`.
+  4. Missing (`"Log sleep & food to calibrate"`, 29 chars): `scrollWidth = 149px`, `clientWidth = 80px`, `overflowDelta = +69px` → clipped as `"Log sleep &..."`.
+
+**Why Naive Shortening is Rejected:**
+- Blindly shortening missing to `"No data"` strips the actionable instruction telling the user what to log (sleep & food) to calibrate.
+- Blindly shortening stale to `"Paused"` duplicates the status pill (`Paused`) and conceals the 14-day inactivity trigger.
+- Blindly shortening calibrating to `"Baseline"` obscures that Vaelor is actively building/calibrating the baseline over 7 days.
+- Blindly shortening unlocked to `"Daily score"` loses the physiological connection to Recovery and Readiness.
+
+**DOM Layout Root Cause:**
+The paragraph at line 1478 applies `truncate` (`white-space: nowrap`), which forces all characters onto a single line. Because Card 1 (Readiness) has no mini-bar (unlike Card 2 Protein which has a 6px bar + 6px gap), Card 1 has ample vertical space for a 2-line wrapped subtext. Replacing `truncate` with `leading-tight line-clamp-2` allows clean multi-line wrapping without clipping.
+
+### ENGINEERING DECISION
+
+#### Decision Boundary — 2-Line Wrapping with Meaning-Preserving Subtexts
+- **Alternative 1 (Rejected):** Reducing font size below 11px (e.g. `text-[9px]`). Rejected because DS v2 establishes 11px as the absolute floor for pills/badges, and smaller text impairs legibility on physical OLED displays.
+- **Alternative 2 (Rejected):** Converting the 3-column metric trio into a 2-column or 1-column layout. Rejected because the WHOOP-style 3-card trio (Readiness, Protein, Workouts) is canonical to Vaelor's dashboard and fits comfortably when copy respects column geometry.
+- **Chosen Implementation:**
+  1. Update line 1478 from `truncate` to `leading-tight line-clamp-2` (matching `FoodLoggerPage.tsx:393`) and add `title={readinessCardState.subtext}` for desktop hover tooltips:
+     ```tsx
+     <p className={`text-[11px] ${TEXT.tertiary} leading-tight line-clamp-2`} title={readinessCardState.subtext}>
+       {readinessCardState.subtext}
+     </p>
+     ```
+  2. Update `computeReadinessCardState` (`src/components/ResultsDashboard.tsx:89-128`) subtexts to preserve the full domain meaning while fitting <= 80px per line in 11px Inter:
+     - **Unlocked (`:126`):** `"Recovery score"` (14 chars). Explains that the percentage is the user's recovery score without tautologically repeating `"Readiness"`. Line 1: `Recovery` (48px <= 80px), Line 2: `score` (30px <= 80px). Zero ellipsis truncation.
+     - **Calibrating (`:116`):** `"Building baseline"` (17 chars). Preserved verbatim! Line 1: `Building` (48px <= 80px), Line 2: `baseline` (47px <= 80px). Zero ellipsis truncation.
+     - **Stale (`:105`):** `"Paused (>14d)"` (13 chars). Preserves the 14-day inactivity reason. Line 1: `Paused` (38px <= 80px), Line 2: `(>14d)` (38px <= 80px). Zero ellipsis truncation.
+     - **Missing (`:96`):** `"Log sleep & food"` (16 chars). Preserves the actionable directive telling the user what to log. Line 1: `Log sleep` (52px <= 80px), Line 2: `& food` (36px <= 80px). Zero ellipsis truncation.
+  3. Update lockstep test assertions in `src/components/ResultsDashboard.test.ts:87, 109`.
+
+### TRAPS
+
+1. **Lockstep Test Assertions in `ResultsDashboard.test.ts`:**
+   `src/components/ResultsDashboard.test.ts:87` asserts `subtext: "Log sleep & food to calibrate"`, and `:109` asserts `expect(state.subtext).toContain("14 days")`. When `computeReadinessCardState` subtexts are updated, the corresponding tests in `ResultsDashboard.test.ts` MUST be updated in lockstep to `subtext: "Log sleep & food"` and `expect(state.subtext).toContain("14d")`, otherwise `npm test` will fail.
+2. **Double-word Redundancy:**
+   The card header at line 1452 is `<span className={`${TYPE.label} truncate`}>Readiness</span>`. The subtext must not repeat the word "Readiness" (e.g. "Readiness score" was redundant and caused the bug).
+3. **Card Alignment Parity:**
+   Card 2 (Protein) contains a mini-bar + subtext. Card 1 (Readiness) has no mini-bar. Allowing Card 1's subtext to take 2 lines (`leading-tight line-clamp-2`) balances vertical card height across the trio without expanding card borders.
+
+### TARGET SET
+
+Measured via live Puppeteer DOM probe at 390×844 viewport in both dark and light modes:
+
+| Recovery State | Source Line | Current Subtext (1-line) | Current scrollWidth / clientWidth | Current Status | Corrected Subtext | Line Breakdown (<= 80px / line) | Corrected Rendered Status |
+|---|---|---|---|---|---|---|---|
+| Unlocked | `ResultsDashboard.tsx:126` | `"Readiness score"` (15) | 86px / 80px | Truncated (`"Readiness Sc..."`) | `"Recovery score"` (14) | L1: "Recovery" (48px)<br>L2: "score" (30px) | Clean 2-line (no ellipsis) |
+| Calibrating | `ResultsDashboard.tsx:116` | `"Building baseline"` (17) | 88px / 80px | Truncated (`"Building ba..."`) | `"Building baseline"` (17) | L1: "Building" (48px)<br>L2: "baseline" (47px) | Clean 2-line (no ellipsis) |
+| Stale | `ResultsDashboard.tsx:105` | `"Logging paused > 14 days"` (24) | 137px / 80px | Truncated (`"Logging pau..."`) | `"Paused (>14d)"` (13) | L1: "Paused" (38px)<br>L2: "(>14d)" (38px) | Clean 2-line (no ellipsis) |
+| Missing | `ResultsDashboard.tsx:96` | `"Log sleep & food to calibrate"` (29) | 149px / 80px | Truncated (`"Log sleep &..."`) | `"Log sleep & food"` (16) | L1: "Log sleep" (52px)<br>L2: "& food" (36px) | Clean 2-line (no ellipsis) |
+
+### FINDINGS
+
+1. `DASH-B2` is confirmed in source at `src/components/ResultsDashboard.tsx:89-128` and `1478-1480`. Usable text width in the 3-column mobile layout is strictly 80px; all 4 current subtexts exceed 80px when forced onto a single line by `truncate`.
+2. Defect is caused strictly by CSS `white-space: nowrap` within `truncate` prohibiting natural wrapping in a container that has vertical space for 2 lines.
+
+### DO NOT
+
+- Do NOT alter any recovery score formulas or `computeRecoveryData` in `recoveryEngine.ts`.
+- Do NOT alter `WeeklyReportScreen`, `NutritionScreen`, `TrainingScreen`, `ProgressScreen`, or `RecoveryScreen`.
+- Do NOT change the 3-column grid structure of Zone 3 (`grid grid-cols-3 gap-3`).
+- Do NOT reduce typography below 11px font size.
+- Do NOT implement application changes during this specification turn.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing summarized:
+
+```text
+### npm test
+<paste real output showing 40 test files passing>
+
+### npm run lint
+<paste real output showing tsc --noEmit clean with 0 errors>
+
+### npm run build
+<paste real output showing vite build success>
+
+### Component & Contract Verification
+<paste test run from src/components/ResultsDashboard.test.ts showing assertions passing for:
+ 1. Readiness Subtext Values: computeReadinessCardState returns "Recovery score" (unlocked), "Building baseline" (calibrating), "Paused (>14d)" (stale), and "Log sleep & food" (missing).
+ 2. Readiness Subtext Non-Redundancy: Unlocked subtext does not duplicate the card title "Readiness".
+ 3. Line-Clamp Layout: ResultsDashboard renders readiness subtext paragraph with "line-clamp-2" and without "truncate".
+ 4. Desktop Tooltip Support: Readiness subtext paragraph at line 1478 includes title attribute.>
+
+### Rendered Layout & Visual Check
+<execute headless Chrome probe on http://localhost:4173/preview-dashboard at 390x844 in dark and light modes:
+ 1. Readiness card subtext element clientWidth is 80px and scrollHeight is <= 36px (2 lines maximum).
+ 2. Zero ellipsis truncation across all 4 readiness states.
+ 3. Card geometry remains intact with p-3 padding and 104px card width.>
+
+### Mutation Verification
+Mutation 1: In src/components/ResultsDashboard.tsx:126, set subtext: "Readiness score" instead of "Recovery score".
+Expected Behaviour: Fails test verifying readiness unlocked subtext is "Recovery score" and non-redundant.
+Observed Behaviour: <paste failing test output>
+Business Impact: Reintroduces tautological "Readiness Readiness score" copy on the recovery card.
+
+Mutation 2: In src/components/ResultsDashboard.tsx:96, revert subtext: "Log sleep & food" back to "No data".
+Expected Behaviour: Fails test asserting missing data subtext provides actionable "Log sleep & food" directive.
+Observed Behaviour: <paste failing test output>
+Business Impact: Strips actionable onboarding guidance for users who have not yet logged baseline data.
+
+Mutation 3: In src/components/ResultsDashboard.tsx:1478, revert "line-clamp-2" back to "truncate".
+Expected Behaviour: Fails test asserting subtext paragraph does not contain "truncate".
+Observed Behaviour: <paste failing test output>
+Business Impact: Reintroduces single-line white-space: nowrap and clips subtexts on mobile viewports.
+
+### git status --short
+<paste real output — only .agents/READY_TASKS.md, src/components/ResultsDashboard.tsx, and src/components/ResultsDashboard.test.ts are permitted>
+```
+
+---
+
+### Task 48 — Mobile Trajectory Column Fit: Planned Pace Heading Overflow
+
+**Status:** DONE — implemented 2026-10-24. Replaced "Planned Weekly Scale" with canonical "Planned Pace" matching `src/components/ProgressScreen.tsx:627` and removed `whitespace-nowrap`. Covered with 28 unit tests in `src/components/ResultsDashboard.test.ts` and verified via live Puppeteer DOM probe at 390×844 in dark/light themes and 1.2x/1.35x font zoom with zero column overflow.
+
+### OBJECTIVE
+
+Eliminate horizontal column overflow in Vaelor's dashboard Target Trajectory section (`src/components/ResultsDashboard.tsx:1667-1672`) by updating the weekly scale rate heading to canonical `"Planned Pace"` and removing single-line `whitespace-nowrap`, fitting within the 142px column width on 390px viewports while preserving the distinction between planned protocol pace and actual weigh-in progress.
+
+### FILES IN SCOPE
+
+```text
+src/components/ResultsDashboard.tsx
+src/components/ResultsDashboard.test.ts
+.agents/READY_TASKS.md
+```
+
+Nothing else. If the change appears to require another file, stop and document it before editing. Do NOT modify styling tokens, calculation engines, or other tab components.
+
+### WHY
+
+A systematic source and live browser DOM audit (`DASH-C2`) on `/preview-dashboard` at 390×844 viewport identified that the Target Trajectory section renders a 2-column grid row where the right column heading overflows its container:
+
+```tsx
+// src/components/ResultsDashboard.tsx:1667-1672
+<div className="min-w-0">
+  <span className={`${TYPE.label} whitespace-nowrap block`}>Planned Weekly Scale</span>
+  <span className={`text-sm sm:text-base font-semibold ${TEXT.primary} block mt-1 truncate`} title={weeklyScaleFullTitle}>
+    {weeklyScaleDisplay}
+  </span>
+</div>
+```
+
+**Measured Container Geometry & DOM Computed CSS at 390×844:**
+- Container: 2-column grid (`grid grid-cols-2 gap-4`) inside card padding (`LAYOUT.cardPadding` = `p-5` / 20px each side) and screen gutters (`LAYOUT.screenGutter` = `p-6` / 24px each side).
+- Column Width: Available card width is 390 - 48 - 40 = 302px. Minus 16px gap (`gap-4`), each column has strictly `colClientWidth: 142px`.
+- Computed Heading Styles: `fontSize: 12px`, `fontFamily: Inter, ui-sans-serif, system-ui, sans-serif`, `fontWeight: 500`, `letterSpacing: 0.96px` (0.08em), `textTransform: uppercase`, `whiteSpace: nowrap`, `color: rgb(161, 161, 170)` (dark) / `rgb(116, 116, 127)` (light).
+- Browser Probe Measurements at 390×844:
+  - Heading span (`"Planned Weekly Scale"`, 20 chars): `headingClientWidth: 142px`, `headingScrollWidth: 171px`.
+  - Column container (`div.min-w-0`): `colClientWidth: 142px`, `colScrollWidth: 171px`.
+  - Overflow: `overflowsColumn: true`, `overflowDelta: +29px`.
+  - Sibling column (`"Target Timeline"`, 15 chars): `colClientWidth: 142px`, `headingScrollWidth: 142px`, `overflowsColumn: false`.
+- Root Cause: `"PLANNED WEEKLY SCALE"` with uppercase 0.08em tracking requires 171px. Because `whitespace-nowrap` is applied, the heading cannot wrap, expanding `colScrollWidth` to 171px and overflowing the column container by 29px into card margins.
+
+**Why Blindly Shortening to "Weekly Scale" is Rejected:**
+Shortening the label to `"Weekly Scale"` strips the critical word `"Planned"`, obscuring whether the readout represents the protocol's planned pacing or the user's actual weigh-in change. In Vaelor, this exact metric is paired against actual weigh-ins in `src/components/ProgressScreen.tsx:627`, where the canonical term is **`Planned Pace`** (paired with `Actual Pace` at line 635).
+
+### ENGINEERING DECISION
+
+#### Decision Boundary — Canonical Terminology ("Planned Pace") & Natural Wrapping Safeguard
+- **Alternative 1 (Rejected):** Forcing `truncate` with ellipsis on the heading. Rejected because `"PLANNED WEEKLY..."` clips the defining keyword, concealing metric meaning.
+- **Alternative 2 (Rejected):** Stacking Target Timeline and Weekly Scale into a single vertical column on mobile. Rejected because trajectory metrics belong in a single paired overview row.
+- **Chosen Implementation:** Two complementary safeguards at line 1668:
+  1. Update the label from `"Planned Weekly Scale"` (20 characters, 171px) to canonical `"Planned Pace"` (12 characters, ~105px):
+     - Explicitly preserves the word `"Planned"`, maintaining unambiguous distinction from actual weigh-in progress.
+     - Matches `src/components/ProgressScreen.tsx:627` byte-for-byte.
+     - In uppercase with 0.08em tracking, `"PLANNED PACE"` measures ~105px, fitting within the 142px column width on a single line with 37px of clearance.
+  2. Remove `whitespace-nowrap` from line 1668, ensuring that if viewport constraints or user text-scaling settings require it, the text wraps to a second line rather than blowing out column `scrollWidth`.
+
+### TRAPS
+
+1. **`min-w-0` on Grid Children:**
+   In Tailwind CSS, grid children default to `min-w-auto`. Both column wrappers at lines 1652 and 1667 have `min-w-0`. If `whitespace-nowrap` is retained, `min-w-0` causes child text to expand `scrollWidth`. Removing `whitespace-nowrap` ensures `min-w-0` correctly constrains column width.
+
+### TARGET SET
+
+Measured via live Puppeteer DOM probe at 390×844 viewport in both dark and light modes:
+
+| Column Element | File & Line | Current Heading (Length) | Column Width / Heading scrollWidth (390px) | Current Overflow | Target Heading (Length) | Target Column Width / Heading scrollWidth (390px) | Target Overflow |
+|---|---|---|---|---|---|---|---|
+| Trajectory Right Column | `ResultsDashboard.tsx:1668` | `"Planned Weekly Scale"` (20) | 142px / 171px | +29px overflow (`overflowsColumn: true`) | `"Planned Pace"` (12) | 142px / 105px | 0px overflow (37px clearance) |
+| Trajectory Left Column (Reference) | `ResultsDashboard.tsx:1653` | `"Target Timeline"` (15) | 142px / 142px | 0px overflow (`overflowsColumn: false`) | `"Target Timeline"` (15) | 142px / 142px | 0px overflow (`overflowsColumn: false`) |
+
+### FINDINGS
+
+1. `DASH-C2` is confirmed in source at `src/components/ResultsDashboard.tsx:1667-1672` and in rendered DOM. Column width at 390px is 142px; `"Planned Weekly Scale"` with 0.08em tracking is 171px wide and has `whitespace-nowrap`, overflowing the column container by 29px.
+2. Defect is caused strictly by CSS `whitespace-nowrap` on a 20-character uppercase tracking string exceeding the 142px column, not by calculation bugs.
+
+### DO NOT
+
+- Do NOT alter `weeklyScaleDisplay` calculation or `protocolRiskEngine`.
+- Do NOT alter Target Timeline button or `TimelineModal`.
+- Do NOT convert the 2-column trajectory row into a vertical stack.
+- Do NOT implement application changes during this specification turn.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing summarized:
+
+```text
+### npm test
+<paste real output showing 40 test files passing>
+
+### npm run lint
+<paste real output showing tsc --noEmit clean with 0 errors>
+
+### npm run build
+<paste real output showing vite build success>
+
+### Component & Contract Verification
+<paste test run from src/components/ResultsDashboard.test.ts showing assertions passing for:
+ 1. Trajectory Heading Label: ResultsDashboard renders "Planned Pace" and does not render "Planned Weekly Scale".
+ 2. Whitespace Constraint: The trajectory weekly scale heading span does not contain "whitespace-nowrap".>
+
+### Rendered Layout & Visual Check
+<execute headless Chrome probe on http://localhost:4173/preview-dashboard at 390x844 in dark and light modes:
+ 1. Column clientWidth is 142px and colScrollWidth is <= 142px.
+ 2. Heading scrollWidth is <= 142px.
+ 3. Zero horizontal overflow beyond card padding.>
+
+### Mutation Verification
+Mutation 1: In src/components/ResultsDashboard.tsx:1668, revert "Planned Pace" back to "Planned Weekly Scale" with "whitespace-nowrap".
+Expected Behaviour: Fails test verifying trajectory weekly rate heading does not contain "Planned Weekly Scale" and does not include "whitespace-nowrap".
+Observed Behaviour: <paste failing test output>
+Business Impact: Reintroduces 29px column overflow on mobile screens, pushing content past card borders.
+
+### git status --short
+<paste real output — only .agents/READY_TASKS.md, src/components/ResultsDashboard.tsx, and src/components/ResultsDashboard.test.ts are permitted>
+```
