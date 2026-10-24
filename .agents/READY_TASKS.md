@@ -886,4 +886,280 @@ Business Impact: Erroneous inputs produce uncurbed multipliers above the ceiling
 ```
 
 Acceptance is last by repository rule. The implementation task that follows this spec must preserve these exact semantic boundaries and modular architecture.
-
+
+
+
+---
+
+### Task 46 — Home Screen Hierarchy Redesign, Primary Logging Action, and Canonical Numerical Typography System
+
+**Status:** DONE — implemented 2026-10-23. Verified via npm test (40 test files, 1,201 tests passing), npm run lint (0 errors), npm run build (clean production bundle), 26/26 contract tests in src/components/ResultsDashboard.test.ts passing, and Puppeteer visual QA screenshots across 390px, 1280px, and 360px in dark and light themes.
+
+### OBJECTIVE
+
+Redesign Vaelor's Home screen (`src/components/ResultsDashboard.tsx`) hierarchy into a high-clarity physique-intelligence dashboard featuring an obvious primary food-logging action, a dominant energy balance metric, a compact supporting-metric trio, one synthesized actionable insight, a streamlined progress pathway, and a canonical tabular numerical typography system (`src/styles/typography.ts`), while preserving 100% of existing bio-calculations, diagnostic modals, simulation tools, and Design System v2 tokens.
+
+### FILES IN SCOPE
+
+```text
+src/styles/typography.ts
+src/components/ResultsDashboard.tsx
+src/components/ResultsDashboard.test.ts
+.agents/READY_TASKS.md
+```
+
+Nothing else. If the change appears to require another file, stop and document it before editing. Do NOT add new dependencies, font packages, or secondary styling frameworks.
+
+### WHY
+
+A systematic audit of the current Home screen (`src/components/ResultsDashboard.tsx`) and typography system (`src/styles/typography.ts`) revealed four critical product and UI defects:
+
+1. **Absence of Primary Daily Action (Cal AI Gap):**
+   In `src/components/ResultsDashboard.tsx:1038-1850`, there is no primary call-to-action to log food, meals, workouts, or daily metrics. To log a meal, a user must switch to the Nutrition tab via the bottom dock (`src/components/MainAppLayout.tsx:28`), scroll past the nutrition stats (`src/components/NutritionScreen.tsx:121-178`), locate the "Food Logger" portal button (`src/components/NutritionScreen.tsx:189-219`), and tap to open `nutrition/food-logger` (`src/components/MainAppScreen.tsx:341-360`). This 4-step friction contradicts the primary daily utility of a physique tracking application.
+
+2. **Unbalanced Metric Hierarchy & Information Inversion (WHOOP Gap):**
+   The Home screen opens with a greeting (`ResultsDashboard.tsx:1047-1059`), followed immediately by a heavy "Today's Focus" hero directive (`ResultsDashboard.tsx:1062-1126`), followed by a 180-line "Nutrition Targets" card (`ResultsDashboard.tsx:1132-1312`), followed by a 4-card diagnostic bento grid (`ResultsDashboard.tsx:1315-1457`), followed by an interactive 250-line Biomechanical Sandbox tuning simulator (`ResultsDashboard.tsx:1462-1713`), followed by a "Nutrition Plan" card showing target-only macro bars (`ResultsDashboard.tsx:1716-1787`), and ending with 3 "Body Composition" narrative buttons (`ResultsDashboard.tsx:1790-1829`).
+   - The user cannot see their daily status at a glance.
+   - Long-term static baseline diagnostics (TDEE, FFMI, BMI, Body Fat Range) compete with live daily operational metrics (today's consumed calories vs target).
+   - An interactive planning simulator (Sandbox) is placed directly in the daily monitoring feed, pushing essential daily tracking far below the fold.
+
+3. **Competing, Redundant Narrative Insights:**
+   `ResultsDashboard.tsx` renders three separate, competing text narrative systems:
+   - "Today's Focus" directive with collapsible "Why?" accordion (`ResultsDashboard.tsx:1062-1126`).
+   - Tappable Protocol Risk Warning advisory (`ResultsDashboard.tsx:1221-1310`).
+   - Three "Body Composition" intelligence cards (`ResultsDashboard.tsx:1790-1829`) that open multi-paragraph modals (`ResultsDashboard.tsx:972-1036`) repeating static onboarding quadrant text.
+   This creates cognitive overload instead of one clear, authoritative daily insight.
+
+4. **Numerical Typography Gaps & Animated Counter Jitter:**
+   - In `src/styles/typography.ts:62-82`, `TYPE.heading.display` at 44px is the only token for numeric metrics. Secondary and compact readouts currently use ad-hoc Tailwind classes (`text-3xl md:text-4xl font-semibold font-heading`, `text-2xl font-bold font-display`, `text-base font-semibold`).
+   - `AnimatedCounter` (`ResultsDashboard.tsx:43-67`) renders plain `<span>` or `<motion.span>` without `tabular-nums`, resulting in visible horizontal width shifting and layout jitter as numbers tick.
+   - Units (`kcal/day`, `g`, `kg/wk`, `%`) are inconsistently sized and positioned, often competing with values rather than sitting in a disciplined secondary hierarchy.
+
+### ENGINEERING DECISION
+
+#### Decision 1 — Prescribed 6-Zone Home Screen Hierarchy
+
+The redesigned Home screen organizes into 6 clearly bounded zones in rendered order:
+
+1. **Zone 1: Screen Header & Greeting** (`ResultsDashboard.tsx`)
+   - Personalized greeting (`Good morning, Alex`) in `TYPE.heading.title` (24px Outfit semibold) with subtle secondary subtitle (`Your live physique & performance overview` in `TYPE.body.secondary`).
+   - Integrates cleanly with `TopNavigation.tsx` (Vaelor mark left, Profile avatar right).
+
+2. **Zone 2: Dominant Primary Hero Card (Daily Energy Balance, Calorie Bar & Primary Action)**
+   - Dominant Hero Metric: Today's Consumed Calories in `NUMERIC.hero` (36px mobile, 48px desktop Outfit bold, `tabular-nums`), paired with `/ {dailyTargetCals.toLocaleString()} kcal` in `NUMERIC.denominator` and dynamic status text (`{remainingCals} kcal left`, `on target`, or `{overCals} kcal over target`).
+   - Sourced from `getDailyNutritionTotals(foodLogs, currentTime).todayCalories` and `displayMetrics.targetCalories`.
+   - **Calorie-Bar Contract & Edge-Case Protection:**
+     - Target $\le 0$ or non-finite: If `dailyTargetCals <= 0 || !Number.isFinite(dailyTargetCals)`, bar fill width is strictly `0%`. Never divide by zero (`progressRatio = 0`). Remaining label displays `--`.
+     - Consumed $< 0$ or invalid: Treated as `0` (`Math.max(0, todayConsumedCals)`). Bar fill width is `0%`.
+     - Normal in-budget consumption ($0 \le \text{consumed} \le \text{target}$): Bar fill width is `(todayConsumedCals / dailyTargetCals) * 100%`. Color: default energy fill (`COLOR.success.solid`). Status displays `${remainingCals.toLocaleString()} left` (or `on target` if 0).
+     - Over-target consumption ($\text{consumed} > \text{target}$): Bar fill width is clamped at `100%` (`Math.min(100, (todayConsumedCals / dailyTargetCals) * 100)%`). Never overflows card container. Bar color shifts to warning accent (`COLOR.warning.solid`). Status displays `${(todayConsumedCals - dailyTargetCals).toLocaleString()} kcal over target`.
+   - **Primary Action (Cal AI Pattern):** A prominent, unmissable `+ Log Meal` button using `button("primary", "md")` (44px min-touch target, emerald background `COLOR.success.solid`, white text) that navigates directly to `${basePath}nutrition/food-logger`. Full-width on mobile. Secondary quick action: icon button for Barcode Scan or Templates.
+   - **Protocol-Risk Warning Coexistence:**
+     - Sourced from `displayMetrics.protocolRisk`. Active when `(protocolRisk.status !== "optimal" || protocolRisk.isCeilingClamped)`.
+     - Protocol risk warnings represent long-term macro/timeline constraints (calorie floor clamp at 1,200 kcal/day, calorie ceiling clamp at 4,500 kcal/day, aggressive pace $>0.75\%$/wk, unsafe pace $>1.0\%$/wk).
+     - Rendered visibly as a dedicated advisory component inside Zone 2 (Hero Card) right below the calorie bar and action, with status badge (`CALORIE FLOOR`, `CALORIE CEILING`, `UNSAFE PACE`, `AGGRESSIVE PACE`), description (`1,200 kcal/day minimum floor`, `4,500 kcal/day maximum ceiling`, or `${formattedWeeklyRatePct}%/week is too fast · ~${protocolRisk.recommendedProtocol.timelineWeeks} wks recommended`), and expandable advisory (`showRiskAdvisory`) with `Adopt ~X-Week Safe Timeline` button (`handleAdoptRecommendedTimeline(protocolRisk.recommendedProtocol.timelineWeeks)`).
+     - Preserved visibly on the first screen without being hidden by `todayAction`, and without duplicating `todayAction`.
+
+3. **Zone 3: Compact Supporting-Metric Trio (WHOOP Pattern)**
+   A compact 3-column supporting metric strip (`grid grid-cols-3 gap-3`) placed immediately below the hero card:
+   - **Readiness Score:**
+     - *Data Contract & Calibration Gate:* Sourced from `recoveryData` (`computeRecoveryData`).
+     - *Locked State (`recoveryData.isLocked === true` or `!recoveryData.calibrationComplete`):* Score percentage is strictly suppressed. Displays calibration progress `${recoveryData.calibrationProgressDays}/${recoveryData.calibrationRequiredDays}` in `NUMERIC.compact` with unit `Days` and neutral status pill `Calibrating`. Never displays a misleading score percentage while calibrating.
+     - *Unlocked & Fresh State (`!recoveryData.isLocked && !recoveryData.isStale`):* Displays `${Math.round(recoveryData.finalScore)}` in `NUMERIC.compact` with unit `%` and status label (`Optimal` $\ge 70$, `Moderate` $50\text{--}69$, `Strained` $< 50$).
+     - *Stale / Paused State (`!recoveryData.isLocked && recoveryData.isStale`):* Displays `--` in `NUMERIC.compact` with status pill `Paused` ("Logging paused > 14 days").
+     - *Missing-Data / Error State (`!recoveryData || !recoveryData.hasData` or `isNaN(recoveryData.finalScore)`):* Displays `0/7 Days` in locked calibration, or `--` with status `Unavailable`.
+     - Tap action: navigates to `${basePath}recovery`.
+   - **Daily Protein Target:**
+     - *Data Contract:* Sourced from `getDailyNutritionTotals(foodLogs, currentTime).todayMacros.protein` vs `displayMetrics.macros.protein.grams`.
+     - Displays `Math.round(todayProtein)} / ${targetProtein}g` in `NUMERIC.compact` with grams remaining and proportional mini fill bar.
+     - Empty state: When no meals logged today, displays `0 / ${targetProtein}g` (0% fill).
+     - Tap action: navigates to `${basePath}nutrition`.
+   - **Weekly Workout Consistency:**
+     - *Data Contract:* Sourced from `validRecentWorkouts` unique adherence days over rolling 7 days (`ResultsDashboard.tsx:162-164`) vs `intendedFrequency = normalizeWorkoutFrequency(initialAnswers.activityLevel)`.
+     - *Supported Activity Levels:* Handled via `normalizeWorkoutFrequency(raw)` returning integer `0..7`. Supports numeric `0..7` (clamped [0, 7]), string values `"0 DAYS/WEEK"` through `"7 DAYS/WEEK"`, and descriptive strings (`"Sedentary"` $\to 0$, `"Lightly Active"` $\to 2$, `"Moderately Active"` $\to 3$, `"Very Active"` $\to 5$, `"Extra Active"` $\to 6$, fallback $3$).
+     - *Zero-Target Behavior (`intendedFrequency === 0`):* Never displays `X/0` or divides by zero. If `weeklyWorkouts === 0`, displays `Rest Schedule` (or `0 Sessions`). If `weeklyWorkouts > 0`, displays `${weeklyWorkouts} Done`. Subtitle: `Active Recovery` or `Rest Schedule`.
+     - *Positive Target (`intendedFrequency > 0`):* Displays `${weeklyWorkouts} / ${intendedFrequency}` in `NUMERIC.compact` with status dot. Subtitle: `sessions this week`.
+     - Empty state: Displays `0 / ${intendedFrequency}` sessions.
+     - Tap action: navigates to `${basePath}training`.
+
+4. **Zone 4: Single Actionable Daily Insight Card**
+   - Replaces the 3 competing narrative cards and disjoint text blocks with **ONE synthesized Daily Insight Card**.
+   - Evaluates `todayAction` (6 existing priorities from `recoveryData`, `todaySleep`, `todayWeight`, `todayFood`, `workoutLogs`).
+   - Displays priority badge (`Action Needed`, `Check-in`, `Training Day`, `Nutrition`, `Rest & Rebuild`, `On Plan`) via `badge(todayAction.badgeVariant)`.
+   - Title in `TYPE.subheading`, concise directive in `TYPE.body.base`, and an inline collapsible "Why?" button with `ChevronDown` showing `todayAction.why`.
+   - **Explicit Non-Overlapping Rule:** Zone 4 omits the card-footer `primaryNumber`/`primaryLabel` whenever `todayAction.primaryLabel` duplicates a Zone 2 or Zone 3 metric (`"Readiness Score"`, `"Protein Remaining"`, `"Sessions Done"`, `"Calories Left"`, `"Over Target"`). For non-trio targets (such as sleep target `"Sleep Target: 8h"` on rest/training days, or morning check-in), the value is integrated into the directive or displayed cleanly without duplicating the metric trio counters. This ensures 100% clean visual separation: Zone 2 and 3 own the live numbers; Zone 4 owns the daily directive and rationale.
+   - Eliminates redundant bottom modals and repeated onboarding quadrant text from the daily feed.
+
+5. **Zone 5: Progress Pathway Card (Strava Pattern)**
+   - Displays the active Target Timeline (`displayAnswers.targetTimeline || "12 Weeks"`), planned weekly scale rate (`weeklyScaleDisplay` e.g. `-0.45 kg/wk` or `Maintain ±0.25 kg`), and strategy badge.
+   - Sourced from verified active protocol data (`displayMetrics.protocolRisk` and `displayMetrics.recommendedStrategy`).
+   - Clear, prominent route action button: `View Full Progress & Trend Analysis` with `ChevronRight`, navigating to `${basePath}progress` where the full 7-day adherence table, calendar week charts, and 7-week weight trend already live.
+   - Strictly avoids fabricating unbacked 7-day dot adherence rows or duplicate charts on Home.
+
+6. **Zone 6: Physique Baseline Diagnostics & Plan Simulator**
+   - 4 compact baseline diagnostic cards (TDEE Score, FFMI Level, BMI Reading, Target Body Fat Range) in `grid grid-cols-2 md:grid-cols-4 gap-3` using `NUMERIC.compact`.
+   - Clicking any card preserves the existing detailed bottom sheet (`metricDetailModalContent`) and info sheet (`metricInfoModalContent`).
+   - Target timeline modal (`ResultsDashboard.tsx:891-964`) remains accessible from the target timeline button.
+   - Biomechanical Sandbox (`ResultsDashboard.tsx:1462-1713`) relocated to an on-demand collapsible panel titled "Simulate Plan & Adjust Targets" (Sliders icon), preserving 100% of simulator state (`sandboxDraft`, 0–7 slider, goal chips, experience selector, mass target mode, discard/apply).
+
+#### Decision 2 — Canonical Numerical Typography System in `src/styles/typography.ts`
+`src/styles/typography.ts` currently only exports `FONT` and `TYPE`. Add the canonical `NUMERIC` token export to DS v2 (also aliased on `TYPE.numeric` and `TYPE.metric` for ergonomic convenience). Resolves strictly through existing Inter (`font-sans`) and Outfit (`font-heading`) variables declared in `src/index.css`:
+
+```ts
+export const NUMERIC = {
+  // Dominant hero metric (Today's calories, major recovery score)
+  hero: "font-heading font-bold text-4xl sm:text-5xl text-[var(--text-primary)] tracking-tight leading-none tabular-nums",
+  
+  // Secondary prominent readouts (Macronutrient grams, weekly pace, prominent modal values)
+  secondary: "font-heading font-semibold text-2xl sm:text-3xl text-[var(--text-primary)] tracking-tight leading-tight tabular-nums",
+  
+  // Compact card metrics (Bento diagnostics, supporting metric trio: TDEE, FFMI, BMI, %, count)
+  compact: "font-heading font-semibold text-xl sm:text-2xl text-[var(--text-primary)] tracking-tight leading-none tabular-nums",
+  
+  // Embedded numbers in body text, sentences, or badges (stands out via weight + contrast, not color alone)
+  inline: "font-sans font-bold text-[var(--text-primary)] tabular-nums",
+  
+  // Units (kcal, g, %, kg, kg/wk) — visually secondary, muted contrast, baseline-aligned
+  unit: "font-sans text-xs sm:text-sm font-medium text-[var(--text-tertiary)] tracking-normal ml-1 select-none inline-block align-baseline",
+  
+  // Denominators (/ 2,400 kcal, / 4 sessions) — intermediate contrast between value and unit
+  denominator: "font-sans text-sm sm:text-base font-medium text-[var(--text-secondary)] tracking-tight ml-1",
+} as const;
+```
+
+#### Decision 3 — Metric-Specific Numerical Typography & Responsive Layout Rules
+1. **Tabular Numerals:** All numeric elements and `AnimatedCounter` must use `tabular-nums` (`font-variant-numeric: tabular-nums`). This guarantees constant glyph bounding boxes and eliminates layout jitter during animations.
+2. **Thousands Formatting:** Integers $\ge 1,000$ (e.g. calories, TDEE) must always format with `.toLocaleString()` (e.g. `2,450`, never `2450`).
+3. **Metric-Specific Precision & Calculations (No Arbitrary Blanket Formatting):**
+   - Calories: Rounded integer (`Math.round`), unit `kcal` or `kcal/day`.
+   - Macronutrients: Rounded integer (`Math.round`), unit `g`.
+   - Planned Weekly Scale Rate: Preserves exact calculation from `ResultsDashboard.tsx:591-608`:
+     If `Math.abs(deltaWeight) <= 0.2` then `"Maintain ±0.25 kg"`.
+     Otherwise `${protocolRisk.weeklyRateKg > 0 ? "+" : ""}${protocolRisk.weeklyRateKg.toFixed(2)} kg/wk (${protocolRisk.weeklyRateKg > 0 ? "+" : "-"}${protocolRisk.weeklyRatePct.toFixed(1)}%)`.
+   - Diagnostics: TDEE integer with `.toLocaleString()`; FFMI `toFixed(1)`; BMI `toFixed(1)`; Body Fat Range `${idealBodyFatRange.min}–${idealBodyFatRange.max}%`.
+4. **Signed Deltas:** Positive rates prefix `+`, negative rates prefix `−` (or hyphen `-`), neutral/maintenance displays `Maintain ±0.25 kg` or `0.00 kg/wk`.
+5. **No Ellipsis on Numbers:** Numbers must never truncate with ellipsis (`...`). Containers use `whitespace-nowrap` on the value-unit group, with `min-w-0` and `truncate` reserved strictly for prose labels.
+6. **Deterministic Responsive Layout:** Add `@container` to `#results-dashboard-container` so container queries work deterministically across mobile (390px) and desktop (1280px). Touch targets for all interactive cards and CTA buttons must be $\ge 44$px (`h-11`). Padding bottom must maintain `calc(5.5rem + env(safe-area-inset-bottom))` to avoid bottom dock occlusion. Minimum readable user-facing font size $\ge 12$px (`text-xs`), preserving DS v2 rule.
+7. **Reduced Motion:** When `prefers-reduced-motion` is active, `AnimatedCounter` and layout transitions render final values immediately without ticking animations or layout shift.
+
+### TRAPS
+
+- **Trap 1: Path & Navigation Prefix in Preview Mode.** In QA/preview routes (`location.pathname.startsWith('/preview-')`), navigation must use `${basePath}nutrition/food-logger` where `basePath` is `/preview-` or `/`. Hardcoding `/nutrition/food-logger` breaks QA preview environments.
+- **Trap 2: Readiness Calibration Gate.** When `recoveryData.isLocked === true`, displaying a numerical readiness score (e.g. `84%`) is a falsification of state. The card must check `recoveryData.isLocked` and render the calibration progress (`${calibrationProgressDays}/${calibrationRequiredDays} Days`) with a neutral status badge.
+- **Trap 3: Workout Frequency Zero-Safety.** When `intendedFrequency === 0`, division by zero or displaying `0 / 0` must be prevented; render `Rest Schedule` or `${weeklyWorkouts} Done`.
+- **Trap 4: Calorie-Bar Edge Cases.** When `dailyTargetCals <= 0 || !Number.isFinite(dailyTargetCals)`, never divide by zero; bar fill must clamp to 0%. When `todayConsumedCals > dailyTargetCals`, clamp bar fill at 100% and show warning accent without breaking container layout.
+- **Trap 5: Protocol Risk Visibility.** Protocol risk warning advisory must not be buried or removed when replacing the Nutrition Targets card; it must remain visible in Zone 2 on the first screen and retain `handleAdoptRecommendedTimeline`.
+- **Trap 6: Floating Dock Occlusion.** The main scroll container must keep `paddingBottom: 'calc(5.5rem + env(safe-area-inset-bottom))'` so the floating dock (`MainAppLayout.tsx:55-58`) never covers the bottom action or diagnostic cards.
+- **Trap 7: Adherence Day Rollover.** The 300,000ms clock interval (`currentTime`) in `ResultsDashboard.tsx:509-514` must be retained so the day rolls over correctly at 04:30 AM without requiring an app reload.
+- **Trap 8: Biomechanical Sandbox State & Handlers.** `sandboxDraft`, `handleDiscardSandbox`, `handleApplySandbox`, and `massTargetMode` must remain intact; relocating the simulator to a collapsible panel must not break draft accumulation or the `onUpdateAnswers` payload.
+- **Trap 9: Modal Portals.** All modals (`metricDetailModalContent`, `metricInfoModalContent`, `timelineModalContent`, and the Sandbox modal/sheet) must render through `createPortal(..., document.getElementById("vaelor-modal-root")!)` to preserve z-index layering above the navigation dock.
+
+### TARGET SET
+
+#### 1. Token Additions in `src/styles/typography.ts`
+Export `NUMERIC` object containing `hero`, `secondary`, `compact`, `inline`, `unit`, and `denominator`. Update `AnimatedCounter` in `ResultsDashboard.tsx` to include `tabular-nums`.
+
+#### 2. Redesigned Screen Structure in `src/components/ResultsDashboard.tsx`
+
+| Zone | Component / Element | File & Lines Current | Redesigned Action / Presentation |
+|---|---|---|---|
+| **Zone 1** | Greeting & Header | `ResultsDashboard.tsx:1047-1059` | Clean title (`Good morning, Alex`) in `TYPE.heading.title` + subtitle in `TYPE.body.secondary`. |
+| **Zone 2** | Hero Energy & Calorie Card | `ResultsDashboard.tsx:1132-1312` | Dominant consumed/target calories in `NUMERIC.hero` + `NUMERIC.denominator`, edge-safe progress bar, primary `+ Log Meal` button (`button("primary", "md")`) navigating to `${basePath}nutrition/food-logger`, and active protocol-risk advisory. |
+| **Zone 3** | Supporting-Metric Trio | `ResultsDashboard.tsx:1062-1126` & `1716-1787` | 3 compact cards: Readiness (`NUMERIC.compact`, calibration-guarded), Protein (`NUMERIC.compact`, consumed/target), Workouts (`NUMERIC.compact`, zero-safe completed/planned), each tapping through to respective tab. |
+| **Zone 4** | Actionable Daily Insight | `ResultsDashboard.tsx:1062-1126` | One high-contrast card with priority badge, headline, concise directive, and collapsible "Why?" explanation. Omits redundant metric counter footers that duplicate Zone 2 or 3. |
+| **Zone 5** | Progress Pathway Card | Consolidation of `ResultsDashboard.tsx:1197-1203` | Target timeline + planned weekly scale rate + tap-through action (`View Full Progress & Trend Analysis ->`) to `${basePath}progress`. No unbacked charts. |
+| **Zone 6** | Baseline Diagnostics & Sandbox | `ResultsDashboard.tsx:1315-1457` & `1462-1713` | 4 diagnostic cards (TDEE, FFMI, BMI, BF%) using `NUMERIC.compact` with detail/info modals preserved; Biomechanical Sandbox housed in collapsible "Simulate Plan & Adjust Targets" panel. |
+
+#### 3. Preserved Interactive Modals & Handlers
+- `metricDetailModalContent`: TDEE, FFMI, BMI, Body Fat breakdown tables (`ResultsDashboard.tsx:750-830`).
+- `metricInfoModalContent`: Plain-English education sheet (`ResultsDashboard.tsx:834-887`).
+- `timelineModalContent`: Target timeline selector (`ResultsDashboard.tsx:891-964`).
+- `protocolRisk`: Unsafe pace and clamping advisories (`ResultsDashboard.tsx:1221-1310`).
+- `sandboxDraft`: Draft state, sliders, and Apply/Discard commit handlers (`ResultsDashboard.tsx:406-430`).
+
+### FINDINGS
+
+- **Finding 1 (Measured):** `ResultsDashboard.tsx` contains 0 links or buttons to `nutrition/food-logger`. Logging a meal requires tab navigation (`MainAppLayout.tsx:28`), scrolling through `NutritionScreen.tsx`, and tapping an auxiliary card.
+- **Finding 2 (Measured):** `AnimatedCounter` (`ResultsDashboard.tsx:43-67`) renders plain `<span>` and `<motion.span>` without `tabular-nums`, resulting in visible horizontal width shifting as numbers change.
+- **Finding 3 (Measured):** When `recoveryData.isLocked === true` (calibration phase), displaying a percentage readiness score is uncalibrated and invalid. The system must display calibration progress (`2/7 Days`) until 7 days are logged.
+- **Finding 4 (Measured):** `ResultsDashboard.tsx:1462-1713` places a 250-line interactive Biomechanical Sandbox in the middle of the daily feed, pushing daily macronutrients and insights below the fold.
+- **Finding 5 (Measured):** `src/styles/typography.ts:62-82` provides only `TYPE.heading.display` (44px) for numbers; secondary metrics hand-roll ad-hoc Tailwind font sizes (`text-3xl`, `text-2xl`).
+
+### DO NOT
+
+- Do NOT alter any bio-calculation formulas or outputs in `src/utils/bioCalculators.ts` (`runPhysiqueCore`, `targetCalories`, `tdee`, `ffmi`, `macros`).
+- Do NOT alter `computeRecoveryData` or recovery scoring thresholds.
+- Do NOT install any new npm dependencies or font packages.
+- Do NOT introduce raw color literals, gradients outside tokens, or a second styling system.
+- Do NOT delete the Biomechanical Sandbox, Target Timeline modal, or Diagnostic detail modals (they must remain fully functional).
+- Do NOT alter bottom navigation dock behavior in `src/components/MainAppLayout.tsx`.
+- Do NOT fabricate unbacked Monday–Sunday adherence dot rows or charts on Home.
+- Do NOT modify application source code during this specification task.
+
+### ACCEPTANCE
+
+Reply with these headings, in this order, real pasted output, nothing summarized:
+
+```text
+### npm test
+<paste real output showing 39+ test files passing>
+
+### npm run lint
+<paste real output showing tsc --noEmit clean with 0 errors>
+
+### npm run build
+<paste real output showing vite build success>
+
+### Component & Contract Verification
+<paste test run from src/components/ResultsDashboard.test.ts showing assertions passing for:
+ 1. Primary Logging Action: ResultsDashboard renders a primary "+ Log Meal" button with min 44px touch target navigating to `${basePath}nutrition/food-logger`.
+ 2. Numerical Typography: Renders NUMERIC.hero for calorie target/consumed, NUMERIC.compact for supporting metrics, and tabular-nums on all number containers.
+ 3. AnimatedCounter: Verified to render with tabular-nums class and respects prefers-reduced-motion.
+ 4. Calibration Gate & Readiness States: Readiness Score renders "Calibrating" with calibrationProgressDays/calibrationRequiredDays when isLocked === true; renders percentage score when isLocked === false and fresh; renders "--" when isStale === true or data missing.
+ 5. Protein Empty State: Truthfully renders 0 / target with 0% fill when foodLogs is empty.
+ 6. Workout Frequency Zero-Safety: Truthfully renders Rest Schedule when activityLevel === 0 without division by zero.
+ 7. Calorie Bar Edge Cases: Progress bar clamps to 0% when target is 0 or invalid; clamps to 100% with warning styling when consumed exceeds target.
+ 8. Single Actionable Insight: Renders exactly one synthesized insight card based on todayAction priority, omitting redundant metric counter footers that duplicate Zone 2 or 3.
+ 9. Protocol Risk Warning: Protocol-risk advisory is rendered visibly in Zone 2 when risk status is not optimal or clamped, preserving the Adopt Timeline CTA.
+ 10. Progress Pathway: Renders planned timeline, weekly scale rate, and navigation link to `${basePath}progress`.
+ 11. Preserved Modals & Sandbox: Metric detail modal, info modal, timeline modal, and sandbox tuning panel remain fully accessible and functional.>
+
+### Visual Inspection Protocol
+<execute and report headless Chrome / Puppeteer visual verification via scratch/verify-discrepancy.mjs or preview harness:
+ 1. http://localhost:4173/preview-dashboard at 390x844 (Mobile) in Dark Mode: Dominant calorie metric visible above fold; primary "+ Log Meal" CTA visible without scrolling; zero horizontal overflow.
+ 2. http://localhost:4173/preview-dashboard at 390x844 (Mobile) in Light Mode: Contrast verified; text-primary ink legible against surface; no white-on-white artifacts.
+ 3. http://localhost:4173/preview-dashboard at 1280x800 (Desktop) in Dark Mode: Clean grid layout; supporting metric trio aligned; hero card balanced.
+ 4. Narrow screen stress test at 360x640: Large numbers wrap gracefully; no text clipping or layout destruction.
+ *Note on audit-turn limitation: Because the current turn is strictly read-only for application code, no application server is running and no visual screenshots can be captured this turn. The visual inspection protocol above is strictly required for the subsequent implementation task.*>
+
+### Mutation Verification
+Mutation 1: In src/styles/typography.ts, remove `tabular-nums` from `NUMERIC.hero` and `NUMERIC.compact`.
+Expected Behaviour: Fails test verifying numerical typography tokens enforce tabular-nums.
+Observed Behaviour: <paste failing test output>
+Business Impact: Animated counters and aligned metric tables visually jitter during value updates and animations.
+
+Mutation 2: In src/components/ResultsDashboard.tsx, omit the primary "+ Log Meal" action button in the hero card.
+Expected Behaviour: Fails test verifying primary food logging action is rendered in the first screen area.
+Observed Behaviour: <paste failing test output>
+Business Impact: Reintroduces multi-step navigation friction for the most critical daily user action.
+
+Mutation 3: In src/components/ResultsDashboard.tsx, display `Math.round(recoveryData.finalScore)}%` unconditionally when `recoveryData.isLocked === true`.
+Expected Behaviour: Fails test asserting Readiness Score renders "Calibrating" state while in calibration phase.
+Observed Behaviour: <paste failing test output>
+Business Impact: Misleads users during baseline calibration with uncalibrated, volatile scores.
+
+Mutation 4: In src/components/ResultsDashboard.tsx, allow calorie bar width to exceed 100% or divide by zero when targetCalories is 0.
+Expected Behaviour: Fails test verifying calorie bar width is clamped to 100% and handles zero target safely.
+Observed Behaviour: <paste failing test output>
+Business Impact: Broken layout overflow or Infinity% displayed to users when targets are resetting or invalid.
+
+Mutation 5: In src/components/ResultsDashboard.tsx, hide or omit the protocol-risk warning advisory when status is 'unsafe'.
+Expected Behaviour: Fails test asserting protocol-risk advisory is rendered visibly in Zone 2 when risk status is not optimal.
+Observed Behaviour: <paste failing test output>
+Business Impact: Hides critical pacing and calorie floor safety warnings from users during aggressive diet protocols.
+
+### git status --short
+<paste real output — for specification work, only .agents/READY_TASKS.md is permitted; for implementation work, only .agents/READY_TASKS.md and the named FILES IN SCOPE are permitted>
+```
+
+Acceptance is last by repository rule. The implementation task that follows this spec must preserve these exact semantic boundaries and modular architecture.

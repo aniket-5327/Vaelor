@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { motion, animate, AnimatePresence, useMotionValue, useTransform, useReducedMotion } from "motion/react";
 import {
-  Dumbbell, Activity, Flame, Scale, Target,
-  Sliders, ChevronDown, CheckCircle, X, ArrowRight, Info,
+  Plus, Dumbbell, Activity, Flame, Scale, Target,
+  Sliders, ChevronDown, CheckCircle, X, Info,
   Calendar, ChevronRight
 } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WorkoutLog, type ActiveProtocol, type WorkoutFrequencyDays } from "../types";
@@ -12,10 +13,11 @@ import { parseTimelineWeeks } from "../utils/protocolRiskEngine";
 import { describePhysiqueQuadrant } from "../utils/physiqueNarratives";
 import { formatWeight, formatPercentage } from "../utils/formatters";
 import { isLogOnAdherenceDay, resolveAdherenceDay } from "../utils/timeTracker";
-import { computeRecoveryData } from "../utils/recoveryEngine";
-import { TYPE, FONT } from "../styles/typography";
+import { computeRecoveryData, type RecoveryData } from "../utils/recoveryEngine";
+import { TYPE, FONT, NUMERIC } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
+import { button } from "../styles/buttons";
 import { badge } from "../styles/badges";
 import { SectionHeading } from "./SectionHeading";
 import { LAYOUT } from "../styles/spacing";
@@ -40,11 +42,19 @@ const STANDARD_TIMELINES = [
   { weeks: 52, label: "52 Weeks", subtitle: "Annual progression · Complete body transformation" },
 ] as const;
 
-const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecimal?: boolean }) => {
+const AnimatedCounter = ({
+  value,
+  isDecimal = false,
+  className = "",
+}: {
+  value: number;
+  isDecimal?: boolean;
+  className?: string;
+}) => {
   const prefersReducedMotion = useReducedMotion();
   const motionValue = useMotionValue(value);
   const rounded = useTransform(motionValue, (latest) =>
-    isDecimal ? latest.toFixed(1) : Math.round(latest).toString()
+    isDecimal ? latest.toFixed(1) : Math.round(latest).toLocaleString()
   );
 
   useEffect(() => {
@@ -60,11 +70,113 @@ const AnimatedCounter = ({ value, isDecimal = false }: { value: number, isDecima
   }, [value, motionValue, prefersReducedMotion]);
 
   if (prefersReducedMotion) {
-    return <span>{isDecimal ? value.toFixed(1) : Math.round(value).toString()}</span>;
+    return (
+      <span className={`tabular-nums ${className}`}>
+        {isDecimal ? value.toFixed(1) : Math.round(value).toLocaleString()}
+      </span>
+    );
   }
 
-  return <motion.span>{rounded}</motion.span>;
+  return <motion.span className={`tabular-nums ${className}`}>{rounded}</motion.span>;
 };
+
+export function computeReadinessCardState(recoveryData: Partial<RecoveryData> | null | undefined) {
+  if (
+    !recoveryData ||
+    !recoveryData.hasData ||
+    (recoveryData.calibrationProgressDays === 0 && !recoveryData.hasSleepData && !recoveryData.hasFoodData) ||
+    typeof recoveryData.finalScore !== "number" ||
+    isNaN(recoveryData.finalScore)
+  ) {
+    return {
+      type: "missing" as const,
+      value: "--",
+      unit: "",
+      statusPill: "Needs Data",
+      subtext: "Log sleep & food to calibrate",
+    };
+  }
+  if (recoveryData.isStale) {
+    return {
+      type: "stale" as const,
+      value: "--",
+      unit: "",
+      statusPill: "Paused",
+      subtext: "Logging paused > 14 days",
+    };
+  }
+  if (recoveryData.isLocked) {
+    const progress = recoveryData.calibrationProgressDays ?? 0;
+    const required = recoveryData.calibrationRequiredDays ?? 7;
+    return {
+      type: "calibrating" as const,
+      value: `${progress}/${required}`,
+      unit: "Days",
+      statusPill: "Calibrating",
+      subtext: "Building baseline",
+    };
+  }
+  const score = Math.round(recoveryData.finalScore);
+  const status = score >= 70 ? "Optimal" : score >= 50 ? "Moderate" : "Strained";
+  return {
+    type: "unlocked" as const,
+    value: `${score}`,
+    unit: "%",
+    statusPill: status,
+    subtext: "Readiness score",
+  };
+}
+
+export function computeWorkoutCardState(intendedFrequency: number, weeklyWorkouts: number) {
+  if (intendedFrequency === 0) {
+    return {
+      value: weeklyWorkouts === 0 ? "Rest Schedule" : `${weeklyWorkouts} Done`,
+      unit: "",
+      statusPill: "Active Recovery",
+      subtext: "Rest cadence",
+    };
+  }
+  return {
+    value: `${weeklyWorkouts} / ${intendedFrequency}`,
+    unit: "sessions",
+    statusPill: weeklyWorkouts >= intendedFrequency ? "Completed" : "On Track",
+    subtext: "this week",
+  };
+}
+
+export function computeCalorieBarState(targetCalories: number, consumedCalories: number) {
+  const targetCalsNum = typeof targetCalories === "number" && Number.isFinite(targetCalories) && targetCalories > 0 ? targetCalories : 0;
+  const consumedCalsNum = typeof consumedCalories === "number" && Number.isFinite(consumedCalories) && consumedCalories > 0 ? consumedCalories : 0;
+  const calorieProgressRatio = targetCalsNum > 0 ? Math.min(100, (consumedCalsNum / targetCalsNum) * 100) : 0;
+  const isCalorieOverTarget = targetCalsNum > 0 && consumedCalsNum > targetCalsNum;
+  const remainingCals = targetCalsNum > 0 ? targetCalsNum - consumedCalsNum : 0;
+  const caloriesRemainingText =
+    targetCalsNum === 0
+      ? "--"
+      : consumedCalsNum > targetCalsNum
+      ? `${(consumedCalsNum - targetCalsNum).toLocaleString()} kcal over target`
+      : consumedCalsNum === targetCalsNum
+      ? "on target"
+      : `${remainingCals.toLocaleString()} kcal left`;
+
+  return { targetCalsNum, consumedCalsNum, calorieProgressRatio, isCalorieOverTarget, caloriesRemainingText };
+}
+
+export function computeProteinCardState(todayProteinGrams: number, targetProteinGrams: number) {
+  const target = Math.round(targetProteinGrams || 0);
+  const today = Math.round(todayProteinGrams || 0);
+  const ratio = target > 0 ? Math.min(100, (today / target) * 100) : 0;
+  const remaining = Math.max(0, target - today);
+  return { todayProtein: today, target, ratio, remaining };
+}
+
+export function evaluateShouldShowActionFooter(primaryNumber?: string | number, primaryLabel?: string) {
+  return Boolean(
+    primaryNumber &&
+    primaryLabel &&
+    !["Readiness Score", "Protein Remaining", "Sessions Done", "Calories Left", "Over Target", "Overall Score"].includes(primaryLabel)
+  );
+}
 
 interface ResultsDashboardProps {
   initialAnswers: OnboardingAnswers;
@@ -91,6 +203,9 @@ export default function ResultsDashboard({
 }: ResultsDashboardProps) {
   // Single Source of Truth from global app state
   const metrics = biomechanics;
+  const navigate = useNavigate();
+  const location = useLocation();
+  const basePath = location.pathname.startsWith('/preview-') ? '/preview-' : '/';
 
   const getQuadrantLabel = (quadrant: string) => {
     switch (quadrant) {
@@ -526,6 +641,20 @@ export default function ResultsDashboard({
       .reduce((sum, log) => sum + log.calories, 0);
   }, [foodLogs, currentTime]);
 
+  // Zone 3 Supporting Metric Trio states (declared before any early returns to satisfy rules of hooks)
+  const readinessCardState = React.useMemo(() => computeReadinessCardState(recoveryData), [recoveryData]);
+
+  const rawIntended = normalizeWorkoutFrequency(initialAnswers.activityLevel);
+  const intendedFrequency = typeof rawIntended === "number" && Number.isFinite(rawIntended) ? rawIntended : 3;
+  const oneWeekAgoTs = currentTime - 7 * 24 * 60 * 60 * 1000;
+  const validRecentWorkouts = (workoutLogs ?? []).filter(w => w.timestamp >= oneWeekAgoTs && w.timestamp <= currentTime);
+  const weeklyWorkouts = new Set(validRecentWorkouts.map(w => resolveAdherenceDay(w))).size;
+
+  const workoutCardState = React.useMemo(
+    () => computeWorkoutCardState(intendedFrequency, weeklyWorkouts),
+    [intendedFrequency, weeklyWorkouts]
+  );
+
   if (!metrics) {
     return (
       <div className={`flex h-full items-center justify-center ${BACKGROUND.canvas} ${FONT.body}`}>
@@ -572,13 +701,25 @@ export default function ResultsDashboard({
     tdeeDelta === 0 ? "None (Maintenance)" : tdeeDelta > 0 ? `+${tdeeDelta} kcal (Surplus)` : `${tdeeDelta} kcal (Deficit)`;
 
   const dailyTargetCals = Math.round(displayMetrics.targetCalories);
-  const remainingCals = dailyTargetCals - todayConsumedCals;
-  const caloriesRemainingText =
-    remainingCals > 0
-      ? `${remainingCals.toLocaleString()} left`
-      : remainingCals === 0
-      ? "on target"
-      : `${Math.abs(remainingCals).toLocaleString()} over target`;
+  const {
+    targetCalsNum,
+    consumedCalsNum,
+    calorieProgressRatio,
+    isCalorieOverTarget,
+    caloriesRemainingText
+  } = computeCalorieBarState(dailyTargetCals, todayConsumedCals);
+
+  const todayProteinGrams = Math.round(
+    (foodLogs ?? [])
+      .filter((log) => isLogOnAdherenceDay(log, currentTime))
+      .reduce((sum, log) => sum + (log.protein || 0), 0)
+  );
+  const targetProteinGrams = Math.round(displayMetrics.macros.protein.grams || 0);
+  const { ratio: proteinProgressRatio, remaining: proteinRemainingGrams } =
+    computeProteinCardState(todayProteinGrams, targetProteinGrams);
+
+  // Non-overlapping rule for Zone 4 insight footer
+  const shouldShowActionFooter = evaluateShouldShowActionFooter(todayAction.primaryNumber, todayAction.primaryLabel);
 
   // Systematic Mass Target calculations (Sandbox & Planning Readouts)
   const currWeight = displayMetrics.currentWeight;
@@ -1036,100 +1177,35 @@ export default function ResultsDashboard({
   );
 
   return (
-    <div id="results-dashboard-container" onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative overflow-y-auto`}>
+    <div id="results-dashboard-container" onScroll={onScroll} className={`@container flex flex-col h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative overflow-y-auto`}>
 
       {/* Background Ambient Page Glow */}
       <AmbientPageGlow variant="dashboard" />
 
-      <div className={`${LAYOUT.screenGutter} space-y-6 relative z-10`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
+      <div className={`${LAYOUT.screenGutter} space-y-6 relative z-10`} style={{ paddingBottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}>
 
-        {/* Personalized Greeting */}
+        {/* Zone 1: Personalized Greeting & Header */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
-          className="pt-2 pb-2"
+          transition={{ duration: 0.6, ease: "easeOut" }}
+          className="pt-2 pb-1"
         >
           <h1 className={`${TYPE.heading.title} sm:text-3xl`}>
             {getGreeting()}{initialAnswers.firstName ? `, ${initialAnswers.firstName}` : ''}.
           </h1>
-          <p className={`${FONT.body} text-sm ${TEXT.tertiary} mt-2`}>
-            Your live training and recovery plan.
+          <p className={`${TYPE.body.secondary} mt-1.5`}>
+            Your live physique & performance overview.
           </p>
         </motion.div>
 
-        {/* Today's Action Hero Directive (Contract Section 3) */}
+        {/* Zone 2: Dominant Primary Hero Card (Daily Energy Balance, Calorie Bar & Primary Action) */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: "easeOut" }}
-          className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 space-y-3 relative overflow-hidden`}
+          transition={{ duration: 0.45, ease: "easeOut" }}
+          className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 sm:p-6 space-y-5 relative overflow-hidden`}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className={`text-xs font-semibold ${TEXT.tertiary} uppercase tracking-wider`}>
-              Today's Focus
-            </span>
-            <span className={badge(todayAction.badgeVariant)}>
-              {todayAction.badgeText}
-            </span>
-          </div>
-
-          <div>
-            <h2 className={`text-xl sm:text-2xl font-bold font-display ${TEXT.primary} tracking-tight`}>
-              {todayAction.title}
-            </h2>
-            <p className={`text-sm ${TEXT.secondary} leading-relaxed mt-1`}>
-              {todayAction.directive}
-            </p>
-          </div>
-
-          {/* Inline Why? Expander */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setIsWhyOpen(prev => !prev)}
-              aria-expanded={isWhyOpen}
-              aria-controls="today-action-why"
-              className={`inline-flex items-center gap-1 text-xs font-semibold ${TEXT.tertiary} hover:${TEXT.primary} transition-colors py-1 focus:outline-none`}
-            >
-              <span>Why?</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isWhyOpen ? "rotate-180" : ""}`} />
-            </button>
-            <AnimatePresence>
-              {isWhyOpen && (
-                <motion.div
-                  id="today-action-why"
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.2, ease: "easeOut" }}
-                  className="overflow-hidden mt-1.5"
-                >
-                  <div className={`text-xs ${TEXT.secondary} ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} p-3 leading-relaxed`}>
-                    {todayAction.why}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {todayAction.primaryNumber && (
-            <div className={`pt-3 border-t ${BORDER.hairline} flex items-baseline justify-between`}>
-              <span className={`text-xs ${TEXT.tertiary} font-medium`}>
-                {todayAction.primaryLabel}
-              </span>
-              <span className={`text-2xl font-bold font-display ${TEXT.primary}`}>
-                {todayAction.primaryNumber}
-              </span>
-            </div>
-          )}
-        </motion.div>
-
-        {/* Plan + Overview: stacked on mobile, side-by-side from tablet up */}
-        <div className="grid grid-cols-1 @[768px]:grid-cols-2 @[1280px]:grid-cols-5 gap-6">
-
-        {/* HERO BLOCK: CORE PHY-STRATEGY */}
-        <div className={`@[1280px]:col-span-2 ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} overflow-hidden relative`}>
           {/* Subtle protocol risk top-edge glow */}
           <div
             className={`absolute inset-x-0 top-0 h-[2px] pointer-events-none z-20 transition-colors duration-500 ${
@@ -1151,10 +1227,12 @@ export default function ResultsDashboard({
             }`}
           />
 
-          <div className={`${LAYOUT.screenGutter} relative z-10 space-y-4`}>
-
+          <div className="relative z-10 space-y-4">
+            {/* Header row */}
             <div className="flex justify-between items-start gap-2">
-              <span className={`${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary} shrink-0`}>Nutrition Targets</span>
+              <span className={`${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary} shrink-0`}>
+                Daily Energy Balance
+              </span>
               <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
                 {protocolRisk.status === "unsafe" ? (
                   <span className={`${badge("danger")} whitespace-nowrap shrink-0 font-semibold`}>
@@ -1181,48 +1259,69 @@ export default function ResultsDashboard({
               </div>
             </div>
 
+            {/* Dominant Hero Metric: Today's Consumed Calories in NUMERIC.hero + NUMERIC.denominator */}
             <div>
-              <span className={TYPE.label}>Daily Calorie Target</span>
-              <h1 className={`${FONT.display} text-4xl font-bold tracking-tight ${TEXT.primary} mt-1`}>
-                <AnimatedCounter value={displayMetrics.targetCalories} /> <span className={`${TYPE.label}`}>kcal/day</span>
-              </h1>
+              <div className="flex items-baseline flex-wrap gap-x-2">
+                <span className={NUMERIC.hero}>
+                  <AnimatedCounter value={consumedCalsNum} />
+                </span>
+                <span className={NUMERIC.denominator}>
+                  / {targetCalsNum.toLocaleString()} kcal
+                </span>
+              </div>
               <div className="flex items-center gap-2 mt-2">
-                <span className={`w-1.5 h-1.5 ${RADIUS.full} ${protocolRisk.isFloorClamped || protocolRisk.isCeilingClamped ? COLOR.warning.solid : COLOR.success.solid} shrink-0`} />
-                <span className={`text-xs ${protocolRisk.isFloorClamped || protocolRisk.isCeilingClamped ? COLOR.warning.text : COLOR.success.text} font-medium tracking-wide`}>
-                  {todayConsumedCals.toLocaleString()} / {dailyTargetCals.toLocaleString()} kcal · {caloriesRemainingText}
+                <span
+                  className={`w-2 h-2 ${RADIUS.full} ${
+                    isCalorieOverTarget
+                      ? COLOR.warning.solid
+                      : protocolRisk.isFloorClamped || protocolRisk.isCeilingClamped
+                      ? COLOR.warning.solid
+                      : COLOR.success.solid
+                  } shrink-0`}
+                />
+                <span
+                  className={`text-xs font-medium tracking-wide ${
+                    isCalorieOverTarget
+                      ? COLOR.warning.text
+                      : protocolRisk.isFloorClamped || protocolRisk.isCeilingClamped
+                      ? COLOR.warning.text
+                      : COLOR.success.text
+                  }`}
+                >
+                  {caloriesRemainingText}
                 </span>
               </div>
             </div>
 
-            <div className={`grid grid-cols-2 gap-4 border-t ${BORDER.hairline} pt-3`}>
-              <div className="min-w-0">
-                <span className={`${TYPE.label} whitespace-nowrap`}>Weekly Scale</span>
-                <span className={`${TYPE.body.emphasis} block mt-1 truncate`} title={weeklyScaleFullTitle} aria-label={weeklyScaleFullTitle}>
-                  {weeklyScaleDisplay}
-                </span>
-              </div>
+            {/* Edge-safe calorie progress bar */}
+            <div className={`h-2.5 w-full ${SURFACE.subtle} ${RADIUS.full} overflow-hidden relative`}>
+              <div
+                className={`h-full transition-all duration-500 rounded-full ${
+                  isCalorieOverTarget ? COLOR.warning.solid : COLOR.success.solid
+                }`}
+                style={{ width: `${calorieProgressRatio}%` }}
+              />
+            </div>
+
+            {/* Primary Action Button: + Log Meal (Cal AI Pattern) */}
+            <div className="pt-1">
               <button
                 type="button"
-                onClick={() => setShowTimelineModal(true)}
-                className="min-w-0 text-left group transition-all"
-                aria-label="Change target timeline"
+                onClick={() => navigate(`${basePath}nutrition/food-logger`)}
+                className={`${button("primary", "md")} w-full sm:w-auto flex items-center justify-center gap-2`}
+                aria-label="+ Log Meal"
               >
-                <div className="flex items-center gap-1">
-                  <span className={`${TYPE.label} whitespace-nowrap group-hover:${TEXT.primary} transition-colors`}>Target Timeline</span>
-                  <ChevronRight className={`w-3.5 h-3.5 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-transform group-hover:translate-x-0.5`} />
-                </div>
-                <span className={`${TYPE.body.emphasis} block mt-1 text-left`}>
-                  {displayAnswers.targetTimeline || "12 Weeks"}
-                </span>
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>Log Meal</span>
               </button>
             </div>
 
-            {/* Compact Tappable Protocol Risk Warning / Advisory */}
+            {/* Preserved Protocol Risk Warning Advisory */}
             {(protocolRisk.status !== "optimal" || protocolRisk.isCeilingClamped) && (
               <div className={`pt-3 border-t ${BORDER.hairline}`}>
                 <button
                   type="button"
-                  onClick={() => setShowRiskAdvisory(prev => !prev)}
+                  onClick={() => setShowRiskAdvisory((prev) => !prev)}
                   className={`w-full text-left p-2.5 ${RADIUS.sm} transition-colors ${
                     protocolRisk.status === "unsafe"
                       ? "bg-[var(--color-danger-tint)]/60 hover:bg-[var(--color-danger-tint)] border border-[var(--color-danger-border)]/40"
@@ -1233,8 +1332,16 @@ export default function ResultsDashboard({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className={`w-2 h-2 ${RADIUS.full} shrink-0 ${protocolRisk.status === "unsafe" ? COLOR.danger.solid : COLOR.warning.solid}`} />
-                      <span className={`text-xs font-bold uppercase tracking-wider ${protocolRisk.status === "unsafe" ? COLOR.danger.text : COLOR.warning.text}`}>
+                      <span
+                        className={`w-2 h-2 ${RADIUS.full} shrink-0 ${
+                          protocolRisk.status === "unsafe" ? COLOR.danger.solid : COLOR.warning.solid
+                        }`}
+                      />
+                      <span
+                        className={`text-xs font-bold uppercase tracking-wider ${
+                          protocolRisk.status === "unsafe" ? COLOR.danger.text : COLOR.warning.text
+                        }`}
+                      >
                         {protocolRisk.isFloorClamped
                           ? "CALORIE FLOOR"
                           : protocolRisk.isCeilingClamped
@@ -1248,19 +1355,33 @@ export default function ResultsDashboard({
                       <span className={`text-[11px] font-medium ${TEXT.tertiary}`}>
                         {showRiskAdvisory ? "Close" : "Details"}
                       </span>
-                      <ChevronRight className={`w-3.5 h-3.5 ${TEXT.tertiary} transition-transform duration-200 ${showRiskAdvisory ? "rotate-90" : ""}`} />
+                      <ChevronRight
+                        className={`w-3.5 h-3.5 ${TEXT.tertiary} transition-transform duration-200 ${
+                          showRiskAdvisory ? "rotate-90" : ""
+                        }`}
+                      />
                     </div>
                   </div>
 
                   <div className={`text-[11px] ${TEXT.secondary} mt-1 pl-3.5 leading-snug`}>
                     {protocolRisk.isFloorClamped ? (
-                      <><strong className={TEXT.primary}>1,200 kcal/day</strong> minimum floor</>
+                      <>
+                        <strong className={TEXT.primary}>1,200 kcal/day</strong> minimum floor
+                      </>
                     ) : protocolRisk.isCeilingClamped ? (
-                      <><strong className={TEXT.primary}>4,500 kcal/day</strong> maximum ceiling</>
+                      <>
+                        <strong className={TEXT.primary}>4,500 kcal/day</strong> maximum ceiling
+                      </>
                     ) : protocolRisk.status === "unsafe" ? (
-                      <><strong className={TEXT.primary}>{formattedWeeklyRatePct}%/week</strong> is too fast · ~{protocolRisk.recommendedProtocol.timelineWeeks} wks recommended</>
+                      <>
+                        <strong className={TEXT.primary}>{formattedWeeklyRatePct}%/week</strong> is too fast · ~
+                        {protocolRisk.recommendedProtocol.timelineWeeks} wks recommended
+                      </>
                     ) : (
-                      <><strong className={TEXT.primary}>{formattedWeeklyRatePct}%/week</strong> exceeds 0.75% · ~{protocolRisk.recommendedProtocol.timelineWeeks} wks recommended</>
+                      <>
+                        <strong className={TEXT.primary}>{formattedWeeklyRatePct}%/week</strong> exceeds 0.75% · ~
+                        {protocolRisk.recommendedProtocol.timelineWeeks} wks recommended
+                      </>
                     )}
                   </div>
                 </button>
@@ -1276,7 +1397,11 @@ export default function ResultsDashboard({
                     >
                       <div className={`p-4 ${RADIUS.md} ${BACKGROUND.raised} border ${BORDER.default} text-xs space-y-3`}>
                         <div className="flex items-start gap-2">
-                          <span className={`w-2 h-2 mt-1 ${RADIUS.full} shrink-0 ${protocolRisk.status === "unsafe" ? COLOR.danger.solid : COLOR.warning.solid}`} />
+                          <span
+                            className={`w-2 h-2 mt-1 ${RADIUS.full} shrink-0 ${
+                              protocolRisk.status === "unsafe" ? COLOR.danger.solid : COLOR.warning.solid
+                            }`}
+                          />
                           <div>
                             <div className={`font-semibold ${TEXT.primary} text-sm`}>
                               {protocolRisk.status === "unsafe" ? "Unsafe Pace Advisory" : "Pacing Advisory"}
@@ -1309,153 +1434,426 @@ export default function ResultsDashboard({
               </div>
             )}
           </div>
+        </motion.div>
+
+        {/* Zone 3: Compact Supporting-Metric Trio (WHOOP Pattern) */}
+        <div className="grid grid-cols-3 gap-3">
+          {/* Card 1: Readiness Score */}
+          <motion.button
+            type="button"
+            onClick={() => navigate(`${basePath}recovery`)}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.05, ease: "easeOut" }}
+            className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-3 sm:p-4 flex flex-col justify-between text-left hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 active:scale-[0.985] min-w-0`}
+            aria-label="View Recovery Details"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 w-full">
+              <span className={`${TYPE.label} truncate`}>Readiness</span>
+              <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} self-start sm:self-auto shrink-0 ${
+                readinessCardState.statusPill === "Optimal"
+                  ? "bg-[var(--color-success-tint)] text-[var(--color-success-text)] border border-[var(--color-success-border)]"
+                  : readinessCardState.statusPill === "Moderate"
+                  ? "bg-[var(--color-intelligence-tint)] text-[var(--color-intelligence-text)] border border-[var(--color-intelligence-border)]"
+                  : readinessCardState.statusPill === "Strained"
+                  ? "bg-[var(--color-danger-tint)] text-[var(--color-danger-text)] border border-[var(--color-danger-border)]"
+                  : `${SURFACE.subtle} ${TEXT.tertiary} border ${BORDER.hairline}`
+              }`}>
+                {readinessCardState.statusPill}
+              </span>
+            </div>
+            <div className="mt-2 space-y-0.5">
+              <div className="flex items-baseline whitespace-nowrap">
+                <span className={NUMERIC.compact}>
+                  {readinessCardState.type === "unlocked" ? (
+                    <AnimatedCounter value={Number(readinessCardState.value)} />
+                  ) : (
+                    readinessCardState.value
+                  )}
+                </span>
+                {readinessCardState.unit && (
+                  <span className={NUMERIC.unit}>{readinessCardState.unit}</span>
+                )}
+              </div>
+              <p className={`text-[11px] ${TEXT.tertiary} truncate`}>
+                {readinessCardState.subtext}
+              </p>
+            </div>
+          </motion.button>
+
+          {/* Card 2: Daily Protein Target */}
+          <motion.button
+            type="button"
+            onClick={() => navigate(`${basePath}nutrition`)}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.1, ease: "easeOut" }}
+            className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-3 sm:p-4 flex flex-col justify-between text-left hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 active:scale-[0.985] min-w-0`}
+            aria-label="View Nutrition Details"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 w-full">
+              <span className={`${TYPE.label} truncate`}>Protein</span>
+              <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} self-start sm:self-auto shrink-0 ${
+                proteinProgressRatio >= 100
+                  ? "bg-[var(--color-success-tint)] text-[var(--color-success-text)] border border-[var(--color-success-border)]"
+                  : `${SURFACE.subtle} ${TEXT.secondary} border ${BORDER.hairline}`
+              }`}>
+                {proteinProgressRatio >= 100 ? "Met" : `${Math.round(proteinProgressRatio)}%`}
+              </span>
+            </div>
+            <div className="mt-2 space-y-1.5">
+              <div className="flex items-baseline whitespace-nowrap">
+                <span className={NUMERIC.compact}>
+                  <AnimatedCounter value={todayProteinGrams} />
+                </span>
+                <span className={NUMERIC.denominator}>
+                  / {targetProteinGrams}g
+                </span>
+              </div>
+              {/* Proportional mini fill bar */}
+              <div className={`h-1.5 w-full ${SURFACE.subtle} ${RADIUS.full} overflow-hidden`}>
+                <div
+                  className={`h-full transition-all duration-300 rounded-full ${COLOR.success.solid}`}
+                  style={{ width: `${proteinProgressRatio}%` }}
+                />
+              </div>
+              <p className={`text-[11px] ${TEXT.tertiary} truncate`}>
+                {proteinRemainingGrams === 0 ? "Target reached" : `${proteinRemainingGrams}g remaining`}
+              </p>
+            </div>
+          </motion.button>
+
+          {/* Card 3: Weekly Workout Consistency */}
+          <motion.button
+            type="button"
+            onClick={() => navigate(`${basePath}training`)}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.15, ease: "easeOut" }}
+            className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-3 sm:p-4 flex flex-col justify-between text-left hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 active:scale-[0.985] min-w-0`}
+            aria-label="View Training Details"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 w-full">
+              <span className={`${TYPE.label} truncate`}>Workouts</span>
+              <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} self-start sm:self-auto shrink-0 ${
+                workoutCardState.statusPill === "Completed"
+                  ? "bg-[var(--color-success-tint)] text-[var(--color-success-text)] border border-[var(--color-success-border)]"
+                  : `${SURFACE.subtle} ${TEXT.secondary} border ${BORDER.hairline}`
+              }`}>
+                {workoutCardState.statusPill}
+              </span>
+            </div>
+            <div className="mt-2 space-y-0.5">
+              <div className="flex items-baseline whitespace-nowrap">
+                <span className={NUMERIC.compact}>
+                  {workoutCardState.value}
+                </span>
+                {workoutCardState.unit && (
+                  <span className={NUMERIC.unit}>{workoutCardState.unit}</span>
+                )}
+              </div>
+              <p className={`text-[11px] ${TEXT.tertiary} truncate`}>
+                {workoutCardState.subtext}
+              </p>
+            </div>
+          </motion.button>
         </div>
 
-        {/* BENTO GRID: DIAGNOSTICS */}
-        <div className="@[1280px]:col-span-3 space-y-2">
-          {hasSandboxChanges && (
-            <div className={badge("warning")}>
-              <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} animate-pulse`} />
-              Previewing simulated plan
+        {/* Zone 4: Single Actionable Daily Insight Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.2, ease: "easeOut" }}
+          className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 space-y-3 relative overflow-hidden`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className={`text-xs font-semibold ${TEXT.tertiary} uppercase tracking-wider`}>
+              Today's Focus
+            </span>
+            <span className={badge(todayAction.badgeVariant)}>
+              {todayAction.badgeText}
+            </span>
+          </div>
+
+          <div>
+            <h2 className={`text-lg sm:text-xl font-bold font-display ${TEXT.primary} tracking-tight`}>
+              {todayAction.title}
+            </h2>
+            <p className={`text-sm ${TEXT.secondary} leading-relaxed mt-1`}>
+              {todayAction.directive}
+            </p>
+          </div>
+
+          {/* Inline Why? Expander */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setIsWhyOpen((prev) => !prev)}
+              aria-expanded={isWhyOpen}
+              aria-controls="today-action-why"
+              className={`inline-flex items-center gap-1 text-xs font-semibold ${TEXT.tertiary} hover:${TEXT.primary} transition-colors py-1 focus:outline-none`}
+            >
+              <span>Why?</span>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isWhyOpen ? "rotate-180" : ""}`} />
+            </button>
+            <AnimatePresence>
+              {isWhyOpen && (
+                <motion.div
+                  id="today-action-why"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.2, ease: "easeOut" }}
+                  className="overflow-hidden mt-1.5"
+                >
+                  <div className={`text-xs ${TEXT.secondary} ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} p-3 leading-relaxed`}>
+                    {todayAction.why}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Non-overlapping rule: only show primaryNumber footer if it doesn't duplicate Zone 2/3 */}
+          {shouldShowActionFooter && (
+            <div className={`pt-3 border-t ${BORDER.hairline} flex items-baseline justify-between`}>
+              <span className={`text-xs ${TEXT.tertiary} font-medium`}>
+                {todayAction.primaryLabel}
+              </span>
+              <span className={NUMERIC.secondary}>
+                {todayAction.primaryNumber}
+              </span>
             </div>
           )}
-          <div className="grid grid-cols-2 @[1280px]:grid-cols-4 gap-3">
+        </motion.div>
 
-          {/* TDEE */}
-          <motion.button
-            type="button"
-            onClick={() => setExpandedMetric("tdee")}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99] p-3.5`}>
-            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-            <div className="relative z-10 flex items-center gap-1.5">
-              <Flame className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
-              <span className={`${TYPE.label} whitespace-nowrap block`}>TDEE Score</span>
-            </div>
-            <div className="relative z-10 space-y-1 mt-2">
-              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={displayMetrics.tdee} /></span>
-              <div className="flex items-center gap-1.5 pt-0.5">
-                <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>Maintenance</span>
-                <span
-                  role="button"
-                  tabIndex={0}
-                  aria-label="What is TDEE Score?"
-                  onClick={(e) => openInfo("tdee", e)}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("tdee", e); }}
-                  className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all`}
-                >
-                  <Info className="w-3.5 h-3.5 shrink-0" />
-                </span>
-              </div>
-            </div>
-          </motion.button>
-
-          {/* FFMI Level */}
-          <motion.button
-            type="button"
-            onClick={() => setExpandedMetric("muscle")}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99] p-3.5`}>
-            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-[var(--card-sheen-accent)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-            <div className="relative z-10 flex items-center gap-1.5">
-              <Dumbbell className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
-              <span className={`${TYPE.label} whitespace-nowrap block`}>FFMI Level</span>
-            </div>
-            <div className="relative z-10 space-y-1 mt-2">
-              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={displayMetrics.ffmi} isDecimal /></span>
-              <div className="flex items-center gap-1.5 pt-0.5">
-                <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
-                  {displayMetrics.ffmiCategory}
-                </span>
-                <span
-                  role="button"
-                  tabIndex={0}
-                  aria-label="What is FFMI Level?"
-                  onClick={(e) => openInfo("muscle", e)}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("muscle", e); }}
-                  className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all`}
-                >
-                  <Info className="w-3.5 h-3.5 shrink-0" />
-                </span>
-              </div>
-            </div>
-          </motion.button>
-
-          {/* BMI Diagnostic */}
-          <motion.button
-            type="button"
-            onClick={() => setExpandedMetric("massIndex")}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99] p-3.5`}>
-            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-bl from-[var(--card-sheen-accent)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-            <div className="relative z-10 flex items-center gap-1.5">
-              <Scale className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
-              <span className={`${TYPE.label} whitespace-nowrap block`}>BMI Reading</span>
-            </div>
-            <div className="relative z-10 space-y-1 mt-2">
-              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}><AnimatedCounter value={displayMetrics.bmi} isDecimal /></span>
-              <div className="flex items-center gap-1.5 pt-0.5">
-                <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
-                  {displayMetrics.bmiCategory}
-                </span>
-                <span
-                  role="button"
-                  tabIndex={0}
-                  aria-label="What is BMI Reading?"
-                  onClick={(e) => openInfo("massIndex", e)}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("massIndex", e); }}
-                  className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all`}
-                >
-                  <Info className="w-3.5 h-3.5 shrink-0" />
-                </span>
-              </div>
-            </div>
-          </motion.button>
-
-          {/* Target BF Range */}
-          <motion.button
-            type="button"
-            onClick={() => setExpandedMetric("bodyFat")}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
-            className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99] p-3.5`}>
-            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tl from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-            <div className="relative z-10 flex items-center gap-1.5">
-              <Target className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
-              <span className={`${TYPE.label} whitespace-nowrap block`}>Body Fat Range</span>
-            </div>
-            <div className="relative z-10 space-y-1 mt-2">
-              <span className={`text-3xl md:text-4xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary} block`}>
-                {currentBodyFat}%
+        {/* Zone 5: Progress Pathway Card (Strava Pattern) */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.25, ease: "easeOut" }}
+          className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 space-y-4 relative`}
+        >
+          <div className="flex justify-between items-start gap-2">
+            <div>
+              <span className={`${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary} block`}>
+                Protocol & Progress Pathway
               </span>
-              <div className="flex items-center gap-1.5 pt-0.5">
-                <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
-                  Target {idealBodyFatRange.min}-{idealBodyFatRange.max}%
-                </span>
-                <span
-                  role="button"
-                  tabIndex={0}
-                  aria-label="What is Body Fat Range?"
-                  onClick={(e) => openInfo("bodyFat", e)}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openInfo("bodyFat", e); }}
-                  className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all`}
-                >
-                  <Info className="w-3.5 h-3.5 shrink-0" />
-                </span>
-              </div>
+              <h3 className={`text-base font-semibold ${TEXT.primary} mt-0.5`}>
+                Target Trajectory
+              </h3>
             </div>
-          </motion.button>
-
+            <span className={badge(displayColors.variant)}>
+              {displayColors.label}
+            </span>
           </div>
-        </div>
 
+          <div className={`grid grid-cols-2 gap-4 border-t border-b ${BORDER.hairline} py-3`}>
+            <div className="min-w-0">
+              <span className={`${TYPE.label} whitespace-nowrap block`}>Target Timeline</span>
+              <button
+                type="button"
+                onClick={() => setShowTimelineModal(true)}
+                className="group flex items-center gap-1 mt-1 text-left"
+                aria-label="Change target timeline"
+              >
+                <span className={`text-sm sm:text-base font-semibold ${TEXT.primary} group-hover:${TEXT.secondary} transition-colors`}>
+                  {displayAnswers.targetTimeline || "12 Weeks"}
+                </span>
+                <ChevronRight className={`w-3.5 h-3.5 ${TEXT.tertiary} group-hover:translate-x-0.5 transition-transform`} />
+              </button>
+            </div>
+
+            <div className="min-w-0">
+              <span className={`${TYPE.label} whitespace-nowrap block`}>Planned Weekly Scale</span>
+              <span className={`text-sm sm:text-base font-semibold ${TEXT.primary} block mt-1 truncate`} title={weeklyScaleFullTitle}>
+                {weeklyScaleDisplay}
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <button
+              type="button"
+              onClick={() => navigate(`${basePath}progress`)}
+              className={`w-full flex items-center justify-between p-3 ${RADIUS.md} ${SURFACE.subtle} hover:${SURFACE.hover} border ${BORDER.default} hover:${BORDER.strong} text-xs font-semibold ${TEXT.primary} transition-all duration-150 group`}
+            >
+              <span>View Full Progress & Trend Analysis</span>
+              <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} group-hover:translate-x-0.5 transition-all`} />
+            </button>
+          </div>
+        </motion.div>
+
+        {/* Zone 6: Physique Baseline Diagnostics & Plan Simulator */}
+        <div className="space-y-4">
+          <div className="flex justify-between items-end">
+            <SectionHeading asTitle variant="neutral">
+              Physique Baseline
+            </SectionHeading>
+            {hasSandboxChanges && (
+              <div className={badge("warning")}>
+                <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} animate-pulse`} />
+                Simulated targets active
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 @[1280px]:grid-cols-4 gap-3">
+            {/* TDEE */}
+            <motion.button
+              type="button"
+              onClick={() => setExpandedMetric("tdee")}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99] p-3.5`}
+            >
+              <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
+              <div className="relative z-10 flex items-center gap-1.5">
+                <Flame className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+                <span className={`${TYPE.label} whitespace-nowrap block`}>TDEE Score</span>
+              </div>
+              <div className="relative z-10 space-y-1 mt-2">
+                <span className={NUMERIC.compact}>
+                  <AnimatedCounter value={displayMetrics.tdee} />
+                </span>
+                <div className="flex items-center gap-1.5 pt-0.5">
+                  <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
+                    Maintenance
+                  </span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label="What is TDEE Score?"
+                    onClick={(e) => openInfo("tdee", e)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") openInfo("tdee", e);
+                    }}
+                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all`}
+                  >
+                    <Info className="w-3.5 h-3.5 shrink-0" />
+                  </span>
+                </div>
+              </div>
+            </motion.button>
+
+            {/* FFMI Level */}
+            <motion.button
+              type="button"
+              onClick={() => setExpandedMetric("muscle")}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
+              className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99] p-3.5`}
+            >
+              <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-[var(--card-sheen-accent)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
+              <div className="relative z-10 flex items-center gap-1.5">
+                <Dumbbell className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+                <span className={`${TYPE.label} whitespace-nowrap block`}>FFMI Level</span>
+              </div>
+              <div className="relative z-10 space-y-1 mt-2">
+                <span className={NUMERIC.compact}>
+                  <AnimatedCounter value={displayMetrics.ffmi} isDecimal />
+                </span>
+                <div className="flex items-center gap-1.5 pt-0.5">
+                  <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
+                    {displayMetrics.ffmiCategory}
+                  </span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label="What is FFMI Level?"
+                    onClick={(e) => openInfo("muscle", e)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") openInfo("muscle", e);
+                    }}
+                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all`}
+                  >
+                    <Info className="w-3.5 h-3.5 shrink-0" />
+                  </span>
+                </div>
+              </div>
+            </motion.button>
+
+            {/* BMI Reading */}
+            <motion.button
+              type="button"
+              onClick={() => setExpandedMetric("massIndex")}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99] p-3.5`}
+            >
+              <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-bl from-[var(--card-sheen-accent)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
+              <div className="relative z-10 flex items-center gap-1.5">
+                <Scale className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+                <span className={`${TYPE.label} whitespace-nowrap block`}>BMI Reading</span>
+              </div>
+              <div className="relative z-10 space-y-1 mt-2">
+                <span className={NUMERIC.compact}>
+                  <AnimatedCounter value={displayMetrics.bmi} isDecimal />
+                </span>
+                <div className="flex items-center gap-1.5 pt-0.5">
+                  <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
+                    {displayMetrics.bmiCategory}
+                  </span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label="What is BMI Reading?"
+                    onClick={(e) => openInfo("massIndex", e)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") openInfo("massIndex", e);
+                    }}
+                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all`}
+                  >
+                    <Info className="w-3.5 h-3.5 shrink-0" />
+                  </span>
+                </div>
+              </div>
+            </motion.button>
+
+            {/* Target BF Range */}
+            <motion.button
+              type="button"
+              onClick={() => setExpandedMetric("bodyFat")}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.35, ease: [0.16, 1, 0.3, 1] }}
+              className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99] p-3.5`}
+            >
+              <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tl from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
+              <div className="relative z-10 flex items-center gap-1.5">
+                <Target className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+                <span className={`${TYPE.label} whitespace-nowrap block`}>Body Fat Range</span>
+              </div>
+              <div className="relative z-10 space-y-1 mt-2">
+                <div className="flex items-baseline">
+                  <span className={NUMERIC.compact}>
+                    {currentBodyFat}
+                  </span>
+                  <span className={NUMERIC.unit}>%</span>
+                </div>
+                <div className="flex items-center gap-1.5 pt-0.5">
+                  <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
+                    Target {idealBodyFatRange.min}-{idealBodyFatRange.max}%
+                  </span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label="What is Body Fat Range?"
+                    onClick={(e) => openInfo("bodyFat", e)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") openInfo("bodyFat", e);
+                    }}
+                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all`}
+                  >
+                    <Info className="w-3.5 h-3.5 shrink-0" />
+                  </span>
+                </div>
+              </div>
+            </motion.button>
+          </div>
         </div>
 
         {/* SANDBOX SECTION: THE INTERACTIVE TUNING PANEL */}
@@ -1473,7 +1871,7 @@ export default function ResultsDashboard({
             <div className="flex items-center gap-2">
               <Sliders className={`w-4 h-4 ${TEXT.primary}`} />
               <div className="space-y-1">
-                <span className={`${FONT.body} text-xs uppercase font-semibold tracking-[0.08em] ${TEXT.primary}`}>Physique Projection</span>
+                <span className={`${FONT.body} text-xs uppercase font-semibold tracking-[0.08em] ${TEXT.primary}`}>Simulate Plan & Adjust Targets</span>
                 <p className={`${FONT.body} text-xs ${TEXT.tertiary}`}>Tune variables to preview projected targets</p>
               </div>
             </div>
@@ -1712,121 +2110,7 @@ export default function ResultsDashboard({
           </AnimatePresence>
         </div>
 
-        {/* NUTRITION PLAN */}
-        <div className="space-y-4">
-          <div className="flex justify-between items-end">
-            <SectionHeading asTitle variant="nutrition">
-              Nutrition Plan
-            </SectionHeading>
-          </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 5 }}
-            animate={{ opacity: 1, y: 0 }}
-            className={`${LAYOUT.cardPadding} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} space-y-4 edge-illumination relative group`}
-          >
-            <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-br from-[var(--card-sheen-accent)] to-[var(--card-sheen-accent-strong)] opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none`} />
-            <div className="flex flex-wrap items-baseline justify-between gap-2 relative z-10">
-              <span className={TYPE.subheading}>Daily Macronutrients</span>
-              <span className={`${TYPE.body.secondary} text-xs`}>Target Protein: {displayMetrics.proteinRecommendation}g</span>
-            </div>
-
-            {/* Stacked Macronutrient Percentage Indicator Bar */}
-            <div className={`h-3 w-full ${SURFACE.default} ${RADIUS.full} overflow-hidden flex`}>
-              <div
-                className="bg-[var(--macro-protein)] h-full transition-all duration-300"
-                style={{ width: `${displayMetrics.macros.protein.percentage}%` }}
-                title={`Protein: ${displayMetrics.macros.protein.percentage}%`}
-              />
-              <div
-                className="bg-[var(--macro-carbs)] h-full transition-all duration-300"
-                style={{ width: `${displayMetrics.macros.carbs.percentage}%` }}
-                title={`Carbohydrates: ${displayMetrics.macros.carbs.percentage}%`}
-              />
-              <div
-                className="bg-[var(--macro-fats)] h-full transition-all duration-300"
-                style={{ width: `${displayMetrics.macros.fats.percentage}%` }}
-                title={`Fats: ${displayMetrics.macros.fats.percentage}%`}
-              />
-            </div>
-
-            {/* Detailed Breakdown Legend */}
-            <div className="grid grid-cols-3 gap-2 mt-2">
-
-              {/* Protein */}
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <div className={`w-2 h-2 ${RADIUS.full} bg-[var(--macro-protein)]`} />
-                  <span className={TYPE.label}>Protein</span>
-                </div>
-                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={displayMetrics.macros.protein.grams} />g</div>
-                <div className={`${TYPE.body.secondary} text-[11px] tabular-nums truncate`}><AnimatedCounter value={displayMetrics.macros.protein.percentage} />% • <AnimatedCounter value={displayMetrics.macros.protein.calories} /> kcal</div>
-              </div>
-
-              {/* Carbs */}
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <div className={`w-2 h-2 ${RADIUS.full} bg-[var(--macro-carbs)]`} />
-                  <span className={TYPE.label}>Carbs</span>
-                </div>
-                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={displayMetrics.macros.carbs.grams} />g</div>
-                <div className={`${TYPE.body.secondary} text-[11px] tabular-nums truncate`}><AnimatedCounter value={displayMetrics.macros.carbs.percentage} />% • <AnimatedCounter value={displayMetrics.macros.carbs.calories} /> kcal</div>
-              </div>
-
-              {/* Fats */}
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <div className={`w-2 h-2 ${RADIUS.full} bg-[var(--macro-fats)]`} />
-                  <span className={TYPE.label}>Fats</span>
-                </div>
-                <div className={`${FONT.body} text-base font-semibold ${TEXT.primary} tracking-tight`}><AnimatedCounter value={displayMetrics.macros.fats.grams} />g</div>
-                <div className={`${TYPE.body.secondary} text-[11px] tabular-nums truncate`}><AnimatedCounter value={displayMetrics.macros.fats.percentage} />% • <AnimatedCounter value={displayMetrics.macros.fats.calories} /> kcal</div>
-              </div>
-            </div>
-          </motion.div>
-        </div>
-
-        {/* BODY COMPOSITION (CARDS) */}
-        <div className="space-y-4">
-          <div className="flex justify-between items-end">
-            <SectionHeading asTitle variant="neutral">
-              Body Composition
-            </SectionHeading>
-          </div>
-
-          <div className="flex flex-col gap-2 relative z-20">
-            {intelligenceCards.map((card, index) => (
-              <motion.button
-                key={card.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.6 + index * 0.07 }}
-                onClick={() => setSelectedAnalysisItem(card.id)}
-                className={`flex items-center gap-4 w-full h-20 ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:${BORDER.strong} ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-all duration-150 relative group`}
-              >
-                <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-r from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none`} />
-
-                {/* Icon badge */}
-                <div className={`w-10 h-10 ${RADIUS.md} bg-[var(--surface-hover)] border ${BORDER.default} flex items-center justify-center shrink-0 ${TEXT.primary} relative z-10`}>
-                  {React.cloneElement(card.icon as React.ReactElement<any>, { className: `w-5 h-5 ${TEXT.primary}` })}
-                </div>
-
-                {/* Text */}
-                <div className="flex flex-col gap-0.5 flex-1 min-w-0 relative z-10">
-                  <span className={`text-sm font-semibold ${TEXT.primary} leading-snug tracking-wide`}>
-                    {card.title}
-                  </span>
-                  <span className={`text-xs ${TEXT.tertiary} leading-snug`}>
-                    {card.summary}
-                  </span>
-                </div>
-
-                {/* Arrow */}
-                <ArrowRight className={`w-4 h-4 ${TEXT.tertiary} shrink-0 relative z-10 group-hover:translate-x-0.5 transition-transform duration-150`} />
-              </motion.button>
-            ))}
-          </div>
-        </div>
 
       </div>
 
