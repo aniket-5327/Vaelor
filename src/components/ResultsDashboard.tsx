@@ -32,6 +32,7 @@ import { AmbientPageGlow } from "./AmbientPageGlow";
  * selector used to render with NOTHING selected. See LEGACY handling below.
  */
 const SANDBOX_GOALS = ["Fat Loss", "Muscle Gain", "Recomp", "Athletic Performance"] as const;
+const CARD_HEADING = `${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary}`;
 
 const STANDARD_TIMELINES = [
   { weeks: 4, label: "4 Weeks", subtitle: "Rapid sprint · Higher deficit/surplus" },
@@ -159,7 +160,9 @@ export function computeCalorieBarState(targetCalories: number, consumedCalories:
       ? "on target"
       : `${remainingCals.toLocaleString()} kcal left`;
 
-  return { targetCalsNum, consumedCalsNum, calorieProgressRatio, isCalorieOverTarget, caloriesRemainingText };
+  const isSurplusOver100 = targetCalsNum > 0 && (consumedCalsNum - targetCalsNum) > 100;
+
+  return { targetCalsNum, consumedCalsNum, calorieProgressRatio, isCalorieOverTarget, isSurplusOver100, caloriesRemainingText };
 }
 
 export function computeProteinCardState(todayProteinGrams: number, targetProteinGrams: number) {
@@ -706,6 +709,7 @@ export default function ResultsDashboard({
     consumedCalsNum,
     calorieProgressRatio,
     isCalorieOverTarget,
+    isSurplusOver100,
     caloriesRemainingText
   } = computeCalorieBarState(dailyTargetCals, todayConsumedCals);
 
@@ -1230,7 +1234,7 @@ export default function ResultsDashboard({
           <div className="relative z-10 space-y-4">
             {/* Header row */}
             <div className="flex justify-between items-start gap-2">
-              <span className={`${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary} shrink-0`}>
+              <span className={`${CARD_HEADING} shrink-0`}>
                 Daily Energy Balance
               </span>
               <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
@@ -1265,7 +1269,7 @@ export default function ResultsDashboard({
                 <span className={NUMERIC.hero}>
                   <AnimatedCounter value={consumedCalsNum} />
                 </span>
-                <span className={NUMERIC.denominator}>
+                <span className={`${NUMERIC.denominator} !text-[var(--text-primary)] font-semibold`}>
                   / {targetCalsNum.toLocaleString()} kcal
                 </span>
               </div>
@@ -1276,16 +1280,16 @@ export default function ResultsDashboard({
                       ? COLOR.warning.solid
                       : protocolRisk.isFloorClamped || protocolRisk.isCeilingClamped
                       ? COLOR.warning.solid
-                      : COLOR.success.solid
+                      : "bg-[var(--text-primary)]"
                   } shrink-0`}
                 />
                 <span
-                  className={`text-xs font-medium tracking-wide ${
+                  className={`text-xs font-normal tracking-wide ${
                     isCalorieOverTarget
                       ? COLOR.warning.text
                       : protocolRisk.isFloorClamped || protocolRisk.isCeilingClamped
                       ? COLOR.warning.text
-                      : COLOR.success.text
+                      : "text-[var(--text-primary)]/90"
                   }`}
                 >
                   {caloriesRemainingText}
@@ -1294,10 +1298,12 @@ export default function ResultsDashboard({
             </div>
 
             {/* Edge-safe calorie progress bar */}
-            <div className={`h-2.5 w-full ${SURFACE.subtle} ${RADIUS.full} overflow-hidden relative`}>
+            <div className={`h-2.5 w-full ${SURFACE.subtle} border border-[var(--border-hairline)] ${RADIUS.full} overflow-hidden relative`}>
               <div
                 className={`h-full transition-all duration-500 rounded-full ${
-                  isCalorieOverTarget ? COLOR.warning.solid : COLOR.success.solid
+                  isSurplusOver100
+                    ? COLOR.warning.solid
+                    : "bg-[var(--text-primary)]"
                 }`}
                 style={{ width: `${calorieProgressRatio}%` }}
               />
@@ -1308,10 +1314,10 @@ export default function ResultsDashboard({
               <button
                 type="button"
                 onClick={() => navigate(`${basePath}nutrition/food-logger`)}
-                className={`${button("primary", "md")} w-full sm:w-auto flex items-center justify-center gap-2`}
+                className={`${button("primary", "md")} text-white w-full sm:w-auto flex items-center justify-center gap-2`}
                 aria-label="+ Log Meal"
               >
-                <Plus className="w-4 h-4 shrink-0" />
+                <Plus className="w-4 h-4 shrink-0 text-white" />
                 <span>Log Meal</span>
               </button>
             </div>
@@ -1449,7 +1455,7 @@ export default function ResultsDashboard({
             aria-label="View Recovery Details"
           >
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 w-full">
-              <span className={`${TYPE.label} truncate`}>Readiness</span>
+              <span className={`${CARD_HEADING} truncate`}>Readiness</span>
               <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} self-start sm:self-auto shrink-0 ${
                 readinessCardState.statusPill === "Optimal"
                   ? "bg-[var(--color-success-tint)] text-[var(--color-success-text)] border border-[var(--color-success-border)]"
@@ -1464,7 +1470,7 @@ export default function ResultsDashboard({
             </div>
             <div className="mt-2 space-y-0.5">
               <div className="flex items-baseline whitespace-nowrap">
-                <span className={NUMERIC.compact}>
+                <span className={NUMERIC.secondary}>
                   {readinessCardState.type === "unlocked" ? (
                     <AnimatedCounter value={Number(readinessCardState.value)} />
                   ) : (
@@ -1479,7 +1485,8 @@ export default function ResultsDashboard({
                 className={`text-[11px] ${TEXT.tertiary} leading-tight line-clamp-2`}
                 title={readinessCardState.subtext}
               >
-                {readinessCardState.subtext}
+                {/* {readinessCardState.subtext} */}
+                {readinessCardState.type === "unlocked" ? "Score" : readinessCardState.subtext}
               </p>
             </div>
           </motion.button>
@@ -1495,7 +1502,12 @@ export default function ResultsDashboard({
             aria-label="View Nutrition Details"
           >
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 w-full">
-              <span className={`${TYPE.label} truncate`}>Protein</span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className={`${CARD_HEADING} truncate`}>Protein</span>
+                <span className="text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums shrink-0">
+                  {Math.round(proteinProgressRatio)}%
+                </span>
+              </div>
               <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} self-start sm:self-auto shrink-0 ${
                 proteinProgressRatio >= 100
                   ? "bg-[var(--color-success-tint)] text-[var(--color-success-text)] border border-[var(--color-success-border)]"
@@ -1506,7 +1518,7 @@ export default function ResultsDashboard({
             </div>
             <div className="mt-2 space-y-1.5">
               <div className="flex items-baseline whitespace-nowrap">
-                <span className={NUMERIC.compact}>
+                <span className={NUMERIC.secondary}>
                   <AnimatedCounter value={todayProteinGrams} />
                 </span>
                 <span className={NUMERIC.denominator}>
@@ -1537,7 +1549,7 @@ export default function ResultsDashboard({
             aria-label="View Training Details"
           >
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 w-full">
-              <span className={`${TYPE.label} truncate`}>Workouts</span>
+              <span className={`${CARD_HEADING} truncate`}>Workouts</span>
               <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} self-start sm:self-auto shrink-0 ${
                 workoutCardState.statusPill === "Completed"
                   ? "bg-[var(--color-success-tint)] text-[var(--color-success-text)] border border-[var(--color-success-border)]"
@@ -1548,15 +1560,12 @@ export default function ResultsDashboard({
             </div>
             <div className="mt-2 space-y-0.5">
               <div className="flex items-baseline whitespace-nowrap">
-                <span className={NUMERIC.compact}>
+                <span className={NUMERIC.secondary}>
                   {workoutCardState.value}
                 </span>
-                {workoutCardState.unit && (
-                  <span className={NUMERIC.unit}>{workoutCardState.unit}</span>
-                )}
               </div>
-              <p className={`text-[11px] ${TEXT.tertiary} truncate`}>
-                {workoutCardState.subtext}
+              <p className="text-xs font-medium text-[var(--text-tertiary)] leading-tight truncate mt-1">
+                Sessions
               </p>
             </div>
           </motion.button>
@@ -1570,7 +1579,7 @@ export default function ResultsDashboard({
           className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 space-y-3 relative overflow-hidden`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className={`text-xs font-semibold ${TEXT.tertiary} uppercase tracking-wider`}>
+            <span className={`${CARD_HEADING}`}>
               Today's Focus
             </span>
             <span className={badge(todayAction.badgeVariant)}>
@@ -1639,7 +1648,7 @@ export default function ResultsDashboard({
         >
           <div className="flex justify-between items-start gap-2">
             <div>
-              <span className={`${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary} block`}>
+              <span className={`${CARD_HEADING} block`}>
                 Protocol & Progress Pathway
               </span>
               <h3 className={`text-base font-semibold ${TEXT.primary} mt-0.5`}>

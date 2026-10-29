@@ -427,6 +427,25 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
       expect(res.isCalorieOverTarget).toBe(false);
       expect(res.caloriesRemainingText).toBe("on target");
     });
+
+    it("verifies surplus warning transitions strictly when surplus > +100 kcal (boundary test)", () => {
+      // Exactly +100 kcal surplus must NOT trigger the surplus warning
+      const exact100 = computeCalorieBarState(2000, 2100);
+      expect(exact100.isCalorieOverTarget).toBe(true);
+      expect(exact100.isSurplusOver100).toBe(false);
+
+      // +101 kcal surplus (> +100 kcal) MUST trigger the surplus warning
+      const over100 = computeCalorieBarState(2000, 2101);
+      expect(over100.isCalorieOverTarget).toBe(true);
+      expect(over100.isSurplusOver100).toBe(true);
+
+      // Zero-progress and zero target are safe and do not trigger surplus warning
+      const zeroProgress = computeCalorieBarState(2000, 0);
+      expect(zeroProgress.isSurplusOver100).toBe(false);
+
+      const zeroTarget = computeCalorieBarState(0, 500);
+      expect(zeroTarget.isSurplusOver100).toBe(false);
+    });
   });
 
   // 8. Single Actionable Daily Insight Card & Non-Overlapping Rule
@@ -501,6 +520,63 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
     it("preserves container query and bottom safe-area dock clearance", () => {
       expect(dashboardSource).toContain("@container");
       expect(dashboardSource).toContain("calc(5.5rem + env(safe-area-inset-bottom))");
+    });
+  });
+
+  // 12. UI Consistency & Acceptance Suite
+  describe("12. UI Consistency & Acceptance Suite", () => {
+    it("renders Log Meal button with white text and white icon", () => {
+      expect(dashboardSource).toContain('className={`${button("primary", "md")} text-white');
+      expect(dashboardSource).toContain('<Plus className="w-4 h-4 shrink-0 text-white" />');
+    });
+
+    it("renders calorie progress bar in normal state with bg-[var(--text-primary)] and surplus warning strictly on isSurplusOver100", () => {
+      expect(dashboardSource).toContain('isSurplusOver100');
+      expect(dashboardSource).toContain('? COLOR.warning.solid');
+      expect(dashboardSource).toContain(': "bg-[var(--text-primary)]"');
+    });
+
+    it("verifies protein completion percentage data contract at 0%, 50%, and 100%", () => {
+      const zero = computeProteinCardState(0, 160);
+      expect(zero.todayProtein).toBe(0);
+      expect(zero.target).toBe(160);
+      expect(zero.ratio).toBe(0);
+      expect(zero.remaining).toBe(160);
+
+      const half = computeProteinCardState(80, 160);
+      expect(half.todayProtein).toBe(80);
+      expect(half.target).toBe(160);
+      expect(half.ratio).toBe(50);
+      expect(half.remaining).toBe(80);
+
+      const full = computeProteinCardState(160, 160);
+      expect(full.todayProtein).toBe(160);
+      expect(full.target).toBe(160);
+      expect(full.ratio).toBe(100);
+      expect(full.remaining).toBe(0);
+
+      // Verify dashboard renders completion percentage beside Protein heading
+      expect(dashboardSource).toContain('{Math.round(proteinProgressRatio)}%');
+    });
+
+    it("renders Readiness card metric in NUMERIC.secondary and concise Score label when unlocked", () => {
+      expect(dashboardSource).toContain('<span className={NUMERIC.secondary}>');
+      expect(dashboardSource).toContain('{readinessCardState.type === "unlocked" ? "Score" : readinessCardState.subtext}');
+    });
+
+    it("renders Workouts card with Sessions label and without 'this week' in supporting label", () => {
+      expect(dashboardSource).toContain('Sessions');
+      const workoutCardMatch = dashboardSource.match(/Card 3: Weekly Workout[\s\S]*?<\/motion\.button>/);
+      expect(workoutCardMatch).not.toBeNull();
+      expect(workoutCardMatch![0]).not.toContain("this week");
+    });
+
+    it("standardizes all primary card headings to CARD_HEADING", () => {
+      expect(dashboardSource).toContain('const CARD_HEADING = `${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary}`;');
+      expect(dashboardSource).toContain('${CARD_HEADING} shrink-0');
+      expect(dashboardSource).toContain('${CARD_HEADING} truncate');
+      expect(dashboardSource).toContain('${CARD_HEADING}');
+      expect(dashboardSource).toContain('${CARD_HEADING} block');
     });
   });
 });
