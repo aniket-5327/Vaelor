@@ -20,6 +20,7 @@ import { Lock, User } from "lucide-react";
 import ScreenErrorBoundary from "./ScreenErrorBoundary";
 import { ProfileDrawer } from "./Profile/ProfileDrawer";
 import { LockedFeatureSheet } from "./LockedFeatureSheet";
+import { PullToRefresh } from "./PullToRefresh";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionState, type ActiveProtocol } from "../types";
 import type { CustomerInfo } from "@revenuecat/purchases-capacitor";
 import { MealTemplate } from "../utils/templates";
@@ -67,6 +68,7 @@ interface MainAppScreenProps {
   onEntitlementChange?: (info: CustomerInfo) => void | Promise<void>;
   showSyncError?: (msg: string) => void;
   vaelorId?: number | null;
+  onRefresh?: () => Promise<void> | void;
 }
 
 export function MainAppScreen({
@@ -99,7 +101,8 @@ export function MainAppScreen({
   subscriptionState,
   onEntitlementChange,
   showSyncError,
-  vaelorId
+  vaelorId,
+  onRefresh
 }: MainAppScreenProps) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -283,6 +286,12 @@ export function MainAppScreen({
   };
 
   const isDashboard = activeTab === 'dashboard';
+  const isPullDisabled = Boolean(
+    isProfileOpen ||
+    cleanPath === 'nutrition/food-logger' ||
+    cleanPath === 'nutrition/meal-templates' ||
+    !onRefresh
+  );
 
   return (
     <MainAppLayout showDock={showDock}>
@@ -310,8 +319,12 @@ export function MainAppScreen({
             ? 'calc(4.25rem + env(safe-area-inset-top, 0px))'
             : 'env(safe-area-inset-top, 0px)',
         }}
-        className="absolute bottom-0 left-0 right-0"
+        className="absolute bottom-0 left-0 right-0 overflow-hidden"
       >
+        <PullToRefresh
+          onRefresh={onRefresh}
+          disabled={isPullDisabled}
+        >
         <AnimatePresence mode="sync">
           {activeTab === 'dashboard' && (
             <motion.div
@@ -548,6 +561,7 @@ export function MainAppScreen({
             </motion.div>
           )}
         </AnimatePresence>
+        </PullToRefresh>
       </div>
 
       <ScreenErrorBoundary screenName="profile-drawer">
