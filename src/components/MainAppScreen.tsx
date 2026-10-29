@@ -68,7 +68,6 @@ interface MainAppScreenProps {
   onEntitlementChange?: (info: CustomerInfo) => void | Promise<void>;
   showSyncError?: (msg: string) => void;
   vaelorId?: number | null;
-  onRefresh?: () => Promise<void> | void;
 }
 
 export function MainAppScreen({
@@ -102,7 +101,6 @@ export function MainAppScreen({
   onEntitlementChange,
   showSyncError,
   vaelorId,
-  onRefresh
 }: MainAppScreenProps) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -289,8 +287,7 @@ export function MainAppScreen({
   const isPullDisabled = Boolean(
     isProfileOpen ||
     cleanPath === 'nutrition/food-logger' ||
-    cleanPath === 'nutrition/meal-templates' ||
-    !onRefresh
+    cleanPath === 'nutrition/meal-templates'
   );
 
   return (
@@ -321,10 +318,7 @@ export function MainAppScreen({
         }}
         className="absolute bottom-0 left-0 right-0 overflow-hidden"
       >
-        <PullToRefresh
-          onRefresh={onRefresh}
-          disabled={isPullDisabled}
-        >
+        <PullToRefresh disabled={isPullDisabled}>
         <AnimatePresence mode="sync">
           {activeTab === 'dashboard' && (
             <motion.div

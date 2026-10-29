@@ -12,7 +12,7 @@ import {
   DEFAULT_REFRESHING_HEIGHT,
 } from "./PullToRefresh";
 
-describe("PullToRefresh Core Mechanics & Invariants", () => {
+describe("PullToRefresh Core Mechanics & Conventional Refresh Behavior", () => {
   describe("1. Damping & Physical Pull Distance (calculatePullDistance)", () => {
     it("returns 0 when deltaY is negative or zero (upward or no movement)", () => {
       expect(calculatePullDistance(-50)).toBe(0);
@@ -126,9 +126,9 @@ describe("PullToRefresh Core Mechanics & Invariants", () => {
 
   describe("6. Target Element Detection (isInteractiveTarget)", () => {
     it("identifies standard HTML inputs, textareas, and selects", () => {
-      const mockInput = { closest: (sel: string) => sel.includes("input") ? {} : null } as any;
-      const mockTextarea = { closest: (sel: string) => sel.includes("textarea") ? {} : null } as any;
-      const mockSelect = { closest: (sel: string) => sel.includes("select") ? {} : null } as any;
+      const mockInput = { closest: (sel: string) => (sel.includes("input") ? {} : null) } as unknown as HTMLElement;
+      const mockTextarea = { closest: (sel: string) => (sel.includes("textarea") ? {} : null) } as unknown as HTMLElement;
+      const mockSelect = { closest: (sel: string) => (sel.includes("select") ? {} : null) } as unknown as HTMLElement;
 
       expect(isInteractiveTarget(mockInput)).toBe(true);
       expect(isInteractiveTarget(mockTextarea)).toBe(true);
@@ -136,9 +136,9 @@ describe("PullToRefresh Core Mechanics & Invariants", () => {
     });
 
     it("identifies contenteditable and data-no-pull-to-refresh opt-outs", () => {
-      const mockContentEditable = { closest: (sel: string) => sel.includes("contenteditable") ? {} : null } as any;
-      const mockOptOut = { closest: (sel: string) => sel.includes("data-no-pull-to-refresh") ? {} : null } as any;
-      const mockSlider = { closest: (sel: string) => sel.includes("role=\"slider\"") ? {} : null } as any;
+      const mockContentEditable = { closest: (sel: string) => (sel.includes("contenteditable") ? {} : null) } as unknown as HTMLElement;
+      const mockOptOut = { closest: (sel: string) => (sel.includes("data-no-pull-to-refresh") ? {} : null) } as unknown as HTMLElement;
+      const mockSlider = { closest: (sel: string) => (sel.includes('role="slider"') ? {} : null) } as unknown as HTMLElement;
 
       expect(isInteractiveTarget(mockContentEditable)).toBe(true);
       expect(isInteractiveTarget(mockOptOut)).toBe(true);
@@ -146,14 +146,14 @@ describe("PullToRefresh Core Mechanics & Invariants", () => {
     });
 
     it("returns false for non-interactive content elements (headings, cards, paragraphs)", () => {
-      const mockCard = { closest: () => null } as any;
+      const mockCard = { closest: () => null } as unknown as HTMLElement;
       expect(isInteractiveTarget(mockCard)).toBe(false);
       expect(isInteractiveTarget(null)).toBe(false);
     });
   });
 
-  describe("7. Simulated Refresh Lifecycle End-to-End", () => {
-    it("simulates full successful pull-down and async refresh cycle", async () => {
+  describe("7. Conventional Page Refresh Trigger & Lifecycle", () => {
+    it("triggers onRefresh callback when pulled past threshold and released", async () => {
       const onRefreshMock = vi.fn().mockImplementation(() => Promise.resolve());
 
       // Touch start at top
@@ -167,19 +167,19 @@ describe("PullToRefresh Core Mechanics & Invariants", () => {
       const statusDuringPull = computePullStatus(pullDist, DEFAULT_PULL_THRESHOLD, false);
       expect(statusDuringPull).toBe("ready");
 
-      // On release: trigger refresh
+      // On release: enters refreshing state and invokes refresh callback
       const statusOnRelease = computePullStatus(DEFAULT_REFRESHING_HEIGHT, DEFAULT_PULL_THRESHOLD, true);
       expect(statusOnRelease).toBe("refreshing");
 
       await onRefreshMock();
       expect(onRefreshMock).toHaveBeenCalledTimes(1);
 
-      // Finished: returns to idle with distance 0
+      // Finished: returns to idle
       const finalStatus = computePullStatus(0, DEFAULT_PULL_THRESHOLD, false);
       expect(finalStatus).toBe("idle");
     });
 
-    it("simulates release before threshold cancelling cleanly without invoking onRefresh", () => {
+    it("does not trigger onRefresh when released before threshold", () => {
       const onRefreshMock = vi.fn();
 
       // Drag down only 50px: damped is 50 * 0.42 = 21px < threshold (64px)
@@ -195,7 +195,7 @@ describe("PullToRefresh Core Mechanics & Invariants", () => {
       expect(onRefreshMock).not.toHaveBeenCalled();
     });
 
-    it("simulates graceful error handling during onRefresh failure without getting stuck", async () => {
+    it("handles error during onRefresh gracefully without hanging the UI in refreshing state", async () => {
       const failingRefresh = vi.fn().mockRejectedValue(new Error("Network timeout"));
 
       let currentStatus = "refreshing";

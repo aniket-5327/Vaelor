@@ -1,12 +1,16 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { RotateCw, Check } from 'lucide-react';
+import { RotateCw } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { BACKGROUND, BORDER, TEXT } from '../styles/colors';
 import { RADIUS } from '../styles/radii';
 
-export type PullRefreshStatus = 'idle' | 'pulling' | 'ready' | 'refreshing' | 'complete';
+export type PullRefreshStatus = 'idle' | 'pulling' | 'ready' | 'refreshing';
 
 export interface PullToRefreshProps {
+  /**
+   * Action invoked when refresh is triggered upon release.
+   * Defaults to conventional browser reload: `window.location.reload()`.
+   */
   onRefresh?: () => Promise<void> | void;
   children: React.ReactNode;
   disabled?: boolean;
@@ -136,8 +140,14 @@ export function isNestedHorizontallyScrolled(
   return false;
 }
 
+const defaultBrowserRefresh = () => {
+  if (typeof window !== 'undefined' && window.location) {
+    window.location.reload();
+  }
+};
+
 export function PullToRefresh({
-  onRefresh,
+  onRefresh = defaultBrowserRefresh,
   children,
   disabled = false,
   threshold = DEFAULT_PULL_THRESHOLD,
@@ -191,7 +201,7 @@ export function PullToRefresh({
         isInteractive,
         isHorizontallyScrolled,
         disabled,
-        isRefreshing: statusRef.current === 'refreshing' || statusRef.current === 'complete',
+        isRefreshing: statusRef.current === 'refreshing',
       });
     },
     [disabled]
@@ -199,10 +209,10 @@ export function PullToRefresh({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || disabled || !onRefreshRef.current) return;
+    if (!container || disabled) return;
 
     const handleTouchStart = (e: TouchEvent) => {
-      if (disabled || statusRef.current === 'refreshing' || statusRef.current === 'complete') {
+      if (disabled || statusRef.current === 'refreshing') {
         return;
       }
       if (e.touches.length !== 1) return;
@@ -224,7 +234,7 @@ export function PullToRefresh({
 
     const handleTouchMove = (e: TouchEvent) => {
       if (!startedAtTop.current || isCancelled.current) return;
-      if (statusRef.current === 'refreshing' || statusRef.current === 'complete') return;
+      if (statusRef.current === 'refreshing') return;
       if (e.touches.length !== 1) {
         isCancelled.current = true;
         setPullDistance(0);
@@ -298,10 +308,6 @@ export function PullToRefresh({
           if (onRefreshRef.current) {
             await onRefreshRef.current();
           }
-          if (isMounted.current) {
-            updateStatus('complete');
-            await new Promise((resolve) => setTimeout(resolve, 300));
-          }
         } catch (err) {
           console.warn('[PullToRefresh] onRefresh failed:', err);
         } finally {
@@ -320,7 +326,7 @@ export function PullToRefresh({
       isDragging.current = false;
       isCancelled.current = false;
       startedAtTop.current = false;
-      if (statusRef.current !== 'refreshing' && statusRef.current !== 'complete') {
+      if (statusRef.current !== 'refreshing') {
         updateStatus('idle');
         setPullDistance(0);
       }
@@ -368,9 +374,7 @@ export function PullToRefresh({
           className={`inline-flex items-center gap-2 px-3.5 py-1.5 ${RADIUS.full} ${BACKGROUND.raisedBlur} backdrop-blur-xl border ${BORDER.default} shadow-lg shadow-black/30 text-xs font-medium ${TEXT.primary} select-none`}
         >
           {status === 'refreshing' ? (
-            <RotateCw className="w-3.5 h-3.5 animate-spin text-[var(--color-success-text)] shrink-0" />
-          ) : status === 'complete' ? (
-            <Check className="w-3.5 h-3.5 text-[var(--color-success-text)] shrink-0" />
+            <RotateCw className="w-3.5 h-3.5 animate-spin text-[var(--color-primary)] shrink-0" />
           ) : (
             <RotateCw
               className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0 transition-transform duration-100 ease-out"
@@ -381,12 +385,10 @@ export function PullToRefresh({
           )}
           <span>
             {status === 'refreshing'
-              ? 'Updating...'
-              : status === 'complete'
-              ? 'Updated'
+              ? 'Refreshing...'
               : status === 'ready'
-              ? 'Release to update'
-              : 'Pull to update'}
+              ? 'Release to refresh'
+              : 'Pull to refresh'}
           </span>
         </div>
       </div>
