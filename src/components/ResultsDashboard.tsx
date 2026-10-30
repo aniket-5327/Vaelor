@@ -173,14 +173,6 @@ export function computeProteinCardState(todayProteinGrams: number, targetProtein
   return { todayProtein: today, target, ratio, remaining };
 }
 
-export function evaluateShouldShowActionFooter(primaryNumber?: string | number, primaryLabel?: string) {
-  return Boolean(
-    primaryNumber &&
-    primaryLabel &&
-    !["Readiness Score", "Protein Remaining", "Sessions Done", "Calories Left", "Over Target", "Overall Score"].includes(primaryLabel)
-  );
-}
-
 interface ResultsDashboardProps {
   initialAnswers: OnboardingAnswers;
   onReset: () => void;
@@ -247,9 +239,8 @@ export default function ResultsDashboard({
 
   const [showSandbox, setShowSandbox] = useState(false);
   const [showRiskAdvisory, setShowRiskAdvisory] = useState(false);
-  const [isWhyOpen, setIsWhyOpen] = useState(false);
 
-  // RecoveryData calculation for Today's Action & diagnostics
+  // RecoveryData calculation for diagnostics & metric cards
   const recoveryData = React.useMemo(() => {
     return computeRecoveryData({
       foodLogs,
@@ -264,259 +255,6 @@ export default function ResultsDashboard({
       bodyweightFallback: initialAnswers.weight,
     });
   }, [foodLogs, sleepLogs, weightLogs, metrics, initialAnswers.weight]);
-
-  // Today's Action Evaluation (Contract Section 3)
-  const todayAction = React.useMemo(() => {
-    const now = Date.now();
-    const todayFood = (foodLogs ?? []).filter(l => isLogOnAdherenceDay(l, now));
-    const todaySleep = (sleepLogs ?? []).find(l => isLogOnAdherenceDay(l, now));
-    const todayWeight = (weightLogs ?? []).find(l => isLogOnAdherenceDay(l, now));
-    const todayWorkouts = (workoutLogs ?? []).filter(l => isLogOnAdherenceDay(l, now));
-
-    const currentHour = new Date(now).getHours();
-    const rawIntended = normalizeWorkoutFrequency(initialAnswers.activityLevel);
-    const intendedFrequency = typeof rawIntended === 'number' && Number.isFinite(rawIntended) ? rawIntended : 3;
-
-    const oneWeekAgo = now - 7 * 24 * 60 * 60 * 1000;
-    const validRecentWorkouts = (workoutLogs ?? []).filter(w => w.timestamp >= oneWeekAgo && w.timestamp <= now);
-    const weeklyWorkouts = new Set(validRecentWorkouts.map(w => resolveAdherenceDay(w))).size;
-
-    const todayCals = todayFood.reduce((sum, f) => sum + (f.calories || 0), 0);
-    const todayProtein = todayFood.reduce((sum, f) => sum + (f.protein || 0), 0);
-    const targetProtein = metrics.macros.protein.grams;
-    const rawRemainingCals = Math.round(metrics.targetCalories - todayCals);
-    const remainingProtein = Math.max(0, Math.round(targetProtein - todayProtein));
-
-    // Priority 1: Critical Recovery Warning
-    const criticalWarning = recoveryData.warnings.find(w => w.severity === 'critical');
-    if (criticalWarning) {
-      let title = "Prioritize Recovery Today";
-      let directive = criticalWarning.action || "Your body is carrying high fatigue from recent training. Take a rest day to recover.";
-      let why = criticalWarning.message || "Your readiness is strained with critical warnings active. Rest now to prevent burnout and injury.";
-
-      if (criticalWarning.category === 'weight_trajectory') {
-        title = "Address Weight Pacing Today";
-        directive = criticalWarning.action || "Your bodyweight is changing faster than your target rate. Adjust daily calorie intake to protect your progress.";
-        why = criticalWarning.message || "Your weight trend is outside safe boundaries for your goal. Pacing your rate of change protects muscle and energy.";
-      } else if (criticalWarning.category === 'sleep') {
-        title = "Prioritize Sleep Recovery";
-        directive = "Your body is carrying high fatigue from severe sleep deficit. Take a rest day and prioritize sleep tonight.";
-        why = criticalWarning.message || "A critical sleep deficit impairs muscle recovery and nervous system health. Rest today to avoid injury.";
-      } else if (criticalWarning.category === 'energy_intake' || criticalWarning.category === 'protein_sufficiency') {
-        title = "Address Nutrition Deficit";
-        directive = criticalWarning.action || "Your daily nutritional intake is below safe targets. Bring calories and protein closer to plan.";
-        why = criticalWarning.message || "Severe deficits in calories or protein impair recovery and increase muscle breakdown.";
-      }
-
-      return {
-        priority: 1,
-        title,
-        directive,
-        why,
-        badgeText: "Action Needed",
-        badgeVariant: "warning" as const,
-        primaryNumber: recoveryData.isLocked ? undefined : `${Math.round(recoveryData.finalScore)}%`,
-        primaryLabel: recoveryData.isLocked ? undefined : "Readiness Score",
-      };
-    }
-
-    // Priority 2: Morning Check-in
-    if (currentHour < 13 && (!todaySleep || !todayWeight)) {
-      const missingLogs = !todaySleep && !todayWeight ? "sleep and morning weight" : !todaySleep ? "sleep" : "morning weight";
-      return {
-        priority: 2,
-        title: "Complete Morning Check-in",
-        directive: `Log your ${missingLogs} so Vaelor can update today's targets.`,
-        why: `You have not logged your ${missingLogs} yet today. Morning check-ins keep your daily recommendations accurate.`,
-        badgeText: "Check-in",
-        badgeVariant: "neutral" as const,
-        primaryNumber: undefined,
-        primaryLabel: undefined,
-      };
-    }
-
-    // Calibration Gate (Baseline building period)
-    if (recoveryData.isLocked) {
-      if (todayWorkouts.length > 0) {
-        return {
-          priority: 5,
-          title: "Rest & Rebuild",
-          directive: "Great work on today's session. Hit your protein target, drink plenty of water, and get good sleep.",
-          why: "You completed today's workout. Giving your body rest and nutrition now helps your muscles recover.",
-          badgeText: "Rest & Rebuild",
-          badgeVariant: "neutral" as const,
-          primaryNumber: `${Math.round(recoveryData.avgSleepHours || 8)}h`,
-          primaryLabel: "Sleep Target",
-        };
-      }
-      const loggedDays = recoveryData.calibrationProgressDays ?? 0;
-      const requiredDays = recoveryData.calibrationRequiredDays ?? 7;
-      return {
-        priority: 6,
-        title: "Building Your Baseline",
-        directive: "Keep logging your meals, sleep, and workouts. Vaelor is calibrating your daily recovery targets.",
-        why: `You have logged ${loggedDays} of ${requiredDays} baseline days. Consistent daily tracking unlocks your personalized readiness score.`,
-        badgeText: "Calibrating",
-        badgeVariant: "neutral" as const,
-        primaryNumber: `${loggedDays}/${requiredDays}`,
-        primaryLabel: "Days Logged",
-      };
-    }
-
-    // Priority 3: Training Day
-    if (todayWorkouts.length === 0 && recoveryData.finalScore >= 60 && weeklyWorkouts < intendedFrequency && intendedFrequency > 0) {
-      if (currentHour >= 21) {
-        return {
-          priority: 3,
-          title: "Rest & Wind Down",
-          directive: "It is late in the evening. Wind down, stay hydrated, and get quality sleep to prepare for tomorrow.",
-          why: "Training compound lifts late at night disrupts sleep quality. Rest tonight so you can train with full energy tomorrow.",
-          badgeText: "Wind Down",
-          badgeVariant: "neutral" as const,
-          primaryNumber: `${Math.round(recoveryData.avgSleepHours || 8)}h`,
-          primaryLabel: "Sleep Target",
-        };
-      }
-      const remainingSessions = intendedFrequency - weeklyWorkouts;
-      return {
-        priority: 3,
-        title: "Focus on Today's Session",
-        directive: "Target your planned compound lifts with full focus. You are well-recovered to push progressive overload.",
-        why: `Your readiness is ${Math.round(recoveryData.finalScore)}% and you have ${remainingSessions} session${remainingSessions > 1 ? 's' : ''} left this week. It is a good day to train.`,
-        badgeText: "Training Day",
-        badgeVariant: "success" as const,
-        primaryNumber: `${weeklyWorkouts}/${intendedFrequency}`,
-        primaryLabel: "Sessions Done",
-      };
-    }
-
-    // Priority 4: Evening Nutrition Pacing
-    if (currentHour >= 15 && (todayCals >= metrics.targetCalories || todayProtein < targetProtein * 0.65 || rawRemainingCals < 500)) {
-      if (todayCals >= metrics.targetCalories + 200) {
-        return {
-          priority: 4,
-          title: "Calorie Budget Exceeded",
-          directive: "You have passed your calorie target for today. Drink plenty of water and hold off on additional snacks tonight.",
-          why: `You have consumed ${Math.round(todayCals)} kcal of your ${Math.round(metrics.targetCalories)} kcal budget. Giving your digestion rest tonight helps your body reset for tomorrow.`,
-          badgeText: "Nutrition",
-          badgeVariant: "neutral" as const,
-          primaryNumber: `${Math.round(todayCals - metrics.targetCalories)} kcal`,
-          primaryLabel: "Over Target",
-        };
-      }
-      if (todayCals >= metrics.targetCalories) {
-        return {
-          priority: 4,
-          title: "Daily Calories Reached",
-          directive: "You have reached your calorie target for today. Focus on hydration and getting good sleep tonight.",
-          why: `You have consumed ${Math.round(todayCals)} kcal of your ${Math.round(metrics.targetCalories)} kcal budget. Wrapping up meals for the day keeps your routine steady.`,
-          badgeText: "Nutrition",
-          badgeVariant: "success" as const,
-          primaryNumber: "0 kcal",
-          primaryLabel: "Calories Left",
-        };
-      }
-      // Nearly exhausted calories (<= 50 kcal remaining): calorie budget is functionally reached
-      if (rawRemainingCals <= 50) {
-        return {
-          priority: 4,
-          title: "Daily Calories Reached",
-          directive: "You have reached your calorie target for today. Focus on hydration and getting good sleep tonight.",
-          why: `You have consumed ${Math.round(todayCals)} kcal of your ${Math.round(metrics.targetCalories)} kcal budget. Wrapping up meals for the day keeps your routine steady.`,
-          badgeText: "Nutrition",
-          badgeVariant: "success" as const,
-          primaryNumber: `${rawRemainingCals} kcal`,
-          primaryLabel: "Calories Left",
-        };
-      }
-      const isProteinBehind = todayProtein < targetProtein * 0.65;
-      const hasEnoughRoomForProtein = rawRemainingCals >= remainingProtein * 4;
-      if (isProteinBehind && hasEnoughRoomForProtein) {
-        return {
-          priority: 4,
-          title: "Hit Your Protein Target",
-          directive: `You need ${remainingProtein}g more protein today. Focus your remaining meals on protein-rich foods.`,
-          why: `You have logged ${Math.round(todayProtein)}g of your ${Math.round(targetProtein)}g goal. Reaching your protein target protects lean muscle.`,
-          badgeText: "Nutrition",
-          badgeVariant: "neutral" as const,
-          primaryNumber: `${remainingProtein}g`,
-          primaryLabel: "Protein Remaining",
-        };
-      }
-      return {
-        priority: 4,
-        title: "Pace Your Evening Calories",
-        directive: `You have ${rawRemainingCals} kcal remaining today. Choose filling, nutrient-dense foods to finish the day on plan.`,
-        why: `You have consumed ${Math.round(todayCals)} kcal of your ${Math.round(metrics.targetCalories)} kcal budget. Pacing your last meal keeps you on track.`,
-        badgeText: "Nutrition",
-        badgeVariant: "neutral" as const,
-        primaryNumber: `${rawRemainingCals} kcal`,
-        primaryLabel: "Calories Left",
-      };
-    }
-
-    // Priority 5: Rest & Rebuild
-    if (todayWorkouts.length > 0 || intendedFrequency === 0 || weeklyWorkouts >= intendedFrequency || recoveryData.finalScore < 60) {
-      if (todayWorkouts.length > 0) {
-        return {
-          priority: 5,
-          title: "Rest & Rebuild",
-          directive: "Great work on today's session. Hit your protein target, drink plenty of water, and get good sleep.",
-          why: "You completed today's workout. Giving your body rest and nutrition now helps your muscles recover.",
-          badgeText: "Rest & Rebuild",
-          badgeVariant: "neutral" as const,
-          primaryNumber: `${Math.round(recoveryData.avgSleepHours || 8)}h`,
-          primaryLabel: "Sleep Target",
-        };
-      }
-      if (intendedFrequency === 0) {
-        return {
-          priority: 5,
-          title: "Active Recovery Day",
-          directive: "Your schedule is set to rest and recovery. Focus on gentle movement, stretching, and staying active throughout the day.",
-          why: "Taking time for active recovery keeps your joints healthy and energy steady without adding heavy training stress.",
-          badgeText: "Recovery",
-          badgeVariant: "neutral" as const,
-          primaryNumber: undefined,
-          primaryLabel: undefined,
-        };
-      }
-      if (intendedFrequency > 0 && weeklyWorkouts >= intendedFrequency) {
-        return {
-          priority: 5,
-          title: "Weekly Workouts Complete",
-          directive: "You hit your training frequency for the week. Use today for active recovery and light movement.",
-          why: `You finished all ${intendedFrequency} planned sessions this week. Rest days keep you fresh for next week.`,
-          badgeText: "Rest & Rebuild",
-          badgeVariant: "neutral" as const,
-          primaryNumber: `${weeklyWorkouts}/${intendedFrequency}`,
-          primaryLabel: "Sessions Done",
-        };
-      }
-      return {
-        priority: 5,
-        title: "Take a Rest Day",
-        directive: "Your readiness is low today. Take a break from heavy lifting and focus on good nutrition and sleep.",
-        why: `Your readiness score is ${Math.round(recoveryData.finalScore)}%. Taking a rest day helps your body recharge.`,
-        badgeText: "Rest Day",
-        badgeVariant: "neutral" as const,
-        primaryNumber: `${Math.round(recoveryData.finalScore)}%`,
-        primaryLabel: "Readiness Score",
-      };
-    }
-
-    // Priority 6: Baseline Continuation (Default)
-    return {
-      priority: 6,
-      title: "You're On Track",
-      directive: "Your daily habits align with your plan. Keep your nutrition steady and stick to your routine.",
-      why: "Your training, nutrition, and rest are on pace. Daily consistency compounds over time.",
-      badgeText: "On Plan",
-      badgeVariant: "success" as const,
-      primaryNumber: `${Math.round(recoveryData.finalScore)}%`,
-      primaryLabel: "Overall Score",
-    };
-  }, [foodLogs, sleepLogs, weightLogs, workoutLogs, initialAnswers.activityLevel, metrics.targetCalories, metrics.macros.protein.grams, recoveryData]);
 
   // Biomechanical Sandbox = an isolated simulation. Edits accumulate in a
   // local draft for instant visual feedback. Changes are committed to the real profile
@@ -721,9 +459,6 @@ export default function ResultsDashboard({
   const targetProteinGrams = Math.round(displayMetrics.macros.protein.grams || 0);
   const { ratio: proteinProgressRatio } =
     computeProteinCardState(todayProteinGrams, targetProteinGrams);
-
-  // Non-overlapping rule for Zone 4 insight footer
-  const shouldShowActionFooter = evaluateShouldShowActionFooter(todayAction.primaryNumber, todayAction.primaryLabel);
 
   // Systematic Mass Target calculations (Sandbox & Planning Readouts)
   const currWeight = displayMetrics.currentWeight;
@@ -1586,79 +1321,11 @@ export default function ResultsDashboard({
           </motion.button>
         </div>
 
-        {/* Zone 4: Single Actionable Daily Insight Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.2, ease: "easeOut" }}
-          className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 space-y-3 relative overflow-hidden`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className={`${CARD_HEADING}`}>
-              Today's Focus
-            </span>
-            <span className={badge(todayAction.badgeVariant)}>
-              {todayAction.badgeText}
-            </span>
-          </div>
-
-          <div>
-            <h2 className={`text-lg sm:text-xl font-bold font-display ${TEXT.primary} tracking-tight`}>
-              {todayAction.title}
-            </h2>
-            <p className={`text-sm ${TEXT.secondary} leading-relaxed mt-1`}>
-              {todayAction.directive}
-            </p>
-          </div>
-
-          {/* Inline Why? Expander */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setIsWhyOpen((prev) => !prev)}
-              aria-expanded={isWhyOpen}
-              aria-controls="today-action-why"
-              className={`inline-flex items-center gap-1 text-xs font-semibold ${TEXT.tertiary} hover:${TEXT.primary} transition-colors py-1 focus:outline-none`}
-            >
-              <span>Why?</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isWhyOpen ? "rotate-180" : ""}`} />
-            </button>
-            <AnimatePresence>
-              {isWhyOpen && (
-                <motion.div
-                  id="today-action-why"
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.2, ease: "easeOut" }}
-                  className="overflow-hidden mt-1.5"
-                >
-                  <div className={`text-xs ${TEXT.secondary} ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} p-3 leading-relaxed`}>
-                    {todayAction.why}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Non-overlapping rule: only show primaryNumber footer if it doesn't duplicate Zone 2/3 */}
-          {shouldShowActionFooter && (
-            <div className={`pt-3 border-t ${BORDER.hairline} flex items-baseline justify-between`}>
-              <span className={`text-xs ${TEXT.tertiary} font-medium`}>
-                {todayAction.primaryLabel}
-              </span>
-              <span className={NUMERIC.secondary}>
-                {todayAction.primaryNumber}
-              </span>
-            </div>
-          )}
-        </motion.div>
-
         {/* Zone 5: Progress Pathway Card (Strava Pattern) */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.25, ease: "easeOut" }}
+          transition={{ duration: 0.4, delay: 0.2, ease: "easeOut" }}
           className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 space-y-4 relative`}
         >
           <div className="flex justify-between items-start gap-2">

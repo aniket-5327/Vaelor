@@ -14,7 +14,6 @@ import {
   computeWorkoutCardState,
   computeCalorieBarState,
   computeProteinCardState,
-  evaluateShouldShowActionFooter,
 } from "./ResultsDashboard";
 
 describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
@@ -508,24 +507,15 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
     });
   });
 
-  // 8. Single Actionable Daily Insight Card & Non-Overlapping Rule
-  describe("8. Single Actionable Insight Card & Non-Overlapping Rule", () => {
-    it("omits footer when primaryLabel duplicates Zone 2 or Zone 3 metrics", () => {
-      expect(evaluateShouldShowActionFooter(85, "Readiness Score")).toBe(false);
-      expect(evaluateShouldShowActionFooter("45g", "Protein Remaining")).toBe(false);
-      expect(evaluateShouldShowActionFooter("3 / 4", "Sessions Done")).toBe(false);
-      expect(evaluateShouldShowActionFooter("350 kcal", "Calories Left")).toBe(false);
-      expect(evaluateShouldShowActionFooter("150 kcal", "Over Target")).toBe(false);
-    });
-
-    it("allows footer when primaryLabel is non-trio data", () => {
-      expect(evaluateShouldShowActionFooter("8h", "Sleep Target")).toBe(true);
-      expect(evaluateShouldShowActionFooter("7:30 AM", "Optimal Window")).toBe(true);
-    });
-
-    it("verifies single insight card is rendered in Zone 4 of ResultsDashboard", () => {
-      expect(dashboardSource).toContain("Zone 4: Single Actionable Daily Insight Card");
-      expect(dashboardSource).toContain("shouldShowActionFooter");
+  // 8. Permanent Removal of Zone 4 Insight Card (Today's Focus)
+  describe("8. Permanent Removal of Zone 4 Insight Card", () => {
+    it("confirms Today's Focus card is completely removed from ResultsDashboard", () => {
+      expect(dashboardSource).not.toContain("Today's Focus");
+      expect(dashboardSource).not.toContain("Zone 4: Single Actionable Daily Insight Card");
+      expect(dashboardSource).not.toContain("todayAction");
+      expect(dashboardSource).not.toContain("isWhyOpen");
+      expect(dashboardSource).not.toContain("shouldShowActionFooter");
+      expect(dashboardSource).not.toContain("evaluateShouldShowActionFooter");
     });
   });
 
