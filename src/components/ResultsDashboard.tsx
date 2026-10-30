@@ -719,7 +719,7 @@ export default function ResultsDashboard({
       .reduce((sum, log) => sum + (log.protein || 0), 0)
   );
   const targetProteinGrams = Math.round(displayMetrics.macros.protein.grams || 0);
-  const { ratio: proteinProgressRatio, remaining: proteinRemainingGrams } =
+  const { ratio: proteinProgressRatio } =
     computeProteinCardState(todayProteinGrams, targetProteinGrams);
 
   // Non-overlapping rule for Zone 4 insight footer
@@ -1451,12 +1451,12 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.05, ease: "easeOut" }}
-            className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-3 sm:p-4 flex flex-col justify-between text-left hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 active:scale-[0.985] min-w-0`}
+            className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-3 sm:p-4 flex flex-col justify-between items-center text-center hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 active:scale-[0.985] min-w-0`}
             aria-label="View Recovery Details"
           >
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 w-full">
-              <span className={`${CARD_HEADING} truncate`}>Readiness</span>
-              <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} self-start sm:self-auto shrink-0 ${
+            <div className="flex flex-col items-center justify-center gap-1 w-full text-center">
+              <span className={`${CARD_HEADING} truncate text-center`}>Readiness</span>
+              <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} shrink-0 text-center ${
                 readinessCardState.statusPill === "Optimal"
                   ? "bg-[var(--color-success-tint)] text-[var(--color-success-text)] border border-[var(--color-success-border)]"
                   : readinessCardState.statusPill === "Moderate"
@@ -1468,9 +1468,19 @@ export default function ResultsDashboard({
                 {readinessCardState.statusPill}
               </span>
             </div>
-            <div className="mt-2 space-y-0.5">
-              <div className="flex items-baseline whitespace-nowrap">
-                <span className={NUMERIC.secondary}>
+            <div className="my-auto py-2 w-full flex flex-col items-center">
+              <div className="flex items-baseline justify-center whitespace-nowrap">
+                <span
+                  className={`font-heading font-bold text-3xl sm:text-4xl tracking-tight leading-none tabular-nums ${
+                    readinessCardState.statusPill === "Optimal"
+                      ? "text-[var(--color-success-text)]"
+                      : readinessCardState.statusPill === "Moderate"
+                      ? "text-[var(--color-intelligence-text)]"
+                      : readinessCardState.statusPill === "Strained"
+                      ? "text-[var(--color-danger-text)]"
+                      : TEXT.primary
+                  }`}
+                >
                   {readinessCardState.type === "unlocked" ? (
                     <AnimatedCounter value={Number(readinessCardState.value)} />
                   ) : (
@@ -1478,16 +1488,33 @@ export default function ResultsDashboard({
                   )}
                 </span>
                 {readinessCardState.unit && (
-                  <span className={NUMERIC.unit}>{readinessCardState.unit}</span>
+                  <span
+                    className={`font-sans text-sm sm:text-base font-semibold ml-0.5 select-none ${
+                      readinessCardState.statusPill === "Optimal"
+                        ? "text-[var(--color-success-text)]"
+                        : readinessCardState.statusPill === "Moderate"
+                        ? "text-[var(--color-intelligence-text)]"
+                        : readinessCardState.statusPill === "Strained"
+                        ? "text-[var(--color-danger-text)]"
+                        : TEXT.primary
+                    }`}
+                  >
+                    {readinessCardState.unit}
+                  </span>
                 )}
               </div>
-              <p
-                className={`text-[11px] ${TEXT.tertiary} leading-tight line-clamp-2`}
-                title={readinessCardState.subtext}
-              >
-                {/* {readinessCardState.subtext} */}
-                {readinessCardState.type === "unlocked" ? "Score" : readinessCardState.subtext}
-              </p>
+              {readinessCardState.type !== "unlocked" && readinessCardState.subtext ? (
+                <p
+                  className={`text-xs ${TEXT.tertiary} font-medium leading-tight line-clamp-2 text-center mt-1 w-full`}
+                  title={readinessCardState.subtext}
+                >
+                  {readinessCardState.subtext}
+                </p>
+              ) : (
+                <p className="text-xs leading-tight invisible select-none mt-1" aria-hidden="true">
+                  &nbsp;
+                </p>
+              )}
             </div>
           </motion.button>
 
@@ -1498,17 +1525,12 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.1, ease: "easeOut" }}
-            className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-3 sm:p-4 flex flex-col justify-between text-left hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 active:scale-[0.985] min-w-0`}
+            className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-3 sm:p-4 flex flex-col justify-between items-center text-center hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 active:scale-[0.985] min-w-0`}
             aria-label="View Nutrition Details"
           >
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 w-full">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className={`${CARD_HEADING} truncate`}>Protein</span>
-                <span className="text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums shrink-0">
-                  {Math.round(proteinProgressRatio)}%
-                </span>
-              </div>
-              <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} self-start sm:self-auto shrink-0 ${
+            <div className="flex flex-col items-center justify-center gap-1 w-full text-center">
+              <span className={`${CARD_HEADING} truncate text-center`}>Protein</span>
+              <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} shrink-0 text-center ${
                 proteinProgressRatio >= 100
                   ? "bg-[var(--color-success-tint)] text-[var(--color-success-text)] border border-[var(--color-success-border)]"
                   : `${SURFACE.subtle} ${TEXT.secondary} border ${BORDER.hairline}`
@@ -1516,24 +1538,17 @@ export default function ResultsDashboard({
                 {proteinProgressRatio >= 100 ? "Met" : `${Math.round(proteinProgressRatio)}%`}
               </span>
             </div>
-            <div className="mt-2 space-y-1.5">
-              <div className="flex items-baseline whitespace-nowrap">
-                <span className={NUMERIC.secondary}>
+            <div className="my-auto py-2 w-full flex flex-col items-center">
+              <div className="flex items-baseline justify-center whitespace-nowrap">
+                <span className="font-heading font-bold text-3xl sm:text-4xl text-[var(--text-primary)] tracking-tight leading-none tabular-nums">
                   <AnimatedCounter value={todayProteinGrams} />
                 </span>
-                <span className={NUMERIC.denominator}>
-                  / {targetProteinGrams}g
+                <span className="font-sans text-sm sm:text-base font-medium text-[var(--text-tertiary)] ml-1 select-none">
+                  g
                 </span>
               </div>
-              {/* Proportional mini fill bar */}
-              <div className={`h-1.5 w-full ${SURFACE.subtle} ${RADIUS.full} overflow-hidden`}>
-                <div
-                  className={`h-full transition-all duration-300 rounded-full ${COLOR.success.solid}`}
-                  style={{ width: `${proteinProgressRatio}%` }}
-                />
-              </div>
-              <p className={`text-[11px] ${TEXT.tertiary} truncate`}>
-                {proteinRemainingGrams === 0 ? "Target reached" : `${proteinRemainingGrams}g remaining`}
+              <p className="text-xs leading-tight invisible select-none mt-1" aria-hidden="true">
+                &nbsp;
               </p>
             </div>
           </motion.button>
@@ -1545,12 +1560,12 @@ export default function ResultsDashboard({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.15, ease: "easeOut" }}
-            className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-3 sm:p-4 flex flex-col justify-between text-left hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 active:scale-[0.985] min-w-0`}
+            className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-3 sm:p-4 flex flex-col justify-between items-center text-center hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 active:scale-[0.985] min-w-0`}
             aria-label="View Training Details"
           >
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 w-full">
-              <span className={`${CARD_HEADING} truncate`}>Workouts</span>
-              <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} self-start sm:self-auto shrink-0 ${
+            <div className="flex flex-col items-center justify-center gap-1 w-full text-center">
+              <span className={`${CARD_HEADING} truncate text-center`}>Workouts</span>
+              <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} shrink-0 text-center ${
                 workoutCardState.statusPill === "Completed"
                   ? "bg-[var(--color-success-tint)] text-[var(--color-success-text)] border border-[var(--color-success-border)]"
                   : `${SURFACE.subtle} ${TEXT.secondary} border ${BORDER.hairline}`
@@ -1558,13 +1573,13 @@ export default function ResultsDashboard({
                 {workoutCardState.statusPill}
               </span>
             </div>
-            <div className="mt-2 space-y-0.5">
-              <div className="flex items-baseline whitespace-nowrap">
-                <span className={NUMERIC.secondary}>
-                  {workoutCardState.value}
+            <div className="my-auto py-2 w-full flex flex-col items-center">
+              <div className="flex items-baseline justify-center whitespace-nowrap">
+                <span className="font-heading font-bold text-3xl sm:text-4xl text-[var(--text-primary)] tracking-tight leading-none tabular-nums">
+                  <AnimatedCounter value={weeklyWorkouts} />
                 </span>
               </div>
-              <p className="text-xs font-medium text-[var(--text-tertiary)] leading-tight truncate mt-1">
+              <p className={`text-xs ${TEXT.tertiary} font-medium leading-tight truncate text-center mt-1 w-full`}>
                 Sessions
               </p>
             </div>

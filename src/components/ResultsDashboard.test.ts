@@ -7,7 +7,7 @@ import { normalizeWorkoutFrequency } from "../utils/bioCalculators";
 import { computeRecoveryData } from "../utils/recoveryEngine";
 import { installFakeLocalStorage } from "../test/fakeLocalStorage";
 import { saveHealthDataConsent, createHealthDataConsentRecord } from "../utils/consent";
-import { getAdherenceDateStr } from "../utils/timeTracker";
+import { getAdherenceDateStr, resolveAdherenceDay } from "../utils/timeTracker";
 import type { FoodLog, SleepLog } from "../types";
 import {
   computeReadinessCardState,
@@ -389,6 +389,66 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
       expect(result.unit).toBe("sessions");
       expect(result.statusPill).toBe("On Track");
     });
+
+    it("verifies workout counts for 0, 1, 4 and more than 4 logged sessions", () => {
+      const intended = 4;
+      // 0 sessions
+      const zero = computeWorkoutCardState(intended, 0);
+      expect(zero.statusPill).toBe("On Track");
+
+      // 1 session
+      const one = computeWorkoutCardState(intended, 1);
+      expect(one.statusPill).toBe("On Track");
+
+      // 4 sessions (exact target met)
+      const four = computeWorkoutCardState(intended, 4);
+      expect(four.statusPill).toBe("Completed");
+
+      // 5 sessions (more than target)
+      const five = computeWorkoutCardState(intended, 5);
+      expect(five.statusPill).toBe("Completed");
+
+      // 7 sessions (maximum daily frequency)
+      const seven = computeWorkoutCardState(intended, 7);
+      expect(seven.statusPill).toBe("Completed");
+    });
+
+    it("confirms only completed logged sessions (distinct adherence days) are counted, not exercises", () => {
+      const now = Date.UTC(2026, 7, 10, 12, 0, 0);
+      const oneWeekAgo = now - 7 * 24 * 60 * 60 * 1000;
+      const day = 24 * 60 * 60 * 1000;
+
+      // User logged 5 distinct exercises on the same day (single workout session)
+      const singleSessionExercises = [
+        { id: "w1", exerciseName: "Squat", timestamp: now, adherenceDay: "Mon Aug 10 2026" },
+        { id: "w2", exerciseName: "Bench", timestamp: now + 1000, adherenceDay: "Mon Aug 10 2026" },
+        { id: "w3", exerciseName: "Row", timestamp: now + 2000, adherenceDay: "Mon Aug 10 2026" },
+        { id: "w4", exerciseName: "Overhead Press", timestamp: now + 3000, adherenceDay: "Mon Aug 10 2026" },
+        { id: "w5", exerciseName: "Curl", timestamp: now + 4000, adherenceDay: "Mon Aug 10 2026" },
+      ];
+
+      const validRecent = singleSessionExercises.filter(w => w.timestamp >= oneWeekAgo && w.timestamp <= now);
+      const sessionCount = new Set(validRecent.map(w => resolveAdherenceDay(w))).size;
+      expect(sessionCount).toBe(1); // 5 logged exercises = exactly 1 session
+
+      // 4 distinct daily sessions across the week
+      const fourDays = [
+        { id: "w1", timestamp: now - 3 * day, adherenceDay: "Fri Aug 07 2026" },
+        { id: "w2", timestamp: now - 2 * day, adherenceDay: "Sat Aug 08 2026" },
+        { id: "w3", timestamp: now - 1 * day, adherenceDay: "Sun Aug 09 2026" },
+        { id: "w4", timestamp: now, adherenceDay: "Mon Aug 10 2026" },
+      ];
+      const fourValid = fourDays.filter(w => w.timestamp >= oneWeekAgo && w.timestamp <= now);
+      expect(new Set(fourValid.map(w => resolveAdherenceDay(w))).size).toBe(4);
+
+      // Session older than 7 days is not counted
+      const olderSession = [
+        { id: "w0", timestamp: now - 8 * day, adherenceDay: "Sun Aug 02 2026" },
+        ...fourDays,
+      ];
+      const filteredRecent = olderSession.filter(w => w.timestamp >= oneWeekAgo && w.timestamp <= now);
+      expect(new Set(filteredRecent.map(w => resolveAdherenceDay(w))).size).toBe(4);
+    });
   });
 
   // 7. Calorie Bar Edge Cases
@@ -559,9 +619,10 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
       expect(dashboardSource).toContain('{Math.round(proteinProgressRatio)}%');
     });
 
-    it("renders Readiness card metric in NUMERIC.secondary and concise Score label when unlocked", () => {
-      expect(dashboardSource).toContain('<span className={NUMERIC.secondary}>');
-      expect(dashboardSource).toContain('{readinessCardState.type === "unlocked" ? "Score" : readinessCardState.subtext}');
+    it("renders Readiness card metric as prominent percentage without Score label when unlocked", () => {
+      expect(dashboardSource).toContain("text-3xl sm:text-4xl");
+      expect(dashboardSource).toContain("readinessCardState.value");
+      expect(dashboardSource).not.toContain('{readinessCardState.type === "unlocked" ? "Score" : readinessCardState.subtext}');
     });
 
     it("renders Workouts card with Sessions label and without 'this week' in supporting label", () => {
