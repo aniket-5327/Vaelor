@@ -8,6 +8,7 @@
 
 import type { FoodLog, WeightLog } from "../types";
 import { isLogOnAdherenceDay } from "./timeTracker";
+import { computeDailyNutrientTotals } from "./nutritionCalculators";
 
 export interface DailyNutritionTotals {
   todayMeals: FoodLog[];
@@ -39,25 +40,15 @@ export function getDailyNutritionTotals(
     .filter((log) => isLogOnAdherenceDay(log, currentTime))
     .sort((a, b) => b.timestamp - a.timestamp);
 
-  let todayCalories = 0;
-  let protein = 0;
-  let carbs = 0;
-  let fats = 0;
-
-  for (const meal of todayMeals) {
-    todayCalories += meal.calories;
-    protein += meal.protein;
-    carbs += meal.carbs;
-    fats += meal.fats;
-  }
+  const totals = computeDailyNutrientTotals(foodLogs, currentTime);
 
   return {
     todayMeals,
-    todayCalories: Math.round(todayCalories),
+    todayCalories: Math.round(totals.calories),
     todayMacros: {
-      protein: Math.round(protein * 10) / 10,
-      carbs: Math.round(carbs * 10) / 10,
-      fats: Math.round(fats * 10) / 10,
+      protein: Math.round(totals.proteinGrams * 10) / 10,
+      carbs: Math.round(totals.carbGrams * 10) / 10,
+      fats: Math.round(totals.fatGrams * 10) / 10,
     },
   };
 }

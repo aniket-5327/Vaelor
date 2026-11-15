@@ -28,7 +28,7 @@ import { BACKGROUND, TEXT, COLOR } from "./styles/colors";
 import { RADIUS } from "./styles/radii";
 import { FONT } from "./styles/typography";
 import { runPhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
-import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionState } from "./types";
+import { OnboardingAnswers, OnboardingAnalysis, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionState } from "./types";
 import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, loadWorkoutLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, saveWorkoutLogs, mergeLogs, addToDeletedLogs, loadDeletedLogIds, loadWeeklySnapshots, saveWeeklySnapshots, safeSetItem, setStorageFailureHandler } from "./utils/storageSync";
 import { executeReconnectSync, getWeeklySnapshotUniqueKey } from "./utils/reconcileSync";
 import {
@@ -115,7 +115,7 @@ function parseJsonSafe<T = any>(raw: string | null): T | null {
 interface StandardAppScreenProps {
   user: FirebaseUser | null;
   answers: OnboardingAnswers | null;
-  aiAnalysis: GeminiAnalysisPayload | null;
+  aiAnalysis: OnboardingAnalysis | null;
   onLogout: () => void;
   onReset: () => void;
   onEraseAllData: () => Promise<void>;
@@ -617,7 +617,7 @@ function AppInner() {
     }
   });
 
-  const [aiAnalysis, setAiAnalysis] = useState<GeminiAnalysisPayload | null>(() => {
+  const [aiAnalysis, setAiAnalysis] = useState<OnboardingAnalysis | null>(() => {
     const isLoggedOut = localStorage.getItem("vaelor_session_active") === "false";
     if (isLoggedOut) return null;
     const local = localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
@@ -1603,7 +1603,7 @@ function AppInner() {
             const isCacheSafeAfterFail = storedUidAfterFail === null || storedUidAfterFail === firebaseUser.uid;
             if (isCacheSafeAfterFail) {
               const lsAnswers = parseJsonSafe<OnboardingAnswers>(localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS));
-              const lsAnalysis = parseJsonSafe<GeminiAnalysisPayload>(localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS));
+              const lsAnalysis = parseJsonSafe<OnboardingAnalysis>(localStorage.getItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS));
               if (lsAnswers) setAnswers(lsAnswers);
               if (lsAnalysis) setAiAnalysis(lsAnalysis);
               // Stamp UID so recovery does not re-trigger wipe on next login
@@ -2732,25 +2732,6 @@ function AppInner() {
         weeklyWeightDelta: recoveryData.weeklyWeightDelta,
         recentWeight: weekWeight,
         strategy,
-        cnsStatus: !recoveryData.hasData
-          ? "Insufficient Data"
-          : recoveryData.finalScore >= 80
-          ? "High Readiness"
-          : recoveryData.finalScore >= 60
-          ? "Moderate Readiness"
-          : recoveryData.finalScore >= 40
-          ? "Low Readiness"
-          : "Critical Fatigue",
-        cnsSub: review ? review.reasonText : "",
-        cnsColor: !recoveryData.hasData
-          ? "text-zinc-400"
-          : recoveryData.finalScore >= 80
-          ? "text-emerald-400"
-          : recoveryData.finalScore >= 60
-          ? "text-white"
-          : recoveryData.finalScore >= 40
-          ? "text-amber-400"
-          : "text-red-400",
         warnings: recoveryData.warnings,
         topActions: actions,
         trainingSummary,

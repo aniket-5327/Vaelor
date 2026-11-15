@@ -602,6 +602,8 @@ export function computeRecoveryData({
 
       // Least-squares slope (kg/day) over (dayOffset, weight), annualized to kg/week —
       // robust to a single noisy weigh-in, unlike a raw first-vs-last two-point slope.
+      // Note: OLS linear regression estimates overall linear mass drift; it attenuates
+      // single-day noise but does not remove all biological fluid fluctuations.
       const xs = uniqueDayWeights.map(p => (p.timestamp - first.timestamp) / msPerDay);
       const ys = uniqueDayWeights.map(p => p.weight);
       const n = xs.length;

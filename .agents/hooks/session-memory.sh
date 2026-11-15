@@ -148,7 +148,7 @@ except Exception:
   # genuinely useful: how many commands ran and whether any FAILED. A failed
   # command that the agent then reported as success is exactly the pattern
   # this whole verification effort exists to catch.
-  COMMANDS="$(python -c "
+  COMMANDS="$(python - "$TRANSCRIPT" <<'PYEOF'
 import sys, json, re
 try:
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -158,6 +158,7 @@ path = sys.argv[1]
 total = 0
 failed = []
 bg = []
+last_cmd = ""
 try:
     with open(path, encoding='utf-8') as f:
         for line in f:
@@ -165,18 +166,46 @@ try:
                 d = json.loads(line)
             except Exception:
                 continue
-            if d.get('type') != 'RUN_COMMAND':
-                continue
-            total += 1
-            c = d.get('content') or ''
+            t = d.get('type')
             idx = d.get('step_index')
-            if 'command completed successfully' not in c:
-                m = re.search(r'Task Description:\s*(.+)', c)
-                if m:
-                    bg.append((idx, ' '.join(m.group(1).split())[:120]))
-                else:
-                    first = ' '.join(c.split(chr(10))[:8])
-                    failed.append((idx, ' '.join(first.split())[:160]))
+            c = d.get('content') or ''
+
+            if t == 'PLANNER_RESPONSE':
+                for tc in d.get('tool_calls', []):
+                    if tc.get('name') == 'run_command':
+                        total += 1
+                        args = tc.get('args', {})
+                        last_cmd = args.get('toolSummary') or args.get('CommandLine') or ''
+                        if last_cmd.startswith('"') and last_cmd.endswith('"'):
+                            last_cmd = last_cmd[1:-1]
+
+            elif t == 'RUN_COMMAND':
+                total += 1
+                if 'command completed successfully' not in c:
+                    m = re.search(r'Task Description:\s*(.+)', c)
+                    if m:
+                        bg.append((idx, ' '.join(m.group(1).split())[:120]))
+                    else:
+                        first = ' '.join(c.split('\n')[:8])
+                        failed.append((idx, ' '.join(first.split())[:160]))
+
+            elif t in ('GENERIC', 'SYSTEM_MESSAGE'):
+                if 'Tool is running as a background task' in c:
+                    m = re.search(r'Task Description:\s*(.+)', c)
+                    desc = m.group(1).strip() if m else last_cmd
+                    if desc and desc not in [b[1] for b in bg]:
+                        bg.append((idx, desc[:120]))
+
+                fail_match = re.search(r'Command (?:exited with code|failed with exit code:?)\s*([1-9]\d*)', c)
+                if fail_match:
+                    code = fail_match.group(1)
+                    snippet = f"Exit code {code}: {last_cmd}" if last_cmd else f"Exit code {code}"
+                    out_match = re.search(r'Command output:\s*\n(.*)', c)
+                    if out_match:
+                        out_line = out_match.group(1).strip()
+                        if out_line:
+                            snippet += f" ({out_line[:80]})"
+                    failed.append((idx, snippet[:160]))
 except Exception:
     pass
 print('- Commands executed: %d' % total)
@@ -187,8 +216,9 @@ if failed:
 else:
     print('- All commands reported success')
 for idx, desc in bg[:5]:
-    print('  - (background) step %s: \`%s\`' % (idx, desc))
-" "$TRANSCRIPT" 2>/dev/null || true)"
+    print('  - (background) step %s: `%s`' % (idx, desc))
+PYEOF
+2>/dev/null || true)"
 fi
 
 [ -z "$REQUEST" ] && REQUEST="(not captured — see transcript)"
@@ -231,7 +261,7 @@ if [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ]; then
   # parses, "found nothing" is indistinguishable from "looked at nothing", and
   # reporting that as a missing build is a false alarm. A warning that cries
   # wolf gets ignored, which would defeat the entire purpose of this check.
-  GRADLE_RAN="$(python -c "
+  GRADLE_RAN="$(python - "$TRANSCRIPT" <<'PYEOF'
 import sys, json, re
 path = sys.argv[1]
 pat = re.compile(r'BUILD SUCCESSFUL|BUILD FAILED|^> Task :|\[gradle\] JAVA_HOME=|actionable tasks:', re.M)
@@ -244,17 +274,25 @@ try:
                 d = json.loads(line)
             except Exception:
                 continue
-            if d.get('type') != 'RUN_COMMAND':
-                continue
-            parsed += 1
-            if pat.search(d.get('content') or ''):
-                found = 1
-                break
+            t = d.get('type')
+            if t == 'PLANNER_RESPONSE':
+                for tc in d.get('tool_calls', []):
+                    if tc.get('name') == 'run_command':
+                        parsed += 1
+            elif t == 'RUN_COMMAND':
+                parsed += 1
+
+            c = d.get('content') or ''
+            if t in ('GENERIC', 'SYSTEM_MESSAGE', 'RUN_COMMAND') and c:
+                if pat.search(c):
+                    found = 1
+                    break
 except Exception:
     print(-1)
     raise SystemExit(0)
 print(found if (found or parsed) else -1)
-" "$TRANSCRIPT" 2>/dev/null || echo -1)"
+PYEOF
+2>/dev/null || echo -1)"
 fi
 [ -z "$GRADLE_RAN" ] && GRADLE_RAN=-1
 

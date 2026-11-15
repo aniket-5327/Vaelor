@@ -71,17 +71,23 @@ fi
 # --- 0. Operating rules, once per conversation --------------------------------
 # Dynamically extracted from .agents/PROMPT_PREAMBLE.md (the single canonical source).
 if [ "$FIRST_TURN" -eq 1 ]; then
-  PREAMBLE_RULES="$(python -c "
+  PREAMBLE_RULES="$(python - "$REPO/.agents/PROMPT_PREAMBLE.md" <<'PYEOF'
 import sys, re
 try:
-    with open('$REPO/.agents/PROMPT_PREAMBLE.md', encoding='utf-8') as f:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+path = sys.argv[1]
+try:
+    with open(path, encoding='utf-8') as f:
         text = f.read()
     m = re.search(r'```(?:\w+)?\s*\n(## Operating rules[\s\S]*?)```', text)
     if m:
         print(m.group(1).strip())
 except Exception:
     pass
-" 2>/dev/null || true)"
+PYEOF
+2>/dev/null || true)"
   if [ -n "$PREAMBLE_RULES" ]; then
     MSG="OPERATING RULES (auto-injected from .agents/PROMPT_PREAMBLE.md — apply to every task in this conversation):
 $PREAMBLE_RULES"

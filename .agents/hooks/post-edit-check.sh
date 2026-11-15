@@ -79,6 +79,7 @@ if echo "$CHANGED" | grep -qE '\.tsx?$'; then
       # so the final state is always checked without ever running two at once.
       while : ; do
         rm -f "$TSC_DIRTY"
+        node scripts/generate-legal-content.mjs >/dev/null 2>&1 || true
         TSC_OUT="$(npx tsc --noEmit 2>&1 || true)"
         if [ -n "$TSC_OUT" ]; then
           {

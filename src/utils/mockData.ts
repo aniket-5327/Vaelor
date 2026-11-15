@@ -1,4 +1,4 @@
-import { OnboardingAnswers, GeminiAnalysisPayload } from "../types";
+import { OnboardingAnswers, OnboardingAnalysis } from "../types";
 
 export const mockAnswers: OnboardingAnswers = {
   firstName: "Julian",
@@ -14,7 +14,7 @@ export const mockAnswers: OnboardingAnswers = {
   desiredPhysiqueStyle: "Lean & Athletic with functional muscle mass"
 };
 
-export const mockAiAnalysis: GeminiAnalysisPayload = {
+export const mockAiAnalysis: OnboardingAnalysis = {
   executiveSummary: "Your baseline statistics indicate a solid metabolic foundation. Your training experience combined with your target to achieve an aesthetic physique necessitates an optimized strategy focused on lean tissue accretion while minimizing fat spillover.",
   biologicalContext: "Your current Body Fat Percentage of 14% at 78kg places your Lean Body Mass (LBM) at approximately 67kg. This is an excellent starting point for an intermediate lifter to engage in a slight hyper-caloric state.",
   scienceBasedRecommendations: [

@@ -262,7 +262,18 @@ export function calculatePhysiqueCore(
 
   // Preserve raw un-clamped target calories for risk and feasibility evaluation
   const rawTargetCalories = Math.round(targetCalories);
-  const isFloorClamped = rawTargetCalories < 1200;
+  let isFloorClamped = rawTargetCalories < 1200;
+
+  // Apply experience-based surplus ceiling for target-weight Muscle Gain
+  if (recommendedStrategy === "Lean Bulk" && goal === "Muscle Gain" && targetWeight !== undefined && !isNaN(targetWeight) && targetWeight > 0) {
+    const maxSurplus =
+      normalizedExperience === "0–1 YEARS" ? 300 :
+      normalizedExperience === "1–2 YEARS" ? 200 : 150;
+    const surplus = targetCalories - tdee;
+    if (surplus > maxSurplus) {
+      targetCalories = tdee + maxSurplus;
+    }
+  }
 
   // Realistic Safety Caps on Pre-Macro Target
   if (targetCalories < 1200) targetCalories = 1200;
@@ -308,40 +319,52 @@ export function calculatePhysiqueCore(
   lipidGrams = Math.max(minFat, Math.min(lipidGrams, maxFat));
   let lipidCalories = lipidGrams * 9;
 
-  // ── CARBOHYDRATES: Sized as true energy remainder (Zero spillover into protein) ─
-  let rawCarbCalories = Math.max(0, targetCalories - pCalories - lipidCalories);
+  // ── CARBOHYDRATES: Sized as true energy remainder with a 20g (80 kcal) metabolic floor ─
+  const MIN_CARB_GRAMS = 20;
+  const minCarbCalories = MIN_CARB_GRAMS * 4;
+
+  // Minimum feasible macro calories: protein + fat + 20g carbohydrate floor
+  const minFeasibleMacroCalories = pCalories + lipidCalories + minCarbCalories;
+
+  if (minFeasibleMacroCalories > targetCalories) {
+    targetCalories = minFeasibleMacroCalories;
+    isFloorClamped = true;
+  }
+
+  let rawCarbCalories = Math.max(minCarbCalories, targetCalories - pCalories - lipidCalories);
   let carbohydrateGrams = Math.round(rawCarbCalories / 4);
 
   // ── MACRO RECONCILIATION & SAFETY BOUNDS [1200, 4500] ────────────────────────
   // Deterministic priority ladder:
   // 1. Protein: Priority 1 (bounded by minProtein and maxProtein).
   // 2. Fat: Priority 2 (bounded by minFat and maxFat).
-  // 3. Carbohydrates: Priority 3 (absorbs remainder, non-negative).
+  // 3. Carbohydrates: Priority 3 (bounded by MIN_CARB_GRAMS floor, absorbs remainder).
   // 4. Hard Safety Floor (1200 kcal) & Safety Ceiling (4500 kcal).
   //
   // Invariant guarantees:
-  // - 1200 <= finalTargetCalories <= 4500
   // - finalTargetCalories === (proteinGrams * 4) + (lipidGrams * 9) + (carbohydrateGrams * 4)
+  // - Unconstrained finalTargetCalories matches targetCalories within ±2 kcal (integer rounding margin).
+  // - carbohydrateGrams >= 20
   let totalMacroCalories = pCalories + lipidCalories + (carbohydrateGrams * 4);
 
   if (totalMacroCalories < 1200) {
     const deficitTo1200 = 1200 - (pCalories + lipidCalories);
-    carbohydrateGrams = Math.max(0, Math.ceil(deficitTo1200 / 4));
+    carbohydrateGrams = Math.max(MIN_CARB_GRAMS, Math.ceil(deficitTo1200 / 4));
   } else if (totalMacroCalories > 4500) {
     const maxCarbCalories = 4500 - pCalories - lipidCalories;
-    if (maxCarbCalories >= 0) {
+    if (maxCarbCalories >= minCarbCalories) {
       carbohydrateGrams = Math.floor(maxCarbCalories / 4);
     } else {
-      // Fixed protein + fat alone exceed 4500 kcal: set carbs to 0, then trim fat towards minFat
-      carbohydrateGrams = 0;
-      const overage = (pCalories + lipidCalories) - 4500;
+      // Fixed protein + fat leave less than MIN_CARB_GRAMS below 4500:
+      carbohydrateGrams = MIN_CARB_GRAMS;
+      const overage = (pCalories + lipidCalories + minCarbCalories) - 4500;
       const fatToTrim = Math.min(lipidGrams - minFat, Math.ceil(overage / 9));
       lipidGrams -= Math.max(0, fatToTrim);
       lipidCalories = lipidGrams * 9;
 
       // If still over 4500 kcal in extreme biometrics edge-cases, trim protein towards minProtein
-      if (pCalories + lipidCalories > 4500) {
-        const remainingOverage = (pCalories + lipidCalories) - 4500;
+      if (pCalories + lipidCalories + minCarbCalories > 4500) {
+        const remainingOverage = (pCalories + lipidCalories + minCarbCalories) - 4500;
         const proteinToTrim = Math.min(proteinGrams - minProtein, Math.ceil(remainingOverage / 4));
         proteinGrams -= Math.max(0, proteinToTrim);
         pCalories = proteinGrams * 4;
@@ -383,6 +406,10 @@ export function calculatePhysiqueCore(
     rawTargetCalories,
     isFloorClamped,
   });
+
+  if (isFloorClamped) {
+    protocolRisk.isFloorClamped = true;
+  }
 
   const effectiveTargetWeight = targetWeight !== undefined && !isNaN(targetWeight) && targetWeight > 0 ? targetWeight : safeWeight;
   const deltaWeight = Number((effectiveTargetWeight - safeWeight).toFixed(2));
@@ -655,4 +682,52 @@ export function calculateSuggestedTargetWeight(answers: Partial<OnboardingAnswer
 
   // Recomp, Athletic Performance, or default
   return weight;
+}
+
+export interface NavyBodyFatInput {
+  gender: 'male' | 'female' | 'other';
+  waistInches: number;
+  neckInches: number;
+  heightInches: number;
+  hipInches?: number;
+}
+
+export interface NavyBodyFatResult {
+  isValid: boolean;
+  bodyFatPercentage: number | null;
+  errorReason?: 'INVALID_MEASUREMENTS' | 'WAIST_LESS_THAN_OR_EQUAL_NECK' | 'FEMALE_CIRCUMFERENCE_INVALID';
+}
+
+export function calculateNavyBodyFat(input: NavyBodyFatInput): NavyBodyFatResult {
+  const { gender, waistInches, neckInches, heightInches, hipInches } = input;
+
+  if (
+    !Number.isFinite(waistInches) || waistInches <= 0 ||
+    !Number.isFinite(neckInches) || neckInches <= 0 ||
+    !Number.isFinite(heightInches) || heightInches <= 0
+  ) {
+    return { isValid: false, bodyFatPercentage: null, errorReason: 'INVALID_MEASUREMENTS' };
+  }
+
+  if (gender === 'female') {
+    if (!Number.isFinite(hipInches) || (hipInches ?? 0) <= 0) {
+      return { isValid: false, bodyFatPercentage: null, errorReason: 'INVALID_MEASUREMENTS' };
+    }
+    const circumDiff = waistInches + (hipInches ?? 0) - neckInches;
+    if (circumDiff <= 0) {
+      return { isValid: false, bodyFatPercentage: null, errorReason: 'FEMALE_CIRCUMFERENCE_INVALID' };
+    }
+    const bfpVal = 495 / (1.29579 - 0.35004 * Math.log10(circumDiff) + 0.22100 * Math.log10(heightInches)) - 450;
+    const finalBFP = Math.max(12, Math.min(55, Math.round(bfpVal)));
+    return { isValid: true, bodyFatPercentage: finalBFP };
+  } else {
+    // male or other
+    const circumDiff = waistInches - neckInches;
+    if (circumDiff <= 0) {
+      return { isValid: false, bodyFatPercentage: null, errorReason: 'WAIST_LESS_THAN_OR_EQUAL_NECK' };
+    }
+    const bfpVal = 495 / (1.0324 - 0.19077 * Math.log10(circumDiff) + 0.15456 * Math.log10(heightInches)) - 450;
+    const finalBFP = Math.max(5, Math.min(50, Math.round(bfpVal)));
+    return { isValid: true, bodyFatPercentage: finalBFP };
+  }
 }

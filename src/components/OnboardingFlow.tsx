@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ChevronRight, ChevronLeft, Sparkles, Check, HelpCircle, X } from "lucide-react";
 import { OnboardingAnswers, PhysiqueGoal, WorkoutFrequency, WorkoutFrequencyDays, TrainingExperience } from "../types";
-import { normalizeWorkoutFrequency, normalizeTrainingExperience, CADENCE_CAPTIONS } from "../utils/bioCalculators";
+import { normalizeWorkoutFrequency, normalizeTrainingExperience, CADENCE_CAPTIONS, calculateNavyBodyFat } from "../utils/bioCalculators";
 import { TYPE } from "../styles/typography";
 import { COLOR, TEXT, BORDER, BACKGROUND } from "../styles/colors";
 import { ELEVATION, BACKDROP } from "../styles/elevation";
@@ -399,15 +399,24 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
     // enforced by validateEstimator above — the same pass the blur handler runs —
     // so by this point the formula's domain is guaranteed valid.
 
-    // Navy formula BFP estimation (inch-calibrated inputs)
-    let bfpVal: number;
-    if (gender === "female") {
-      bfpVal = 495 / (1.29579 - 0.35004 * Math.log10(wIn + hipIn - nIn) + 0.22100 * Math.log10(hIn)) - 450;
-    } else {
-      bfpVal = 495 / (1.0324 - 0.19077 * Math.log10(wIn - nIn) + 0.15456 * Math.log10(hIn)) - 450;
+    // Navy formula BFP estimation via canonical bioCalculators helper
+    const result = calculateNavyBodyFat({
+      gender,
+      waistInches: wIn,
+      neckInches: nIn,
+      heightInches: hIn,
+      hipInches: gender === "female" ? hipIn : undefined,
+    });
+
+    if (!result.isValid || result.bodyFatPercentage === null) {
+      setErrors(prev => ({
+        ...prev,
+        waist: result.errorReason === 'WAIST_LESS_THAN_OR_EQUAL_NECK' ? WAIST_VS_NECK_MESSAGE : "Please enter valid measurements.",
+      }));
+      return;
     }
 
-    const finalBFP = Math.max(5, Math.min(50, Math.round(bfpVal)));
+    const finalBFP = result.bodyFatPercentage;
 
     // Success! Update parent states
     setBodyFatPercentage(finalBFP);

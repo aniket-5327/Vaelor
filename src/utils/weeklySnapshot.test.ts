@@ -717,4 +717,101 @@ describe('weeklySnapshot compatibility & persistence test suite', () => {
       expect(isInitialWeekEligibleWithBehavior(3, 3, 2)).toBe(true);
     });
   });
+
+  describe('Group 7 — Simplification Spec Item 6: CNS Status Deprecation & Compatibility', () => {
+    it('creates new snapshot without cnsStatus, cnsSub, or cnsColor', () => {
+      const modernSnap: WeeklySnapshot = {
+        snapshotVersion: 2,
+        weekKey: '2026-W37',
+        weekNumber: 2,
+        startDate: '2026-09-07',
+        endDate: '2026-09-13',
+        label: 'Week 37, 2026',
+        dayRange: 'Sep 7 – Sep 13, 2026',
+        timestamp: 1789349800000,
+        finalScore: 88,
+        oneSentence: 'Excellent execution this week.',
+        coachParagraph: 'Maintained high nutritional adherence and steady weight progression.',
+        dataConfidencePct: 100,
+        sleepScore: 90,
+        nutritionScore: 88,
+        consistencyScore: 85,
+        weightTrendScore: 90,
+        avgDailyCals: 2400,
+        targetCals: 2400,
+        calDelta: 0,
+        calAdherenceDays: 7,
+        avgDailyPro: 170,
+        targetPro: 170,
+        proDelta: 0,
+        proAdherenceDays: 7,
+        avgDailyCarbs: 250,
+        targetCarbs: 250,
+        avgDailyFats: 75,
+        targetFats: 75,
+        avgSleepHours: 8.4,
+        weeklyWeightDelta: -0.3,
+        recentWeight: [],
+        strategy: 'Cut',
+        warnings: [],
+        topActions: [],
+      };
+
+      expect(modernSnap.cnsStatus).toBeUndefined();
+      expect(modernSnap.cnsSub).toBeUndefined();
+      expect(modernSnap.cnsColor).toBeUndefined();
+
+      const cleaned = cleanWeeklySnapshots([modernSnap]);
+      expect(cleaned.length).toBe(1);
+      expect(cleaned[0].cnsStatus).toBeUndefined();
+    });
+
+    it('loads and deserializes historical snapshots containing legacy cnsStatus without error', () => {
+      const historicalSnap: WeeklySnapshot = {
+        snapshotVersion: 1,
+        weekNumber: 1,
+        label: 'Week 1',
+        dayRange: 'Days 1-7',
+        timestamp: 1700000000000,
+        finalScore: 75,
+        oneSentence: 'Good baseline.',
+        coachParagraph: 'Solid start.',
+        dataConfidencePct: 80,
+        sleepScore: 75,
+        nutritionScore: 75,
+        consistencyScore: 75,
+        weightTrendScore: 75,
+        avgDailyCals: 2000,
+        targetCals: 2000,
+        calDelta: 0,
+        calAdherenceDays: 6,
+        avgDailyPro: 140,
+        targetPro: 150,
+        proDelta: -10,
+        proAdherenceDays: 6,
+        avgDailyCarbs: 200,
+        targetCarbs: 200,
+        avgDailyFats: 60,
+        targetFats: 60,
+        avgSleepHours: 7.5,
+        weeklyWeightDelta: 0,
+        recentWeight: [],
+        strategy: 'Maintain',
+        cnsStatus: 'Moderate Readiness',
+        cnsSub: 'Historical recovery assessment',
+        cnsColor: 'text-white',
+        warnings: [],
+        topActions: [],
+      };
+
+      expect(historicalSnap.cnsStatus).toBe('Moderate Readiness');
+      expect(historicalSnap.cnsSub).toBe('Historical recovery assessment');
+      expect(historicalSnap.cnsColor).toBe('text-white');
+
+      // Cleaning preserves both modern and legacy snapshots
+      const cleaned = cleanWeeklySnapshots([historicalSnap]);
+      expect(cleaned.length).toBe(1);
+      expect(cleaned[0].cnsStatus).toBe('Moderate Readiness');
+    });
+  });
 });

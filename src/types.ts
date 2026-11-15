@@ -153,7 +153,7 @@ export interface DailyUsage {
   barcodeScanCount: number;
 }
 
-export interface GeminiAnalysisPayload {
+export interface OnboardingAnalysis {
   executiveSummary: string;
   biologicalContext: string;
   scienceBasedRecommendations: string[];
@@ -329,9 +329,9 @@ export interface WeeklySnapshot {
   recentWeight: WeightLog[];
   strategy: string;
   
-  cnsStatus: string;
-  cnsSub: string;
-  cnsColor: string;
+  cnsStatus?: string;
+  cnsSub?: string;
+  cnsColor?: string;
   
   warnings: Array<{ message: string; severity: 'critical' | 'moderate' }>;
   topActions: Array<{

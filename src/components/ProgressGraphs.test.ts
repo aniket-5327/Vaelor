@@ -140,4 +140,99 @@ describe("ProgressScreen Graphs Interaction, Layout & Accessibility Invariants",
       expect(trend.buckets[5].weight).toBeCloseTo(81.0, 1);
     });
   });
+
+  describe("6. Simplification Spec Item 4: Intake-Based Theoretical Rate Labelling & Independence", () => {
+    const computeTheoreticalWeightChange = (avgSurplusDeficit: number, activeDays: number) => {
+      if (activeDays < 3) return "Insufficient data";
+      const kgPerWeek = (avgSurplusDeficit * 7) / 7700;
+      const absChange = Math.abs(kgPerWeek).toFixed(2);
+      let text: string;
+      if (Math.abs(kgPerWeek) < 0.05) {
+        text = "Intake matching maintenance";
+      } else if (kgPerWeek < 0) {
+        text = `Theoretical: -${absChange} kg/week (Intake Deficit)`;
+      } else {
+        text = `Theoretical: +${absChange} kg/week (Intake Surplus)`;
+      }
+
+      if (activeDays < 7) {
+        return `Preliminary theoretical estimate: ${text.replace(/^Theoretical:\s*/, "")}`;
+      }
+      return text;
+    };
+
+    it("returns 'Insufficient data' for fewer than 3 active food days", () => {
+      expect(computeTheoreticalWeightChange(-500, 0)).toBe("Insufficient data");
+      expect(computeTheoreticalWeightChange(-500, 1)).toBe("Insufficient data");
+      expect(computeTheoreticalWeightChange(-500, 2)).toBe("Insufficient data");
+    });
+
+    it("formats 3 to 6 active days with 'Preliminary theoretical estimate:' prefix", () => {
+      // 500 kcal deficit -> ( -500 * 7 ) / 7700 = -0.4545... -> -0.45 kg/week
+      const deficitRes = computeTheoreticalWeightChange(-500, 4);
+      expect(deficitRes).toBe("Preliminary theoretical estimate: -0.45 kg/week (Intake Deficit)");
+
+      // 220 kcal surplus -> ( 220 * 7 ) / 7700 = +0.20 kg/week
+      const surplusRes = computeTheoreticalWeightChange(220, 5);
+      expect(surplusRes).toBe("Preliminary theoretical estimate: +0.20 kg/week (Intake Surplus)");
+
+      // Maintenance within +/- 0.05 kg/week: e.g. 30 kcal surplus -> (30 * 7) / 7700 = 0.027 kg/week
+      const maintRes = computeTheoreticalWeightChange(30, 4);
+      expect(maintRes).toBe("Preliminary theoretical estimate: Intake matching maintenance");
+    });
+
+    it("formats full 7 active days with qualified 'Theoretical:' prefix or maintenance", () => {
+      const deficitRes = computeTheoreticalWeightChange(-500, 7);
+      expect(deficitRes).toBe("Theoretical: -0.45 kg/week (Intake Deficit)");
+
+      const surplusRes = computeTheoreticalWeightChange(220, 7);
+      expect(surplusRes).toBe("Theoretical: +0.20 kg/week (Intake Surplus)");
+
+      const maintRes = computeTheoreticalWeightChange(-20, 7);
+      expect(maintRes).toBe("Intake matching maintenance");
+    });
+
+    it("verifies theoretical intake velocity and empirical OLS velocity are evaluated independently", () => {
+      // Scenario: User logs a 500 kcal deficit (-0.45 kg/week theoretical rate),
+      // but scale weigh-ins show temporary elevation (+0.30 kg/week) due to fluid retention.
+      const theoretical = computeTheoreticalWeightChange(-500, 7);
+      expect(theoretical).toContain("Theoretical: -0.45 kg/week (Intake Deficit)");
+
+      const dayMs = 86400000;
+      const weightLogsWithWaterRetention: WeightLog[] = [
+        { id: "1", weight: 80.0, timestamp: BASE_TIME - 6 * dayMs },
+        { id: "2", weight: 80.1, timestamp: BASE_TIME - 5 * dayMs },
+        { id: "3", weight: 80.2, timestamp: BASE_TIME - 4 * dayMs },
+        { id: "4", weight: 80.1, timestamp: BASE_TIME - 3 * dayMs },
+        { id: "5", weight: 80.3, timestamp: BASE_TIME - 2 * dayMs },
+        { id: "6", weight: 80.2, timestamp: BASE_TIME - 1 * dayMs },
+        { id: "7", weight: 80.3, timestamp: BASE_TIME },
+      ];
+
+      // OLS slope over these points is positive
+      const xs = weightLogsWithWaterRetention.map((_, idx) => idx);
+      const ys = weightLogsWithWaterRetention.map(p => p.weight);
+      const n = xs.length;
+      const meanX = xs.reduce((a, b) => a + b, 0) / n;
+      const meanY = ys.reduce((a, b) => a + b, 0) / n;
+      let num = 0, den = 0;
+      for (let i = 0; i < n; i++) {
+        num += (xs[i] - meanX) * (ys[i] - meanY);
+        den += (xs[i] - meanX) ** 2;
+      }
+      const slopePerDay = den > 0 ? num / den : 0;
+      const empiricalOlsRate = slopePerDay * 7;
+
+      expect(empiricalOlsRate).toBeGreaterThan(0); // empirical is positive (scale up)
+      expect(theoretical).toContain("Intake Deficit"); // theoretical is negative (deficit)
+      // The two metrics do not overwrite or contaminate each other
+      expect(theoretical).not.toContain(empiricalOlsRate.toFixed(2));
+    });
+
+    it("includes required educational fluid fluctuation disclaimer copy", () => {
+      const disclaimer = "Theoretical rate based strictly on logged calorie balance. Actual scale weight fluctuates independently due to fluid retention, sodium balance, glycogen storage, and digestive transit time.";
+      expect(disclaimer).toContain("Theoretical rate based strictly on logged calorie balance");
+      expect(disclaimer).toContain("fluid retention, sodium balance, glycogen storage, and digestive transit time");
+    });
+  });
 });

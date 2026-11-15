@@ -3,17 +3,17 @@ import { createPortal } from "react-dom";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion, animate, AnimatePresence, useMotionValue, useTransform, useReducedMotion } from "motion/react";
 import {
-  Plus, Dumbbell, Activity, Flame, Scale, Target,
-  Sliders, ChevronDown, CheckCircle, X, Info,
+  Plus, Dumbbell, Flame, Scale, Target,
+  Sliders, ChevronDown, X, Info,
   Calendar, ChevronRight
 } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WorkoutLog, type ActiveProtocol, type WorkoutFrequencyDays } from "../types";
-import { generatePhysiqueReportFallback, runPhysiqueCore, normalizeWorkoutFrequency, CADENCE_CAPTIONS } from "../utils/bioCalculators";
+import { runPhysiqueCore, normalizeWorkoutFrequency, CADENCE_CAPTIONS } from "../utils/bioCalculators";
 import { parseTimelineWeeks } from "../utils/protocolRiskEngine";
-import { describePhysiqueQuadrant } from "../utils/physiqueNarratives";
 import { formatWeight, formatPercentage } from "../utils/formatters";
-import { isLogOnAdherenceDay, resolveAdherenceDay } from "../utils/timeTracker";
+import { resolveAdherenceDay } from "../utils/timeTracker";
 import { computeRecoveryData, type RecoveryData } from "../utils/recoveryEngine";
+import { computeDailyNutrientTotals } from "../utils/nutritionCalculators";
 import { TYPE, FONT, NUMERIC } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
@@ -217,26 +217,6 @@ export default function ResultsDashboard({
     }
   };
 
-  // Quadrant-driven closing note for the "Why This Plan" section of the
-  // Performance Plan modal. Describes which side of the plan the user is
-  // most likely to notice — does not reference answers.goal,
-  // recommendedStrategy, targetCalories, timeline, experience, or frustration.
-  const getPlanFocusNote = (quadrant: string) => {
-    switch (quadrant) {
-      case "LowMuscleLowFat":
-        return "Given your current composition, the muscle-building side of this plan is where you're likely to see the most change.";
-      case "LowMuscleHighFat":
-        return "Given your current composition, both the fat-loss and muscle-building sides of this plan are likely to be relevant as you progress.";
-      case "HighMuscleLowFat":
-        return "Given your current composition, this plan is likely to feel more like refinement than a major shift in either direction.";
-      case "HighMuscleHighFat":
-        return "Given your current composition, the fat-loss side of this plan is where you're likely to see the most change.";
-      default:
-        return "";
-    }
-  };
-
-
   const [showSandbox, setShowSandbox] = useState(false);
   const [showRiskAdvisory, setShowRiskAdvisory] = useState(false);
 
@@ -306,7 +286,6 @@ export default function ResultsDashboard({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showSandbox]);
 
-  const [selectedAnalysisItem, setSelectedAnalysisItem] = useState<string | null>(null);
   const [showTimelineModal, setShowTimelineModal] = useState(false);
   const massTargetMode: "suggested" | "custom" = displayMetrics.massTargetMode;
 
@@ -369,18 +348,11 @@ export default function ResultsDashboard({
     return () => clearInterval(interval);
   }, []);
 
-  const dynamicBriefing = React.useMemo(() => {
-    const simulatedAnswers = { ...displayAnswers };
-    return generatePhysiqueReportFallback(simulatedAnswers, displayMetrics);
-  }, [displayAnswers, displayMetrics]);
-
-  // Today's Calorie Progress derived from canonical foodLogs and adherence day
-  const todayConsumedCals = React.useMemo(() => {
-    if (!foodLogs || foodLogs.length === 0) return 0;
-    return foodLogs
-      .filter((log) => isLogOnAdherenceDay(log, currentTime))
-      .reduce((sum, log) => sum + log.calories, 0);
+  // Today's Calorie & Nutrient Progress derived from canonical foodLogs via shared nutritionCalculators
+  const todayNutrients = React.useMemo(() => {
+    return computeDailyNutrientTotals(foodLogs, currentTime);
   }, [foodLogs, currentTime]);
+  const todayConsumedCals = todayNutrients.calories;
 
   // Zone 3 Supporting Metric Trio states (declared before any early returns to satisfy rules of hooks)
   const readinessCardState = React.useMemo(() => computeReadinessCardState(recoveryData), [recoveryData]);
@@ -451,11 +423,7 @@ export default function ResultsDashboard({
     caloriesRemainingText
   } = computeCalorieBarState(dailyTargetCals, todayConsumedCals);
 
-  const todayProteinGrams = Math.round(
-    (foodLogs ?? [])
-      .filter((log) => isLogOnAdherenceDay(log, currentTime))
-      .reduce((sum, log) => sum + (log.protein || 0), 0)
-  );
+  const todayProteinGrams = Math.round(todayNutrients.proteinGrams);
   const targetProteinGrams = Math.round(displayMetrics.macros.protein.grams || 0);
   const { ratio: proteinProgressRatio } =
     computeProteinCardState(todayProteinGrams, targetProteinGrams);
@@ -575,48 +543,6 @@ export default function ResultsDashboard({
       ],
     },
   };
-
-  const briefing = dynamicBriefing;
-
-  const intelligenceCards = [
-    {
-      id: "body-analysis",
-      title: "Physique Profile",
-      summary: "Overview of your current physique.",
-      icon: <Activity className="w-4 h-4" />,
-      content: `${displayClassification ? getQuadrantLabel(displayClassification.quadrant) : "Physique Profile"}\n\n${displayClassification ? describePhysiqueQuadrant(displayClassification) : ""}`,
-    },
-    {
-      id: "blueprint",
-      title: "Performance Plan",
-      summary: "Your current starting point and potential.",
-      icon: <Scale className="w-4 h-4" />,
-      content: displayClassification
-        ? (() => {
-            const activeStrat = displayMetrics.recommendedStrategy;
-            const isMismatch =
-              (activeStrat === "Cut" && displayAnswers.goal !== "Fat Loss") ||
-              (activeStrat === "Lean Bulk" && displayAnswers.goal !== "Muscle Gain") ||
-              (activeStrat === "Maintain" && displayAnswers.goal !== "Athletic Performance") ||
-              (activeStrat === "Recomp" && displayAnswers.goal !== "Recomp");
-
-            const planTitle = isMismatch ? displayColors.label : displayAnswers.goal;
-            const planReason = isMismatch
-              ? `your active plan is set to ${displayColors.label}`
-              : `you're working toward ${displayAnswers.goal}`;
-
-            return `${planTitle}\n\n${describePhysiqueQuadrant(displayClassification)}\n\nWhy This Plan\n\nBecause ${planReason}, your plan is set to ${displayColors.label} at ${displayMetrics.targetCalories} kcal/day. ${getPlanFocusNote(displayClassification.quadrant)}`;
-          })()
-        : briefing.biologicalContext,
-    },
-    {
-      id: "strategy",
-      title: "Training Strategy",
-      summary: "Strategic recommendations and training direction.",
-      icon: <CheckCircle className="w-4 h-4" />,
-      content: briefing.scienceBasedRecommendations?.map((rec: string) => `• ${rec}`).join("\n\n") || "Creating your exact training and nutrition plan...",
-    }
-  ];
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -837,78 +763,6 @@ export default function ResultsDashboard({
                 </button>
               );
             })}
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-
-  // Selected-analysis-item modal — bottom sheet for the three Physique
-  // Breakdown cards (Physique Profile, Performance Plan, Training Strategy).
-  // Defined once here (same pattern as metricDetailModalContent /
-  // metricInfoModalContent above) and rendered through whichever of the
-  // createPortal/fallback branches applies, instead of being duplicated
-  // verbatim in both.
-  const selectedAnalysisModalContent = (
-    <AnimatePresence>
-      {selectedAnalysisItem && (
-        <motion.div
-          key="modal-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.25, ease: "easeOut" }}
-          onClick={() => setSelectedAnalysisItem(null)}
-          className={`fixed inset-0 z-[100] ${BACKDROP.scrim} transition-opacity`}
-          style={{ pointerEvents: "auto" }}
-        />
-      )}
-      {selectedAnalysisItem && (
-        <motion.div
-          key="modal-content"
-          initial={{ opacity: 0, y: 30, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 20, scale: 0.98 }}
-          transition={{ duration: 0.3, ease: "easeOut" }}
-          className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col pt-2`}
-          style={{ pointerEvents: "auto" }}
-        >
-          <div className={`absolute inset-0 bg-gradient-to-t from-[var(--modal-sheen)] to-transparent pointer-events-none ${CARD_RADIUS}`} />
-          <div className={`shrink-0 ${BACKGROUND.surface} px-5 pt-4 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
-            <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
-              {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.icon}
-              <h3 className={`${FONT.body} text-sm uppercase tracking-[0.08em] font-semibold ${TEXT.primary}`}>
-                {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.title}
-              </h3>
-            </div>
-            <button
-              onClick={() => setSelectedAnalysisItem(null)}
-              className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="p-5 flex-1 overflow-y-auto no-scrollbar relative z-20">
-            <div className={`${TYPE.body.base} space-y-4`}>
-               <div className="opacity-100 relative z-20">
-                  {intelligenceCards.find(c => c.id === selectedAnalysisItem)?.content.split('\n').map((paragraph: string, idx: number) => {
-                      if ((selectedAnalysisItem === "body-analysis" && idx === 0) ||
-                          (selectedAnalysisItem === "blueprint" && (idx === 0 || paragraph === "Why This Plan"))) {
-                        return (
-                          <h2 key={idx} className={`text-xl md:text-2xl font-bold ${TEXT.primary} mb-6 tracking-tight block`}>
-                            {paragraph}
-                          </h2>
-                        );
-                      }
-                      return (
-                        <p key={idx} className={`${TYPE.body.base} mb-4`}>
-                          {paragraph}
-                        </p>
-                      );
-                  })}
-               </div>
-            </div>
           </div>
         </motion.div>
       )}
@@ -1807,11 +1661,6 @@ export default function ResultsDashboard({
 
 
       </div>
-
-      {/* Floating Modal / Bottom Sheet Popup */}
-      {document.getElementById("vaelor-modal-root")
-        ? createPortal(selectedAnalysisModalContent, document.getElementById("vaelor-modal-root")!)
-        : selectedAnalysisModalContent}
 
       {/* Metric Detail + Info Modals */}
       {document.getElementById("vaelor-modal-root")

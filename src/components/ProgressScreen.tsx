@@ -454,15 +454,15 @@ export function ProgressScreen({
     
     let text: string;
     if (Math.abs(kgPerWeek) < 0.05) {
-      text = "Maintaining current weight";
+      text = "Intake matching maintenance";
     } else if (kgPerWeek < 0) {
-      text = `Losing ~${absChange} kg/week`;
+      text = `Theoretical: -${absChange} kg/week (Intake Deficit)`;
     } else {
-      text = `Gaining ~${absChange} kg/week`;
+      text = `Theoretical: +${absChange} kg/week (Intake Surplus)`;
     }
 
     if (calorieGraphData.activeDays < 7) {
-      return `Preliminary estimate: ${text}`;
+      return `Preliminary theoretical estimate: ${text.replace(/^Theoretical:\s*/, "")}`;
     }
     return text;
   }, [calorieGraphData.avgSurplusDeficit, calorieGraphData.activeDays]);
@@ -889,11 +889,16 @@ export function ProgressScreen({
               </div>
             </div>
 
-            <div className={`mt-2 pt-4 border-t ${BORDER.hairline} flex items-center justify-between`}>
-              <span className={TYPE.label}>Projected Trend</span>
-              <span className={`${FONT.body} tracking-wide ${projectedWeightChange === 'Insufficient data' ? `text-xs uppercase tracking-[0.08em] ${TEXT.tertiary}` : `text-xs ${TEXT.primary}`}`}>
-                {projectedWeightChange}
-              </span>
+            <div className={`mt-2 pt-4 border-t ${BORDER.hairline} flex flex-col gap-1.5`}>
+              <div className="flex items-center justify-between">
+                <span className={TYPE.label}>Intake-Based Theoretical Rate</span>
+                <span className={`${FONT.body} tracking-wide ${projectedWeightChange === 'Insufficient data' ? `text-xs uppercase tracking-[0.08em] ${TEXT.tertiary}` : `text-xs ${TEXT.primary}`}`}>
+                  {projectedWeightChange}
+                </span>
+              </div>
+              <p className={`text-[11px] ${TEXT.tertiary} leading-relaxed`}>
+                Theoretical rate based strictly on logged calorie balance. Actual scale weight fluctuates independently due to fluid retention, sodium balance, glycogen storage, and digestive transit time.
+              </p>
             </div>
           </div>
         </motion.div>

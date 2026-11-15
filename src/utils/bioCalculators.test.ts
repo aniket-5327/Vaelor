@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calculatePhysiqueCore, runPhysiqueCore, resolveActiveProtocol, normalizeWorkoutFrequency, normalizeTrainingExperience, resolveActivityMultiplier, calculateSuggestedTargetWeight, generatePhysiqueReportFallback, CADENCE_CAPTIONS } from "./bioCalculators";
+import { calculatePhysiqueCore, runPhysiqueCore, resolveActiveProtocol, normalizeWorkoutFrequency, normalizeTrainingExperience, resolveActivityMultiplier, calculateSuggestedTargetWeight, generatePhysiqueReportFallback, CADENCE_CAPTIONS, calculateNavyBodyFat } from "./bioCalculators";
 import { OnboardingAnswers, WorkoutFrequency, TrainingExperience, PhysiqueGoal } from "../types";
 import type { WeeklySnapshot } from "../types";
 import { computeTrainingContext, computeRecommendedSets } from "./trainingEngine";
@@ -1250,6 +1250,141 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       expect(CADENCE_CAPTIONS[5]).toBe("Dedicated split · 5 sessions/week");
       expect(CADENCE_CAPTIONS[6]).toBe("High volume split · 6 sessions/week");
       expect(CADENCE_CAPTIONS[7]).toBe("Daily training schedule · 7 sessions/week");
+    });
+  });
+
+  describe("Simplification Spec Phase 1 — Mathematical & Scientific Corrections", () => {
+    describe("Item 1: Muscle-Gain Surplus Ceiling", () => {
+      it("clamps surplus at +300 kcal/day for 0–1 YEARS experience on 0.5 kg/week target", () => {
+        const res = calculatePhysiqueCore(80, 180, 30, "male", 3, 15, "Muscle Gain", "0–1 YEARS", "Lean aesthetic", 86, "12 Weeks");
+        expect(res.tdee).toBe(2657);
+        expect(res.recommendedStrategy).toBe("Lean Bulk");
+        expect(res.targetCalories).toBe(2956);
+        expect(Math.abs(res.targetCalories - (res.tdee + 300))).toBeLessThanOrEqual(1);
+      });
+
+      it("clamps surplus at +200 kcal/day for 1–2 YEARS experience on 0.5 kg/week target", () => {
+        const res = calculatePhysiqueCore(80, 180, 30, "male", 3, 15, "Muscle Gain", "1–2 YEARS", "Lean aesthetic", 86, "12 Weeks");
+        expect(res.tdee).toBe(2657);
+        expect(res.recommendedStrategy).toBe("Lean Bulk");
+        expect(res.targetCalories).toBe(2856);
+        expect(Math.abs(res.targetCalories - (res.tdee + 200))).toBeLessThanOrEqual(1);
+      });
+
+      it("clamps surplus at +150 kcal/day for 3+ YEARS experience on 0.5 kg/week target", () => {
+        const res = calculatePhysiqueCore(80, 180, 30, "male", 3, 15, "Muscle Gain", "3+ YEARS", "Lean aesthetic", 86, "12 Weeks");
+        expect(res.tdee).toBe(2657);
+        expect(res.recommendedStrategy).toBe("Lean Bulk");
+        expect(res.targetCalories).toBe(2808);
+        expect(Math.abs(res.targetCalories - (res.tdee + 150))).toBeLessThanOrEqual(1);
+      });
+
+      it("preserves conservative pacing surplus below the ceiling", () => {
+        // Target delta = 1.2 kg over 12 weeks => weeklyPace = 0.10 kg/week => 110 kcal/day
+        const res = calculatePhysiqueCore(80, 180, 30, "male", 3, 15, "Muscle Gain", "3+ YEARS", "Lean aesthetic", 81.2, "12 Weeks");
+        expect(res.tdee).toBe(2657);
+        expect(res.targetCalories).toBe(2768);
+        expect(Math.abs(res.targetCalories - (res.tdee + 110))).toBeLessThanOrEqual(1);
+      });
+    });
+
+    describe("Item 2: Navy Body-Fat Calculation & Domain Guards", () => {
+      it("returns invalid when waist equals neck (singularity guard)", () => {
+        const res = calculateNavyBodyFat({ gender: "male", waistInches: 34, neckInches: 34, heightInches: 70 });
+        expect(res.isValid).toBe(false);
+        expect(res.bodyFatPercentage).toBeNull();
+        expect(res.errorReason).toBe("WAIST_LESS_THAN_OR_EQUAL_NECK");
+      });
+
+      it("returns invalid when waist is less than neck", () => {
+        const res = calculateNavyBodyFat({ gender: "male", waistInches: 32, neckInches: 34, heightInches: 70 });
+        expect(res.isValid).toBe(false);
+        expect(res.bodyFatPercentage).toBeNull();
+        expect(res.errorReason).toBe("WAIST_LESS_THAN_OR_EQUAL_NECK");
+      });
+
+      it("returns invalid for female when waist + hip <= neck", () => {
+        const res = calculateNavyBodyFat({ gender: "female", waistInches: 20, hipInches: 14, neckInches: 34, heightInches: 65 });
+        expect(res.isValid).toBe(false);
+        expect(res.bodyFatPercentage).toBeNull();
+        expect(res.errorReason).toBe("FEMALE_CIRCUMFERENCE_INVALID");
+      });
+
+      it("returns invalid for missing or non-positive measurements", () => {
+        expect(calculateNavyBodyFat({ gender: "male", waistInches: 0, neckInches: 15, heightInches: 70 }).isValid).toBe(false);
+        expect(calculateNavyBodyFat({ gender: "male", waistInches: NaN, neckInches: 15, heightInches: 70 }).isValid).toBe(false);
+        expect(calculateNavyBodyFat({ gender: "female", waistInches: 28, neckInches: 13, heightInches: 65 }).isValid).toBe(false); // missing hip
+      });
+
+      it("computes accurate percentage for valid male inputs", () => {
+        const res = calculateNavyBodyFat({ gender: "male", waistInches: 34, neckInches: 15, heightInches: 70 });
+        expect(res.isValid).toBe(true);
+        expect(res.bodyFatPercentage).toBe(11);
+      });
+
+      it("computes accurate percentage for valid female inputs", () => {
+        const res = calculateNavyBodyFat({ gender: "female", waistInches: 32, hipInches: 42, neckInches: 13, heightInches: 65 });
+        expect(res.isValid).toBe(true);
+        expect(res.bodyFatPercentage).toBe(12);
+      });
+    });
+
+    describe("Item 3: Macro Calorie Reconciliation & Integer Invariant", () => {
+      it("guarantees finalTargetCalories matches sum of macro calories exactly", () => {
+        for (const targetW of [60, 70, 80, 90, 100]) {
+          const res = calculatePhysiqueCore(75, 175, 25, "male", 3, 15, "Fat Loss", "1–2 YEARS", "Lean aesthetic", targetW, "12 Weeks");
+          const sum = res.macros.protein.calories + res.macros.fats.calories + res.macros.carbs.calories;
+          expect(sum).toBe(res.targetCalories);
+        }
+      });
+
+      it("guarantees a minimum carbohydrate floor of 20g across all valid profiles", () => {
+        const cut = calculatePhysiqueCore(90, 180, 30, "male", 3, 15, "Fat Loss", "1–2 YEARS", "Lean aesthetic", 70, "4 Weeks");
+        expect(cut.macros.carbs.grams).toBeGreaterThanOrEqual(20);
+      });
+
+      it("handles exact 1250 kcal collision: 180g protein, 60g fat, 20g carbs -> 1340 kcal", () => {
+        // Exact intended target: 1250 kcal with 180g protein, 60g fat, 20g carbs
+        // Weight: 86kg, BF: 5% (LBM = 81.7kg) -> Cut protein: Math.round(81.7 * 2.2) = 180g (720 kcal)
+        // Fat: Math.round(86 * 0.70) = 60g (540 kcal)
+        // Minimum feasible macro floor: 720 + 540 + 80 = 1340 kcal
+        // TDEE = 2946. Over 11 weeks, targetWeight 69.04kg gives deltaWeight = -16.96kg -> dailyAdjustment = -1696 kcal -> intended target = 1250 kcal exactly
+        const res = calculatePhysiqueCore(86, 178, 30, "male", 2, 5, "Fat Loss", "1–2 YEARS", "Lean aesthetic", 69.04, "11 Weeks");
+        expect(res.rawTargetCalories).toBe(1250);
+        expect(res.macros.protein.grams).toBe(180);
+        expect(res.macros.fats.grams).toBe(60);
+        expect(res.macros.carbs.grams).toBe(20);
+        expect(res.targetCalories).toBe(1340);
+        expect(res.isFloorClamped).toBe(true);
+        expect(res.protocolRisk.isFloorClamped).toBe(true);
+        const total = res.macros.protein.calories + res.macros.fats.calories + res.macros.carbs.calories;
+        expect(res.targetCalories).toBe(total);
+      });
+
+      it("preserves unconstrained behaviour when no macro collision occurs", () => {
+        // Ample calorie target with moderate bodyweight: no macro collision
+        const normal = calculatePhysiqueCore(75, 178, 28, "male", 3, 15, "Muscle Gain", "1–2 YEARS", "Lean aesthetic", 78, "12 Weeks");
+        expect(normal.isFloorClamped).toBe(false);
+        expect(normal.protocolRisk.isFloorClamped).toBe(false);
+        expect(normal.macros.carbs.grams).toBeGreaterThan(20);
+        const total = normal.macros.protein.calories + normal.macros.fats.calories + normal.macros.carbs.calories;
+        expect(normal.targetCalories).toBe(total);
+      });
+
+      it("applies the 1200 kcal metabolic floor independently when rawTargetCalories < 1200", () => {
+        // Severe deficit for a petite individual: raw target is under 1200 kcal
+        const severeCut = calculatePhysiqueCore(48, 150, 35, "female", 1, 25, "Fat Loss", "0–1 YEARS", "Lean aesthetic", 40, "4 Weeks");
+        expect(severeCut.rawTargetCalories).toBeLessThan(1200);
+        expect(severeCut.isFloorClamped).toBe(true);
+        expect(severeCut.protocolRisk.isFloorClamped).toBe(true);
+        expect(severeCut.protocolRisk.reasonCode).toBe("FLOOR_BREACH");
+        expect(severeCut.targetCalories).toBeGreaterThanOrEqual(1200);
+      });
+
+      it("ensures correct isFloorClamped propagation into protocolRisk", () => {
+        const res = calculatePhysiqueCore(88, 172, 40, "male", 1, 10, "Fat Loss", "3+ YEARS", "Lean aesthetic", 74, "6 Weeks");
+        expect(res.protocolRisk.isFloorClamped).toBe(res.isFloorClamped);
+      });
     });
   });
 });

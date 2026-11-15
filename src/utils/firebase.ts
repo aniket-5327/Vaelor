@@ -24,7 +24,7 @@ import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 // type-only import costs nothing at runtime.
 import type { Firestore } from "firebase/firestore";
 import firebaseConfigImport from "../../firebase-applet-config.json";
-import { OnboardingAnswers, GeminiAnalysisPayload, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionTier, EntitlementSource, SubscriptionState, HealthDataConsentRecord } from "../types";
+import { OnboardingAnswers, OnboardingAnalysis, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionTier, EntitlementSource, SubscriptionState, HealthDataConsentRecord } from "../types";
 import { DEFAULT_TIER } from "./subscription";
 import { cleanWeeklySnapshots } from "./storageSync";
 import { MealTemplate } from "./templates";
@@ -233,7 +233,7 @@ export interface VaelorUserDoc {
   createdAt: string;
   profileCompleted: boolean;
   onboardingAnswers: OnboardingAnswers | null;
-  onboardingAnalysis?: GeminiAnalysisPayload | null;
+  onboardingAnalysis?: OnboardingAnalysis | null;
   // --- Vaelor Plus entitlement (see subscription.ts for the resolver) ---
   subscriptionTier?: SubscriptionTier;
   trialStartedAt?: string | null;
@@ -369,7 +369,7 @@ export async function fetchVaelorId(uid: string): Promise<number | null> {
 export async function syncUserOnLogin(
   firebaseUser: FirebaseUser, 
   onboardingAnswersBackup: OnboardingAnswers | null,
-  onboardingAnalysisBackup?: GeminiAnalysisPayload | null
+  onboardingAnalysisBackup?: OnboardingAnalysis | null
 ): Promise<VaelorUserDoc> {
   if (!CLOUD_SYNC_ENABLED) {
     return {
@@ -516,7 +516,7 @@ export async function syncUserOnLogin(
       console.warn("[Vaelor Offline Safeguard] User login sync encountered offline/network-restricted environment. Generating dynamic fallback utilizing localStorage or inputs.", err);
       
       let answers: OnboardingAnswers | null = onboardingAnswersBackup;
-      let analysis: GeminiAnalysisPayload | null = onboardingAnalysisBackup || null;
+      let analysis: OnboardingAnalysis | null = onboardingAnalysisBackup || null;
       try {
         const storedAnswers = localStorage.getItem("vaelor_onboarding_answers");
         if (storedAnswers) answers = JSON.parse(storedAnswers);
@@ -545,7 +545,7 @@ export async function syncUserOnLogin(
     
     // Return a domestic fallback instead of crashing React with an unhandled rejection
     let answers: OnboardingAnswers | null = onboardingAnswersBackup;
-    let analysis: GeminiAnalysisPayload | null = onboardingAnalysisBackup || null;
+    let analysis: OnboardingAnalysis | null = onboardingAnalysisBackup || null;
     try {
       const storedAnswers = localStorage.getItem("vaelor_onboarding_answers");
       if (storedAnswers) answers = JSON.parse(storedAnswers);
@@ -576,7 +576,7 @@ export async function syncUserOnLogin(
 export async function updateOnboardingProfile(
   userId: string, 
   answers: OnboardingAnswers,
-  analysis: GeminiAnalysisPayload
+  analysis: OnboardingAnalysis
 ): Promise<void> {
   if (!CLOUD_SYNC_ENABLED) return;
 
