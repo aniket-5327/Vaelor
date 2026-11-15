@@ -40,8 +40,9 @@ export interface ActiveProtocol {
   ffmi: number;
   protocolRisk: ProtocolRiskAssessment;
 
-  // Constraints & Clamping Metadata (3 fields)
+  // Constraints & Clamping Metadata (4 fields)
   isFloorClamped: boolean;
+  isMacroFloorClamped: boolean;
   isCeilingClamped: boolean;
   protocolType: ProtocolType;
 

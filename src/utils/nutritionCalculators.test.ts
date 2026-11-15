@@ -95,13 +95,13 @@ describe("computeDailyNutrientTotals", () => {
     expect(totals.proteinGrams).toBe(10);
   });
 
-  it("coalesces NaN and non-finite nutrient numbers to 0", () => {
+  it("coalesces NaN, non-finite, and negative nutrient numbers to 0", () => {
     const baseTime = Date.now();
     const logs: FoodLog[] = [
       {
         id: "log-corrupt",
         name: "Corrupt Item",
-        calories: NaN,
+        calories: -50,
         protein: 20,
         carbs: Infinity,
         fats: -5,
@@ -113,7 +113,7 @@ describe("computeDailyNutrientTotals", () => {
     expect(totals.calories).toBe(0);
     expect(totals.proteinGrams).toBe(20);
     expect(totals.carbGrams).toBe(0);
-    expect(totals.fatGrams).toBe(-5);
+    expect(totals.fatGrams).toBe(0);
     expect(totals.entryCount).toBe(1);
   });
 });

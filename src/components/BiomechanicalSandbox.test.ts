@@ -280,7 +280,7 @@ describe("Biomechanical Sandbox — Suggested/Customize Memory & Calculation Int
       expect(metricsA.targetCalories).not.toBe(metricsB.targetCalories);
       expect(metricsA.targetCalories).toBeLessThan(metricsB.targetCalories);
       expect(metricsA.targetCalories).toBe(1533);
-      expect(metricsB.targetCalories).toBe(3366);
+      expect(metricsB.targetCalories).toBe(2834);
     });
 
     it("customizing to 72 kg immediately produces a calibrated calorie target different from baseline", () => {

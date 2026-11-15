@@ -28,10 +28,10 @@ export function computeDailyNutrientTotals(
     .filter((log) => isLogOnAdherenceDay(log, targetTimestamp))
     .reduce(
       (acc, log) => ({
-        calories: acc.calories + (Number.isFinite(log.calories) ? log.calories : 0),
-        proteinGrams: acc.proteinGrams + (Number.isFinite(log.protein) ? log.protein : 0),
-        carbGrams: acc.carbGrams + (Number.isFinite(log.carbs) ? log.carbs : 0),
-        fatGrams: acc.fatGrams + (Number.isFinite(log.fats) ? log.fats : 0),
+        calories: acc.calories + (Number.isFinite(log.calories) ? Math.max(0, log.calories) : 0),
+        proteinGrams: acc.proteinGrams + (Number.isFinite(log.protein) ? Math.max(0, log.protein) : 0),
+        carbGrams: acc.carbGrams + (Number.isFinite(log.carbs) ? Math.max(0, log.carbs) : 0),
+        fatGrams: acc.fatGrams + (Number.isFinite(log.fats) ? Math.max(0, log.fats) : 0),
         entryCount: acc.entryCount + 1,
       }),
       { calories: 0, proteinGrams: 0, carbGrams: 0, fatGrams: 0, entryCount: 0 }

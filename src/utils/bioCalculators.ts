@@ -262,10 +262,10 @@ export function calculatePhysiqueCore(
 
   // Preserve raw un-clamped target calories for risk and feasibility evaluation
   const rawTargetCalories = Math.round(targetCalories);
-  let isFloorClamped = rawTargetCalories < 1200;
+  const isFloorClamped = rawTargetCalories < 1200;
 
-  // Apply experience-based surplus ceiling for target-weight Muscle Gain
-  if (recommendedStrategy === "Lean Bulk" && goal === "Muscle Gain" && targetWeight !== undefined && !isNaN(targetWeight) && targetWeight > 0) {
+  // Apply experience-based surplus ceiling for target-weight Lean Bulk
+  if (recommendedStrategy === "Lean Bulk" && targetWeight !== undefined && !isNaN(targetWeight) && targetWeight > 0) {
     const maxSurplus =
       normalizedExperience === "0–1 YEARS" ? 300 :
       normalizedExperience === "1–2 YEARS" ? 200 : 150;
@@ -325,10 +325,10 @@ export function calculatePhysiqueCore(
 
   // Minimum feasible macro calories: protein + fat + 20g carbohydrate floor
   const minFeasibleMacroCalories = pCalories + lipidCalories + minCarbCalories;
+  const isMacroFloorClamped = minFeasibleMacroCalories > targetCalories;
 
-  if (minFeasibleMacroCalories > targetCalories) {
+  if (isMacroFloorClamped) {
     targetCalories = minFeasibleMacroCalories;
-    isFloorClamped = true;
   }
 
   let rawCarbCalories = Math.max(minCarbCalories, targetCalories - pCalories - lipidCalories);
@@ -407,10 +407,6 @@ export function calculatePhysiqueCore(
     isFloorClamped,
   });
 
-  if (isFloorClamped) {
-    protocolRisk.isFloorClamped = true;
-  }
-
   const effectiveTargetWeight = targetWeight !== undefined && !isNaN(targetWeight) && targetWeight > 0 ? targetWeight : safeWeight;
   const deltaWeight = Number((effectiveTargetWeight - safeWeight).toFixed(2));
 
@@ -453,6 +449,7 @@ export function calculatePhysiqueCore(
     // Risk, Clamping & Recommendations
     protocolRisk,
     isFloorClamped,
+    isMacroFloorClamped,
     isCeilingClamped: protocolRisk.isCeilingClamped,
     protocolType: protocolRisk.protocolType,
     recommendedProtocol: protocolRisk.recommendedProtocol,

@@ -203,11 +203,14 @@ function validateEstimator(values: EstimatorValues, gender: string): Record<stri
   const neck = parseFloat(values.neck);
   const hip = parseFloat(values.hip);
 
-  if (!errors.waist && !errors.neck && waist <= neck) {
-    errors.waist = WAIST_VS_NECK_MESSAGE;
-  }
-  if (gender === "female" && !errors.waist && !errors.neck && !errors.hip && waist + hip <= neck) {
-    errors.hip = WAIST_HIP_VS_NECK_MESSAGE;
+  if (gender === "female") {
+    if (!errors.waist && !errors.neck && !errors.hip && waist + hip <= neck) {
+      errors.hip = WAIST_HIP_VS_NECK_MESSAGE;
+    }
+  } else {
+    if (!errors.waist && !errors.neck && waist <= neck) {
+      errors.waist = WAIST_VS_NECK_MESSAGE;
+    }
   }
 
   return errors;
@@ -409,10 +412,15 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
     });
 
     if (!result.isValid || result.bodyFatPercentage === null) {
-      setErrors(prev => ({
-        ...prev,
-        waist: result.errorReason === 'WAIST_LESS_THAN_OR_EQUAL_NECK' ? WAIST_VS_NECK_MESSAGE : "Please enter valid measurements.",
-      }));
+      setErrors(prev => {
+        if (result.errorReason === 'WAIST_LESS_THAN_OR_EQUAL_NECK') {
+          return { ...prev, waist: WAIST_VS_NECK_MESSAGE };
+        }
+        if (result.errorReason === 'FEMALE_CIRCUMFERENCE_INVALID') {
+          return { ...prev, hip: WAIST_HIP_VS_NECK_MESSAGE };
+        }
+        return { ...prev, waist: "Please enter valid measurements." };
+      });
       return;
     }
 

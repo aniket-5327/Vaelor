@@ -386,7 +386,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
     expect(withTarget60.targetCalories).toBeLessThan(withoutTarget.targetCalories);
     expect(withTarget105.targetCalories).toBeGreaterThan(withoutTarget.targetCalories);
     expect(withTarget60.targetCalories).toBe(1200); // Safely clamped to 1200 floor
-    expect(withTarget105.targetCalories).toBe(4500); // Clamped at 4500 kcal safety ceiling
+    expect(withTarget105.targetCalories).toBe(2856); // Capped at TDEE (2656) + 200 kcal surplus ceiling
   });
 
   it("verifies all four goals map to their expected strategy and valid calories", () => {
@@ -559,7 +559,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
       expect(resultA.targetCalories).not.toBe(resultB.targetCalories);
       expect(resultA.targetCalories).toBeLessThan(resultB.targetCalories);
       expect(resultA.targetCalories).toBe(1900);
-      expect(resultB.targetCalories).toBe(4008);
+      expect(resultB.targetCalories).toBe(2832);
       expect(resultA.recommendedStrategy).toBe("Cut");
       expect(resultB.recommendedStrategy).toBe("Lean Bulk");
     });
@@ -1271,12 +1271,40 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
         expect(Math.abs(res.targetCalories - (res.tdee + 200))).toBeLessThanOrEqual(1);
       });
 
+      it("clamps surplus at +150 kcal/day for 2–3 YEARS experience on 0.5 kg/week target", () => {
+        const res = calculatePhysiqueCore(80, 180, 30, "male", 3, 15, "Muscle Gain", "2–3 YEARS", "Lean aesthetic", 86, "12 Weeks");
+        expect(res.tdee).toBe(2657);
+        expect(res.recommendedStrategy).toBe("Lean Bulk");
+        expect(res.targetCalories).toBe(2808);
+        expect(Math.abs(res.targetCalories - (res.tdee + 150))).toBeLessThanOrEqual(1);
+      });
+
       it("clamps surplus at +150 kcal/day for 3+ YEARS experience on 0.5 kg/week target", () => {
         const res = calculatePhysiqueCore(80, 180, 30, "male", 3, 15, "Muscle Gain", "3+ YEARS", "Lean aesthetic", 86, "12 Weeks");
         expect(res.tdee).toBe(2657);
         expect(res.recommendedStrategy).toBe("Lean Bulk");
         expect(res.targetCalories).toBe(2808);
         expect(Math.abs(res.targetCalories - (res.tdee + 150))).toBeLessThanOrEqual(1);
+      });
+
+      it("proves a non-Muscle-Gain selected goal cannot bypass the surplus cap when resulting strategy is Lean Bulk", () => {
+        // User selects "Athletic Performance" with 80kg weight and target 86kg (delta +6kg over 12 weeks => 0.5 kg/wk => +550 kcal adjustment)
+        // With 1–2 YEARS experience, ceiling must enforce +200 kcal maximum surplus (instead of +550 kcal)
+        const athletic = calculatePhysiqueCore(80, 180, 30, "male", 3, 15, "Athletic Performance", "1–2 YEARS", "Lean aesthetic", 86, "12 Weeks");
+        expect(athletic.recommendedStrategy).toBe("Lean Bulk");
+        expect(Math.abs(athletic.targetCalories - (athletic.tdee + 200))).toBeLessThanOrEqual(1);
+
+        // User selects "Fat Loss" with target weight higher than current weight (+550 kcal adjustment)
+        // With 0–1 YEARS experience, ceiling must enforce +300 kcal maximum surplus
+        const fatLoss = calculatePhysiqueCore(80, 180, 30, "male", 3, 15, "Fat Loss", "0–1 YEARS", "Lean aesthetic", 86, "12 Weeks");
+        expect(fatLoss.recommendedStrategy).toBe("Lean Bulk");
+        expect(Math.abs(fatLoss.targetCalories - (fatLoss.tdee + 300))).toBeLessThanOrEqual(1);
+
+        // User selects "Recomp" with target weight higher than current weight (+550 kcal adjustment)
+        // With 3+ YEARS experience, ceiling must enforce +150 kcal maximum surplus
+        const recomp = calculatePhysiqueCore(80, 180, 30, "male", 3, 15, "Recomp", "3+ YEARS", "Lean aesthetic", 86, "12 Weeks");
+        expect(recomp.recommendedStrategy).toBe("Lean Bulk");
+        expect(Math.abs(recomp.targetCalories - (recomp.tdee + 150))).toBeLessThanOrEqual(1);
       });
 
       it("preserves conservative pacing surplus below the ceiling", () => {
@@ -1289,18 +1317,32 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
     });
 
     describe("Item 2: Navy Body-Fat Calculation & Domain Guards", () => {
-      it("returns invalid when waist equals neck (singularity guard)", () => {
+      it("returns invalid when waist equals neck for male (singularity guard)", () => {
         const res = calculateNavyBodyFat({ gender: "male", waistInches: 34, neckInches: 34, heightInches: 70 });
         expect(res.isValid).toBe(false);
         expect(res.bodyFatPercentage).toBeNull();
         expect(res.errorReason).toBe("WAIST_LESS_THAN_OR_EQUAL_NECK");
       });
 
-      it("returns invalid when waist is less than neck", () => {
+      it("returns invalid when waist is less than neck for male", () => {
         const res = calculateNavyBodyFat({ gender: "male", waistInches: 32, neckInches: 34, heightInches: 70 });
         expect(res.isValid).toBe(false);
         expect(res.bodyFatPercentage).toBeNull();
         expect(res.errorReason).toBe("WAIST_LESS_THAN_OR_EQUAL_NECK");
+      });
+
+      it("accepts female measurements where waist <= neck but waist + hip > neck", () => {
+        // waist = 28", neck = 28", hip = 38", height = 65" -> waist <= neck, but waist + hip = 66 > 28
+        const equalRes = calculateNavyBodyFat({ gender: "female", waistInches: 28, neckInches: 28, hipInches: 38, heightInches: 65 });
+        expect(equalRes.isValid).toBe(true);
+        expect(equalRes.bodyFatPercentage).not.toBeNull();
+        expect(equalRes.bodyFatPercentage).toBeGreaterThanOrEqual(12);
+
+        // waist = 26", neck = 28", hip = 40", height = 65" -> waist < neck, but waist + hip = 66 > 28
+        const lessRes = calculateNavyBodyFat({ gender: "female", waistInches: 26, neckInches: 28, hipInches: 40, heightInches: 65 });
+        expect(lessRes.isValid).toBe(true);
+        expect(lessRes.bodyFatPercentage).not.toBeNull();
+        expect(lessRes.bodyFatPercentage).toBeGreaterThanOrEqual(12);
       });
 
       it("returns invalid for female when waist + hip <= neck", () => {
@@ -1343,7 +1385,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
         expect(cut.macros.carbs.grams).toBeGreaterThanOrEqual(20);
       });
 
-      it("handles exact 1250 kcal collision: 180g protein, 60g fat, 20g carbs -> 1340 kcal", () => {
+      it("handles exact 1250 kcal collision: 180g protein, 60g fat, 20g carbs -> 1340 kcal with separate isMacroFloorClamped", () => {
         // Exact intended target: 1250 kcal with 180g protein, 60g fat, 20g carbs
         // Weight: 86kg, BF: 5% (LBM = 81.7kg) -> Cut protein: Math.round(81.7 * 2.2) = 180g (720 kcal)
         // Fat: Math.round(86 * 0.70) = 60g (540 kcal)
@@ -1355,8 +1397,10 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
         expect(res.macros.fats.grams).toBe(60);
         expect(res.macros.carbs.grams).toBe(20);
         expect(res.targetCalories).toBe(1340);
-        expect(res.isFloorClamped).toBe(true);
-        expect(res.protocolRisk.isFloorClamped).toBe(true);
+        expect(res.isFloorClamped).toBe(false);
+        expect(res.isMacroFloorClamped).toBe(true);
+        expect(res.protocolRisk.isFloorClamped).toBe(false);
+        expect(res.protocolRisk.reasonCode).not.toBe("FLOOR_BREACH");
         const total = res.macros.protein.calories + res.macros.fats.calories + res.macros.carbs.calories;
         expect(res.targetCalories).toBe(total);
       });
@@ -1365,6 +1409,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
         // Ample calorie target with moderate bodyweight: no macro collision
         const normal = calculatePhysiqueCore(75, 178, 28, "male", 3, 15, "Muscle Gain", "1–2 YEARS", "Lean aesthetic", 78, "12 Weeks");
         expect(normal.isFloorClamped).toBe(false);
+        expect(normal.isMacroFloorClamped).toBe(false);
         expect(normal.protocolRisk.isFloorClamped).toBe(false);
         expect(normal.macros.carbs.grams).toBeGreaterThan(20);
         const total = normal.macros.protein.calories + normal.macros.fats.calories + normal.macros.carbs.calories;
@@ -1376,6 +1421,7 @@ describe("Biomechanical Sandbox & Body Fat Redesign", () => {
         const severeCut = calculatePhysiqueCore(48, 150, 35, "female", 1, 25, "Fat Loss", "0–1 YEARS", "Lean aesthetic", 40, "4 Weeks");
         expect(severeCut.rawTargetCalories).toBeLessThan(1200);
         expect(severeCut.isFloorClamped).toBe(true);
+        expect(severeCut.isMacroFloorClamped).toBe(false);
         expect(severeCut.protocolRisk.isFloorClamped).toBe(true);
         expect(severeCut.protocolRisk.reasonCode).toBe("FLOOR_BREACH");
         expect(severeCut.targetCalories).toBeGreaterThanOrEqual(1200);

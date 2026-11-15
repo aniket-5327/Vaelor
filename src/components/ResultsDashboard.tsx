@@ -841,6 +841,11 @@ export default function ResultsDashboard({
                     Floor-Restricted
                   </span>
                 )}
+                {displayMetrics.isMacroFloorClamped && (
+                  <span className={`${badge("warning")} whitespace-nowrap shrink-0 font-semibold`}>
+                    Macro-Adjusted
+                  </span>
+                )}
                 {protocolRisk.isCeilingClamped && (
                   <span className={`${badge("warning")} whitespace-nowrap shrink-0 font-semibold`}>
                     Ceiling-Restricted
@@ -867,7 +872,7 @@ export default function ResultsDashboard({
                   className={`w-2 h-2 ${RADIUS.full} ${
                     isCalorieOverTarget
                       ? COLOR.warning.solid
-                      : protocolRisk.isFloorClamped || protocolRisk.isCeilingClamped
+                      : protocolRisk.isFloorClamped || displayMetrics.isMacroFloorClamped || protocolRisk.isCeilingClamped
                       ? COLOR.warning.solid
                       : "bg-[var(--text-primary)]"
                   } shrink-0`}
@@ -876,7 +881,7 @@ export default function ResultsDashboard({
                   className={`text-xs font-normal tracking-wide ${
                     isCalorieOverTarget
                       ? COLOR.warning.text
-                      : protocolRisk.isFloorClamped || protocolRisk.isCeilingClamped
+                      : protocolRisk.isFloorClamped || displayMetrics.isMacroFloorClamped || protocolRisk.isCeilingClamped
                       ? COLOR.warning.text
                       : "text-[var(--text-primary)]/90"
                   }`}
@@ -912,7 +917,7 @@ export default function ResultsDashboard({
             </div>
 
             {/* Preserved Protocol Risk Warning Advisory */}
-            {(protocolRisk.status !== "optimal" || protocolRisk.isCeilingClamped) && (
+            {(protocolRisk.status !== "optimal" || protocolRisk.isCeilingClamped || displayMetrics.isMacroFloorClamped) && (
               <div className={`pt-3 border-t ${BORDER.hairline}`}>
                 <button
                   type="button"
@@ -939,6 +944,8 @@ export default function ResultsDashboard({
                       >
                         {protocolRisk.isFloorClamped
                           ? "CALORIE FLOOR"
+                          : displayMetrics.isMacroFloorClamped
+                          ? "MACRO FLOOR"
                           : protocolRisk.isCeilingClamped
                           ? "CALORIE CEILING"
                           : protocolRisk.status === "unsafe"
@@ -962,6 +969,10 @@ export default function ResultsDashboard({
                     {protocolRisk.isFloorClamped ? (
                       <>
                         <strong className={TEXT.primary}>1,200 kcal/day</strong> minimum floor
+                      </>
+                    ) : displayMetrics.isMacroFloorClamped ? (
+                      <>
+                        <strong className={TEXT.primary}>{displayMetrics.targetCalories.toLocaleString()} kcal/day</strong> minimum macro floor
                       </>
                     ) : protocolRisk.isCeilingClamped ? (
                       <>
@@ -999,11 +1010,17 @@ export default function ResultsDashboard({
                           />
                           <div>
                             <div className={`font-semibold ${TEXT.primary} text-sm`}>
-                              {protocolRisk.status === "unsafe" ? "Unsafe Pace Advisory" : "Pacing Advisory"}
+                              {protocolRisk.status === "unsafe"
+                                ? "Unsafe Pace Advisory"
+                                : displayMetrics.isMacroFloorClamped
+                                ? "Macro Floor Advisory"
+                                : "Pacing Advisory"}
                             </div>
                             <p className={`${TEXT.secondary} text-xs mt-1 leading-relaxed`}>
                               {protocolRisk.isFloorClamped
                                 ? "Your target pace requires dropping below the 1,200 kcal/day minimum safety floor. Vaelor set your intake at 1,200 kcal/day to protect muscle mass."
+                                : displayMetrics.isMacroFloorClamped
+                                ? `Your protein and essential fat requirements exceed your target intake. Vaelor adjusted your calories to ${displayMetrics.targetCalories.toLocaleString()} kcal/day to preserve essential nutrition.`
                                 : protocolRisk.isCeilingClamped
                                 ? "Your target surplus exceeds the 4,500 kcal/day ceiling. Vaelor capped intake to keep nutrition manageable and healthy."
                                 : `Your target timeline requires changing weight at ${formattedWeeklyRatePct}% per week, which is faster than recommended. Vaelor suggests ~${protocolRisk.recommendedProtocol.timelineWeeks} weeks to reach your goal safely.`}
