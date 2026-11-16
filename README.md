@@ -20,4 +20,6 @@ A React SPA for physique analysis, nutrition tracking, and progress monitoring. 
 
 `npm run build`
 
-Output is a static SPA in `dist/` — deploy to Vercel, Netlify, or any static host.
+Output is a static SPA in `dist/`. Deploy to Firebase Hosting:
+
+`firebase deploy --only hosting`

@@ -63,7 +63,7 @@ Never overwrite previous entries.
 Clearly distinguish repository state from dashboard/manual state.
 
 9. Stop at manual boundaries.
-If Firebase, Play Console, RevenueCat, Vercel, Google Cloud or any external dashboard requires manual work, explain exactly what I need to do instead of pretending it was completed.
+If Firebase, Play Console, RevenueCat, Google Cloud or any external dashboard requires manual work, explain exactly what I need to do instead of pretending it was completed.
 
 10. Never commit, push or deploy unless I explicitly ask.
 

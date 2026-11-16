@@ -19,7 +19,8 @@
 ## 2. Detect
 
 - Firebase Console: Auth anomalies, Firestore usage spikes, rules-denied spikes.
-- Vercel logs: traffic anomalies.
+- Firebase Hosting Console: aggregate traffic anomalies, request spikes, bandwidth surges.
+- Google Cloud Logging: granular HTTP request logs and error traces (only available if the Cloud Logging integration is enabled for Firebase Hosting).
 - User reports via the Grievance/Contact email.
 
 ## 3. Contain (first 60 minutes)
@@ -28,7 +29,7 @@
   1. Tighten/disable the offending Firestore rule (deny-all if needed): `firebase deploy --only firestore:rules`.
   2. Rotate/restrict the Firebase API key; enable/repair **App Check**.
   3. If auth is implicated, force token revocation for affected users.
-  4. Disable the affected feature/build (Vercel rollback) if necessary.
+  4. Disable or roll back the affected web build if necessary: rollback via Firebase Console (Hosting > Release history > Roll back), or redeploy a previously validated release artifact.
 - **SEV-3:** enable App Check throttling; add caching/limits; degrade gracefully.
 
 ## 4. Eradicate & recover

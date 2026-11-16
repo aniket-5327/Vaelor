@@ -9,7 +9,7 @@
 
 - **React 19 + Vite 6 + TypeScript**, client-only SPA. No SSR.
 - **Firebase**: Auth (Google Sign-In only) + Cloud Firestore. No Storage, Functions, Analytics, Crashlytics, or FCM in use.
-- **Capacitor 8**: wraps the built `dist/` in a native Android shell (`android/`, `capacitor.config.ts`). Web deploys unchanged to Vercel.
+- **Capacitor 8**: wraps the built `dist/` in a native Android shell (`android/`, `capacitor.config.ts`). Web deploys to Firebase Hosting.
 - **RevenueCat** (`@revenuecat/purchases-capacitor`): native-only Play Billing wrapper for the "Vaelor Plus" subscription.
 - **No backend server.** No Express, no Cloud Functions, no server-side API routes — this was a deliberate removal, not an original design (see [DECISIONS.md](DECISIONS.md), "Removed the Gemini/Express backend").
 - **No AI.** All analysis is deterministic — see §5.
