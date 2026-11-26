@@ -269,16 +269,24 @@ describe("Group 6 — serving size parsing", () => {
     expect(result?.hasServingSize).toBe(true);
   });
 
-  it("a serving_size of exactly '100g' is treated as NO real serving size", () => {
-    // OFF placeholder convention: "100g" usually just means "these are per-100g
-    // values", not a genuine serving. Numerically inert either way, so it's
-    // relabelled to avoid a misleading "1 serving" in the UI.
+  it("preserves legitimate 100g serving_size metadata instead of erasing hasServingSize", () => {
     const result = parseOFFProduct({
       status: 1,
-      product: { product_name: "X", nutriments: { "energy-kcal_100g": 50 }, serving_size: "100g" },
+      product: { product_name: "Dahi Cup", nutriments: { "energy-kcal_100g": 60 }, serving_size: "100g" },
     }, 1);
     expect(result?.servingSizeGrams).toBe(100);
-    expect(result?.hasServingSize).toBe(false);
+    expect(result?.servingSizeDisplay).toBe("100g");
+    expect(result?.hasServingSize).toBe(true);
+  });
+
+  it("preserves 100g serving_quantity metadata when serving_size text is absent", () => {
+    const result = parseOFFProduct({
+      status: 1,
+      product: { product_name: "Ghee Sachet", nutriments: { "energy-kcal_100g": 900, "fat_100g": 100 }, serving_quantity: 100 },
+    }, 1);
+    expect(result?.servingSizeGrams).toBe(100);
+    expect(result?.servingSizeDisplay).toBe("100g");
+    expect(result?.hasServingSize).toBe(true);
   });
 
   it("falls back to serving_quantity when serving_size text doesn't parse", () => {

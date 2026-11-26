@@ -24,6 +24,8 @@ import { Capacitor } from "@capacitor/core";
 import type { Html5Qrcode } from "html5-qrcode";
 import type { FoodLog, NIFood } from "../../types";
 import { OFFProduct, parseOFFProduct, isNutritionPlausible, cleanServingDisplay } from "../../utils/offParser";
+import { isValidBarcodeFormat } from "../../utils/barcodeCache";
+import { NI_BARCODE_LOOKUP } from "../../utils/niBarcodeLookup.generated";
 import { formatScore } from "../../utils/formatters";
 import { saveRecentFood } from "../../utils/recentFoods";
 import {
@@ -53,6 +55,152 @@ const LOCAL_TTL_INCOMPLETE_MS = 14 * 24 * 60 * 60 * 1000;
 interface BarcodeCacheEnvelope {
   product: OFFProduct;
   cachedAt: number;
+}
+
+export type ScannedUnit = "g" | "ml" | "serving" | "piece";
+
+export function calculateScannedPreview(
+  scannedProduct: OFFProduct | null,
+  scannedQty: number | string,
+  scannedUnit: ScannedUnit
+): { calories: number; protein: number; carbs: number; fat: number } | null {
+  if (!scannedProduct) return null;
+  const qty = typeof scannedQty === "string" ? parseFloat(scannedQty) : scannedQty;
+  if (!qty || isNaN(qty) || qty <= 0) {
+    return { calories: 0, protein: 0, carbs: 0, fat: 0 };
+  }
+
+  let multiplier = 1;
+  if (scannedUnit === "g" || scannedUnit === "ml") {
+    multiplier = qty / 100;
+  } else if (scannedUnit === "serving") {
+    if (scannedProduct.hasServingSize && scannedProduct.servingSizeGrams > 0) {
+      multiplier = (qty * scannedProduct.servingSizeGrams) / 100;
+    } else {
+      multiplier = qty;
+    }
+  } else if (scannedUnit === "piece") {
+    const resolvedPieceGrams =
+      scannedProduct.servingSizeGrams > 0 ? scannedProduct.servingSizeGrams : 100;
+    multiplier = (qty * resolvedPieceGrams) / 100;
+  }
+
+  return {
+    calories: Math.round(scannedProduct.calories * multiplier),
+    protein: Math.round(scannedProduct.protein * multiplier * 10) / 10,
+    carbs: Math.round(scannedProduct.carbs * multiplier * 10) / 10,
+    fat: Math.round(scannedProduct.fat * multiplier * 10) / 10,
+  };
+}
+
+export function buildScannedSyntheticNIFood(scannedProduct: OFFProduct): NIFood {
+  const servingGrams =
+    scannedProduct.servingSizeGrams > 0 ? scannedProduct.servingSizeGrams : undefined;
+  return {
+    name: scannedProduct.name,
+    cal: Math.round(scannedProduct.calories),
+    pro: scannedProduct.protein,
+    carb: scannedProduct.carbs,
+    fat: scannedProduct.fat,
+    category: "Barcode",
+    gramsPerServing: servingGrams,
+    gramsPerPiece: servingGrams,
+  };
+}
+
+export function lookupBundledBarcode(barcode: string): OFFProduct | null {
+  if (!isValidBarcodeFormat(barcode)) return null;
+  const entry = NI_BARCODE_LOOKUP[barcode];
+  if (!entry) return null;
+  return {
+    name: entry.name,
+    calories: entry.calories,
+    protein: entry.protein,
+    carbs: entry.carbs,
+    fat: entry.fat,
+    servingSizeGrams: entry.servingSizeGrams,
+    servingSizeDisplay: entry.servingSizeDisplay,
+    hasCalories: true,
+    hasProtein: true,
+    hasCarbs: true,
+    hasFat: true,
+    hasServingSize: entry.hasServingSize,
+    nutritionUnavailable: false,
+    schemaVersion: BARCODE_CACHE_SCHEMA_VERSION,
+  };
+}
+
+export type BarcodeLookupOutcome =
+  | { status: "found"; source: "l1" | "l2" | "bundled" | "l3"; product: OFFProduct }
+  | { status: "not_found" }
+  | { status: "timeout" }
+  | { status: "cancelled" };
+
+export interface BarcodeLookupDeps {
+  getLocal: (barcode: string) => OFFProduct | null;
+  setLocal: (barcode: string, product: OFFProduct) => void;
+  getShared: (barcode: string) => Promise<BarcodeCacheDoc | null>;
+  isSharedStale: (entry: BarcodeCacheDoc) => boolean;
+  fromSharedDoc: (entry: BarcodeCacheDoc) => OFFProduct;
+  getBundled: (barcode: string) => OFFProduct | null;
+  fetchLive: (barcode: string) => Promise<OFFProduct | null>;
+  saveShared: (barcode: string, product: OFFProduct) => Promise<void>;
+  isStillActive?: () => boolean;
+}
+
+export async function resolveBarcodeLookup(
+  barcode: string,
+  deps: BarcodeLookupDeps
+): Promise<BarcodeLookupOutcome> {
+  const isActive = deps.isStillActive ?? (() => true);
+
+  // L1: local storage cache
+  const cached = deps.getLocal(barcode);
+  if (cached) {
+    return isActive() ? { status: "found", source: "l1", product: cached } : { status: "cancelled" };
+  }
+
+  // L2: shared Firestore cache
+  try {
+    const sharedEntry = await deps.getShared(barcode);
+    if (!isActive()) return { status: "cancelled" };
+
+    if (sharedEntry && !deps.isSharedStale(sharedEntry)) {
+      const product = deps.fromSharedDoc(sharedEntry);
+      deps.setLocal(barcode, product);
+      return { status: "found", source: "l2", product };
+    }
+  } catch (e) {
+    console.error("Error reading shared barcode cache", e);
+  }
+
+  // L2.5: offline bundled Indian barcode index (works without Firebase or network)
+  const bundled = deps.getBundled(barcode);
+  if (bundled) {
+    return isActive() ? { status: "found", source: "bundled", product: bundled } : { status: "cancelled" };
+  }
+
+  // L3: live OpenFoodFacts API
+  try {
+    const parsed = await deps.fetchLive(barcode);
+    if (!isActive()) return { status: "cancelled" };
+
+    if (parsed) {
+      deps.setLocal(barcode, parsed);
+      deps.saveShared(barcode, parsed).catch((err) => {
+        console.error("Error writing shared barcode cache", err);
+      });
+      return { status: "found", source: "l3", product: parsed };
+    }
+    return { status: "not_found" };
+  } catch (e) {
+    if (!isActive()) return { status: "cancelled" };
+    if (e instanceof Error && e.name === "AbortError") {
+      return { status: "timeout" };
+    }
+    console.error("Error fetching product details:", e);
+    return { status: "not_found" };
+  }
 }
 
 const isLocalEntryStale = (product: OFFProduct, cachedAt: number): boolean => {
@@ -205,33 +353,10 @@ export function BarcodeScannerWorkspace({
   });
 
   // Calculate preview macros based on unit and qty
-  const scannedPreview = React.useMemo(() => {
-    if (!scannedProduct) return null;
-    const qty = typeof scannedQty === "string" ? parseFloat(scannedQty) : scannedQty;
-    if (!qty || isNaN(qty) || qty <= 0) {
-      return { calories: 0, protein: 0, carbs: 0, fat: 0 };
-    }
-
-    let multiplier = 1;
-    if (scannedUnit === "g" || scannedUnit === "ml") {
-      multiplier = qty / 100;
-    } else if (scannedUnit === "serving") {
-      if (scannedProduct.hasServingSize && scannedProduct.servingSizeGrams > 0) {
-        multiplier = (qty * scannedProduct.servingSizeGrams) / 100;
-      } else {
-        multiplier = qty;
-      }
-    } else if (scannedUnit === "piece") {
-      multiplier = qty;
-    }
-
-    return {
-      calories: Math.round(scannedProduct.calories * multiplier),
-      protein: Math.round(scannedProduct.protein * multiplier * 10) / 10,
-      carbs: Math.round(scannedProduct.carbs * multiplier * 10) / 10,
-      fat: Math.round(scannedProduct.fat * multiplier * 10) / 10,
-    };
-  }, [scannedProduct, scannedQty, scannedUnit]);
+  const scannedPreview = React.useMemo(
+    () => calculateScannedPreview(scannedProduct, scannedQty, scannedUnit),
+    [scannedProduct, scannedQty, scannedUnit]
+  );
 
   // Apply resolved product
   const applyScannedProduct = (product: OFFProduct) => {
@@ -261,62 +386,36 @@ export function BarcodeScannerWorkspace({
     setProductNotFound(false);
     setScannedProduct(null);
 
-    // L1: local storage cache
-    const cached = getCachedProduct(barcode);
-    if (cached) {
-      if (activeBarcodeRef.current === barcode) {
-        applyScannedProduct(cached);
-        setIsLookingUp(false);
-      }
-      return;
-    }
-
-    // L2: shared Firestore cache
-    try {
-      const sharedEntry = await getBarcodeCacheEntry(barcode);
-      if (activeBarcodeRef.current !== barcode) return;
-
-      if (sharedEntry && !isBarcodeCacheStale(sharedEntry)) {
-        const product = fromBarcodeCacheDoc(sharedEntry);
-        setCachedProduct(barcode, product);
-        applyScannedProduct(product);
-        setIsLookingUp(false);
-        return;
-      }
-    } catch (e) {
-      console.error("Error reading shared barcode cache", e);
-    }
-
     const controller = new AbortController();
     lookupAbortControllerRef.current = controller;
     const timeoutId = setTimeout(() => controller.abort(), 8000);
 
     try {
-      const response = await fetch(
-        `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json`,
-        { signal: controller.signal }
-      );
-      if (!response.ok) throw new Error("Network response was not ok");
-      const data = await response.json();
+      const outcome = await resolveBarcodeLookup(barcode, {
+        getLocal: getCachedProduct,
+        setLocal: setCachedProduct,
+        getShared: getBarcodeCacheEntry,
+        isSharedStale: isBarcodeCacheStale,
+        fromSharedDoc: fromBarcodeCacheDoc,
+        getBundled: lookupBundledBarcode,
+        saveShared: saveBarcodeCacheEntry,
+        isStillActive: () => activeBarcodeRef.current === barcode,
+        fetchLive: async (code) => {
+          const response = await fetch(
+            `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`,
+            { signal: controller.signal }
+          );
+          if (!response.ok) throw new Error("Network response was not ok");
+          const data = await response.json();
+          return parseOFFProduct(data, BARCODE_CACHE_SCHEMA_VERSION);
+        },
+      });
 
-      if (activeBarcodeRef.current !== barcode) return;
-
-      const parsed = parseOFFProduct(data, BARCODE_CACHE_SCHEMA_VERSION);
-      if (parsed) {
-        setCachedProduct(barcode, parsed);
-        applyScannedProduct(parsed);
-        saveBarcodeCacheEntry(barcode, parsed).catch((err) => {
-          console.error("Error writing shared barcode cache", err);
-        });
-      } else {
-        setProductNotFound(true);
-      }
-    } catch (e) {
-      if (activeBarcodeRef.current !== barcode) return;
-      if (e instanceof Error && e.name === "AbortError") {
+      if (outcome.status === "found") {
+        applyScannedProduct(outcome.product);
+      } else if (outcome.status === "timeout") {
         setLookupTimedOut(true);
-      } else {
-        console.error("Error fetching product details:", e);
+      } else if (outcome.status === "not_found") {
         setProductNotFound(true);
       }
     } finally {
@@ -641,17 +740,7 @@ export function BarcodeScannerWorkspace({
       // per-100g OFFProduct values so it can be recalled from the quick-add list.
       // "ml" maps to "g" since the scale is identical.
       const recentUnit = (scannedUnit === "ml" ? "g" : scannedUnit) as "g" | "kg" | "serving" | "piece";
-      const syntheticNIFood: NIFood = {
-        name: scannedProduct.name,
-        cal: Math.round(scannedProduct.calories),
-        pro: scannedProduct.protein,
-        carb: scannedProduct.carbs,
-        fat: scannedProduct.fat,
-        category: "Barcode",
-        gramsPerServing: scannedProduct.servingSizeGrams > 0
-          ? scannedProduct.servingSizeGrams
-          : undefined,
-      };
+      const syntheticNIFood = buildScannedSyntheticNIFood(scannedProduct);
       saveRecentFood(syntheticNIFood, qty, recentUnit);
 
       setScannedProduct(null);

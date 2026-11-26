@@ -101,6 +101,457 @@ caught it: writing the chain for `App.tsx:646` forces you to check whether
 
 ---
 
+### Task 46 — Barcode Reliability, Piece-Unit Accuracy, Serving-Size, and Tier 2 India Search Fixes
+
+**Status:** DONE — D1–D7 implemented and verified 2026-11-26 (`npm test`: 43 files / 1,301 tests passed; `npm run lint` & `npm run build` passed; `validate_food_database.py` passed). `firestore.rules` source aligned to `<= 950` kcal / `<= 101g` macros; `firebase deploy --only firestore:rules` remains pending manual approval. Pure Task 46 files (D1, D2, D4, D5, D6, `firestore.rules`) committed separately from pre-existing uncommitted P0–P3 DB-remediation files (`foodSearch.ts`, `NISearchBox.test.ts`, `food_db_checks.py`, `test_nutrition_remediation.py`, `niCoreDatabase.generated.ts`, `tier2/shard_*`).
+
+### OBJECTIVE
+
+Fix seven confirmed nutrition-accuracy and reliability defects in Vaelor's barcode scanner, food search, and food database pipeline. All defects were independently verified against the current working tree.
+
+---
+
+### WHY
+
+Seven defects interact to produce silent wrong calorie logs, broken barcode cache behaviour for Indian high-fat products, and suppressed Tier 2 Indian food search results.
+
+#### D1 — Piece-unit multiplier computes per-100g instead of per-piece weight
+
+**File:** `src/components/Nutrition/BarcodeScannerWorkspace.tsx:220-226`
+
+```ts
+} else if (scannedUnit === "piece") {
+  multiplier = qty;
+}
+```
+
+`multiplier = qty` means 1 piece logs `1 × scannedProduct.calories`. But `scannedProduct.calories` is **per-100g**. Selecting `"piece"` for a 50g rasgulla logs 50 kcal instead of 25 kcal (the correct 50/100 × 50 = 25 kcal, or rather using the product's own parsed `servingSizeGrams`).
+
+Correct formula when `scannedProduct.hasServingSize && servingSizeGrams > 0`:
+
+```
+multiplier = (qty * servingSizeGrams) / 100
+```
+
+When no serving size is known, fall back to `qty * (gramsPerPiece ?? 100) / 100`.
+
+**All call sites inside this block:**
+
+| Line | Code | Decision |
+|------|------|----------|
+| L220-226 | `multiplier = qty` for `scannedUnit === "piece"` | CHANGE to `(qty * resolvedPieceGrams) / 100` |
+
+Where `resolvedPieceGrams` = `scannedProduct.servingSizeGrams > 0 ? scannedProduct.servingSizeGrams : 100`.
+
+**Downstream:** `calcNI` in `src/utils/niHelpers.ts:36-46` multiplies `food.cal × multiplier` — this is correct if `multiplier` is `grams/100`. No change needed in `calcNI`.
+
+#### D2 — `syntheticNIFood` omits `gramsPerPiece`; recent-foods recall regresses to 100g
+
+**File:** `src/components/Nutrition/BarcodeScannerWorkspace.tsx:644-654`
+
+`syntheticNIFood` only sets `gramsPerServing`. It never sets `gramsPerPiece`. When the user recalls this food from the recent-foods list, `resolveGrams("piece", ...)` in `src/utils/niHelpers.ts:16-34` falls back to `food.gramsPerPiece ?? 100`, always 100g, regardless of the original scan's piece weight.
+
+**Fix:** When `servingSizeGrams > 0`, also set `gramsPerPiece: servingSizeGrams` on the `syntheticNIFood` object.
+
+**All call sites:**
+
+| Location | Code | Decision |
+|----------|------|----------|
+| `BarcodeScannerWorkspace.tsx:~647` | `syntheticNIFood` construction, missing `gramsPerPiece` | ADD `gramsPerPiece: servingSizeGrams > 0 ? servingSizeGrams : undefined` |
+
+#### D3 — `extract_piece_weight_g` misses piece-weight for items with `serving_unit="serving"`
+
+**File:** `scripts/food_db_checks.py:200-208`
+
+```python
+if record.get("serving_unit") == "piece" and not is_liquid_or_beverage_item(...):
+    sw = record.get("serving_weight_g")
+    ...
+return None
+```
+
+Products such as `Bikaji - Rasgulla` (`off_8906005502063`) have `serving_unit="serving"` but `serving_size="1 piece (50g)"`. The piece-text is in the `serving_size` string but the branch never fires because `serving_unit != "piece"`.
+
+**Fix:** Add a secondary fallback: when `serving_unit` is `"serving"` (or any non-piece unit) and `serving_size` matches a pattern like `"N piece(s) (Xg)"` or `"N piece(s)"`, extract `X` from the text.
+
+```python
+# Proposed secondary fallback (insert before `return None`):
+import re
+serving_size_str = record.get("serving_size", "") or ""
+m = re.match(r"^\d+\s+pieces?\s*\((\d+(?:\.\d+)?)\s*g\)", serving_size_str, re.IGNORECASE)
+if m and not is_liquid_or_beverage_item(record):
+    return round(float(m.group(1)), 1)
+```
+
+This is a pipeline-only fix. After running the fix, the tiered database generator must be re-run to propagate `gramsPerPiece` into Tier 2 tuples.
+
+**All call sites of `extract_piece_weight_g`:**
+
+| File | Line | Usage | Decision |
+|------|------|-------|----------|
+| `scripts/food_db_checks.py` | definition | Used internally by DB check pipeline | CHANGE — add regex fallback |
+| `scripts/ingest_phase2_expansion.py` | (search for `extract_piece_weight_g` or inline equivalent) | CHECK — may duplicate this logic | Verify and apply same regex |
+| `scripts/generate_tiered_databases.py` | (search for `gramsPerPiece` / `piece_g`) | Consumes `extract_piece_weight_g` output | Re-run after fix |
+
+Enumerate all call sites with `Select-String -Path "scripts\*.py" -Pattern "extract_piece_weight_g"` before editing.
+
+#### D4 — `hasServingSize = false` erases legitimate 100g labelled servings
+
+**File:** `src/utils/offParser.ts:280-282`
+
+```ts
+if (hasServingSize && servingSizeGrams === 100) { hasServingSize = false; }
+```
+
+Any product labelled with a genuine 100g serving (single-serve dahi cups, protein RTDs, ghee sachets) has `hasServingSize` forced to `false`. The UI hides the `"serving"` button, forcing the user to log in grams and manually enter `100`.
+
+**Fix:** Delete lines 280-282 entirely. The `"serving"` option is no more confusing for 100g than for 95g or 105g.
+
+**Downstream:** `hasServingSize` gates the `"serving"` unit button in `BarcodeScannerWorkspace.tsx` near L970 and feeds into `syntheticNIFood` construction. No other call sites set `hasServingSize` to `false` for a valid serving.
+
+**All call sites that read `hasServingSize`:**
+
+Enumerate with `Select-String -Path "src/**" -Pattern "hasServingSize" -Recurse`. Expect: `offParser.ts` (producer), `barcodeCache.ts` (passthrough), `BarcodeScannerWorkspace.tsx` (consumer). Confirm before editing.
+
+**Risk:** If the original intent was to avoid presenting a "serving = 100g" button that is indistinguishable from "per 100g", the fix exposes it. This is intentional — `servingSizeDisplay` (e.g. `"100 ml"` or `"1 cup"`) makes the distinction clear in context.
+
+#### D5 — Calorie/macro ceiling mismatch: parser accepts 950 kcal, write gate rejects > 900 kcal
+
+**Files:**
+- `src/utils/offParser.ts:72` — `MAX_KCAL_PER_100G = 950`
+- `src/utils/barcodeCache.ts:39-40` — `BARCODE_CACHE_MAX_CALORIES = 900; BARCODE_CACHE_MAX_MACRO_GRAMS = 100`
+- `src/utils/barcodeCache.ts:67-74` — `isProductInRange` enforces `<= 900` on write
+- `src/utils/barcodeCache.ts:126-141` — `sanitizeBarcodeCacheDoc` enforces `<= 900` on read
+- `src/utils/firebase.ts:1515` — `isValidBarcodeCacheProduct(product)` gate before Firestore write
+
+**Impact:** Pure ghee (~900 kcal/100g), coconut oil (~862 kcal), and high-fat products up to 950 kcal parse successfully from OFF. The scan displays correct nutrition. But `isValidBarcodeCacheProduct` → `isProductInRange` returns `false` at `firebase.ts:1515` before the write, so the entry is **never written to the shared Firestore cache**. On read, `sanitizeBarcodeCacheDoc` rejects any ghee doc written by another client using different bounds. The user gets correct scan results once but every subsequent scan of that barcode re-fetches live from OFF.
+
+**Fix — client-side (no Firestore rules deploy needed):**
+
+Raise `barcodeCache.ts` constants to match `offParser.ts`:
+
+```ts
+// barcodeCache.ts:39-40
+const BARCODE_CACHE_MAX_CALORIES = 950;   // was 900 — aligns with offParser.ts:72
+const BARCODE_CACHE_MAX_MACRO_GRAMS = 101; // was 100 — aligns with offParser.ts:73
+```
+
+This makes `isProductInRange`, `isValidBarcodeCacheProduct`, and `sanitizeBarcodeCacheDoc` accept the same range the parser already trusts. No `offParser.ts` change needed.
+
+**Fix — Firestore rules (requires manual deploy, separate step):**
+
+`firestore.rules:295-301` and `firestore.rules:310-316` enforce `calories <= 900` and `protein/carbs/fat <= 100`. After raising the client constants, the rules are still more restrictive. Products between 901–950 kcal will be blocked server-side even if the client writes them.
+
+The implementer must:
+1. Update `firestore.rules` to `calories <= 950` and macros `<= 101`.
+2. Run `firebase deploy --only firestore:rules` explicitly (DO NOT deploy automatically; get user confirmation first).
+3. Update `firestore.rules:310-316` (user corrections block) consistently.
+
+**All call sites of `isProductInRange` / `isValidBarcodeCacheProduct`:**
+
+| File | Line | Usage | Decision |
+|------|------|-------|----------|
+| `barcodeCache.ts:67-74` | `isProductInRange` definition | CHANGE constants |
+| `barcodeCache.ts:83-95` | `isValidBarcodeCacheProduct` calls `isProductInRange` | No change — inherits fix |
+| `barcodeCache.ts:126-141` | `sanitizeBarcodeCacheDoc` enforces same constants | CHANGE constants (same file) |
+| `firebase.ts:1515` | `isValidBarcodeCacheProduct(product)` write gate | No change — inherits fix |
+| `firestore.rules:295-301` | Server-side read/write validation | Manual deploy required |
+| `firestore.rules:310-316` | User corrections validation | Manual deploy required |
+
+#### D6 — No offline bundled barcode fallback; `off_890*` Indian items unreachable offline
+
+**File:** `src/components/Nutrition/BarcodeScannerWorkspace.tsx:264-298`
+
+Lookup chain: L1 (localStorage) → L2 (Firestore) → L3 (live OFF API, 8000ms timeout). No fallback to bundled Tier 1/Tier 2 data.
+
+**Root cause:** `niDatabase.ts` exports only `NIFood[]` with no barcode field. `generate_tiered_databases.py` strips `id` and barcode fields when building tuples — no barcode→food index exists in the bundle.
+
+**Impact:** Offline or first-load scan of any `off_890*` Indian barcode fails even though the product is in Tier 2. Example: `off_8906005502063` (Bikaji Rasgulla) is in Tier 2 but unreachable by barcode.
+
+**Fix:** Build a minimal barcode→food lookup index from `off_*` records in the canonical database during generation. Store it as a small JSON file imported by the barcode scanner.
+
+**Specification for the index:**
+
+```ts
+// src/utils/niBarcodeLookup.generated.ts
+// Generated by scripts/generate_barcode_lookup.py
+// Key: barcode string (digits only, no "off_" prefix)
+// Value: NI-compatible object with same shape as NIFood
+export const NI_BARCODE_LOOKUP: Record<string, {
+  name: string; cal: number; pro: number; carb: number; fat: number;
+  category: string; servingG?: number; gramsPerPiece?: number;
+}> = { ... };
+```
+
+**New script:** `scripts/generate_barcode_lookup.py`
+- Reads `docs/data/canonical_food_database_v4.jsonl.gz`.
+- Filters records where `food_id` starts with `off_` and `food_id` matches the barcode format after stripping the prefix.
+- Outputs `src/utils/niBarcodeLookup.generated.ts`.
+- Must be re-run whenever the canonical database is regenerated.
+
+**Integration in `BarcodeScannerWorkspace.tsx`:**
+
+After L2 (Firestore miss) and before L3 (live OFF fetch), add:
+
+```ts
+// L2.5 — offline bundled barcode fallback
+import { NI_BARCODE_LOOKUP } from "../../utils/niBarcodeLookup.generated";
+const digits = barcode.replace(/^off_/, "");
+const bundled = NI_BARCODE_LOOKUP[digits];
+if (bundled) {
+  // Convert to BarcodeCacheDoc-compatible shape and return
+  ...
+}
+```
+
+**Size estimate:** ~890 Indian barcodes × ~100 bytes each ≈ 89 KB additional bundle. Acceptable given existing tier2 shards are already in this range.
+
+**Provenance rule (from AGENTS.md Rule 7):** Every entry in the lookup index must cite `food_id` (the barcode), `food_name`, and `canonical_source` from the database. The generator must write a comment header with snapshot date.
+
+**All new files:**
+
+| File | Type | Action |
+|------|------|--------|
+| `scripts/generate_barcode_lookup.py` | NEW script | Write and test before wiring |
+| `src/utils/niBarcodeLookup.generated.ts` | GENERATED | Output of the new script |
+
+#### D7 — Tier 1 QSR saturation suppresses Tier 2 India results at 15 strong matches
+
+**File:** `src/utils/foodSearch.ts:223,938-958`
+
+```ts
+export const TIER2_SUFFICIENT_STRONG_MATCHES = 15; // L223
+
+export function shouldQueryTier2(query, tier1Results, _debouncedQuery): boolean {
+  ...
+  for (const food of tier1Results) {
+    if (scoreFoodCandidate(food, ctx).isStrongMatch) {
+      strongCount++;
+      if (strongCount >= TIER2_SUFFICIENT_STRONG_MATCHES) {
+        return false; // L952
+      }
+    }
+  }
+  return true;
+}
+```
+
+**Single call site:** `src/components/NISearchBox.tsx:134`
+
+```ts
+if (!shouldQueryTier2(query, tier1Results, debouncedQuery)) {
+  setExtendedResults([]);
+  return;
+}
+```
+
+**Impact:** A query like `"pizza"` returns 15+ strong Tier 1 matches (McDonald's, Domino's, Pizza Hut — all in Tier 1 as confirmed: T1 India+IN = 1,994). `shouldQueryTier2` returns `false`. `setExtendedResults([])` clears Tier 2. `results = tier1Results` (NISearchBox.tsx:151). Tier 2 Indian-specific variants (e.g. `Bikaji`, `Haldiram's` Tier 2 entries) never appear.
+
+**Fix — smallest safe change:**
+
+The threshold of 15 is too low for multi-brand queries. Options:
+
+**Option A (recommended):** Raise `TIER2_SUFFICIENT_STRONG_MATCHES` from `15` to `30`.
+- Probe required: run `searchFoods("pizza")` and `searchFoods("chicken")` on the Tier 1 database and count `isStrongMatch` results. 30 must exceed the realistic maximum for any single query so Tier 2 is always consulted for plausible Indian additions.
+- This one-line change is in `foodSearch.ts:223` only.
+
+**Option B (alternative):** Add a source-aware bypass: always query Tier 2 when any `GLOBAL_SYNONYM_MAP` entry for the query maps to an Indian-specific alias.
+- More complex, more targeted, harder to test.
+
+Recommend Option A. The implementer must probe current Tier 1 strong-match counts for at least `pizza`, `chicken`, `rice`, and `biryani` before choosing the final threshold value and writing it into this spec. Do not invent a threshold from reasoning alone.
+
+---
+
+### FILES IN SCOPE
+
+```text
+src/components/Nutrition/BarcodeScannerWorkspace.tsx   (D1, D2, D6)
+src/utils/offParser.ts                                 (D4)
+src/utils/barcodeCache.ts                              (D5)
+src/utils/firebase.ts                                  (D5 — read only; write gate inherits from barcodeCache.ts)
+src/utils/foodSearch.ts                                (D7)
+scripts/food_db_checks.py                              (D3)
+scripts/generate_barcode_lookup.py                     (D6 — NEW file)
+src/utils/niBarcodeLookup.generated.ts                 (D6 — GENERATED output)
+firestore.rules                                        (D5 — manual deploy, separate step)
+```
+
+Nothing else unless a measured dependency requires it. Stop and document any additional file before modifying it.
+
+---
+
+### DO NOT
+
+- Do NOT modify `src/utils/niHelpers.ts` — `calcNI` and `resolveGrams` are correct. The bugs are upstream.
+- Do NOT modify `src/utils/niDatabase.ts` — `NIFood[]` structure is correct. D6 adds a parallel index, not a schema change.
+- Do NOT modify `generate_tiered_databases.py` for D6 — build a separate `generate_barcode_lookup.py` to keep generation pipelines independent.
+- Do NOT reset, clean, revert, or discard the dirty working tree. Protect all pre-existing changes.
+- Do NOT deploy Firestore rules without explicit user confirmation.
+- Do NOT raise `MAX_KCAL_PER_100G` in `offParser.ts` — it is already the high-water mark. Only the cache constants change.
+- Do NOT modify `android/`, `docs/data/*.jsonl*`, or any file in `src/utils/tier2/` as part of this task.
+- Do NOT touch production test files to make a check pass.
+
+---
+
+### IMPLEMENTATION BATCHES
+
+Implement in this order. Each batch must pass `npm test && npm run lint && npm run build` before the next begins.
+
+**Batch 1 — Piece-unit nutrition accuracy (D1 + D2)**
+
+Files: `src/components/Nutrition/BarcodeScannerWorkspace.tsx`
+
+1. At L220-226: change `multiplier = qty` to `multiplier = (qty * (scannedProduct.servingSizeGrams > 0 ? scannedProduct.servingSizeGrams : 100)) / 100`.
+2. In `syntheticNIFood` construction (~L647): add `gramsPerPiece: servingSizeGrams > 0 ? servingSizeGrams : undefined`.
+
+Both changes are in the same file. Implement together.
+
+**Batch 2 — Serving-size erasure (D4)**
+
+Files: `src/utils/offParser.ts`
+
+Delete L280-282. Run `Select-String -Path "src/**" -Pattern "hasServingSize" -Recurse` to confirm no other consumer depends on the erased behaviour.
+
+**Batch 3 — Cache ceiling alignment (D5 — client only)**
+
+Files: `src/utils/barcodeCache.ts`
+
+Raise `BARCODE_CACHE_MAX_CALORIES` from 900 to 950. Raise `BARCODE_CACHE_MAX_MACRO_GRAMS` from 100 to 101.
+
+Then identify the matching `firestore.rules` lines (L295-301 and L310-316) and prepare the diff for user review. Do NOT deploy without explicit user instruction.
+
+**Batch 4 — Pipeline piece-weight fix (D3)**
+
+Files: `scripts/food_db_checks.py` (and any ingest script that duplicates `extract_piece_weight_g`)
+
+Add the regex fallback for `serving_unit="serving"` with piece text. Re-run the tiered database generator if the pipeline is set up and the database is regenerable in the working tree. If not, document the re-run as a separate step and stop.
+
+**Batch 5 — Offline barcode index (D6)**
+
+Files: `scripts/generate_barcode_lookup.py` (NEW), `src/utils/niBarcodeLookup.generated.ts` (GENERATED), `src/components/Nutrition/BarcodeScannerWorkspace.tsx`
+
+1. Write `generate_barcode_lookup.py`. Run it and verify output size and record count.
+2. Wire the lookup into `BarcodeScannerWorkspace.tsx` between L2 and L3.
+
+**Batch 6 — Tier 2 threshold (D7)**
+
+Files: `src/utils/foodSearch.ts`
+
+Probe Tier 1 strong-match counts for `pizza`, `chicken`, `rice`, `biryani`, `dosa` before changing anything. Choose a threshold ≥ the highest measured strong-match count + 5. Change `TIER2_SUFFICIENT_STRONG_MATCHES` to that value. The NISearchBox.tsx call site needs no change — it inherits the new threshold automatically.
+
+---
+
+### TRAPS
+
+- `BarcodeScannerWorkspace.tsx` line numbers drift between sessions. Verify exact line numbers with `Select-String` before every edit.
+- `syntheticNIFood` is used to populate recent foods. Adding `gramsPerPiece` there must not break the `NIFood` type contract. Verify `NIFood` in `src/types.ts` already has `gramsPerPiece?: number` as an optional field — it does (confirmed L170-179 of types.ts).
+- `extract_piece_weight_g` has the form `if serving_unit == "piece"`. The fix adds an `elif` or secondary `if` before `return None`. Never collapse the existing `"piece"` branch — it still handles explicit piece-unit records correctly.
+- D5 is two changes with different authorization levels. The `barcodeCache.ts` change requires no special authorization. The `firestore.rules` change requires explicit user confirmation before deploy. Keep them in separate git commits or at minimum document them separately in the disclosure.
+- For D6, the barcode in the canonical DB is in the `food_id` field as `off_<digits>`. Strip the `off_` prefix to match the raw scanner barcode string. EAN-13 barcodes are 13 digits. Verify alignment against `isValidBarcodeFormat` in `barcodeCache.ts:52-53` (`/^[0-9]{8,14}$/`).
+- For D7, probe actual counts — do not use the threshold 30 without measuring. If `searchFoods("pizza", NI_CORE_DATABASE)` already returns fewer than 15 strong matches, the defect may be less acute than assumed. But the threshold should still be at least 25 to give headroom.
+- `isStrongMatch` requires `!isFuzzyMatch && !isIncidentalSub && (exactCanonicalMatch || exactNormalizedMatch || exactSynonymMatch || exactPrefixMatch || wordBoundaryPos !== -1)` (foodSearch.ts:746-753). Fuzzy and incidental-substring matches are excluded from the count, which is correct. The probe must count only `isStrongMatch === true` results.
+
+---
+
+### ACCEPTANCE
+
+Reply with these headings, in order, real pasted output only:
+
+```text
+### Batch verification
+
+#### Batch 1 (D1 + D2)
+Targeted code diff for BarcodeScannerWorkspace.tsx — multiplier formula and gramsPerPiece addition.
+npm test (all pass)
+npm run lint
+npm run build
+
+#### Batch 2 (D4)
+Targeted code diff — deleted lines 280-282 from offParser.ts.
+Select-String output for hasServingSize (all call sites listed).
+npm test
+npm run lint
+npm run build
+
+#### Batch 3 (D5 — client)
+Targeted code diff — barcodeCache.ts constants.
+firestore.rules diff (DO NOT deploy — paste diff only, await user confirmation).
+npm test
+npm run lint
+npm run build
+
+#### Batch 4 (D3)
+Targeted code diff — food_db_checks.py regex fallback.
+Manual test: python -c "from scripts.food_db_checks import extract_piece_weight_g; ..." showing 50.0 for the Bikaji Rasgulla record.
+(Or inline equivalent probe showing the fix works.)
+npm test
+npm run lint
+npm run build
+
+#### Batch 5 (D6)
+generate_barcode_lookup.py run output: record count, file size, first 5 entries.
+Targeted diff for BarcodeScannerWorkspace.tsx — L2.5 offline fallback.
+npm test
+npm run lint
+npm run build
+
+#### Batch 6 (D7)
+Probe output: strong-match counts for pizza / chicken / rice / biryani / dosa in Tier 1.
+Chosen TIER2_SUFFICIENT_STRONG_MATCHES value with justification.
+Targeted code diff — foodSearch.ts:223 only.
+npm test
+npm run lint
+npm run build
+
+### Mutation verification
+
+Mutation 1: In BarcodeScannerWorkspace.tsx, revert multiplier to `multiplier = qty`.
+Expected: test verifying 50g piece (1 piece × 50g serving) logs 25 kcal fails; instead logs 50 kcal.
+Observed: <paste failing test output>
+Business impact: Every piece-unit barcode scan logs 100g worth of calories regardless of actual piece weight.
+
+Mutation 2: In BarcodeScannerWorkspace.tsx, remove gramsPerPiece from syntheticNIFood.
+Expected: test verifying recent-food recall of a 50g piece item uses 50g gramsPerPiece fails.
+Observed: <paste failing test output>
+Business impact: Recent-food piece recall always uses 100g fallback.
+
+Mutation 3: In offParser.ts, re-add `if (hasServingSize && servingSizeGrams === 100) { hasServingSize = false; }`.
+Expected: test verifying hasServingSize=true is preserved for a 100g serving fails.
+Observed: <paste failing test output>
+Business impact: Products with legitimate 100g servings hide the "serving" unit option.
+
+Mutation 4: In barcodeCache.ts, change BARCODE_CACHE_MAX_CALORIES back to 900.
+Expected: test verifying a 920 kcal/100g product is accepted by isValidBarcodeCacheProduct fails.
+Observed: <paste failing test output>
+Business impact: Ghee, coconut oil, and similar high-fat Indian staples are never written to the shared barcode cache.
+
+Mutation 5: In foodSearch.ts, change TIER2_SUFFICIENT_STRONG_MATCHES to 1.
+Expected: test verifying shouldQueryTier2 returns true for a query with 10 strong Tier 1 matches fails (returns false instead).
+Observed: <paste failing test output>
+Business impact: Tier 2 is suppressed after a single Tier 1 hit, hiding most Indian Tier 2 results.
+
+### git status --short
+<paste real output — only files in scope and READY_TASKS.md may appear; no tier2 shards, no android/, no docs/data/>
+```
+
+---
+
+### DISCLOSURE
+
+**Files modified by this spec task:** `.agents/READY_TASKS.md` only.
+
+**Temporary files:** None.
+
+**Implementation:** None.
+
+**Firebase:** Not accessed or modified. Firestore rules change flagged as requiring manual user-authorized deploy.
+
+**Unverified:** D7 threshold value is not yet measured. The spec requires the implementer to probe Tier 1 strong-match counts before choosing a final threshold. All other defects are verified against current code.
+
+**Verification:** All seven defects were independently verified against the current working tree in this session. File:line references checked against code read this session, not prior audit reports.
+
+---
+
 ### Task 43 — Replace journey-relative week numbering with canonical Monday–Sunday calendar weeks
 
 **Status:** OPEN — specification written 2026-09-06 after independent repository audit + Anti-Gravity audit reconciliation. No implementation performed.

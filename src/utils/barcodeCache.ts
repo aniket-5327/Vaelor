@@ -36,8 +36,8 @@ export interface BarcodeCacheDoc extends BarcodeCacheProduct {
 }
 
 const BARCODE_FORMAT_REGEX = /^[0-9]{8,14}$/;
-const BARCODE_CACHE_MAX_CALORIES = 900;
-const BARCODE_CACHE_MAX_MACRO_GRAMS = 100;
+const BARCODE_CACHE_MAX_CALORIES = 950;
+const BARCODE_CACHE_MAX_MACRO_GRAMS = 101;
 // `name` is rendered directly as a React child on the scan screen. Real OFF
 // product names top out around 100 characters; anything longer is corruption or
 // a deliberate attempt to wreck the UI for every user who scans that barcode.

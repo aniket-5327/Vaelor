@@ -292,13 +292,13 @@ service cloud.firestore {
         && request.resource.data.source in ['off', 'user_correction']
         && barcodeStringsValid()
         && request.resource.data.calories is number
-        && request.resource.data.calories >= 0 && request.resource.data.calories <= 900
+        && request.resource.data.calories >= 0 && request.resource.data.calories <= 950
         && request.resource.data.protein is number
-        && request.resource.data.protein >= 0 && request.resource.data.protein <= 100
+        && request.resource.data.protein >= 0 && request.resource.data.protein <= 101
         && request.resource.data.carbs is number
-        && request.resource.data.carbs >= 0 && request.resource.data.carbs <= 100
+        && request.resource.data.carbs >= 0 && request.resource.data.carbs <= 101
         && request.resource.data.fat is number
-        && request.resource.data.fat >= 0 && request.resource.data.fat <= 100;
+        && request.resource.data.fat >= 0 && request.resource.data.fat <= 101;
 
       allow update: if request.auth != null
         && barcode.matches('^[0-9]{8,14}$')
@@ -307,13 +307,13 @@ service cloud.firestore {
         && request.resource.data.source in ['off', 'user_correction']
         && barcodeStringsValid()
         && request.resource.data.calories is number
-        && request.resource.data.calories >= 0 && request.resource.data.calories <= 900
+        && request.resource.data.calories >= 0 && request.resource.data.calories <= 950
         && request.resource.data.protein is number
-        && request.resource.data.protein >= 0 && request.resource.data.protein <= 100
+        && request.resource.data.protein >= 0 && request.resource.data.protein <= 101
         && request.resource.data.carbs is number
-        && request.resource.data.carbs >= 0 && request.resource.data.carbs <= 100
+        && request.resource.data.carbs >= 0 && request.resource.data.carbs <= 101
         && request.resource.data.fat is number
-        && request.resource.data.fat >= 0 && request.resource.data.fat <= 100
+        && request.resource.data.fat >= 0 && request.resource.data.fat <= 101
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly([
                'barcode', 'schemaVersion',

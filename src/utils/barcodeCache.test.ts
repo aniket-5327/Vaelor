@@ -45,21 +45,40 @@ describe("barcodeCache.ts", () => {
       nutritionUnavailable: false,
     };
 
-    it("evaluates calories boundary (cap = 900)", () => {
+    it("evaluates calories boundary (cap = 950, aligned with offParser)", () => {
       expect(isProductInRange({ ...validProduct, calories: 900 })).toBe(true);
-      expect(isProductInRange({ ...validProduct, calories: 901 })).toBe(false);
+      expect(isProductInRange({ ...validProduct, calories: 920 })).toBe(true);
+      expect(isProductInRange({ ...validProduct, calories: 950 })).toBe(true);
+      expect(isProductInRange({ ...validProduct, calories: 951 })).toBe(false);
       expect(isProductInRange({ ...validProduct, calories: -1 })).toBe(false);
     });
 
-    it("evaluates protein, carbs, fat macro boundaries (cap = 100g each)", () => {
+    it("evaluates protein, carbs, fat macro boundaries (cap = 101g each, aligned with offParser)", () => {
       expect(isProductInRange({ ...validProduct, protein: 100 })).toBe(true);
-      expect(isProductInRange({ ...validProduct, protein: 101 })).toBe(false);
+      expect(isProductInRange({ ...validProduct, protein: 101 })).toBe(true);
+      expect(isProductInRange({ ...validProduct, protein: 102 })).toBe(false);
 
       expect(isProductInRange({ ...validProduct, carbs: 100 })).toBe(true);
-      expect(isProductInRange({ ...validProduct, carbs: 101 })).toBe(false);
+      expect(isProductInRange({ ...validProduct, carbs: 101 })).toBe(true);
+      expect(isProductInRange({ ...validProduct, carbs: 102 })).toBe(false);
 
       expect(isProductInRange({ ...validProduct, fat: 100 })).toBe(true);
-      expect(isProductInRange({ ...validProduct, fat: 101 })).toBe(false);
+      expect(isProductInRange({ ...validProduct, fat: 101 })).toBe(true);
+      expect(isProductInRange({ ...validProduct, fat: 102 })).toBe(false);
+    });
+
+    it("accepts 920–950 kcal high-fat products (e.g. ghee) on write gate and rejects > 950 kcal", () => {
+      const ghee = {
+        ...validProduct,
+        name: "Amul Pure Ghee",
+        calories: 920,
+        protein: 0,
+        carbs: 0,
+        fat: 100,
+      };
+      expect(isValidBarcodeCacheProduct(ghee)).toBe(true);
+      expect(isValidBarcodeCacheProduct({ ...ghee, calories: 950, fat: 101 })).toBe(true);
+      expect(isValidBarcodeCacheProduct({ ...ghee, calories: 951 })).toBe(false);
     });
 
     it("isValidBarcodeCacheProduct checks name length and validity (cap = 200)", () => {
@@ -125,6 +144,23 @@ describe("barcodeCache.ts", () => {
       expect(sanitized?.hasServingSize).toBe(true);
     });
 
+    it("accepts 950 kcal / 101g macro documents on cache read and rejects > 950 kcal / > 101g", () => {
+      const atCap = sanitizeBarcodeCacheDoc(
+        { ...rawValidDoc, name: "Pure Ghee", calories: 950, protein: 0, carbs: 0, fat: 101 },
+        "12345678"
+      );
+      expect(atCap).not.toBeNull();
+      expect(atCap?.calories).toBe(950);
+      expect(atCap?.fat).toBe(101);
+
+      expect(
+        sanitizeBarcodeCacheDoc({ ...rawValidDoc, calories: 951, protein: 0, carbs: 0, fat: 100 }, "12345678")
+      ).toBeNull();
+      expect(
+        sanitizeBarcodeCacheDoc({ ...rawValidDoc, calories: 900, protein: 0, carbs: 0, fat: 102 }, "12345678")
+      ).toBeNull();
+    });
+
     it("returns null for non-object, missing name, or poisoned name (object as name)", () => {
       expect(sanitizeBarcodeCacheDoc(null, "12345678")).toBeNull();
       expect(sanitizeBarcodeCacheDoc(undefined, "12345678")).toBeNull();
@@ -135,7 +171,7 @@ describe("barcodeCache.ts", () => {
     });
 
     it("returns null when macros are out of range or malformed", () => {
-      expect(sanitizeBarcodeCacheDoc({ ...rawValidDoc, calories: 950 }, "12345678")).toBeNull();
+      expect(sanitizeBarcodeCacheDoc({ ...rawValidDoc, calories: 951 }, "12345678")).toBeNull();
       expect(sanitizeBarcodeCacheDoc({ ...rawValidDoc, protein: "15" }, "12345678")).toBeNull(); // string macro
       expect(sanitizeBarcodeCacheDoc({ ...rawValidDoc, fat: -1 }, "12345678")).toBeNull();
     });
