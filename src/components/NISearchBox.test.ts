@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   searchFoods,
   searchFoodsAsync,
+  shouldQueryTier2,
   mergeAndDeduplicateFoods,
   normalizeSearchText,
   compactSearchText,
@@ -104,6 +105,12 @@ describe("NISearchBox & FoodSearch Normalization and Ranking Test Suite", () => 
       expect(searchFoods("dahi").some(r => r.name.toLowerCase().includes("curd") || r.name.toLowerCase().includes("dahi") || r.name.toLowerCase().includes("yogurt"))).toBe(true);
       expect(searchFoods("sambhar").some(r => r.name.toLowerCase().includes("sambar"))).toBe(true);
       expect(searchFoods("ghee").some(r => r.name.toLowerCase().includes("ghee") || r.name.toLowerCase().includes("butter"))).toBe(true);
+      expect(searchFoods("arhar").some(r => r.name.toLowerCase().includes("pigeon pea"))).toBe(true);
+      expect(searchFoods("gobhi").some(r => r.name.toLowerCase().includes("cauliflower"))).toBe(true);
+      expect(searchFoods("doodhi").some(r => r.name.toLowerCase().includes("bottle gourd"))).toBe(true);
+      expect(searchFoods("puchka").some(r => r.name.toLowerCase().includes("pani puri"))).toBe(true);
+      expect(searchFoods("ajwain").some(r => r.name.toLowerCase().includes("omum"))).toBe(true);
+      expect(searchFoods("steamed rice").some(r => /rice|chawal/i.test(r.name))).toBe(true);
     });
 
     it("resolves Western and Asian aliases (hummus, falafel, edamame)", () => {
@@ -207,6 +214,251 @@ describe("NISearchBox & FoodSearch Normalization and Ranking Test Suite", () => 
       expect(merged.length).toBe(2);
       expect(merged[0].cal).toBe(165); // Canonical Tier 1 item retained
       expect(merged[1].name).toBe("Chicken Breast Stuffed With Cheese");
+    });
+  });
+
+  describe("Group 9: Database Remediation, Contamination Guards & Indian Brand Precision", () => {
+    it("eliminates fuzzy contamination across Pintola, Milky Mist, MTR, iD Fresh, Nandini, and Mother Dairy", async () => {
+      const pintola = await searchFoodsAsync("Pintola");
+      expect(pintola.length).toBe(4);
+      expect(pintola.every(r => r.name.toLowerCase().startsWith("pintola"))).toBe(true);
+      expect(pintola.some(r => /\bpinto\b|pithla/i.test(r.name))).toBe(false);
+
+      const milkyMist = await searchFoodsAsync("Milky Mist");
+      expect(milkyMist.length).toBe(1);
+      expect(milkyMist[0].name).toBe("Milky Mist - Skyr High Protein Plain Yoghurt");
+
+      const mtr = await searchFoodsAsync("MTR");
+      expect(mtr.length).toBe(6);
+      expect(mtr.some(r => /stormtrooper/i.test(r.name))).toBe(false);
+
+      const idFresh = await searchFoodsAsync("iD Fresh");
+      expect(idFresh.length).toBeGreaterThanOrEqual(1);
+      expect(idFresh[0].name).toBe("iD Fresh - Protein Idly Ready Mix");
+      expect(idFresh.some(r => /florida|slider|kidfresh/i.test(r.name))).toBe(false);
+
+      const nandini = await searchFoodsAsync("Nandini");
+      expect(nandini.length).toBeGreaterThanOrEqual(3);
+      expect(nandini.every(r => r.name.toLowerCase().includes("nandini"))).toBe(true);
+
+      const motherDairy = await searchFoodsAsync("Mother Dairy");
+      expect(motherDairy.length).toBeGreaterThanOrEqual(5);
+      expect(motherDairy.every(r => r.name.toLowerCase().includes("mother dairy"))).toBe(true);
+    });
+
+    it("returns verified Indian brand results for Tata Sampann, Yoga Bar, The Whole Truth, and Bikaji", async () => {
+      const tata = await searchFoodsAsync("Tata Sampann");
+      expect(tata.length).toBeGreaterThanOrEqual(3);
+      expect(tata.every(r => r.name.toLowerCase().includes("tata sampann"))).toBe(true);
+
+      const yoga = await searchFoodsAsync("Yoga Bar");
+      expect(yoga.length).toBeGreaterThanOrEqual(3);
+      expect(yoga.every(r => r.name.toLowerCase().includes("yoga bar"))).toBe(true);
+
+      const twt = await searchFoodsAsync("The Whole Truth");
+      expect(twt.length).toBeGreaterThanOrEqual(9);
+      expect(twt.slice(0, 9).every(r => r.name.toLowerCase().startsWith("the whole truth"))).toBe(true);
+
+      const bikaji = await searchFoodsAsync("Bikaji");
+      expect(bikaji.length).toBeGreaterThanOrEqual(5);
+      expect(bikaji.every(r => r.name.toLowerCase().includes("bikaji"))).toBe(true);
+    });
+
+    it("preserves prefix and short-token search utility for ram, tea, egg, and fixed categories", async () => {
+      const ramResults = await searchFoodsAsync("ram");
+      expect(ramResults.length).toBeGreaterThanOrEqual(5);
+      expect(ramResults.some(r => r.name.toLowerCase().includes("ramen"))).toBe(true);
+
+      const teaResults = await searchFoodsAsync("tea");
+      expect(teaResults.length).toBeGreaterThan(5);
+      expect(teaResults[0].name.toLowerCase()).toContain("tea");
+
+      const paneerLow = searchFoods("Paneer (low-sodium)");
+      expect(paneerLow.some(r => r.name === "Paneer (low-sodium)")).toBe(true);
+
+      const dominos = await searchFoodsAsync("Domino's");
+      expect(dominos.some(r => /pizza/i.test(r.name) && r.category === "Fast Food / Rest.")).toBe(true);
+      expect(dominos.some(r => /pizza/i.test(r.name) && r.category === "Dairy")).toBe(false);
+
+      const mcdonalds = await searchFoodsAsync("McDonald's");
+      expect(mcdonalds.some(r => /cheeseburger|hamburger|quarter pounder|mcnugget/i.test(r.name) && r.category === "Fast Food / Rest.")).toBe(true);
+      expect(mcdonalds.some(r => /cheeseburger|quarter pounder/i.test(r.name) && r.category === "Dairy")).toBe(false);
+    });
+  });
+
+  describe("Group 8: Compacted Brand Matching, Relevance-Aware Tier 2 Gate & Re-Ranking", () => {
+    it("matches whitespace-compacted brand queries like MuscleBlaze, IndiaGate, and ParleG", async () => {
+      const mbSync = searchFoods("MuscleBlaze");
+      expect(mbSync.length).toBe(1);
+      expect(mbSync[0].name).toBe("Muscle Blaze - Biozyme whey protein");
+
+      const mbAsync = await searchFoodsAsync("MuscleBlaze");
+      expect(mbAsync.length).toBe(2);
+      expect(mbAsync[0].name).toBe("Muscle Blaze - Biozyme whey protein");
+      expect(mbAsync[1].name).toBe("Muscle Blaze - Whey Protein 90% isolated");
+
+      const mbWheyAsync = await searchFoodsAsync("MuscleBlaze whey");
+      expect(mbWheyAsync.length).toBe(2);
+      expect(mbWheyAsync.map(r => r.name)).toContain("Muscle Blaze - Biozyme whey protein");
+
+      const indiaGateAsync = await searchFoodsAsync("IndiaGate");
+      expect(indiaGateAsync.length).toBe(10);
+      expect(indiaGateAsync[0].name).toMatch(/india\s*gate/i);
+      expect(indiaGateAsync.map(r => r.name)).toContain("India Gate - Sella Basmati Rice");
+      expect(indiaGateAsync.map(r => r.name)).toContain("Indiagate - Basmati Rice");
+      expect(indiaGateAsync.map(r => r.name)).toContain("India Gate Basmati Rice Premium");
+      expect(indiaGateAsync.filter(r => /rice/i.test(r.name)).every(r => r.category === "Carbs")).toBe(true);
+      expect(indiaGateAsync.some(r => /rice/i.test(r.name) && r.category === "Beverages")).toBe(false);
+
+      const parleGAsync = await searchFoodsAsync("ParleG");
+      expect(parleGAsync.length).toBe(4);
+      expect(parleGAsync.map(r => r.name)).toContain("Parle-G Glucose Biscuit");
+      expect(parleGAsync.map(r => r.name)).toContain("Parle-G Royale");
+    });
+
+    it("guards compacted multi-word matching at MIN_COMPACT_COMPOUND_LENGTH = 4 (3 vs 4 chars) and avoids cross-word false positives", () => {
+      const boundaryDb: NIFood[] = [
+        { name: "La Vie Butter", cal: 717, pro: 0.9, carb: 0.1, fat: 81, category: "Dairy" },
+        { name: "White Rice (cooked)", cal: 130, pro: 2.7, carb: 28, fat: 0.3, category: "Carbs" },
+        { name: "Butter Ice Cream", cal: 250, pro: 3, carb: 25, fat: 15, category: "Dairy" },
+        { name: "Masala Chai", cal: 95, pro: 2.5, carb: 14, fat: 3, category: "Beverages" },
+        { name: "Mocha Iced Latte", cal: 140, pro: 4, carb: 20, fat: 4.5, category: "Beverages" }
+      ];
+
+      // Boundary guard: 3-char "lav" MUST NOT compact-match across "La" + "Vie", whereas 4-char "lavi" MUST match
+      expect(searchFoods("lav", boundaryDb)).toEqual([]);
+      expect(searchFoods("lavi", boundaryDb).map(r => r.name)).toEqual(["La Vie Butter"]);
+
+      // Word-alignment guard: "rice" must not compact-match mid-word across "Butter Ice Cream", nor "chai" across "Mocha Iced Latte"
+      expect(searchFoods("rice", boundaryDb).map(r => r.name)).toEqual(["White Rice (cooked)"]);
+      expect(searchFoods("chai", boundaryDb).map(r => r.name)).toEqual(["Masala Chai"]);
+    });
+
+    it("triggers Tier 2 for Amul (< 15 strong hits) and Pintola (23 fuzzy-only Tier 1 hits)", async () => {
+      const amulT1 = searchFoods("Amul");
+      expect(amulT1.length).toBe(8);
+      expect(shouldQueryTier2("Amul", amulT1)).toBe(true);
+
+      const amulAsync = await searchFoodsAsync("Amul");
+      expect(amulAsync.length).toBe(12);
+      expect(amulAsync[0].name).toBe("Amul Gold Milk");
+      expect(amulAsync.map(r => r.name)).toContain("Amul - Cheese slices");
+      expect(amulAsync.map(r => r.name)).toContain("Amul Cool KoKo");
+
+      const pintolaT1 = searchFoods("Pintola");
+      expect(pintolaT1.length).toBe(0);
+      expect(shouldQueryTier2("Pintola", pintolaT1)).toBe(true);
+
+      const pintolaAsync = await searchFoodsAsync("Pintola");
+      expect(pintolaAsync.length).toBe(4);
+      expect(pintolaAsync.every(r => r.name.toLowerCase().startsWith("pintola"))).toBe(true);
+    });
+
+    it("enforces TIER2_SUFFICIENT_STRONG_MATCHES = 15 boundary on both sides (14 vs 15 strong hits)", () => {
+      const mkAmulItems = (count: number): NIFood[] =>
+        Array.from({ length: count }, (_, i) => ({
+          name: `Amul Product ${i + 1}`,
+          cal: 100,
+          pro: 5,
+          carb: 10,
+          fat: 3,
+          category: "Dairy"
+        }));
+
+      // Boundary guards around threshold 15
+      expect(shouldQueryTier2("Amul", mkAmulItems(14))).toBe(true);
+      expect(shouldQueryTier2("Amul", mkAmulItems(15))).toBe(false);
+    });
+
+    it("re-ranks merged results so exact Tier 2 matches outrank irrelevant fuzzy/incidental Tier 1 hits while preserving Tier 1 duplicates", async () => {
+      const milkyMistAsync = await searchFoodsAsync("Milky Mist");
+      expect(milkyMistAsync.length).toBe(1);
+      expect(milkyMistAsync[0].name).toBe("Milky Mist - Skyr High Protein Plain Yoghurt");
+
+      const myFitnessAsync = await searchFoodsAsync("MyFitness");
+      expect(myFitnessAsync.length).toBe(12);
+      expect(myFitnessAsync[0].name).toBe("My fitness - Chocolate Peanut Butter");
+      expect(myFitnessAsync.every(r => /my\s*fitness/i.test(r.name))).toBe(true);
+
+      const mtrAsync = await searchFoodsAsync("MTR");
+      expect(mtrAsync.length).toBe(6);
+      expect(mtrAsync.some(r => r.name.toLowerCase().includes("stormtrooper"))).toBe(false);
+
+      // Exact Tier 2 Pintola record suppresses and outranks fuzzy Tier 1 Pinto/Pithla records when merged with query
+      const pintolaT1Fuzzy: NIFood[] = [
+        { name: "Pinto Beans (cooked)", cal: 143, pro: 9, carb: 26, fat: 0.7, category: "Carbs" },
+        { name: "Pithla", cal: 110, pro: 5, carb: 12, fat: 4.5, category: "Indian" }
+      ];
+      expect(shouldQueryTier2("Pintola", pintolaT1Fuzzy)).toBe(true);
+      const pintolaT2Exact: NIFood = {
+        name: "Pintola - All Natural Peanut Butter",
+        cal: 632,
+        pro: 30,
+        carb: 18,
+        fat: 49,
+        category: "Fats & Nuts"
+      };
+      const mergedPintola = mergeAndDeduplicateFoods(pintolaT1Fuzzy, [pintolaT2Exact], "Pintola");
+      expect(mergedPintola[0].name).toBe("Pintola - All Natural Peanut Butter");
+      expect(mergedPintola.some(r => r.name === "Pinto Beans (cooked)")).toBe(false);
+
+      // Duplicate food with identical normalized name strictly keeps Tier 1 nutritional values even when query is supplied
+      const t1Dup: NIFood[] = [
+        { name: "Chicken Breast (cooked)", cal: 165, pro: 31, carb: 0, fat: 3.6, category: "Protein" }
+      ];
+      const t2Dup: NIFood[] = [
+        { name: "chicken breast (cooked)", cal: 199, pro: 25, carb: 0, fat: 8.0, category: "Protein" }
+      ];
+      const mergedDup = mergeAndDeduplicateFoods(t1Dup, t2Dup, "Chicken Breast");
+      expect(mergedDup.length).toBe(1);
+      expect(mergedDup[0].cal).toBe(165);
+    });
+
+    it("preserves fast paths and ranking for foundational staples (paneer, Chicken Breast, Eggs, Rice, Oats)", async () => {
+      const staples: Array<[string, string]> = [
+        ["paneer", "Paneer (low-fat)"],
+        ["Chicken Breast", "Chicken Breast (cooked)"],
+        ["Eggs", "Eggs (whole)"],
+        ["Rice", "Brown Rice (cooked)"],
+        ["Oats", "Oats (dry)"]
+      ];
+
+      for (const [query, expectedTop] of staples) {
+        const t0 = performance.now();
+        const t1 = searchFoods(query);
+        const syncElapsed = performance.now() - t0;
+
+        expect(t1.length).toBe(40);
+        expect(t1[0].name).toBe(expectedTop);
+        expect(shouldQueryTier2(query, t1)).toBe(false);
+        expect(syncElapsed).toBeLessThan(50);
+
+        const asyncRes = await searchFoodsAsync(query);
+        expect(asyncRes.length).toBe(40);
+        expect(asyncRes[0].name).toBe(expectedTop);
+      }
+    });
+
+    it("D7: does not let Fast Food / Rest. Tier 1 saturation suppress Tier 2 lookup (e.g. pizza)", async () => {
+      const pizzaT1 = searchFoods("pizza");
+      expect(pizzaT1.length).toBe(40);
+      expect(shouldQueryTier2("pizza", pizzaT1)).toBe(true);
+
+      const pizzaAsync = await searchFoodsAsync("pizza");
+      expect(pizzaAsync.length).toBe(40);
+      const t1Names = new Set(pizzaT1.map(f => f.name.toLowerCase()));
+      expect(pizzaAsync.some(f => !t1Names.has(f.name.toLowerCase()))).toBe(true);
+
+      // Synthetic QSR saturation check: 20 Fast Food / Rest. strong matches still query Tier 2
+      const qsrSaturated: NIFood[] = Array.from({ length: 20 }, (_, i) => ({
+        name: `Chain Pizza ${i + 1}`,
+        cal: 260,
+        pro: 11,
+        carb: 30,
+        fat: 10,
+        category: "Fast Food / Rest."
+      }));
+      expect(shouldQueryTier2("pizza", qsrSaturated)).toBe(true);
     });
   });
 });

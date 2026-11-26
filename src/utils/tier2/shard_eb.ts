@@ -1,15 +1,21 @@
 import { NIFood } from "../../types";
 
-type RawTuple = [string, number, number, number, number, string, number];
+type RawTuple = [string, number, number, number, number, string, number, number?];
 
 const RAW: RawTuple[] = JSON.parse(`[["Ebly - L’original",135.0,4.7,27.0,0.5,"Beverages",100.0],["Ebly - Vorgegarte Weizenkörner",340.0,9.6,68.6,1.5,"Beverages",100.0],["Ebara - Japanese Ramen Soup Soy Sauce",83.3,3.3,10.0,3.3,"Fast Food / Rest.",30.0],["Ebara - E-Basic Japanese Ramen Soup Pork",150.0,6.7,10.0,8.3,"Protein",30.0],["Ebly - Bio couscous quinoa et graine de lin",120.0,3.8,23.0,1.3,"Beverages",100.0],["Ebly - Quinoa lentilles",132.0,5.3,23.0,1.3,"Carbs",136.0],["Ebly - Céréales et quinoa",218.0,7.4,44.0,1.0,"Carbs",62.0],["EBLY - Trio de lentilles",161.0,9.4,26.0,0.7,"Carbs",50.0],["Ebly - Mélanges de céréales",130.0,4.4,26.0,0.6,"Beverages",65.0],["Ebly - Couscous en perle",123.0,4.2,25.0,0.5,"Carbs",100.0],["Ebly - Céréales et lentilles",133.0,5.7,25.0,0.5,"Carbs",300.0],["Ebly - Blé",219.0,7.6,44.0,0.8,"Carbs",62.5],["Ebrard, Fromagerie Ebrard - Tomme du Champsaur.",315.0,26.5,1.9,22.3,"Dairy",100.0],["Ebly carrefour",210.0,8.6,37.0,1.5,"Carbs",60.0],["Ebly - Blé Gourmand",135.0,4.7,26.9,0.5,"Carbs",100.0],["Ebly - Blé pré-cuit",135.0,4.7,26.9,0.5,"Beverages",100.0],["Ebly couscous et quinoa",131.0,4.5,26.0,0.6,"Carbs",100.0],["Ebly",135.2,4.6,27.2,0.4,"Carbs",162.0],["Ebly - Zartweizen",135.0,4.7,27.0,0.5,"Carbs",62.5],["Eberswalder - Vegetarios",216.0,10.0,2.8,18.0,"Beverages",3.0],["EB - Eggs",120.0,12.0,0.0,8.0,"Protein",50.0],["Eban's Bakehouse - Vegan Chocolate Chip Cookie",421.1,3.5,64.9,19.3,"Snacks",57.0],["Eban's - White Chocolate Cherry Oatmeal Cookie",421.1,7.0,64.9,15.8,"Snacks",57.0],["Eby Manor - 4.8% Whole Milk Non-Homogenized",80.0,4.0,5.6,4.8,"Dairy",125.0],["Eby Manor - 4% Chocolate Milk",104.0,3.2,13.6,4.0,"Dairy",125.0],["Eby Manor - 4.8% Non-homogenized Milk",80.0,3.6,5.6,4.8,"Dairy",250.0],["Eby Farms - 4% Chocolate Milk",92.0,3.6,10.4,3.6,"Dairy",250.0],["Ebly - L'orignal",216.0,7.5,43.0,0.7,"Beverages",100.0],["EBM, Naturgut, Penny - Bio Weizenmehl T 1050",338.0,11.0,69.0,1.1,"Beverages",100.0],["EBERSWALDER - RÄUCHERLING gepökelt & geräuchert",114.0,22.6,1.1,2.1,"Carbs",50.0],["Eberswalder - Paprikalyoner, Kantenstücke",243.0,10.0,1.3,22.0,"Carbs",100.0],["Ebly bio couscous, quinoa & graines de lin",120.0,3.8,23.0,1.3,"Carbs",100.0],["Ebicen",104.0,1.9,17.0,3.0,"Carbs",25.0],["Eberswalder - Würstchen in zarter Eigenhaut",234.0,13.7,0.5,19.7,"Carbs",100.0],["Ebro Foods, Panzani - Spaghetti qualité supérieure 500g",361.0,12.0,72.0,2.0,"Beverages",100.0],["Ebro Foods, Panzani - Spaghetti (Offre Economique)",365.2,13.0,72.0,2.0,"Beverages",100.0],["Ebro Foods, Panzani - Coquillettes",361.0,12.0,72.0,2.0,"Beverages",100.0],["Ebro Foods, Panzani - Spaghetti N°3 (Offre Économique)",365.2,13.0,72.0,2.0,"Beverages",100.0],["Ebro Foods, Panzani - Gnocchi à Poêler",169.7,3.7,37.0,0.3,"Beverages",150.0],["Ebro Foods, Panzani - Torti à Poêler",360.0,12.0,72.0,1.7,"Beverages",100.0],["Ebro Foods, Panzani - Penne à Poêler (Cuisson 7 min)",359.9,12.0,72.0,1.7,"Beverages",400.0],["Ebro Foods, Panzani - Torti",365.0,13.0,72.0,2.0,"Beverages",100.0],["Ebro Foods, Panzani, Panzani les 3 Minutes - Macaroni 3 minutes",361.0,12.0,72.0,2.0,"Beverages",100.0],["Ebro Foods, Panzani, Panzani les 3 Minutes - 3 Minuten 6x",361.0,12.0,72.0,2.0,"Beverages",100.0],["Ebro Foods, Panzani, Regia - RG CS MOY 500G",369.0,13.2,72.9,2.0,"Beverages",100.0],["Ebro Foods, Panzani, Regia - Regia couscous moyen 1kg",369.0,13.2,72.9,2.0,"Beverages",100.0],["Ebro Foods, Panzani - Coquillettes nature avec une noix de beurre",130.0,5.2,22.0,2.1,"Beverages",200.0],["Ebro Foods, Taureau Ailé - Wok - Nouilles au poulet curry",139.0,6.0,20.1,3.3,"Protein",200.0],["Ebro Foods, Panzani - Sauce pour Risotto maison Champignons",81.0,1.0,4.9,6.2,"Carbs",100.0],["Ebro Foods, Panzani, Zakia, Zakia Halal - Curry de Volaille riz basmati - Halal",98.7,6.0,10.8,3.5,"Carbs",300.0],["Ebro Foods, Ferrero, Panzani - Graine de Couscous Fin (+ 25 % Gratuit)",369.6,13.2,73.0,2.0,"Beverages",100.0],["Ebro Foods, Panzani - Spécial Sauce",353.0,11.5,72.0,1.5,"Beverages",100.0],["Ebro Foods, Panzani - Panzani coquillettes 1,4kg",361.0,12.0,72.0,2.0,"Beverages",100.0],["Ebro Foods, Panzani - Spaghetti Facile",356.0,11.5,71.8,1.9,"Beverages",100.0],["Ebro Foods, Panzani - Panzani coudes rayés 3 minutes 500g",361.0,12.0,72.0,2.0,"Beverages",100.0],["Ebro Foods, Panzani, Panzani les 3 Minutes - Panzani tagliatelle 3 minutes 500g",361.0,12.0,72.0,2.0,"Beverages",100.0],["Ebro Foods, Panzani - Panzani tagliatelle qualité pâte fraîche 400g",336.0,13.0,65.0,2.0,"Protein",100.0],["Ebro Foods, Ferrero - Graine de Couscous Moyen (+ 25 % Gratuit)",370.0,13.2,73.0,2.0,"Beverages",100.0]]`);
 
-export const SHARD: NIFood[] = RAW.map(t => ({
-  name: t[0],
-  cal: t[1],
-  pro: t[2],
-  carb: t[3],
-  fat: t[4],
-  category: t[5],
-  gramsPerServing: t[6]
-}));
+export const SHARD: NIFood[] = RAW.map(t => {
+  const food: NIFood = {
+    name: t[0],
+    cal: t[1],
+    pro: t[2],
+    carb: t[3],
+    fat: t[4],
+    category: t[5],
+    gramsPerServing: t[6]
+  };
+  if (t[7] !== undefined && t[7] > 0) {
+    food.gramsPerPiece = t[7];
+  }
+  return food;
+});

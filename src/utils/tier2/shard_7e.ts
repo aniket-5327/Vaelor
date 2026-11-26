@@ -1,15 +1,21 @@
 import { NIFood } from "../../types";
 
-type RawTuple = [string, number, number, number, number, string, number];
+type RawTuple = [string, number, number, number, number, string, number, number?];
 
 const RAW: RawTuple[] = JSON.parse(`[["7-Eleven - Egg Cheese Three Meat Breakfast Burrito",280.9,13.2,22.6,14.9,"Protein",235.0],["7-eleven - Cuban Sandwich",187.1,12.3,22.9,4.8,"Fast Food / Rest.",155.0],["7-Eleven - Chocolate cupcakes",354.0,2.7,61.1,11.5,"Snacks",100.0],["7-Eleven - Grape Cup",70.5,0.6,18.2,0.0,"Beverages",170.1],["7 Eleven Select - Original Recipe Meat Snack Stick",434.8,21.7,8.7,34.8,"Snacks",23.0],["7-Eleven - Jalapeño Ranch Artificially Flavored Wavy Potato Chips",535.7,7.1,52.9,31.7,"Snacks",28.3],["7 Eleven Select - Fusion Cosmic Cherry",0.0,0.0,0.0,0.0,"Carbs",355.0],["7 Eleven - Breakfast Pizza",295.8,12.7,28.2,14.8,"Fast Food / Rest.",142.0],["7-Eleven - 7 Eleven Mocha Iced Coffee",49.4,1.5,9.1,0.9,"Beverages",405.0],["7-Eleven - Vanilla Iced Cappuccino Chilled Coffee Drink",49.4,1.5,9.1,0.9,"Beverages",405.0],["7-Eleven - Harvest Blend",53.1,0.9,13.3,0.0,"Carbs",113.0],["7 Eleven - English Muffin",233.0,11.6,22.5,10.8,"Beverages",129.0],["7-eleven - Double Espresso",45.1,2.5,6.8,0.7,"Carbs",443.6],["7 Eleven - Tuna Salad",191.9,11.2,28.1,9.7,"Protein",196.0],["7-Eleven - Smoked Turkey, Ham and Cheddar Cheese Combo On Wheat Bread",221.1,14.7,21.1,9.5,"Dairy",190.0],["7-Eleven - Strawberry Lemonade Fusion Energy Drink",0.0,0.0,0.0,0.0,"Beverages",355.0],["7 Eleven - Bean & Cheese Burrito",215.5,8.1,29.7,2.5,"Dairy",283.0],["7-Eleven - Replenish Zero Cherry Limeade",2.8,0.0,0.3,0.0,"Carbs",360.0],["7-ELEVEN - KING'S HAWAIIAN SLIDERS",293.3,12.8,33.3,10.9,"Carbs",156.0],["7-Eleven - Japanese Style Egg Salad",252.6,10.0,28.4,16.3,"Protein",190.0],["7-Eleven - Waffle Breakfast Sandwich",359.8,9.8,28.0,23.8,"Fast Food / Rest.",164.0],["7-Eleven - Replenish Zero Cherry Pina Colada",4.0,0.0,1.0,0.0,"Carbs",828.0],["7-eleven - Chicken Caesar Lavish Wrap",247.6,12.9,22.9,11.9,"Protein",210.0],["7-Eleven - Smoked turkey, ham, bacon mayonnaise, lettuce, cheddar and american cheeses on wheat bread",236.0,13.7,25.0,9.6,"Dairy",306.0],["7-Eleven - CHICKEN SALAD SANDWICH",256.4,13.5,25.6,10.9,"Protein",156.0],["7-Eleven - Tuna Salad Sandwicch",237.6,13.3,27.1,8.3,"Protein",164.0],["7-Eleven - Cheeseburger Slider",337.8,14.9,25.7,20.3,"Dairy",79.0],["7-Eleven - Sausage, Egg & Cheese Croissant",309.9,10.6,19.7,21.1,"Protein",142.0],["7-Eleven - Mango w/ Tajin",58.5,0.6,14.6,0.3,"Fruits",100.0],["7-Eleven - Slurpee",365.0,12.0,73.0,2.0,"Carbs",100.0],["7-Eleven - Bretzels",400.0,8.0,82.0,4.0,"Snacks",84.0],["7-Eleven - Salmon musibi",202.9,5.1,42.0,0.7,"Protein",138.0],["7-Eleven - Teri Chicken & Egg Salad Sandwich",251.3,8.0,22.6,14.1,"Protein",199.0],["7-Eleven - Ultimate Pepperoni Pizza",227.7,11.9,23.8,8.9,"Fast Food / Rest.",101.0],["7-Eleven - Ultimate Cheese Pizza",212.1,12.1,25.3,6.1,"Dairy",99.0],["7-Eleven - Beef Jerky",220.0,24.0,22.0,4.0,"Protein",50.0],["7-Eleven - 7-Select Jelly Gummies Candy",335.0,4.0,79.5,0.0,"Snacks",200.0],["7-Eleven - Meat Lover Pizza",232.1,10.7,22.3,10.7,"Fast Food / Rest.",112.0],["7-Eleven - Pepperoni Pizza",219.0,10.2,25.5,8.0,"Fast Food / Rest.",137.0],["7-Eleven - Tandoori Chicken Pizza",222.2,12.0,23.1,9.3,"Protein",108.0],["7-Eleven - Beef Taco Pizza",209.5,9.5,23.8,7.6,"Protein",105.0],["7-Eleven - 711 breakfast wrap",520.0,19.0,45.0,29.0,"Carbs",193.0],["7 Eleven - Sandwich",212.0,13.6,22.3,7.6,"Fast Food / Rest.",184.0],["7-Eleven - Roast Beef Sandwich on Whole Wheat",165.9,9.2,17.5,7.4,"Protein",217.0],["7-Eleven - Classic Turkey and Pepper Jack Cheese Sub",219.5,14.5,27.7,6.9,"Dairy",159.0],["7-eleven - Turkey sub with american cheese",215.7,14.4,28.1,5.9,"Dairy",153.0],["7-Eleven - Smoked Turkey and Monterey Jack Cheese Sandwich",227.9,12.7,24.6,8.5,"Dairy",142.0],["7-Eleven - Rotisserie Chicken Chipotle Wrap",196.7,9.4,23.8,7.0,"Protein",244.0],["7 Eleven - Cacahuate Enchilado",626.6,25.0,10.0,53.3,"Carbs",100.0],["7 Eleven - Chicharrón Limón Y Vinagre",526.0,63.0,1.0,30.0,"Carbs",35.0],["7Eleven - Barra De Proteína",437.1,22.5,47.8,20.1,"Carbs",48.0],["7-Eleven - Tuna Salad Wedge",239.5,12.6,22.2,12.0,"Protein",167.0],["7-Eleven - Chicken Caesar Wrap",214.6,10.2,25.4,7.3,"Protein",205.0],["7-Eleven - BLT Wedge",216.1,10.6,19.6,10.6,"Fast Food / Rest.",199.0],["7-Eleven - Turkey & Cheddar Cheese on Kaiser Roll",214.6,17.0,19.4,7.7,"Dairy",247.0],["7-Eleven - chunked MANGO",64.3,0.7,15.0,0.0,"Beverages",140.0],["7-ELEVEN - FRUIT SALAD",49.3,0.7,12.0,0.0,"Vegetables",141.7],["7-Eleven - Rugbrød med laksesalat",149.0,5.1,2.9,13.0,"Carbs",170.0],["7-Eleven - Jalapeno Cream Cheese Taquitos",235.3,7.1,25.9,11.8,"Dairy",85.0],["7-Eleven - Monterey Jack & Chicken Taquitos",211.8,8.2,27.1,8.2,"Protein",85.0],["7 Eleven - Onogiri Salmon",116.0,3.1,23.9,1.2,"Protein",150.0],["7-Eleven - Ham & Cheese Burito",288.2,18.3,20.3,15.3,"Dairy",153.0],["7 Eleven - Burritos Protein",288.2,18.3,20.3,15.3,"Protein",153.0],["7 Eleven - Cold Chinese Noodles",157.3,6.3,28.0,2.6,"Fast Food / Rest.",300.0],["7 eleven - Hanjuku Quail Eggs",107.0,9.6,2.8,6.3,"Protein",100.0],["7-Eleven - 凱薩風味嫩雞鮮蔬捲餅",213.3,8.6,21.2,10.4,"Carbs",143.0],["7-eleven - Shredded Chicken Salad",57.5,7.5,4.9,0.8,"Protein",146.0],["7 Eleven - Tuna And Egg Toasted Sandwich",331.3,9.2,29.2,19.7,"Protein",115.0],["7-Eleven Taiwan - 涓豆腐泡菜冬粉",51.6,2.3,8.6,0.9,"Carbs",349.0],["7Eleven TW - Vegetarian Cheese Egg And Floss Sandwich",346.7,9.1,37.1,18.0,"Protein",75.0],["7 Eleven - Inari Sushi",206.7,5.3,31.6,6.5,"Carbs",150.0],["7-Eleven - Matcha Mochi Red Bean Bread",278.0,8.5,48.4,5.6,"Carbs",140.0],["7 Eleven - Sausage And Egg Muffin",225.2,12.5,24.2,8.2,"Protein",119.0],["7Eleven TW - Tuscan Toast",337.6,7.8,43.4,14.8,"Carbs",85.0]]`);
 
-export const SHARD: NIFood[] = RAW.map(t => ({
-  name: t[0],
-  cal: t[1],
-  pro: t[2],
-  carb: t[3],
-  fat: t[4],
-  category: t[5],
-  gramsPerServing: t[6]
-}));
+export const SHARD: NIFood[] = RAW.map(t => {
+  const food: NIFood = {
+    name: t[0],
+    cal: t[1],
+    pro: t[2],
+    carb: t[3],
+    fat: t[4],
+    category: t[5],
+    gramsPerServing: t[6]
+  };
+  if (t[7] !== undefined && t[7] > 0) {
+    food.gramsPerPiece = t[7];
+  }
+  return food;
+});

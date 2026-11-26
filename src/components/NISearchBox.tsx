@@ -17,6 +17,7 @@ import { badge } from "../styles/badges";
 import {
   searchFoods,
   searchFoodsAsync,
+  shouldQueryTier2,
   mergeAndDeduplicateFoods,
   normalizeSearchText,
   compactSearchText,
@@ -28,6 +29,7 @@ import {
 export {
   searchFoods,
   searchFoodsAsync,
+  shouldQueryTier2,
   mergeAndDeduplicateFoods,
   normalizeSearchText,
   compactSearchText,
@@ -121,7 +123,7 @@ export const NISearchBox = React.memo(({
     return searchFoods(query, NI_DATABASE, debouncedQuery);
   }, [query, debouncedQuery]);
 
-  // 2. Asynchronous Tier 2 Extended Search (only triggers when Tier 1 results are sparse)
+  // 2. Asynchronous Tier 2 Extended Search (uses shared relevance-aware gate)
   useEffect(() => {
     let isMounted = true;
     if (!query.trim() || query.length < 2) {
@@ -129,13 +131,14 @@ export const NISearchBox = React.memo(({
       return;
     }
 
-    if (tier1Results.length >= 6) {
+    if (!shouldQueryTier2(query, tier1Results, debouncedQuery)) {
       setExtendedResults([]);
       return;
     }
 
+    setExtendedResults([]);
     searchFoodsAsync(query, debouncedQuery).then(combined => {
-      if (isMounted && combined.length > 0) {
+      if (isMounted) {
         setExtendedResults(combined);
       }
     });

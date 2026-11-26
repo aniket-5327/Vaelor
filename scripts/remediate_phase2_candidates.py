@@ -1,8 +1,12 @@
 import json
 import os
 import re
+import sys
 import time
 from collections import Counter
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from food_db_checks import is_pure_oil_or_fat_product
 
 candidates_path = r"c:\Dev\Vaelor\docs\data\phase2_candidates.jsonl"
 remediated_tmp_path = r"c:\Dev\Vaelor\docs\data\phase2_candidates_remediated.jsonl"
@@ -10,14 +14,6 @@ remediation_report_path = r"c:\Dev\Vaelor\docs\data\phase2_remediation_report.md
 
 NON_FOOD_EXCLUDE_IDS = {"off_20093181"}
 NON_FOOD_KEYWORDS = ["zahnpasta", "dentifrice", "shampooing", "gel douche", "duschgel", "sapone", "cat food", "dog food"]
-
-OIL_FAT_TERMS = [
-    "huile", "olio", "olijfolie", "aceite", "pflanzenöl", "pflanzenoel",
-    "olive oil", "coconut oil", "canola oil", "sunflower oil", "vegetable oil",
-    "sesame oil", "avocado oil", "grapeseed oil", "mustard oil", "palm oil",
-    "peanut oil", "soybean oil", "corn oil", "walnut oil", "flaxseed oil",
-    "clarified butter", "ghee", "lard", "tallow", "shortening"
-]
 
 def remediate_candidates():
     print(f"Opening candidate dataset for remediation: {candidates_path}...", flush=True)
@@ -62,7 +58,7 @@ def remediate_candidates():
 
             # 3. Category Remediation for Foreign Culinary Oils & Fats
             if old_cat != "Fats & Nuts":
-                is_oil_fat = any(k in cname_low for k in OIL_FAT_TERMS) or (
+                is_oil_fat = is_pure_oil_or_fat_product(cname, old_cat) or (
                     rec.get("calories", 0) >= 750 and rec.get("fat_g", 0) >= 75 and rec.get("protein_g", 0) <= 5 and rec.get("carbohydrates_g", 0) <= 5
                 )
                 if is_oil_fat:

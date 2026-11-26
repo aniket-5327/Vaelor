@@ -1,15 +1,21 @@
 import { NIFood } from "../../types";
 
-type RawTuple = [string, number, number, number, number, string, number];
+type RawTuple = [string, number, number, number, number, string, number, number?];
 
 const RAW: RawTuple[] = JSON.parse(`[["Aoste - Noix de jambon",276.0,43.0,3.5,10.0,"Protein",100.0],["Aïoli frais",533.3,2.0,0.0,60.0,"Carbs",100.0],["AOP - Saint Nectaire fermier",332.0,21.0,1.1,27.0,"Dairy",100.0],["Aop - Bleu d auvergne",340.0,21.0,1.0,28.0,"Dairy",100.0],["AOP COMTÉ HT JURA 24MOIS",418.0,27.0,0.0,35.0,"Dairy",100.0],["Aop comte fruité du Bugey 12 mois",412.0,26.0,0.0,34.0,"Fruits",100.0],["AOP COMTÉ FLEUR BUGEY",410.0,26.0,0.0,32.0,"Dairy",100.0],["AOP comte fruité du bugey",412.0,26.0,0.0,34.0,"Fruits",100.0],["A.O.P Roquefort Papillon",358.0,19.0,0.0,31.0,"Dairy",100.0],["A.O.P comte",423.0,27.0,0.0,35.0,"Dairy",100.0],["Aoste - Les fines et fondantes Serrano",222.0,31.8,1.1,10.1,"Carbs",100.0],["AOSTE - Filet Dinde Roti",108.0,21.0,1.0,2.2,"Carbs",100.0],["Aoste SNC - Jambon cru de Pays",275.0,25.0,1.0,19.0,"Carbs",30.8],["Aoste - Jambon cuit supérieur cuisine à l'os",138.0,20.0,1.0,6.0,"Carbs",100.0],["Aoste - Jambon Cuit Superieur Aoste Cuisine a l’os",156.0,21.0,1.0,7.5,"Carbs",100.0],["Aop - Comté",429.0,27.0,1.6,35.0,"Dairy",100.0],["AOP - Ossau iraty",400.0,22.3,1.9,34.6,"Dairy",100.0],["Aoste SNC - jambon cru Aoste - Dentelles.",274.0,27.0,1.0,18.0,"Carbs",130.0],["Aoste - Jambon Cru Aoste",274.0,27.0,1.0,18.0,"Carbs",100.0],["AOP Société - Roquefort AOP Société",365.0,19.0,0.8,32.0,"Dairy",100.0],["Aop - Reblochon laitier",328.0,19.5,0.4,27.5,"Dairy",100.0],["Aoste - Le végétarien Méditerranée",170.0,5.4,2.0,15.0,"Carbs",12.0],["Aoste - Jambon cru",263.0,29.0,0.7,16.0,"Carbs",25.0],["Aoste - Le vegetarien a la Mediterranéenne",161.0,5.1,1.4,15.0,"Carbs",100.0],["Aïoli",666.7,0.7,13.3,66.7,"Carbs",100.0],["A-One - Zeera Biscuits",454.5,4.5,50.0,22.7,"Snacks",22.0],["Aorere Goldfields - Honig",325.0,0.4,79.5,0.0,"Carbs",20.0],["A one - Siracha Chilisauße",125.0,0.8,25.3,0.2,"Carbs",100.0],["Ao Gosto - Pão de Alho Quatro Queijos",528.0,18.0,28.0,46.0,"Carbs",50.0],["Aonic Fuel Shake",49.2,9.8,2.5,0.2,"Beverages",325.0],["Aoki - Japanese Toasted Sesame Oil",857.1,0.0,0.0,100.0,"Fats & Nuts",14.0],["Aïoli authentique",752.0,2.8,0.8,82.0,"Fats & Nuts",100.0],["Aïoli-Sauce",404.0,3.1,7.5,40.0,"Carbs",100.0],["AOP - Gruyere Salé",407.0,27.0,0.5,35.0,"Carbs",100.0],["AOP+ - Le gruyére",407.0,27.0,0.5,33.0,"Carbs",100.0],["AOO - Tête de moine",400.0,26.0,1.0,33.0,"Carbs",13.0],["AOP - Le Gruyere",405.0,27.0,0.1,33.0,"Carbs",250.0],["A o p comte 12 meses",418.0,27.0,1.0,35.0,"Carbs",30.0],["AOP - Cantal",375.0,26.0,1.0,29.0,"Carbs",100.0],["Aoste - Bierwurst",418.0,11.5,0.7,28.9,"Carbs",100.0],["Añojo cadera",122.0,23.0,0.5,3.5,"Carbs",100.0],["Añojo",119.0,21.0,0.5,3.5,"Carbs",100.0],["Aïoli complet",171.0,5.3,4.7,14.2,"Carbs",100.0],["AOP - Original Schweizer Le Gruyere",400.0,27.0,0.1,32.0,"Carbs",100.0],["AOP KALTBACH",400.0,27.0,0.1,32.0,"Carbs",100.0],["Aop - Chaource",270.0,17.0,1.0,22.0,"Dairy",100.0],["Aop Grenoble - Noix sêches",0.0,0.0,0.0,0.0,"Carbs",100.0],["AOP VALENCAY FERMIER",283.0,17.0,1.9,23.0,"Dairy",100.0],["Aoste - Le scellé d'or",274.0,27.0,1.0,18.0,"Carbs",100.0],["Añojo CYO chuleta",231.0,24.0,0.0,4.0,"Carbs",100.0],["aoste - Mousse de pato",405.0,1.8,1.8,40.0,"Carbs",100.0],["Aoste - le saucisson sec",373.4,27.0,1.1,29.0,"Carbs",30.0],["Aoste professionnel - La Rosette Prétranchée Grande Carte",390.0,26.0,1.8,31.0,"Carbs",100.0],["AOSTE - LOT de 2 saucissons secs Aoste Grand cru Ardéchois",405.0,26.0,0.3,33.0,"Protein",100.0],["AOP - Poudre de piment d’espelette",409.0,12.7,60.5,12.9,"Beverages",100.0],["Aoste - Wurst Kordelsalami luftgetrocknet",415.0,26.0,2.0,33.0,"Protein",7.0],["Aoste Professionnel - La Rosette Supérieure",390.0,26.0,1.8,31.0,"Carbs",100.0],["Aoste, Aoste Grande Carte - Les Cubes de Chorizo",490.0,18.0,3.0,45.0,"Carbs",100.0],["Aoste - Salami danois",540.0,13.0,0.5,54.0,"Protein",100.0],["Aoste - Le Jambon à l'Os",274.0,27.0,1.0,18.0,"Carbs",100.0],["Aoste - Stickado Hähnchen",428.0,31.0,3.9,32.0,"Carbs",10.0],["Aoste, Aoste Sélection - Spécialité à la Noix de Jambon",266.0,36.0,5.8,11.0,"Carbs",30.0],["AOP - Pont l’Eveque AOP",298.0,22.0,0.5,23.0,"Carbs",100.0],["Aïoli Méditerranéenne",777.0,0.8,0.8,86.0,"Fats & Nuts",100.0]]`);
 
-export const SHARD: NIFood[] = RAW.map(t => ({
-  name: t[0],
-  cal: t[1],
-  pro: t[2],
-  carb: t[3],
-  fat: t[4],
-  category: t[5],
-  gramsPerServing: t[6]
-}));
+export const SHARD: NIFood[] = RAW.map(t => {
+  const food: NIFood = {
+    name: t[0],
+    cal: t[1],
+    pro: t[2],
+    carb: t[3],
+    fat: t[4],
+    category: t[5],
+    gramsPerServing: t[6]
+  };
+  if (t[7] !== undefined && t[7] > 0) {
+    food.gramsPerPiece = t[7];
+  }
+  return food;
+});

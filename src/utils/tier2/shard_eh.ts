@@ -1,15 +1,21 @@
 import { NIFood } from "../../types";
 
-type RawTuple = [string, number, number, number, number, string, number];
+type RawTuple = [string, number, number, number, number, string, number, number?];
 
 const RAW: RawTuple[] = JSON.parse(`[["Ehrmann - Heidelbeere Joghurt-Erzeugnis",60.0,10.0,6.0,0.3,"Beverages",200.0],["Ehrmann - Almighurt",91.0,3.1,13.0,2.9,"Dairy",150.0],["Ehrard - beignets pommes",302.0,5.9,40.0,12.0,"Snacks",100.0],["Ehrmann - High Protein Chocolate Flavour Mousse",74.0,10.0,4.5,1.5,"Protein",100.0],["Ehsan - Rose Water",2.6,0.0,0.2,0.2,"Beverages",100.0],["EHP Labs - Night Time Shred Formula Hot Cocoa",373.0,44.2,28.7,10.2,"Carbs",100.0],["EHPLABS - Isopept Chocolate Decadence",345.7,71.8,10.6,0.0,"Snacks",37.6],["EHPlabs - ISOPEPT whey Protein Peanut Butter",361.4,81.3,9.0,0.0,"Protein",33.2],["EHPlabs - Hydrolyzed Whey Protein Isolate",400.0,80.4,6.0,0.0,"Protein",33.6],["EHPLabs - Oxyshred Ultra Energy - Cali Cola",2.0,0.2,0.1,0.1,"Carbs",355.0],["EHP Labs - Blessed protein powder",416.7,69.4,6.7,11.9,"Protein",36.0],["EHPLabs - Oxyshred Ultra Concentration Peach Rings",40.0,0.0,4.0,0.0,"Carbs",5.0],["EHP Labs - Crea-8 100%Pure Premium Grade",191.2,18.0,0.0,0.0,"Carbs",5.0],["Ehp labs - Daily super green",25.0,0.7,5.0,0.1,"Carbs",8.4],["EHP Labs - Oxyshred Hardcore Ultra Concentration Watermelon Candy",153.8,0.0,30.8,1.5,"Beverages",6.5],["Ehplabs - 60 EHPLabs CLINICALLY STUDE ULTRA CONCENTRATIO WIL",83.3,0.0,16.7,0.0,"Carbs",6.0],["EHPlabs - OxyGreens Crispy Apple Flavour",241.0,12.0,60.2,0.0,"Fruits",8.3],["EHP - Plant Protein Blessed",361.7,34.0,46.8,5.3,"Protein",47.0],["EHP Labs - Oxyreds",194.8,0.0,51.9,0.0,"Carbs",7.7],["EHPlabs x Ghostbusters - OxyShred Slimer",32.8,0.0,3.4,0.0,"Carbs",5.8],["EHPLabs - OxyShred Slimer",34.3,0.0,3.4,0.0,"Carbs",5.8],["EHPLabs - Oxygreens Slimmer",271.7,0.0,54.3,0.0,"Carbs",9.2],["Ehplabs - OxyWhey lean whey strawberry Millshake",363.6,75.8,9.1,3.0,"Protein",33.0],["EHPlabs - Oxywhey Ice Cream",380.0,77.0,7.0,4.0,"Protein",33.0],["EHPLabs - OxyWhey Delicious Chocolate",378.4,67.6,13.5,4.1,"Protein",37.0],["EHPlabs - Oxygreens Daily Super Greens",302.0,8.9,60.7,1.8,"Carbs",8.2],["EHPlabs - OxyShred Ultra Concentrate",200.0,0.0,18.0,0.0,"Carbs",5.0],["Ehp Labs - OXYGREENS DAILY SUPERGREENS",289.2,8.4,57.8,0.0,"Carbs",8.3],["EHP labs - Oxyshred Kiwi Strawberry",0.2,0.0,0.0,0.0,"Fruits",355.0],["EHP labs - Oxyshred Frost Big Apple",2.0,0.0,0.2,0.0,"Fruits",355.0],["EHPlabs - Isopept Hydrolysed Whey Protein Isolate Strawberry Milkshake Flavour",354.8,80.6,6.5,3.2,"Protein",31.0],["EHPLabs - Isopept Hydrolysed Whey Protein Isolate Vanilla Ice Cream Flavour",354.8,87.1,0.0,2.9,"Protein",31.0],["EHP LABS HECTIC ADVANCED PRE WORKOUT ( blueberry)",31.0,0.4,6.6,0.4,"Fruits",100.0],["EHPLabs - Hydreau - Kiwi Strawberry",197.4,0.0,32.9,0.0,"Fruits",7.6],["Ehp Labs - Oxywhey Delicious Chocolate",371.0,72.0,6.9,6.0,"Protein",100.0],["EHP Labs - OxyWhey Vanilla Ice Cream Flavour",372.0,71.0,8.6,5.8,"Protein",100.0],["EHP Labs - OxyShred Ultra Concentration Raspberry Refresh",97.2,0.0,18.6,1.7,"Fruits",5.9],["Ehplabs - Oxygreens",238.1,11.9,59.5,0.0,"Carbs",8.4],["Ehp Labs - Coffee",35.3,7.1,1.1,0.4,"Beverages",425.0],["Ehp labs - Vanilla Chai Plant Protein",352.9,67.6,14.7,7.4,"Protein",34.0],["EHPlabs - Lean Whey Protein",378.4,67.6,8.1,5.4,"Protein",37.0],["EHPLabs - Oxy Whey Daily Lean Whey Protein Vanilla Ice Cream flavor",433.3,75.3,6.0,4.5,"Protein",33.0],["EHP Labs - Oxywhey",375.0,69.4,12.5,4.4,"Protein",36.0],["EHPLabs - Whey protein",398.8,76.7,6.1,4.6,"Protein",100.0],["EHPLabs ISOPEPT - HYDROLYSED WHEY PROTEIN ISOLATE",382.9,71.4,5.7,1.4,"Protein",35.0],["EHPlabs - Isopept hydrolyzed whey protein isolate",377.6,71.4,13.4,3.1,"Protein",35.0],["EHPlabs - CREA-8",318.7,100.0,0.0,0.0,"Carbs",5.0],["Ehp labs - Oxyshred Nonstim",5.0,0.0,0.1,0.1,"Carbs",5.0],["EHPlabs - Non-stim Oxyshred Ultra Concentrated Strawberry",96.2,0.0,19.2,0.0,"Fruits",5.2],["EHPLabs - Oxygreens - Forest Berries",284.0,8.6,55.6,1.2,"Carbs",8.1],["Ehrmann - Greek yogurt",127.0,7.3,21.3,1.3,"Dairy",150.0],["Ehrmann - Fat-Free Greek Yogurt",93.0,7.3,12.7,1.3,"Dairy",150.0],["Ehrmann - Grand Dessert Premium European Dessert",125.0,3.0,17.5,5.0,"Carbs",200.0],["Ehrmann - Fat-Free Greek Yogurt With Strawberry And Granola",100.0,6.7,15.3,1.0,"Dairy",150.0],["EHPlabs x Ghostbusters - Mini Puffs Marshmallow",375.0,78.1,6.2,3.1,"Carbs",32.0],["EHPlabs - Oxyshred - Rainbow Candy",86.2,0.0,17.2,0.0,"Protein",5.8],["Ehrmann - Grand dessert",124.0,2.7,17.0,5.0,"Carbs",100.0],["Ehrmann pistache",76.0,10.0,5.0,1.8,"Carbs",200.0],["Ehrmann - High Protein Banana",52.0,8.0,4.8,0.1,"Protein",100.0],["Ehrmann - Almighurt Superfruit Müsli Cranberry-Granatapfel",100.0,3.1,15.0,2.9,"Dairy",100.0],["Ehemann high protein Coffee Latte",52.0,8.0,4.8,0.1,"Protein",100.0],["E&h - Hähnchennuggets Paniert",155.0,21.0,5.9,5.0,"Carbs",100.0],["E&H - Gehacktes vom Rind",240.0,32.1,0.0,12.4,"Carbs",100.0],["E & H - Hackfleich gemischt vom Schwein und Rind",213.8,29.9,0.2,10.4,"Carbs",100.0],["ehrmann - Skyr Frutas varias Fresa",74.0,8.0,10.0,0.2,"Carbs",100.0],["Eh bien ! - Sucre de betterave",400.0,0.0,100.0,0.0,"Snacks",100.0]]`);
 
-export const SHARD: NIFood[] = RAW.map(t => ({
-  name: t[0],
-  cal: t[1],
-  pro: t[2],
-  carb: t[3],
-  fat: t[4],
-  category: t[5],
-  gramsPerServing: t[6]
-}));
+export const SHARD: NIFood[] = RAW.map(t => {
+  const food: NIFood = {
+    name: t[0],
+    cal: t[1],
+    pro: t[2],
+    carb: t[3],
+    fat: t[4],
+    category: t[5],
+    gramsPerServing: t[6]
+  };
+  if (t[7] !== undefined && t[7] > 0) {
+    food.gramsPerPiece = t[7];
+  }
+  return food;
+});

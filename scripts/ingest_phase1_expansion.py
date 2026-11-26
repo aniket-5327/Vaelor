@@ -20,13 +20,31 @@ REGIONS = {
     "United States": ["en:united-states", "united states", "us", "usa"],
     "Canada": ["en:canada", "canada", "ca"],
     "United Kingdom": ["en:united-kingdom", "united kingdom", "uk", "gb"],
-    "Europe": ["en:france", "en:germany", "en:italy", "en:spain", "en:belgium", "en:switzerland", "en:netherlands", "france", "germany", "spain", "italy"],
-    "Middle East": ["en:united-arab-emirates", "en:saudi-arabia", "uae", "saudi arabia", "israel", "turkey"],
-    "Southeast Asia": ["en:thailand", "en:vietnam", "en:singapore", "en:indonesia", "en:malaysia", "singapore", "thailand"],
-    "East Asia": ["en:japan", "en:south-korea", "en:china", "en:taiwan", "japan", "korea", "china"],
-    "Africa": ["en:south-africa", "en:egypt", "en:nigeria", "en:morocco", "south africa", "egypt"],
-    "Latin America": ["en:brazil", "en:mexico", "en:argentina", "en:chile", "brazil", "mexico"],
-    "Oceania": ["en:australia", "en:new-zealand", "australia", "new zealand"]
+    "Europe": [
+        "en:france", "en:germany", "en:italy", "en:spain", "en:belgium", "en:switzerland", "en:netherlands",
+        "france", "germany", "italy", "spain", "belgium", "switzerland", "netherlands",
+    ],
+    "Middle East": [
+        "en:united-arab-emirates", "en:saudi-arabia", "en:uae", "en:israel", "en:turkey",
+        "united arab emirates", "saudi arabia", "uae", "israel", "turkey",
+    ],
+    "Southeast Asia": [
+        "en:thailand", "en:vietnam", "en:singapore", "en:indonesia", "en:malaysia",
+        "thailand", "vietnam", "singapore", "indonesia", "malaysia",
+    ],
+    "East Asia": [
+        "en:japan", "en:south-korea", "en:korea", "en:china", "en:taiwan",
+        "japan", "south korea", "korea", "china", "taiwan",
+    ],
+    "Africa": [
+        "en:south-africa", "en:egypt", "en:nigeria", "en:morocco",
+        "south africa", "egypt", "nigeria", "morocco",
+    ],
+    "Latin America": [
+        "en:brazil", "en:mexico", "en:argentina", "en:chile",
+        "brazil", "mexico", "argentina", "chile",
+    ],
+    "Oceania": ["en:australia", "en:new-zealand", "australia", "new zealand"],
 }
 
 NON_FOOD_KEYWORDS = [
@@ -70,10 +88,27 @@ def map_category(cats_str, name):
         return "Fats & Nuts"
     return "Carbs"
 
+def _normalize_region_tokens(countries_str):
+    raw = str(countries_str or "").strip().lower()
+    if not raw:
+        return set()
+    tokens = set()
+    for part in re.split(r"[,;|]+", raw):
+        tok = " ".join(part.split())
+        if not tok:
+            continue
+        tokens.add(tok)
+        if "-" in tok and not tok.startswith("en:"):
+            tokens.add(tok.replace("-", " "))
+    return tokens
+
 def map_region(countries_str):
-    c_low = str(countries_str or "").lower()
+    """Map delimited country tags/names deterministically by REGIONS priority without substring matching."""
+    tokens = _normalize_region_tokens(countries_str)
+    if not tokens:
+        return "Global"
     for reg, tags in REGIONS.items():
-        if any(t in c_low for t in tags):
+        if any(t in tokens for t in tags):
             return reg
     return "Global"
 
