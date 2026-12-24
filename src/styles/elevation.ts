@@ -22,5 +22,3 @@ export const BACKDROP = {
    *  hardcoded opacities (black/70, /80, /85, /90) across 4 files. */
   scrim:     "bg-[var(--backdrop-scrim)]",
 } as const;
-
-export type ElevationToken = keyof typeof ELEVATION;

@@ -286,7 +286,7 @@ export function evaluateProtocolRisk(inputs: ProtocolRiskInputs): ProtocolRiskAs
 
       details.push(
         `Achieving ${targetWeight} kg in ${timelineWeeks} weeks mathematically requires ${rawRequiredCalories.toLocaleString()} kcal/day (a daily deficit of ${Math.abs(Math.round(tdee - rawRequiredCalories)).toLocaleString()} kcal).`,
-        `Vaelor enforces an absolute 1,200 kcal/day floor to protect against severe undernutrition, establishing a protocol of ${recommendedCalories.toLocaleString()} kcal/day.`,
+        `Vaelor enforces an absolute 1,200 kcal/day floor to protect against severely low calorie intake, establishing a protocol of ${recommendedCalories.toLocaleString()} kcal/day.`,
         `The 1,200 kcal floor prevents achieving your requested rate in ${timelineWeeks} weeks: maximum achievable weight loss across ${timelineWeeks} weeks is approximately ~${achievableTotalLossKg.toFixed(1)} kg (reaching ~${(currentWeight - achievableTotalLossKg).toFixed(1)} kg instead of ${targetWeight} kg).`,
         `A timeline of approximately ${safeTimelineWeeks} weeks is recommended to reach ${targetWeight} kg safely within recommended pacing guidelines (or approximately ${projectedRealisticWeeks} weeks at the recommended upper boundary for fat loss pacing, ~${maxRecommendedWeeklyKg.toFixed(2)} kg/week, 1.00% BW/week).`
       );

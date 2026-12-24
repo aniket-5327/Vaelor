@@ -311,17 +311,6 @@ export function mergeLogs<T extends { id: string; timestamp: number }>(
   return Array.from(map.values()).sort((a, b) => a.timestamp - b.timestamp);
 }
 
-export function clearPersistentData() {
-  localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
-  localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
-  localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
-  localStorage.removeItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
-  localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
-  localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-  localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
-  localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
-}
-
 // Tombstone helpers (Issue 3.1 - offline deletion resurrection fix)
 export function loadDeletedLogIds(): Set<string> | null {
   let raw: string | null;

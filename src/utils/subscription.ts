@@ -235,10 +235,10 @@ export function resolveEffectiveTier(
 }
 
 /**
- * TODO / FUTURE-MONETIZATION:
- * Temporary access override. When true, all users receive Vaelor Plus (Premium)
- * access regardless of subscription, trial, or expiry status, and daily usage
- * limits are bypassed. Set to false to re-enable subscription paywalls and gating.
+ * Intentionally enabled for the free launch (keep true until paid monetization
+ * launches). When true, all users receive Vaelor Plus access regardless of
+ * subscription, trial, or expiry status, and daily usage limits are bypassed.
+ * Set to false to re-enable subscription paywalls and gating.
  */
 export const TEMPORARY_ALL_ACCESS_OVERRIDE = true;
 

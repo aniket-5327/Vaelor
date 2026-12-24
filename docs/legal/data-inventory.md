@@ -6,10 +6,11 @@
 >
 > **Scope:** v1 (first Google Play release). Reflects the repository **after** the
 > Phase 2 cleanup (anonymous search analytics, `recoveryMetrics` removed, entitlement
-> tier defaults to `free`) and **after** the Training feature and Vaelor Plus
+> tier defaults to `free`), **after** the Training feature and Vaelor Plus
 > trial/RevenueCat build-out (`workoutLogs`, `users/{uid}/workoutTemplates`,
-> `users/{uid}/dailyUsage`, RevenueCat integration — see §2, §4, §7). Last verified
-> against code: 2026-08-13 — see git blame of this file for anything since.
+> `users/{uid}/dailyUsage`, RevenueCat integration — see §2, §4, §7), and **after**
+> provenance containment + USDA FNDDS 2024 expansion (Open Food Facts live lookups and
+> shared `barcodeCache` client access disabled). Last verified against code: 2026-11-27.
 
 ## 1. Architecture facts
 
@@ -33,9 +34,9 @@
 | `vaelorIds/{idStr}` | **system reservation / uniqueness check** | `uid`, `createdAt` — ensures unique assignment of 8-digit Vaelor IDs across all users |
 | `trialClaims/{emailKey}` | **append-only, immutable anti-fraud ledger** | `emailKey` (normalized email), `claimedByUid`, `claimedAt` (ISO timestamp), `trialType` — **create-only; update & delete denied** to prevent trial abuse via account recreation |
 | `searchAnalytics/{id}` | **write-only, ANONYMOUS** | `event`, `query`, `resultCount`, `selectedFood?`, `selectedCategory?`, `selectedRank?`, `timestamp` — **no userId** |
-| `barcodeCache/{barcode}` | shared, any authed user reads; bounded writes | barcode + nutrition fields, `schemaVersion`, `source`, `offStatus`, timestamps, `verifiedCount` — **no PII** |
+| `barcodeCache/{barcode}` | **client access disabled under containment**; legacy docs server-side | barcode + nutrition fields, `schemaVersion`, `source`, `offStatus`, timestamps, `verifiedCount` — client reads/writes disabled in `BarcodeScannerWorkspace.tsx`; legacy Firestore docs require founder cleanup/rules lock |
 
-`healthDataConsent` (nested on `users/{uid}`): `granted` (boolean), `version` ("1.0"), `timestamp` (ISO string), `type` ("health_data_processing"). Recorded explicitly upon user consent.
+`healthDataConsent` (nested on `users/{uid}`): `granted` (boolean), `version` ("1.0"), `timestamp` (ISO string), `revokedAt?` (ISO string, set when `granted === false`), `type` ("health_data_processing"). Recorded explicitly upon user consent grant or withdrawal.
 
 `onboardingAnswers` (nested): `firstName`, `goal`, `gender`, `age`, `height` (cm), `weight` (kg), `activityLevel`, `bodyFatPercentage`, `trainingExperience`, `biggestFrustrations[]`, `desiredPhysiqueStyle`, `targetTimeline?`, `targetWeight?`, `weightUnit?`, `heightUnit?`. (`src/types.ts`)
 
@@ -57,16 +58,17 @@ All cleared on logout / erase / account deletion / account switch.
 | Google Firebase Auth | Identity | Google profile (email, name, uid) |
 | Google Cloud Firestore | Database | All user docs + logs above |
 | Google Sign-In (OAuth) | Auth | Google account auth |
-| OpenFoodFacts (`world.openfoodfacts.org`) | Nutrition lookup | **barcode number only** (`src/components/ProgressScreen.tsx`) |
 | Google Fonts (`fonts.googleapis.com`) | Font CDN | IP + User-Agent (standard CDN) |
 | RevenueCat (`@revenuecat/purchases-capacitor`) | Subscription/billing management | Firebase `uid` (as RevenueCat's `appUserID`), purchase/entitlement events, device attributes RevenueCat's SDK collects by default. **Native (Android) only** — never initialized on web (`Capacitor.isNativePlatform()` gate, `src/utils/revenuecat.ts`). Controlled by `VITE_REVENUECAT_API_KEY_ANDROID` environment variable. |
 | Google Play Billing | Payment processing | Standard Play Billing purchase data, once RevenueCat API key is set and products are configured — Vaelor itself never receives card/payment details |
 
-Client SDKs with **no data egress**: `html5-qrcode` (camera decode, local only), `lucide-react`, `motion`, `recharts`, `react-router-dom`. `puppeteer` is a devDependency, not shipped.
+*Paused / disabled external endpoint:* `world.openfoodfacts.org` calls in `src/components/Nutrition/BarcodeScannerWorkspace.tsx` are gated behind `OFF_BARCODE_RUNTIME_CONTAINMENT = true` (`fetchLive` returns `null`; zero outbound requests).
+
+Client SDKs with **no data egress**: `html5-qrcode` (camera decode, local only — also paused when verified barcode lookup is unavailable), `lucide-react`, `motion`, `recharts`, `react-router-dom`. `puppeteer` is a devDependency, not shipped.
 
 ## 5. Permissions
 
-- **Camera (`CAMERA`)** — barcode scanning only (`html5-qrcode`); no frame captured, stored, or uploaded.
+- **Camera (`CAMERA`)** — declared for barcode scanning (`html5-qrcode`); scanner startup is suppressed while `OFF_BARCODE_RUNTIME_CONTAINMENT` is active with zero bundled barcodes (`isBarcodeLookupUnavailable() === true`). When active, no frame is captured, stored, or uploaded.
 - **Notifications (`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`)** — optional local meal reminders and recovery score alerts scheduled locally via `@capacitor/local-notifications`. Scheduled strictly on-device; no remote push tokens or remote servers used.
 - Not requested: geolocation, microphone, contacts, file/external storage.
 
@@ -89,6 +91,7 @@ Client SDKs with **no data egress**: `html5-qrcode` (camera decode, local only),
 | `users` doc + logs + templates | Life of account; wiped by in-app "Erase All Data" or "Delete Account" |
 | `trialClaims/{emailKey}` | Retained after account deletion as an immutable anti-fraud ledger (`emailKey`, `claimedByUid`, `claimedAt`, `trialType`) to prevent trial abuse via account recreation |
 | `searchAnalytics` | Anonymous; no erasure obligation |
-| `barcodeCache` | Indefinite (non-personal); self-stales at 90/14 days |
+| `barcodeCache` | Client reads/writes disabled (`OFF_BARCODE_RUNTIME_CONTAINMENT = true`); pre-existing Firestore entries require manual Console cleanup / rules lock |
+| `vaelor_barcode_*` (localStorage) | Unverified/OFF entries automatically evicted by `pruneBarcodeCache(true)` / `getCachedProduct()`; cleared on logout / erase / account deletion |
 | localStorage | Cleared on logout / erase / account deletion / account switch |
 | Auth record + `users` email | Removed on full account-deletion request |

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import os
 import re
-from typing import Optional, Tuple
+from typing import Optional, Set, Tuple
 
 PURE_SALT_NAME_RE = re.compile(
     r"(?:\b(?:sea|table|pink|himalayan|kosher|rock|coarse|fine|iodised|iodized|pickling|mineral|culinary|grey|gray|fleur\s+de)\s+salts?\b"
@@ -244,3 +246,104 @@ def extract_piece_weight_g(record: dict) -> Optional[float]:
                 except (TypeError, ValueError):
                     pass
     return None
+
+
+def load_manifest_ids(
+    manifest_path: Optional[str],
+    existing_excluded: Optional[Set[str]] = None,
+    canonical_ids: Optional[Set[str]] = None,
+    label: str = "manifest",
+) -> Set[str]:
+    """Load unique IDs from a JSONL exclusion/hold manifest and guard against duplicates, overlaps, and orphans."""
+    manifest_ids: Set[str] = set()
+    if manifest_path and os.path.exists(manifest_path):
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            for line_num, line in enumerate(f, 1):
+                if not line.strip():
+                    continue
+                obj = json.loads(line)
+                mid = obj.get("id")
+                if not mid:
+                    raise ValueError(f"{label} entry missing id at line {line_num}")
+                if mid in manifest_ids:
+                    raise ValueError(f"Duplicate ID in {label}: {mid}")
+                if existing_excluded and mid in existing_excluded:
+                    raise ValueError(f"ID present in both existing exclusions and {label}: {mid}")
+                manifest_ids.add(mid)
+
+    if canonical_ids is not None:
+        orphan_m = manifest_ids - canonical_ids
+        if orphan_m:
+            raise ValueError(f"Found {len(orphan_m)} {label} IDs not in canonical dataset")
+
+    return manifest_ids
+
+
+def load_active_exclusion_ids(
+    quarantine_path: str,
+    prune_manifest_path: Optional[str] = None,
+    canonical_ids: Optional[Set[str]] = None,
+) -> Tuple[Set[str], Set[str], Set[str]]:
+    """
+    Load unique quarantine IDs and optional reversible prune manifest exclusion IDs.
+    Verifies zero internal duplicate IDs, strict disjointness between quarantine and
+    pruned exclusions, and zero orphan IDs missing from canonical_ids if provided.
+    """
+    if not os.path.exists(quarantine_path):
+        raise FileNotFoundError(f"Quarantine candidates file not found: {quarantine_path}")
+
+    quarantine_ids: Set[str] = set()
+    with open(quarantine_path, "r", encoding="utf-8") as f:
+        for line_num, line in enumerate(f, 1):
+            if not line.strip():
+                continue
+            obj = json.loads(line)
+            qid = obj.get("id") or obj.get("food_id")
+            if not qid:
+                raise ValueError(f"Quarantine entry missing id at line {line_num}")
+            if qid in quarantine_ids:
+                raise ValueError(f"Duplicate ID in quarantine file: {qid}")
+            quarantine_ids.add(qid)
+
+    if len(quarantine_ids) == 0:
+        raise ValueError("Quarantine candidate set cannot be empty")
+
+    prune_ids = load_manifest_ids(
+        prune_manifest_path,
+        existing_excluded=quarantine_ids,
+        canonical_ids=canonical_ids,
+        label="prune manifest",
+    )
+
+    combined_ids = quarantine_ids | prune_ids
+    if canonical_ids is not None:
+        orphan_q = quarantine_ids - canonical_ids
+        if orphan_q:
+            raise ValueError(f"Found {len(orphan_q)} quarantine IDs not in canonical dataset")
+
+    return quarantine_ids, prune_ids, combined_ids
+
+
+def load_all_exclusion_ids(
+    quarantine_path: str,
+    prune_manifest_path: Optional[str] = None,
+    provenance_hold_path: Optional[str] = None,
+    canonical_ids: Optional[Set[str]] = None,
+) -> Tuple[Set[str], Set[str], Set[str], Set[str]]:
+    """
+    Load quarantine, reversible prune manifest, and reversible provenance-hold exclusion IDs.
+    Guarantees strict disjointness across all three sets and returns
+    (quarantine_ids, prune_ids, hold_ids, all_excluded_ids).
+    """
+    quarantine_ids, prune_ids, base_excluded = load_active_exclusion_ids(
+        quarantine_path,
+        prune_manifest_path=prune_manifest_path,
+        canonical_ids=canonical_ids,
+    )
+    hold_ids = load_manifest_ids(
+        provenance_hold_path,
+        existing_excluded=base_excluded,
+        canonical_ids=canonical_ids,
+        label="provenance hold manifest",
+    )
+    return quarantine_ids, prune_ids, hold_ids, (base_excluded | hold_ids)

@@ -12,10 +12,6 @@ export function getAdherenceDateStr(timestamp: number = Date.now()): string {
   return getAdherenceDate(timestamp).toDateString();
 }
 
-export function isSameAdherenceDay(ts1: number, ts2: number): boolean {
-  return getAdherenceDateStr(ts1) === getAdherenceDateStr(ts2);
-}
-
 /**
  * Resolves a log's adherence-day string, preferring the value stamped at
  * creation time (App.tsx's handleAdd*Log) over recomputing getAdherenceDateStr

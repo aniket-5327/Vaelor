@@ -16,6 +16,14 @@ from ingest_indian_sources import (
     is_plausible_indb_cooked_dish,
     parse_ifct_aliases,
 )
+from generate_tiered_databases import sanitize_authoritative_aliases
+from audit_cofid_ogl import audit_cofid_xlsx, classify_cofid_row
+from ingest_usda_fndds import (
+    FNDDS_ID_PREFIX,
+    build_fndds_canonical_record,
+    map_wweia_category,
+    should_skip_fndds_food,
+)
 
 
 class NutritionRemediationHelperTests(unittest.TestCase):
@@ -196,6 +204,128 @@ class NutritionRemediationHelperTests(unittest.TestCase):
             "fat_g": "82.0",
             "sodium_mg": "200.0",
         }))
+
+    def test_sanitize_authoritative_aliases(self):
+        # Verified corrupted IFCT / USDA / Vaelor Native collisions are stripped while authentic regional names stay
+        wheat_refined = sanitize_authoritative_aliases(
+            "Wheat flour, refined",
+            ["moida", "maida", "maido", "oat", "maida mavu"],
+        )
+        self.assertEqual(wheat_refined, ["moida", "maida", "maido", "maida mavu"])
+
+        wheat_atta = sanitize_authoritative_aliases(
+            "Wheat flour, atta",
+            ["ata", "oat unno lota ghaun no lot", "kaneek"],
+        )
+        self.assertEqual(wheat_atta, ["ata", "kaneek"])
+
+        bitter_gourd = sanitize_authoritative_aliases(
+            "Bitter gourd, jagged, teeth ridges, short",
+            ["kerela", "karela", "lauki", "doodhi", "dudhi", "ghiya"],
+        )
+        self.assertEqual(bitter_gourd, ["kerela", "karela"])
+
+        rajmah = sanitize_authoritative_aliases(
+            "Rajmah, black",
+            ["razma", "kale rajmah", "arhar dal", "toor dal", "tuar dal", "pigeon pea"],
+        )
+        self.assertEqual(rajmah, ["razma", "kale rajmah"])
+
+        garlic = sanitize_authoritative_aliases(
+            "Garlic, small cloves",
+            ["lasun", "poondu", "ajwain", "ajwain seeds"],
+        )
+        self.assertEqual(garlic, ["lasun", "poondu"])
+
+        ground_nut = sanitize_authoritative_aliases(
+            "Ground nut",
+            ["peanut", "moog phali", "til", "black sesame", "gingelly"],
+        )
+        self.assertEqual(ground_nut, ["peanut", "moog phali"])
+
+        fish = sanitize_authoritative_aliases(
+            "Allathi",
+            ["tenpounder", "poomeen", "place of collection: mumbai and goa", "vizag", "chennai"],
+        )
+        self.assertEqual(fish, ["tenpounder", "poomeen"])
+
+        veg_soup = sanitize_authoritative_aliases(
+            "Manchow Soup (Veg)",
+            ["manchow soup chicken", "veg manchow soup"],
+        )
+        self.assertEqual(veg_soup, ["veg manchow soup"])
+
+        colocasia = sanitize_authoritative_aliases("Colocasia", ["arwi", "taro"])
+        self.assertIn("arbi", colocasia)
+        self.assertIn("arwi", colocasia)
+
+    def test_fndds_filtering_mapping_and_provenance(self):
+        # Excludes paneer lactose recipe anomaly (fdc_id 2705740)
+        self.assertEqual(
+            should_skip_fndds_food(
+                "2705740",
+                "Cheese, paneer",
+                "Cheese",
+                {"208": 299.0, "203": 15.86, "205": 22.46, "204": 15.52, "269": 23.33},
+                set(),
+            ),
+            "paneer_lactose_artifact",
+        )
+        # Excludes alcohol, infant formula, and NFS catch-all survey items
+        self.assertEqual(
+            should_skip_fndds_food(
+                "1", "Beer", "Beer", {"208": 43.0, "203": 0.5, "205": 3.5, "204": 0.0, "221": 3.9}, set()
+            ),
+            "alcohol",
+        )
+        self.assertEqual(
+            should_skip_fndds_food(
+                "2", "Yogurt, NFS", "Yogurt, regular", {"208": 60.0, "203": 4.0, "205": 6.0, "204": 2.0}, set()
+            ),
+            "ambiguous_survey_catchall",
+        )
+        self.assertEqual(
+            should_skip_fndds_food(
+                "3", "Lentils dry", "Beans, peas, legumes", {"208": 352.0, "203": 24.6, "205": 63.4, "204": 1.1}, {"lentils dry"}
+            ),
+            "duplicate_of_existing_usda",
+        )
+        # Accepts genuine South Asian roti record with deterministic ID, piece weight, and CC0 citation
+        roti_nut = {"208": 299.0, "203": 7.85, "205": 46.13, "204": 9.2, "291": 4.9, "269": 1.1, "307": 295.0}
+        self.assertIsNone(should_skip_fndds_food("2707713", "Bread, chappatti or roti", "Yeast breads", roti_nut, set()))
+        rec = build_fndds_canonical_record(
+            "2707713",
+            "Bread, chappatti or roti",
+            "Yeast breads",
+            roti_nut,
+            [{"seq_num": "1", "portion_description": '1 large chappatti or roti (8")', "gram_weight": "52.0"}],
+        )
+        self.assertEqual(rec["id"], f"{FNDDS_ID_PREFIX}2707713")
+        self.assertEqual(rec["source_name"], "USDA FNDDS")
+        self.assertIn("CC0 1.0", rec["source_citation"])
+        self.assertEqual(rec["category"], "Carbs")
+        self.assertEqual(rec["serving_unit"], "piece")
+        self.assertEqual(rec["piece_weight_g"], 52.0)
+
+    def test_cofid_ogl_exclusion_gate(self):
+        # Rejects NIN, WHO/FAO, USDA, journal citations, and opaque Updated recipes
+        self.assertEqual(
+            classify_cofid_row("Gopalan et al. (1980) Nutritive value of Indian foods", "Literature sources")[0],
+            "excluded",
+        )
+        self.assertEqual(
+            classify_cofid_row("Updated 2014", "Recipe")[0],
+            "excluded",
+        )
+        self.assertEqual(
+            classify_cofid_row("LGC, Fruit and vegetables, 1989-1990; and SR26, 2013", "10 samples")[0],
+            "excluded",
+        )
+        # Accepts pure UK Government survey citations strictly as candidate while workbook gate stays False
+        self.assertEqual(
+            classify_cofid_row("LGC, Nutrient survey of flours and grains, 2005", "11 samples, 9 products")[0],
+            "strict_crown_candidate",
+        )
 
 
 if __name__ == "__main__":

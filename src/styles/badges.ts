@@ -37,5 +37,3 @@ export function statusDot(variant: BadgeVariant): string {
   const c = variant === "neutral" ? NEUTRAL : COLOR[variant];
   return `inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.08em] ${c.text}`;
 }
-
-export { sectionHeadingPill, SectionHeading, type SectionHeadingVariant } from "../components/SectionHeading";

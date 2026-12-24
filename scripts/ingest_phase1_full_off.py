@@ -1,3 +1,15 @@
+"""
+LICENSE & COMPLIANCE NOTICE (Open Food Facts — ODbL 1.0 / DbCL 1.0):
+- Source dump `en.openfoodfacts.org.products.csv.gz` is distributed under the
+  Open Database License (ODbL 1.0) and Database Contents License (DbCL 1.0)
+  (https://world.openfoodfacts.org/data).
+- Any production redistribution or derived database MUST provide visible
+  attribution to Open Food Facts with an ODbL 1.0 license link and comply with
+  ODbL Share-Alike obligations for adapted/derived databases.
+- Production builds currently keep OFF data contained/disabled via
+  `OFF_BARCODE_RUNTIME_CONTAINMENT = true` (see docs/legal/data-sources.md).
+"""
+
 import urllib.request
 import gzip
 import csv

@@ -21,11 +21,32 @@ android/keystore.properties
 .env.local
 .env.*.local
 
+# Python bytecode cache
+__pycache__/
+*.pyc
+
 # Local working scratch / one-off data dumps (not part of the app)
 scratch/
 all_names.txt
+docs/data/canonical_food_database.jsonl
+docs/data/canonical_food_database_v2.jsonl
+docs/data/canonical_food_database_v3.jsonl
 docs/data/canonical_food_database_v4.jsonl
+docs/data/canonical_food_database_v4.jsonl.gz
+docs/data/indian_source_candidates.jsonl
+docs/data/openfoodfacts_candidates.jsonl
+docs/data/phase1_food_candidates.jsonl
+docs/data/phase1_full_off_candidates.jsonl
+docs/data/phase1_merge_audit.jsonl
 docs/data/phase2_candidates.jsonl
+docs/data/phase2_candidates.jsonl.gz
+docs/data/nutrition_anomalies.jsonl
+docs/data/nutrition_quarantine_candidates.jsonl
+docs/data/provenance_hold_manifest.jsonl
+docs/data/food_prune_exclusions_manifest.jsonl
+docs/data/phase_a_indian_barcodes_890.jsonl
+docs/data/phase_a_indian_off_candidates.jsonl
+public/*.sqlite
 
 # Runtime proof-of-execution log for .agents/hooks — written by the hook
 # scripts themselves, not project history. See post-edit-check.sh's header.

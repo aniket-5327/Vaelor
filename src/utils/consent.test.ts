@@ -15,7 +15,6 @@ import {
 } from "./consent";
 import { computeRecoveryData } from "./recoveryEngine";
 import { saveUserFoodLog, saveUserSleepLog, saveUserWeightLog, saveUserWorkoutLog, saveUserTemplate, saveUserWorkoutTemplate, saveUserWeeklySnapshot } from "./firebase";
-import { OnboardingAnswers } from "../types";
 import { LOCAL_STORAGE_KEYS } from "./storageSync";
 
 describe("Health Data Consent Manager (Task 30)", () => {
@@ -69,18 +68,15 @@ describe("Health Data Consent Manager (Task 30)", () => {
     expect(localStorage.getItem("vaelor_health_data_consent")).toBeNull();
   });
 
-  it("6. No 18+ restriction is introduced", () => {
-    // Verify consent record generation and validation does not inspect age or enforce >= 18
-    const answersUnder18: Partial<OnboardingAnswers> = {
-      firstName: "Alex",
-      age: 16,
-      height: 170,
-      weight: 65,
-    };
-    expect(answersUnder18.age).toBe(16);
+  it("6. Consent record creation works independently while withdrawal records revokedAt", () => {
+    const granted = createHealthDataConsentRecord(true);
+    expect(hasValidHealthConsent(granted)).toBe(true);
+    expect(granted.revokedAt).toBeUndefined();
 
-    const record = createHealthDataConsentRecord(true);
-    expect(hasValidHealthConsent(record)).toBe(true);
+    const revoked = createHealthDataConsentRecord(false);
+    expect(hasValidHealthConsent(revoked)).toBe(false);
+    expect(typeof revoked.revokedAt).toBe("string");
+    expect(new Date(revoked.revokedAt!).toString()).not.toBe("Invalid Date");
   });
 
   it("7. Discloses all required health and fitness data categories", () => {

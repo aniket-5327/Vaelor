@@ -49,15 +49,125 @@ import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../../styles/radii";
 import { FONT, TYPE } from "../../styles/typography";
 
 const BARCODE_LS_PREFIX = "vaelor_barcode_";
+const BARCODE_LOCAL_RECORD_REGEX = /^vaelor_barcode_[0-9]{8,14}$/;
 const LOCAL_TTL_COMPLETE_MS = 90 * 24 * 60 * 60 * 1000;
 const LOCAL_TTL_INCOMPLETE_MS = 14 * 24 * 60 * 60 * 1000;
+
+/**
+ * Runtime provenance containment flag for Open Food Facts / unverified barcode data.
+ * While enabled:
+ * - Live Open Food Facts API lookups (L3) are disabled.
+ * - Pre-containment localStorage entries lacking verified non-OFF provenance are ignored & evicted.
+ * - Shared Firestore barcodeCache entries originating from OFF or unverified sources are never served.
+ */
+export const OFF_BARCODE_RUNTIME_CONTAINMENT = true;
+
+/**
+ * Positive allowlist of independently verified non-OFF nutrition sources permitted in bundled barcodes.
+ */
+export const ALLOWED_VERIFIED_BARCODE_SOURCES = new Set<string>([
+  "USDA Foundation",
+  "USDA SR Legacy",
+  "USDA FNDDS",
+]);
+
+export type BarcodeProvenance = "verified_non_off" | "off";
 
 interface BarcodeCacheEnvelope {
   product: OFFProduct;
   cachedAt: number;
+  provenance?: BarcodeProvenance;
 }
 
 export type ScannedUnit = "g" | "ml" | "serving" | "piece";
+
+export function isBarcodeLookupUnavailable(): boolean {
+  return OFF_BARCODE_RUNTIME_CONTAINMENT && Object.keys(NI_BARCODE_LOOKUP).length === 0;
+}
+
+export function isAllowedBundledBarcodeSource(sourceName?: string): boolean {
+  if (!sourceName) return false;
+  return ALLOWED_VERIFIED_BARCODE_SOURCES.has(sourceName);
+}
+
+export function isAllowedSharedBarcodeDoc(entry: BarcodeCacheDoc | null | undefined): entry is BarcodeCacheDoc {
+  if (!entry) return false;
+  if (!OFF_BARCODE_RUNTIME_CONTAINMENT) return true;
+  // Shared Firestore barcodeCache currently holds OFF / unverified client entries only.
+  return (entry.source as string) === "verified_non_off";
+}
+
+const VERIFIED_LOCAL_PRODUCTS = new WeakSet<OFFProduct>();
+
+export function markVerifiedLocalBarcodeProduct(product: OFFProduct): OFFProduct {
+  VERIFIED_LOCAL_PRODUCTS.add(product);
+  return product;
+}
+
+export function validateLocalBarcodeHit(
+  raw: (OFFProduct & { provenance?: BarcodeProvenance }) | null | undefined
+): OFFProduct | null {
+  if (!raw || typeof raw !== "object") return null;
+  if (raw.provenance === "off") return null;
+  if (
+    OFF_BARCODE_RUNTIME_CONTAINMENT &&
+    raw.provenance !== "verified_non_off" &&
+    !VERIFIED_LOCAL_PRODUCTS.has(raw)
+  ) {
+    return null;
+  }
+  if (typeof raw.name !== "string" || !raw.name.trim()) return null;
+  if (raw.schemaVersion !== BARCODE_CACHE_SCHEMA_VERSION) return null;
+  if (
+    typeof raw.calories !== "number" ||
+    typeof raw.protein !== "number" ||
+    typeof raw.carbs !== "number" ||
+    typeof raw.fat !== "number"
+  ) {
+    return null;
+  }
+  if (
+    !isNutritionPlausible({
+      calories: raw.calories,
+      protein: raw.protein,
+      carbs: raw.carbs,
+      fat: raw.fat,
+      hasCalories: raw.hasCalories,
+      hasProtein: raw.hasProtein,
+      hasCarbs: raw.hasCarbs,
+      hasFat: raw.hasFat,
+    })
+  ) {
+    return null;
+  }
+  if ("provenance" in raw) {
+    const { provenance: _, ...cleanProduct } = raw;
+    return cleanProduct;
+  }
+  return raw;
+}
+
+export function getBarcodeFallbackCopy(
+  reason?: "containment" | "not_found",
+  containmentActive: boolean = OFF_BARCODE_RUNTIME_CONTAINMENT
+): {
+  badge: string;
+  title: string;
+  body: string;
+} {
+  if (reason === "containment" || (reason === undefined && containmentActive)) {
+    return {
+      badge: "Barcode Unavailable",
+      title: "No verified nutrition data",
+      body: "Verified barcode nutrition isn't available for this item right now. You can search verified foods or enter nutrition details manually.",
+    };
+  }
+  return {
+    badge: "Product Not Found",
+    title: "Product not found",
+    body: "We couldn't retrieve this item from the verified barcode database.",
+  };
+}
 
 export function calculateScannedPreview(
   scannedProduct: OFFProduct | null,
@@ -112,6 +222,7 @@ export function lookupBundledBarcode(barcode: string): OFFProduct | null {
   if (!isValidBarcodeFormat(barcode)) return null;
   const entry = NI_BARCODE_LOOKUP[barcode];
   if (!entry) return null;
+  if (!isAllowedBundledBarcodeSource(entry.sourceName)) return null;
   return {
     name: entry.name,
     calories: entry.calories,
@@ -132,13 +243,13 @@ export function lookupBundledBarcode(barcode: string): OFFProduct | null {
 
 export type BarcodeLookupOutcome =
   | { status: "found"; source: "l1" | "l2" | "bundled" | "l3"; product: OFFProduct }
-  | { status: "not_found" }
+  | { status: "not_found"; reason?: "containment" | "not_found" }
   | { status: "timeout" }
   | { status: "cancelled" };
 
 export interface BarcodeLookupDeps {
-  getLocal: (barcode: string) => OFFProduct | null;
-  setLocal: (barcode: string, product: OFFProduct) => void;
+  getLocal: (barcode: string) => (OFFProduct & { provenance?: BarcodeProvenance }) | null;
+  setLocal: (barcode: string, product: OFFProduct, provenance?: BarcodeProvenance) => void;
   getShared: (barcode: string) => Promise<BarcodeCacheDoc | null>;
   isSharedStale: (entry: BarcodeCacheDoc) => boolean;
   fromSharedDoc: (entry: BarcodeCacheDoc) => OFFProduct;
@@ -148,59 +259,80 @@ export interface BarcodeLookupDeps {
   isStillActive?: () => boolean;
 }
 
-export async function resolveBarcodeLookup(
+/**
+ * Isolated L3 live barcode retrieval helper. Guarded unconditionally by
+ * `OFF_BARCODE_RUNTIME_CONTAINMENT` unless explicit `allowLiveForTest` is
+ * supplied in isolated unit tests covering timeout / live-error handling.
+ */
+export async function executeLiveBarcodeLookup(
   barcode: string,
-  deps: BarcodeLookupDeps
+  deps: Pick<BarcodeLookupDeps, "setLocal" | "fetchLive" | "saveShared">,
+  isActive: () => boolean = () => true,
+  allowLiveForTest = false
 ): Promise<BarcodeLookupOutcome> {
-  const isActive = deps.isStillActive ?? (() => true);
-
-  // L1: local storage cache
-  const cached = deps.getLocal(barcode);
-  if (cached) {
-    return isActive() ? { status: "found", source: "l1", product: cached } : { status: "cancelled" };
+  if (OFF_BARCODE_RUNTIME_CONTAINMENT && !allowLiveForTest) {
+    return isActive() ? { status: "not_found", reason: "containment" } : { status: "cancelled" };
   }
 
-  // L2: shared Firestore cache
-  try {
-    const sharedEntry = await deps.getShared(barcode);
-    if (!isActive()) return { status: "cancelled" };
-
-    if (sharedEntry && !deps.isSharedStale(sharedEntry)) {
-      const product = deps.fromSharedDoc(sharedEntry);
-      deps.setLocal(barcode, product);
-      return { status: "found", source: "l2", product };
-    }
-  } catch (e) {
-    console.error("Error reading shared barcode cache", e);
-  }
-
-  // L2.5: offline bundled Indian barcode index (works without Firebase or network)
-  const bundled = deps.getBundled(barcode);
-  if (bundled) {
-    return isActive() ? { status: "found", source: "bundled", product: bundled } : { status: "cancelled" };
-  }
-
-  // L3: live OpenFoodFacts API
   try {
     const parsed = await deps.fetchLive(barcode);
     if (!isActive()) return { status: "cancelled" };
 
     if (parsed) {
-      deps.setLocal(barcode, parsed);
+      deps.setLocal(barcode, parsed, "off");
       deps.saveShared(barcode, parsed).catch((err) => {
         console.error("Error writing shared barcode cache", err);
       });
       return { status: "found", source: "l3", product: parsed };
     }
-    return { status: "not_found" };
+    return { status: "not_found", reason: "not_found" };
   } catch (e) {
     if (!isActive()) return { status: "cancelled" };
     if (e instanceof Error && e.name === "AbortError") {
       return { status: "timeout" };
     }
     console.error("Error fetching product details:", e);
-    return { status: "not_found" };
+    return { status: "not_found", reason: "not_found" };
   }
+}
+
+export async function resolveBarcodeLookup(
+  barcode: string,
+  deps: BarcodeLookupDeps
+): Promise<BarcodeLookupOutcome> {
+  const isActive = deps.isStillActive ?? (() => true);
+
+  // L1: local storage cache (must pass explicit non-OFF provenance + plausibility validation)
+  const rawLocal = deps.getLocal(barcode);
+  const cached = validateLocalBarcodeHit(rawLocal);
+  if (cached) {
+    return isActive() ? { status: "found", source: "l1", product: cached } : { status: "cancelled" };
+  }
+
+  // L2: shared Firestore cache (blocked for held OFF / unverified records under containment)
+  try {
+    const sharedEntry = await deps.getShared(barcode);
+    if (!isActive()) return { status: "cancelled" };
+
+    if (sharedEntry && !deps.isSharedStale(sharedEntry) && isAllowedSharedBarcodeDoc(sharedEntry)) {
+      const product = deps.fromSharedDoc(sharedEntry);
+      if (isNutritionPlausible(product)) {
+        deps.setLocal(barcode, product, "verified_non_off");
+        return { status: "found", source: "l2", product };
+      }
+    }
+  } catch (e) {
+    console.error("Error reading shared barcode cache", e);
+  }
+
+  // L2.5: offline bundled index (strictly positive-allowlisted verified sources only)
+  const bundled = deps.getBundled(barcode);
+  if (bundled && isNutritionPlausible(bundled)) {
+    return isActive() ? { status: "found", source: "bundled", product: bundled } : { status: "cancelled" };
+  }
+
+  // L3: live OpenFoodFacts API disabled while OFF provenance containment is active
+  return executeLiveBarcodeLookup(barcode, deps, isActive, false);
 }
 
 const isLocalEntryStale = (product: OFFProduct, cachedAt: number): boolean => {
@@ -210,27 +342,72 @@ const isLocalEntryStale = (product: OFFProduct, cachedAt: number): boolean => {
   return Date.now() - cachedAt > ttl;
 };
 
-const getCachedProduct = (barcode: string): OFFProduct | null => {
+export const getCachedProduct = (
+  barcode: string
+): (OFFProduct & { provenance?: BarcodeProvenance }) | null => {
+  if (!isValidBarcodeFormat(barcode)) return null;
+  const key = `${BARCODE_LS_PREFIX}${barcode}`;
   try {
-    const cached = localStorage.getItem(`${BARCODE_LS_PREFIX}${barcode}`);
+    const cached = localStorage.getItem(key);
     if (!cached) return null;
     const parsed = JSON.parse(cached) as Partial<BarcodeCacheEnvelope>;
-    if (!parsed || typeof parsed.cachedAt !== "number" || !parsed.product) return null;
-    if (parsed.product.schemaVersion !== BARCODE_CACHE_SCHEMA_VERSION) return null;
-    if (isLocalEntryStale(parsed.product, parsed.cachedAt)) return null;
-    return parsed.product;
+    if (!parsed || typeof parsed.cachedAt !== "number" || !parsed.product) {
+      if (OFF_BARCODE_RUNTIME_CONTAINMENT) {
+        localStorage.removeItem(key);
+      }
+      return null;
+    }
+    if (OFF_BARCODE_RUNTIME_CONTAINMENT && parsed.provenance !== "verified_non_off") {
+      localStorage.removeItem(key);
+      return null;
+    }
+    const validated = validateLocalBarcodeHit({
+      ...parsed.product,
+      provenance: parsed.provenance,
+    });
+    if (!validated) {
+      if (OFF_BARCODE_RUNTIME_CONTAINMENT) {
+        localStorage.removeItem(key);
+      }
+      return null;
+    }
+    if (isLocalEntryStale(validated, parsed.cachedAt)) return null;
+    if (parsed.provenance === "verified_non_off") {
+      markVerifiedLocalBarcodeProduct(validated);
+    }
+    return validated;
   } catch (e) {
     console.error("Error reading barcode cache", e);
+    if (OFF_BARCODE_RUNTIME_CONTAINMENT) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // Ignore storage removal errors
+      }
+    }
   }
   return null;
 };
 
-const pruneBarcodeCache = () => {
+export const pruneBarcodeCache = (onlyUnverified = false) => {
   try {
     const keys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key?.startsWith(BARCODE_LS_PREFIX)) keys.push(key);
+      if (key && BARCODE_LOCAL_RECORD_REGEX.test(key)) {
+        if (!onlyUnverified) {
+          keys.push(key);
+        } else {
+          try {
+            const parsed = JSON.parse(localStorage.getItem(key) || "") as Partial<BarcodeCacheEnvelope>;
+            if (parsed?.provenance !== "verified_non_off") {
+              keys.push(key);
+            }
+          } catch {
+            keys.push(key);
+          }
+        }
+      }
     }
     keys.forEach((k) => localStorage.removeItem(k));
   } catch (e) {
@@ -238,8 +415,15 @@ const pruneBarcodeCache = () => {
   }
 };
 
-const setCachedProduct = (barcode: string, product: OFFProduct) => {
-  const envelope: BarcodeCacheEnvelope = { product, cachedAt: Date.now() };
+export const setCachedProduct = (
+  barcode: string,
+  product: OFFProduct,
+  provenance: BarcodeProvenance = "off"
+) => {
+  if (OFF_BARCODE_RUNTIME_CONTAINMENT && provenance !== "verified_non_off") {
+    return;
+  }
+  const envelope: BarcodeCacheEnvelope = { product, cachedAt: Date.now(), provenance };
   try {
     safeSetItem(`${BARCODE_LS_PREFIX}${barcode}`, JSON.stringify(envelope));
   } catch (e) {
@@ -310,6 +494,7 @@ export function BarcodeScannerWorkspace({
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [lookupTimedOut, setLookupTimedOut] = useState(false);
   const [productNotFound, setProductNotFound] = useState(false);
+  const [fallbackReason, setFallbackReason] = useState<"containment" | "not_found">("containment");
 
   const [scannedProduct, setScannedProduct] = useState<OFFProduct | null>(null);
   const [scannedQty, setScannedQty] = useState<number | string>(100);
@@ -330,6 +515,9 @@ export function BarcodeScannerWorkspace({
   // Check if daily barcodeScan limit is exhausted before activating camera
   useEffect(() => {
     if (!isOpen) return;
+    if (OFF_BARCODE_RUNTIME_CONTAINMENT) {
+      pruneBarcodeCache(true);
+    }
     if (isVaelorPlus) {
       setIsQuotaExhausted(false);
       return;
@@ -384,6 +572,7 @@ export function BarcodeScannerWorkspace({
     setIsLookingUp(true);
     setLookupTimedOut(false);
     setProductNotFound(false);
+    setFallbackReason(OFF_BARCODE_RUNTIME_CONTAINMENT ? "containment" : "not_found");
     setScannedProduct(null);
 
     const controller = new AbortController();
@@ -394,21 +583,23 @@ export function BarcodeScannerWorkspace({
       const outcome = await resolveBarcodeLookup(barcode, {
         getLocal: getCachedProduct,
         setLocal: setCachedProduct,
-        getShared: getBarcodeCacheEntry,
+        getShared: OFF_BARCODE_RUNTIME_CONTAINMENT ? async () => null : getBarcodeCacheEntry,
         isSharedStale: isBarcodeCacheStale,
         fromSharedDoc: fromBarcodeCacheDoc,
         getBundled: lookupBundledBarcode,
-        saveShared: saveBarcodeCacheEntry,
+        saveShared: OFF_BARCODE_RUNTIME_CONTAINMENT ? async () => {} : saveBarcodeCacheEntry,
         isStillActive: () => activeBarcodeRef.current === barcode,
-        fetchLive: async (code) => {
-          const response = await fetch(
-            `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`,
-            { signal: controller.signal }
-          );
-          if (!response.ok) throw new Error("Network response was not ok");
-          const data = await response.json();
-          return parseOFFProduct(data, BARCODE_CACHE_SCHEMA_VERSION);
-        },
+        fetchLive: OFF_BARCODE_RUNTIME_CONTAINMENT
+          ? async () => null
+          : async (code) => {
+              const response = await fetch(
+                `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`,
+                { signal: controller.signal }
+              );
+              if (!response.ok) throw new Error("Network response was not ok");
+              const data = await response.json();
+              return parseOFFProduct(data, BARCODE_CACHE_SCHEMA_VERSION);
+            },
       });
 
       if (outcome.status === "found") {
@@ -416,6 +607,7 @@ export function BarcodeScannerWorkspace({
       } else if (outcome.status === "timeout") {
         setLookupTimedOut(true);
       } else if (outcome.status === "not_found") {
+        setFallbackReason(outcome.reason ?? (OFF_BARCODE_RUNTIME_CONTAINMENT ? "containment" : "not_found"));
         setProductNotFound(true);
       }
     } finally {
@@ -427,9 +619,9 @@ export function BarcodeScannerWorkspace({
     }
   };
 
-  // Camera start & lifecycle effect
+  // Camera start & lifecycle effect (skipped entirely when verified barcode lookup is unavailable)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isBarcodeLookupUnavailable()) return;
 
     let active = true;
     let scanner: Html5Qrcode | null = null;
@@ -748,6 +940,45 @@ export function BarcodeScannerWorkspace({
     }
   };
 
+  if (isOpen && isBarcodeLookupUnavailable()) {
+    return (
+      <div
+        data-testid="barcode-containment-unavailable"
+        className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-6 flex flex-col items-center gap-4 text-center relative`}
+      >
+        <div className={`px-2.5 py-1 ${RADIUS.full} ${COLOR.warning.tint} border ${COLOR.warning.border}`}>
+          <span className={`text-xs font-semibold uppercase tracking-wider ${COLOR.warning.text}`}>
+            Barcode Lookup Paused
+          </span>
+        </div>
+        <div className="flex flex-col gap-1.5 max-w-xs">
+          <h3 className={`${FONT.display} text-base font-semibold ${TEXT.primary}`}>
+            Barcode scanning unavailable
+          </h3>
+          <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
+            Packaged-food barcode lookups are temporarily paused while Indian product sources undergo licensing and accuracy verification.
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 w-full max-w-xs mt-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className={`w-full min-h-[44px] py-3 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
+          >
+            Search Verified Foods
+          </button>
+          <button
+            type="button"
+            onClick={onSwitchToManual}
+            className={`w-full min-h-[44px] py-3 bg-transparent hover:bg-[var(--surface-default)] ${TEXT.secondary} hover:${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.default}`}
+          >
+            Enter Manually
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-6 flex flex-col items-center gap-4 text-center relative`}>
       {/* Scanner Viewport */}
@@ -905,66 +1136,70 @@ export function BarcodeScannerWorkspace({
         )}
       </AnimatePresence>
 
-      {/* Product Not Found modal */}
+      {/* Product Not Found / Unavailable Fallback modal */}
       <AnimatePresence>
-        {productNotFound && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-[var(--backdrop-scrim)]"
-              onClick={() => { setProductNotFound(false); onClose(); }}
-            />
-            <motion.div
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 15 }}
-              className={`relative z-[110] w-full max-w-sm bg-[var(--bg-surface)] border border-[var(--border-default)] ${CARD_RADIUS} p-6 shadow-[var(--shadow-raised)] flex flex-col gap-6 items-center text-center`}
-            >
-              <div className={`w-full flex justify-between items-center pb-4 border-b ${BORDER.hairline}`}>
-                <span className={`text-xs ${FONT.body} uppercase tracking-wider font-semibold ${COLOR.danger.text}`}>
-                  Product Not Found
-                </span>
-                <button
-                  type="button"
-                  onClick={() => { setProductNotFound(false); onClose(); }}
-                  className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors p-3 min-w-[44px] min-h-[44px] flex items-center justify-center`}
-                  aria-label="Close not found modal"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="flex flex-col gap-1">
-                <h3 className={`${TEXT.primary} text-base font-bold tracking-widest uppercase`}>
-                  Product not found
-                </h3>
-                <p className={`${TEXT.disabled} text-xs font-light max-w-[200px] leading-relaxed`}>
-                  We couldn't retrieve this item from the barcode database.
-                </p>
-              </div>
-              <div className="flex flex-col gap-2 w-full mt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProductNotFound(false);
-                    onSwitchToManual();
-                  }}
-                  className={`w-full min-h-[44px] py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
-                >
-                  Manual Entry
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setProductNotFound(false); onClose(); }}
-                  className={`w-full min-h-[44px] py-3.5 bg-transparent hover:bg-[var(--surface-default)] ${TEXT.tertiary} hover:${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.hairline}`}
-                >
-                  Dismiss
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
+        {productNotFound && (() => {
+          const fallbackCopy = getBarcodeFallbackCopy(fallbackReason);
+          const isContainment = fallbackReason === "containment" || OFF_BARCODE_RUNTIME_CONTAINMENT;
+          return (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 bg-[var(--backdrop-scrim)]"
+                onClick={() => { setProductNotFound(false); onClose(); }}
+              />
+              <motion.div
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 15 }}
+                className={`relative z-[110] w-full max-w-sm bg-[var(--bg-surface)] border border-[var(--border-default)] ${CARD_RADIUS} p-6 shadow-[var(--shadow-raised)] flex flex-col gap-6 items-center text-center`}
+              >
+                <div className={`w-full flex justify-between items-center pb-4 border-b ${BORDER.hairline}`}>
+                  <span className={`text-xs ${FONT.body} uppercase tracking-wider font-semibold ${isContainment ? COLOR.warning.text : COLOR.danger.text}`}>
+                    {fallbackCopy.badge}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => { setProductNotFound(false); onClose(); }}
+                    className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors p-3 min-w-[44px] min-h-[44px] flex items-center justify-center`}
+                    aria-label="Close not found modal"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <h3 className={`${TEXT.primary} text-base font-bold tracking-widest uppercase`}>
+                    {fallbackCopy.title}
+                  </h3>
+                  <p className={`${TEXT.disabled} text-xs font-light max-w-[230px] leading-relaxed`}>
+                    {fallbackCopy.body}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-2 w-full mt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProductNotFound(false);
+                      onSwitchToManual();
+                    }}
+                    className={`w-full min-h-[44px] py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
+                  >
+                    Manual Entry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setProductNotFound(false); onClose(); }}
+                    className={`w-full min-h-[44px] py-3.5 bg-transparent hover:bg-[var(--surface-default)] ${TEXT.tertiary} hover:${TEXT.primary} text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold border ${BORDER.hairline}`}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          );
+        })()}
       </AnimatePresence>
 
       {/* Product Scanned & Resolved Modal */}

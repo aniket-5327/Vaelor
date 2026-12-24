@@ -72,6 +72,7 @@ const medicalHtml = renderDoc("docs/legal/medical-disclaimer.md");
 const grievanceHtml = renderDoc("docs/legal/contact-grievance-policy.md");
 const subscriptionHtml = renderDoc("docs/legal/subscription-policy.md");
 const refundHtml = renderDoc("docs/legal/refund-policy.md");
+const dataSourcesHtml = renderDoc("docs/legal/data-sources.md");
 
 const outDir = path.join(root, "src/components/Legal");
 mkdirSync(outDir, { recursive: true });
@@ -87,6 +88,7 @@ export const medicalHtml = ${JSON.stringify(medicalHtml)};
 export const grievanceHtml = ${JSON.stringify(grievanceHtml)};
 export const subscriptionHtml = ${JSON.stringify(subscriptionHtml)};
 export const refundHtml = ${JSON.stringify(refundHtml)};
+export const dataSourcesHtml = ${JSON.stringify(dataSourcesHtml)};
 `;
 
 writeFileSync(path.join(outDir, "legalContent.generated.ts"), out, "utf-8");

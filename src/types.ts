@@ -5,7 +5,6 @@
 import type { ProtocolRiskAssessment, RecommendedProtocol, ProtocolType } from './utils/protocolRiskEngine';
 import type { PhysiqueClassification } from './utils/physiqueClassification';
 
-export type ProtocolRisk = ProtocolRiskAssessment;
 export type { RecommendedProtocol, ProtocolType, PhysiqueClassification };
 
 export interface ActiveProtocol {
@@ -80,6 +79,7 @@ export interface HealthDataConsentRecord {
   granted: boolean;
   version: string;
   timestamp: string;
+  revokedAt?: string;
   type: 'health_data_processing';
 }
 
@@ -93,9 +93,6 @@ export type WorkoutFrequency = WorkoutFrequencyDays | LegacyWorkoutFrequency;
 export type ActivityLevel = WorkoutFrequency | 'Sedentary' | 'Lightly Active' | 'Moderately Active' | 'Very Active' | 'Extra Active';
 
 export type TrainingExperience = '0–1 YEARS' | '1–2 YEARS' | '2–3 YEARS' | '3+ YEARS';
-
-/** Legacy alias for TrainingExperience strings. */
-export type LegacyTrainingExperience = '0–1 Years' | '1–2 Years' | '2–4 Years' | '4+ Years';
 
 /**
  * Vaelor Plus entitlement model.

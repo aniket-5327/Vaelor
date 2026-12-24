@@ -18,34 +18,47 @@ import {
   searchFoods,
   searchFoodsAsync,
   shouldQueryTier2,
-  mergeAndDeduplicateFoods,
-  normalizeSearchText,
-  compactSearchText,
-  getLevenshteinDistance,
-  getMaxAllowedDistance,
-  GLOBAL_SYNONYM_MAP
 } from "../utils/foodSearch";
 
 export {
   searchFoods,
   searchFoodsAsync,
   shouldQueryTier2,
-  mergeAndDeduplicateFoods,
-  normalizeSearchText,
-  compactSearchText,
-  getLevenshteinDistance,
-  getMaxAllowedDistance,
-  GLOBAL_SYNONYM_MAP
 };
 
 const SEARCH_TRACKING_DEBOUNCE_MS = 600;
+
+export function NISearchEmptyState({
+  query,
+  onManualEntry,
+}: {
+  query: string;
+  onManualEntry: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-3 text-left">
+      <span className={`text-xs ${TEXT.tertiary}`}>
+        No verified USDA foods matched "{query.trim()}"
+      </span>
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onManualEntry}
+        className={`text-xs font-semibold ${COLOR.warning.text} hover:underline shrink-0`}
+      >
+        Enter manually
+      </button>
+    </div>
+  );
+}
 
 export const NISearchBox = React.memo(({
   onSelect,
   niSelected,
   onSearchActiveChange,
   niSearchRef,
-  autoFocus = false
+  autoFocus = false,
+  onManualEntry,
 }: {
   onSelect: (food: NIFood | null) => void;
   niSelected: NIFood | null;
@@ -55,6 +68,8 @@ export const NISearchBox = React.memo(({
    *  without a second tap). Used by the Meal Template builder's Add-Food step;
    *  NI's main modal omits it to keep its existing tap-to-focus behavior. */
   autoFocus?: boolean;
+  /** Optional callback invoked when user chooses manual entry from the empty state. */
+  onManualEntry?: () => void;
 }) => {
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -116,7 +131,10 @@ export const NISearchBox = React.memo(({
     onSearchActiveChange(active);
   }, [active, onSearchActiveChange]);
 
-  const [extendedResults, setExtendedResults] = useState<NIFood[]>([]);
+  const [extendedState, setExtendedState] = useState<{ query: string; items: NIFood[] }>({
+    query: "",
+    items: []
+  });
 
   // 1. Instant Tier 1 Core Search (<3ms synchronous response)
   const tier1Results = React.useMemo(() => {
@@ -127,19 +145,19 @@ export const NISearchBox = React.memo(({
   useEffect(() => {
     let isMounted = true;
     if (!query.trim() || query.length < 2) {
-      setExtendedResults([]);
+      setExtendedState({ query: "", items: [] });
       return;
     }
 
     if (!shouldQueryTier2(query, tier1Results, debouncedQuery)) {
-      setExtendedResults([]);
+      setExtendedState({ query: "", items: [] });
       return;
     }
 
-    setExtendedResults([]);
-    searchFoodsAsync(query, debouncedQuery).then(combined => {
+    const activeQuery = query;
+    searchFoodsAsync(activeQuery, debouncedQuery).then(combined => {
       if (isMounted) {
-        setExtendedResults(combined);
+        setExtendedState({ query: activeQuery, items: combined });
       }
     });
 
@@ -148,6 +166,7 @@ export const NISearchBox = React.memo(({
     };
   }, [query, debouncedQuery, tier1Results]);
 
+  const extendedResults = extendedState.query === query ? extendedState.items : [];
   const results = extendedResults.length > 0 ? extendedResults : tier1Results;
 
   // Debounced search_query / search_no_result tracking. Resets the
@@ -220,7 +239,7 @@ export const NISearchBox = React.memo(({
       </div>
 
       <AnimatePresence>
-        {dropdownOpen && results.length > 0 && !niSelected && (
+        {dropdownOpen && !niSelected && (results.length > 0 || (debouncedQuery === query && query.trim().length >= 2)) && (
           <motion.div
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
@@ -229,36 +248,50 @@ export const NISearchBox = React.memo(({
             style={{ willChange: "transform, opacity" }}
             className={`absolute left-0 right-0 top-full mt-1.5 z-[100] ${BACKGROUND.raised} border ${BORDER.default} ${RADIUS.md} overflow-y-auto max-h-[min(55vh,440px)] ${ELEVATION.raised}`}
           >
-            {results.map((food, i) => (
-              <button
-                key={i}
-                onClick={() => {
-                  abandonFiredRef.current = true;
-                  logSearchEvent({
-                    event: "search_select",
-                    query,
-                    selectedFood: food.name,
-                    selectedCategory: food.category,
-                    selectedRank: i + 1,
-                    resultCount: results.length
-                  });
-                  onSelect(food);
-                  setQuery(food.name);
-                  setDropdownOpen(false);
-                }}
-                className={`w-full flex items-center justify-between px-4 py-2.5 hover:${SURFACE.hover} active:${SURFACE.hover} transition-colors text-left border-b ${BORDER.hairline} last:border-b-0`}
-              >
-                <div className="flex flex-col flex-1 min-w-0">
-                  <span className={`text-xs ${TEXT.primary} font-medium truncate`}>{food.name}</span>
-                  <span className={`text-xs ${TEXT.tertiary} mt-0.5 truncate`}>
-                    {food.cal} kcal · {food.pro}g P · {food.carb}g C · {food.fat}g F per 100g
+            {results.length > 0 ? (
+              results.map((food, i) => (
+                <button
+                  key={i}
+                  onClick={() => {
+                    abandonFiredRef.current = true;
+                    logSearchEvent({
+                      event: "search_select",
+                      query,
+                      selectedFood: food.name,
+                      selectedCategory: food.category,
+                      selectedRank: i + 1,
+                      resultCount: results.length
+                    });
+                    onSelect(food);
+                    setQuery(food.name);
+                    setDropdownOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-4 py-2.5 hover:${SURFACE.hover} active:${SURFACE.hover} transition-colors text-left border-b ${BORDER.hairline} last:border-b-0`}
+                >
+                  <div className="flex flex-col flex-1 min-w-0">
+                    <span className={`text-xs ${TEXT.primary} font-medium truncate`}>{food.name}</span>
+                    <span className={`text-xs ${TEXT.tertiary} mt-0.5 truncate`}>
+                      {food.cal} kcal · {food.pro}g P · {food.carb}g C · {food.fat}g F per 100g
+                    </span>
+                  </div>
+                  <span className={`${badge("neutral")} ml-2 shrink-0`}>
+                    {food.category}
                   </span>
-                </div>
-                <span className={`${badge("neutral")} ml-2 shrink-0`}>
-                  {food.category}
-                </span>
-              </button>
-            ))}
+                </button>
+              ))
+            ) : (
+              <NISearchEmptyState
+                query={query}
+                onManualEntry={() => {
+                  abandonFiredRef.current = true;
+                  setDropdownOpen(false);
+                  setQuery("");
+                  onSelect(null);
+                  inputRef.current?.blur();
+                  onManualEntry?.();
+                }}
+              />
+            )}
           </motion.div>
         )}
       </AnimatePresence>

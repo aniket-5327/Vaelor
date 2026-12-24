@@ -17,11 +17,17 @@ import time
 
 sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from food_db_checks import extract_piece_weight_g, is_sodium_valid
+from food_db_checks import (
+    extract_piece_weight_g,
+    is_sodium_valid,
+    load_all_exclusion_ids,
+)
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CANONICAL_GZ = os.path.join(REPO_ROOT, "docs", "data", "canonical_food_database_v4.jsonl.gz")
 QUARANTINE_FILE = os.path.join(REPO_ROOT, "docs", "data", "nutrition_quarantine_candidates.jsonl")
+PRUNE_MANIFEST_FILE = os.path.join(REPO_ROOT, "docs", "data", "food_prune_exclusions_manifest.jsonl")
+PROVENANCE_HOLD_MANIFEST_FILE = os.path.join(REPO_ROOT, "docs", "data", "provenance_hold_manifest.jsonl")
 CORE_TS = os.path.join(REPO_ROOT, "src", "utils", "niCoreDatabase.generated.ts")
 SHARDS_DIR = os.path.join(REPO_ROOT, "src", "utils", "tier2")
 LOADER_TS = os.path.join(SHARDS_DIR, "index.ts")
@@ -93,7 +99,7 @@ def validate_production_record(r: dict) -> tuple:
 
     return (len(reasons) == 0, reasons)
 
-def run_validation_gate():
+def run_validation_gate(ignore_prune_manifest: bool = False, ignore_provenance_hold: bool = False):
     t0 = time.time()
     print("=" * 60)
     print("RUNNING VAELOR FOOD DATABASE VALIDATION GATE")
@@ -115,21 +121,17 @@ def run_validation_gate():
         print(f"FATAL: Tier 2 Shard Loader module not found at {LOADER_TS}")
         sys.exit(1)
 
-    # 1. Stage 1: Quarantine Candidates Dynamic Reconciliation
-    quarantine_ids = set()
-    quarantine_list = []
-    with open(QUARANTINE_FILE, "r", encoding="utf-8") as f:
-        for line in f:
-            if line.strip():
-                qid = json.loads(line)["id"]
-                quarantine_ids.add(qid)
-                quarantine_list.append(qid)
-
-    assert len(quarantine_ids) > 0, "Quarantine candidates file is empty"
-    assert len(quarantine_ids) == len(quarantine_list), (
-        f"Duplicate IDs in quarantine candidates: {len(quarantine_list) - len(quarantine_ids)} duplicates"
+    # 1. Stage 1: Quarantine + Reversible Prune + Reversible Provenance Hold Dynamic Reconciliation
+    prune_path = None if ignore_prune_manifest else PRUNE_MANIFEST_FILE
+    hold_path = None if ignore_provenance_hold else PROVENANCE_HOLD_MANIFEST_FILE
+    quarantine_ids, prune_ids, hold_ids, all_excluded_ids = load_all_exclusion_ids(
+        QUARANTINE_FILE, prune_manifest_path=prune_path, provenance_hold_path=hold_path
     )
-    print(f"Stage 1: Quarantine candidates verified: {len(quarantine_ids):,} unique IDs (0 duplicates)")
+    print(
+        f"Stage 1: Exclusions verified: {len(quarantine_ids):,} quarantined + "
+        f"{len(prune_ids):,} pruned + {len(hold_ids):,} provenance holds = "
+        f"{len(all_excluded_ids):,} unique IDs (0 overlaps, 0 duplicates)"
+    )
 
     # 2. Stage 2: Canonical Database & Physical Validity Dynamic Reconciliation
     canonical_ids = set()
@@ -138,6 +140,8 @@ def run_validation_gate():
     canonical_piece_by_id = {}
     total_canonical = 0
     quarantine_in_canonical = 0
+    prune_in_canonical = 0
+    hold_in_canonical = 0
     production_violations = 0
     production_eligible_count = 0
 
@@ -153,6 +157,10 @@ def run_validation_gate():
 
             if doc_id in quarantine_ids:
                 quarantine_in_canonical += 1
+            elif doc_id in prune_ids:
+                prune_in_canonical += 1
+            elif doc_id in hold_ids:
+                hold_in_canonical += 1
             else:
                 production_eligible_count += 1
                 is_valid, reasons = validate_production_record(r)
@@ -175,14 +183,25 @@ def run_validation_gate():
     assert len(canonical_ids) == total_canonical, "Canonical duplicate ID count mismatch"
     orphan_quarantines = quarantine_ids - canonical_ids
     assert len(orphan_quarantines) == 0, f"Found {len(orphan_quarantines)} quarantine IDs not in canonical dataset"
+    orphan_prunes = prune_ids - canonical_ids
+    assert len(orphan_prunes) == 0, f"Found {len(orphan_prunes)} prune manifest IDs not in canonical dataset"
+    orphan_holds = hold_ids - canonical_ids
+    assert len(orphan_holds) == 0, f"Found {len(orphan_holds)} provenance hold IDs not in canonical dataset"
     assert quarantine_in_canonical == len(quarantine_ids), "Quarantine match count mismatch"
-    expected_production = total_canonical - len(quarantine_ids)
+    assert prune_in_canonical == len(prune_ids), "Prune manifest match count mismatch"
+    assert hold_in_canonical == len(hold_ids), "Provenance hold match count mismatch"
+    expected_production = total_canonical - len(all_excluded_ids)
     assert production_eligible_count == expected_production, (
         f"Production count mismatch: {production_eligible_count} != {expected_production}"
     )
     assert len(canonical_sig_to_id) == production_eligible_count, "Canonical signature collision in production-eligible set"
     assert production_violations == 0, f"Found {production_violations} production violations"
-    print(f"Stage 2: Canonical dataset verified: {total_canonical:,} records, {quarantine_in_canonical:,} quarantined, {production_eligible_count:,} production eligible (0 violations, {len(canonical_sig_to_id):,} unique signatures)")
+    print(
+        f"Stage 2: Canonical dataset verified: {total_canonical:,} records, "
+        f"{quarantine_in_canonical:,} quarantined, {prune_in_canonical:,} pruned, "
+        f"{hold_in_canonical:,} held, {production_eligible_count:,} production eligible "
+        f"(0 violations, {len(canonical_sig_to_id):,} unique signatures)"
+    )
 
     # 3. Stage 3: Tier 1 Core Module Verification
     t1_tuples = parse_tuples_from_ts(CORE_TS, "RAW_DATA")
@@ -281,4 +300,16 @@ def run_validation_gate():
     print("=" * 60)
 
 if __name__ == "__main__":
-    run_validation_gate()
+    import argparse
+    parser = argparse.ArgumentParser(description="Validate Vaelor Canonical and Tiered Databases.")
+    parser.add_argument("--ignore-prune-manifest", action="store_true", help="Ignore reversible prune manifest exclusions.")
+    parser.add_argument(
+        "--ignore-provenance-hold",
+        action="store_true",
+        help="Ignore reversible provenance hold manifest exclusions.",
+    )
+    args = parser.parse_args()
+    run_validation_gate(
+        ignore_prune_manifest=args.ignore_prune_manifest,
+        ignore_provenance_hold=args.ignore_provenance_hold,
+    )

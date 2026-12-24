@@ -26,8 +26,9 @@ and is **no substitute for consultation with a qualified healthcare professional
 Always seek the advice of your physician, registered dietitian, or other qualified
 provider before starting any diet, exercise, fasting, or weight-change program, and
 before acting on anything Vaelor shows you — especially if you have or suspect a medical
-condition, are pregnant or breastfeeding, are under 18, have a history of
-disordered eating, or take medication.
+condition, are pregnant or breastfeeding, have a history of disordered eating, or take
+medication. Vaelor is strictly intended for adults aged 18 and older and must not be
+used by anyone under 18.
 
 ## 4. Individual results vary
 
@@ -42,9 +43,11 @@ using the app and contact your local emergency services immediately.
 
 ## 6. Data accuracy
 
-Nutrition information from barcode scans is retrieved from a third-party community
-database (Open Food Facts) and **may be incomplete or incorrect**. Verify important
-nutrition values independently.
+Bundled nutrition reference values are sourced from public reference databases (USDA
+FoodData Central; see **Nutrition Data Sources**) alongside user-entered values.
+Packaged-food barcode lookup via external community databases is currently paused.
+Reference values are typical population averages and **may be incomplete or vary by brand
+or preparation**. Verify important nutrition values independently.
 
 ## 7. Your responsibility
 

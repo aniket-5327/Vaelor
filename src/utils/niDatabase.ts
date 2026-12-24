@@ -37,17 +37,3 @@ export async function loadTier2ForTokens(prefixes: string[]): Promise<NIFood[]> 
   const shardArrays = await Promise.all(shardPromises);
   return shardArrays.flat();
 }
-
-/**
- * Backwards compatibility helper.
- */
-export async function loadExtendedDatabase(): Promise<NIFood[]> {
-  return NI_CORE_DATABASE;
-}
-
-/**
- * Backwards compatibility helper.
- */
-export function getCachedExtendedDatabase(): NIFood[] | null {
-  return null;
-}

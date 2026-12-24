@@ -17,6 +17,14 @@
  * every test that imports a pure parser. `parseOFFProduct` takes the schema
  * version as a parameter instead; the caller (ProgressScreen.tsx) supplies
  * `BARCODE_CACHE_SCHEMA_VERSION` from firebase.ts.
+ *
+ * LICENSE & COMPLIANCE REQUIREMENT (ODbL 1.0 / DbCL 1.0):
+ * Open Food Facts API responses are licensed under ODbL 1.0 / DbCL 1.0.
+ * Before disabling `OFF_BARCODE_RUNTIME_CONTAINMENT` in
+ * `BarcodeScannerWorkspace.tsx` (or surfacing any OFF-derived data to users),
+ * visible Open Food Facts attribution, an ODbL 1.0 license link, and
+ * Share-Alike compliance review MUST be added to both the food/barcode UI and
+ * Legal/About screens (see docs/legal/data-sources.md).
  */
 
 export interface OFFProduct {

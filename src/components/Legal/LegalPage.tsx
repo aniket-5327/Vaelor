@@ -9,6 +9,7 @@ import {
   grievanceHtml,
   subscriptionHtml,
   refundHtml,
+  dataSourcesHtml,
 } from "./legalContent.generated";
 
 export type LegalDoc =
@@ -17,16 +18,18 @@ export type LegalDoc =
   | "medical"
   | "grievance"
   | "subscription"
-  | "refund";
+  | "refund"
+  | "dataSources";
 
 interface LegalPageProps {
   doc: LegalDoc;
 }
 
 // Title + pre-rendered body for every hosted legal document. The Terms
-// cross-reference the Medical Disclaimer and Contact & Grievance Policy, and
-// Play requires the subscription/refund terms to be reachable before purchase —
-// so all six have real routes rather than living unreachable on disk.
+// cross-reference the Medical Disclaimer, Nutrition Data Sources, and Contact &
+// Grievance Policy, and Play requires the subscription/refund terms to be
+// reachable before purchase — so all seven have real routes rather than living
+// unreachable on disk.
 const DOCS: Record<LegalDoc, { title: string; html: string }> = {
   privacy: { title: "Privacy Policy", html: privacyHtml },
   terms: { title: "Terms & Conditions", html: termsHtml },
@@ -34,6 +37,7 @@ const DOCS: Record<LegalDoc, { title: string; html: string }> = {
   grievance: { title: "Contact & Grievance", html: grievanceHtml },
   subscription: { title: "Subscription Policy", html: subscriptionHtml },
   refund: { title: "Refund Policy", html: refundHtml },
+  dataSources: { title: "Nutrition Data Sources", html: dataSourcesHtml },
 };
 
 export function LegalPage({ doc }: LegalPageProps) {

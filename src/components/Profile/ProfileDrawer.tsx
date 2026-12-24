@@ -9,11 +9,10 @@ import type { CustomerInfo } from "@revenuecat/purchases-capacitor";
 import { EditProfileMenu } from "./EditProfileMenu";
 import { VaelorPlusSection } from "./VaelorPlusSection";
 import { User as FirebaseUser } from "firebase/auth";
-import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED, getCachedVaelorId, fetchVaelorId } from "../../utils/firebase";
+import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED, getCachedVaelorId, fetchVaelorId, saveUserHealthDataConsent } from "../../utils/firebase";
 import { safeSetItem } from "../../utils/storageSync";
 import { resolveEffectiveTier, trialDaysRemaining } from "../../utils/subscription";
 import { getCachedPaidEntitlementVerification } from "../../utils/revenuecat";
-import { mockAnswers, mockAiAnalysis } from "../../utils/mockData";
 import { useTheme } from "../../context/ThemeContext";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../../styles/colors";
 import { BACKDROP, ELEVATION } from "../../styles/elevation";
@@ -22,7 +21,7 @@ import { TYPE } from "../../styles/typography";
 import { badge, statusDot } from "../../styles/badges";
 import { button } from "../../styles/buttons";
 import { SUPPORT_EMAIL, LEGAL_ROUTES } from "../../config/legal";
-import { createHealthDataConsentRecord, saveHealthDataConsent, loadHealthDataConsent, hasValidHealthConsent, clearHealthDataConsent } from "../../utils/consent";
+import { createHealthDataConsentRecord, saveHealthDataConsent, loadHealthDataConsent, hasValidHealthConsent, withdrawHealthDataConsent } from "../../utils/consent";
 import { loadNotificationPrefs, saveNotificationPrefs, NotificationPrefs, DEFAULT_NOTIFICATION_PREFS } from "../../utils/storageSync";
 import { requestNotificationPermission, syncMealReminders, MealType } from "../../utils/notificationEngine";
 import { useBackHandler } from "../../utils/backButtonRegistry";
@@ -207,13 +206,26 @@ export function ProfileDrawer({
   };
 
   const handleExplicitGrantHealthConsent = () => {
-    saveHealthDataConsent(createHealthDataConsentRecord(true));
+    const record = createHealthDataConsentRecord(true);
+    saveHealthDataConsent(record);
     setHasGrantedHealthConsent(true);
+    if (user?.uid) {
+      saveUserHealthDataConsent(user.uid, record).catch((err) => {
+        console.error("[ProfileDrawer] Failed to persist granted healthDataConsent:", err);
+        showSyncError?.("Consent saved on this device, but could not sync to cloud.");
+      });
+    }
   };
 
   const handleWithdrawHealthConsent = () => {
-    clearHealthDataConsent();
+    const record = withdrawHealthDataConsent();
     setHasGrantedHealthConsent(false);
+    if (user?.uid) {
+      saveUserHealthDataConsent(user.uid, record).catch((err) => {
+        console.error("[ProfileDrawer] Failed to persist withdrawn healthDataConsent:", err);
+        showSyncError?.("Consent withdrawal saved on this device, but could not sync to cloud.");
+      });
+    }
   };
 
   // Delete Account flow state. Distinct from erase: escalated (typed DELETE),
@@ -703,7 +715,7 @@ export function ProfileDrawer({
                       })}
                     </div>
 
-                     {!import.meta.env.PROD && (
+                     {import.meta.env.DEV && (
                        <div className={`p-4 ${RADIUS.md} border border-dashed ${BORDER.strong} ${SURFACE.subtle} mt-4 flex flex-col gap-2`}>
                          <span className={`text-xs font-semibold uppercase tracking-wider ${COLOR.warning.text}`}>Developer Bypass (Dev Only)</span>
                          <button 
@@ -739,16 +751,19 @@ export function ProfileDrawer({
                            Go To Onboarding
                          </button>
                          <button 
-                           onClick={() => {
+                           onClick={async () => {
                              safeSetItem("hasSeenIntro", "true");
                              safeSetItem("hasCompletedOnboarding", "true");
                              safeSetItem("hasCreatedProfile", "true");
                              safeSetItem("vaelor_session_active", "true");
-                             if (!localStorage.getItem("vaelor_onboarding_answers")) {
-                               safeSetItem("vaelor_onboarding_answers", JSON.stringify(mockAnswers));
-                             }
-                             if (!localStorage.getItem("vaelor_onboarding_analysis")) {
-                               safeSetItem("vaelor_onboarding_analysis", JSON.stringify(mockAiAnalysis));
+                             if (import.meta.env.DEV) {
+                               const { mockAnswers, mockAiAnalysis } = await import("../../utils/mockData");
+                               if (!localStorage.getItem("vaelor_onboarding_answers")) {
+                                 safeSetItem("vaelor_onboarding_answers", JSON.stringify(mockAnswers));
+                               }
+                               if (!localStorage.getItem("vaelor_onboarding_analysis")) {
+                                 safeSetItem("vaelor_onboarding_analysis", JSON.stringify(mockAiAnalysis));
+                               }
                              }
                              window.location.href = "/dashboard";
                            }}
@@ -822,6 +837,14 @@ export function ProfileDrawer({
                         <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Contact & Grievance</span>
                       </button>
 
+                      <button
+                        onClick={() => navigate(LEGAL_ROUTES.dataSources)}
+                        className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-[var(--surface-default)] transition-colors group`}
+                      >
+                        <FileText className={`w-4 h-4 ${TEXT.tertiary} group-hover:${TEXT.primary} transition-colors`} />
+                        <span className={`text-xs ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>Nutrition Data Sources</span>
+                      </button>
+
                       <a
                         href={`mailto:${SUPPORT_EMAIL}`}
                         className={`w-full flex items-center gap-3 p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} hover:bg-[var(--surface-default)] transition-colors group`}
@@ -859,7 +882,7 @@ export function ProfileDrawer({
                     </div>
                     <h3 className={`text-base font-semibold ${TEXT.primary}`}>Log out of active session?</h3>
                     <p className={`${TEXT.secondary} text-xs font-light max-w-[220px]`}>
-                      Your clinical physique logs remain fully backed up on this device. Your usage statistics will clear.
+                      Your detailed physique logs remain fully backed up on this device. Your usage statistics will clear.
                     </p>
                     
                     <div className="flex gap-4 mt-6 w-full">

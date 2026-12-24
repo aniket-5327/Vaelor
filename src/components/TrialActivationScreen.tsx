@@ -76,7 +76,7 @@ export default function TrialActivationScreen({ onContinue }: TrialActivationScr
           Start Exploring
         </button>
         <p className={`text-xs ${TEXT.disabled} mt-3`}>
-          Trial ends in 45 days. No charge until then.
+          45-day free trial. No payment method required and no automatic charge when it ends.
         </p>
       </motion.div>
     </div>

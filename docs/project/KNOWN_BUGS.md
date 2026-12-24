@@ -24,22 +24,20 @@
 **Impact:** The "**Status: DRAFT for review by qualified counsel before publication**" banner is deliberately still present on every document — filling in the blanks is not a substitute for actual legal review, and none of this should be treated as launch-cleared until counsel signs off.
 **Status:** Open — solely blocked on qualified counsel review/sign-off. No further placeholder-filling work remains anywhere in `docs/legal/*.md`. See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 
-### B4 — `foodLogs` / `sleepLogs` / `weightLogs` / `workoutLogs` and all template/usage subcollections have no server-side field validation
-**Root cause:** Firestore rules for these collections only check ownership (`auth.uid == resource.data.userId` on the four top-level log collections; `auth.uid == userId` on the `mealTemplates`/`workoutTemplates`/`dailyUsage` subcollections); unlike `barcodeCache`, there are no `is number`/range checks on any field. Confirmed directly in `firestore.rules` — widened 2026-07-22 from the original food/sleep/weight-only scope after `workoutLogs` and the two template/usage subcollections were confirmed to have the identical gap.
-**Impact:** A compromised or buggy client could write malformed data (wrong types, out-of-range values) to a user's own logs/templates — bounded blast radius (can only corrupt the attacker's own account) but no defense-in-depth.
-**Status:** Open, low urgency (tracked as M4 in `docs/release/post-launch-roadmap.md`).
+### B4 — Hardened `firestore.rules` deployed live on `vaelor-physique-intelligence` (live rule probes & legacy `barcodeCache` cleanup still open)
+**Root cause:** Updated `firestore.rules` now validates the four log collections (`foodLogs`/`sleepLogs`/`weightLogs`/`workoutLogs`), `dailyUsage`, `healthDataConsent`, `mealTemplates`/`workoutTemplates`, `weeklySnapshots`, and `searchAnalytics` (strict per-event allowlist + size caps), locks `barcodeCache` closed (`allow read, write: if false;`), and adds an idempotent `vaelorIds` delete retry guard. Deployed live via `firebase deploy --only firestore:rules` to `vaelor-physique-intelligence`.
+**Impact:** Rules are now enforced in production Firestore; any pre-containment documents in the legacy shared `barcodeCache` collection remain in Firebase Console until manually reviewed/deleted.
+**Status:** Deployed live — `firestore.rules` released to `vaelor-physique-intelligence` (live rule execution against production documents has not been probed; legacy `barcodeCache` Console cleanup remains open).
 
 ### B5 — Food database has no enforced category taxonomy
-**Root cause:** `NIFood.category` in `src/utils/niDatabase.ts` is a free-form `string`, not an enum. **Recounted 2026-08-04: 1,154 entries** (the previous "664" was stale) across 11 category strings — `Indian` 720, `Protein` 90, `Drinks` 80, `Snacks` 65, `FastFood` 49, `Dairy` 35, `Vegetables` 31, `Carbs` 27, `Fruits` 25, `Fats` 24, `Instant` 8 — with no compile-time protection against typos or near-duplicate names.
-**Impact:** Directly blocks CLAUDE.md priority #4 ("audit the food database for quality") — duplicate/near-duplicate detection is currently a manual, textual exercise. A case-insensitive exact-name check on 2026-08-04 found **zero** duplicate names; the remaining risk is near-duplicates (`Roti`/`Chapati`, cooked vs raw weights) and macro accuracy, neither of which has been checked. Some entries already carry inline `// AUDIT NOTE` comments from a prior partial pass.
-**Status:** Open — repository priority, not yet scheduled.
+**Root cause:** `NIFood.category` in `src/utils/niDatabase.ts` is a free-form `string`, not an enum. Under current provenance containment, production `NI_DATABASE` holds **10,059 verified USDA CC0 records** (Foundation + SR Legacy + FNDDS 2024-10-31; Tier 2 and bundled barcodes are empty).
+**Impact:** Category strings lack compile-time enum enforcement against typos or future ingestion drift.
+**Status:** Open — low urgency until future database expansions.
 
-
-### B8 — A Play-distributed build would force-close on launch for every user (signature check has no Play App Signing fingerprint)
-**Root cause:** `MainActivity.verifyAppSignature()` runs in `onCreate` and, on any non-debug build, compares the running APK's signer SHA-256 against `AUTHORIZED_SHA256_FINGERPRINTS`. That list holds three constants, but the third is still the placeholder `PLAY_APP_SIGNING_SHA256 = "REPLACE_ME_GET_FROM_PLAY_CONSOLE_SETUP_APP_INTEGRITY"`, and the loop explicitly skips any entry starting with `REPLACE_ME`. So the effective allowlist is the upload key and the local debug key only. Play App Signing **re-signs** every uploaded build with Google's own key, whose fingerprint is in neither slot — the comparison fails, and the code calls `finish(); System.exit(0)`.
-**Impact:** 100% of users on any Play track (Internal/Closed/Open/Production) would see the app open and immediately close. No crash dialog, no stack trace, no Play Console crash report — it is a deliberate, silent exit. Distinct from B1: B1 breaks *sign-in* on a Play build; this breaks *launching* it at all. Same root fact (Google re-signs), two separate failure points.
-**Not caught by the 2026-08-04 device test**, which sideloaded an upload-key-signed APK and therefore matched `UPLOAD_KEY_SHA256`. Sideloading structurally cannot exercise Play's re-signing. This is the same shape as the already-fixed incident where a 40-char SHA-1 sat in a SHA-256 comparison and would have killed every release launch.
-**Status:** Open — blocked on Play Console app creation, which surfaces the fingerprint (Play Console → Setup → App integrity → App signing). Fill the constant, rebuild, and confirm on an internal-track install *before* any wider release. Resolve alongside B1, which needs the same Console screen.
+### B8 — `PLAY_APP_SIGNING_SHA256` populated in `MainActivity.java`; pending Play Console match verification
+**Root cause:** `MainActivity.verifyAppSignature()` compares non-debug APKs against `AUTHORIZED_SHA256_FINGERPRINTS`. Previously `PLAY_APP_SIGNING_SHA256` held a `REPLACE_ME` placeholder. `android/app/src/main/java/com/vaelor/app/MainActivity.java:30` now contains a 64-hex-character SHA-256 constant (`81DA3A696CC484F926D24CD5CB1B12835001A1C8CE9712AFAB733A3C5EE0123B`).
+**Impact:** If that value does not match Google Play App Integrity's actual App signing key certificate, Play-distributed builds will force-close on launch.
+**Status:** Open (narrowed) — verify the constant matches Play Console → Setup → App integrity → App signing on an Internal-track install before wider release. Resolve alongside B1.
 
 ## Repo hygiene (not bugs, flagged during this audit)
 

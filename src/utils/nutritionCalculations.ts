@@ -6,7 +6,7 @@
  * NutritionalIntelligencePage.
  */
 
-import type { FoodLog, WeightLog } from "../types";
+import type { FoodLog } from "../types";
 import { isLogOnAdherenceDay } from "./timeTracker";
 import { computeDailyNutrientTotals } from "./nutritionCalculators";
 
@@ -51,33 +51,4 @@ export function getDailyNutritionTotals(
       fats: Math.round(totals.fatGrams * 10) / 10,
     },
   };
-}
-
-/**
- * Resolves the user's latest recorded bodyweight in kg.
- * Order of precedence:
- *  1. Most recent valid entry in weightLogs (timestamp <= currentTime)
- *  2. Onboarding/profile fallback weight from answers
- *  3. null if neither exists or is invalid (avoids inventing arbitrary weight)
- */
-export function resolveLatestWeightKg(
-  weightLogs?: WeightLog[],
-  fallbackWeightKg?: number,
-  currentTime: number = Date.now()
-): number | null {
-  if (weightLogs && weightLogs.length > 0) {
-    const valid = weightLogs.filter(
-      (w) => typeof w.weight === "number" && w.weight > 0 && w.timestamp <= currentTime
-    );
-    if (valid.length > 0) {
-      valid.sort((a, b) => b.timestamp - a.timestamp);
-      return valid[0].weight;
-    }
-  }
-
-  if (typeof fallbackWeightKg === "number" && fallbackWeightKg > 0) {
-    return fallbackWeightKg;
-  }
-
-  return null;
 }

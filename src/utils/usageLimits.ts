@@ -216,6 +216,7 @@ export function remainingToday(usage: DailyUsage, feature: MeteredFeature): numb
 }
 
 /**
+ * @public
  * Refreshes the local cache from Firestore (call on mount / tab focus for a
  * signed-in user, so a limit hit on another device is reflected here too).
  * No-op for guests/offline — local cache is already authoritative for them.

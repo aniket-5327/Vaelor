@@ -117,13 +117,3 @@ export const COLOR = {
 } as const;
 
 export type SemanticColor = keyof typeof COLOR;
-
-// ── Migration helper: non-system hue → semantic token ─────────────────────────
-// Used by the screen migration to rewrite stray accent colors deterministically.
-export const LEGACY_COLOR_MAP: Record<string, SemanticColor> = {
-  blue: "intelligence", cyan: "intelligence",
-  purple: "intelligence", violet: "intelligence", fuchsia: "intelligence", pink: "intelligence",
-  teal: "success", green: "success", lime: "success",
-  orange: "warning", yellow: "warning",
-  rose: "danger",
-};

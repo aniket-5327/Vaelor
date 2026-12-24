@@ -9,7 +9,7 @@ not use Vaelor.
 
 ## 1. Eligibility
 
-You must be able to form a binding contract under applicable law in your jurisdiction to use Vaelor. Vaelor is intended for a general audience and is not directed to children. By using Vaelor, you confirm that you meet these eligibility requirements.
+You must be **at least 18 years old** and legally able to enter into a binding agreement under applicable law in your jurisdiction to use Vaelor. Vaelor is strictly for adults (18+) and is not directed to minors. By using Vaelor, you confirm that you meet these eligibility requirements.
 
 ## 2. The service
 
@@ -50,10 +50,11 @@ these Terms.
 
 ## 8. Third-party services
 
-Vaelor relies on Google Firebase, Google Sign-In, and Open Food Facts (for barcode
-nutrition lookups), and is distributed via Google Play. Your use of those services is
-also governed by their terms. We are not responsible for third-party data accuracy
-(including nutrition values returned by external sources).
+Vaelor relies on Google Firebase and Google Sign-In, and is distributed via Google Play.
+Your use of those services is also governed by their terms. Bundled nutrition reference
+tables are sourced from public-domain USDA FoodData Central datasets (see our **Nutrition
+Data Sources** disclosure); live Open Food Facts barcode lookups are currently paused. We are
+not responsible for third-party service availability or nutrition data accuracy.
 
 ## 9. Subscriptions and Vaelor Plus
 
@@ -93,4 +94,4 @@ date/version above. Continued use after an update constitutes acceptance.
 
 ## 14. Contact
 
-Questions: [CONTACT_EMAIL]. Grievances: see the Contact & Grievance Policy.
+Questions: vaelorlabs.dev@gmail.com. Grievances: see the Contact & Grievance Policy.

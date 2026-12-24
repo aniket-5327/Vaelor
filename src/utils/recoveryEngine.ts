@@ -707,7 +707,7 @@ export function computeRecoveryData({
         category: 'sleep',
         title: 'Critical Sleep Deficit',
         severity: 'critical',
-        message: `Averaging ${avgSleepHours.toFixed(1)} hrs sleep/night across ${sleepDayValues.length} nights logged (target 7.0–9.0 hrs). Central recovery severely impaired.`,
+        message: `Averaging ${avgSleepHours.toFixed(1)} hrs sleep/night across ${sleepDayValues.length} nights logged (target 7.0–9.0 hrs). Recovery readiness is very low.`,
         action: "Prioritize sleep opportunity tonight to bring your nightly average toward the 7.0–9.0 hour target."
       });
     } else if (avgSleepHours < 6.5) {
@@ -1412,7 +1412,7 @@ export function computeAdaptiveTargetReview(
       evidenceTrainingLoad,
       recommendationText: `Increase to ${recommendedCalories} kcal`,
       expectedImpactText: 'Expected recovery improvement: Moderate',
-      reasonText: `Your weight is decreasing rapidly at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week (${Math.abs(ratePct).toFixed(1)}% bodyweight/week), which exceeds safe fat-loss pacing and risks lean mass catabolism.`,
+      reasonText: `Your weight is decreasing rapidly at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week (${Math.abs(ratePct).toFixed(1)}% bodyweight/week), which exceeds safe fat-loss pacing and risks elevated muscle-loss risk.`,
       currentCalories: targetCals,
       recommendedCalories,
     };
@@ -1436,7 +1436,7 @@ export function computeAdaptiveTargetReview(
         evidenceTrainingLoad,
         recommendationText: `Maintain ${MIN_SAFE_CALORIES} kcal floor`,
         expectedImpactText: 'Prioritize non-exercise activity and logging accuracy',
-        reasonText: `Your weight is trending upward at +${weeklyWeightDelta.toFixed(2)} kg/week during a Cut, but your target is already at the ${MIN_SAFE_CALORIES} kcal clinical floor. Caloric intake cannot be safely reduced further. Verify tracking accuracy or increase daily activity.`,
+        reasonText: `Your weight is trending upward at +${weeklyWeightDelta.toFixed(2)} kg/week during a Cut, but your target is already at the ${MIN_SAFE_CALORIES} kcal minimum safety floor. Caloric intake cannot be safely reduced further. Verify tracking accuracy or increase daily activity.`,
         currentCalories: targetCals,
         recommendedCalories: MIN_SAFE_CALORIES,
       };
@@ -1502,7 +1502,7 @@ export function computeAdaptiveTargetReview(
         evidenceTrainingLoad,
         recommendationText: `Maintain ${MIN_SAFE_CALORIES} kcal floor`,
         expectedImpactText: 'Break plateau via expenditure, not further restriction',
-        reasonText: `Your weight is stagnant at ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week while calorie adherence is high (${nutritionScore}%), but your target is already at the ${MIN_SAFE_CALORIES} kcal clinical floor. Caloric intake cannot be safely reduced further. Increase non-exercise activity or conditioning to create an energy deficit.`,
+        reasonText: `Your weight is stagnant at ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week while calorie adherence is high (${nutritionScore}%), but your target is already at the ${MIN_SAFE_CALORIES} kcal minimum safety floor. Caloric intake cannot be safely reduced further. Increase non-exercise activity or conditioning to create an energy deficit.`,
         currentCalories: targetCals,
         recommendedCalories: MIN_SAFE_CALORIES,
       };

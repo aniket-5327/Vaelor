@@ -30,7 +30,7 @@ import {
 } from "../../utils/storageSync";
 import { isPremiumAccess } from "../../utils/subscription";
 import { getCachedPaidEntitlementVerification } from "../../utils/revenuecat";
-import { BarcodeScannerWorkspace } from "./BarcodeScannerWorkspace";
+import { BarcodeScannerWorkspace, isBarcodeLookupUnavailable } from "./BarcodeScannerWorkspace";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../../styles/colors";
 import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../../styles/radii";
 import { FONT, TYPE } from "../../styles/typography";
@@ -39,6 +39,7 @@ import { button } from "../../styles/buttons";
 import { BACKDROP } from "../../styles/elevation";
 import { SectionHeading } from "../SectionHeading";
 import { useBackHandler } from "../../utils/backButtonRegistry";
+import { LEGAL_ROUTES } from "../../config/legal";
 
 const FOOD_NAME_MAX = 60;
 const MANUAL_MAX_CALORIES = 5000;
@@ -243,7 +244,7 @@ export function FoodLoggerPage({
   const [showBetaModal, setShowBetaModal] = useState(false);
 
   const handleOpenBarcode = () => {
-    if (!hasAcknowledgedBarcodeBeta()) {
+    if (!isBarcodeLookupUnavailable() && !hasAcknowledgedBarcodeBeta()) {
       setShowBetaModal(true);
     } else {
       setActiveMode("barcode");
@@ -343,7 +344,17 @@ export function FoodLoggerPage({
                 onSearchActiveChange={setNiSearchActive}
                 niSearchRef={niSearchRef}
                 autoFocus={false}
+                onManualEntry={() => setActiveMode("manual")}
               />
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => navigate(LEGAL_ROUTES.dataSources)}
+                  className={`text-[11px] ${TEXT.disabled} hover:${TEXT.secondary} underline underline-offset-2 transition-colors`}
+                >
+                  Data Sources &amp; Licensing
+                </button>
+              </div>
             </div>
 
             {/* ── Selected Food Modal (Upper-Half Viewport Overlay) ── */}
@@ -806,7 +817,7 @@ export function FoodLoggerPage({
               </div>
 
               <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
-                Barcode Scanner is currently under beta testing. Product coverage depends on OpenFoodFacts records.
+                Barcode lookup is currently restricted to independently verified nutrition records and is unavailable for unverified packaged foods.
               </p>
 
               <div className="flex gap-2 pt-2">

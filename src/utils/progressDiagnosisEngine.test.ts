@@ -697,7 +697,7 @@ describe('Group 8 — Progress Diagnosis Directive Action & Calorie Isolation', 
 
     expect(result.diagnosis).toBe('Insufficient Data');
     expect(result.action).toBe(
-      'Log at least 3 days of food entries and consistent weigh-ins to enable progress diagnosis.'
+      'Log at least 3 days of food entries and consistent weigh-ins to enable progress analysis.'
     );
   });
 
@@ -763,7 +763,7 @@ describe('Group 8 — Progress Diagnosis Directive Action & Calorie Isolation', 
     });
     expect(standard.diagnosis).toBe('Intake Off Target');
     expect(standard.action).toBe(
-      'Bring your daily intake back in line with your prescribed calorie target to re-establish expected progress.'
+      'Bring your daily intake back in line with your estimated calorie target to re-establish expected progress.'
     );
 
     // Critical warning suppression branch
@@ -785,7 +785,7 @@ describe('Group 8 — Progress Diagnosis Directive Action & Calorie Isolation', 
     });
     expect(suppressed.diagnosis).toBe('Intake Off Target');
     expect(suppressed.action).toBe(
-      'Bring your daily intake back in line with your prescribed calorie target to re-establish expected progress.'
+      'Bring your daily intake back in line with your estimated calorie target to re-establish expected progress.'
     );
   });
 

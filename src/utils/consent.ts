@@ -61,10 +61,20 @@ export const HEALTH_DATA_CATEGORIES: readonly DisclosedHealthDataCategory[] = [
  * Create an explicit, auditable health-data consent record.
  */
 export function createHealthDataConsentRecord(granted = true): HealthDataConsentRecord {
+  const now = new Date().toISOString();
+  if (!granted) {
+    return {
+      granted: false,
+      version: HEALTH_DATA_CONSENT_VERSION,
+      timestamp: now,
+      revokedAt: now,
+      type: HEALTH_DATA_CONSENT_TYPE,
+    };
+  }
   return {
-    granted,
+    granted: true,
     version: HEALTH_DATA_CONSENT_VERSION,
-    timestamp: new Date().toISOString(),
+    timestamp: now,
     type: HEALTH_DATA_CONSENT_TYPE,
   };
 }
@@ -92,7 +102,10 @@ export function hasValidConsentRecordFormat(record: unknown): record is HealthDa
     (record as HealthDataConsentRecord).version === HEALTH_DATA_CONSENT_VERSION &&
     typeof (record as HealthDataConsentRecord).timestamp === "string" &&
     (record as HealthDataConsentRecord).timestamp.length > 0 &&
-    (record as HealthDataConsentRecord).type === HEALTH_DATA_CONSENT_TYPE
+    (record as HealthDataConsentRecord).type === HEALTH_DATA_CONSENT_TYPE &&
+    ((record as HealthDataConsentRecord).revokedAt === undefined ||
+      (typeof (record as HealthDataConsentRecord).revokedAt === "string" &&
+        (record as HealthDataConsentRecord).revokedAt!.length > 0))
   );
 }
 
@@ -138,9 +151,10 @@ export function clearHealthDataConsent(): void {
 /**
  * Explicitly withdraw health-data consent by persisting a granted=false consent record.
  */
-export function withdrawHealthDataConsent(): void {
+export function withdrawHealthDataConsent(): HealthDataConsentRecord {
   const record = createHealthDataConsentRecord(false);
   saveHealthDataConsent(record);
+  return record;
 }
 
 /**

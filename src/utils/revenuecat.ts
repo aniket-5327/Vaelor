@@ -41,7 +41,9 @@ import { hasRunningAppGrantedTrial } from "./subscription";
 import type { PaidEntitlementVerification } from "./subscription";
 
 export const VAELOR_PLUS_ENTITLEMENT_ID = "vaelor_plus";
+/** @public */
 export const VAELOR_PLUS_MONTHLY_PRODUCT_ID = "vaelor_plus_monthly";
+/** @public */
 export const VAELOR_PLUS_YEARLY_PRODUCT_ID = "vaelor_plus_yearly";
 
 const REVENUECAT_API_KEY_ANDROID = import.meta.env.VITE_REVENUECAT_API_KEY_ANDROID || "";
@@ -239,6 +241,7 @@ export async function verifyPaidEntitlement(): Promise<PaidEntitlementVerificati
 }
 
 /**
+ * @public
  * Boolean convenience wrapper over verifyPaidEntitlement. `false` means "not
  * proven active" (which includes "couldn't check"), so never use it to DEMOTE a
  * user — use verifyPaidEntitlement and branch on "inactive" for that.

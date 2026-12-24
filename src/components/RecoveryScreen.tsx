@@ -166,7 +166,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
       progressDiagnosis,
       trainingIntelligence,
     };
-  }, [sleepLogs, foodLogs, weightLogs, workoutLogs, targetCals, targetPro, targetCarbs, targetFats, strategy, currentTime, answers.weight, answers]);
+  }, [sleepLogs, foodLogs, weightLogs, workoutLogs, targetCals, targetPro, targetCarbs, targetFats, strategy, currentTime, answers, metrics.classification]);
 
   const { review, progressExplanation, progressDiagnosis, trainingIntelligence } = recoveryData;
 
@@ -663,7 +663,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                     {progressExplanation.primaryDriver}
                   </span>
                 </div>
-                <span className={TYPE.body.secondary}>Systemic bottleneck identification &amp; progress diagnosis</span>
+                <span className={TYPE.body.secondary}>Primary limiter &amp; progress analysis</span>
               </div>
               <ChevronRight className={`w-4 h-4 ${TEXT.disabled} shrink-0`} />
             </button>

@@ -171,7 +171,7 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
       why: 'A reliable read needs several days of both calorie logs and weigh-ins inside the same window.',
       signal: `Logged weigh-ins: ${loggedWeightDays} · ${adaptiveTargetReview.evidenceLoggedDays}`,
       confidence: 'Low',
-      action: "Log at least 3 days of food entries and consistent weigh-ins to enable progress diagnosis.",
+      action: "Log at least 3 days of food entries and consistent weigh-ins to enable progress analysis.",
     };
   }
 
@@ -269,7 +269,7 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
       why: withFlavor('Intake Off Target', `${why} Bringing intake back toward target should realign the trend.`),
       signal: `Calorie gap ${gapFmt} kcal/day — large enough to account for the trend on its own.`,
       confidence: applyReviewEvidence(toConfidence(dataConfidence), adaptiveTargetReview.severity),
-      action: "Bring your daily intake back in line with your prescribed calorie target to re-establish expected progress.",
+      action: "Bring your daily intake back in line with your estimated calorie target to re-establish expected progress.",
     };
   }
 
@@ -304,11 +304,11 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
         what: 'Critical nutritional warning active — intake is outside safe parameters.',
         why: withFlavor(
           'Intake Off Target',
-          `${criticalWarning.message} Aligning intake with prescribed targets is required.`
+          `${criticalWarning.message} Aligning intake with planned targets is required.`
         ),
         signal: `Calorie gap ${gapFmt} kcal/day with active critical warning.`,
         confidence: 'High',
-        action: "Bring your daily intake back in line with your prescribed calorie target to re-establish expected progress.",
+        action: "Bring your daily intake back in line with your estimated calorie target to re-establish expected progress.",
       };
     }
     return {

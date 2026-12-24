@@ -12,6 +12,8 @@ import { button } from "../styles/buttons";
 import { safeSetItem } from "../utils/storageSync";
 
 const TOTAL_STEPS = 11;
+export const MIN_USER_AGE = 18;
+export const UNDER_18_MESSAGE = "Vaelor is for adults 18+ only. Please enter an age of 18 or older.";
 
 /**
  * In-progress onboarding draft key.
@@ -40,8 +42,6 @@ const ONBOARDING_DRAFT_VERSION = 1;
 
 export const GOAL_VALUES: readonly PhysiqueGoal[] = ["Fat Loss", "Muscle Gain", "Recomp", "Athletic Performance"];
 export const GENDER_VALUES = ["male", "female", "other"] as const;
-export const ACTIVITY_VALUES: readonly WorkoutFrequency[] = ["1–2 DAYS/WEEK", "3–4 DAYS/WEEK", "5 DAYS/WEEK", "6–7 DAYS/WEEK"];
-export const EXPERIENCE_VALUES: readonly TrainingExperience[] = ["0–1 YEARS", "1–2 YEARS", "2–3 YEARS", "3+ YEARS"];
 export const PHYSIQUE_STYLE_VALUES = ["Lean aesthetic", "Athletic", "Muscular", "Shredded", "Balanced"] as const;
 export const HEIGHT_UNIT_VALUES = ["cm", "ft"] as const;
 export const WEIGHT_UNIT_VALUES = ["kg", "lbs"] as const;
@@ -101,7 +101,7 @@ const pickNumber = (value: unknown, min: number, max: number, fallback: number):
  * partial, truncated, or version-mismatched draft degrades to defaults rather
  * than throwing — a corrupt draft must never be able to break onboarding.
  */
-function loadOnboardingDraft(): { draft: OnboardingDraft; resumed: boolean } {
+export function loadOnboardingDraft(): { draft: OnboardingDraft; resumed: boolean } {
   const fresh = { draft: DRAFT_DEFAULTS, resumed: false };
   try {
     const raw = localStorage.getItem(ONBOARDING_DRAFT_KEY);
@@ -119,7 +119,7 @@ function loadOnboardingDraft(): { draft: OnboardingDraft; resumed: boolean } {
       firstName: typeof d.firstName === "string" ? d.firstName.slice(0, 60) : DRAFT_DEFAULTS.firstName,
       goal: pickEnum(d.goal, GOAL_VALUES, DRAFT_DEFAULTS.goal),
       gender: pickEnum(d.gender, GENDER_VALUES, DRAFT_DEFAULTS.gender),
-      age: pickNumber(d.age, 1, 120, DRAFT_DEFAULTS.age),
+      age: pickNumber(d.age, MIN_USER_AGE, 120, DRAFT_DEFAULTS.age),
       height: pickNumber(d.height, 50, 280, DRAFT_DEFAULTS.height),
       weight: pickNumber(d.weight, 20, 700, DRAFT_DEFAULTS.weight),
       activityLevel: normalizeWorkoutFrequency(d.activityLevel),
@@ -186,7 +186,7 @@ type EstimatorValues = Record<EstimatorField, string>;
  * they involve is individually valid, so an empty field never produces a
  * confusing "waist must be larger than neck" on top of its own error.
  */
-function validateEstimator(values: EstimatorValues, gender: string): Record<string, string> {
+export function validateEstimator(values: EstimatorValues, gender: string): Record<string, string> {
   const errors: Record<string, string> = {};
 
   const fields: EstimatorField[] = ["age", "height", "weight", "waist", "neck"];
@@ -197,6 +197,11 @@ function validateEstimator(values: EstimatorValues, gender: string): Record<stri
     if (values[field].trim() === "" || isNaN(parsed) || parsed <= 0) {
       errors[field] = invalidFieldMessage(field);
     }
+  }
+
+  const parsedEstAge = parseFloat(values.age);
+  if (!errors.age && parsedEstAge < MIN_USER_AGE) {
+    errors.age = UNDER_18_MESSAGE;
   }
 
   const waist = parseFloat(values.waist);
@@ -364,7 +369,10 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
 
     const newErrors = validateEstimator(collectEstimatorValues(), gender);
 
-    if (Object.keys(newErrors).length > 0) {
+    if (Object.keys(newErrors).length > 0 || !Number.isFinite(parsedAge) || Math.round(parsedAge) < MIN_USER_AGE) {
+      if (!newErrors.age && (!Number.isFinite(parsedAge) || Math.round(parsedAge) < MIN_USER_AGE)) {
+        newErrors.age = UNDER_18_MESSAGE;
+      }
       setErrors(newErrors);
       const allTouched: Record<string, boolean> = {
         waist: true,
@@ -455,6 +463,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
       return;
     }
 
+    // Hard 18+ gate (India DPDP Act / adults-only health tracking)
+    if (step === 4 && age < MIN_USER_AGE) {
+      return;
+    }
+
     if (step < TOTAL_STEPS) {
       setDirection('quote-enter');
       setShowQuotePage(true);
@@ -464,6 +477,11 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
         setStep(prev => prev + 1);
       }, 2000);
     } else {
+      if (age < MIN_USER_AGE) {
+        setDirection(-1);
+        setStep(4);
+        return;
+      }
       // Complete!
       const answers: OnboardingAnswers = {
         firstName: firstName.trim(),
@@ -716,7 +734,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 </div>
                 <div className={`p-4 ${RADIUS.md} bg-[var(--surface-default)] border border-[var(--border-hairline)] flex gap-3 text-xs text-[var(--text-tertiary)] leading-relaxed`}>
                   <HelpCircle className="w-4 h-4 text-[var(--text-tertiary)] shrink-0 mt-0.5" />
-                  <span>Vaelor respects identity. Biological gender is used purely to compute standard clinical metabolic rate constants (Mifflin-St Jeor).</span>
+                  <span>Vaelor respects identity. Biological gender is used purely to compute standard population metabolic rate equations (Mifflin-St Jeor).</span>
                 </div>
               </div>
             )}
@@ -737,19 +755,29 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   <div className="w-full px-4">
                     <input
                       type="range"
-                      min="16"
+                      min={MIN_USER_AGE}
                       max="85"
-                      value={age}
-                      onChange={(e) => setAge(parseInt(e.target.value))}
+                      value={Math.max(MIN_USER_AGE, age)}
+                      onChange={(e) => setAge(Math.max(MIN_USER_AGE, parseInt(e.target.value, 10)))}
                       className={`w-full bg-[var(--surface-default)] ${RADIUS.sm} appearance-none h-1.5 focus:outline-none`}
                       style={{ accentColor: "var(--slider-accent)" }}
                     />
                     <div className={`flex justify-between text-xs font-sans ${TEXT.disabled} mt-2`}>
-                      <span>16</span>
+                      <span>18</span>
                       <span>35</span>
                       <span>55</span>
                       <span>85</span>
                     </div>
+                  </div>
+                  <div
+                    role="note"
+                    className={`mt-6 w-full p-3.5 ${RADIUS.md} border ${
+                      age < MIN_USER_AGE
+                        ? `${COLOR.danger.border} ${COLOR.danger.tint} ${COLOR.danger.text}`
+                        : `${BORDER.hairline} bg-[var(--surface-default)] ${TEXT.tertiary}`
+                    } text-xs leading-relaxed text-center`}
+                  >
+                    {UNDER_18_MESSAGE}
                   </div>
                 </div>
               </div>
@@ -1155,7 +1183,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
         <button
           id="btn-next-step"
           onClick={nextStep}
-          disabled={step === 1 && !firstName.trim()}
+          disabled={(step === 1 && !firstName.trim()) || (step === 4 && age < MIN_USER_AGE)}
           className={`w-full ${button("primary", "lg")} font-light tracking-widest uppercase gap-2`}
         >
           <span>{step === TOTAL_STEPS ? "Generate My Profile" : "Continue"}</span>
@@ -1246,10 +1274,16 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
                     placeholder="Enter age (e.g. 28)"
                   />
-                  {touched.age && errors.age && (
+                  {(touched.age && errors.age) ? (
                     <span className={`text-xs ${COLOR.danger.text} font-sans tracking-wide block`}>
                       {errors.age}
                     </span>
+                  ) : (
+                    estAge.trim() !== "" && !isNaN(parseFloat(estAge)) && parseFloat(estAge) < MIN_USER_AGE && (
+                      <span role="alert" className={`text-xs ${COLOR.danger.text} font-sans tracking-wide block`}>
+                        {UNDER_18_MESSAGE}
+                      </span>
+                    )
                   )}
                 </div>
 

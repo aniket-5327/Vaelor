@@ -28,7 +28,7 @@ import { OnboardingAnswers, OnboardingAnalysis, FoodLog, SleepLog, WeightLog, Wo
 import { DEFAULT_TIER } from "./subscription";
 import { cleanWeeklySnapshots } from "./storageSync";
 import { MealTemplate } from "./templates";
-import { isHealthConsentActive } from "./consent";
+import { isHealthConsentActive, loadHealthDataConsent, hasValidConsentRecordFormat } from "./consent";
 import { WorkoutTemplate } from "./workoutTemplates";
 
 export const TEMPLATE_SYNC_VERSION = 1;
@@ -232,7 +232,7 @@ export interface VaelorUserDoc {
   email: string;
   createdAt: string;
   profileCompleted: boolean;
-  onboardingAnswers: OnboardingAnswers | null;
+  onboardingAnswers?: OnboardingAnswers | null;
   onboardingAnalysis?: OnboardingAnalysis | null;
   // --- Vaelor Plus entitlement (see subscription.ts for the resolver) ---
   subscriptionTier?: SubscriptionTier;
@@ -443,6 +443,22 @@ export async function syncUserOnLogin(
       } else if (data.vaelorId) {
         cacheVaelorId(firebaseUser.uid, data.vaelorId);
       }
+      const localConsent = loadHealthDataConsent();
+      if (!fromCache && localConsent && hasValidConsentRecordFormat(localConsent)) {
+        const localMs = Date.parse(localConsent.timestamp);
+        const cloudMs = data.healthDataConsent?.timestamp ? Date.parse(data.healthDataConsent.timestamp) : NaN;
+        const shouldSyncLocalConsent =
+          !data.healthDataConsent ||
+          (Number.isFinite(localMs) && Number.isFinite(cloudMs) && localMs > cloudMs);
+        if (shouldSyncLocalConsent) {
+          try {
+            await setDoc(userRef, { healthDataConsent: localConsent }, { merge: true });
+            data.healthDataConsent = localConsent;
+          } catch (e) {
+            console.warn("[Vaelor] healthDataConsent sync on login failed (non-fatal):", e);
+          }
+        }
+      }
       data.__profileReadAuthoritative = !fromCache;
       return data;
     }
@@ -482,14 +498,22 @@ export async function syncUserOnLogin(
       console.warn("[Vaelor] vaelorId reservation failed during new user creation:", e);
     }
 
+    const localConsent = loadHealthDataConsent();
+    const hasActiveConsent = isHealthConsentActive();
+
     const newDoc: VaelorUserDoc = {
       uid: firebaseUser.uid,
       name: firebaseUser.displayName || "Elite Athlete",
       email: firebaseUser.email || "",
       createdAt: new Date().toISOString(),
-      profileCompleted: onboardingAnswersBackup !== null,
-      onboardingAnswers: onboardingAnswersBackup,
-      onboardingAnalysis: onboardingAnalysisBackup || null,
+      profileCompleted: hasActiveConsent && onboardingAnswersBackup !== null,
+      ...(hasActiveConsent
+        ? {
+            onboardingAnswers: onboardingAnswersBackup,
+            onboardingAnalysis: onboardingAnalysisBackup || null,
+          }
+        : {}),
+      ...(localConsent ? { healthDataConsent: localConsent } : {}),
       subscriptionTier: DEFAULT_TIER,
       referenceTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       ...(assignedVaelorId ? { vaelorId: assignedVaelorId } : {})
@@ -578,7 +602,7 @@ export async function updateOnboardingProfile(
   answers: OnboardingAnswers,
   analysis: OnboardingAnalysis
 ): Promise<void> {
-  if (!CLOUD_SYNC_ENABLED) return;
+  if (!CLOUD_SYNC_ENABLED || !isHealthConsentActive()) return;
 
   await ensureFirestoreReady();
   const userRef = doc(db, "users", userId);
@@ -611,6 +635,28 @@ export async function updateOnboardingProfile(
     
   } catch (err) {
     console.error(`[Vaelor Diagnostic Sync] Onboarding Saved To Firestore: FAILED (Write error)`, err);
+    handleFirestoreError(err, OperationType.UPDATE, pathForError);
+  }
+}
+
+export async function saveUserHealthDataConsent(
+  userId: string,
+  record: HealthDataConsentRecord
+): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED || !hasValidConsentRecordFormat(record)) return;
+
+  await ensureFirestoreReady();
+  const userRef = doc(db, "users", userId);
+  const pathForError = `users/${userId}`;
+  try {
+    // Never create a 1-field stub document on a brand-new account before
+    // syncUserOnLogin runs its authoritative full-doc create (which already
+    // includes localConsent from localStorage).
+    const snap = await getDoc(userRef);
+    if (!snap.exists()) return;
+    await setDoc(userRef, { healthDataConsent: record }, { merge: true });
+  } catch (err) {
+    console.error("[Vaelor Consent] Failed to persist healthDataConsent:", err);
     handleFirestoreError(err, OperationType.UPDATE, pathForError);
   }
 }
@@ -1034,22 +1080,31 @@ export async function deleteUserAccountData(userId: string): Promise<void> {
     await deleteDoc(doc(db, "users", userId, "weeklySnapshots", d.id));
   }
 
-  // 6. Delete vaelorIds reservation document if present
-  try {
-    const userSnap = await getDoc(doc(db, "users", userId));
-    if (userSnap.exists()) {
-      const uData = userSnap.data() as VaelorUserDoc;
-      if (uData.vaelorId) {
+  // 6. Delete vaelorIds reservation document if present.
+  // Do NOT swallow real errors: missing/not-found reservations are treated as
+  // already deleted, while real failures abort deletion before the Auth user is
+  // removed so users/{uid} remains intact for a safe retry.
+  const userSnap = await getDoc(doc(db, "users", userId));
+  if (userSnap.exists()) {
+    const uData = userSnap.data() as VaelorUserDoc;
+    if (uData.vaelorId) {
+      try {
         await deleteDoc(doc(db, "vaelorIds", uData.vaelorId.toString()));
+      } catch (err) {
+        const code = (err as { code?: string })?.code;
+        if (code === "not-found") {
+          console.warn(`[Vaelor Account Deletion] vaelorIds/${uData.vaelorId} already absent.`);
+        } else {
+          console.error("[Vaelor Account Deletion] Failed to delete vaelorIds reservation:", err);
+          throw err;
+        }
       }
     }
-  } catch (e) {
-    console.warn("[Vaelor Account Deletion] Could not delete vaelorIds reservation:", e);
   }
 
   try {
     localStorage.removeItem(getVaelorIdCacheKey(userId));
-  } catch (e) {
+  } catch {
     // Ignore storage errors on deletion
   }
 
@@ -1462,7 +1517,6 @@ import {
   type BarcodeCacheProduct,
   type BarcodeCacheDoc,
   isValidBarcodeFormat,
-  isProductInRange,
   isValidBarcodeCacheProduct,
   sanitizeBarcodeCacheDoc,
   isBarcodeCacheStale,
@@ -1473,7 +1527,6 @@ export {
   type BarcodeCacheProduct,
   type BarcodeCacheDoc,
   isValidBarcodeFormat,
-  isProductInRange,
   isValidBarcodeCacheProduct,
   sanitizeBarcodeCacheDoc,
   isBarcodeCacheStale,

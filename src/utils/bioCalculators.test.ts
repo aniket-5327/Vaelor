@@ -73,7 +73,7 @@ describe("calculatePhysiqueCore", () => {
       expect(optimal.bmiCategory).toBe("Optimal weight");
 
       const obese = calculatePhysiqueCore(100, 180, 30, "male", "1–2 DAYS/WEEK", 20, "Recomp", "1–2 YEARS", "Lean aesthetic", undefined, "12 Weeks");
-      expect(obese.bmiCategory).toBe("Mass excess (clinical)");
+      expect(obese.bmiCategory).toBe("Elevated body-fat range");
     });
   });
 

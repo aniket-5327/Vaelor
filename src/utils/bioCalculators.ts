@@ -124,7 +124,7 @@ export function calculatePhysiqueCore(
   } else if (bmi < 30) {
     bmiCategory = "Above optimal";
   } else {
-    bmiCategory = "Mass excess (clinical)";
+    bmiCategory = "Elevated body-fat range";
   }
 
   // 2. FFMI (Fat Free Mass Index) & Normalized FFMI

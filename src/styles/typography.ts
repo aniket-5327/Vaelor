@@ -81,9 +81,6 @@ export const TYPE = {
   label: "font-sans font-medium uppercase text-[var(--text-tertiary)] text-xs tracking-[0.08em] leading-[1.2]",
 } as const;
 
-export type HeadingToken = keyof typeof TYPE.heading;
-export type BodyToken = keyof typeof TYPE.body;
-
 /**
  * DS v2 — Canonical Numerical Typography System
  *
@@ -110,5 +107,3 @@ export const NUMERIC = {
   // Denominators (/ 2,400 kcal, / 4 sessions) — intermediate contrast between value and unit
   denominator: "font-sans text-sm sm:text-base font-medium text-[var(--text-secondary)] tracking-tight ml-1",
 } as const;
-
-export type NumericToken = keyof typeof NUMERIC;

@@ -1,4 +1,13 @@
 """
+LICENSE & COMPLIANCE NOTICE:
+- ICMR-NIN IFCT 2017 (`@ifct2017/compositions` CSV) and ANUVAAD INDB 2024
+  (`ANUVAAD_INDB_2024.xlsx`) do NOT carry verified unrestricted commercial
+  redistribution clearance in this repository. Verify prior written commercial
+  permission (ICMR-NIN) and upstream IFCT/NVIF license dependencies before
+  bundling or shipping any output of this script in production.
+- Production builds currently hold all IFCT/INDB records out of search/bundles
+  (see docs/legal/data-sources.md).
+
 Reproducible ingestion and normalization utilities for Indian nutrition datasets:
 1. ICMR-NIN IFCT 2017 (`@ifct2017/compositions` CSV: sodium mg/100g, taxonomy, prep states, aliases).
 2. Indian Nutrient Databank (`ANUVAAD_INDB_2024.xlsx` / INDB 2024): plausibility-filtered home-cooked recipes.

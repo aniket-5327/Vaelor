@@ -21,9 +21,11 @@ export const LEGAL_ROUTES = {
   grievance: "/legal/contact",
   subscription: "/legal/subscription",
   refund: "/legal/refund",
+  dataSources: "/legal/data-sources",
 } as const;
 
 /**
+ * @public
  * Publicly reachable account-deletion instructions, served as a static page
  * (public/account-deletion.html) rather than an SPA route.
  *

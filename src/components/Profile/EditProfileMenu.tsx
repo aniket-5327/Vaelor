@@ -11,6 +11,9 @@ interface EditProfileMenuProps {
   onUpdateAnswers: (updates: Partial<OnboardingAnswers>) => void;
 }
 
+export const MIN_PROFILE_AGE = 18;
+export const UNDER_18_PROFILE_MESSAGE = "Vaelor is for adults 18+ only. Age must be between 18 and 100 years.";
+
 export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfileMenuProps) {
   const isLbs = answers.weightUnit === "lbs";
   const isFt = answers.heightUnit === "ft";
@@ -56,8 +59,8 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
     const heightDisplayNum = Number(formData.height);
     const weightDisplayNum = Number(formData.weight);
 
-    if (isNaN(ageNum) || ageNum < 13 || ageNum > 100) {
-      setErrorMsg("Age must be between 13 and 100 years.");
+    if (isNaN(ageNum) || ageNum < MIN_PROFILE_AGE || ageNum > 100) {
+      setErrorMsg(UNDER_18_PROFILE_MESSAGE);
       return;
     }
 
@@ -101,6 +104,13 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
     onBack();
   };
 
+  const ageFieldNum = Number(formData.age);
+  const isUnder18 =
+    formData.age !== undefined &&
+    String(formData.age).trim() !== "" &&
+    !isNaN(ageFieldNum) &&
+    ageFieldNum < MIN_PROFILE_AGE;
+
   return (
     <div className={`flex flex-col h-full ${BACKGROUND.surface}`}>
       <div className={`p-4 border-b ${BORDER.hairline} flex items-center justify-between`}>
@@ -109,7 +119,7 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
           Cancel
         </button>
         <span className={`text-sm font-semibold ${TEXT.primary}`}>Edit Profile</span>
-        <button onClick={handleSave} className={`text-xs font-semibold ${COLOR.success.text} hover:text-[var(--color-success-hover)] transition-colors`}>
+        <button onClick={handleSave} disabled={isUnder18} className={`text-xs font-semibold ${COLOR.success.text} hover:text-[var(--color-success-hover)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed`}>
           Save
         </button>
       </div>
@@ -142,6 +152,11 @@ export function EditProfileMenu({ onBack, answers, onUpdateAnswers }: EditProfil
                 onChange={(val) => handleChange("age", val)}
                 className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} p-3 ${TEXT.primary} text-sm focus:outline-none focus:border-[var(--focus-border)] transition-colors font-normal ${FONT.body}`}
               />
+              {isUnder18 && (
+                <span role="alert" className={`text-xs ${COLOR.danger.text} leading-relaxed`}>
+                  {UNDER_18_PROFILE_MESSAGE}
+                </span>
+              )}
             </label>
             <label className="flex flex-col gap-2">
               <span className={TYPE.label}>

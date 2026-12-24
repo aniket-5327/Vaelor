@@ -69,7 +69,8 @@ def build_sqlite_database():
             "ICMR-NIN IFCT 2017",
             "ICMR-NIN NVIF",
             "USDA Foundation",
-            "USDA SR Legacy"
+            "USDA SR Legacy",
+            "USDA FNDDS"
         ] or cat.lower() == "indian"
         
         if is_core_source and doc_id not in tier1_ids:

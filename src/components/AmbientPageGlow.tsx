@@ -25,5 +25,3 @@ export function AmbientPageGlow({ variant, className = "" }: AmbientPageGlowProp
     </div>
   );
 }
-
-export default AmbientPageGlow;
