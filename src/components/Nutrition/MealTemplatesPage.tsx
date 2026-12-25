@@ -3,7 +3,7 @@
  * Accessible from /nutrition/meal-templates with back navigation to /nutrition.
  */
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
@@ -26,9 +26,11 @@ import { auth } from "../../utils/firebase";
 import { UsageLimitSheet } from "../UsageLimitSheet";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../../styles/radii";
-import { FONT, TYPE } from "../../styles/typography";
+import { FONT, TYPE, NUMERIC } from "../../styles/typography";
 import { LAYOUT } from "../../styles/spacing";
+import { badge } from "../../styles/badges";
 import { button } from "../../styles/buttons";
+import { AmbientPageGlow } from "../AmbientPageGlow";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -61,8 +63,20 @@ export function MealTemplatesPage({
   const [showBuilder, setShowBuilder] = useState(false);
   const [loggingTemplateId, setLoggingTemplateId] = useState<string | null>(null);
   const [loggedSuccessId, setLoggedSuccessId] = useState<string | null>(null);
+  const [logError, setLogError] = useState<string | null>(null);
+  const [confirmDeleteTemplateId, setConfirmDeleteTemplateId] = useState<string | null>(null);
   const [showFoodLimitSheet, setShowFoodLimitSheet] = useState(false);
   const isLoggingRef = useRef(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, []);
 
   // Quick calculate macros for a template
   const calculateTemplateTotals = (template: MealTemplate) => {
@@ -89,10 +103,16 @@ export function MealTemplatesPage({
 
   const handleLogTemplate = async (template: MealTemplate) => {
     if (isLoggingRef.current) return;
+    setLogError(null);
 
     // Preflight quota check: prevent partial logging of a multi-item template
     if (!isVaelorPlus) {
-      const currentUsage = getCachedUsage(auth.currentUser?.uid ?? "guest");
+      const uid = auth.currentUser?.uid;
+      if (!uid) {
+        setLogError("Sign in required to check daily logging limits.");
+        return;
+      }
+      const currentUsage = getCachedUsage(uid);
       const remaining = remainingToday(currentUsage, "foodLog");
       if (template.items.length > remaining) {
         setShowFoodLimitSheet(true);
@@ -105,7 +125,8 @@ export function MealTemplatesPage({
 
     try {
       const sharedTs = Date.now();
-      let allSuccess = true;
+      let loggedCount = 0;
+      let failedItemName: string | null = null;
 
       for (let idx = 0; idx < template.items.length; idx++) {
         const item = template.items[idx];
@@ -122,18 +143,25 @@ export function MealTemplatesPage({
         });
 
         if (result === false) {
-          allSuccess = false;
+          failedItemName = item.food.name;
           break;
         }
 
+        loggedCount += 1;
         saveRecentFood(item.food, item.qty, item.unit);
       }
 
-      if (allSuccess) {
+      if (failedItemName) {
+        setLogError(
+          `Logged ${loggedCount} of ${template.items.length} ingredients — failed on "${failedItemName}". Check your connection or daily limit.`
+        );
+      } else {
         setLoggedSuccessId(template.id);
       }
     } finally {
-      setTimeout(() => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
         setLoggedSuccessId(null);
         setLoggingTemplateId(null);
         isLoggingRef.current = false;
@@ -152,65 +180,80 @@ export function MealTemplatesPage({
 
   return (
     <div
-      className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body} relative`}
+      className={`@container w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative`}
       onScroll={onScroll}
-      style={{ paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" }}
     >
-      {/* ── Top Header ── */}
-      <div className={`${LAYOUT.screenGutter} pt-3 pb-4 border-b ${BORDER.hairline} bg-[var(--bg-canvas)]/80 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between`}>
-        <button
-          type="button"
-          onClick={handleBackToNutrition}
-          className={`inline-flex items-center gap-1.5 py-1.5 px-2.5 -ml-2 ${RADIUS.md} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] active:scale-95 transition-all`}
-          aria-label="Back to Nutrition"
-        >
-          <ChevronLeft className="w-5 h-5 shrink-0" />
-          <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${FONT.body}`}>
-            Nutrition
-          </span>
-        </button>
+      <AmbientPageGlow variant="nutrition" />
 
-        <button
-          type="button"
-          onClick={() => setShowBuilder(true)}
-          disabled={templates.length >= MEAL_TEMPLATES_MAX}
-          className={`inline-flex items-center gap-1.5 py-1.5 px-3 ${RADIUS.full} ${COLOR.warning.tint} border ${COLOR.warning.border} ${COLOR.warning.text} text-xs font-semibold uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all disabled:opacity-50`}
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>New Template</span>
-        </button>
-      </div>
+      <div
+        className={`${LAYOUT.screenGutter} space-y-6 relative z-10 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}
+        style={{ paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}
+      >
+        {/* ── Unified Sub-Page Header ── */}
+        <div className="pt-2 pb-1 space-y-1.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 -ml-2 min-w-0">
+              <button
+                type="button"
+                onClick={handleBackToNutrition}
+                className={`p-2 ${RADIUS.md} ${TEXT.secondary} hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-95 transition-all shrink-0`}
+                aria-label="Back to Nutrition"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <h1 className={`${TYPE.heading.title} sm:text-3xl truncate`}>
+                Meal Templates
+              </h1>
+            </div>
 
-      <div className={`${LAYOUT.screenGutter} pt-4 flex flex-col gap-6 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}>
+            <button
+              type="button"
+              onClick={() => setShowBuilder(true)}
+              disabled={templates.length >= MEAL_TEMPLATES_MAX}
+              className={`${button("secondary", "sm")} gap-1 uppercase tracking-[0.06em] whitespace-nowrap shrink-0`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Template</span>
+            </button>
+          </div>
 
-        {/* ── Title & Intro ── */}
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between">
-            <span className={`${TYPE.label} ${COLOR.warning.text}`}>Saved Presets</span>
-            <span className={`text-xs ${TEXT.tertiary}`}>
-              {templates.length} / {MEAL_TEMPLATES_MAX} templates
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <p className={TYPE.body.secondary}>
+              Save ingredient combinations and log multi-item meals in one tap.
+            </p>
+            <span className={`${badge("neutral")} shrink-0 tabular-nums`}>
+              {templates.length}/{MEAL_TEMPLATES_MAX}
             </span>
           </div>
-          <h1 className={`${FONT.display} text-3xl font-bold tracking-tight ${TEXT.primary}`}>
-            Meal Templates
-          </h1>
-          <p className={`text-sm ${TEXT.secondary}`}>
-            Save your favorite ingredient combinations and log multi-item meals in one tap.
-          </p>
+
+          {templates.length >= MEAL_TEMPLATES_MAX && (
+            <p className={`text-xs ${COLOR.warning.text}`}>
+              Limit reached (10/10) — delete one to add another.
+            </p>
+          )}
         </div>
+
+        {logError && (
+          <div
+            role="alert"
+            className={`p-3.5 ${CARD_RADIUS} ${COLOR.danger.tint} border ${COLOR.danger.border} text-xs ${COLOR.danger.text} leading-relaxed`}
+          >
+            {logError}
+          </div>
+        )}
 
         {/* ── Templates List ── */}
         {templates.length === 0 ? (
-          <div className={`p-10 ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col items-center justify-center text-center gap-4 shadow-lg my-4`}>
-            <div className={`w-14 h-14 ${RADIUS.full} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center`}>
-              <LayoutTemplate className={`w-7 h-7 ${COLOR.warning.text}`} />
+          <div className={`p-8 ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col items-center justify-center text-center gap-4`}>
+            <div className={`w-8 h-8 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center`}>
+              <LayoutTemplate className={`w-4 h-4 ${COLOR.warning.text}`} />
             </div>
 
             <div className="flex flex-col gap-1 max-w-xs">
-              <h3 className={`${FONT.display} text-lg font-bold ${TEXT.primary}`}>
+              <h3 className={TYPE.subheading}>
                 No Saved Templates
               </h3>
-              <p className={`text-xs ${TEXT.secondary} leading-relaxed`}>
+              <p className={TYPE.body.secondary}>
                 Create custom meal presets for breakfasts, post-workout shakes, or regular dinners for instant logging.
               </p>
             </div>
@@ -218,9 +261,9 @@ export function MealTemplatesPage({
             <button
               type="button"
               onClick={() => setShowBuilder(true)}
-              className={`${button("primary", "lg")} text-xs uppercase tracking-widest font-semibold px-6 mt-1`}
+              className={`${button("primary", "lg")} gap-1.5 uppercase tracking-[0.08em] text-xs`}
             >
-              <Plus className="w-4 h-4 mr-1.5" />
+              <Plus className="w-4 h-4" />
               Create First Template
             </button>
           </div>
@@ -228,6 +271,7 @@ export function MealTemplatesPage({
           <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-4">
             {templates.map((template) => {
               const totals = calculateTemplateTotals(template);
+              const isAnyLogging = loggingTemplateId !== null;
               const isLogging = loggingTemplateId === template.id;
               const isSuccess = loggedSuccessId === template.id;
 
@@ -237,84 +281,106 @@ export function MealTemplatesPage({
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.35, ease: EASE }}
-                  className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 flex flex-col justify-between gap-4 shadow-md relative overflow-hidden group hover:border-[var(--border-strong)] transition-all`}
+                  className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 flex flex-col justify-between gap-4 relative overflow-hidden group hover:border-[var(--border-strong)] transition-all`}
                 >
                   {/* Template Header */}
-                  <div className="flex justify-between items-start gap-3">
-                    <div className="flex flex-col min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <div className={`w-8 h-8 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center shrink-0`}>
                         <Layers className={`w-4 h-4 ${COLOR.warning.text}`} />
-                        <h3 className={`${FONT.display} text-lg font-bold ${TEXT.primary} truncate`}>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className={`${TYPE.subheading} truncate`}>
                           {template.name}
                         </h3>
+                        <span className={`${TYPE.body.secondary} tabular-nums`}>
+                          {template.items.length} {template.items.length === 1 ? "ingredient" : "ingredients"}
+                        </span>
                       </div>
-                      <span className={`text-xs ${TEXT.tertiary} mt-0.5`}>
-                        {template.items.length} {template.items.length === 1 ? "ingredient" : "ingredients"}
-                      </span>
                     </div>
 
                     {onDeleteTemplate && (
-                      <button
-                        type="button"
-                        onClick={() => onDeleteTemplate(template.id)}
-                        className={`min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -my-2 ${TEXT.disabled} hover:${COLOR.danger.text} active:scale-90 transition-colors`}
-                        aria-label={`Delete template: ${template.name}`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      confirmDeleteTemplateId === template.id ? (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteTemplateId(null)}
+                            className={`${button("secondary", "sm")} !h-8 !px-2.5`}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onDeleteTemplate(template.id);
+                              setConfirmDeleteTemplateId(null);
+                            }}
+                            className={`${button("danger", "sm")} !h-8 !px-2.5 ${COLOR.danger.tint}`}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteTemplateId(template.id)}
+                          className={`min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -my-2 ${TEXT.disabled} hover:text-[var(--color-danger-text)] active:scale-90 transition-colors shrink-0`}
+                          aria-label={`Delete template: ${template.name}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )
                     )}
                   </div>
 
                   {/* Macro Totals Bar */}
-                  <div className={`p-3.5 ${RADIUS.md} bg-[var(--recessed-chip)] border ${BORDER.hairline} flex items-center justify-between`}>
-                    <div className="flex flex-col">
-                      <span className={`${FONT.display} text-2xl font-bold ${TEXT.primary} leading-none`}>
+                  <div className={`p-3 ${RADIUS.md} bg-[var(--recessed-chip)] border ${BORDER.hairline} grid grid-cols-4 gap-2`}>
+                    <div className="flex flex-col items-center">
+                      <span className={`${NUMERIC.compact} !text-base @[480px]:!text-lg`}>
                         {totals.calories.toLocaleString()}
                       </span>
-                      <span className={`text-xs uppercase font-semibold ${TEXT.tertiary} mt-1`}>kcal</span>
+                      <span className={`text-xs font-medium ${TEXT.tertiary} mt-1`}>kcal</span>
                     </div>
 
-                    <div className="flex items-center gap-3.5 sm:gap-4">
-                      {/* Protein */}
-                      <div className="flex flex-col items-center">
-                        <span className={`${FONT.display} text-base @[480px]:text-lg font-bold ${COLOR.success.text} leading-none`}>
-                          {totals.protein}g
-                        </span>
-                        <span className="text-[10px] uppercase font-semibold text-[var(--text-tertiary)] tracking-wider mt-1">
-                          Protein
-                        </span>
-                      </div>
+                    {/* Protein */}
+                    <div className="flex flex-col items-center">
+                      <span className={`${NUMERIC.compact} !text-base @[480px]:!text-lg ${COLOR.success.text}`}>
+                        {Math.round(totals.protein)}g
+                      </span>
+                      <span className={`text-xs font-medium ${TEXT.tertiary} mt-1`}>
+                        Prot
+                      </span>
+                    </div>
 
-                      {/* Carbs */}
-                      <div className="flex flex-col items-center">
-                        <span className={`${FONT.display} text-base @[480px]:text-lg font-bold ${COLOR.intelligence.text} leading-none`}>
-                          {totals.carbs}g
-                        </span>
-                        <span className="text-[10px] uppercase font-semibold text-[var(--text-tertiary)] tracking-wider mt-1">
-                          Carbs
-                        </span>
-                      </div>
+                    {/* Carbs */}
+                    <div className="flex flex-col items-center">
+                      <span className={`${NUMERIC.compact} !text-base @[480px]:!text-lg ${COLOR.intelligence.text}`}>
+                        {Math.round(totals.carbs)}g
+                      </span>
+                      <span className={`text-xs font-medium ${TEXT.tertiary} mt-1`}>
+                        Carb
+                      </span>
+                    </div>
 
-                      {/* Fats */}
-                      <div className="flex flex-col items-center">
-                        <span className={`${FONT.display} text-base @[480px]:text-lg font-bold ${COLOR.warning.text} leading-none`}>
-                          {totals.fats}g
-                        </span>
-                        <span className="text-[10px] uppercase font-semibold text-[var(--text-tertiary)] tracking-wider mt-1">
-                          Fats
-                        </span>
-                      </div>
+                    {/* Fats */}
+                    <div className="flex flex-col items-center">
+                      <span className={`${NUMERIC.compact} !text-base @[480px]:!text-lg ${COLOR.warning.text}`}>
+                        {Math.round(totals.fats)}g
+                      </span>
+                      <span className={`text-xs font-medium ${TEXT.tertiary} mt-1`}>
+                        Fat
+                      </span>
                     </div>
                   </div>
 
                   {/* Food Items List */}
-                  <div className="flex flex-col gap-1.5 border-t border-[var(--border-hairline)] pt-3">
+                  <div className={`flex flex-col gap-1.5 border-t ${BORDER.hairline} pt-3`}>
                     {template.items.map((item, idx) => (
-                      <div key={idx} className="flex justify-between items-center text-xs">
-                        <span className={`${TEXT.secondary} truncate pr-2`}>
+                      <div key={idx} className="flex justify-between items-center text-xs gap-2">
+                        <span className={`${TEXT.secondary} truncate`}>
                           {item.food.name}
                         </span>
-                        <span className={`${TEXT.tertiary} shrink-0 font-medium`}>
+                        <span className={`${TEXT.tertiary} shrink-0 font-medium tabular-nums`}>
                           {item.qty}{item.unit}
                         </span>
                       </div>
@@ -325,11 +391,13 @@ export function MealTemplatesPage({
                   <button
                     type="button"
                     onClick={() => handleLogTemplate(template)}
-                    disabled={isLogging}
-                    className={`w-full py-3 ${RADIUS.md} text-xs uppercase tracking-widest font-semibold transition-all border shadow-sm ${
+                    disabled={isAnyLogging}
+                    className={`w-full ${
                       isSuccess
-                        ? `${COLOR.success.solid} text-white ${COLOR.success.border}`
-                        : `${COLOR.warning.tint} ${COLOR.warning.border} ${COLOR.warning.text} hover:brightness-110 active:scale-[0.99]`
+                        ? button("primary", "md")
+                        : button("secondary", "md")
+                    } uppercase tracking-[0.08em] text-xs ${
+                      !isSuccess ? `${COLOR.warning.tint} ${COLOR.warning.border} ${COLOR.warning.text} hover:bg-[var(--color-warning-border)]` : ""
                     }`}
                   >
                     {isSuccess ? (

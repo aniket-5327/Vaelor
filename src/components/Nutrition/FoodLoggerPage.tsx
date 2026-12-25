@@ -22,7 +22,11 @@ import { calcNI } from "../../utils/niHelpers";
 import { RecentFoodEntry, loadRecentFoods, saveRecentFood } from "../../utils/recentFoods";
 import { NISearchBox } from "../NISearchBox";
 import { NumericInput } from "../NumericInput";
-import { getDailyNutritionTotals } from "../../utils/nutritionCalculators";
+import {
+  getDailyNutritionTotals,
+  computeCalorieTargetStatus,
+  isProteinOnTarget,
+} from "../../utils/nutritionCalculators";
 import { formatScore } from "../../utils/formatters";
 import {
   hasAcknowledgedBarcodeBeta,
@@ -33,11 +37,13 @@ import { getCachedPaidEntitlementVerification } from "../../utils/revenuecat";
 import { BarcodeScannerWorkspace, isBarcodeLookupUnavailable } from "./BarcodeScannerWorkspace";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../../styles/colors";
 import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../../styles/radii";
-import { FONT, TYPE } from "../../styles/typography";
+import { FONT, TYPE, NUMERIC } from "../../styles/typography";
 import { LAYOUT } from "../../styles/spacing";
+import { badge } from "../../styles/badges";
 import { button } from "../../styles/buttons";
 import { BACKDROP } from "../../styles/elevation";
 import { SectionHeading } from "../SectionHeading";
+import { AmbientPageGlow } from "../AmbientPageGlow";
 import { useBackHandler } from "../../utils/backButtonRegistry";
 import { LEGAL_ROUTES } from "../../config/legal";
 
@@ -45,6 +51,21 @@ const FOOD_NAME_MAX = 60;
 const MANUAL_MAX_CALORIES = 5000;
 const MANUAL_MAX_MACRO_GRAMS = 500;
 const EASE = [0.16, 1, 0.3, 1] as const;
+
+const createFoodLogId = () => `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+/** Non-blocking sanity check for manual entry calorie vs macro mismatch. */
+export function isManualMacroCalorieMismatch(
+  calories: number,
+  protein: number,
+  carbs: number,
+  fats: number
+): boolean {
+  const expected = 4 * protein + 4 * carbs + 9 * fats;
+  if (calories <= 0 && (protein > 0 || carbs > 0 || fats > 0)) return true;
+  if (calories <= 0 && expected <= 0) return false;
+  return Math.abs(calories - expected) > Math.max(50, calories * 0.25);
+}
 
 interface FoodLoggerPageProps {
   answers?: OnboardingAnswers;
@@ -60,7 +81,7 @@ interface FoodLoggerPageProps {
 
 export function FoodLoggerPage({
   answers: _answers,
-  biomechanics: _biomechanics,
+  biomechanics,
   foodLogs = [],
   onAddFoodLog,
   onDeleteFoodLog,
@@ -78,6 +99,24 @@ export function FoodLoggerPage({
 
   // Mode: "search" | "barcode" | "manual"
   const [activeMode, setActiveMode] = useState<"search" | "barcode" | "manual">(initialMode);
+  const [confirmDeleteFoodId, setConfirmDeleteFoodId] = useState<string | null>(null);
+
+  // Track active feedback timers so they clear cleanly on unmount
+  const timersRef = useRef<number[]>([]);
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.length = 0;
+    };
+  }, []);
+  const scheduleTimeout = (cb: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      cb();
+    }, ms);
+    timersRef.current.push(id);
+  };
 
   // Time-aware adherence day tracking
   const [currentTime, setCurrentTime] = useState(Date.now());
@@ -87,35 +126,53 @@ export function FoodLoggerPage({
   }, []);
 
   // Today's logged meals and totals via canonical calculation helper
-  const { todayMeals, todayCalories } = useMemo(() => {
+  const { todayMeals, todayCalories, todayMacros } = useMemo(() => {
     return getDailyNutritionTotals(foodLogs, currentTime);
   }, [foodLogs, currentTime]);
 
+  // Target values from ActiveProtocol (no fabricated defaults)
+  const targetCalories = Math.round(biomechanics?.targetCalories ?? 0);
+  const targetProteinGrams = Math.round(biomechanics?.macros?.protein.grams ?? 0);
+  const calorieStatus = computeCalorieTargetStatus(todayCalories, targetCalories);
+  const proteinMet = isProteinOnTarget(todayMacros.protein, targetProteinGrams);
+  const calorieDelta = targetCalories - todayCalories;
+  const calorieBalanceText =
+    targetCalories <= 0
+      ? "--"
+      : calorieDelta === 0
+      ? "On target"
+      : calorieDelta < 0
+      ? `+${Math.abs(calorieDelta).toLocaleString()} kcal over`
+      : `${calorieDelta.toLocaleString()} kcal left`;
+
   // ── Database Search State ──────────────────────────────────────────────────
   const [niSelected, setNiSelected] = useState<NIFood | null>(null);
-  const [niQty, setNiQty] = useState<number | string>(100);
+  const [niQty, setNiQty] = useState<number | "">(100);
   const [niUnit, setNiUnit] = useState<"g" | "kg" | "serving" | "piece">("g");
   const niSearchRef = useRef<HTMLDivElement>(null);
   const [niSearchActive, setNiSearchActive] = useState(false);
   const [addingNi, setAddingNi] = useState(false);
   const isAddingNiRef = useRef(false);
-  const [showLogSuccess, setShowLogSuccess] = useState(false);
+  const [searchLogSuccess, setSearchLogSuccess] = useState(false);
 
-  // Android Back dismisses the quantity-picker panel (niSelected) if open.
-  useBackHandler(!!niSelected, () => {
+  const closeSelectedFood = () => {
     setNiSelected(null);
     setNiQty(100);
     setNiUnit("g");
-  });
+  };
+
+  // Android Back dismisses the quantity-picker panel (niSelected) if open.
+  useBackHandler(!!niSelected, closeSelectedFood);
 
   // Recents
   const [recentFoods, setRecentFoods] = useState<RecentFoodEntry[]>(() => loadRecentFoods() ?? []);
   const loadingFromRecentRef = useRef(false);
 
-  // Auto-reset qty when unit changes
+  // Auto-reset qty when unit changes (handles "kg" explicitly)
   useEffect(() => {
     if (loadingFromRecentRef.current) return;
     if (niUnit === "g") setNiQty(100);
+    else if (niUnit === "kg") setNiQty(1);
     else if (niUnit === "piece" || niUnit === "serving") setNiQty(1);
   }, [niUnit]);
 
@@ -131,12 +188,14 @@ export function FoodLoggerPage({
     }
   }, [niSelected]);
 
+  const niQtyNum = typeof niQty === "number" ? niQty : 0;
+  const niQtyInvalid = niQty !== "" && niQtyNum <= 0;
+  const niMaxQty = niUnit === "kg" ? 20 : niUnit === "g" ? 5000 : 100;
+
   const niPreview = useMemo(() => {
-    if (!niSelected) return null;
-    const qty = typeof niQty === "string" ? parseFloat(niQty) : niQty;
-    if (!qty || isNaN(qty) || qty <= 0) return null;
-    return calcNI(niSelected, qty, niUnit);
-  }, [niSelected, niQty, niUnit]);
+    if (!niSelected || niQtyNum <= 0 || !Number.isFinite(niQtyNum)) return null;
+    return calcNI(niSelected, niQtyNum, niUnit);
+  }, [niSelected, niQtyNum, niUnit]);
 
   const handleSelectRecentFood = (entry: RecentFoodEntry) => {
     loadingFromRecentRef.current = true;
@@ -147,17 +206,15 @@ export function FoodLoggerPage({
   };
 
   const handleAddNiFood = async () => {
-    if (isAddingNiRef.current || showLogSuccess) return;
-    if (!niSelected || !niPreview) return;
-    const qty = typeof niQty === "string" ? parseFloat(niQty) : niQty;
-    if (!qty || isNaN(qty) || qty <= 0) return;
+    if (isAddingNiRef.current || searchLogSuccess) return;
+    if (!niSelected || !niPreview || niQtyNum <= 0) return;
 
     isAddingNiRef.current = true;
     setAddingNi(true);
 
-    const label = `${niSelected.name} (${qty}${niUnit})`;
+    const label = `${niSelected.name} (${niQtyNum}${niUnit})`;
     const result = await onAddFoodLog({
-      id: Date.now().toString(),
+      id: createFoodLogId(),
       name: label,
       calories: Math.round(niPreview.calories),
       protein: Math.round(niPreview.protein * 10) / 10,
@@ -172,12 +229,12 @@ export function FoodLoggerPage({
       return;
     }
 
-    saveRecentFood(niSelected, qty, niUnit);
+    saveRecentFood(niSelected, niQtyNum, niUnit);
     setRecentFoods(loadRecentFoods() ?? []);
-    setShowLogSuccess(true);
+    setSearchLogSuccess(true);
 
-    setTimeout(() => {
-      setShowLogSuccess(false);
+    scheduleTimeout(() => {
+      setSearchLogSuccess(false);
       isAddingNiRef.current = false;
       setAddingNi(false);
       setNiSelected(null);
@@ -195,30 +252,37 @@ export function FoodLoggerPage({
   const [manualFats, setManualFats] = useState<number | "">("");
   const [manualError, setManualError] = useState<string | null>(null);
   const [savingManual, setSavingManual] = useState(false);
+  const [manualLogSuccess, setManualLogSuccess] = useState(false);
+
+  const manualCalNum = typeof manualCalories === "number" ? manualCalories : 0;
+  const manualProNum = typeof manualProtein === "number" ? manualProtein : 0;
+  const manualCarbNum = typeof manualCarbs === "number" ? manualCarbs : 0;
+  const manualFatNum = typeof manualFats === "number" ? manualFats : 0;
+  const manualHasAnyValue = manualCalNum > 0 || manualProNum > 0 || manualCarbNum > 0 || manualFatNum > 0;
+  const manualMacroExpected = Math.round(4 * manualProNum + 4 * manualCarbNum + 9 * manualFatNum);
+  const manualMacroMismatch =
+    manualHasAnyValue &&
+    isManualMacroCalorieMismatch(manualCalNum, manualProNum, manualCarbNum, manualFatNum);
 
   const handleSaveManual = async () => {
     if (!manualName.trim()) {
       setManualError("Please enter a food or meal name.");
       return;
     }
-    const cals = typeof manualCalories === "number" ? manualCalories : 0;
-    const p = typeof manualProtein === "number" ? manualProtein : 0;
-    const c = typeof manualCarbs === "number" ? manualCarbs : 0;
-    const f = typeof manualFats === "number" ? manualFats : 0;
 
-    if (cals <= 0 && p <= 0 && c <= 0 && f <= 0) {
+    if (!manualHasAnyValue) {
       setManualError("Enter at least one nutritional value.");
       return;
     }
 
     setSavingManual(true);
     const result = await onAddFoodLog({
-      id: Date.now().toString(),
+      id: createFoodLogId(),
       name: manualName.trim(),
-      calories: Math.round(cals),
-      protein: Math.round(p * 10) / 10,
-      carbs: Math.round(c * 10) / 10,
-      fats: Math.round(f * 10) / 10,
+      calories: Math.round(manualCalNum),
+      protein: Math.round(manualProNum * 10) / 10,
+      carbs: Math.round(manualCarbNum * 10) / 10,
+      fats: Math.round(manualFatNum * 10) / 10,
       timestamp: Date.now(),
     });
 
@@ -227,9 +291,9 @@ export function FoodLoggerPage({
       return;
     }
 
-    setShowLogSuccess(true);
-    setTimeout(() => {
-      setShowLogSuccess(false);
+    setManualLogSuccess(true);
+    scheduleTimeout(() => {
+      setManualLogSuccess(false);
       setSavingManual(false);
       setManualName("");
       setManualCalories("");
@@ -242,6 +306,19 @@ export function FoodLoggerPage({
 
   // ── Barcode Scanner State ─────────────────────────────────────────────────
   const [showBetaModal, setShowBetaModal] = useState(false);
+
+  // Android Back & Escape close handlers for open dialogs
+  useBackHandler(showBetaModal, () => setShowBetaModal(false));
+  useEffect(() => {
+    if (!niSelected && !showBetaModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (showBetaModal) setShowBetaModal(false);
+      else if (niSelected) closeSelectedFood();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [niSelected, showBetaModal]);
 
   const handleOpenBarcode = () => {
     if (!isBarcodeLookupUnavailable() && !hasAcknowledgedBarcodeBeta()) {
@@ -257,73 +334,74 @@ export function FoodLoggerPage({
 
   return (
     <div
-      className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body} relative`}
+      className={`@container w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative`}
       onScroll={onScroll}
-      style={{ paddingBottom: "calc(6rem + env(safe-area-inset-bottom))" }}
     >
-      <div className={`${LAYOUT.screenGutter} pt-4 flex flex-col gap-6 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}>
+      <AmbientPageGlow variant="nutrition" />
+
+      <div
+        className={`${LAYOUT.screenGutter} space-y-6 relative z-10 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full`}
+        style={{ paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}
+      >
 
         {/* ── Page Title & Summary ── */}
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <span className={`${TYPE.label} ${COLOR.warning.text}`}>Nutrition Workspace</span>
-          </div>
-          <div className="flex items-center gap-2 -ml-2.5">
+        <div className="pt-2 pb-1 space-y-1.5">
+          <div className="flex items-center gap-2 -ml-2">
             <button
               type="button"
               onClick={handleBackToNutrition}
-              className={`p-2.5 ${RADIUS.md} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] active:scale-95 transition-all shrink-0`}
+              className={`p-2 ${RADIUS.md} ${TEXT.secondary} hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-95 transition-all shrink-0`}
               aria-label="Back to Nutrition"
             >
-              <ChevronLeft className="w-6 h-6" />
+              <ChevronLeft className="w-5 h-5" />
             </button>
-            <h1 className={`${FONT.display} text-3xl font-bold tracking-tight ${TEXT.primary}`}>
+            <h1 className={`${TYPE.heading.title} sm:text-3xl`}>
               Food Logger
             </h1>
           </div>
-          <p className={`text-sm ${TEXT.secondary}`}>
+          <p className={TYPE.body.secondary}>
             Log meals from the verified database, barcode scan, or manual entry.
           </p>
         </div>
 
         {/* ── Mode Switching Tabs ── */}
-        <div className={`flex items-center gap-1.5 p-1.5 ${RADIUS.lg} ${SURFACE.subtle} border ${BORDER.hairline}`}>
+        <div className={`flex items-center gap-1.5 p-1 ${RADIUS.lg} ${SURFACE.subtle} border ${BORDER.hairline}`}>
           <button
             type="button"
             onClick={() => setActiveMode("search")}
-            className={`flex-1 py-2.5 px-3 ${RADIUS.md} flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider transition-all ${
+            className={`flex-1 py-2.5 px-2 ${RADIUS.md} flex items-center justify-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] whitespace-nowrap transition-all ${
               activeMode === "search"
-                ? `bg-[var(--color-warning-tint)] text-[var(--color-warning-text)] border border-[var(--color-warning-border)] shadow-[0_0_14px_var(--icon-badge-glow-warning-soft)]`
-                : `border border-transparent ${TEXT.tertiary} hover:${TEXT.secondary} hover:bg-[var(--surface-hover)]`
+                ? `${COLOR.warning.tint} ${COLOR.warning.text} border ${COLOR.warning.border} shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]`
+                : `border border-transparent ${TEXT.tertiary} hover:text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]`
             }`}
           >
-            <Zap className={`w-3.5 h-3.5 ${activeMode === "search" ? COLOR.warning.text : "currentColor"}`} />
-            <span>Search Database</span>
+            <Zap className="w-3.5 h-3.5 shrink-0" />
+            <span>Search</span>
           </button>
 
           <button
             type="button"
             onClick={handleOpenBarcode}
-            className={`flex-1 py-2.5 px-3 ${RADIUS.md} flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider transition-all ${
+            className={`flex-1 py-2.5 px-2 ${RADIUS.md} flex items-center justify-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] whitespace-nowrap transition-all ${
               activeMode === "barcode"
-                ? `bg-[var(--color-warning-tint)] text-[var(--color-warning-text)] border border-[var(--color-warning-border)] shadow-[0_0_14px_var(--icon-badge-glow-warning-soft)]`
-                : `border border-transparent ${TEXT.tertiary} hover:${TEXT.secondary} hover:bg-[var(--surface-hover)]`
+                ? `${COLOR.warning.tint} ${COLOR.warning.text} border ${COLOR.warning.border} shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]`
+                : `border border-transparent ${TEXT.tertiary} hover:text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]`
             }`}
           >
-            <ScanBarcode className={`w-3.5 h-3.5 ${activeMode === "barcode" ? COLOR.warning.text : "currentColor"}`} />
+            <ScanBarcode className="w-3.5 h-3.5 shrink-0" />
             <span>Barcode</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveMode("manual")}
-            className={`flex-1 py-2.5 px-3 ${RADIUS.md} flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider transition-all ${
+            className={`flex-1 py-2.5 px-2 ${RADIUS.md} flex items-center justify-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] whitespace-nowrap transition-all ${
               activeMode === "manual"
-                ? `bg-[var(--color-warning-tint)] text-[var(--color-warning-text)] border border-[var(--color-warning-border)] shadow-[0_0_14px_var(--icon-badge-glow-warning-soft)]`
-                : `border border-transparent ${TEXT.tertiary} hover:${TEXT.secondary} hover:bg-[var(--surface-hover)]`
+                ? `${COLOR.warning.tint} ${COLOR.warning.text} border ${COLOR.warning.border} shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]`
+                : `border border-transparent ${TEXT.tertiary} hover:text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]`
             }`}
           >
-            <PenLine className={`w-3.5 h-3.5 ${activeMode === "manual" ? COLOR.warning.text : "currentColor"}`} />
+            <PenLine className="w-3.5 h-3.5 shrink-0" />
             <span>Manual</span>
           </button>
         </div>
@@ -335,9 +413,7 @@ export function FoodLoggerPage({
           <div className="flex flex-col gap-5">
             {/* Search Input Box */}
             <div className="flex flex-col gap-2">
-              <div>
-                <SectionHeading variant="nutrition">Search Verified Food Database</SectionHeading>
-              </div>
+              <SectionHeading asTitle variant="neutral">Search Verified Food Database</SectionHeading>
               <NISearchBox
                 onSelect={setNiSelected}
                 niSelected={niSelected}
@@ -350,7 +426,7 @@ export function FoodLoggerPage({
                 <button
                   type="button"
                   onClick={() => navigate(LEGAL_ROUTES.dataSources)}
-                  className={`text-[11px] ${TEXT.disabled} hover:${TEXT.secondary} underline underline-offset-2 transition-colors`}
+                  className={`text-xs ${TEXT.disabled} hover:text-[var(--text-secondary)] underline underline-offset-2 transition-colors`}
                 >
                   Data Sources &amp; Licensing
                 </button>
@@ -375,7 +451,7 @@ export function FoodLoggerPage({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.18 }}
-                    onClick={() => setNiSelected(null)}
+                    onClick={closeSelectedFood}
                     className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-xs`}
                     aria-hidden="true"
                   />
@@ -386,22 +462,22 @@ export function FoodLoggerPage({
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.96, y: -10 }}
                     transition={{ duration: 0.2, ease: EASE }}
-                    className={`relative w-full max-w-lg ${BACKGROUND.surface} border border-[var(--color-warning-border)] ${CARD_RADIUS} p-4 sm:p-5 flex flex-col gap-3.5 sm:gap-4 shadow-2xl z-10 my-0 max-h-[calc(100dvh-2rem)] overflow-y-auto`}
+                    className={`relative w-full max-w-lg ${BACKGROUND.surface} border ${COLOR.warning.border} ${CARD_RADIUS} p-4 sm:p-5 flex flex-col gap-3.5 sm:gap-4 z-10 my-0 max-h-[calc(100dvh-2rem)] overflow-y-auto`}
                   >
                     {/* Modal Header */}
                     <div className="flex justify-between items-start gap-3">
                       <div className="flex flex-col min-w-0 pr-2">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className={`${TYPE.label} ${COLOR.warning.text}`}>Selected Food</span>
                           {niSelected.category && (
-                            <span className={`text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 ${RADIUS.full} ${SURFACE.subtle} ${BORDER.default} border ${TEXT.tertiary}`}>
+                            <span className={badge("neutral")}>
                               {niSelected.category}
                             </span>
                           )}
                         </div>
                         <h3
                           id="selected-food-modal-title"
-                          className={`${FONT.display} text-lg sm:text-xl font-bold ${TEXT.primary} mt-1 line-clamp-2 break-words`}
+                          className={`${TYPE.heading.section} mt-1 line-clamp-2 break-words`}
                           title={niSelected.name}
                         >
                           {niSelected.name}
@@ -410,8 +486,8 @@ export function FoodLoggerPage({
 
                       <button
                         type="button"
-                        onClick={() => setNiSelected(null)}
-                        className={`p-1.5 ${TEXT.tertiary} hover:${TEXT.primary} ${RADIUS.md} hover:bg-[var(--surface-hover)] active:scale-95 transition-all shrink-0`}
+                        onClick={closeSelectedFood}
+                        className={`p-2 ${TEXT.tertiary} hover:text-[var(--text-primary)] ${RADIUS.md} hover:bg-[var(--surface-hover)] active:scale-95 transition-all shrink-0`}
                         aria-label="Close modal"
                       >
                         <X className="w-5 h-5" />
@@ -421,24 +497,27 @@ export function FoodLoggerPage({
                     {/* Quantity & Unit Row */}
                     <div className="grid grid-cols-2 gap-3 items-end">
                       <div className="flex flex-col gap-1">
-                        <label className={TYPE.label}>Quantity</label>
-                        <input
-                          type="number"
-                          step="any"
+                        <label htmlFor="ni-food-qty" className={TYPE.label}>Quantity</label>
+                        <NumericInput
+                          id="ni-food-qty"
+                          aria-label="Quantity"
+                          allowDecimals
+                          min="0"
+                          max={niMaxQty}
                           value={niQty}
-                          placeholder="100"
-                          onChange={(e) => setNiQty(e.target.value)}
-                          onFocus={(e) => e.target.select()}
-                          className={`w-full ${SURFACE.subtle} border ${BORDER.default} ${INPUT_RADIUS} px-3 py-2 ${TEXT.primary} text-sm font-semibold outline-none focus:border-[var(--color-warning-border)] transition-all ${FONT.body}`}
+                          placeholder={niUnit === "g" ? "100" : "1"}
+                          onChange={(val) => setNiQty(val)}
+                          className={`w-full ${SURFACE.subtle} border ${BORDER.default} ${INPUT_RADIUS} px-3 py-2 ${TEXT.primary} text-sm font-semibold tabular-nums outline-none focus:border-[var(--color-warning-border)] transition-all ${FONT.body}`}
                         />
                       </div>
 
                       <div className="flex flex-col gap-1">
                         <label className={TYPE.label}>Unit</label>
                         <div className="flex gap-1.5">
-                          {(["g", "serving", "piece"] as const)
+                          {(["g", "kg", "serving", "piece"] as const)
                             .filter((u) => {
                               if (u === "g") return true;
+                              if (u === "kg") return niUnit === "kg";
                               if (u === "serving") return !!(niSelected?.gramsPerServing && niSelected.gramsPerServing > 0);
                               if (u === "piece") return !!(niSelected?.gramsPerPiece && niSelected.gramsPerPiece > 0);
                               return false;
@@ -448,10 +527,10 @@ export function FoodLoggerPage({
                                 key={u}
                                 type="button"
                                 onClick={() => setNiUnit(u)}
-                                className={`flex-1 py-2 px-2 ${RADIUS.md} text-xs ${FONT.body} uppercase tracking-wider font-semibold border transition-all ${
+                                className={`flex-1 py-2 px-2 ${RADIUS.md} text-xs ${FONT.body} uppercase tracking-[0.06em] font-semibold border transition-all ${
                                   niUnit === u
-                                    ? `${COLOR.warning.tint} ${COLOR.warning.border} ${COLOR.warning.text} shadow-sm`
-                                    : `bg-[var(--surface-subtle)] ${BORDER.default} ${TEXT.disabled} hover:${TEXT.secondary}`
+                                    ? `${COLOR.warning.tint} ${COLOR.warning.border} ${COLOR.warning.text} shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]`
+                                    : `${SURFACE.subtle} ${BORDER.default} ${TEXT.disabled} hover:text-[var(--text-secondary)]`
                                 }`}
                               >
                                 {u}
@@ -461,47 +540,53 @@ export function FoodLoggerPage({
                       </div>
                     </div>
 
+                    {niQtyInvalid && (
+                      <p className={`text-xs ${COLOR.danger.text}`}>
+                        Enter a quantity greater than 0.
+                      </p>
+                    )}
+
                     {/* ── Calculated Nutrition Values ── */}
                     {niPreview && (
                       <div className={`${CARD_RADIUS} bg-[var(--recessed-chip)] border ${BORDER.hairline} p-3 sm:p-3.5 flex flex-col gap-2`}>
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className={`${TYPE.label} ${COLOR.warning.textMuted}`}>Calculated Nutrition</span>
-                          <span className={`text-[11px] ${TEXT.tertiary} font-medium`}>
-                            {Math.round(niPreview.grams)}g equivalent
+                          <span className={`text-xs ${TEXT.tertiary} font-medium tabular-nums`}>
+                            {Math.round(niPreview.grams)}g equiv.
                           </span>
                         </div>
 
                         <div className="grid grid-cols-4 gap-2">
                           {/* Calories */}
-                          <div className={`col-span-1 flex flex-col items-center justify-center px-1 py-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
-                            <span className={`${FONT.display} text-base sm:text-lg font-bold ${TEXT.primary} leading-none`}>
+                          <div className={`flex flex-col items-center justify-center px-1 py-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                            <span className={`${NUMERIC.compact} !text-base sm:!text-lg`}>
                               {Math.round(niPreview.calories)}
                             </span>
-                            <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold ${TEXT.tertiary} mt-1`}>kcal</span>
+                            <span className={`text-xs font-medium ${TEXT.tertiary} mt-1`}>kcal</span>
                           </div>
 
                           {/* Protein */}
-                          <div className={`col-span-1 flex flex-col items-center justify-center px-1 py-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
-                            <span className={`${FONT.display} text-base sm:text-lg font-bold ${COLOR.success.text} leading-none`}>
+                          <div className={`flex flex-col items-center justify-center px-1 py-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                            <span className={`${NUMERIC.compact} !text-base sm:!text-lg ${COLOR.success.text}`}>
                               {formatScore(niPreview.protein)}
                             </span>
-                            <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold ${COLOR.success.text} mt-1`}>Protein</span>
+                            <span className={`text-xs font-medium ${COLOR.success.text} mt-1`}>Prot</span>
                           </div>
 
                           {/* Carbs */}
-                          <div className={`col-span-1 flex flex-col items-center justify-center px-1 py-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
-                            <span className={`${FONT.display} text-base sm:text-lg font-bold ${COLOR.intelligence.text} leading-none`}>
+                          <div className={`flex flex-col items-center justify-center px-1 py-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                            <span className={`${NUMERIC.compact} !text-base sm:!text-lg ${COLOR.intelligence.text}`}>
                               {formatScore(niPreview.carbs)}
                             </span>
-                            <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold ${COLOR.intelligence.text} mt-1`}>Carbs</span>
+                            <span className={`text-xs font-medium ${COLOR.intelligence.text} mt-1`}>Carb</span>
                           </div>
 
                           {/* Fat */}
-                          <div className={`col-span-1 flex flex-col items-center justify-center px-1 py-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
-                            <span className={`${FONT.display} text-base sm:text-lg font-bold ${COLOR.warning.text} leading-none`}>
+                          <div className={`flex flex-col items-center justify-center px-1 py-2 ${RADIUS.md} ${SURFACE.default} border ${BORDER.hairline}`}>
+                            <span className={`${NUMERIC.compact} !text-base sm:!text-lg ${COLOR.warning.text}`}>
                               {formatScore(niPreview.fat)}
                             </span>
-                            <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-semibold ${COLOR.warning.text} mt-1`}>Fats</span>
+                            <span className={`text-xs font-medium ${COLOR.warning.text} mt-1`}>Fat</span>
                           </div>
                         </div>
                       </div>
@@ -511,9 +596,9 @@ export function FoodLoggerPage({
                     <div className="flex items-center gap-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => setNiSelected(null)}
+                        onClick={closeSelectedFood}
                         disabled={addingNi}
-                        className={`py-3 px-4 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] text-xs uppercase tracking-wider font-semibold transition-all`}
+                        className={`${button("secondary", "md")} uppercase tracking-[0.06em]`}
                       >
                         Cancel
                       </button>
@@ -522,9 +607,9 @@ export function FoodLoggerPage({
                         type="button"
                         onClick={handleAddNiFood}
                         disabled={!niPreview || addingNi}
-                        className={`flex-1 ${button("primary", "lg")} text-xs uppercase tracking-widest font-semibold py-3 shadow-lg relative overflow-hidden`}
+                        className={`flex-1 ${button("primary", "md")} text-xs uppercase tracking-[0.08em]`}
                       >
-                        {showLogSuccess ? (
+                        {searchLogSuccess ? (
                           <span className="inline-flex items-center gap-2 text-white">
                             <Check className="w-4 h-4" /> Food Logged!
                           </span>
@@ -544,26 +629,26 @@ export function FoodLoggerPage({
             {recentFoods.length > 0 && !niSelected && !niSearchActive && (
               <div className="flex flex-col gap-2.5">
                 <div className="flex items-center justify-between">
-                  <SectionHeading variant="nutrition">Quick-Add Recent Foods</SectionHeading>
+                  <SectionHeading asTitle variant="neutral">Quick-Add Recent Foods</SectionHeading>
                   <span className={`text-xs ${TEXT.tertiary}`}>Tap to configure</span>
                 </div>
                 <div className="grid grid-cols-1 @[600px]:grid-cols-2 gap-2">
-                  {recentFoods.slice(0, 6).map((entry, i) => (
+                  {recentFoods.slice(0, 6).map((entry) => (
                     <button
-                      key={i}
+                      key={entry.food.name}
                       type="button"
                       onClick={() => handleSelectRecentFood(entry)}
-                      className={`flex items-center justify-between p-3.5 ${RADIUS.md} ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:${BORDER.strong} text-left active:scale-[0.99] transition-all`}
+                      className={`flex items-center justify-between p-3.5 ${RADIUS.md} ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)] text-left active:scale-[0.99] transition-all`}
                     >
                       <div className="flex flex-col gap-0.5 min-w-0 flex-1 pr-2">
                         <span className={`text-sm ${TEXT.primary} font-medium truncate`}>
                           {entry.food.name}
                         </span>
-                        <span className={`text-xs ${TEXT.tertiary}`}>
-                          {entry.food.cal} kcal · {entry.food.pro}g P per 100g
+                        <span className={`text-xs ${TEXT.tertiary} tabular-nums`}>
+                          {Math.round(entry.food.cal)} kcal · {Math.round(entry.food.pro)}g P per 100g
                         </span>
                       </div>
-                      <span className={`text-xs ${TEXT.secondary} shrink-0 px-2 py-1 ${RADIUS.sm} bg-[var(--surface-subtle)] border ${BORDER.hairline}`}>
+                      <span className={`${badge("neutral")} shrink-0 tabular-nums`}>
                         {entry.lastQty}{entry.lastUnit}
                       </span>
                     </button>
@@ -592,11 +677,11 @@ export function FoodLoggerPage({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
-            className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-6 flex flex-col gap-4 shadow-lg`}
+            className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-6 flex flex-col gap-4`}
           >
             <div className="flex flex-col gap-1">
               <span className={TYPE.label}>Custom Food or Meal</span>
-              <h3 className={`${FONT.display} text-lg font-semibold ${TEXT.primary}`}>
+              <h3 className={TYPE.subheading}>
                 Manual Nutritional Entry
               </h3>
               <p className={TYPE.body.secondary}>
@@ -678,6 +763,12 @@ export function FoodLoggerPage({
               </div>
             </div>
 
+            {manualMacroMismatch && (
+              <div className={`p-3 ${COLOR.warning.tint} border ${COLOR.warning.border} ${RADIUS.md} text-xs ${COLOR.warning.text} tabular-nums`}>
+                Calories ({Math.round(manualCalNum)} kcal) differ from macro estimate ({manualMacroExpected} kcal). You can still log if verified from a label.
+              </div>
+            )}
+
             {manualError && (
               <div className={`p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text}`}>
                 {manualError}
@@ -688,9 +779,9 @@ export function FoodLoggerPage({
               type="button"
               onClick={handleSaveManual}
               disabled={savingManual}
-              className={`w-full ${button("primary", "lg")} text-xs uppercase tracking-widest font-semibold py-3.5 mt-2`}
+              className={`w-full ${button("primary", "lg")} text-xs uppercase tracking-[0.08em] mt-2`}
             >
-              {showLogSuccess ? (
+              {manualLogSuccess ? (
                 <span className="inline-flex items-center gap-2 text-white">
                   <Check className="w-4 h-4" /> Meal Logged!
                 </span>
@@ -704,23 +795,47 @@ export function FoodLoggerPage({
         )}
 
         {/* ── TODAY'S LOGGED MEALS SECTION ── */}
-        <div className="flex flex-col gap-3 pt-4 border-t border-[var(--border-hairline)]">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <SectionHeading variant="nutrition">
-              <Clock className="w-3.5 h-3.5" />
-              <span>Today's Logged Meals</span>
+        <div className={`flex flex-col gap-3 pt-4 border-t ${BORDER.hairline}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <SectionHeading asTitle variant="neutral">
+                Today's Logged Meals
+              </SectionHeading>
               {todayMeals.length > 0 && (
-                <span className={`text-[10px] font-bold px-1.5 py-0.5 ${RADIUS.full} ${COLOR.success.tint} ${COLOR.success.text} border ${COLOR.success.border} ml-1`}>
+                <span className={`${badge("neutral")} tabular-nums`}>
                   {todayMeals.length}
                 </span>
               )}
-            </SectionHeading>
+              {targetProteinGrams > 0 && proteinMet && (
+                <span className={badge("success")}>Protein Met</span>
+              )}
+            </div>
 
-            {todayMeals.length > 0 && (
-              <span className={`text-xs font-semibold ${TEXT.primary} shrink-0 ml-auto`}>
-                {todayCalories.toLocaleString()} <span className="text-xs text-[var(--text-tertiary)]">kcal total</span>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className={`text-xs font-semibold tabular-nums ${
+                calorieStatus === "over"
+                  ? COLOR.warning.text
+                  : calorieStatus === "on_target"
+                  ? COLOR.success.text
+                  : TEXT.primary
+              }`}>
+                {todayCalories.toLocaleString()}
+                <span className={NUMERIC.unit}>
+                  {targetCalories > 0 ? `/ ${targetCalories.toLocaleString()} kcal` : "kcal"}
+                </span>
               </span>
-            )}
+              {targetCalories > 0 && (
+                <span className={`${badge(
+                  calorieStatus === "over"
+                    ? "warning"
+                    : calorieStatus === "on_target"
+                    ? "success"
+                    : "neutral"
+                )} tabular-nums`}>
+                  {calorieBalanceText}
+                </span>
+              )}
+            </div>
           </div>
 
           {todayMeals.length === 0 ? (
@@ -729,7 +844,7 @@ export function FoodLoggerPage({
               <p className={`text-sm font-medium ${TEXT.secondary}`}>
                 No meals logged today yet
               </p>
-              <p className={`text-xs ${TEXT.tertiary} max-w-xs font-light`}>
+              <p className={`${TYPE.body.secondary} max-w-xs`}>
                 Search the database, scan a barcode, or enter calories above to start tracking today's nutrition.
               </p>
             </div>
@@ -745,29 +860,53 @@ export function FoodLoggerPage({
                       <span className={`text-sm font-semibold ${TEXT.primary} block truncate`}>
                         {log.name}
                       </span>
-                      <span className={`text-xs ${TEXT.tertiary}`}>
+                      <span className={`text-xs ${TEXT.tertiary} inline-flex items-center gap-1 tabular-nums`}>
+                        <Clock className="w-3 h-3" />
                         {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className={`${FONT.display} text-sm font-bold ${COLOR.success.text}`}>
-                        {Math.round(log.calories)} <span className="text-xs font-normal">kcal</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`${NUMERIC.compact} !text-sm sm:!text-base ${TEXT.primary}`}>
+                        {Math.round(log.calories)}
+                        <span className={NUMERIC.unit}>kcal</span>
                       </span>
                       {onDeleteFoodLog && (
-                        <button
-                          type="button"
-                          onClick={() => onDeleteFoodLog(log.id)}
-                          className={`min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -my-2 ${TEXT.disabled} hover:${COLOR.danger.text} active:scale-90 transition-all`}
-                          aria-label={`Delete ${log.name}`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        confirmDeleteFoodId === log.id ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteFoodId(null)}
+                              className={`${button("secondary", "sm")} !h-8 !px-2.5`}
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onDeleteFoodLog(log.id);
+                                setConfirmDeleteFoodId(null);
+                              }}
+                              className={`${button("danger", "sm")} !h-8 !px-2.5 ${COLOR.danger.tint}`}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteFoodId(log.id)}
+                            className={`min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -my-2 ${TEXT.disabled} hover:text-[var(--color-danger-text)] active:scale-90 transition-all`}
+                            aria-label={`Delete ${log.name}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )
                       )}
                     </div>
                   </div>
 
-                  <div className={`text-xs ${TEXT.tertiary} pt-2 border-t ${BORDER.hairline} flex items-center justify-between font-medium`}>
+                  <div className={`text-xs pt-2 border-t ${BORDER.hairline} flex items-center justify-between font-medium tabular-nums`}>
                     <span className={COLOR.success.text}>P: {Math.round(log.protein)}g</span>
                     <span className={COLOR.intelligence.text}>C: {Math.round(log.carbs)}g</span>
                     <span className={COLOR.warning.text}>F: {Math.round(log.fats)}g</span>
@@ -783,51 +922,49 @@ export function FoodLoggerPage({
       {/* Barcode Beta Notice Modal */}
       <AnimatePresence>
         {showBetaModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="barcode-beta-modal-title"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          >
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-xs`}
-              onClick={() => {
-                setBarcodeBetaAcknowledged();
-                setShowBetaModal(false);
-              }}
+              onClick={() => setShowBetaModal(false)}
+              aria-hidden="true"
             />
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
               transition={{ duration: 0.2, ease: EASE }}
-              className={`relative w-full max-w-sm ${BACKGROUND.surface} border ${COLOR.warning.border} ${CARD_RADIUS} p-6 shadow-2xl flex flex-col gap-4 z-10`}
+              className={`relative w-full max-w-sm ${BACKGROUND.surface} border ${COLOR.warning.border} ${CARD_RADIUS} p-6 flex flex-col gap-4 z-10`}
             >
               <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center shrink-0`}>
-                  <ScanBarcode className={`w-5 h-5 ${COLOR.warning.text}`} />
+                <div className={`w-8 h-8 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center shrink-0`}>
+                  <ScanBarcode className={`w-4 h-4 ${COLOR.warning.text}`} />
                 </div>
                 <div className="flex flex-col">
                   <div className="flex items-center gap-2">
-                    <span className={`text-base font-semibold ${TEXT.primary}`}>Barcode Scanner</span>
-                    <span className={`text-xs font-bold tracking-widest uppercase px-1.5 py-0.5 ${RADIUS.full} ${COLOR.warning.tint} ${COLOR.warning.text} border ${COLOR.warning.border}`}>
-                      BETA
-                    </span>
+                    <span id="barcode-beta-modal-title" className={TYPE.subheading}>Barcode Scanner</span>
+                    <span className={badge("warning")}>BETA</span>
                   </div>
-                  <span className={`text-xs ${TEXT.secondary}`}>First-Use Notice</span>
+                  <span className={TYPE.body.secondary}>First-Use Notice</span>
                 </div>
               </div>
 
-              <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
-                Barcode lookup is currently restricted to independently verified nutrition records and is unavailable for unverified packaged foods.
+              <p className={TYPE.body.secondary}>
+                Barcode lookup is currently restricted to independently verified nutrition records and is unavailable for unverified packaged foods. Use Search or Manual entry for unverified items.
               </p>
 
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setBarcodeBetaAcknowledged();
-                    setShowBetaModal(false);
-                  }}
-                  className={`flex-1 py-2.5 text-xs ${FONT.body} uppercase tracking-wider ${TEXT.tertiary} hover:${TEXT.primary} ${RADIUS.md} border ${BORDER.default} transition-all font-medium`}
+                  onClick={() => setShowBetaModal(false)}
+                  className={`flex-1 ${button("secondary", "md")}`}
                 >
                   Cancel
                 </button>

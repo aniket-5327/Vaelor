@@ -13,11 +13,12 @@ import { X, Plus, Trash2, BookOpen } from "lucide-react";
 import { NIFood } from "../types";
 import { MealTemplate, TemplateItem, createTemplateId, SCHEMA_VERSION } from "../utils/templates";
 import { NISearchBox } from "./NISearchBox";
+import { NumericInput } from "./NumericInput";
 import { calcNI } from "../utils/niHelpers";
 import { formatScore } from "../utils/formatters";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
-import { FONT } from "../styles/typography";
+import { FONT, NUMERIC, TYPE } from "../styles/typography";
 import { button } from "../styles/buttons";
 import { SectionHeading } from "./SectionHeading";
 import { useBackHandler } from "../utils/backButtonRegistry";
@@ -38,8 +39,16 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
   // Add-food sub-flow state
   const [addingFood, setAddingFood] = useState(false);
   const [builderSelected, setBuilderSelected] = useState<NIFood | null>(null);
-  const [builderQty, setBuilderQty] = useState<number | string>(100);
+  const [builderQty, setBuilderQty] = useState<number | "">(100);
   const [builderUnit, setBuilderUnit] = useState<"g" | "kg" | "serving" | "piece">("g");
+
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onCancel]);
 
   const builderSearchRef = useReactRef<HTMLDivElement>(null);
 
@@ -62,15 +71,18 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
   // Reset qty to a sensible default when unit changes
   React.useEffect(() => {
     if (builderUnit === "g") setBuilderQty(100);
+    else if (builderUnit === "kg") setBuilderQty(1);
     else if (builderUnit === "piece" || builderUnit === "serving") setBuilderQty(1);
   }, [builderUnit]);
 
+  const builderQtyNum = typeof builderQty === "number" ? builderQty : 0;
+  const builderQtyInvalid = builderQty !== "" && builderQtyNum <= 0;
+  const builderMaxQty = builderUnit === "kg" ? 20 : builderUnit === "g" ? 5000 : 100;
+
   const builderPreview = React.useMemo(() => {
-    if (!builderSelected) return null;
-    const qty = typeof builderQty === "string" ? parseFloat(builderQty) : builderQty;
-    if (!qty || isNaN(qty) || qty <= 0) return null;
-    return calcNI(builderSelected, qty, builderUnit);
-  }, [builderSelected, builderQty, builderUnit]);
+    if (!builderSelected || builderQtyNum <= 0 || !Number.isFinite(builderQtyNum)) return null;
+    return calcNI(builderSelected, builderQtyNum, builderUnit);
+  }, [builderSelected, builderQtyNum, builderUnit]);
 
   const totals = React.useMemo(() => {
     return builderItems.reduce(
@@ -91,10 +103,8 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
   const ITEMS_MAX = 15;
 
   const handleAddItem = () => {
-    if (!builderSelected || !builderPreview) return;
-    const qty = typeof builderQty === "string" ? parseFloat(builderQty) : builderQty;
-    if (!qty || isNaN(qty) || qty <= 0) return;
-    setBuilderItems((prev) => [...prev, { food: builderSelected, qty, unit: builderUnit }]);
+    if (!builderSelected || !builderPreview || builderQtyNum <= 0) return;
+    setBuilderItems((prev) => [...prev, { food: builderSelected, qty: builderQtyNum, unit: builderUnit }]);
     setBuilderSelected(null);
     setBuilderQty(100);
     setBuilderUnit("g");
@@ -140,19 +150,24 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
         exit={{ opacity: 0, scale: 0.96, y: 12 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         style={{ willChange: "transform, opacity", maxHeight: "min(90vh, 640px)" }}
-        className={`relative z-[110] w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden shadow-2xl ${
+        className={`relative z-[110] w-full max-w-md ${BACKGROUND.raised} border ${BORDER.default} ${CARD_RADIUS} flex flex-col overflow-hidden ${
           addingFood && !builderSelected ? 'min-h-[450px]' : ''
         }`}
       >
       {/* ── Header ── */}
       <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
-        <SectionHeading variant="nutrition">
-          <BookOpen className="w-3.5 h-3.5" />
-          Add Template
-        </SectionHeading>
+        <div className="flex items-center gap-2.5">
+          <div className={`w-8 h-8 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center shrink-0`}>
+            <BookOpen className={`w-4 h-4 ${COLOR.warning.text}`} />
+          </div>
+          <SectionHeading asTitle variant="neutral">
+            Add Template
+          </SectionHeading>
+        </div>
         <button
+          type="button"
           onClick={onCancel}
-          className={`p-2.5 -mr-1.5 ${RADIUS.md} ${TEXT.disabled} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] transition-colors`}
+          className={`min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 ${RADIUS.md} ${TEXT.disabled} hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors`}
           aria-label="Cancel"
         >
           <X className="w-5 h-5" />
@@ -195,16 +210,18 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                     className={`flex items-center gap-3 px-3.5 py-2.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}
                   >
                     <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                      <span className={`text-xs ${TEXT.primary} font-light truncate`}>{item.food.name}</span>
-                      <span className={`text-xs ${TEXT.tertiary} font-sans`}>
-                        {item.qty}{item.unit} · {ni.calories} kcal · {ni.protein}g P
+                      <span className={`text-xs ${TEXT.primary} font-medium truncate`}>{item.food.name}</span>
+                      <span className={`text-xs ${TEXT.tertiary} font-sans tabular-nums`}>
+                        {item.qty}{item.unit} · {Math.round(ni.calories)} kcal · {formatScore(ni.protein)}g P · {formatScore(ni.carbs)}g C · {formatScore(ni.fat)}g F
                       </span>
                     </div>
                     <button
+                      type="button"
                       onClick={() => handleRemoveItem(i)}
-                      className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors shrink-0`}
+                      aria-label={`Remove ${item.food.name}`}
+                      className={`min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 ${TEXT.disabled} hover:text-[var(--color-danger-text)] transition-colors shrink-0`}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 );
@@ -221,11 +238,13 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                 Add Food
               </span>
               <button
+                type="button"
                 onClick={() => {
                   setAddingFood(false);
                   setBuilderSelected(null);
                 }}
-                className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors`}
+                aria-label="Close Add Food"
+                className={`min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -my-2 ${TEXT.disabled} hover:text-[var(--text-primary)] transition-colors`}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -249,19 +268,15 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                     <label className={`text-xs uppercase font-sans tracking-widest ${TEXT.disabled}`}>
                       Quantity
                     </label>
-                    <input
-                      type="number"
-                      step="any"
+                    <NumericInput
+                      aria-label="Quantity"
+                      allowDecimals
+                      min="0"
+                      max={builderMaxQty}
                       value={builderQty}
                       placeholder={builderUnit === "g" ? "grams" : builderUnit === "piece" ? "pieces" : "servings"}
-                      onChange={(e) => setBuilderQty(e.target.value)}
-                      onFocus={(e) => e.target.select()}
-                      onBlur={(e) => {
-                        const val = parseFloat(e.target.value);
-                        if (isNaN(val) || val <= 0) setBuilderQty(builderUnit === "g" ? 100 : 1);
-                        else setBuilderQty(val);
-                      }}
-                      className={`w-full ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} px-4 py-2.5 ${TEXT.primary} text-sm outline-none focus:${COLOR.warning.border} transition-all ${FONT.body}`}
+                      onChange={(val) => setBuilderQty(val)}
+                      className={`w-full ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} px-4 py-2.5 ${TEXT.primary} text-sm tabular-nums outline-none focus:border-[var(--color-warning-border)] transition-all ${FONT.body}`}
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -293,17 +308,23 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                   </div>
                 </div>
 
+                {builderQtyInvalid && (
+                  <p className={`text-xs ${COLOR.danger.text}`}>
+                    Enter a quantity greater than 0.
+                  </p>
+                )}
+
                 {/* Macro preview */}
                 {builderPreview && (
                   <div className="grid grid-cols-4 gap-2">
                     {[
-                      { label: "Cal", value: String(builderPreview.calories), color: TEXT.primary },
+                      { label: "Cal", value: String(Math.round(builderPreview.calories)), color: TEXT.primary },
                       { label: "P", value: `${formatScore(builderPreview.protein)}g`, color: COLOR.success.text },
                       { label: "C", value: `${formatScore(builderPreview.carbs)}g`, color: COLOR.intelligence.text },
-                      { label: "F", value: `${formatScore(builderPreview.fat)}g`, color: COLOR.intelligence.text },
+                      { label: "F", value: `${formatScore(builderPreview.fat)}g`, color: COLOR.warning.text },
                     ].map((m) => (
                       <div key={m.label} className={`flex flex-col items-center gap-0.5 bg-[var(--recessed-chip)] ${RADIUS.md} py-2 px-1`}>
-                        <span className={`text-sm font-light leading-none ${m.color}`}>{m.value}</span>
+                        <span className={`${NUMERIC.inline} text-sm leading-none ${m.color}`}>{m.value}</span>
                         <span className={`text-xs ${TEXT.disabled} font-sans uppercase`}>{m.label}</span>
                       </div>
                     ))}
@@ -312,9 +333,10 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
 
                 {/* Confirm add */}
                 <button
+                  type="button"
                   onClick={handleAddItem}
                   disabled={!builderPreview}
-                  className={`w-full ${button("primary", "lg")} text-xs uppercase tracking-widest`}
+                  className={`w-full ${button("primary", "md")} text-xs uppercase tracking-[0.08em]`}
                 >
                   Add to Template
                 </button>
@@ -322,26 +344,32 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
             )}
           </div>
         ) : builderItems.length < ITEMS_MAX ? (
-          <button
-            onClick={() => setAddingFood(true)}
-            disabled={builderName.trim().length === 0}
-            className={`flex items-center justify-center gap-2 w-full py-3 ${RADIUS.md} border transition-all text-xs font-sans uppercase tracking-widest ${
-              builderName.trim().length === 0
-                ? `border-dashed ${BORDER.default} ${TEXT.disabled} opacity-50 cursor-not-allowed`        // State A: empty name
-                : builderItems.length > 0
-                ? `border-solid ${COLOR.warning.border} ${COLOR.warning.tint} ${COLOR.warning.text} shadow-[0_0_15px_var(--chip-glow-warning)] hover:border-[var(--color-warning-ring)]` // State C: ≥1 food → glow
-                : `border-solid ${COLOR.warning.border} ${COLOR.warning.tint} ${COLOR.warning.text} hover:border-[var(--color-warning-ring)]`                                          // State B: named, no glow
-            }`}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Add Food
-          </button>
+          <div className="flex flex-col gap-1.5">
+            <button
+              type="button"
+              onClick={() => setAddingFood(true)}
+              disabled={builderName.trim().length === 0}
+              className={`flex items-center justify-center gap-2 w-full py-3 ${RADIUS.md} border transition-all text-xs font-sans font-semibold uppercase tracking-[0.08em] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${
+                builderName.trim().length === 0
+                  ? `border-dashed ${BORDER.default} ${TEXT.disabled} opacity-50 cursor-not-allowed shadow-none`
+                  : `border-solid ${COLOR.warning.border} ${COLOR.warning.tint} ${COLOR.warning.text} hover:border-[var(--color-warning-ring)]`
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Food
+            </button>
+            {builderName.trim().length === 0 && (
+              <span className={`${TYPE.body.secondary} text-center`}>
+                Enter a template name first.
+              </span>
+            )}
+          </div>
         ) : null}
 
         {/* Totals row (when items exist) */}
         {builderItems.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <label className={`text-xs uppercase font-sans tracking-[0.15em] ${TEXT.disabled}`}>
+            <label className={TYPE.label}>
               Total Nutrition
             </label>
             <div className="grid grid-cols-4 gap-2">
@@ -349,10 +377,10 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                 { label: "Cal", value: Math.round(totals.cal), color: TEXT.primary },
                 { label: "Protein", value: `${Math.round(totals.pro)}g`, color: COLOR.success.text },
                 { label: "Carbs", value: `${Math.round(totals.carb)}g`, color: COLOR.intelligence.text },
-                { label: "Fat", value: `${Math.round(totals.fat)}g`, color: COLOR.intelligence.text },
+                { label: "Fat", value: `${Math.round(totals.fat)}g`, color: COLOR.warning.text },
               ].map((m) => (
                 <div key={m.label} className={`flex flex-col items-center gap-0.5 ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} py-2.5 px-1`}>
-                  <span className={`text-base font-light leading-none ${m.color}`}>{m.value}</span>
+                  <span className={`${NUMERIC.compact} !text-base leading-none ${m.color}`}>{m.value}</span>
                   <span className={`text-xs ${TEXT.disabled} font-sans uppercase`}>{m.label}</span>
                 </div>
               ))}

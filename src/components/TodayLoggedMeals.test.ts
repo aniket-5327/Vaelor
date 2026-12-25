@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { isLogOnAdherenceDay, getAdherenceDateStr, resolveAdherenceDay } from "../utils/timeTracker";
 import { computeCalorieTargetStatus } from "../utils/nutritionCalculators";
+import { isManualMacroCalorieMismatch } from "./Nutrition/FoodLoggerPage";
 import { FoodLog } from "../types";
 
 describe("Today's Logged Meals & Dashboard Calorie Indicator Logic", () => {
@@ -215,6 +216,71 @@ describe("Today's Logged Meals & Dashboard Calorie Indicator Logic", () => {
       expect(nutritionSource).not.toContain(">Workspace<");
       expect(nutritionSource).toContain("confirmDeleteFoodId");
       expect(nutritionSource).toContain("Open Food Logger");
+    });
+  });
+
+  describe("7. Nutrition Sub-Pages DS v2 & Logic Contracts", () => {
+    const foodLoggerSource = readFileSync(
+      resolve(__dirname, "./Nutrition/FoodLoggerPage.tsx"),
+      "utf-8"
+    );
+    const mealTemplatesSource = readFileSync(
+      resolve(__dirname, "./Nutrition/MealTemplatesPage.tsx"),
+      "utf-8"
+    );
+    const templateBuilderSource = readFileSync(
+      resolve(__dirname, "./TemplateBuilder.tsx"),
+      "utf-8"
+    );
+
+    it("FoodLoggerPage uses @container, AmbientPageGlow, canonical target logic, 2-tap delete, and ack-only-on-Continue", () => {
+      expect(foodLoggerSource).toContain("@container");
+      expect(foodLoggerSource).toContain('<AmbientPageGlow variant="nutrition" />');
+      expect(foodLoggerSource).toContain("computeCalorieTargetStatus(todayCalories, targetCalories)");
+      expect(foodLoggerSource).toContain("isProteinOnTarget(todayMacros.protein, targetProteinGrams)");
+      expect(foodLoggerSource).not.toContain("|| 2400");
+      expect(foodLoggerSource).not.toContain("|| 160");
+      expect(foodLoggerSource).toContain("confirmDeleteFoodId");
+      expect(foodLoggerSource).toContain('e.key !== "Escape"');
+      expect(foodLoggerSource).not.toContain('text-[9px]');
+      expect(foodLoggerSource).not.toContain('text-[10px]');
+      expect(foodLoggerSource).not.toContain('text-[11px]');
+      expect(foodLoggerSource).not.toContain("font-light");
+
+      // setBarcodeBetaAcknowledged must appear exactly once in FoodLoggerPage (inside Continue button)
+      const ackCalls = foodLoggerSource.match(/setBarcodeBetaAcknowledged\(\)/g) ?? [];
+      expect(ackCalls).toHaveLength(1);
+    });
+
+    it("detects manual macro-vs-calorie mismatches without flagging balanced or empty entries", () => {
+      expect(isManualMacroCalorieMismatch(0, 0, 0, 0)).toBe(false);
+      expect(isManualMacroCalorieMismatch(500, 30, 50, 20)).toBe(false); // 120 + 200 + 180 = 500
+      expect(isManualMacroCalorieMismatch(100, 100, 100, 100)).toBe(true); // 100 vs 1700
+      expect(isManualMacroCalorieMismatch(0, 50, 0, 0)).toBe(true); // 0 kcal with 50g protein
+    });
+
+    it("MealTemplatesPage uses @container, AmbientPageGlow, partial-failure error notice, 2-tap delete, and 10/10 cap message", () => {
+      expect(mealTemplatesSource).toContain("@container");
+      expect(mealTemplatesSource).toContain('<AmbientPageGlow variant="nutrition" />');
+      expect(mealTemplatesSource).toContain("failedItemName");
+      expect(mealTemplatesSource).toContain('role="alert"');
+      expect(mealTemplatesSource).toContain("confirmDeleteTemplateId");
+      expect(mealTemplatesSource).toContain("disabled={isAnyLogging}");
+      expect(mealTemplatesSource).not.toContain('"guest"');
+      expect(mealTemplatesSource).toContain("Limit reached (10/10) — delete one to add another.");
+      expect(mealTemplatesSource).toContain("grid grid-cols-4 gap-2");
+    });
+
+    it("TemplateBuilder uses amber (warning) for Fat macros, Escape close, NumericInput, and full item macros", () => {
+      expect(templateBuilderSource).toContain('{ label: "F", value: `${formatScore(builderPreview.fat)}g`, color: COLOR.warning.text }');
+      expect(templateBuilderSource).toContain('{ label: "Fat", value: `${Math.round(totals.fat)}g`, color: COLOR.warning.text }');
+      expect(templateBuilderSource).not.toContain('label: "F", value: `${formatScore(builderPreview.fat)}g`, color: COLOR.intelligence.text');
+      expect(templateBuilderSource).not.toContain('label: "Fat", value: `${Math.round(totals.fat)}g`, color: COLOR.intelligence.text');
+      expect(templateBuilderSource).toContain('e.key === "Escape"');
+      expect(templateBuilderSource).toContain("<NumericInput");
+      expect(templateBuilderSource).toContain("Enter a template name first.");
+      expect(templateBuilderSource).toContain('aria-label="Close Add Food"');
+      expect(templateBuilderSource).not.toContain("font-light");
     });
   });
 });
