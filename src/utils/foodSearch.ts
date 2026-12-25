@@ -11,6 +11,7 @@
 
 import { NIFood } from "../types";
 import { NI_CORE_DATABASE, loadTier2ForTokens, loadTier2Shard } from "./niDatabase";
+import { isNativeFoodDbAvailable, searchTier2NativeFoods } from "./nativeFoodDb";
 import { TIER2_TOKEN_SHARDS } from "./tier2TokenShards.generated";
 import { FOOD_ALIASES_MAP } from "./foodAliases.generated";
 import { INDIAN_FOOD_HASHES } from "./indianFoods.generated";
@@ -1833,25 +1834,31 @@ export async function searchFoodsAsync(
   debouncedQuery = query
 ): Promise<NIFood[]> {
   const tier1Results = searchFoods(query, NI_CORE_DATABASE, debouncedQuery);
+  let merged = tier1Results;
 
-  if (FOOD_SEARCH_CONTAINMENT_ACTIVE || !shouldQueryTier2(query, tier1Results, debouncedQuery)) {
-    return tier1Results;
-  }
+  if (!FOOD_SEARCH_CONTAINMENT_ACTIVE && shouldQueryTier2(query, tier1Results, debouncedQuery)) {
+    const strongCount = countStrongTier1Matches(query, tier1Results);
+    const shardBudget =
+      strongCount >= TIER2_SUFFICIENT_STRONG_MATCHES ? MAX_BOUNDED_TIER2_SHARDS : MAX_INDEXED_TIER2_SHARDS;
+    const tokenPrefixes = collectIndexedTier2Prefixes(query, shardBudget);
 
-  const strongCount = countStrongTier1Matches(query, tier1Results);
-  const shardBudget =
-    strongCount >= TIER2_SUFFICIENT_STRONG_MATCHES ? MAX_BOUNDED_TIER2_SHARDS : MAX_INDEXED_TIER2_SHARDS;
-  const tokenPrefixes = collectIndexedTier2Prefixes(query, shardBudget);
-
-  try {
-    const shardCandidates = await loadTier2ForTokens(tokenPrefixes);
-    if (shardCandidates && shardCandidates.length > 0) {
-      const tier2Results = searchFoodsInternal(query, shardCandidates, debouncedQuery, 160);
-      return mergeAndDeduplicateFoods(tier1Results, tier2Results, query);
+    try {
+      const shardCandidates = await loadTier2ForTokens(tokenPrefixes);
+      if (shardCandidates && shardCandidates.length > 0) {
+        const tier2Results = searchFoodsInternal(query, shardCandidates, debouncedQuery, 160);
+        merged = mergeAndDeduplicateFoods(tier1Results, tier2Results, query);
+      }
+    } catch (err) {
+      console.error("Error performing on-demand tiered food search:", err);
     }
-  } catch (err) {
-    console.error("Error performing on-demand tiered food search:", err);
   }
 
-  return tier1Results;
+  if (query && query.trim().length >= 2 && isNativeFoodDbAvailable()) {
+    const nativeResults = await searchTier2NativeFoods(query, 40);
+    if (nativeResults.length > 0) {
+      merged = mergeAndDeduplicateFoods(merged, nativeResults, query);
+    }
+  }
+
+  return merged;
 }

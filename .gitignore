@@ -47,6 +47,7 @@ docs/data/food_prune_exclusions_manifest.jsonl
 docs/data/phase_a_indian_barcodes_890.jsonl
 docs/data/phase_a_indian_off_candidates.jsonl
 public/*.sqlite
+android/app/src/main/assets/food_db_tier2.sqlite
 
 # Runtime proof-of-execution log for .agents/hooks — written by the hook
 # scripts themselves, not project history. See post-edit-check.sh's header.

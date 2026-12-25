@@ -25,7 +25,8 @@ import type { Html5Qrcode } from "html5-qrcode";
 import type { FoodLog, NIFood } from "../../types";
 import { OFFProduct, parseOFFProduct, isNutritionPlausible, cleanServingDisplay } from "../../utils/offParser";
 import { isValidBarcodeFormat } from "../../utils/barcodeCache";
-import { NI_BARCODE_LOOKUP } from "../../utils/niBarcodeLookup.generated";
+import { NI_BARCODE_LOOKUP, type BundledBarcodeEntry } from "../../utils/niBarcodeLookup.generated";
+import { isNativeFoodDbAvailable, lookupNativeBarcode } from "../../utils/nativeFoodDb";
 import { formatScore } from "../../utils/formatters";
 import { saveRecentFood } from "../../utils/recentFoods";
 import {
@@ -69,6 +70,7 @@ export const ALLOWED_VERIFIED_BARCODE_SOURCES = new Set<string>([
   "USDA Foundation",
   "USDA SR Legacy",
   "USDA FNDDS",
+  "USDA Branded (CC0)",
 ]);
 
 export type BarcodeProvenance = "verified_non_off" | "off";
@@ -82,7 +84,11 @@ interface BarcodeCacheEnvelope {
 export type ScannedUnit = "g" | "ml" | "serving" | "piece";
 
 export function isBarcodeLookupUnavailable(): boolean {
-  return OFF_BARCODE_RUNTIME_CONTAINMENT && Object.keys(NI_BARCODE_LOOKUP).length === 0;
+  return (
+    OFF_BARCODE_RUNTIME_CONTAINMENT &&
+    Object.keys(NI_BARCODE_LOOKUP).length === 0 &&
+    !isNativeFoodDbAvailable()
+  );
 }
 
 export function isAllowedBundledBarcodeSource(sourceName?: string): boolean {
@@ -218,11 +224,7 @@ export function buildScannedSyntheticNIFood(scannedProduct: OFFProduct): NIFood 
   };
 }
 
-export function lookupBundledBarcode(barcode: string): OFFProduct | null {
-  if (!isValidBarcodeFormat(barcode)) return null;
-  const entry = NI_BARCODE_LOOKUP[barcode];
-  if (!entry) return null;
-  if (!isAllowedBundledBarcodeSource(entry.sourceName)) return null;
+function bundledEntryToOFFProduct(entry: BundledBarcodeEntry): OFFProduct {
   return {
     name: entry.name,
     calories: entry.calories,
@@ -241,6 +243,22 @@ export function lookupBundledBarcode(barcode: string): OFFProduct | null {
   };
 }
 
+export function lookupBundledBarcode(barcode: string): OFFProduct | null {
+  if (!isValidBarcodeFormat(barcode)) return null;
+  const entry = NI_BARCODE_LOOKUP[barcode];
+  if (!entry) return null;
+  if (!isAllowedBundledBarcodeSource(entry.sourceName)) return null;
+  return bundledEntryToOFFProduct(entry);
+}
+
+async function lookupNativeBarcodeProduct(barcode: string): Promise<OFFProduct | null> {
+  if (!isValidBarcodeFormat(barcode) || !isNativeFoodDbAvailable()) return null;
+  const entry = await lookupNativeBarcode(barcode);
+  if (!entry) return null;
+  if (!isAllowedBundledBarcodeSource(entry.sourceName)) return null;
+  return bundledEntryToOFFProduct(entry);
+}
+
 export type BarcodeLookupOutcome =
   | { status: "found"; source: "l1" | "l2" | "bundled" | "l3"; product: OFFProduct }
   | { status: "not_found"; reason?: "containment" | "not_found" }
@@ -254,6 +272,7 @@ export interface BarcodeLookupDeps {
   isSharedStale: (entry: BarcodeCacheDoc) => boolean;
   fromSharedDoc: (entry: BarcodeCacheDoc) => OFFProduct;
   getBundled: (barcode: string) => OFFProduct | null;
+  getNative?: (barcode: string) => Promise<OFFProduct | null>;
   fetchLive: (barcode: string) => Promise<OFFProduct | null>;
   saveShared: (barcode: string, product: OFFProduct) => Promise<void>;
   isStillActive?: () => boolean;
@@ -329,6 +348,19 @@ export async function resolveBarcodeLookup(
   const bundled = deps.getBundled(barcode);
   if (bundled && isNutritionPlausible(bundled)) {
     return isActive() ? { status: "found", source: "bundled", product: bundled } : { status: "cancelled" };
+  }
+
+  // L2.75: native offline Tier 2 SQLite database (verified USDA Branded CC0)
+  if (deps.getNative) {
+    try {
+      const nativeProduct = await deps.getNative(barcode);
+      if (!isActive()) return { status: "cancelled" };
+      if (nativeProduct && isNutritionPlausible(nativeProduct)) {
+        return { status: "found", source: "bundled", product: nativeProduct };
+      }
+    } catch (e) {
+      console.error("Error reading native Tier 2 barcode database", e);
+    }
   }
 
   // L3: live OpenFoodFacts API disabled while OFF provenance containment is active
@@ -587,6 +619,7 @@ export function BarcodeScannerWorkspace({
         isSharedStale: isBarcodeCacheStale,
         fromSharedDoc: fromBarcodeCacheDoc,
         getBundled: lookupBundledBarcode,
+        getNative: lookupNativeBarcodeProduct,
         saveShared: OFF_BARCODE_RUNTIME_CONTAINMENT ? async () => {} : saveBarcodeCacheEntry,
         isStillActive: () => activeBarcodeRef.current === barcode,
         fetchLive: OFF_BARCODE_RUNTIME_CONTAINMENT

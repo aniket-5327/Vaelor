@@ -54,7 +54,7 @@ export function MealTemplatesPage({
 }: MealTemplatesPageProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const isPreview = location.pathname.startsWith('/preview-');
+  const isPreview = import.meta.env.DEV && location.pathname.startsWith('/preview-');
   const basePath = isPreview ? '/preview-' : '/';
 
   const isVaelorPlus = isPremiumAccess(subscriptionState, undefined, getCachedPaidEntitlementVerification());

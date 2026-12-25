@@ -52,7 +52,7 @@ export function NutritionScreen({
   const prefersReducedMotion = useReducedMotion();
   const navigate = useNavigate();
   const location = useLocation();
-  const isPreview = location.pathname.startsWith('/preview-');
+  const isPreview = import.meta.env.DEV && location.pathname.startsWith('/preview-');
   const basePath = isPreview ? '/preview-' : '/';
 
   // Adherence-day clock tick — catches 4:30 AM rollover while screen is left open

@@ -22,6 +22,7 @@
 -keep public class * extends com.getcapacitor.Plugin {
     public <init>();
 }
+-keep class com.vaelor.app.FoodDbPlugin { *; }
 
 # capacitor-firebase-authentication supports multiple auth providers (Google,
 # Facebook, Apple, etc.) behind one plugin. Vaelor only uses Google Sign-In and

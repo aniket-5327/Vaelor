@@ -33,7 +33,8 @@ function DeviceStatusBarTime() {
 }
 
 export default function LuxuryDeviceShell({ children }: LuxuryDeviceShellProps) {
-  const isPreview = useLocation().pathname.startsWith('/preview-');
+  const { pathname } = useLocation();
+  const isPreview = import.meta.env.DEV && pathname.startsWith('/preview-');
 
   // Preview routes (/preview-*) simulate a physical device for marketing/QA
   // screenshots — this mockup chassis must stay phone-sized at every viewport,

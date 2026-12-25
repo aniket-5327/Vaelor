@@ -107,7 +107,7 @@ export function MainAppScreen({
   const isVaelorPlus = isPremiumAccess(subscriptionState, undefined, getCachedPaidEntitlementVerification());
 
   // Extract clean path and preview status
-  const isPreview = location.pathname.startsWith('/preview-');
+  const isPreview = import.meta.env.DEV && location.pathname.startsWith('/preview-');
   const pathWithoutPreview = isPreview ? location.pathname.substring(9) : location.pathname;
   const cleanPath = pathWithoutPreview.startsWith('/') ? pathWithoutPreview.substring(1) : pathWithoutPreview;
 

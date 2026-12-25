@@ -200,7 +200,7 @@ export default function ResultsDashboard({
   const metrics = biomechanics;
   const navigate = useNavigate();
   const location = useLocation();
-  const basePath = location.pathname.startsWith('/preview-') ? '/preview-' : '/';
+  const basePath = import.meta.env.DEV && location.pathname.startsWith('/preview-') ? '/preview-' : '/';
 
   const getQuadrantLabel = (quadrant: string) => {
     switch (quadrant) {
