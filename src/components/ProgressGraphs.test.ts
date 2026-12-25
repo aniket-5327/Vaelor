@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { getWeeklyWeightTrend, getCurrentCalendarWeekDays } from "../utils/calendarWeek";
+import { getWeeklyWeightTrend, getTrailingAdherenceDays } from "../utils/calendarWeek";
+import { formatWeightRate, formatPlannedPace } from "../utils/formatters";
+import { computeProjectedWeightChange } from "../utils/nutritionCalculators";
 import { WeightLog } from "../types";
 
 describe("ProgressScreen Graphs Interaction, Layout & Accessibility Invariants", () => {
@@ -64,8 +66,8 @@ describe("ProgressScreen Graphs Interaction, Layout & Accessibility Invariants",
   });
 
   describe("3. Stable React Keys Contract", () => {
-    it("7-Day Calorie Adherence days have unique, stable dateStr keys", () => {
-      const weekDays = getCurrentCalendarWeekDays(BASE_TIME);
+    it("7-Day Calorie Adherence trailing days have unique, stable dateStr keys", () => {
+      const weekDays = getTrailingAdherenceDays(BASE_TIME, 7);
       const keys = weekDays.map(d => d.dateStr);
       
       expect(keys.length).toBe(7);
@@ -141,61 +143,52 @@ describe("ProgressScreen Graphs Interaction, Layout & Accessibility Invariants",
     });
   });
 
-  describe("6. Simplification Spec Item 4: Intake-Based Theoretical Rate Labelling & Independence", () => {
-    const computeTheoreticalWeightChange = (avgSurplusDeficit: number, activeDays: number) => {
-      if (activeDays < 3) return "Insufficient data";
-      const kgPerWeek = (avgSurplusDeficit * 7) / 7700;
-      const absChange = Math.abs(kgPerWeek).toFixed(2);
-      let text: string;
-      if (Math.abs(kgPerWeek) < 0.05) {
-        text = "Intake matching maintenance";
-      } else if (kgPerWeek < 0) {
-        text = `Theoretical: -${absChange} kg/week (Intake Deficit)`;
-      } else {
-        text = `Theoretical: +${absChange} kg/week (Intake Surplus)`;
-      }
-
-      if (activeDays < 7) {
-        return `Preliminary theoretical estimate: ${text.replace(/^Theoretical:\s*/, "")}`;
-      }
-      return text;
-    };
-
-    it("returns 'Insufficient data' for fewer than 3 active food days", () => {
-      expect(computeTheoreticalWeightChange(-500, 0)).toBe("Insufficient data");
-      expect(computeTheoreticalWeightChange(-500, 1)).toBe("Insufficient data");
-      expect(computeTheoreticalWeightChange(-500, 2)).toBe("Insufficient data");
+  describe("6. Shared Pace Formatters & TDEE-Based Projected Weight Change", () => {
+    it("formats weight rates in kg and lbs without leaking kg to imperial users", () => {
+      expect(formatWeightRate(-0.5, "kg", "wk")).toBe("-0.50 kg/wk");
+      expect(formatWeightRate(-0.5, "lbs", "wk")).toBe("-1.10 lbs/wk");
+      expect(formatWeightRate(0.25, "kg", "week")).toBe("+0.25 kg/week");
+      expect(formatWeightRate(0.25, "lbs", "week")).toBe("+0.55 lbs/week");
     });
 
-    it("formats 3 to 6 active days with 'Preliminary theoretical estimate:' prefix", () => {
-      // 500 kcal deficit -> ( -500 * 7 ) / 7700 = -0.4545... -> -0.45 kg/week
-      const deficitRes = computeTheoreticalWeightChange(-500, 4);
-      expect(deficitRes).toBe("Preliminary theoretical estimate: -0.45 kg/week (Intake Deficit)");
-
-      // 220 kcal surplus -> ( 220 * 7 ) / 7700 = +0.20 kg/week
-      const surplusRes = computeTheoreticalWeightChange(220, 5);
-      expect(surplusRes).toBe("Preliminary theoretical estimate: +0.20 kg/week (Intake Surplus)");
-
-      // Maintenance within +/- 0.05 kg/week: e.g. 30 kcal surplus -> (30 * 7) / 7700 = 0.027 kg/week
-      const maintRes = computeTheoreticalWeightChange(30, 4);
-      expect(maintRes).toBe("Preliminary theoretical estimate: Intake matching maintenance");
+    it("formats Maintain/Recomp planned pace cleanly without '+0.00 kg/wk'", () => {
+      expect(formatPlannedPace({ weeklyRateKg: 0, weeklyRatePct: 0 }, "kg")).toBe("Maintain (±0.25%)");
+      expect(formatPlannedPace({ weeklyRateKg: 0.004, weeklyRatePct: 0.01 }, "lbs")).toBe("Maintain (±0.25%)");
+      expect(formatPlannedPace({ weeklyRateKg: -0.5, weeklyRatePct: 0.63 }, "kg")).toBe("-0.50 kg/wk (-0.6% BW/wk)");
+      expect(formatPlannedPace({ weeklyRateKg: -0.5, weeklyRatePct: 0.63 }, "lbs")).toBe("-1.10 lbs/wk (-0.6% BW/wk)");
+      expect(formatPlannedPace({ weeklyRateKg: 0.25, weeklyRatePct: 0.31 }, "kg")).toBe("+0.25 kg/wk (+0.3% BW/wk)");
     });
 
-    it("formats full 7 active days with qualified 'Theoretical:' prefix or maintenance", () => {
-      const deficitRes = computeTheoreticalWeightChange(-500, 7);
-      expect(deficitRes).toBe("Theoretical: -0.45 kg/week (Intake Deficit)");
+    it("returns 'Log 5+ full days for weekly pace' for fewer than 5 full days", () => {
+      expect(computeProjectedWeightChange([2000, 2000, 2000, 2000, 0, 0, 0], 2500, 2000, "kg").text).toBe(
+        "Log 5+ full days for weekly pace"
+      );
+      expect(computeProjectedWeightChange([200, 200, 200, 200, 200, 200, 200], 2500, 2000, "kg").text).toBe(
+        "Log 5+ full days for weekly pace"
+      );
+    });
 
-      const surplusRes = computeTheoreticalWeightChange(220, 7);
-      expect(surplusRes).toBe("Theoretical: +0.20 kg/week (Intake Surplus)");
+    it("formats 5-6 full days as preliminary and 7 full days as theoretical using TDEE", () => {
+      expect(
+        computeProjectedWeightChange([2000, 2000, 2000, 2000, 2000, 0, 0], 2500, 2000, "kg").text
+      ).toBe("Preliminary estimate: -0.45 kg/week (Intake Deficit)");
 
-      const maintRes = computeTheoreticalWeightChange(-20, 7);
-      expect(maintRes).toBe("Intake matching maintenance");
+      expect(
+        computeProjectedWeightChange([2720, 2720, 2720, 2720, 2720, 2720, 2720], 2500, 2800, "kg").text
+      ).toBe("Theoretical: +0.20 kg/week (Intake Surplus)");
+
+      expect(
+        computeProjectedWeightChange([2500, 2500, 2500, 2500, 2500, 2500, 2500], 2500, 2000, "kg").text
+      ).toBe("Intake matching maintenance");
     });
 
     it("verifies theoretical intake velocity and empirical OLS velocity are evaluated independently", () => {
-      // Scenario: User logs a 500 kcal deficit (-0.45 kg/week theoretical rate),
-      // but scale weigh-ins show temporary elevation (+0.30 kg/week) due to fluid retention.
-      const theoretical = computeTheoreticalWeightChange(-500, 7);
+      const theoretical = computeProjectedWeightChange(
+        [2000, 2000, 2000, 2000, 2000, 2000, 2000],
+        2500,
+        2000,
+        "kg"
+      ).text;
       expect(theoretical).toContain("Theoretical: -0.45 kg/week (Intake Deficit)");
 
       const dayMs = 86400000;
@@ -209,7 +202,6 @@ describe("ProgressScreen Graphs Interaction, Layout & Accessibility Invariants",
         { id: "7", weight: 80.3, timestamp: BASE_TIME },
       ];
 
-      // OLS slope over these points is positive
       const xs = weightLogsWithWaterRetention.map((_, idx) => idx);
       const ys = weightLogsWithWaterRetention.map(p => p.weight);
       const n = xs.length;
@@ -223,9 +215,8 @@ describe("ProgressScreen Graphs Interaction, Layout & Accessibility Invariants",
       const slopePerDay = den > 0 ? num / den : 0;
       const empiricalOlsRate = slopePerDay * 7;
 
-      expect(empiricalOlsRate).toBeGreaterThan(0); // empirical is positive (scale up)
-      expect(theoretical).toContain("Intake Deficit"); // theoretical is negative (deficit)
-      // The two metrics do not overwrite or contaminate each other
+      expect(empiricalOlsRate).toBeGreaterThan(0);
+      expect(theoretical).toContain("Intake Deficit");
       expect(theoretical).not.toContain(empiricalOlsRate.toFixed(2));
     });
 

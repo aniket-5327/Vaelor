@@ -1,4 +1,4 @@
-import { getAdherenceDate } from './timeTracker';
+import { getAdherenceDate, resolveAdherenceDay } from './timeTracker';
 
 export interface CalendarWeekBounds {
   /** Canonical ISO week string: "YYYY-Www" (e.g. "2026-W36"). Unique identifier. */
@@ -40,6 +40,7 @@ export interface CalendarWeekDay {
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const SHORT_DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /**
  * Formats a Date object to "YYYY-MM-DD" in local time.
@@ -214,6 +215,88 @@ export function getCurrentCalendarWeekDays(currentTime: number = Date.now()): Ca
   return days;
 }
 
+/**
+ * Generates the trailing N adherence days ending with the current adherence day.
+ * Aligns Progress charts with the rolling 7-day window used by computeRecoveryData.
+ */
+export function getTrailingAdherenceDays(
+  currentTime: number = Date.now(),
+  numDays: number = 7
+): CalendarWeekDay[] {
+  const count = Math.max(1, Math.round(numDays));
+  const currentAdherenceDate = getAdherenceDate(currentTime);
+  currentAdherenceDate.setHours(0, 0, 0, 0);
+
+  const days: CalendarWeekDay[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const d = new Date(
+      currentAdherenceDate.getFullYear(),
+      currentAdherenceDate.getMonth(),
+      currentAdherenceDate.getDate() - i
+    );
+    d.setHours(0, 0, 0, 0);
+    days.push({
+      dateStr: d.toDateString(),
+      dayLabel: SHORT_DAY_NAMES[d.getDay()],
+      isoDate: formatYmd(d),
+      isFuture: false,
+    });
+  }
+
+  return days;
+}
+
+export interface AggregatedSleepDay {
+  dateStr: string;
+  minutes: number;
+  quality?: 'Poor' | 'Fair' | 'Good' | 'Optimal';
+  longestEntryMinutes: number;
+  dayOfWeek: string;
+  isFuture: boolean;
+}
+
+/**
+ * Aggregates sleep logs onto the provided adherence days.
+ * Sums durations per day while preserving the quality label of the longest entry
+ * so a short nap cannot overwrite a poor night's sleep quality.
+ */
+export function aggregateSleepLogsByDay(
+  sleepLogs: { totalMinutes: number; quality?: 'Poor' | 'Fair' | 'Good' | 'Optimal'; timestamp: number; adherenceDay?: string }[],
+  days: CalendarWeekDay[]
+): { arr: AggregatedSleepDay[]; maxMins: number; hasData: boolean } {
+  const arr: AggregatedSleepDay[] = days.map((d) => ({
+    dateStr: d.dateStr,
+    minutes: 0,
+    longestEntryMinutes: 0,
+    dayOfWeek: d.dayLabel,
+    isFuture: d.isFuture,
+  }));
+
+  sleepLogs.forEach((log) => {
+    const logDateStr = resolveAdherenceDay(log);
+    const match = arr.find((a) => a.dateStr === logDateStr);
+    if (!match) return;
+    const mins = Number.isFinite(log.totalMinutes) ? Math.max(0, log.totalMinutes) : 0;
+    match.minutes += mins;
+    if (log.quality && mins >= match.longestEntryMinutes) {
+      match.longestEntryMinutes = mins;
+      match.quality = log.quality;
+    }
+  });
+
+  let maxMins = 0;
+  let hasData = false;
+  arr.forEach((d) => {
+    if (d.minutes > 0) {
+      if (d.minutes > maxMins) maxMins = d.minutes;
+      hasData = true;
+    }
+  });
+
+  const chartMaxMins = Math.max(540, maxMins > 0 ? Math.ceil(maxMins / 60) * 60 + 60 : 540);
+  return { arr, maxMins: chartMaxMins, hasData };
+}
+
 export interface CalendarWeekWeightBucket {
   /** Canonical ISO week string: "YYYY-Www" (e.g. "2026-W36"). */
   weekKey: string;
@@ -259,7 +342,7 @@ export interface WeeklyWeightTrendResult {
  * - Returns `numWeeks` chronological buckets ending with the current in-progress calendar week.
  */
 export function getWeeklyWeightTrend(
-  weightLogs: { weight: number; timestamp: number }[],
+  weightLogs: { weight: number; timestamp: number; adherenceDay?: string }[],
   currentTime: number = Date.now(),
   numWeeks: number = 7
 ): WeeklyWeightTrendResult {
@@ -287,7 +370,7 @@ export function getWeeklyWeightTrend(
     const dayWeights = new Map<string, { sum: number; count: number }>();
     for (const log of weightLogs) {
       if (log && typeof log.weight === "number" && isFinite(log.weight) && log.weight > 0) {
-        const adhDay = getAdherenceDate(log.timestamp).toDateString();
+        const adhDay = resolveAdherenceDay(log);
         if (adherenceSet.has(adhDay)) {
           const entry = dayWeights.get(adhDay);
           if (entry) {

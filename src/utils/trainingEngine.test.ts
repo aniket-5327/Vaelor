@@ -910,7 +910,8 @@ describe("Training & Readiness Decision Layer (Instruction 33: Scenarios A–T &
     });
 
     expect(result.totalSetsPerformed).toBe(25);
-    expect(result.recoveryLoadStatus).toBe("excessive_load");
+    expect(result.trainingDemandLevel).toBe("moderate");
+    expect(result.recoveryLoadStatus).toBe("unsupported_by_recovery");
     expect(result.readinessState).toBe("reduce_fatigue");
     expect(result.readinessLabel).toBe("Reduce Fatigue");
   });
@@ -1757,5 +1758,56 @@ describe("Training & Readiness Decision Layer (Instruction 33: Scenarios A–T &
       endTimeExclusive: TEST_END,
     });
     expect(rNullRec.readinessState).toBeDefined();
+  });
+
+  it("Step B2: heavier average load with 1 fewer set (5x80kg -> 4x95kg) is load_progression, not regressing", () => {
+    const priorLogs = [makeWLog(10, "Barbell Squat", 5, [80, 80, 80, 80, 80])];
+    const currentLogs = [makeWLog(2, "Barbell Squat", 4, [95, 95, 95, 95])];
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: [...priorLogs, ...currentLogs],
+      answers: ANSWERS,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.progressionState).toBe("progressing");
+    expect(result.progressionType).toBe("load_progression");
+  });
+
+  it("Step B2: zero workouts returns trainingDemandLevel === 'unknown'", () => {
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: [],
+      answers: ANSWERS,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.trainingDemandLevel).toBe("unknown");
+    expect(result.readinessState).toBe("calibrate");
+  });
+
+  it("Step B2: Day-1 locked recovery with low provisional score (18%) does not trigger reduce_fatigue", () => {
+    const heavySession = [
+      makeWLog(1, "Barbell Bench Press", 10),
+      makeWLog(2, "Barbell Squat", 10),
+    ];
+    const rec = makeRecovery({
+      isLocked: true,
+      calibrationComplete: false,
+      calibrationProgressDays: 1,
+      finalScore: 18,
+      confidence: "Low",
+      warnings: [{ category: "data_confidence", title: "Low Data Confidence", severity: "moderate", message: "Less than 3 days." }],
+    });
+    const result = computePersonalizedTrainingIntelligence({
+      workoutLogs: heavySession,
+      answers: ANSWERS,
+      recoveryData: rec,
+      startTime: TEST_START,
+      endTimeExclusive: TEST_END,
+    });
+
+    expect(result.readinessState).toBe("hold");
+    expect(result.headline).toContain("Baseline Calibrating");
   });
 });

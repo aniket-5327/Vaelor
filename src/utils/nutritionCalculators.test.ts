@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { computeDailyNutrientTotals } from "./nutritionCalculators";
+import {
+  computeDailyNutrientTotals,
+  computeCalorieTargetStatus,
+  computeProjectedWeightChange,
+} from "./nutritionCalculators";
 import { FoodLog } from "../types";
 
 describe("computeDailyNutrientTotals", () => {
@@ -115,5 +119,82 @@ describe("computeDailyNutrientTotals", () => {
     expect(totals.carbGrams).toBe(0);
     expect(totals.fatGrams).toBe(0);
     expect(totals.entryCount).toBe(1);
+  });
+});
+
+describe("computeCalorieTargetStatus", () => {
+  it("classifies 0, invalid, and non-positive targets as empty", () => {
+    expect(computeCalorieTargetStatus(0, 2000)).toBe("empty");
+    expect(computeCalorieTargetStatus(-100, 2000)).toBe("empty");
+    expect(computeCalorieTargetStatus(1500, 0)).toBe("empty");
+    expect(computeCalorieTargetStatus(1500, -2000)).toBe("empty");
+    expect(computeCalorieTargetStatus(NaN, 2000)).toBe("empty");
+  });
+
+  it("classifies tiny intake (10 kcal) and < 90% as under, never on_target", () => {
+    expect(computeCalorieTargetStatus(10, 2500)).toBe("under");
+    expect(computeCalorieTargetStatus(1799, 2000)).toBe("under");
+  });
+
+  it("classifies 90%-110% inclusive as on_target", () => {
+    expect(computeCalorieTargetStatus(1800, 2000)).toBe("on_target");
+    expect(computeCalorieTargetStatus(2000, 2000)).toBe("on_target");
+    expect(computeCalorieTargetStatus(2100, 2000)).toBe("on_target");
+    expect(computeCalorieTargetStatus(2200, 2000)).toBe("on_target");
+  });
+
+  it("classifies > 110% as over", () => {
+    expect(computeCalorieTargetStatus(2201, 2000)).toBe("over");
+    expect(computeCalorieTargetStatus(3000, 2000)).toBe("over");
+  });
+});
+
+describe("computeProjectedWeightChange", () => {
+  it("requires >= 5 full days (>= 40% of target) and ignores partial snack days", () => {
+    // 4 full days + 3 partial snack days (< 40% of 2000 = 800)
+    const result = computeProjectedWeightChange(
+      [2000, 2000, 2000, 2000, 200, 300, 0],
+      2500,
+      2000,
+      "kg"
+    );
+    expect(result.fullDays).toBe(4);
+    expect(result.kgPerWeek).toBeNull();
+    expect(result.text).toBe("Log 5+ full days for weekly pace");
+  });
+
+  it("subtracts TDEE (not targetCals) so hitting a Cut target reports a deficit", () => {
+    // TDEE = 2500, Cut target = 2000 -> eating 2000 every day = -500 kcal/day = -0.45 kg/week
+    const result = computeProjectedWeightChange(
+      [2000, 2000, 2000, 2000, 2000, 2000, 2000],
+      2500,
+      2000,
+      "kg"
+    );
+    expect(result.fullDays).toBe(7);
+    expect(result.avgSurplusDeficit).toBe(-500);
+    expect(result.text).toBe("Theoretical: -0.45 kg/week (Intake Deficit)");
+  });
+
+  it("formats preliminary estimates for 5-6 full days and converts to lbs/week", () => {
+    // 5 days at 2000 vs 2500 TDEE -> -0.4545 kg/wk -> -1.00 lbs/week
+    const result = computeProjectedWeightChange(
+      [2000, 2000, 2000, 2000, 2000, 0, 0],
+      2500,
+      2000,
+      "lbs"
+    );
+    expect(result.fullDays).toBe(5);
+    expect(result.text).toBe("Preliminary estimate: -1.00 lbs/week (Intake Deficit)");
+  });
+
+  it("reports maintenance when intake matches TDEE within ±0.05 kg/week", () => {
+    const result = computeProjectedWeightChange(
+      [2500, 2490, 2510, 2500, 2505, 2495, 2500],
+      2500,
+      2000,
+      "kg"
+    );
+    expect(result.text).toBe("Intake matching maintenance");
   });
 });

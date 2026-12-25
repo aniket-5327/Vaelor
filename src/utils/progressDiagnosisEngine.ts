@@ -1,5 +1,6 @@
 import type { RecoveryData, AdaptiveTargetReviewResult } from './recoveryEngine';
 import type { PhysiqueClassification } from './physiqueClassification';
+import { resolveAdherenceDay } from './timeTracker';
 
 /**
  * Phase 5B — Calorie Log vs Weight Trend Intelligence.
@@ -147,7 +148,9 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
     hasReliableWeightTrend,
   } = recoveryData;
 
-  const loggedWeightDays = recoveryData.recentWeight.length;
+  const loggedWeightDays = new Set(
+    recoveryData.recentWeight.map((w) => resolveAdherenceDay(w))
+  ).size;
 
   // ── Formatted evidence fragments (built once, reused in copy) ──────────────
   const calsFmt = Math.round(avgDailyCals);
@@ -238,7 +241,35 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
     };
   }
 
-  // ── 3. Trend Ahead of Plan ─────────────────────────────────────────────────
+  // ── 3. Critical Warning Override (must run before fasterThanPlan) ──────────
+  if (criticalWarning) {
+    if (criticalWarning.category === 'energy_intake' || intakeAbove || intakeBelow || avgDailyCals < targetCalories * 0.65) {
+      return {
+        diagnosis: 'Intake Off Target',
+        what: 'Critical nutritional warning active — intake is outside safe parameters.',
+        why: withFlavor(
+          'Intake Off Target',
+          `${criticalWarning.message} Aligning intake with planned targets is required.`
+        ),
+        signal: `Calorie gap ${gapFmt} kcal/day with active critical warning.`,
+        confidence: 'High',
+        action: "Bring your daily intake back in line with your estimated calorie target to re-establish expected progress.",
+      };
+    }
+    return {
+      diagnosis: 'Logging Mismatch',
+      what: 'Critical trajectory warning active — weight rate is outside safe parameters.',
+      why: withFlavor(
+        'Logging Mismatch',
+        `${criticalWarning.message} The calorie recommendation below shows the required adjustment.`
+      ),
+      signal: `Critical warning: ${criticalWarning.message}`,
+      confidence: 'High',
+      action: "Audit unlogged snacks, oils, or portion estimations, and consult your Adaptive Target recommendation below.",
+    };
+  }
+
+  // ── 4. Trend Ahead of Plan ─────────────────────────────────────────────────
   // Moving faster than the band in the intended direction — usually early
   // water/glycogen. Defer any kcal change to the Adaptive Target Review.
   if (fasterThanPlan) {
@@ -297,33 +328,6 @@ export function computeProgressDiagnosis(inputs: ProgressDiagnosisInputs): Progr
   }
 
   // ── 6. Fallback ─────────────────────────────────────────────────────────────
-  if (criticalWarning) {
-    if (criticalWarning.category === 'energy_intake' || intakeAbove || intakeBelow || avgDailyCals < targetCalories * 0.65) {
-      return {
-        diagnosis: 'Intake Off Target',
-        what: 'Critical nutritional warning active — intake is outside safe parameters.',
-        why: withFlavor(
-          'Intake Off Target',
-          `${criticalWarning.message} Aligning intake with planned targets is required.`
-        ),
-        signal: `Calorie gap ${gapFmt} kcal/day with active critical warning.`,
-        confidence: 'High',
-        action: "Bring your daily intake back in line with your estimated calorie target to re-establish expected progress.",
-      };
-    }
-    return {
-      diagnosis: 'Logging Mismatch',
-      what: 'Critical trajectory warning active — weight rate is outside safe parameters.',
-      why: withFlavor(
-        'Logging Mismatch',
-        `${criticalWarning.message} The calorie recommendation below shows the required adjustment.`
-      ),
-      signal: `Critical warning: ${criticalWarning.message}`,
-      confidence: 'High',
-      action: "Audit unlogged snacks, oils, or portion estimations, and consult your Adaptive Target recommendation below.",
-    };
-  }
-
   // Within band but intake slightly off target, or a maintain trend holding
   // steady — the log and scale still broadly agree.
   return {

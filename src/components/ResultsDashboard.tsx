@@ -10,10 +10,10 @@ import {
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WorkoutLog, type ActiveProtocol, type WorkoutFrequencyDays } from "../types";
 import { runPhysiqueCore, normalizeWorkoutFrequency, CADENCE_CAPTIONS } from "../utils/bioCalculators";
 import { parseTimelineWeeks } from "../utils/protocolRiskEngine";
-import { formatWeight, formatPercentage } from "../utils/formatters";
+import { LBS_PER_KG, formatWeightWithUnit, formatWeightRate, formatPlannedPace, formatPercentage } from "../utils/formatters";
 import { resolveAdherenceDay } from "../utils/timeTracker";
-import { computeRecoveryData, type RecoveryData } from "../utils/recoveryEngine";
-import { computeDailyNutrientTotals } from "../utils/nutritionCalculators";
+import { computeRecoveryData, getRecoveryPresentationState, type RecoveryData } from "../utils/recoveryEngine";
+import { computeDailyNutrientTotals, computeCalorieTargetStatus } from "../utils/nutritionCalculators";
 import { TYPE, FONT, NUMERIC } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
@@ -82,49 +82,21 @@ const AnimatedCounter = ({
 };
 
 export function computeReadinessCardState(recoveryData: Partial<RecoveryData> | null | undefined) {
-  if (
-    !recoveryData ||
-    (!recoveryData.hasData && !recoveryData.isStale) ||
-    (recoveryData.calibrationProgressDays === 0 && !recoveryData.hasSleepData && !recoveryData.hasFoodData) ||
-    typeof recoveryData.finalScore !== "number" ||
-    isNaN(recoveryData.finalScore)
-  ) {
-    return {
-      type: "missing" as const,
-      value: "--",
-      unit: "",
-      statusPill: "Needs Data",
-      subtext: "Log sleep & food",
-    };
-  }
-  if (recoveryData.isStale) {
-    return {
-      type: "stale" as const,
-      value: "--",
-      unit: "",
-      statusPill: "Paused",
-      subtext: "Paused (>14d)",
-    };
-  }
-  if (recoveryData.isLocked) {
-    const progress = recoveryData.calibrationProgressDays ?? 0;
-    const required = recoveryData.calibrationRequiredDays ?? 7;
-    return {
-      type: "calibrating" as const,
-      value: `${progress}/${required}`,
-      unit: "Days",
-      statusPill: "Calibrating",
-      subtext: "Building baseline",
-    };
-  }
-  const score = Math.round(recoveryData.finalScore);
-  const status = score >= 70 ? "Optimal" : score >= 50 ? "Moderate" : "Strained";
+  const state = getRecoveryPresentationState(recoveryData);
+  const type =
+    state.status === "needs_data"
+      ? ("missing" as const)
+      : state.status === "stale"
+      ? ("stale" as const)
+      : state.status === "calibrating"
+      ? ("calibrating" as const)
+      : ("unlocked" as const);
   return {
-    type: "unlocked" as const,
-    value: `${score}`,
-    unit: "%",
-    statusPill: status,
-    subtext: "Recovery score",
+    type,
+    value: state.numericValue,
+    unit: state.unit,
+    statusPill: state.label,
+    subtext: state.subtext,
   };
 }
 
@@ -137,10 +109,16 @@ export function computeWorkoutCardState(intendedFrequency: number, weeklyWorkout
       subtext: "Rest cadence",
     };
   }
+  const statusPill =
+    weeklyWorkouts === 0
+      ? "No Logs"
+      : weeklyWorkouts >= intendedFrequency
+      ? "Completed"
+      : "In Progress";
   return {
     value: `${weeklyWorkouts} / ${intendedFrequency}`,
     unit: "sessions",
-    statusPill: weeklyWorkouts >= intendedFrequency ? "Completed" : "On Track",
+    statusPill,
     subtext: "this week",
   };
 }
@@ -148,6 +126,7 @@ export function computeWorkoutCardState(intendedFrequency: number, weeklyWorkout
 export function computeCalorieBarState(targetCalories: number, consumedCalories: number) {
   const targetCalsNum = typeof targetCalories === "number" && Number.isFinite(targetCalories) && targetCalories > 0 ? targetCalories : 0;
   const consumedCalsNum = typeof consumedCalories === "number" && Number.isFinite(consumedCalories) && consumedCalories > 0 ? consumedCalories : 0;
+  const calorieStatus = computeCalorieTargetStatus(consumedCalsNum, targetCalsNum);
   const calorieProgressRatio = targetCalsNum > 0 ? Math.min(100, (consumedCalsNum / targetCalsNum) * 100) : 0;
   const isCalorieOverTarget = targetCalsNum > 0 && consumedCalsNum > targetCalsNum;
   const remainingCals = targetCalsNum > 0 ? targetCalsNum - consumedCalsNum : 0;
@@ -160,9 +139,9 @@ export function computeCalorieBarState(targetCalories: number, consumedCalories:
       ? "on target"
       : `${remainingCals.toLocaleString()} kcal left`;
 
-  const isSurplusOver100 = targetCalsNum > 0 && (consumedCalsNum - targetCalsNum) > 100;
+  const isOverCalorieBand = calorieStatus === "over";
 
-  return { targetCalsNum, consumedCalsNum, calorieProgressRatio, isCalorieOverTarget, isSurplusOver100, caloriesRemainingText };
+  return { targetCalsNum, consumedCalsNum, calorieProgressRatio, calorieStatus, isCalorieOverTarget, isOverCalorieBand, caloriesRemainingText };
 }
 
 export function computeProteinCardState(todayProteinGrams: number, targetProteinGrams: number) {
@@ -360,7 +339,7 @@ export default function ResultsDashboard({
   const rawIntended = normalizeWorkoutFrequency(initialAnswers.activityLevel);
   const intendedFrequency = typeof rawIntended === "number" && Number.isFinite(rawIntended) ? rawIntended : 3;
   const oneWeekAgoTs = currentTime - 7 * 24 * 60 * 60 * 1000;
-  const validRecentWorkouts = (workoutLogs ?? []).filter(w => w.timestamp >= oneWeekAgoTs && w.timestamp <= currentTime);
+  const validRecentWorkouts = (workoutLogs ?? []).filter(w => w.timestamp >= oneWeekAgoTs && w.timestamp < currentTime);
   const weeklyWorkouts = new Set(validRecentWorkouts.map(w => resolveAdherenceDay(w))).size;
 
   const workoutCardState = React.useMemo(
@@ -418,8 +397,7 @@ export default function ResultsDashboard({
     targetCalsNum,
     consumedCalsNum,
     calorieProgressRatio,
-    isCalorieOverTarget,
-    isSurplusOver100,
+    isOverCalorieBand,
     caloriesRemainingText
   } = computeCalorieBarState(dailyTargetCals, todayConsumedCals);
 
@@ -429,6 +407,7 @@ export default function ResultsDashboard({
     computeProteinCardState(todayProteinGrams, targetProteinGrams);
 
   // Systematic Mass Target calculations (Sandbox & Planning Readouts)
+  const weightUnit: "kg" | "lbs" = displayAnswers.weightUnit === "lbs" ? "lbs" : "kg";
   const currWeight = displayMetrics.currentWeight;
   const currHeight = displayMetrics.height;
   const targetWeightVal = displayMetrics.targetWeight;
@@ -436,24 +415,25 @@ export default function ResultsDashboard({
   const timelineWeeks = displayMetrics.timelineWeeks;
   const protocolRisk = displayMetrics.protocolRisk;
 
-  const weeklyPaceStr = Math.abs(deltaWeight) <= 0.2
-    ? "0.00 kg/wk (Maintain)"
-    : `${protocolRisk.weeklyRateKg > 0 ? "+" : ""}${protocolRisk.weeklyRateKg.toFixed(2)} kg/wk`;
+  const formattedDeltaWeight = (() => {
+    const val = weightUnit === "lbs" ? deltaWeight * LBS_PER_KG : deltaWeight;
+    if (Math.abs(deltaWeight) < 0.05) return `0 ${weightUnit} net`;
+    return `${val > 0 ? "+" : ""}${val.toFixed(1)} ${weightUnit} net`;
+  })();
+
+  const weeklyPaceStr = formatPlannedPace(displayMetrics, weightUnit);
 
   const formattedWeeklyRatePct = Math.round(protocolRisk.weeklyRatePct * 100) % 10 === 0
     ? protocolRisk.weeklyRatePct.toFixed(1)
     : protocolRisk.weeklyRatePct.toFixed(2);
 
-  // Compact presentation to eliminate mobile truncation (Instruction 10)
-  const weeklyScaleDisplay =
-    Math.abs(deltaWeight) <= 0.2
-      ? "Maintain ±0.25 kg"
-      : `${protocolRisk.weeklyRateKg > 0 ? "+" : ""}${protocolRisk.weeklyRateKg.toFixed(2)} kg/wk (${protocolRisk.weeklyRateKg > 0 ? "+" : "-"}${protocolRisk.weeklyRatePct.toFixed(1)}%)`;
+  // Compact presentation using shared formatter (respects kg/lbs, never "+0.00 kg/wk")
+  const weeklyScaleDisplay = formatPlannedPace(displayMetrics, weightUnit);
 
   const weeklyScaleFullTitle =
     Math.abs(deltaWeight) <= 0.2
-      ? "Maintenance / Recomp (±0.25 kg net)"
-      : `${protocolRisk.weeklyRateKg > 0 ? "+" : ""}${protocolRisk.weeklyRateKg.toFixed(2)} kg/week (${protocolRisk.weeklyRateKg > 0 ? "+" : "-"}${protocolRisk.weeklyRatePct.toFixed(2)}% BW/week)`;
+      ? "Maintenance / Recomp (±0.25% BW/week)"
+      : `${formatWeightRate(protocolRisk.weeklyRateKg, weightUnit, "week")} (${protocolRisk.weeklyRateKg > 0 ? "+" : "-"}${protocolRisk.weeklyRatePct.toFixed(2)}% BW/week)`;
 
   // Safe bounds: BMI 18.5 - 32.0 and +-30% of current weight
   const hM = currHeight / 100;
@@ -529,7 +509,7 @@ export default function ResultsDashboard({
         { label: "BMI", value: displayMetrics.bmi.toFixed(1) },
         { label: "Category", value: displayMetrics.bmiCategory },
         { label: "Healthy Range", value: "18.5 – 24.9" },
-        { label: "Current Weight", value: formatWeight(displayAnswers.weight) },
+        { label: "Current Weight", value: formatWeightWithUnit(displayAnswers.weight, weightUnit) },
       ],
     },
     bodyFat: {
@@ -870,7 +850,7 @@ export default function ResultsDashboard({
               <div className="flex items-center gap-2 mt-2">
                 <span
                   className={`w-2 h-2 ${RADIUS.full} ${
-                    isCalorieOverTarget
+                    isOverCalorieBand
                       ? COLOR.warning.solid
                       : protocolRisk.isFloorClamped || displayMetrics.isMacroFloorClamped || protocolRisk.isCeilingClamped
                       ? COLOR.warning.solid
@@ -879,7 +859,7 @@ export default function ResultsDashboard({
                 />
                 <span
                   className={`text-xs font-normal tracking-wide ${
-                    isCalorieOverTarget
+                    isOverCalorieBand
                       ? COLOR.warning.text
                       : protocolRisk.isFloorClamped || displayMetrics.isMacroFloorClamped || protocolRisk.isCeilingClamped
                       ? COLOR.warning.text
@@ -895,7 +875,7 @@ export default function ResultsDashboard({
             <div className={`h-2.5 w-full ${SURFACE.subtle} border border-[var(--border-hairline)] ${RADIUS.full} overflow-hidden relative`}>
               <div
                 className={`h-full transition-all duration-500 rounded-full ${
-                  isSurplusOver100
+                  isOverCalorieBand
                     ? COLOR.warning.solid
                     : "bg-[var(--text-primary)]"
                 }`}
@@ -1592,10 +1572,10 @@ export default function ResultsDashboard({
                   <div className="flex items-baseline justify-between">
                     <div>
                       <span className={`${FONT.display} text-2xl font-bold ${TEXT.primary} tracking-tight`}>
-                        {formatWeight(targetWeightVal)}
+                        {formatWeightWithUnit(targetWeightVal, weightUnit)}
                       </span>
                       <span className={`text-xs ${TEXT.secondary} ml-2`}>
-                        ({deltaWeight > 0 ? `+${deltaWeight.toFixed(1)}` : deltaWeight < 0 ? deltaWeight.toFixed(1) : "0"} kg net)
+                        ({formattedDeltaWeight})
                       </span>
                     </div>
                     <span className={`${FONT.mono} text-xs font-semibold ${
@@ -1625,9 +1605,9 @@ export default function ResultsDashboard({
                         aria-label="Customize Target Bodyweight"
                       />
                       <div className={`flex justify-between text-[11px] font-sans ${TEXT.disabled}`}>
-                        <span>{customMinWeight} kg</span>
+                        <span>{formatWeightWithUnit(customMinWeight, weightUnit)}</span>
                         <span>Safe BMI: 18.5 – 32.0</span>
-                        <span>{customMaxWeight} kg</span>
+                        <span>{formatWeightWithUnit(customMaxWeight, weightUnit)}</span>
                       </div>
                     </div>
                   )}

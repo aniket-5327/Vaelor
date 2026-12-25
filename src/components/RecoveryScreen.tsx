@@ -1,15 +1,21 @@
 import React, { useMemo, useState, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
-import { Moon, Activity, ShieldCheck, ChevronRight, X, Brain, Target, Info, AlertTriangle, Dumbbell } from "lucide-react";
+import { Moon, Activity, ShieldCheck, ChevronRight, X, Brain, Target, Info, AlertTriangle, AlertCircle, Minus, Check, Dumbbell } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WorkoutLog } from "../types";
 import type { ActiveProtocol } from "../types";
 
 import { resolveAdherenceDay } from "../utils/timeTracker";
-import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
+import {
+  computeRecoveryData,
+  computeAdaptiveTargetReview,
+  getRecoveryPresentationState,
+  CALIBRATION_UNLOCK_COPY,
+} from "../utils/recoveryEngine";
 import { computeProgressExplanation } from "../utils/progressExplanationEngine";
 import { computeProgressDiagnosis } from "../utils/progressDiagnosisEngine";
 import { computePersonalizedTrainingIntelligence } from "../utils/trainingEngine";
-import { formatPercentage, formatScore } from "../utils/formatters";
+import { formatPercentage } from "../utils/formatters";
 import { TYPE, FONT, NUMERIC } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
@@ -35,27 +41,39 @@ interface RecoveryScreenProps {
 }
 
 export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, workoutLogs = [], onScroll, biomechanics }: RecoveryScreenProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const basePath = import.meta.env.DEV && location.pathname.startsWith('/preview-') ? '/preview-' : '/';
   const prefersReducedMotion = useReducedMotion();
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [showTargetReviewModal, setShowTargetReviewModal] = useState(false);
   const [showIntelligenceModal, setShowIntelligenceModal] = useState(false);
   const [showTrainingModal, setShowTrainingModal] = useState(false);
   const [showWarningsInfoModal, setShowWarningsInfoModal] = useState(false);
-  // Dashboard-style expand/info system for Recovery metrics.
-  type FactorKey = "sleep" | "consistency" | "primaryLimiter" | "trainingReadiness" | "adaptiveTarget";
+  type FactorKey = "sleep" | "consistency";
   const [expandedFactor, setExpandedFactor] = useState<FactorKey | null>(null);
-  const [infoFactor, setInfoFactor] = useState<FactorKey | null>(null);
-  const openFactorInfo = (key: FactorKey, e: React.MouseEvent | React.KeyboardEvent) => {
-    e.stopPropagation();
-    setInfoFactor(key);
-  };
 
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(Date.now()), 60000); // UI updates every min automatically
     return () => clearInterval(interval);
   }, []);
 
+  // Escape key closes any open Recovery bottom-sheet modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (showIntelligenceModal) setShowIntelligenceModal(false);
+      else if (showTrainingModal) setShowTrainingModal(false);
+      else if (showTargetReviewModal) setShowTargetReviewModal(false);
+      else if (showWarningsInfoModal) setShowWarningsInfoModal(false);
+      else if (expandedFactor) setExpandedFactor(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showIntelligenceModal, showTrainingModal, showTargetReviewModal, showWarningsInfoModal, expandedFactor]);
+
   const metrics = biomechanics;
+  const weightUnit: 'kg' | 'lbs' = answers.weightUnit === 'lbs' ? 'lbs' : 'kg';
 
   // FIX: Use goal-adjusted targetCalories (Dashboard source of truth), not raw TDEE.
   // TDEE is raw metabolic rate; targetCalories accounts for cut/bulk/recomp strategy.
@@ -87,21 +105,15 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
     const weightTrendScore = r.weightTrendScoreRaw;
     const {
       finalScore, isLocked, isStale, calibrationProgressDays, calibrationRequiredDays, warnings,
+      totalWarningsCount, hiddenWarningsCount, hasScoreableFactor,
       recentSleep, recentFood, recentWeight,
       hasSleepData, hasFoodData, hasWeightData,
       weeklyWeightDelta, weightTrendDirection,
       avgSleepHours, avgDailyCals, avgDailyPro, avgDailyCarbs, avgDailyFats,
-      oneWeekAgoTs, calsByDay, proByDay, sleepVariance, sleepIssueType, nightsAbove7,
+      oneWeekAgoTs, calsByDay, proByDay, sleepByDay, sleepVariance, sleepIssueType, nightsAbove7,
     } = r;
 
     const loggedDays = r.loggedDays;
-
-    const factors = [
-      { name: 'sleep', score: sleepScore, label: 'sleep duration' },
-      { name: 'nutrition', score: nutritionScore, label: 'nutritional adherence' },
-      { name: 'consistency', score: consistencyScore, label: 'tracking consistency' },
-      { name: 'weightTrend', score: weightTrendScore, label: 'weight trend alignment' }
-    ];
 
     const trainingIntelligence = computePersonalizedTrainingIntelligence({
       workoutLogs,
@@ -114,7 +126,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
       endTimeExclusive: currentTime,
     });
 
-    const review = computeAdaptiveTargetReview(r, strategy, targetCals, trainingIntelligence);
+    const review = computeAdaptiveTargetReview(r, strategy, targetCals, trainingIntelligence, weightUnit);
 
     const progressExplanation = computeProgressExplanation({
       recoveryData: r,
@@ -146,12 +158,14 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
       isStale,
       recentSleep, recentFood, recentWeight, loggedDays,
       warnings,
+      totalWarningsCount: totalWarningsCount ?? warnings.length,
+      hiddenWarningsCount: hiddenWarningsCount ?? 0,
+      hasScoreableFactor: hasScoreableFactor ?? false,
       calibrationProgressDays,
       calibrationRequiredDays,
       hasSleepData, hasFoodData, hasWeightData,
       weeklyWeightDelta,
       weightTrendDirection,
-      factors,
       avgSleepHours,
       avgDailyCals,
       avgDailyPro,
@@ -160,6 +174,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
       oneWeekAgoTs,
       calsByDay,
       proByDay,
+      sleepByDay,
       sleepVariance,
       sleepIssueType,
       nightsAbove7,
@@ -168,114 +183,69 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
       progressDiagnosis,
       trainingIntelligence,
     };
-  }, [sleepLogs, foodLogs, weightLogs, workoutLogs, targetCals, targetPro, targetCarbs, targetFats, strategy, currentTime, answers, metrics.classification]);
+  }, [sleepLogs, foodLogs, weightLogs, workoutLogs, targetCals, targetPro, targetCarbs, targetFats, strategy, currentTime, answers, metrics.classification, weightUnit]);
 
   const { review, progressExplanation, progressDiagnosis, trainingIntelligence } = recoveryData;
+  const hasFreshScore = !recoveryData.isLocked && !recoveryData.isStale && recoveryData.hasScoreableFactor;
+  const heroState = getRecoveryPresentationState(recoveryData);
 
-  // Dashboard-style detail content for the Sleep Engine + Consistency cards.
-  const FACTOR_DETAILS: Record<"sleep" | "consistency", { title: string; icon: React.ReactNode; rows: { label: string; value: string }[] }> = {
+  // Dashboard-style detail + coach insight folded directly into each primary bottom sheet.
+  const FACTOR_DETAILS: Record<FactorKey, { title: string; icon: React.ReactNode; rows: { label: string; value: string }[]; summary: string; action: string }> = {
     sleep: {
       title: "Sleep Detail",
       icon: <Moon className="w-4 h-4" />,
       rows: [
-        { label: "Status Level", value: !recoveryData.isLocked ? formatPercentage(recoveryData.sleepScore) : "--" },
-        { label: "Avg Sleep", value: recoveryData.avgSleepHours > 0 ? `${recoveryData.avgSleepHours.toFixed(1)} hrs` : "No data" },
-        { label: "Nights ≥ 7 hrs", value: `${recoveryData.nightsAbove7}/7` },
-        { label: "Primary Factor", value: recoveryData.sleepIssueType === "consistency" ? "Schedule consistency" : recoveryData.sleepIssueType === "duration" ? "Sleep duration" : "On target" },
+        { label: "Status Level", value: hasFreshScore ? formatPercentage(recoveryData.sleepScore) : "--" },
+        { label: "Avg Sleep", value: hasFreshScore && recoveryData.avgSleepHours > 0 ? `${recoveryData.avgSleepHours.toFixed(1)} hrs` : "No data" },
+        { label: "Nights ≥ 7 hrs", value: hasFreshScore ? `${recoveryData.nightsAbove7}/7` : "--" },
+        {
+          label: "Primary Factor",
+          value: !hasFreshScore
+            ? "--"
+            : recoveryData.sleepIssueType === "consistency"
+            ? `Duration consistency (${recoveryData.sleepVariance.toFixed(1)}h range)`
+            : recoveryData.sleepIssueType === "duration"
+            ? "Sleep duration"
+            : "On target",
+        },
       ],
+      summary: !hasFreshScore
+        ? "Your sleep baseline needs fresh, unlocked tracking data before readiness scoring can evaluate duration consistency."
+        : recoveryData.avgSleepHours > 0
+        ? `You're averaging ${recoveryData.avgSleepHours.toFixed(1)} hrs across ${recoveryData.sleepByDay ? recoveryData.sleepByDay.size : recoveryData.recentSleep.length} logged night${(recoveryData.sleepByDay ? recoveryData.sleepByDay.size : recoveryData.recentSleep.length) !== 1 ? 's' : ''} (${recoveryData.nightsAbove7}/7 hitting 7+ hrs). ${recoveryData.sleepIssueType === "consistency" ? `Nightly duration varied by a ${recoveryData.sleepVariance.toFixed(1)}h range.` : recoveryData.sleepIssueType === "duration" ? "Shorter duration is limiting your physical recovery." : "Consistent duration is supporting strong recovery."}`
+        : "No sleep logged in the last 7 days. Tracking sleep enables accurate readiness scoring.",
+      action: hasFreshScore && recoveryData.sleepScore >= 75
+        ? "Keep nightly sleep duration steady between 7 and 9 hours."
+        : "Aim for at least 7 to 9 hours of sleep tonight to rebuild recovery momentum.",
     },
     consistency: {
       title: "Consistency Detail",
       icon: <ShieldCheck className="w-4 h-4" />,
       rows: [
-        { label: "Status Level", value: !recoveryData.isLocked ? formatPercentage(recoveryData.consistencyScore) : "--" },
-        { label: "Logged Days", value: `${recoveryData.loggedDays.size}/7` },
+        { label: "Status Level", value: hasFreshScore ? formatPercentage(recoveryData.consistencyScore) : "--" },
+        { label: "Logged Days", value: hasFreshScore ? `${recoveryData.loggedDays.size}/7` : "--" },
         { label: "Sleep Logs", value: recoveryData.hasSleepData ? "Present this week" : "Missing" },
         { label: "Nutrition Logs", value: recoveryData.hasFoodData ? "Present this week" : "Missing" },
       ],
+      summary: !hasFreshScore
+        ? CALIBRATION_UNLOCK_COPY
+        : `You've logged ${recoveryData.loggedDays.size} of the last 7 days (${recoveryData.consistencyScore}% cross-domain consistency). Daily logging keeps your targets responsive to real trends.`,
+      action: hasFreshScore && recoveryData.consistencyScore >= 75
+        ? "Keep up daily logging across meals, sleep, and workouts."
+        : "Log both sleep and meals today to raise signal reliability.",
     },
   };
 
-  // Dynamic coach info content grounded in active user data
-  interface FactorInsight {
-    title: string;
-    icon: React.ReactNode;
-    summary: string;
-    action: string;
-  }
-
-  const getDynamicInfoData = (key: FactorKey): FactorInsight => {
-    switch (key) {
-      case "sleep":
-        return {
-          title: "Sleep Readiness",
-          icon: <Moon className="w-4 h-4" />,
-          summary: recoveryData.isLocked
-            ? "Your sleep baseline is learning while initial tracking data builds."
-            : recoveryData.avgSleepHours > 0
-            ? `You're averaging ${recoveryData.avgSleepHours.toFixed(1)} hrs across ${recoveryData.recentSleep.length} logged night${recoveryData.recentSleep.length !== 1 ? 's' : ''} (${recoveryData.nightsAbove7}/7 hitting 7+ hrs). ${recoveryData.sleepIssueType === "consistency" ? "Varying sleep times are holding back your recovery." : recoveryData.sleepIssueType === "duration" ? "Shorter duration is limiting your physical recovery." : "Consistent timing and solid duration are driving strong recovery."}`
-            : "No sleep logged in the last 7 days. Tracking sleep gives you accurate readiness scoring.",
-          action: recoveryData.sleepScore >= 75
-            ? "Keep your sleep and wake schedule locked in to maintain recovery momentum."
-            : "Aim for an earlier wind-down tonight to bank at least 7.5 to 8 hours.",
-        };
-      case "consistency":
-        return {
-          title: "Tracking Consistency",
-          icon: <ShieldCheck className="w-4 h-4" />,
-          summary: recoveryData.isLocked
-            ? "Consistency is building as you track your first week."
-            : `You've logged ${recoveryData.loggedDays.size} of the last 7 days (${recoveryData.consistencyScore}% consistency). Daily tracking keeps your targets accurate and responsive to real progress.`,
-          action: recoveryData.consistencyScore >= 75
-            ? "Keep up daily logging across meals, sleep, and workouts."
-            : "Log remaining meals and tonight's sleep to keep your plan precise.",
-        };
-      case "primaryLimiter":
-        return {
-          title: "Recovery Bottleneck",
-          icon: <Brain className="w-4 h-4" />,
-          summary: progressExplanation.primaryDriver !== "Insufficient Data"
-            ? `${progressExplanation.primaryDriver}: ${progressExplanation.explanation}`
-            : "We need a few more days of consistent logs to pinpoint your main limiter.",
-          action: progressDiagnosis.action || "Follow your coaching plan and log daily to keep recommendations sharp.",
-        };
-      case "trainingReadiness":
-        return {
-          title: "Training Readiness",
-          icon: <Dumbbell className="w-4 h-4" />,
-          summary: `${trainingIntelligence.readinessReason || "Assessing recent workout volume and recovery capacity."} You've completed ${trainingIntelligence.totalSetsPerformed} sets recently with ${trainingIntelligence.nutritionSupport ? trainingIntelligence.nutritionSupport.toLowerCase() : 'supportive'} nutrition support.`,
-          action: trainingIntelligence.recommendedAction || "Follow your scheduled workout with solid form and focus.",
-        };
-      case "adaptiveTarget": {
-        const calDelta = review.recommendedCalories - review.currentCalories;
-        const deltaStr = calDelta > 0 ? `+${calDelta}` : `${calDelta}`;
-        return {
-          title: "Adaptive Target Review",
-          icon: <Target className="w-4 h-4" />,
-          summary: review.isAvailable
-            ? `Your current target is ${review.currentCalories} kcal vs recommended ${review.recommendedCalories} kcal (${deltaStr} kcal). ${review.expectedImpactText}`
-            : "Target review will calibrate as you log more days.",
-          action: `${review.recommendationText}. ${review.reasonText}`,
-        };
-      }
-      default:
-        return {
-          title: "Recovery Assessment",
-          icon: <Activity className="w-4 h-4" />,
-          summary: "Track your sleep and nutrition daily to unlock detailed recovery insights.",
-          action: "Log today's activities to update your score.",
-        };
-    }
-  };
-
-
-
-  // Adaptive-review severity -> DS v2 semantic badge variant (single source of truth).
-  // GREEN uses the Recovery Intelligence accent rather than a "success" green.
-  const severityBadge =
+  // Adaptive-review severity -> DS v2 semantic badge variant & human-readable pill labels.
+  const severityBadge: BadgeVariant =
     review.severity === 'GREEN' ? 'intelligence' :
     review.severity === 'AMBER' ? 'warning' :
     review.severity === 'RED' ? 'danger' : 'neutral';
+  const severityPill =
+    review.severity === 'GREEN' ? 'On Track' :
+    review.severity === 'AMBER' ? 'Adjust' :
+    review.severity === 'RED' ? 'Action Needed' :
+    'Calibrating';
   const severityLabel =
     review.severity === 'GREEN' ? 'No change needed' :
     review.severity === 'AMBER' ? 'Small adjustment recommended' :
@@ -288,15 +258,25 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
     trainingIntelligence.readinessState === 'recover' ? 'danger' :
     'neutral';
 
-  const heroStatus = recoveryData.isStale
-    ? { label: "Paused", variant: "neutral" as BadgeVariant, bar: "bg-[var(--border-strong)]", bleed: "from-[var(--surface-hover)] to-transparent" }
-    : recoveryData.isLocked
-    ? { label: "Calibrating", variant: "warning" as BadgeVariant, bar: "bg-[var(--color-warning-border)] shadow-[0_2px_10px_var(--color-warning-border)]", bleed: "from-[var(--color-warning-tint)] to-transparent" }
-    : recoveryData.finalScore >= 70
-    ? { label: "Optimal", variant: "success" as BadgeVariant, bar: "bg-[var(--color-success-border)] shadow-[0_2px_10px_var(--color-success-border)]", bleed: "from-[var(--color-success-tint)] to-transparent" }
-    : recoveryData.finalScore >= 50
-    ? { label: "Moderate", variant: "intelligence" as BadgeVariant, bar: "bg-[var(--color-intelligence-border)] shadow-[0_2px_10px_var(--color-intelligence-border)]", bleed: "from-[var(--color-intelligence-tint)] to-transparent" }
-    : { label: "Strained", variant: "danger" as BadgeVariant, bar: "bg-[var(--color-danger-border)] shadow-[0_2px_10px_var(--color-danger-border)]", bleed: "from-[var(--color-danger-tint)] to-transparent" };
+  const heroStatus = heroState;
+  const heroProgressPct =
+    heroState.status === 'optimal' || heroState.status === 'moderate' || heroState.status === 'strained'
+      ? Math.min(100, Math.max(0, recoveryData.finalScore))
+      : heroState.status === 'calibrating'
+      ? Math.round((recoveryData.calibrationProgressDays / recoveryData.calibrationRequiredDays) * 100)
+      : 0;
+  const hasCalorieDelta = review.recommendedCalories !== review.currentCalories;
+
+  const renderEvidenceIcon = (text: string) => {
+    const lower = text.toLowerCase();
+    if (lower.includes('no trend data') || lower.includes('incomplete tracking') || lower.includes('0/28')) {
+      return <Minus className={`w-3.5 h-3.5 shrink-0 ${TEXT.disabled}`} />;
+    }
+    if (lower.includes(': 0%')) {
+      return <AlertCircle className={`w-3.5 h-3.5 shrink-0 ${COLOR.warning.text}`} />;
+    }
+    return <Check className={`w-3.5 h-3.5 shrink-0 ${COLOR.intelligence.text}`} />;
+  };
 
   return (
     <div onScroll={onScroll} className={`@container flex flex-col w-full h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative overflow-y-auto`}>
@@ -326,26 +306,6 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
           </motion.p>
         </div>
 
-        {/* Recovery Insights intro — flat neutral card matching Dashboard */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.15 }}
-          className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} p-5 flex items-start gap-3`}
-        >
-          <div className={`w-8 h-8 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
-            <Activity className={`w-4 h-4 ${COLOR.intelligence.text}`} />
-          </div>
-          <div className="flex flex-col gap-1.5 min-w-0">
-            <span className={CARD_HEADING}>
-              Recovery Insights
-            </span>
-            <p className={TYPE.body.secondary}>
-              Combines your sleep, nutrition, logging consistency, and recovery trends into a clear daily readiness score, so you always know whether to push or recover.
-            </p>
-          </div>
-        </motion.div>
-
         {/* Recovery Score + Warnings/Calibration: stacked on mobile, side-by-side from tablet up */}
         <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-6 items-start">
 
@@ -357,16 +317,16 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
           className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 sm:p-6 space-y-5 relative overflow-hidden`}
         >
           {/* Subtle top-edge status accent bar */}
-          <div className={`absolute inset-x-0 top-0 h-[2px] pointer-events-none z-20 transition-colors duration-500 ${heroStatus.bar}`} />
+          <div className={`absolute inset-x-0 top-0 h-[2px] pointer-events-none z-20 transition-colors duration-500 ${heroStatus.topBarClass}`} />
           {/* Subtle downward gradient bleed from top edge */}
-          <div className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-35 transition-opacity duration-500 bg-gradient-to-b ${heroStatus.bleed}`} />
+          <div className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-35 transition-opacity duration-500 bg-gradient-to-b ${heroStatus.bleedClass}`} />
 
           <div className="relative z-10 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <span className={CARD_HEADING}>
                 Recovery Score
               </span>
-              <span className={`${badge(heroStatus.variant)} shrink-0`}>
+              <span className={`${badge(heroStatus.badgeVariant)} shrink-0`}>
                 {heroStatus.label}
               </span>
             </div>
@@ -380,18 +340,18 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                   <motion.circle
                     cx="88" cy="88" r="76"
                     fill="none"
-                    stroke="url(#premiumRecoveryGradient)"
+                    stroke={heroStatus.ringStroke}
                     strokeWidth="8"
                     strokeLinecap="round"
                     strokeDasharray={477}
                     initial={prefersReducedMotion ? false : { strokeDashoffset: 477 }}
-                    animate={{ strokeDashoffset: (!recoveryData.isLocked && !recoveryData.isStale) ? 477 - ((recoveryData.finalScore / 100) * 477) : 477 }}
+                    animate={{ strokeDashoffset: 477 - ((heroProgressPct / 100) * 477) }}
                     transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.85, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
-                    style={{ filter: "drop-shadow(0px 0px 12px var(--ring-glow-intelligence))" }}
+                    style={{ filter: heroStatus.ringGlow }}
                   />
                   <circle cx="88" cy="88" r="68" fill="none" stroke="var(--ring-hairline-strong)" strokeWidth="1" />
                   <defs>
-                    {/* DS v2: recovery score = intelligence (indigo) gradient */}
+                    {/* DS v2: calibration progress ring keeps indigo gradient */}
                     <linearGradient id="premiumRecoveryGradient" x1="0%" y1="0%" x2="100%" y2="100%">
                       <stop offset="0%" style={{ stopColor: "var(--ring-gradient-intelligence-1)" }} />
                       <stop offset="50%" style={{ stopColor: "var(--ring-gradient-intelligence-2)" }} />
@@ -400,12 +360,16 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                   </defs>
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className={NUMERIC.hero}>{(!recoveryData.isLocked && !recoveryData.isStale) ? formatScore(recoveryData.finalScore) : '--'}</span>
+                  <span className={NUMERIC.hero}>
+                    {heroStatus.displayScore}
+                  </span>
                 </div>
               </div>
               <p className={`${TYPE.body.secondary} text-center max-w-xs mx-auto mt-4`}>
-                {(!recoveryData.isLocked && recoveryData.isStale)
-                  ? "Your logging has paused, so this score is on hold. Log sleep and meals again to refresh it."
+                {heroStatus.status === 'stale'
+                  ? "Your logging has paused for over 14 days, so this score is on hold. Log sleep and meals again to refresh it."
+                  : heroStatus.status === 'needs_data'
+                  ? CALIBRATION_UNLOCK_COPY
                   : "Measures sleep quality, nutrition, logging consistency, and daily readiness."}
               </p>
             </div>
@@ -535,14 +499,14 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             {/* Explanation */}
             <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
               <p className={TYPE.body.secondary}>
-                7 days of combined sleep and nutrition logs build your personal recovery baseline. Keep tracking — insights become sharper with every entry.
+                {CALIBRATION_UNLOCK_COPY}
               </p>
             </div>
           </motion.div>
         )}
 
         {/* SECTION: Active Physiological Warnings */}
-        {!recoveryData.isLocked && recoveryData.warnings.length > 0 && (
+        {hasFreshScore && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -563,6 +527,14 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 <span>Info</span>
               </button>
             </div>
+            {recoveryData.warnings.length === 0 ? (
+              <div className={`p-4 ${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} flex items-center gap-2.5`}>
+                <Check className={`w-4 h-4 shrink-0 ${COLOR.success.text}`} />
+                <span className={TYPE.body.secondary}>
+                  No active warnings — monitored markers are within expected ranges.
+                </span>
+              </div>
+            ) : (
             <div className="flex flex-col gap-3">
               {recoveryData.warnings.map((w, idx) => {
                 const isCritical = w.severity === "critical";
@@ -599,7 +571,13 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                   </div>
                 );
               })}
+              {recoveryData.hiddenWarningsCount > 0 && (
+                <p className={`text-xs ${TEXT.tertiary} text-right tabular-nums`}>
+                  +{recoveryData.hiddenWarningsCount} more warning{recoveryData.hiddenWarningsCount === 1 ? "" : "s"} hidden (showing top 3)
+                </p>
+              )}
             </div>
+            )}
           </motion.div>
         )}
 
@@ -621,20 +599,11 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               </div>
               <div className="space-y-1 mt-2">
                 <span className={`${NUMERIC.compact} block`}>
-                  {!recoveryData.isLocked ? formatPercentage(factor.score) : '--'}
+                  {hasFreshScore ? formatPercentage(factor.score) : '--'}
                 </span>
-                <div className="flex items-center gap-1.5 pt-0.5">
+                <div className="flex items-center justify-between gap-1 pt-0.5">
                   <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>{factor.sublabel}</span>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`What is ${factor.label}?`}
-                    onClick={(e) => openFactorInfo(factor.key, e)}
-                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo(factor.key, e); }}
-                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
-                  >
-                    <Info className="w-3.5 h-3.5 shrink-0" />
-                  </span>
+                  <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${TEXT.tertiary}`} />
                 </div>
               </div>
             </button>
@@ -656,8 +625,8 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             Recovery Insights
           </SectionHeading>
 
-          {/* Primary Limiter — single entry point for Progress Explanation, Calorie↔Weight, & Training Intelligence */}
-          {!recoveryData.isLocked && (
+          {/* Primary Limiter — single entry point for Progress Explanation & Calorie↔Weight */}
+          {hasFreshScore && (
             <button
               onClick={() => setShowIntelligenceModal(true)}
               className={`w-full p-4 ${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} hover:bg-[var(--color-intelligence-tint)] hover:border-[var(--color-intelligence-border)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[transform,background-color,border-color] duration-150 flex items-center gap-3 text-left group active:scale-[0.99]`}
@@ -667,19 +636,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               </div>
               <div className="flex flex-col gap-0.5 flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className={`${FONT.body} text-sm font-semibold ${TEXT.primary} truncate`}>Primary Limiter</span>
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      aria-label="What is Primary Limiter?"
-                      onClick={(e) => openFactorInfo("primaryLimiter", e)}
-                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo("primaryLimiter", e); }}
-                      className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
-                    >
-                      <Info className="w-3.5 h-3.5 shrink-0" />
-                    </span>
-                  </div>
+                  <span className={`${FONT.body} text-sm font-semibold ${TEXT.primary} truncate`}>Primary Limiter</span>
                   <span className={`${badge("intelligence")} shrink-0`}>
                     {progressExplanation.primaryDriver}
                   </span>
@@ -700,19 +657,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             </div>
             <div className="flex flex-col gap-0.5 flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className={`${FONT.body} text-sm font-semibold ${TEXT.primary} truncate`}>Training &amp; Readiness</span>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    aria-label="What is Training &amp; Readiness?"
-                    onClick={(e) => openFactorInfo("trainingReadiness", e)}
-                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo("trainingReadiness", e); }}
-                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
-                  >
-                    <Info className="w-3.5 h-3.5 shrink-0" />
-                  </span>
-                </div>
+                <span className={`${FONT.body} text-sm font-semibold ${TEXT.primary} truncate`}>Training &amp; Readiness</span>
                 <span className={`${badge(readinessBadgeVariant)} shrink-0`}>
                   {trainingIntelligence.readinessLabel ?? 'Calibrate'}
                 </span>
@@ -734,21 +679,9 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             </div>
             <div className="flex flex-col gap-0.5 flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className={`${FONT.body} text-sm font-semibold ${TEXT.primary} truncate`}>Adaptive Target</span>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    aria-label="What is Adaptive Target?"
-                    onClick={(e) => openFactorInfo("adaptiveTarget", e)}
-                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo("adaptiveTarget", e); }}
-                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
-                  >
-                    <Info className="w-3.5 h-3.5 shrink-0" />
-                  </span>
-                </div>
+                <span className={`${FONT.body} text-sm font-semibold ${TEXT.primary} truncate`}>Adaptive Target</span>
                 <span className={`${badge(severityBadge)} shrink-0`}>
-                  {review.severity}
+                  {severityPill}
                 </span>
               </div>
               <span className={TYPE.body.secondary}>{severityLabel}</span>
@@ -802,15 +735,23 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
 
                 {/* Section 1 — Primary Limiter (Phase 5A) */}
                 <div className="space-y-2">
-                  <h3 className={TYPE.label}>Primary Limiter</h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className={TYPE.label}>Primary Limiter</h3>
+                    <span className={badge(progressExplanation.confidence === 'High' ? 'intelligence' : progressExplanation.confidence === 'Medium' ? 'warning' : 'neutral')}>
+                      {progressExplanation.confidence} confidence
+                    </span>
+                  </div>
                   <h2 className={`${TYPE.heading.section} leading-snug`}>{progressExplanation.primaryDriver}</h2>
                   <p className={`${TYPE.body.secondary} leading-relaxed`}>{progressExplanation.explanation}</p>
                 </div>
 
                 {/* Section 2 — Calorie ↔ Weight Analysis (Phase 5B) */}
                 <div className={`space-y-3 border-t ${BORDER.hairline} pt-5`}>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <h3 className={TYPE.label}>Calorie ↔ Weight Analysis</h3>
+                    <span className={badge(progressDiagnosis.confidence === 'High' ? 'intelligence' : progressDiagnosis.confidence === 'Medium' ? 'warning' : 'neutral')}>
+                      {progressDiagnosis.confidence} confidence
+                    </span>
                   </div>
                   <h2 className={`${TYPE.heading.section} leading-snug`}>{progressDiagnosis.diagnosis}</h2>
                   <p className={`${FONT.body} font-normal text-xs leading-relaxed ${TEXT.primary}`}>
@@ -954,20 +895,30 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                     {/* Nutrition Support */}
                     <div className={`p-4 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
                       <span className={TYPE.label}>Nutrition Support</span>
-                      <span className={`${FONT.body} text-xs font-semibold capitalize ${
-                        trainingIntelligence.nutritionSupport === 'adequate' ? COLOR.intelligence.text :
-                        trainingIntelligence.nutritionSupport === 'inadequate' ? COLOR.warning.text : TEXT.tertiary
+                      <span className={`${FONT.body} text-xs font-semibold ${
+                        trainingIntelligence.nutritionSupport === 'adequate' ? `${COLOR.intelligence.text} capitalize` :
+                        trainingIntelligence.nutritionSupport === 'inadequate' ? `${COLOR.warning.text} capitalize` : TEXT.tertiary
                       }`}>
-                        {trainingIntelligence.nutritionSupport ?? 'Unknown'}
+                        {!trainingIntelligence.nutritionSupport || trainingIntelligence.nutritionSupport === 'unknown'
+                          ? 'No food logs this week yet'
+                          : trainingIntelligence.nutritionSupport}
                       </span>
                       <p className={`${TYPE.body.secondary} mt-0.5`}>
-                        {trainingIntelligence.nutritionSupportInterpretation ?? 'Nutrition logging coverage is being evaluated.'}
+                        {trainingIntelligence.nutritionSupportInterpretation ?? 'Log meals this week to evaluate nutrition support.'}
                       </p>
                     </div>
 
                     {/* Cadence & Decision Confidence */}
                     <div className={`p-4 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
-                      <span className={TYPE.label}>Observed Cadence</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={TYPE.label}>Observed Cadence</span>
+                        {trainingIntelligence.decisionConfidence &&
+                          trainingIntelligence.decisionConfidence !== trainingIntelligence.confidence && (
+                            <span className={badge(trainingIntelligence.decisionConfidence === 'Low' ? 'warning' : 'neutral')}>
+                              Decision: {trainingIntelligence.decisionConfidence}
+                            </span>
+                          )}
+                      </div>
                       <span className={`${FONT.body} text-xs font-semibold ${TEXT.primary}`}>
                         {trainingIntelligence.cadenceEvidence ?? trainingIntelligence.frequencyDisplay}
                       </span>
@@ -1049,13 +1000,13 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                       Recommendation
                     </span>
                     <span className={`text-base font-semibold tracking-tight ${FONT.body} ${
-                      review.recommendedCalories !== review.currentCalories ? COLOR.success.text : TEXT.primary
+                      hasCalorieDelta ? COLOR.success.text : TEXT.primary
                     }`}>
                       {review.recommendationText}
                     </span>
-                    {review.recommendedCalories !== review.currentCalories && (
+                    {hasCalorieDelta && (
                       <span className={TYPE.body.secondary}>
-                        Adjust from {review.currentCalories} kcal
+                        Adjust from {review.currentCalories} kcal ({review.recommendedCalories > review.currentCalories ? `+${review.recommendedCalories - review.currentCalories}` : review.recommendedCalories - review.currentCalories} kcal)
                       </span>
                     )}
                   </div>
@@ -1075,26 +1026,20 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                     Why Vaelor Recommends This
                   </h3>
                   <div className={`${BACKGROUND.raised} border ${BORDER.hairline} ${RADIUS.md} ${LAYOUT.cardPaddingCompact} space-y-2`}>
-                    <div className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
-                      <span className={`${COLOR.intelligence.text} font-medium`}>✓</span>
-                      <span>{review.evidenceWeightTrend}</span>
-                    </div>
-                    <div className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
-                      <span className={`${COLOR.intelligence.text} font-medium`}>✓</span>
-                      <span>{review.evidenceCalorieAdherence}</span>
-                    </div>
-                    <div className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
-                      <span className={`${COLOR.intelligence.text} font-medium`}>✓</span>
-                      <span>{review.evidenceRecoveryScore}</span>
-                    </div>
-                    <div className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
-                      <span className={`${COLOR.intelligence.text} font-medium`}>✓</span>
-                      <span>{review.evidenceLoggedDays}</span>
-                    </div>
-                    <div className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
-                      <span className={`${COLOR.intelligence.text} font-medium`}>✓</span>
-                      <span>{review.evidenceTrainingLoad}</span>
-                    </div>
+                    {[
+                      review.evidenceWeightTrend,
+                      review.evidenceCalorieAdherence,
+                      review.evidenceRecoveryScore,
+                      review.evidenceLoggedDays,
+                      review.evidenceTrainingLoad,
+                    ]
+                      .filter((line): line is string => Boolean(line))
+                      .map((line) => (
+                        <div key={line} className={`flex items-center gap-2 ${FONT.body} text-xs ${TEXT.secondary}`}>
+                          {renderEvidenceIcon(line)}
+                          <span>{line}</span>
+                        </div>
+                      ))}
                   </div>
                 </div>
 
@@ -1108,11 +1053,24 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
 
               </div>
 
-              {/* Action Button at bottom of modal */}
+              {/* Action Button(s) at bottom of modal */}
               <div className={`p-4 shrink-0 ${BACKGROUND.surface} border-t ${BORDER.hairline} flex gap-3`}>
+                {review.isAvailable && hasCalorieDelta && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowTargetReviewModal(false);
+                      navigate(`${basePath}dashboard`);
+                    }}
+                    className={`${button('primary')} flex-1`}
+                  >
+                    Adjust in Dashboard
+                  </button>
+                )}
                 <button
+                  type="button"
                   onClick={() => setShowTargetReviewModal(false)}
-                  className={`${button('secondary')} w-full`}
+                  className={`${button('secondary')} ${review.isAvailable && hasCalorieDelta ? 'shrink-0 px-5' : 'w-full'}`}
                 >
                   Close Review
                 </button>
@@ -1168,14 +1126,21 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
 
                 <div className="space-y-1.5">
                   <span className={`${FONT.body} text-xs font-semibold ${COLOR.warning.text}`}>
+                    Unlock Requirements
+                  </span>
+                  <p className={`${TYPE.body.base} leading-relaxed`}>
+                    {CALIBRATION_UNLOCK_COPY}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className={`${FONT.body} text-xs font-semibold ${COLOR.warning.text}`}>
                     Current Status
                   </span>
                   <p className={`${TYPE.body.base} leading-relaxed`}>
-                    {!recoveryData.hasData
-                      ? "Insufficient logging history to evaluate recovery markers. Log sleep and food for at least 3 days to calibrate alerts."
-                      : recoveryData.warnings.length === 0
-                      ? "No active recovery alerts. Monitored markers are currently tracking within expected ranges."
-                      : `You currently have ${recoveryData.warnings.length} active alert(s). Review each card for specific recommended actions.`}
+                    {recoveryData.warnings.length === 0
+                      ? "No active recovery alerts. Monitored markers are tracking within expected ranges."
+                      : `Showing ${recoveryData.warnings.length} of ${recoveryData.totalWarningsCount} active alert${recoveryData.totalWarningsCount === 1 ? "" : "s"}. Review each card for specific actions.`}
                   </p>
                 </div>
               </div>
@@ -1227,7 +1192,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 </button>
               </div>
 
-              <div className="p-5 flex-1 overflow-y-auto no-scrollbar">
+              <div className="p-5 flex-1 overflow-y-auto space-y-4 no-scrollbar">
                 <div className="grid grid-cols-2 gap-3">
                   {FACTOR_DETAILS[expandedFactor].rows.map((row) => (
                     <div key={row.label} className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
@@ -1235,6 +1200,22 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                       <span className={`block mt-1 ${TYPE.body.emphasis}`}>{row.value}</span>
                     </div>
                   ))}
+                </div>
+                <div className={`space-y-1.5 border-t ${BORDER.hairline} pt-4`}>
+                  <span className={`${FONT.body} text-xs font-semibold ${COLOR.intelligence.text}`}>
+                    What Vaelor Sees
+                  </span>
+                  <p className={`${TYPE.body.base} leading-relaxed`}>
+                    {FACTOR_DETAILS[expandedFactor].summary}
+                  </p>
+                </div>
+                <div className={`space-y-1.5 border-t ${BORDER.hairline} pt-4`}>
+                  <span className={`${FONT.body} text-xs font-semibold ${TEXT.primary}`}>
+                    Next Step
+                  </span>
+                  <p className={`${TYPE.body.secondary} leading-relaxed`}>
+                    {FACTOR_DETAILS[expandedFactor].action}
+                  </p>
                 </div>
               </div>
 
@@ -1249,75 +1230,6 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             </motion.div>
           </>
         )}
-      </AnimatePresence>
-
-      {/* Dynamic 5-Question Factor Info Modal (Sleep, Consistency, Primary Limiter, Adaptive Target) */}
-      <AnimatePresence>
-        {infoFactor && (() => {
-          const dynamicData = getDynamicInfoData(infoFactor);
-          return (
-            <>
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.25, ease: "easeOut" }}
-                onClick={() => setInfoFactor(null)}
-                className={`fixed inset-0 ${BACKDROP.scrim} z-[100]`}
-              />
-              <motion.div
-                initial={{ opacity: 0, y: 50, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 40, scale: 0.98 }}
-                transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
-              >
-                <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
-                  <div className={`flex items-center gap-2 ${TEXT.primary}`}>
-                    {dynamicData.icon}
-                    <span className={CARD_HEADING}>
-                      {dynamicData.title}
-                    </span>
-                  </div>
-                  <button
-                    onClick={() => setInfoFactor(null)}
-                    className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="p-5 flex-1 overflow-y-auto space-y-4 no-scrollbar">
-                  <div className="space-y-1.5">
-                    <span className={`${FONT.body} text-xs font-semibold ${COLOR.intelligence.text}`}>
-                      What Vaelor Sees
-                    </span>
-                    <p className={`${TYPE.body.base} leading-relaxed`}>
-                      {dynamicData.summary}
-                    </p>
-                  </div>
-                  <div className={`space-y-1.5 border-t ${BORDER.hairline} pt-4`}>
-                    <span className={`${FONT.body} text-xs font-semibold ${TEXT.primary}`}>
-                      Next Step
-                    </span>
-                    <p className={`${TYPE.body.secondary} leading-relaxed`}>
-                      {dynamicData.action}
-                    </p>
-                  </div>
-                </div>
-
-                <div className={`p-4 shrink-0 ${BACKGROUND.surface} border-t ${BORDER.hairline} flex gap-3`}>
-                  <button
-                    onClick={() => setInfoFactor(null)}
-                    className={`${button('secondary')} w-full`}
-                  >
-                    Close
-                  </button>
-                </div>
-              </motion.div>
-            </>
-          );
-        })()}
       </AnimatePresence>
     </div>
   );

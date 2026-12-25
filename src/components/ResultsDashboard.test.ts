@@ -184,7 +184,7 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
 
       // Verify producer output contract for empty account:
       expect(emptyRecovery.hasData).toBe(false);
-      expect(emptyRecovery.isStale).toBe(true); // mostRecentLogTs === 0 produces fallback isStale: true
+      expect(emptyRecovery.isStale).toBe(false); // mostRecentLogTs === 0 is needs_data, NOT stale
       expect(emptyRecovery.calibrationProgressDays).toBe(0);
       expect(emptyRecovery.hasSleepData).toBe(false);
       expect(emptyRecovery.hasFoodData).toBe(false);
@@ -386,18 +386,18 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
       const result = computeWorkoutState("3–4 DAYS/WEEK", 2);
       expect(result.value).toBe("2 / 3");
       expect(result.unit).toBe("sessions");
-      expect(result.statusPill).toBe("On Track");
+      expect(result.statusPill).toBe("In Progress");
     });
 
     it("verifies workout counts for 0, 1, 4 and more than 4 logged sessions", () => {
       const intended = 4;
       // 0 sessions
       const zero = computeWorkoutCardState(intended, 0);
-      expect(zero.statusPill).toBe("On Track");
+      expect(zero.statusPill).toBe("No Logs");
 
       // 1 session
       const one = computeWorkoutCardState(intended, 1);
-      expect(one.statusPill).toBe("On Track");
+      expect(one.statusPill).toBe("In Progress");
 
       // 4 sessions (exact target met)
       const four = computeWorkoutCardState(intended, 4);
@@ -487,23 +487,31 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
       expect(res.caloriesRemainingText).toBe("on target");
     });
 
-    it("verifies surplus warning transitions strictly when surplus > +100 kcal (boundary test)", () => {
-      // Exactly +100 kcal surplus must NOT trigger the surplus warning
-      const exact100 = computeCalorieBarState(2000, 2100);
-      expect(exact100.isCalorieOverTarget).toBe(true);
-      expect(exact100.isSurplusOver100).toBe(false);
+    it("verifies calorie warning band follows unified computeCalorieTargetStatus (> 110% of target)", () => {
+      // +5% (2100 / 2000) and +10% (2200 / 2000) are within the on_target band (90-110%)
+      const plus5 = computeCalorieBarState(2000, 2100);
+      expect(plus5.calorieStatus).toBe("on_target");
+      expect(plus5.isCalorieOverTarget).toBe(true);
+      expect(plus5.isOverCalorieBand).toBe(false);
 
-      // +101 kcal surplus (> +100 kcal) MUST trigger the surplus warning
-      const over100 = computeCalorieBarState(2000, 2101);
-      expect(over100.isCalorieOverTarget).toBe(true);
-      expect(over100.isSurplusOver100).toBe(true);
+      const exact110 = computeCalorieBarState(2000, 2200);
+      expect(exact110.calorieStatus).toBe("on_target");
+      expect(exact110.isOverCalorieBand).toBe(false);
 
-      // Zero-progress and zero target are safe and do not trigger surplus warning
+      // +10.05% (2201 / 2000) MUST trigger over band warning
+      const over110 = computeCalorieBarState(2000, 2201);
+      expect(over110.calorieStatus).toBe("over");
+      expect(over110.isCalorieOverTarget).toBe(true);
+      expect(over110.isOverCalorieBand).toBe(true);
+
+      // Zero-progress and zero target are empty and do not trigger warning
       const zeroProgress = computeCalorieBarState(2000, 0);
-      expect(zeroProgress.isSurplusOver100).toBe(false);
+      expect(zeroProgress.calorieStatus).toBe("empty");
+      expect(zeroProgress.isOverCalorieBand).toBe(false);
 
       const zeroTarget = computeCalorieBarState(0, 500);
-      expect(zeroTarget.isSurplusOver100).toBe(false);
+      expect(zeroTarget.calorieStatus).toBe("empty");
+      expect(zeroTarget.isOverCalorieBand).toBe(false);
     });
   });
 
@@ -580,8 +588,8 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
       expect(dashboardSource).toContain('<Plus className="w-4 h-4 shrink-0 text-white" />');
     });
 
-    it("renders calorie progress bar in normal state with bg-[var(--text-primary)] and surplus warning strictly on isSurplusOver100", () => {
-      expect(dashboardSource).toContain('isSurplusOver100');
+    it("renders calorie progress bar in normal state with bg-[var(--text-primary)] and warning strictly on isOverCalorieBand", () => {
+      expect(dashboardSource).toContain('isOverCalorieBand');
       expect(dashboardSource).toContain('? COLOR.warning.solid');
       expect(dashboardSource).toContain(': "bg-[var(--text-primary)]"');
     });

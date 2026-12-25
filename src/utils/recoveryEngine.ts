@@ -18,6 +18,7 @@
 import { FoodLog, SleepLog, WeightLog } from "../types";
 import { getAdherenceDate, resolveAdherenceDay } from "./timeTracker";
 import { isHealthConsentActive } from "./consent";
+import { formatWeightRate } from "./formatters";
 import type { PersonalizedTrainingIntelligence } from "./trainingEngine";
 
 export interface RecoveryDataInputs {
@@ -109,9 +110,15 @@ export interface RecoveryData {
    *  When false, weeklyWeightDelta / weightTrendDirection must NOT be presented as a
    *  real trend, and no recommendation may be driven from them. */
   hasReliableWeightTrend: boolean;
+  /** True only when sleep or nutrition data exists in the rolling 7-day window. */
+  hasScoreableFactor?: boolean;
   /** True when nothing has been logged (any type) for > 14 days, so the score reflects
    *  stale data and should be surfaced as "insufficient recent data". */
   isStale: boolean;
+  /** Total deduplicated warnings before top-3 truncation. */
+  totalWarningsCount?: number;
+  /** Number of warnings hidden by the top-3 cap. */
+  hiddenWarningsCount?: number;
   avgSleepHours: number;
   avgDailyCals: number;
   avgDailyPro: number;
@@ -131,6 +138,10 @@ export interface RecoveryData {
 
 /** Days of consecutive full logging required to complete calibration. */
 export const CALIBRATION_REQUIRED_DAYS = 7;
+
+/** Canonical user-facing explanation of baseline calibration & pace-trend unlock rules. */
+export const CALIBRATION_UNLOCK_COPY =
+  "Log both sleep and food for 7 consecutive days; weigh in 3+ days across 4+ days for pace trends.";
 
 /**
  * Weekly weight-change cutoffs as a SIGNED % OF BODYWEIGHT, shared by
@@ -156,10 +167,167 @@ export const CALIBRATION_REQUIRED_DAYS = 7;
  */
 const RATE_PCT_STALL = 0.13;       // was |Δ| <= 0.10 kg/wk
 const RATE_PCT_CUT_GAIN = 0.13;    // was Δ > 0.10 kg/wk
-const RATE_PCT_CUT_FAST = -1.03;   // was Δ < -0.80 kg/wk
+const RATE_PCT_CUT_FAST = -1.0;    // aligned to Cut expMinPct (-1.0%/wk)
 const RATE_PCT_BULK_LOSS = -0.13;  // was Δ < -0.10 kg/wk
-const RATE_PCT_BULK_SLOW = 0.065;  // was Δ <= 0.05 kg/wk
-const RATE_PCT_BULK_FAST = 0.64;   // was Δ > 0.50 kg/wk
+const RATE_PCT_BULK_SLOW = 0.10;   // aligned to Lean Bulk expMinPct (0.10%/wk)
+const RATE_PCT_BULK_FAST = 0.50;   // aligned to Lean Bulk expMaxPct (0.50%/wk)
+
+export type RecoveryPresentationStatus =
+  | 'needs_data'
+  | 'calibrating'
+  | 'stale'
+  | 'optimal'
+  | 'moderate'
+  | 'strained';
+
+export interface RecoveryPresentationState {
+  status: RecoveryPresentationStatus;
+  label: string;
+  badgeVariant: 'success' | 'warning' | 'danger' | 'neutral';
+  displayScore: string;
+  numericValue: string;
+  unit: string;
+  subtext: string;
+  ringStroke: string;
+  ringGlow: string;
+  topBarClass: string;
+  bleedClass: string;
+}
+
+/**
+ * Single source of truth for presenting Recovery / Readiness status across
+ * RecoveryScreen and ResultsDashboard.
+ */
+export function getRecoveryPresentationState(
+  recoveryData: Partial<RecoveryData> | null | undefined
+): RecoveryPresentationState {
+  const neutralBar = 'bg-[var(--border-strong)]';
+  const neutralBleed = 'from-[var(--surface-hover)] to-transparent';
+
+  if (
+    !recoveryData ||
+    (!recoveryData.hasData && !recoveryData.isStale) ||
+    (recoveryData.calibrationProgressDays === 0 &&
+      !recoveryData.hasSleepData &&
+      !recoveryData.hasFoodData &&
+      !recoveryData.isStale)
+  ) {
+    return {
+      status: 'needs_data',
+      label: 'Needs Data',
+      badgeVariant: 'neutral',
+      displayScore: '--',
+      numericValue: '--',
+      unit: '',
+      subtext: 'Log sleep & food',
+      ringStroke: 'var(--ring-track)',
+      ringGlow: 'none',
+      topBarClass: neutralBar,
+      bleedClass: neutralBleed,
+    };
+  }
+
+  if (recoveryData.isStale) {
+    return {
+      status: 'stale',
+      label: 'Paused',
+      badgeVariant: 'neutral',
+      displayScore: '--',
+      numericValue: '--',
+      unit: '',
+      subtext: 'Paused (>14d)',
+      ringStroke: 'var(--ring-track)',
+      ringGlow: 'none',
+      topBarClass: neutralBar,
+      bleedClass: neutralBleed,
+    };
+  }
+
+  if (recoveryData.isLocked) {
+    const progress = recoveryData.calibrationProgressDays ?? 0;
+    const required = recoveryData.calibrationRequiredDays ?? CALIBRATION_REQUIRED_DAYS;
+    return {
+      status: 'calibrating',
+      label: 'Calibrating',
+      badgeVariant: 'warning',
+      displayScore: `${progress}/${required}`,
+      numericValue: `${progress}/${required}`,
+      unit: 'Days',
+      subtext: 'Building baseline',
+      ringStroke: 'url(#premiumRecoveryGradient)',
+      ringGlow: 'drop-shadow(0px 0px 12px var(--ring-glow-intelligence))',
+      topBarClass: 'bg-[var(--color-warning-border)] shadow-[0_2px_10px_var(--color-warning-border)]',
+      bleedClass: 'from-[var(--color-warning-tint)] to-transparent',
+    };
+  }
+
+  if (
+    recoveryData.hasScoreableFactor === false ||
+    typeof recoveryData.finalScore !== 'number' ||
+    isNaN(recoveryData.finalScore)
+  ) {
+    return {
+      status: 'needs_data',
+      label: 'Needs Data',
+      badgeVariant: 'neutral',
+      displayScore: '--',
+      numericValue: '--',
+      unit: '',
+      subtext: 'Log sleep & food',
+      ringStroke: 'var(--ring-track)',
+      ringGlow: 'none',
+      topBarClass: neutralBar,
+      bleedClass: neutralBleed,
+    };
+  }
+
+  const score = Math.round(recoveryData.finalScore);
+  if (score >= 70) {
+    return {
+      status: 'optimal',
+      label: 'Optimal',
+      badgeVariant: 'success',
+      displayScore: `${score}%`,
+      numericValue: `${score}`,
+      unit: '%',
+      subtext: 'Recovery score',
+      ringStroke: 'var(--color-success)',
+      ringGlow: 'drop-shadow(0px 0px 12px var(--ring-glow-success))',
+      topBarClass: 'bg-[var(--color-success-border)] shadow-[0_2px_10px_var(--color-success-border)]',
+      bleedClass: 'from-[var(--color-success-tint)] to-transparent',
+    };
+  }
+
+  if (score >= 50) {
+    return {
+      status: 'moderate',
+      label: 'Moderate',
+      badgeVariant: 'warning',
+      displayScore: `${score}%`,
+      numericValue: `${score}`,
+      unit: '%',
+      subtext: 'Recovery score',
+      ringStroke: 'var(--color-warning)',
+      ringGlow: 'none',
+      topBarClass: 'bg-[var(--color-warning-border)] shadow-[0_2px_10px_var(--color-warning-border)]',
+      bleedClass: 'from-[var(--color-warning-tint)] to-transparent',
+    };
+  }
+
+  return {
+    status: 'strained',
+    label: 'Strained',
+    badgeVariant: 'danger',
+    displayScore: `${score}%`,
+    numericValue: `${score}`,
+    unit: '%',
+    subtext: 'Recovery score',
+    ringStroke: 'var(--color-danger)',
+    ringGlow: 'drop-shadow(0px 0px 12px var(--ring-glow-danger))',
+    topBarClass: 'bg-[var(--color-danger-border)] shadow-[0_2px_10px_var(--color-danger-border)]',
+    bleedClass: 'from-[var(--color-danger-tint)] to-transparent',
+  };
+}
 
 /**
  * Single source of truth for calibration state.
@@ -309,7 +477,10 @@ export function computeRecoveryData({
       expMinPct: 0,
       expMaxPct: 0,
       hasReliableWeightTrend: false,
+      hasScoreableFactor: false,
       isStale: false,
+      totalWarningsCount: 0,
+      hiddenWarningsCount: 0,
       avgSleepHours: 0,
       avgDailyCals: 0,
       avgDailyPro: 0,
@@ -370,7 +541,8 @@ export function computeRecoveryData({
     ...validFoodLogs.map(f => f.timestamp),
     ...validWeightLogs.map(w => w.timestamp)
   );
-  const isStale = mostRecentLogTs > 0 ? (currentTime - mostRecentLogTs) / msPerDay > 14 : true;
+  // Brand-new users with zero logs (mostRecentLogTs === 0) are NOT stale — they are "needs_data".
+  const isStale = mostRecentLogTs > 0 && (currentTime - mostRecentLogTs) / msPerDay > 14;
 
   // Group by adherence day
   const sleepByDay = new Map<string, number>();
@@ -434,7 +606,7 @@ export function computeRecoveryData({
     : 0;
   const sleepIssueType: 'consistency' | 'duration' | 'none' =
     sleepScore >= 75 ? 'none'
-    : sleepVariance > 1.5 ? 'consistency'
+    : sleepVariance >= 1.5 ? 'consistency'
     : 'duration';
 
   // ===== NUTRITION SCORE (composite, 30% weight) =====
@@ -556,7 +728,7 @@ export function computeRecoveryData({
   // `ratePct` against instead of re-deriving band side from a lossy sign.
   let expMinPct = -0.25, expMaxPct = 0.25; // Maintain / Recomp
   if (strategy === 'Cut') { expMinPct = -1.0; expMaxPct = -0.3; }
-  else if (strategy === 'Lean Bulk') { expMinPct = 0.1; expMaxPct = 0.5; }
+  else if (strategy === 'Lean Bulk' || strategy === 'Bulk') { expMinPct = 0.1; expMaxPct = 0.5; }
   let ratePct = 0;
 
   // Group weight logs by calendar adherence day to prevent intraday fluctuation distortion
@@ -653,19 +825,14 @@ export function computeRecoveryData({
   if (hasConsistencyFactorData) scoredFactors.push({ score: consistencyScore, weight: 0.20 });
   scoredFactors.push({ score: weightTrendScore, weight: 0.15 });
 
-  // `hasData` below is defined as sleep-or-food days, so when neither exists nothing is
-  // surfaced anyway — keep the legacy no-data value verbatim rather than promoting the
-  // neutral weight-trend placeholder into a full score invented from nothing.
   const hasScoreableFactor = hasSleepFactorData || hasNutritionFactorData;
   const totalFactorWeight = scoredFactors.reduce((sum, f) => sum + f.weight, 0);
-  const baseScore = Math.round(
+  // Return 0 (never an artificial 8 from the neutral weight placeholder) when no
+  // sleep or nutrition data exists in the rolling 7-day window.
+  const baseScore =
     hasScoreableFactor && totalFactorWeight > 0
-      ? scoredFactors.reduce((sum, f) => sum + f.score * f.weight, 0) / totalFactorWeight
-      : sleepScore * 0.35 +
-        nutritionScore * 0.30 +
-        consistencyScore * 0.20 +
-        weightTrendScore * 0.15
-  );
+      ? Math.round(scoredFactors.reduce((sum, f) => sum + f.score * f.weight, 0) / totalFactorWeight)
+      : 0;
   const finalScore = Math.min(100, Math.max(0, baseScore));
 
   // ===== WARNING ENGINE =====
@@ -726,10 +893,10 @@ export function computeRecoveryData({
       if (sleepRangeHours >= 1.5) {
         warnings.push({
           category: 'sleep',
-          title: 'Sleep Duration Range',
+          title: 'Duration Consistency',
           severity: 'moderate',
-          message: `Sleep duration variability: day-to-day range (${sleepRangeHours.toFixed(1)} hrs) across ${sleepDayValues.length} logged nights disrupts recovery.`,
-          action: "Maintain more consistent sleep and wake times across the week to reduce duration variability."
+          message: `Nightly sleep duration varied across a ${sleepRangeHours.toFixed(1)}h range across ${sleepDayValues.length} logged nights, which can disrupt recovery.`,
+          action: "Keep nightly sleep duration steadier across the week to reduce duration variability."
         });
       }
     }
@@ -939,12 +1106,15 @@ export function computeRecoveryData({
     return 0;
   });
 
+  const totalWarningsCount = deduplicatedWarnings.length;
   const prioritizedWarnings = deduplicatedWarnings.slice(0, 3);
+  const hiddenWarningsCount = Math.max(0, totalWarningsCount - prioritizedWarnings.length);
 
   const loggedDays = new Set([...Array.from(sleepByDay.keys()), ...foodDayKeys]);
 
   let nightsAbove7 = 0;
-  recentSleep.forEach(s => { if (s.totalMinutes >= 420) nightsAbove7++; });
+  sleepByDay.forEach((mins) => { if (mins >= 420) nightsAbove7++; });
+  nightsAbove7 = Math.min(7, nightsAbove7);
 
   // Count unique logged days in the last 28 days (food or sleep)
   const foodDays28 = new Set(validFoodLogs.filter(f => f.timestamp > limit28Days).map(f => resolveAdherenceDay(f)));
@@ -979,7 +1149,10 @@ export function computeRecoveryData({
     expMinPct,
     expMaxPct,
     hasReliableWeightTrend,
+    hasScoreableFactor,
     isStale,
+    totalWarningsCount,
+    hiddenWarningsCount,
     avgSleepHours,
     avgDailyCals,
     avgDailyPro,
@@ -1305,26 +1478,31 @@ export function computeAdaptiveTargetReview(
   recoveryData: RecoveryData,
   strategy: string,
   targetCals: number,
-  trainingIntelligence?: PersonalizedTrainingIntelligence | null
+  trainingIntelligence?: PersonalizedTrainingIntelligence | null,
+  weightUnit: 'kg' | 'lbs' = 'kg'
 ): AdaptiveTargetReviewResult {
   const loggedFoodDays = recoveryData.calsByDay.size;
   const hasReliableWeightTrend = recoveryData.hasReliableWeightTrend;
   const weeklyWeightDelta = recoveryData.weeklyWeightDelta;
   // Rate thresholds below are %-of-bodyweight (RATE_PCT_*), evaluated against the same
-  // basis as the canonical weight-trend classification. weeklyWeightDelta is still used
-  // for the kg/week copy the user reads.
+  // basis as the canonical weight-trend classification.
   const ratePct = recoveryData.ratePct;
   const nutritionScore = recoveryData.nutritionScore;
   const finalScore = recoveryData.finalScore;
   const loggedDays28Count = recoveryData.loggedDays28Count || 0;
 
+  const formatRate = (kgPerWeek: number) => formatWeightRate(kgPerWeek, weightUnit, 'week');
+  const formatAbsRate = (kgPerWeek: number) => formatRate(Math.abs(kgPerWeek)).replace(/^\+/, '');
+  const formatPaceShift = (deltaCals: number) => formatRate((deltaCals * 7) / 7700);
+  const maintainLabel = strategy && strategy !== 'Maintain' ? strategy : 'Maintenance';
+
   // Format the common evidence strings
   const formattedWeightDelta = hasReliableWeightTrend
-    ? `${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week`
+    ? formatRate(weeklyWeightDelta)
     : 'No trend data';
   
   const evidenceWeightTrend = `Weight trend: ${formattedWeightDelta}`;
-  const evidenceCalorieAdherence = `Calorie adherence: ${nutritionScore}%`;
+  const evidenceCalorieAdherence = `Nutrition adherence: ${nutritionScore}%`;
   const evidenceRecoveryScore = `Recovery score: ${finalScore}%`;
   const evidenceLoggedDays = `Logged days: ${loggedDays28Count}/28`;
 
@@ -1412,13 +1590,13 @@ export function computeAdaptiveTargetReview(
       evidenceTrainingLoad,
       recommendationText: `Increase to ${recommendedCalories} kcal`,
       expectedImpactText: 'Expected recovery improvement: Moderate',
-      reasonText: `Your weight is decreasing rapidly at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week (${Math.abs(ratePct).toFixed(1)}% bodyweight/week), which exceeds safe fat-loss pacing and risks elevated muscle-loss risk.`,
+      reasonText: `Your weight is decreasing rapidly at ${formatAbsRate(weeklyWeightDelta)} (${Math.abs(ratePct).toFixed(1)}% bodyweight/week), which exceeds safe fat-loss pacing and risks elevated muscle-loss risk.`,
       currentCalories: targetCals,
       recommendedCalories,
     };
   }
 
-  // 3. Cut: Weight Trending Upward / Gaining on a Cut
+  // 3. Cut: Weight Trending Upward / Gaining on a Cut (at least as severe as stalling: RED)
   if (
     isCut &&
     hasReliableWeightTrend &&
@@ -1427,7 +1605,7 @@ export function computeAdaptiveTargetReview(
     if (targetCals <= MIN_SAFE_CALORIES) {
       return {
         isAvailable: true,
-        severity: 'AMBER',
+        severity: 'RED',
         verdict: 'Weight trending upward on a Cut',
         evidenceWeightTrend,
         evidenceCalorieAdherence,
@@ -1436,7 +1614,7 @@ export function computeAdaptiveTargetReview(
         evidenceTrainingLoad,
         recommendationText: `Maintain ${MIN_SAFE_CALORIES} kcal floor`,
         expectedImpactText: 'Prioritize non-exercise activity and logging accuracy',
-        reasonText: `Your weight is trending upward at +${weeklyWeightDelta.toFixed(2)} kg/week during a Cut, but your target is already at the ${MIN_SAFE_CALORIES} kcal minimum safety floor. Caloric intake cannot be safely reduced further. Verify tracking accuracy or increase daily activity.`,
+        reasonText: `Your weight is trending upward at ${formatRate(weeklyWeightDelta)} during a Cut, but your target is already at the ${MIN_SAFE_CALORIES} kcal minimum safety floor. Caloric intake cannot be safely reduced further. Verify tracking accuracy or increase daily activity.`,
         currentCalories: targetCals,
         recommendedCalories: MIN_SAFE_CALORIES,
       };
@@ -1449,7 +1627,7 @@ export function computeAdaptiveTargetReview(
 
     return {
       isAvailable: true,
-      severity: 'AMBER',
+      severity: 'RED',
       verdict: 'Weight trending upward on a Cut',
       evidenceWeightTrend,
       evidenceCalorieAdherence,
@@ -1457,26 +1635,28 @@ export function computeAdaptiveTargetReview(
       evidenceLoggedDays,
       evidenceTrainingLoad,
       recommendationText,
-      expectedImpactText: 'Re-establishes a moderate caloric deficit',
-      reasonText: `Your weight is trending upward at +${weeklyWeightDelta.toFixed(2)} kg/week (+${ratePct.toFixed(1)}% bodyweight/week) during a Cut strategy. Caloric targets may need tightening to re-establish fat loss.`,
+      expectedImpactText: `Estimated pace shift: ${formatPaceShift(recommendedCalories - targetCals)}`,
+      reasonText: `Your weight is trending upward at ${formatRate(weeklyWeightDelta)} (+${ratePct.toFixed(1)}% bodyweight/week) during a Cut strategy. Caloric targets may need tightening to re-establish fat loss.`,
       currentCalories: targetCals,
       recommendedCalories,
     };
   }
 
-  // 4. Cut: Fat Loss Stalled — with 1200 kcal floor invariant protection
+  // 4. Cut: Fat Loss Stalled or Slower Than Expected (closes (-0.30, -0.13) dead zone)
   if (
     isCut &&
     hasReliableWeightTrend &&
-    Math.abs(ratePct) <= RATE_PCT_STALL &&
+    ratePct > recoveryData.expMaxPct &&
+    ratePct <= RATE_PCT_CUT_GAIN &&
     nutritionScore >= 75 &&
     recoveryData.consistencyScore >= 70
   ) {
+    const isStalled = Math.abs(ratePct) <= RATE_PCT_STALL;
     if (trainingIntelligence?.recoveryLoadStatus === 'excessive_load') {
       return {
         isAvailable: true,
         severity: 'AMBER',
-        verdict: 'Fat loss stalled amid high training fatigue',
+        verdict: isStalled ? 'Fat loss stalled amid high training fatigue' : 'Fat loss slowed amid high training fatigue',
         evidenceWeightTrend,
         evidenceCalorieAdherence,
         evidenceRecoveryScore,
@@ -1484,7 +1664,7 @@ export function computeAdaptiveTargetReview(
         evidenceTrainingLoad,
         recommendationText: `Maintain ${targetCals} kcal`,
         expectedImpactText: 'Restore recovery capacity before reducing calories',
-        reasonText: `Your weight is stagnant at ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week while training volume is high (${trainingIntelligence.totalSetsPerformed} sets) and recovery is compromised (Recovery Score: ${finalScore}%). Do not reduce calories further; prioritize managing training fatigue and recovery before tightening intake.`,
+        reasonText: `Your weight is moving at ${formatRate(weeklyWeightDelta)} while training volume is high (${trainingIntelligence.totalSetsPerformed} sets) and recovery is compromised (Recovery Score: ${finalScore}%). Do not reduce calories further; prioritize managing training fatigue and recovery before tightening intake.`,
         currentCalories: targetCals,
         recommendedCalories: targetCals,
       };
@@ -1494,7 +1674,7 @@ export function computeAdaptiveTargetReview(
       return {
         isAvailable: true,
         severity: 'AMBER',
-        verdict: 'Fat loss stalled at caloric floor',
+        verdict: isStalled ? 'Fat loss stalled at caloric floor' : 'Fat loss slowed at caloric floor',
         evidenceWeightTrend,
         evidenceCalorieAdherence,
         evidenceRecoveryScore,
@@ -1502,7 +1682,7 @@ export function computeAdaptiveTargetReview(
         evidenceTrainingLoad,
         recommendationText: `Maintain ${MIN_SAFE_CALORIES} kcal floor`,
         expectedImpactText: 'Break plateau via expenditure, not further restriction',
-        reasonText: `Your weight is stagnant at ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week while calorie adherence is high (${nutritionScore}%), but your target is already at the ${MIN_SAFE_CALORIES} kcal minimum safety floor. Caloric intake cannot be safely reduced further. Increase non-exercise activity or conditioning to create an energy deficit.`,
+        reasonText: `Your weight is moving at ${formatRate(weeklyWeightDelta)} while nutrition adherence is high (${nutritionScore}%), but your target is already at the ${MIN_SAFE_CALORIES} kcal minimum safety floor. Caloric intake cannot be safely reduced further. Increase non-exercise activity or conditioning to create an energy deficit.`,
         currentCalories: targetCals,
         recommendedCalories: MIN_SAFE_CALORIES,
       };
@@ -1511,22 +1691,24 @@ export function computeAdaptiveTargetReview(
     const recommendedCalories = clampCalories(targetCals - 150);
     return {
       isAvailable: true,
-      severity: 'RED',
-      verdict: 'Fat loss has stalled',
+      severity: isStalled ? 'RED' : 'AMBER',
+      verdict: isStalled ? 'Fat loss has stalled' : 'Fat loss is slower than expected',
       evidenceWeightTrend,
       evidenceCalorieAdherence,
       evidenceRecoveryScore,
       evidenceLoggedDays,
       evidenceTrainingLoad,
       recommendationText: `Reduce to ${recommendedCalories} kcal`,
-      expectedImpactText: 'Expected fat loss: 0.4–0.6 kg/week',
-      reasonText: `Your weight is stagnant at ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week while calorie adherence is high (${nutritionScore}%), indicating your current caloric floor is too close to maintenance.`,
+      expectedImpactText: `Estimated pace shift: ${formatPaceShift(recommendedCalories - targetCals)}`,
+      reasonText: isStalled
+        ? `Your weight is stagnant at ${formatRate(weeklyWeightDelta)} while nutrition adherence is high (${nutritionScore}%), indicating your current caloric floor is too close to maintenance.`
+        : `Your weight is moving at ${formatRate(weeklyWeightDelta)} (${Math.abs(ratePct).toFixed(1)}% bodyweight/week), slower than the Cut target band despite high nutrition adherence (${nutritionScore}%).`,
       currentCalories: targetCals,
       recommendedCalories,
     };
   }
 
-  // 5. Bulk: Rapid Weight Gain (exceeding safe Lean Bulk pacing)
+  // 5. Bulk: Rapid Weight Gain (exceeding safe Lean Bulk ceiling: 0.50%/wk)
   if (
     isBulk &&
     hasReliableWeightTrend &&
@@ -1543,18 +1725,18 @@ export function computeAdaptiveTargetReview(
       evidenceLoggedDays,
       evidenceTrainingLoad,
       recommendationText: `Reduce to ${recommendedCalories} kcal`,
-      expectedImpactText: 'Supports steady, lean weight gain pacing',
-      reasonText: `Your bulking rate of +${weeklyWeightDelta.toFixed(2)} kg/week (+${ratePct.toFixed(1)}% bodyweight/week) exceeds the safe Lean Bulk ceiling, increasing non-lean mass accumulation risk.`,
+      expectedImpactText: `Estimated pace shift: ${formatPaceShift(recommendedCalories - targetCals)}`,
+      reasonText: `Your bulking rate of ${formatRate(weeklyWeightDelta)} (+${ratePct.toFixed(1)}% bodyweight/week) exceeds the safe Lean Bulk ceiling, increasing non-lean mass accumulation risk.`,
       currentCalories: targetCals,
       recommendedCalories,
     };
   }
 
-  // 6. Bulk: Progress is slower than expected / stalled
+  // 6. Bulk: Progress is slower than expected / stalled (closes (0.065, 0.10) dead zone)
   if (
     isBulk &&
     hasReliableWeightTrend &&
-    ratePct <= RATE_PCT_BULK_SLOW &&
+    ratePct < RATE_PCT_BULK_SLOW &&
     ratePct >= RATE_PCT_BULK_LOSS &&
     nutritionScore >= 75 &&
     recoveryData.consistencyScore >= 70
@@ -1570,8 +1752,8 @@ export function computeAdaptiveTargetReview(
       evidenceLoggedDays,
       evidenceTrainingLoad,
       recommendationText: `Increase to ${recommendedCalories} kcal`,
-      expectedImpactText: 'Expected weight gain: 0.1–0.3 kg/week',
-      reasonText: `Your bulking rate of ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week is slower than expected despite high adherence (${nutritionScore}%) and consistent tracking.`,
+      expectedImpactText: `Estimated pace shift: ${formatPaceShift(recommendedCalories - targetCals)}`,
+      reasonText: `Your bulking rate of ${formatRate(weeklyWeightDelta)} is slower than expected despite high adherence (${nutritionScore}%) and consistent tracking.`,
       currentCalories: targetCals,
       recommendedCalories,
     };
@@ -1594,8 +1776,8 @@ export function computeAdaptiveTargetReview(
       evidenceLoggedDays,
       evidenceTrainingLoad,
       recommendationText: `Increase to ${recommendedCalories} kcal`,
-      expectedImpactText: 'Restores target caloric surplus pacing',
-      reasonText: `Your weight is falling at ${weeklyWeightDelta.toFixed(2)} kg/week during a Lean Bulk strategy. An energy surplus is required to support lean mass gain.`,
+      expectedImpactText: `Estimated pace shift: ${formatPaceShift(recommendedCalories - targetCals)}`,
+      reasonText: `Your weight is falling at ${formatRate(weeklyWeightDelta)} during a Lean Bulk strategy. An energy surplus is required to support lean mass gain.`,
       currentCalories: targetCals,
       recommendedCalories,
     };
@@ -1608,15 +1790,15 @@ export function computeAdaptiveTargetReview(
       return {
         isAvailable: true,
         severity: 'AMBER',
-        verdict: 'Weight drifting upward during Maintenance',
+        verdict: `Weight drifting upward during ${maintainLabel}`,
         evidenceWeightTrend,
         evidenceCalorieAdherence,
         evidenceRecoveryScore,
         evidenceLoggedDays,
         evidenceTrainingLoad,
         recommendationText: `Reduce to ${recommendedCalories} kcal`,
-        expectedImpactText: 'Restores energy balance to stabilize weight',
-        reasonText: `Your weight is trending upward at +${weeklyWeightDelta.toFixed(2)} kg/week (+${ratePct.toFixed(1)}% bodyweight/week) during a Maintenance protocol.`,
+        expectedImpactText: `Estimated pace shift: ${formatPaceShift(recommendedCalories - targetCals)}`,
+        reasonText: `Your weight is trending upward at ${formatRate(weeklyWeightDelta)} (+${ratePct.toFixed(1)}% bodyweight/week) during a ${maintainLabel} protocol.`,
         currentCalories: targetCals,
         recommendedCalories,
       };
@@ -1625,15 +1807,15 @@ export function computeAdaptiveTargetReview(
       return {
         isAvailable: true,
         severity: 'AMBER',
-        verdict: 'Weight drifting downward during Maintenance',
+        verdict: `Weight drifting downward during ${maintainLabel}`,
         evidenceWeightTrend,
         evidenceCalorieAdherence,
         evidenceRecoveryScore,
         evidenceLoggedDays,
         evidenceTrainingLoad,
         recommendationText: `Increase to ${recommendedCalories} kcal`,
-        expectedImpactText: 'Restores energy balance to stabilize weight',
-        reasonText: `Your weight is trending downward at ${weeklyWeightDelta.toFixed(2)} kg/week (${ratePct.toFixed(1)}% bodyweight/week) during a Maintenance protocol.`,
+        expectedImpactText: `Estimated pace shift: ${formatPaceShift(recommendedCalories - targetCals)}`,
+        reasonText: `Your weight is trending downward at ${formatRate(weeklyWeightDelta)} (${ratePct.toFixed(1)}% bodyweight/week) during a ${maintainLabel} protocol.`,
         currentCalories: targetCals,
         recommendedCalories,
       };
@@ -1668,11 +1850,11 @@ export function computeAdaptiveTargetReview(
 
   let reasonText: string;
   if (isCut && hasReliableWeightTrend) {
-    reasonText = `Your weight is decreasing at ${Math.abs(weeklyWeightDelta).toFixed(2)} kg/week ${recoveryContext}, which matches your target range.`;
+    reasonText = `Your weight is decreasing at ${formatAbsRate(weeklyWeightDelta)} ${recoveryContext}, which matches your target range.`;
   } else if (isBulk && hasReliableWeightTrend) {
-    reasonText = `Your weight is increasing at ${weeklyWeightDelta.toFixed(2)} kg/week ${recoveryContext}, which matches your target range.`;
+    reasonText = `Your weight is increasing at ${formatAbsRate(weeklyWeightDelta)} ${recoveryContext}, which matches your target range.`;
   } else {
-    reasonText = `Your weight trend of ${weeklyWeightDelta >= 0 ? '+' : ''}${weeklyWeightDelta.toFixed(2)} kg/week ${recoveryContext} matches your active target range.`;
+    reasonText = `Your weight trend of ${formatRate(weeklyWeightDelta)} ${recoveryContext} matches your active target range.`;
   }
 
   if (trainingIntelligence && trainingIntelligence.stimulusAdequacy === 'appropriate' && finalScore >= 75) {

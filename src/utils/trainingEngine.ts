@@ -31,6 +31,7 @@ import { computeRecoveryData, computeAdaptiveTargetReview } from "./recoveryEngi
 import type { RecoveryData } from "./recoveryEngine";
 import { computeProgressDiagnosis } from "./progressDiagnosisEngine";
 import type { ProgressDiagnosisResult } from "./progressDiagnosisEngine";
+import { computeCalorieTargetStatus } from "./nutritionCalculators";
 
 const MIN_RECOMMENDED_SETS = 2;
 const MAX_RECOMMENDED_SETS = 6;
@@ -472,7 +473,7 @@ export interface PersonalizedTrainingIntelligence {
   readinessReason?: string;
   decisionConfidence?: 'High' | 'Medium' | 'Low';
 
-  trainingDemandLevel?: 'low' | 'moderate' | 'high' | 'excessive';
+  trainingDemandLevel?: 'low' | 'moderate' | 'high' | 'excessive' | 'unknown';
   trainingDemandInterpretation?: string;
 
   progressionType?: 'load_progression' | 'volume_progression' | 'regression' | 'flat' | 'inconclusive';
@@ -493,6 +494,47 @@ export interface PersonalizedTrainingIntelligence {
     | 'excessive_volume_relative_to_recovery'
     | 'stalled_progression';
   bottleneckReason?: string;
+}
+
+function classifyVolumeDemand(params: {
+  hasLogs: boolean;
+  totalSetsPerformed: number;
+  loggedDaysCount: number;
+  avgSetsPerSession: number;
+  avgSetsPerExercise: number;
+  activeMuscleGroupsCount: number;
+  avgIntensity?: number;
+}): 'low' | 'moderate' | 'high' | 'excessive' | 'unknown' {
+  const {
+    hasLogs,
+    totalSetsPerformed,
+    loggedDaysCount,
+    avgSetsPerSession,
+    avgSetsPerExercise,
+    activeMuscleGroupsCount,
+    avgIntensity,
+  } = params;
+
+  if (!hasLogs) return 'unknown';
+  if (totalSetsPerformed < 8 || avgSetsPerExercise < 2) return 'low';
+  if (
+    avgSetsPerSession >= 16 ||
+    (totalSetsPerformed >= 24 && loggedDaysCount <= 2) ||
+    (totalSetsPerformed >= 28 && avgIntensity !== undefined && avgIntensity >= 4)
+  ) {
+    return 'excessive';
+  }
+  if (
+    totalSetsPerformed >= 20 ||
+    avgSetsPerSession >= 12 ||
+    (avgIntensity !== undefined && avgIntensity >= 4)
+  ) {
+    if (totalSetsPerformed >= 24 && activeMuscleGroupsCount >= 4 && avgSetsPerSession < 12) {
+      return 'moderate';
+    }
+    return 'high';
+  }
+  return 'moderate';
 }
 
 export interface PersonalizedTrainingInputs {
@@ -594,15 +636,50 @@ export function computePersonalizedTrainingIntelligence(
     confidenceReason = `Target training frequency achieved with ${loggedDaysCount}/${intendedFrequency} planned days logged.`;
   }
 
+  // Shared volume-demand classification used by both recoveryLoadStatus and trainingDemandLevel
+  let intensitySumPre = 0;
+  let intensityCountPre = 0;
+  for (const log of validLogs) {
+    if (typeof log.intensity === 'number' && log.intensity >= 1 && log.intensity <= 5) {
+      intensitySumPre += log.intensity;
+      intensityCountPre++;
+    }
+  }
+  const hasCredibleIntensity =
+    intensityCountPre > 0 && intensityCountPre >= Math.max(1, Math.floor(validLogs.length * 0.5));
+  const avgIntensity = hasCredibleIntensity ? intensitySumPre / intensityCountPre : undefined;
+  const activeMuscleGroupsCount = Array.from(muscleGroupMap.values()).filter((d) => d.sets >= 3).length;
+
+  const sharedVolumeDemand = classifyVolumeDemand({
+    hasLogs: validLogs.length > 0,
+    totalSetsPerformed,
+    loggedDaysCount,
+    avgSetsPerSession,
+    avgSetsPerExercise,
+    activeMuscleGroupsCount,
+    avgIntensity,
+  });
+
   // 2. Recovery Load Compatibility
+  const hasValidRecoveryScore = Boolean(
+    recoveryData &&
+    !recoveryData.isLocked &&
+    recoveryData.calibrationComplete !== false &&
+    !recoveryData.isStale &&
+    recoveryData.hasScoreableFactor !== false
+  );
   const finalScore = recoveryData?.finalScore ?? 75;
-  const hasCriticalWarning = recoveryData?.warnings?.some((w) => w.severity === 'critical') ?? false;
+  const hasRawCriticalWarning = recoveryData?.warnings?.some((w) => w.severity === 'critical') ?? false;
+  const hasCriticalWarning = hasValidRecoveryScore ? hasRawCriticalWarning : hasRawCriticalWarning;
 
   let recoveryLoadStatus: 'supported' | 'strained' | 'excessive_load' | 'unsupported_by_recovery';
   let recoveryLoadExplanation: string;
 
-  if (hasCriticalWarning || finalScore < 60) {
-    if (totalSetsPerformed >= 24 || avgSetsPerSession >= 16) {
+  if (!hasValidRecoveryScore && recoveryData && !hasRawCriticalWarning) {
+    recoveryLoadStatus = 'supported';
+    recoveryLoadExplanation = 'Recovery baseline is still calibrating or paused. Hold steady training volume until fresh recovery data is available.';
+  } else if (hasCriticalWarning || (hasValidRecoveryScore && finalScore < 60)) {
+    if (sharedVolumeDemand === 'high' || sharedVolumeDemand === 'excessive') {
       recoveryLoadStatus = 'excessive_load';
       recoveryLoadExplanation = `High training load (${totalSetsPerformed} sets) conflicts with compromised recovery (Recovery Score: ${Math.round(finalScore)}%). Prioritize recovery to avoid non-functional fatigue.`;
     } else {
@@ -651,17 +728,7 @@ export function computePersonalizedTrainingIntelligence(
   let progressionType: 'load_progression' | 'volume_progression' | 'regression' | 'flat' | 'inconclusive';
   let progressionInterpretation: string;
 
-  // Extract workout intensity observations (1=Very Light .. 5=Max Effort / Failure)
-  let intensitySum = 0;
-  let intensityCount = 0;
-  for (const log of validLogs) {
-    if (typeof log.intensity === 'number' && log.intensity >= 1 && log.intensity <= 5) {
-      intensitySum += log.intensity;
-      intensityCount++;
-    }
-  }
-  const hasCredibleIntensity = intensityCount > 0 && intensityCount >= Math.max(1, Math.floor(validLogs.length * 0.5));
-  const avgIntensity = hasCredibleIntensity ? intensitySum / intensityCount : undefined;
+  // Extract workout intensity observations (already computed above for sharedVolumeDemand)
 
   if (validLogs.length === 0) {
     progressionState = 'inconclusive';
@@ -699,7 +766,9 @@ export function computePersonalizedTrainingIntelligence(
         const currentAvgLoad = currentLoads.reduce((a, b) => a + b, 0) / currentLoads.length;
         const priorAvgLoad = priorLoads.reduce((a, b) => a + b, 0) / priorLoads.length;
 
-        if (currentAvgLoad > priorAvgLoad && currentSets >= priorSets) {
+        // Heavier average load counts as load progression even with fewer working sets
+        // (e.g., 5x80kg -> 4x95kg intensity/strength block), never as regression.
+        if (currentAvgLoad > priorAvgLoad) {
           progressedCount++;
           loadProgressedCount++;
         } else if (currentAvgLoad < priorAvgLoad) {
@@ -850,15 +919,26 @@ export function computePersonalizedTrainingIntelligence(
     (recoveryData?.avgDailyPro ?? 0) > 0 &&
     (recoveryData?.avgDailyPro ?? 0) < targetProteinGrams * 0.70;
 
+  const isCutCalorieUnder =
+    strategy === 'Cut' &&
+    targetCalories !== undefined &&
+    targetCalories > 0 &&
+    hasFoodData &&
+    foodConfidence !== 'Low' &&
+    foodDaysCount >= 3 &&
+    computeCalorieTargetStatus(recoveryData?.avgDailyCals ?? 0, targetCalories) === 'under';
+
   if (!recoveryData || !hasFoodData || foodConfidence === 'Low' || foodDaysCount < 3) {
     nutritionSupport = 'unknown';
     nutritionSupportInterpretation = 'Food tracking is limited, incomplete, or insufficient in the last 7 days. Energy and protein availability cannot be reliably evaluated.';
-  } else if (hasEnergyDeficitWarning || hasProteinWarning || isSevereCalorieDeficit || isSevereProteinDeficit) {
+  } else if (hasEnergyDeficitWarning || hasProteinWarning || isSevereCalorieDeficit || isSevereProteinDeficit || isCutCalorieUnder) {
     nutritionSupport = 'inadequate';
     if (hasProteinWarning || isSevereProteinDeficit) {
       nutritionSupportInterpretation = 'Daily protein intake is below recovery targets across logged days, which may constrain muscular repair under demanding volume.';
-    } else {
+    } else if (isSevereCalorieDeficit || hasEnergyDeficitWarning) {
       nutritionSupportInterpretation = 'Caloric intake is severely below target, creating an energy deficit that constrains recovery bandwidth.';
+    } else {
+      nutritionSupportInterpretation = 'Daily calories are averaging below 90% of your Cut target across logged days, reducing recovery headroom.';
     }
   } else {
     nutritionSupport = 'adequate';
@@ -869,42 +949,23 @@ export function computePersonalizedTrainingIntelligence(
     }
   }
 
-  // 8. Training Demand Level (Instruction 13, 14, 15)
-  let trainingDemandLevel: 'low' | 'moderate' | 'high' | 'excessive';
+  // 8. Training Demand Level (uses sharedVolumeDemand helper)
+  const trainingDemandLevel: 'low' | 'moderate' | 'high' | 'excessive' | 'unknown' = sharedVolumeDemand;
   let trainingDemandInterpretation: string;
 
-  const activeMuscleGroupsCount = Array.from(muscleGroupMap.values()).filter((d) => d.sets >= 3).length;
-
-  if (validLogs.length === 0) {
-    trainingDemandLevel = 'low';
+  if (trainingDemandLevel === 'unknown') {
     trainingDemandInterpretation = 'No workout sessions logged in the last 7 days. Training exposure is unrecorded.';
-  } else if (totalSetsPerformed < 8 || avgSetsPerExercise < 2) {
-    trainingDemandLevel = 'low';
+  } else if (trainingDemandLevel === 'low') {
     trainingDemandInterpretation = `Logged exposure is low (${totalSetsPerformed} total sets across ${loggedDaysCount} session${loggedDaysCount !== 1 ? 's' : ''}), averaging ${avgSetsPerExercise} sets per exercise.`;
-  } else if (
-    avgSetsPerSession >= 16 ||
-    (totalSetsPerformed >= 24 && loggedDaysCount <= 2) ||
-    (totalSetsPerformed >= 28 && avgIntensity !== undefined && avgIntensity >= 4)
-  ) {
-    trainingDemandLevel = 'excessive';
+  } else if (trainingDemandLevel === 'excessive') {
     trainingDemandInterpretation = `Session volume density is very high (${avgSetsPerSession} sets/session${avgIntensity && avgIntensity >= 4 ? ', high effort' : ''}), generating substantial acute fatigue.`;
-  } else if (
-    totalSetsPerformed >= 20 ||
-    avgSetsPerSession >= 12 ||
-    (avgIntensity !== undefined && avgIntensity >= 4)
-  ) {
-    // If high volume is distributed across >= 4 muscle groups with moderate session sets, fatigue is moderated
-    if (totalSetsPerformed >= 24 && activeMuscleGroupsCount >= 4 && avgSetsPerSession < 12) {
-      trainingDemandLevel = 'moderate';
-      trainingDemandInterpretation = `Volume (${totalSetsPerformed} sets) is well-distributed across ${activeMuscleGroupsCount} muscle groups, moderating per-session fatigue.`;
-    } else {
-      trainingDemandLevel = 'high';
-      trainingDemandInterpretation = avgIntensity !== undefined && avgIntensity >= 4
-        ? `High training intensity (averaging hard or max effort) with ${totalSetsPerformed} sets across ${loggedDaysCount} session${loggedDaysCount !== 1 ? 's' : ''} represents demanding working volume.`
-        : `Training volume is substantial (${totalSetsPerformed} sets across ${loggedDaysCount} session${loggedDaysCount !== 1 ? 's' : ''}), representing demanding working volume.`;
-    }
+  } else if (trainingDemandLevel === 'high') {
+    trainingDemandInterpretation = avgIntensity !== undefined && avgIntensity >= 4
+      ? `High training intensity (averaging hard or max effort) with ${totalSetsPerformed} sets across ${loggedDaysCount} session${loggedDaysCount !== 1 ? 's' : ''} represents demanding working volume.`
+      : `Training volume is substantial (${totalSetsPerformed} sets across ${loggedDaysCount} session${loggedDaysCount !== 1 ? 's' : ''}), representing demanding working volume.`;
+  } else if (totalSetsPerformed >= 24 && activeMuscleGroupsCount >= 4 && avgSetsPerSession < 12) {
+    trainingDemandInterpretation = `Volume (${totalSetsPerformed} sets) is well-distributed across ${activeMuscleGroupsCount} muscle groups, moderating per-session fatigue.`;
   } else {
-    trainingDemandLevel = 'moderate';
     trainingDemandInterpretation = `Training volume is moderate (${totalSetsPerformed} sets across ${loggedDaysCount} session${loggedDaysCount !== 1 ? 's' : ''}, averaging ${avgSetsPerSession} sets/session), within standard sustainable exposure.`;
   }
 
@@ -923,14 +984,16 @@ export function computePersonalizedTrainingIntelligence(
   const criticalWarningsCount = recoveryData?.warnings?.filter((w) => w.severity === 'critical').length ?? 0;
   const hasCriticalSleepWarning = recoveryData?.warnings?.some((w) => w.category === 'sleep' && w.severity === 'critical') ?? false;
 
-  if (criticalWarningsCount >= 2 || (finalScore < 50 && (hasCriticalSleepWarning || hasEnergyDeficitWarning))) {
+  // Explicit critical warnings take safety priority (even while calibrating or with 0 workouts);
+  // finalScore < 60 is strictly gated on hasValidRecoveryScore so Day-1 / stale scores never trigger Reduce Fatigue.
+  if (criticalWarningsCount >= 2 || (hasValidRecoveryScore && finalScore < 50 && (hasCriticalSleepWarning || hasEnergyDeficitWarning))) {
     readinessState = 'recover';
     readinessLabel = 'Recover';
     headline = 'Prioritize Active Recovery';
     recommendedAction = 'Take an active recovery day or limit your next workout to light mobility and walking until systemic recovery rebounds.';
     readinessReason = 'Multiple recovery systems are critically strained. Introducing heavy resistance training stress now impairs adaptation and compounds fatigue.';
   } else if (
-    (finalScore < 60 || hasCriticalWarning) &&
+    (hasCriticalWarning || (hasValidRecoveryScore && finalScore < 60)) &&
     (recoveryLoadStatus === 'excessive_load' || trainingDemandLevel === 'excessive' || trainingDemandLevel === 'high' || totalSetsPerformed >= 20 || progressionState === 'regressing')
   ) {
     readinessState = 'reduce_fatigue';
@@ -940,15 +1003,6 @@ export function computePersonalizedTrainingIntelligence(
     readinessReason = hasCriticalSleepWarning
       ? 'Acute sleep deprivation significantly impairs neuromuscular recovery. Truncating session volume protects against injury and non-functional fatigue.'
       : `High training demand (${totalSetsPerformed} sets) conflicts with compromised recovery capacity (${Math.round(finalScore)}%). Reducing session volume allows accumulated fatigue to dissipate.`;
-  } else if (
-    nutritionSupport === 'inadequate' &&
-    (trainingDemandLevel === 'excessive' || trainingDemandLevel === 'high' || totalSetsPerformed >= 20)
-  ) {
-    readinessState = 'reduce_fatigue';
-    readinessLabel = 'Reduce Fatigue';
-    headline = 'Reduce Demand — Inadequate Fueling';
-    recommendedAction = 'Reduce session volume by dropping 1–2 working sets per exercise until daily nutrition targets are consistently met.';
-    readinessReason = `Daily nutrition intake is insufficient to support demanding training volume (${totalSetsPerformed} sets). Reducing session volume prevents accumulated fatigue while intake stabilizes.`;
   } else if (hasCriticalWarning) {
     readinessState = 'recover';
     readinessLabel = 'Recover';
@@ -963,18 +1017,33 @@ export function computePersonalizedTrainingIntelligence(
     headline = 'Awaiting Training Data';
     recommendedAction = 'Log your next workout session with exercise names, sets, and weights to establish your baseline training intelligence.';
     readinessReason = 'No workouts have been logged in the rolling 7-day window. Missing logs represent unknown training stimulus rather than zero training.';
-  } else if (recoveryData?.isLocked || recoveryData?.calibrationComplete === false) {
+  } else if (recoveryData && (recoveryData.isLocked || recoveryData.calibrationComplete === false)) {
     readinessState = 'hold';
     readinessLabel = 'Hold Demand';
     headline = 'Hold Demand — Baseline Calibrating';
     recommendedAction = `Maintain your current workout cadence (${cadenceEvidence}) while continuing to log sleep and nutrition to complete your recovery baseline.`;
-    readinessReason = `Your recovery model is gaining confidence (${recoveryData?.calibrationProgressDays ?? 0} of ${recoveryData?.calibrationRequiredDays ?? 7} baseline days logged). Tracked volume (${totalSetsPerformed} sets across ${loggedDaysCount} session${loggedDaysCount !== 1 ? 's' : ''}) provides useful training exposure, but progressing demand requires an established recovery baseline.`;
+    readinessReason = `Your recovery model is gaining confidence (${recoveryData.calibrationProgressDays ?? 0} of ${recoveryData.calibrationRequiredDays ?? 7} baseline days logged). Tracked volume (${totalSetsPerformed} sets across ${loggedDaysCount} session${loggedDaysCount !== 1 ? 's' : ''}) provides useful training exposure, but progressing demand requires an established recovery baseline.`;
   } else if (recoveryData?.isStale) {
     readinessState = 'hold';
     readinessLabel = 'Hold Demand';
     headline = 'Hold Demand — Recovery Data Stale';
     recommendedAction = 'Log recent sleep and nutrition to refresh your recovery baseline before advancing training demand; continue at current working loads.';
     readinessReason = `Recovery data has not been updated in over 14 days, though you tracked ${totalSetsPerformed} sets across ${loggedDaysCount} session${loggedDaysCount !== 1 ? 's' : ''} in the last 7 days. An active recovery baseline is required to safely validate progressive overload.`;
+  } else if (recoveryData && recoveryData.hasScoreableFactor === false) {
+    readinessState = 'hold';
+    readinessLabel = 'Hold Demand';
+    headline = 'Hold Demand — Needs Recovery Data';
+    recommendedAction = 'Log sleep and nutrition to refresh your recovery score before increasing training demand.';
+    readinessReason = 'No recent sleep or nutrition logs exist to score your recovery capacity.';
+  } else if (
+    nutritionSupport === 'inadequate' &&
+    (trainingDemandLevel === 'excessive' || trainingDemandLevel === 'high' || totalSetsPerformed >= 20)
+  ) {
+    readinessState = 'reduce_fatigue';
+    readinessLabel = 'Reduce Fatigue';
+    headline = 'Reduce Demand — Inadequate Fueling';
+    recommendedAction = 'Reduce session volume by dropping 1–2 working sets per exercise until daily nutrition targets are consistently met.';
+    readinessReason = `Daily nutrition intake is insufficient to support demanding training volume (${totalSetsPerformed} sets). Reducing session volume prevents accumulated fatigue while intake stabilizes.`;
   } else if (finalScore >= 70 && recoveryData?.confidence === 'Low') {
     readinessState = 'hold';
     readinessLabel = 'Hold Demand';
@@ -1062,10 +1131,6 @@ export function computePersonalizedTrainingIntelligence(
       isBottleneckCandidate = true;
       bottleneckType = 'inadequate_exposure';
       bottleneckReason = `Working set volume (${avgSetsPerExercise} sets/exercise) is inadequate to establish consistent training demand.`;
-    } else if (!isPartialWeek && loggedDaysCount <= Math.floor(intendedFrequency / 2) && (recoveryData?.consistencyScoreRaw ?? 0) >= 60) {
-      isBottleneckCandidate = true;
-      bottleneckType = 'inconsistent_frequency';
-      bottleneckReason = `Inconsistent training frequency (${loggedDaysCount} of ${intendedFrequency} intended days) is limiting weekly exposure.`;
     } else if (
       progressionState === 'stalled' &&
       (recoveryData?.nutritionScoreRaw ?? 0) >= 75 &&

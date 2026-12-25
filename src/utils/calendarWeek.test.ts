@@ -3,6 +3,8 @@ import {
   getCalendarWeekBounds,
   getCompletedCalendarWeeks,
   getCurrentCalendarWeekDays,
+  getTrailingAdherenceDays,
+  aggregateSleepLogsByDay,
   getWeeklyWeightTrend,
   getIsoWeek,
   formatDayRange,
@@ -456,6 +458,61 @@ describe('calendarWeek.ts test suite', () => {
       expect(currentWeekBucket.weight).toBe(76.3);
       expect(currentWeekBucket.entriesCount).toBe(2);
       expect(resChronological.entriesThisWeek).toBe(2);
+    });
+
+    it('honors stamped adherenceDay over live timestamp timezone recomputation', () => {
+      // Probe on Tuesday Sep 8, 2026 (2026-W37).
+      // Timestamp falls in W37 (Monday Sep 7 at 10:00 AM), but stamped adherenceDay is Sunday Sep 6 (2026-W36).
+      const probeTime = new Date(2026, 8, 8, 12, 0, 0, 0).getTime();
+      const mondayTimestamp = new Date(2026, 8, 7, 10, 0, 0, 0).getTime();
+      const stampedSunday = new Date(2026, 8, 6, 0, 0, 0, 0).toDateString();
+
+      const result = getWeeklyWeightTrend(
+        [{ weight: 78.4, timestamp: mondayTimestamp, adherenceDay: stampedSunday }],
+        probeTime,
+        3
+      );
+
+      const w36 = result.buckets.find(b => b.weekKey === '2026-W36');
+      const w37 = result.buckets.find(b => b.weekKey === '2026-W37');
+      expect(w36?.weight).toBe(78.4);
+      expect(w36?.entriesCount).toBe(1);
+      expect(w37?.weight).toBe(0);
+      expect(w37?.entriesCount).toBe(0);
+    });
+  });
+
+  describe('Group 7 — getTrailingAdherenceDays & aggregateSleepLogsByDay', () => {
+    it('returns 7 trailing adherence days ending on today with isFuture = false', () => {
+      // Monday Sep 7, 2026 — must NOT wipe to 1 day + 6 future placeholders
+      const mondayTime = new Date(2026, 8, 7, 10, 0, 0, 0).getTime();
+      const days = getTrailingAdherenceDays(mondayTime, 7);
+
+      expect(days).toHaveLength(7);
+      expect(days[0].isoDate).toBe('2026-09-01');
+      expect(days[0].dayLabel).toBe('Tue');
+      expect(days[6].isoDate).toBe('2026-09-07');
+      expect(days[6].dayLabel).toBe('Mon');
+      expect(days.every(d => d.isFuture === false)).toBe(true);
+    });
+
+    it('sums daily sleep duration while keeping the longest entry quality (nap cannot overwrite night sleep)', () => {
+      const refTime = new Date(2026, 8, 7, 12, 0, 0, 0).getTime();
+      const days = getTrailingAdherenceDays(refTime, 7);
+      const todayTs = new Date(2026, 8, 7, 8, 0, 0, 0).getTime();
+      const todayAdh = new Date(2026, 8, 7, 0, 0, 0, 0).toDateString();
+
+      const res = aggregateSleepLogsByDay(
+        [
+          { totalMinutes: 300, quality: 'Poor', timestamp: todayTs, adherenceDay: todayAdh },
+          { totalMinutes: 25, quality: 'Optimal', timestamp: todayTs + 3600000, adherenceDay: todayAdh },
+        ],
+        days
+      );
+
+      expect(res.hasData).toBe(true);
+      expect(res.arr[6].minutes).toBe(325);
+      expect(res.arr[6].quality).toBe('Poor');
     });
   });
 });

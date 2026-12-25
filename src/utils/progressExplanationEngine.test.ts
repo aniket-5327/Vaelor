@@ -695,5 +695,24 @@ describe("computeProgressExplanation", () => {
       // Must not contain calibration claim
       expect(res.explanation).not.toContain("matches your target range");
     });
+
+    it("returns Consistency Bottleneck when sub-75 consistency is the lowest factor (never Strong Momentum)", () => {
+      const res = computeProgressExplanation({
+        recoveryData: mockRecoveryData({
+          sleepScoreRaw: 73,
+          nutritionScoreRaw: 73,
+          consistencyScoreRaw: 71.4,
+          weightTrendScoreRaw: 100,
+        }),
+        adaptiveTargetReview: mockReview({ severity: "GREEN" }),
+        recommendedStrategy: "Cut",
+        targetCalories: 2000,
+        targetProteinGrams: 150,
+      });
+
+      expect(res.primaryDriver).toBe("Consistency Bottleneck");
+      expect(res.primaryDriver).not.toBe("Strong Momentum");
+      expect(res.explanation).toContain("71%");
+    });
   });
 });

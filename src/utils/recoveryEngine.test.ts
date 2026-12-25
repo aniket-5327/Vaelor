@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { FoodLog, SleepLog, WeightLog } from "../types";
 import { getAdherenceDateStr } from "./timeTracker";
-import { computeCalibration, computeRecoveryData, computeTopActionFacts, computeAdaptiveTargetReview } from "./recoveryEngine";
+import { computeCalibration, computeRecoveryData, computeTopActionFacts, computeAdaptiveTargetReview, getRecoveryPresentationState } from "./recoveryEngine";
 import { installFakeLocalStorage } from "../test/fakeLocalStorage";
 import { createHealthDataConsentRecord, saveHealthDataConsent } from "./consent";
 
@@ -73,10 +73,11 @@ describe("recoveryEngine", () => {
       expect(result.nutritionScore).toBe(0);
       expect(result.consistencyScore).toBe(0);
       expect(result.weightTrendScore).toBe(50);
-      expect(result.finalScore).toBe(8);
+      expect(result.hasScoreableFactor).toBe(false);
+      expect(result.finalScore).toBe(0);
       expect(result.confidence).toBe("Low");
       expect(result.hasData).toBe(false);
-      expect(result.isStale).toBe(true);
+      expect(result.isStale).toBe(false);
     });
   });
 
@@ -529,7 +530,7 @@ describe("recoveryEngine", () => {
         review.evidenceLoggedDays,
       ]).toEqual([
         "Weight trend: No trend data",
-        "Calorie adherence: 100%",
+        "Nutrition adherence: 100%",
         "Recovery score: 93%",
         "Logged days: 7/28",
       ]);
@@ -548,7 +549,7 @@ describe("recoveryEngine", () => {
       expect(review.evidenceWeightTrend).toBe("Weight trend: +0.00 kg/week");
       expect(review.evidenceRecoveryScore).toBe("Recovery score: 96%");
       expect(review.reasonText).toBe(
-        "Your weight is stagnant at +0.00 kg/week while calorie adherence is high (100%), indicating your current caloric floor is too close to maintenance."
+        "Your weight is stagnant at +0.00 kg/week while nutrition adherence is high (100%), indicating your current caloric floor is too close to maintenance."
       );
     });
 
@@ -597,7 +598,7 @@ describe("recoveryEngine", () => {
         review.evidenceLoggedDays,
       ]).toEqual([
         "Weight trend: -0.53 kg/week",
-        "Calorie adherence: 100%",
+        "Nutrition adherence: 100%",
         "Recovery score: 100%",
         "Logged days: 7/28",
       ]);
@@ -1160,13 +1161,13 @@ describe("recoveryEngine", () => {
       expect(review.recommendedCalories).not.toBeLessThan(1200);
     });
 
-    it("3. Cut with gaining weight (+0.6 kg/wk) is flagged AMBER and does not invert copy to decreasing", () => {
+    it("3. Cut with gaining weight (+0.6 kg/wk) is flagged RED and does not invert copy to decreasing", () => {
       const weightLogs = [weigh(6, 79.4), weigh(4, 79.8), weigh(2, 80.2), weigh(0, 80.0)];
       const recoveryData = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), weightLogs, "Cut");
       const review = computeAdaptiveTargetReview(recoveryData, "Cut", 2000);
 
       expect(review.isAvailable).toBe(true);
-      expect(review.severity).toBe("AMBER");
+      expect(review.severity).toBe("RED");
       expect(review.severity).not.toBe("GREEN");
       expect(review.verdict).toBe("Weight trending upward on a Cut");
       expect(review.recommendationText).toBe("Reduce to 1850 kcal");
@@ -1490,11 +1491,11 @@ describe("recoveryEngine", () => {
         strategy: "Cut",
         ...TARGETS,
       });
-      const w = result.warnings.find(x => x.title === "Sleep Duration Range");
+      const w = result.warnings.find(x => x.title === "Duration Consistency");
       expect(w).toBeDefined();
       expect(w?.category).toBe("sleep");
       expect(w?.severity).toBe("moderate");
-      expect(w?.action).toBe("Maintain more consistent sleep and wake times across the week to reduce duration variability.");
+      expect(w?.action).toBe("Keep nightly sleep duration steadier across the week to reduce duration variability.");
     });
 
     it("7. L752: Incomplete Food Logging (3 partial logging days)", () => {
@@ -1670,6 +1671,102 @@ describe("recoveryEngine", () => {
       expect(emptyResult.warnings[0].action).toBe("Log at least 3 days of food and sleep to unlock calibrated recovery scoring and physiological alerts.");
       expect(emptyResult.hasData).toBe(false);
       expect(emptyResult.isLocked).toBe(true);
+      expect(emptyResult.isStale).toBe(false);
+    });
+  });
+
+  describe("Step B2 — Unscoreable guard, presentation state, closed dead zones & nightsAbove7", () => {
+    it("unlocked account with only 1 recent weigh-in returns hasScoreableFactor: false and finalScore: 0", () => {
+      // Earned calibration 10 days ago (still inside 28-day epoch, so unlocked)
+      const oldDays = [10, 11, 12, 13, 14, 15, 16];
+      const result = run(
+        oldDays.map(perfectFood),
+        oldDays.map(d => sleep(d, 480)),
+        [weigh(0, 79.5)]
+      );
+      expect(result.isLocked).toBe(false);
+      expect(result.isStale).toBe(false);
+      expect(result.hasScoreableFactor).toBe(false);
+      expect(result.finalScore).toBe(0);
+    });
+
+    it("getRecoveryPresentationState maps all 6 states consistently", () => {
+      expect(
+        getRecoveryPresentationState({ hasData: false, isStale: false, isLocked: true, calibrationProgressDays: 0 }).status
+      ).toBe("needs_data");
+      expect(
+        getRecoveryPresentationState({ hasData: false, isStale: true, isLocked: false }).status
+      ).toBe("stale");
+      expect(
+        getRecoveryPresentationState({ hasData: true, isStale: false, isLocked: true, calibrationProgressDays: 3, calibrationRequiredDays: 7 }).status
+      ).toBe("calibrating");
+      expect(
+        getRecoveryPresentationState({ hasData: true, isStale: false, isLocked: false, hasScoreableFactor: true, finalScore: 82 }).status
+      ).toBe("optimal");
+      expect(
+        getRecoveryPresentationState({ hasData: true, isStale: false, isLocked: false, hasScoreableFactor: true, finalScore: 60 }).status
+      ).toBe("moderate");
+      expect(
+        getRecoveryPresentationState({ hasData: true, isStale: false, isLocked: false, hasScoreableFactor: true, finalScore: 42 }).status
+      ).toBe("strained");
+    });
+
+    it("closes all 3 RATE_PCT dead zones at 100% nutrition adherence", () => {
+      const base = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), [], "Cut");
+
+      // Cut -0.20%/wk (was dead zone (-0.30, -0.13))
+      const slowCut = computeAdaptiveTargetReview(
+        { ...base, isLocked: false, isStale: false, hasReliableWeightTrend: true, weeklyWeightDelta: -0.16, ratePct: -0.20, expMinPct: -1.0, expMaxPct: -0.30, nutritionScore: 100, consistencyScore: 100 },
+        "Cut",
+        2000
+      );
+      expect(slowCut.verdict).toBe("Fat loss is slower than expected");
+      expect(slowCut.recommendedCalories).toBe(1850);
+      expect(slowCut.expectedImpactText).toContain("-0.14 kg/week");
+
+      // Lean Bulk +0.08%/wk (was dead zone (0.065, 0.10))
+      const slowBulk = computeAdaptiveTargetReview(
+        { ...base, isLocked: false, isStale: false, hasReliableWeightTrend: true, weeklyWeightDelta: 0.06, ratePct: 0.08, expMinPct: 0.10, expMaxPct: 0.50, nutritionScore: 100, consistencyScore: 100 },
+        "Lean Bulk",
+        2500
+      );
+      expect(slowBulk.verdict).toBe("Bulk progress is slower than expected");
+      expect(slowBulk.recommendedCalories).toBe(2650);
+
+      // Lean Bulk +0.55%/wk (was dead zone (0.50, 0.64])
+      const fastBulk = computeAdaptiveTargetReview(
+        { ...base, isLocked: false, isStale: false, hasReliableWeightTrend: true, weeklyWeightDelta: 0.44, ratePct: 0.55, expMinPct: 0.10, expMaxPct: 0.50, nutritionScore: 100, consistencyScore: 100 },
+        "Lean Bulk",
+        2500
+      );
+      expect(fastBulk.verdict).toBe("Bulk progress is faster than expected");
+      expect(fastBulk.recommendedCalories).toBe(2350);
+    });
+
+    it("counts nightsAbove7 across unique sleepByDay entries (never > 7/7) and unifies sleepVariance >= 1.5", () => {
+      const doubleSleepDays = DAYS7.flatMap(d => [sleep(d, 450), sleep(d, 450)]);
+      const resDouble = run(DAYS7.map(perfectFood), doubleSleepDays, []);
+      expect(resDouble.nightsAbove7).toBe(7);
+
+      // Exact 1.5h range: 360m (6h) and 450m (7.5h) -> sleepScore < 75, sleepVariance === 1.5 -> 'consistency'
+      const boundarySleep = [sleep(0, 360), sleep(1, 450), sleep(2, 360), sleep(3, 450)];
+      const resBoundary = run(DAYS7.map(perfectFood), boundarySleep, []);
+      expect(resBoundary.sleepVariance).toBeCloseTo(1.5, 5);
+      expect(resBoundary.sleepIssueType).toBe("consistency");
+    });
+
+    it("interpolates Recomp instead of hardcoded Maintenance in Adaptive Target", () => {
+      const base = run(DAYS7.map(perfectFood), DAYS7.map(d => sleep(d, 480)), [], "Recomp");
+      const recompDrift = computeAdaptiveTargetReview(
+        { ...base, isLocked: false, isStale: false, hasReliableWeightTrend: true, weeklyWeightDelta: 0.4, ratePct: 0.5, expMinPct: -0.25, expMaxPct: 0.25, nutritionScore: 100, consistencyScore: 100 },
+        "Recomp",
+        2200,
+        null,
+        "lbs"
+      );
+      expect(recompDrift.reasonText).toContain("Recomp protocol");
+      expect(recompDrift.reasonText).not.toContain("Maintenance protocol");
+      expect(recompDrift.reasonText).toContain("lbs/week");
     });
   });
 });

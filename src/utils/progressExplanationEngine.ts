@@ -7,6 +7,7 @@ export type ProgressDriver =
   | 'Insufficient Data'
   | 'Recovery Bottleneck'
   | 'Nutrition Bottleneck'
+  | 'Consistency Bottleneck'
   | 'Weight Trend Mismatch'
   | 'Training Stimulus Bottleneck'
   | 'Strong Momentum';
@@ -166,7 +167,8 @@ export function computeProgressExplanation(inputs: ProgressExplanationInputs): P
 
     let explanation: string;
     let isProteinCase = false;
-    if (Math.abs(calDelta) > 150) {
+    const calGapThreshold = Math.max(50, targetCalories * 0.06);
+    if (Math.abs(calDelta) > calGapThreshold) {
       explanation = `Calorie intake is averaging ${Math.round(avgDailyCals)} kcal against a ${Math.round(targetCalories)} kcal target — this gap is the main factor limiting progress this week.`;
     } else if (proRatio < 0.85) {
       explanation = `Protein intake is averaging ${Math.round(avgDailyPro)}g against a ${Math.round(targetProteinGrams)}g target (≈${Math.round(proRatio * 100)}%) — this gap is the main factor limiting progress this week.`;
@@ -179,6 +181,15 @@ export function computeProgressExplanation(inputs: ProgressExplanationInputs): P
     return {
       primaryDriver: 'Nutrition Bottleneck',
       explanation: flavor ? `${explanation} ${flavor}` : explanation,
+      confidence: toConfidence(dataConfidence),
+    };
+  }
+
+  // 4b. Consistency Bottleneck — ensures sub-75 consistency never falls through to Strong Momentum
+  if (consistencyScoreRaw < 75 && consistencyScoreRaw <= sleepScoreRaw && consistencyScoreRaw <= nutritionScoreRaw) {
+    return {
+      primaryDriver: 'Consistency Bottleneck',
+      explanation: `Logging consistency is the primary limiter right now (${Math.round(consistencyScoreRaw)}%) — fewer logged days reduce signal clarity across sleep and nutrition.`,
       confidence: toConfidence(dataConfidence),
     };
   }

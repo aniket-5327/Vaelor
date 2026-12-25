@@ -1,11 +1,23 @@
 import React, { useState, useEffect, useRef as useReactRef } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Plus, Check, X, ChevronDown, Moon, Scale, Trash2 } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, ActiveProtocol } from "../types";
 
 import { resolveAdherenceDay, isLogOnAdherenceDay } from "../utils/timeTracker";
-import { getCurrentCalendarWeekDays, getWeeklyWeightTrend } from "../utils/calendarWeek";
-import { formatScore, formatWeight } from "../utils/formatters";
+import { getTrailingAdherenceDays, aggregateSleepLogsByDay, getWeeklyWeightTrend } from "../utils/calendarWeek";
+import {
+  LBS_PER_KG,
+  formatScore,
+  formatWeightWithUnit,
+  formatWeightRate,
+  formatPlannedPace,
+} from "../utils/formatters";
+import {
+  computeDailyNutrientTotals,
+  computeCalorieTargetStatus,
+  computeProjectedWeightChange,
+} from "../utils/nutritionCalculators";
 import { NumericInput } from "./NumericInput";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../styles/radii";
@@ -13,7 +25,11 @@ import { FONT, TYPE, NUMERIC } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
 import { badge } from "../styles/badges";
 import { button } from "../styles/buttons";
-import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
+import {
+  computeRecoveryData,
+  computeAdaptiveTargetReview,
+  CALIBRATION_UNLOCK_COPY,
+} from "../utils/recoveryEngine";
 import { computeProgressDiagnosis } from "../utils/progressDiagnosisEngine";
 import { AmbientPageGlow } from "./AmbientPageGlow";
 import { SectionHeading } from "./SectionHeading";
@@ -26,7 +42,6 @@ const SUBMIT_LOCK_MS = 800;
  * written to a WeightLog, or the weight graph and projected-trend estimate silently
  * shift by 2.2x.
  */
-const LBS_PER_KG = 2.20462;
 const MIN_WEIGHT_KG = 20;
 const MAX_WEIGHT_KG = 500;
 
@@ -72,10 +87,16 @@ export function ProgressScreen({
   onScroll,
   biomechanics,
 }: ProgressScreenProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const basePath = import.meta.env.DEV && location.pathname.startsWith('/preview-') ? '/preview-' : '/';
+
   const [showSleepModal, setShowSleepModal] = useState(false);
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [showSleepList, setShowSleepList] = useState(false);
   const [showWeightList, setShowWeightList] = useState(false);
+  const [confirmDeleteSleepId, setConfirmDeleteSleepId] = useState<string | null>(null);
+  const [confirmDeleteWeightId, setConfirmDeleteWeightId] = useState<string | null>(null);
 
   const sleepLogRef = React.useRef<HTMLDivElement>(null);
   const weightLogRef = React.useRef<HTMLDivElement>(null);
@@ -86,21 +107,24 @@ export function ProgressScreen({
   const [sleepQuality, setSleepQuality] = useState<'Poor' | 'Fair' | 'Good' | 'Optimal'>('Good');
 
   // ── Bodyweight unit preference (display only — storage stays canonical kg) ──
-  const isLbs = answers.weightUnit === "lbs";
-  const weightUnitLabel = isLbs ? "lbs" : "kg";
-  const toDisplayWeight = (kg: number) => (isLbs ? Math.round(kg * LBS_PER_KG * 10) / 10 : kg);
+  const weightUnit: "kg" | "lbs" = answers.weightUnit === "lbs" ? "lbs" : "kg";
+  const isLbs = weightUnit === "lbs";
+  const weightUnitLabel = weightUnit;
+  const toDisplayWeight = (kg: number) => (isLbs ? Math.round(kg * LBS_PER_KG * 10) / 10 : Math.round(kg * 10) / 10);
   const toCanonicalKg = (displayValue: number) =>
     isLbs ? Math.round((displayValue / LBS_PER_KG) * 10) / 10 : displayValue;
-  /**
-   * Local replacement for formatters.formatWeight, which unconditionally appends
-   * " kg". Left untouched there because ResultsDashboard's two callers genuinely
-   * display kg; only this screen needs the user's preferred unit.
-   */
-  const formatWeightPref = (kg: number) =>
-    isLbs ? `${(kg * LBS_PER_KG).toFixed(1)} lbs` : formatWeight(kg);
+  const formatWeightPref = (kg: number) => formatWeightWithUnit(kg, weightUnit);
+
+  const getLatestLoggedWeightKg = () => {
+    const latestValid = [...weightLogs]
+      .filter((w) => w && typeof w.weight === "number" && Number.isFinite(w.weight) && w.weight > 0)
+      .sort((a, b) => b.timestamp - a.timestamp)[0];
+    if (latestValid) return latestValid.weight;
+    return answers.weight > 0 ? answers.weight : 75;
+  };
 
   const [weightValue, setWeightValue] = useState<number | "">(
-    () => toDisplayWeight(Math.round(answers.weight) || 75)
+    () => toDisplayWeight(getLatestLoggedWeightKg())
   );
 
   // ── Inline validation messages (previously: silent close / silent bad save) ──
@@ -234,19 +258,19 @@ export function ProgressScreen({
   // memoized so they don't re-run on every render (this component re-renders on
   // every keystroke in an open modal, and todayLogs was a full-array filter).
 
-  /** Food logs belonging to the current adherence day (4:30 AM reset). */
-  const todayLogs = React.useMemo(
-    () => foodLogs.filter(log => isLogOnAdherenceDay(log, currentTime)),
+  /** Aggregate nutrients for the current adherence day via canonical helper (4:30 AM reset). */
+  const todayNutrients = React.useMemo(
+    () => computeDailyNutrientTotals(foodLogs, currentTime),
     [foodLogs, currentTime]
   );
 
-  /** Newest-first history windows — see HISTORY_PAGE_SIZE. */
+  /** Newest-first history windows sorted explicitly by timestamp descending. */
   const visibleSleepHistory = React.useMemo(
-    () => sleepLogs.slice().reverse().slice(0, sleepHistoryLimit),
+    () => [...sleepLogs].sort((a, b) => b.timestamp - a.timestamp).slice(0, sleepHistoryLimit),
     [sleepLogs, sleepHistoryLimit]
   );
   const visibleWeightHistory = React.useMemo(
-    () => weightLogs.slice().reverse().slice(0, weightHistoryLimit),
+    () => [...weightLogs].sort((a, b) => b.timestamp - a.timestamp).slice(0, weightHistoryLimit),
     [weightLogs, weightHistoryLimit]
   );
 
@@ -257,47 +281,61 @@ export function ProgressScreen({
   const targetCarbs = metrics?.macros?.carbs?.grams ?? 0;
   const targetFats = metrics?.macros?.fats?.grams ?? 0;
 
-  const consumedCals = todayLogs.reduce((acc, log) => acc + log.calories, 0);
-  const consumedPro = todayLogs.reduce((acc, log) => acc + log.protein, 0);
-  const consumedCarbs = todayLogs.reduce((acc, log) => acc + log.carbs, 0);
-  const consumedFats = todayLogs.reduce((acc, log) => acc + log.fats, 0);
+  const consumedCals = todayNutrients.calories;
+  const consumedPro = todayNutrients.proteinGrams;
+  const consumedCarbs = todayNutrients.carbGrams;
+  const consumedFats = todayNutrients.fatGrams;
 
-  const remainingCals = targetCals - consumedCals;
+  const roundedConsumedCals = Math.round(consumedCals);
+  const roundedTargetCals = Math.round(targetCals);
+  const remainingCals = roundedTargetCals - roundedConsumedCals;
   const calPercent = targetCals > 0 ? Math.min(100, Math.round((consumedCals / targetCals) * 100)) : 0;
 
   const proPercent = targetPro > 0 ? Math.min(100, Math.round((consumedPro / targetPro) * 100)) : 0;
   const carbPercent = targetCarbs > 0 ? Math.min(100, Math.round((consumedCarbs / targetCarbs) * 100)) : 0;
   const fatPercent = targetFats > 0 ? Math.min(100, Math.round((consumedFats / targetFats) * 100)) : 0;
 
-  const isOverCals = remainingCals < 0;
+  const calorieStatus = computeCalorieTargetStatus(consumedCals, targetCals);
+  const isOverCals = calorieStatus === "over";
+  const calorieHeroBadgeVariant =
+    calorieStatus === "over" ? "danger" :
+    calorieStatus === "on_target" ? "success" :
+    "neutral";
+  const calorieHeroBadgeText =
+    calorieStatus === "empty" ? "No logs yet" :
+    remainingCals === 0 ? "On target" :
+    remainingCals < 0 ? `+${Math.abs(remainingCals).toLocaleString()} over` :
+    `${remainingCals.toLocaleString()} left`;
 
-  // Macro compliance color logic. diff = consumed - target: negative = under,
-  // 0 = at, positive = over. Protein excess is never penalized (always green);
-  // carbs have no "under target" red tier (only white/yellow); fat and protein
-  // both redden past a 30g deficit, and fat additionally reddens past a 20g excess.
-  const proDiff = consumedPro - targetPro;
-  const proteinBarColor =
-    proDiff < -30 ? COLOR.danger.solid :
-    proDiff < -20 ? COLOR.warning.solid :
-    proDiff < 0   ? COLOR.neutral.solid :
-    COLOR.success.solid;
+  // Percentage-based macro compliance (muted neutral when 0g logged):
+  // - Protein: green >= 90%, amber 80%-89%, red < 80%
+  // - Carbs & Fats: green within +/-10%, amber 10%-20% off, red > 20% off
+  const formatMacroDelta = (consumed: number, target: number) => {
+    if (consumed <= 0 || target <= 0) return "—";
+    const diff = Math.round(consumed - target);
+    if (diff === 0) return "On target";
+    return diff > 0 ? `+${diff}g` : `${diff}g`;
+  };
 
-  const carbDiff = consumedCarbs - targetCarbs;
-  const carbBarColor =
-    carbDiff < -20 ? COLOR.warning.solid :
-    carbDiff < 0   ? COLOR.neutral.solid :
-    carbDiff === 0 ? COLOR.success.solid :
-    carbDiff <= 20 ? COLOR.warning.solid :
-    COLOR.danger.solid;
+  const getProteinStatusStyle = (consumed: number, target: number) => {
+    if (consumed <= 0 || target <= 0) return { bar: COLOR.neutral.solid, text: TEXT.disabled };
+    const ratio = consumed / target;
+    if (ratio >= 0.9) return { bar: COLOR.success.solid, text: COLOR.success.text };
+    if (ratio >= 0.8) return { bar: COLOR.warning.solid, text: COLOR.warning.text };
+    return { bar: COLOR.danger.solid, text: COLOR.danger.text };
+  };
 
-  const fatDiff = consumedFats - targetFats;
-  const fatBarColor =
-    fatDiff < -30 ? COLOR.danger.solid :
-    fatDiff < -20 ? COLOR.warning.solid :
-    fatDiff < 0   ? COLOR.neutral.solid :
-    fatDiff === 0 ? COLOR.success.solid :
-    fatDiff <= 20 ? COLOR.warning.solid :
-    COLOR.danger.solid;
+  const getSymmetricMacroStatusStyle = (consumed: number, target: number) => {
+    if (consumed <= 0 || target <= 0) return { bar: COLOR.neutral.solid, text: TEXT.disabled };
+    const offRatio = Math.abs(consumed - target) / target;
+    if (offRatio <= 0.1) return { bar: COLOR.success.solid, text: COLOR.success.text };
+    if (offRatio <= 0.2) return { bar: COLOR.warning.solid, text: COLOR.warning.text };
+    return { bar: COLOR.danger.solid, text: COLOR.danger.text };
+  };
+
+  const proteinStyle = getProteinStatusStyle(consumedPro, targetPro);
+  const carbStyle = getSymmetricMacroStatusStyle(consumedCarbs, targetCarbs);
+  const fatStyle = getSymmetricMacroStatusStyle(consumedFats, targetFats);
 
   const formatSleepTime = (mins: number) => {
     if (typeof mins !== 'number' || isNaN(mins)) return "0h 00m";
@@ -307,45 +345,8 @@ export function ProgressScreen({
   };
 
   const sleepGraphData = React.useMemo(() => {
-    const weekDays = getCurrentCalendarWeekDays(currentTime);
-
-    interface SleepGraphDay {
-      dateStr: string;
-      minutes: number;
-      quality?: 'Poor' | 'Fair' | 'Good' | 'Optimal';
-      dayOfWeek: string;
-      isFuture: boolean;
-    }
-    const arr: SleepGraphDay[] = weekDays.map(d => ({
-      dateStr: d.dateStr,
-      minutes: 0,
-      dayOfWeek: d.dayLabel,
-      isFuture: d.isFuture,
-    }));
-    let maxMins = 0;
-    let hasData = false;
-    
-    sleepLogs.forEach(log => {
-      const logDateStr = resolveAdherenceDay(log);
-      const match = arr.find(a => a.dateStr === logDateStr);
-      if (match) {
-        match.minutes += log.totalMinutes;
-        if (log.quality) {
-          match.quality = log.quality;
-        }
-      }
-    });
-
-    arr.forEach(d => {
-       if (d.minutes > 0) {
-          if (d.minutes > maxMins) maxMins = d.minutes;
-          hasData = true;
-       }
-    });
-
-    const chartMaxMins = Math.max(540, maxMins > 0 ? Math.ceil(maxMins / 60) * 60 + 60 : 480);
-
-    return { arr, maxMins: chartMaxMins, hasData };
+    const trailingDays = getTrailingAdherenceDays(currentTime, 7);
+    return aggregateSleepLogsByDay(sleepLogs, trailingDays);
   }, [sleepLogs, currentTime]);
 
   const adherence = React.useMemo(() => {
@@ -355,24 +356,17 @@ export function ProgressScreen({
         loggedSleep: false,
         hitProtein: false,
         hitCalories: false,
-        score: 0,
       };
     }
     const todaySleep = sleepLogs.filter(s => isLogOnAdherenceDay(s, currentTime));
     
-    const loggedMeals = todayLogs.length > 0;
+    const loggedMeals = todayNutrients.entryCount > 0;
     const loggedSleep = todaySleep.length > 0;
-    const hitProtein = consumedPro >= targetPro * 0.85; // 85% is reasonable
-    const hitCalories = consumedCals > 0 && consumedCals <= targetCals * 1.1; // Cap at 10% over
+    const hitProtein = targetPro > 0 && consumedPro >= targetPro * 0.9;
+    const hitCalories = calorieStatus === "on_target";
     
-    let score = 0;
-    if (loggedMeals) score += 25;
-    if (loggedSleep) score += 25;
-    if (hitProtein) score += 25;
-    if (hitCalories) score += 25;
-    
-    return { loggedMeals, loggedSleep, hitProtein, hitCalories, score };
-  }, [todayLogs, sleepLogs, consumedCals, consumedPro, targetCals, targetPro, metrics]);
+    return { loggedMeals, loggedSleep, hitProtein, hitCalories };
+  }, [todayNutrients.entryCount, sleepLogs, currentTime, consumedPro, targetPro, calorieStatus, metrics]);
 
   const weightGraphData = React.useMemo(() => {
     const trend = getWeeklyWeightTrend(weightLogs, currentTime, 7);
@@ -400,7 +394,7 @@ export function ProgressScreen({
 
 
   const calorieGraphData = React.useMemo(() => {
-    const weekDays = getCurrentCalendarWeekDays(currentTime);
+    const trailingDays = getTrailingAdherenceDays(currentTime, 7);
 
     interface CalorieGraphDay {
       dateStr: string;
@@ -411,7 +405,7 @@ export function ProgressScreen({
       displayDate: string;
       isFuture: boolean;
     }
-    const arr: CalorieGraphDay[] = weekDays.map(d => ({
+    const arr: CalorieGraphDay[] = trailingDays.map(d => ({
       dateStr: d.dateStr,
       calories: 0,
       protein: 0,
@@ -421,62 +415,39 @@ export function ProgressScreen({
       isFuture: d.isFuture,
     }));
     let maxCals = targetCals;
-    let totalSurplus = 0;
-    
+
     foodLogs.forEach(log => {
       const logDateStr = resolveAdherenceDay(log);
       const match = arr.find(a => a.dateStr === logDateStr);
       if (match) {
-        match.calories += log.calories;
-        match.protein += log.protein;
-        match.carbs += log.carbs;
-        match.fats += log.fats;
+        match.calories += Number.isFinite(log.calories) ? Math.max(0, log.calories) : 0;
+        match.protein += Number.isFinite(log.protein) ? Math.max(0, log.protein) : 0;
+        match.carbs += Number.isFinite(log.carbs) ? Math.max(0, log.carbs) : 0;
+        match.fats += Number.isFinite(log.fats) ? Math.max(0, log.fats) : 0;
       }
     });
 
-    let activeDays = 0;
     arr.forEach(d => {
+      d.calories = Math.round(d.calories);
       if (d.calories > maxCals) maxCals = d.calories;
-      if (d.calories > 0) {
-        totalSurplus += (d.calories - targetCals);
-        activeDays++;
-      }
     });
 
     maxCals = Math.round(maxCals * 1.15); // pad the top
 
-    return { arr, maxCals, avgSurplusDeficit: activeDays > 0 ? totalSurplus / activeDays : 0, activeDays };
+    return { arr, maxCals };
   }, [foodLogs, currentTime, targetCals]);
 
   const projectedWeightChange = React.useMemo(() => {
-    if (calorieGraphData.activeDays < 3) return "Insufficient data";
-    
-    const kgPerWeek = (calorieGraphData.avgSurplusDeficit * 7) / 7700;
-    const absChange = formatScore(Math.abs(kgPerWeek));
-    
-    let text: string;
-    if (Math.abs(kgPerWeek) < 0.05) {
-      text = "Intake matching maintenance";
-    } else if (kgPerWeek < 0) {
-      text = `Theoretical: -${absChange} kg/week (Intake Deficit)`;
-    } else {
-      text = `Theoretical: +${absChange} kg/week (Intake Surplus)`;
-    }
+    return computeProjectedWeightChange(
+      calorieGraphData.arr.map(d => d.calories),
+      metrics?.tdee ?? 0,
+      targetCals,
+      weightUnit
+    ).text;
+  }, [calorieGraphData.arr, metrics?.tdee, targetCals, weightUnit]);
 
-    if (calorieGraphData.activeDays < 7) {
-      return `Preliminary theoretical estimate: ${text.replace(/^Theoretical:\s*/, "")}`;
-    }
-    return text;
-  }, [calorieGraphData.avgSurplusDeficit, calorieGraphData.activeDays]);
-
-  // Reuses weightGraphData's current-week bucketing (which already resolves
-  // each log's stamped adherence day) instead of re-deriving the calendar
-  // week boundary a second, subtly different way.
-  const hasLoggedWeightThisWeek = weightGraphData.entriesThisWeek > 0;
-
-  const hasLoggedSleepToday = React.useMemo(() => {
-    return sleepLogs.some(s => isLogOnAdherenceDay(s, currentTime));
-  }, [sleepLogs, currentTime]);
+  // Reuses weightGraphData's current-week bucketing (which resolves stamped adherenceDay).
+  const currentWeekWeighIns = weightGraphData.entriesThisWeek;
 
   // Plan vs Reality Evaluation (Contract Section 5)
   const recoveryData = React.useMemo(() => {
@@ -511,80 +482,103 @@ export function ProgressScreen({
 
   const planVsRealityPresentation = React.useMemo(() => {
     const { diagnosis } = progressDiagnosis;
-    const rateUnit = isLbs ? "lbs/wk" : "kg/wk";
-    const toDisplayRate = (kgPerWeek: number) => {
-      const val = isLbs ? kgPerWeek * LBS_PER_KG : kgPerWeek;
-      return `${val >= 0 ? "+" : ""}${val.toFixed(2)} ${rateUnit}`;
-    };
-
-    const plannedWeeklyKg = biomechanics.weeklyRateKg ?? 0;
-    const plannedPaceDisplay = toDisplayRate(plannedWeeklyKg);
+    const plannedPaceDisplay = formatPlannedPace(biomechanics, weightUnit);
 
     const hasTrend = recoveryData.hasReliableWeightTrend;
     const actualWeeklyKg = recoveryData.weeklyWeightDelta;
-    const actualPaceDisplay = hasTrend ? toDisplayRate(actualWeeklyKg) : "--";
+    const actualPaceDisplay = hasTrend ? formatWeightRate(actualWeeklyKg, weightUnit, "wk") : "--";
+
+    const isCut = biomechanics.recommendedStrategy === "Cut";
+    const isLeanBulk = biomechanics.recommendedStrategy === "Lean Bulk";
+    const hasCriticalEnergyWarning = recoveryData.warnings.some(
+      (w) => w.severity === "critical" && w.category === "energy_intake"
+    );
+    const calGap = recoveryData.avgDailyCals - targetCals;
+    const weighInDaysCount = new Set(
+      recoveryData.recentWeight.map((w) => resolveAdherenceDay(w))
+    ).size;
 
     switch (diagnosis) {
       case "Strong Alignment":
         return {
           badge: "On Track",
           badgeVariant: "success" as const,
-          headline: "Progress Matches Your Plan",
           explanation: "Your weight trend and daily intake agree. Keep your current targets steady.",
           plannedPace: plannedPaceDisplay,
           actualPace: actualPaceDisplay,
           hasValidPace: hasTrend,
         };
       case "Trend Ahead of Plan": {
-        const isBulk = biomechanics.recommendedStrategy === "Lean Bulk" || biomechanics.recommendedStrategy === "Bulk";
-        const isGaining = isBulk || actualWeeklyKg > 0;
+        const explanation = isCut
+          ? "Weight is dropping faster than planned — early in a cut this is often water and glycogen. Hold current targets while the trend settles, and review Adaptive Target in Recovery before changing calories."
+          : isLeanBulk
+          ? "Weight is rising faster than planned, which can include extra water or fat. Hold current targets until the trend settles, and review Adaptive Target in Recovery before adjusting calories."
+          : "Weight is shifting faster than planned. Hold current targets while the trend settles, and review Recovery if the pace persists.";
         return {
           badge: "Ahead of Plan",
           badgeVariant: "warning" as const,
-          headline: isGaining ? "Gaining Faster Than Planned" : "Losing Faster Than Planned",
-          explanation: isGaining
-            ? "Weight is rising faster than planned. Consider trimming your daily surplus to keep gains lean."
-            : "Weight is dropping faster than planned. Make sure you hit your calorie target to protect muscle.",
+          explanation,
           plannedPace: plannedPaceDisplay,
           actualPace: actualPaceDisplay,
           hasValidPace: hasTrend,
         };
       }
-      case "Intake Off Target":
+      case "Intake Off Target": {
+        const isUnder = calGap < 0;
+        let explanation: string;
+        if (hasCriticalEnergyWarning && isUnder) {
+          explanation = "Logged intake is critically below your calorie target. Raise daily intake closer to target to protect lean muscle and recovery.";
+        } else if (isCut) {
+          explanation = isUnder
+            ? "Logged intake is running under your Cut target and the scale reflects that larger deficit. Bring calories back up toward target."
+            : "Logged intake is running above your Cut target and accounts for the slower scale drop. Bring calories back down toward target.";
+        } else if (isLeanBulk) {
+          explanation = isUnder
+            ? "Logged intake is below your Lean Bulk target, explaining the slower gain. Increase daily calories toward target to restore your surplus."
+            : "Logged intake is above your Lean Bulk target, explaining the faster gain. Bring daily calories closer to target to keep gains lean.";
+        } else {
+          explanation = isUnder
+            ? "Logged intake is below your maintenance target, explaining the downward drift. Bring calories back toward target."
+            : "Logged intake is above your maintenance target, explaining the upward drift. Bring calories back toward target.";
+        }
         return {
-          badge: "A Little Slow",
-          badgeVariant: "warning" as const,
-          headline: "Progress Slower Than Planned",
-          explanation: "Weight is moving slower than target. Tighten up weekend food logging to stay on pace.",
+          badge: hasCriticalEnergyWarning ? "Critical Deficit" : "Intake Off Target",
+          badgeVariant: (hasCriticalEnergyWarning ? "danger" : "warning") as "danger" | "warning",
+          explanation,
           plannedPace: plannedPaceDisplay,
           actualPace: actualPaceDisplay,
           hasValidPace: hasTrend,
         };
-      case "Logging Mismatch":
+      }
+      case "Logging Mismatch": {
+        const explanation = isCut
+          ? "Logged intake predicts fat loss, but the scale isn't matching. Check for unlogged snacks, oils, drinks, or underestimated portions."
+          : isLeanBulk
+          ? "Logged intake predicts a surplus, but the scale is stalling. Check for overestimated portions or higher daily burn."
+          : "Logged intake near target doesn't match the scale drift. Verify portion accuracy and check Recovery's Adaptive Target review.";
         return {
           badge: "Off Track",
           badgeVariant: "danger" as const,
-          headline: "Intake and Scale Disagree",
-          explanation: "Your logged calories don't match the scale trend. Check for unlogged snacks or drinks.",
+          explanation,
           plannedPace: plannedPaceDisplay,
           actualPace: actualPaceDisplay,
           hasValidPace: hasTrend,
         };
+      }
       case "Insufficient Data":
       default:
         return {
           badge: "Calibrating",
           badgeVariant: "neutral" as const,
-          headline: "Learning Your Rate",
-          explanation: "Log at least 7 days of food and weigh-ins so Vaelor can compare your plan to reality.",
+          explanation: `${CALIBRATION_UNLOCK_COPY} (${recoveryData.calibrationProgressDays}/${recoveryData.calibrationRequiredDays} consecutive sleep + food days · ${Math.min(weighInDaysCount, 3)}/3 weigh-ins)`,
           plannedPace: plannedPaceDisplay,
           actualPace: "--",
           hasValidPace: false,
         };
     }
-  }, [progressDiagnosis, isLbs, biomechanics.weeklyRateKg, biomechanics.recommendedStrategy, recoveryData]);
+  }, [progressDiagnosis, weightUnit, biomechanics, recoveryData, targetCals]);
 
-  const dashboardBody = React.useMemo(() => (
+  const dashboardBody = (
     <div
       className={`${LAYOUT.screenGutter} space-y-6 relative z-10`}
       style={{ paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}
@@ -667,17 +661,21 @@ export function ProgressScreen({
           {/* Subtle top-edge accent bar */}
           <div
             className={`absolute inset-x-0 top-0 h-[2px] pointer-events-none z-20 transition-colors duration-500 ${
-              isOverCals
+              calorieStatus === "over"
                 ? "bg-[var(--color-danger-border)] shadow-[0_2px_10px_var(--color-danger-border)]"
-                : "bg-[var(--color-success-border)] shadow-[0_2px_10px_var(--color-success-border)]"
+                : calorieStatus === "on_target"
+                ? "bg-[var(--color-success-border)] shadow-[0_2px_10px_var(--color-success-border)]"
+                : "bg-[var(--border-strong)]"
             }`}
           />
           {/* Subtle downward gradient bleed from top edge */}
           <div
             className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-35 transition-opacity duration-500 bg-gradient-to-b ${
-              isOverCals
+              calorieStatus === "over"
                 ? "from-[var(--color-danger-tint)] to-transparent"
-                : "from-[var(--color-success-tint)] to-transparent"
+                : calorieStatus === "on_target"
+                ? "from-[var(--color-success-tint)] to-transparent"
+                : "from-[var(--surface-hover)] to-transparent"
             }`}
           />
 
@@ -686,8 +684,8 @@ export function ProgressScreen({
               <span className={CARD_HEADING}>
                 Daily Performance
               </span>
-              <span className={`${badge(isOverCals ? "danger" : "success")} shrink-0 tabular-nums`}>
-                {isOverCals ? `+${Math.abs(remainingCals)} over` : `${remainingCals} left`}
+              <span className={`${badge(calorieHeroBadgeVariant)} shrink-0 tabular-nums`}>
+                {calorieHeroBadgeText}
               </span>
             </div>
 
@@ -700,14 +698,27 @@ export function ProgressScreen({
                   <motion.circle
                     cx="88" cy="88" r="76"
                     fill="none"
-                    stroke={isOverCals ? "url(#energyOverGradient)" : "url(#energyGradient)"}
+                    stroke={
+                      calorieStatus === "over"
+                        ? "url(#energyOverGradient)"
+                        : calorieStatus === "on_target"
+                        ? "url(#energyGradient)"
+                        : "var(--text-primary)"
+                    }
                     strokeWidth="8"
                     strokeLinecap="round"
                     strokeDasharray={477}
                     initial={prefersReducedMotion ? false : { strokeDashoffset: 477 }}
                     animate={{ strokeDashoffset: 477 - (calPercent / 100) * 477 }}
                     transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.85, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
-                    style={{ filter: isOverCals ? "drop-shadow(0px 0px 12px var(--ring-glow-danger))" : "drop-shadow(0px 0px 12px var(--ring-glow-success))" }}
+                    style={{
+                      filter:
+                        calorieStatus === "over"
+                          ? "drop-shadow(0px 0px 12px var(--ring-glow-danger))"
+                          : calorieStatus === "on_target"
+                          ? "drop-shadow(0px 0px 12px var(--ring-glow-success))"
+                          : "none",
+                    }}
                   />
                   <circle cx="88" cy="88" r="68" fill="none" stroke="var(--ring-hairline-strong)" strokeWidth="1" />
                   <defs>
@@ -724,8 +735,8 @@ export function ProgressScreen({
                   </defs>
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className={`${NUMERIC.secondary} !font-bold`}>{consumedCals}</span>
-                  <span className={`${FONT.body} text-xs ${TEXT.tertiary} tracking-wide mt-0.5 tabular-nums`}>/ {targetCals} KCAL</span>
+                  <span className={`${NUMERIC.secondary} !font-bold`}>{roundedConsumedCals.toLocaleString()}</span>
+                  <span className={`${FONT.body} text-xs ${TEXT.tertiary} tracking-wide mt-0.5 tabular-nums`}>/ {roundedTargetCals.toLocaleString()} KCAL</span>
                 </div>
               </div>
 
@@ -733,6 +744,7 @@ export function ProgressScreen({
                 {[
                   { label: "Logged Meals", hit: adherence.loggedMeals },
                   { label: "Logged Sleep", hit: adherence.loggedSleep },
+                  { label: "Hit Protein", hit: adherence.hitProtein },
                   { label: "Calorie Target", hit: adherence.hitCalories }
                 ].map((habit, i) => (
                   <div key={i} className="flex items-center gap-2 min-w-0">
@@ -743,6 +755,21 @@ export function ProgressScreen({
                   </div>
                 ))}
               </div>
+            </div>
+
+            <div className={`pt-3 border-t ${BORDER.hairline} flex items-center justify-between gap-2`}>
+              <span className={`text-xs ${TEXT.tertiary}`}>
+                {isOverCals ? "Above ±10% calorie target band" : calorieStatus === "on_target" ? "Within ±10% calorie target band" : "Goal band: 90–110% of target"}
+              </span>
+              <button
+                type="button"
+                onClick={() => navigate(`${basePath}nutrition/food-logger`)}
+                className={`${button("secondary", "sm")} gap-1 uppercase tracking-[0.06em] whitespace-nowrap shrink-0`}
+                aria-label="Log Meal"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Log Meal
+              </button>
             </div>
           </div>
         </motion.div>
@@ -769,17 +796,20 @@ export function ProgressScreen({
                 const selectedDay = calorieGraphData.arr.find(d => d.dateStr === selectedCalorieDate);
                 if (selectedDay) {
                   if (selectedDay.calories > 0) {
-                    const delta = selectedDay.calories - targetCals;
+                    const delta = Math.round(selectedDay.calories - targetCals);
+                    const dayStatus = computeCalorieTargetStatus(selectedDay.calories, targetCals);
+                    const dayBadgeVariant = dayStatus === "over" ? "danger" : dayStatus === "on_target" ? "success" : "neutral";
+                    const dayDeltaText = delta === 0 ? "On target" : delta > 0 ? `+${delta.toLocaleString()} over` : `${Math.abs(delta).toLocaleString()} under`;
                     return (
                       <>
                         <div className={`flex items-center gap-1.5 text-xs ${TEXT.primary} font-medium`}>
                           <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-primary)] animate-pulse" />
-                          <span>{selectedDay.displayDate} ({selectedDay.dateStr.slice(5)})</span>
+                          <span>{selectedDay.displayDate} ({selectedDay.dateStr.slice(4, 10)})</span>
                         </div>
                         <div className={`flex items-center gap-2 text-xs font-semibold ${TEXT.primary} tabular-nums`}>
                           <span>{selectedDay.calories.toLocaleString()} kcal</span>
-                          <span className={badge(delta > 100 ? "danger" : delta < -100 ? "neutral" : "success")}>
-                            {delta > 0 ? `+${delta.toLocaleString()} over` : `${Math.abs(delta).toLocaleString()} under`}
+                          <span className={badge(dayBadgeVariant)}>
+                            {dayDeltaText}
                           </span>
                         </div>
                       </>
@@ -788,10 +818,10 @@ export function ProgressScreen({
                   return (
                     <>
                       <div className={`flex items-center gap-1.5 text-xs ${TEXT.tertiary}`}>
-                        <span>{selectedDay.displayDate} ({selectedDay.dateStr.slice(5)})</span>
+                        <span>{selectedDay.displayDate} ({selectedDay.dateStr.slice(4, 10)})</span>
                       </div>
                       <span className={`text-xs ${TEXT.disabled}`}>
-                        {selectedDay.isFuture ? "Future day · Awaiting data" : "No calories logged"}
+                        No calories logged
                       </span>
                     </>
                   );
@@ -799,10 +829,10 @@ export function ProgressScreen({
                 return (
                   <>
                     <span className={`text-xs ${TEXT.tertiary} tracking-wide tabular-nums`}>
-                      Target: {targetCals.toLocaleString()} kcal / day
+                      Target: {roundedTargetCals.toLocaleString()} kcal / day
                     </span>
-                    <span className={`text-xs ${TEXT.disabled} uppercase tracking-[0.06em] hidden sm:inline`}>
-                      Tap bar to inspect
+                    <span className={`text-[11px] ${TEXT.disabled} uppercase tracking-[0.06em]`}>
+                      Tap bar
                     </span>
                   </>
                 );
@@ -841,19 +871,18 @@ export function ProgressScreen({
                   style={{ bottom: `${Math.min(100, (targetCals / calorieGraphData.maxCals) * 100)}%` }} 
                 >
                   <div className={`absolute -top-3.5 right-0 text-right font-sans tracking-widest text-[8px] ${TEXT.tertiary}`}>
-                    TARGET {targetCals}
+                    TARGET {roundedTargetCals}
                   </div>
                   <div className={`absolute top-0 left-0 right-0 border-t border-dashed ${BORDER.strong}`} />
                 </div>
 
                 {calorieGraphData.arr.map((day, i) => {
-                   const heightPct = Math.min(100, Math.max(2, (day.calories / calorieGraphData.maxCals) * 100));
-                   const isOver = day.calories > targetCals + 100;
+                   const heightPct = Math.min(100, Math.max(2, (day.calories / (calorieGraphData.maxCals || 1)) * 100));
+                   const dayStatus = computeCalorieTargetStatus(day.calories, targetCals);
+                   const roundedDiff = Math.round(day.calories - targetCals);
                    const isSelected = selectedCalorieDate === day.dateStr;
                    const accessibleLabel = day.calories > 0
-                     ? `${day.displayDate}, ${day.calories} kilocalories, ${day.calories > targetCals ? `${day.calories - targetCals} over target` : `${targetCals - day.calories} under target`}`
-                     : day.isFuture
-                     ? `${day.displayDate}, future day`
+                     ? `${day.displayDate}, ${day.calories} kilocalories, ${roundedDiff === 0 ? "on target" : roundedDiff > 0 ? `${roundedDiff} over target` : `${Math.abs(roundedDiff)} under target`}`
                      : `${day.displayDate}, no data logged`;
 
                    return (
@@ -881,8 +910,10 @@ export function ProgressScreen({
                              className={`w-full max-w-[12px] sm:max-w-[16px] lg:max-w-[20px] rounded-t-sm transition-all duration-300 relative flex justify-center ${
                                isSelected ? 'ring-2 ring-[var(--text-primary)] shadow-[0_0_15px_var(--glow-white)]' : 'group-hover:scale-105'
                              } ${
-                               isOver 
-                                 ? `${COLOR.danger.solid} shadow-[0_0_15px_var(--color-danger-ring)]` 
+                               dayStatus === "over"
+                                 ? `${COLOR.danger.solid} shadow-[0_0_15px_var(--color-danger-ring)]`
+                                 : dayStatus === "on_target"
+                                 ? `${COLOR.success.solid} shadow-[0_0_12px_var(--ring-glow-success)]`
                                  : `${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`
                              }`}
                            >
@@ -907,9 +938,9 @@ export function ProgressScreen({
             </div>
 
             <div className={`mt-2 pt-4 border-t ${BORDER.hairline} flex flex-col gap-1.5`}>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className={TYPE.label}>Intake-Based Theoretical Rate</span>
-                <span className={`${FONT.body} tracking-wide ${projectedWeightChange === 'Insufficient data' ? `text-xs uppercase tracking-[0.08em] ${TEXT.tertiary}` : `text-xs ${TEXT.primary}`}`}>
+                <span className={`${FONT.body} tracking-wide ${projectedWeightChange.startsWith('Log 5+') ? `text-xs ${TEXT.tertiary}` : `text-xs ${TEXT.primary}`}`}>
                   {projectedWeightChange}
                 </span>
               </div>
@@ -941,54 +972,63 @@ export function ProgressScreen({
           <div className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} p-5 flex flex-col gap-4`}>
             {/* Protein */}
             <div className="flex flex-col gap-2">
-              <div className="flex justify-between items-center font-sans">
+              <div className="flex justify-between items-center font-sans gap-2">
                 <span className={`text-xs ${TEXT.secondary} font-medium`}>Protein</span>
-                <span className="text-xs tabular-nums">
-                  <span className={`${TEXT.primary} text-sm font-semibold`}>{formatScore(consumedPro)}g</span> <span className={TEXT.tertiary}>/ {formatScore(targetPro)}g</span>
-                </span>
+                <div className="flex items-center gap-2 text-xs tabular-nums">
+                  <span className={proteinStyle.text}>{formatMacroDelta(consumedPro, targetPro)}</span>
+                  <span>
+                    <span className={`${TEXT.primary} text-sm font-semibold`}>{formatScore(consumedPro)}g</span> <span className={TEXT.tertiary}>/ {formatScore(targetPro)}g</span>
+                  </span>
+                </div>
               </div>
               <div className={`w-full h-2.5 ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.full} overflow-hidden relative`}>
                 <motion.div 
                   initial={{ width: 0 }} 
                   animate={{ width: `${proPercent}%` }} 
                   transition={{ duration: 1, delay: 0.5 }}
-                  className={`h-full ${RADIUS.full} ${proteinBarColor}`}
+                  className={`h-full ${RADIUS.full} ${proteinStyle.bar}`}
                 />
               </div>
             </div>
 
             {/* Carbs */}
             <div className="flex flex-col gap-2">
-              <div className="flex justify-between items-center font-sans">
+              <div className="flex justify-between items-center font-sans gap-2">
                 <span className={`text-xs ${TEXT.secondary} font-medium`}>Carbs</span>
-                <span className="text-xs tabular-nums">
-                  <span className={`${TEXT.primary} text-sm font-semibold`}>{formatScore(consumedCarbs)}g</span> <span className={TEXT.tertiary}>/ {formatScore(targetCarbs)}g</span>
-                </span>
+                <div className="flex items-center gap-2 text-xs tabular-nums">
+                  <span className={carbStyle.text}>{formatMacroDelta(consumedCarbs, targetCarbs)}</span>
+                  <span>
+                    <span className={`${TEXT.primary} text-sm font-semibold`}>{formatScore(consumedCarbs)}g</span> <span className={TEXT.tertiary}>/ {formatScore(targetCarbs)}g</span>
+                  </span>
+                </div>
               </div>
               <div className={`w-full h-2.5 ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.full} overflow-hidden relative`}>
                 <motion.div 
                    initial={{ width: 0 }} 
                    animate={{ width: `${carbPercent}%` }} 
                    transition={{ duration: 1, delay: 0.6 }}
-                  className={`h-full ${RADIUS.full} ${carbBarColor}`}
+                  className={`h-full ${RADIUS.full} ${carbStyle.bar}`}
                 />
               </div>
             </div>
 
             {/* Fats */}
             <div className="flex flex-col gap-2">
-              <div className="flex justify-between items-center font-sans">
+              <div className="flex justify-between items-center font-sans gap-2">
                 <span className={`text-xs ${TEXT.secondary} font-medium`}>Fats</span>
-                <span className="text-xs tabular-nums">
-                  <span className={`${TEXT.primary} text-sm font-semibold`}>{formatScore(consumedFats)}g</span> <span className={TEXT.tertiary}>/ {formatScore(targetFats)}g</span>
-                </span>
+                <div className="flex items-center gap-2 text-xs tabular-nums">
+                  <span className={fatStyle.text}>{formatMacroDelta(consumedFats, targetFats)}</span>
+                  <span>
+                    <span className={`${TEXT.primary} text-sm font-semibold`}>{formatScore(consumedFats)}g</span> <span className={TEXT.tertiary}>/ {formatScore(targetFats)}g</span>
+                  </span>
+                </div>
               </div>
               <div className={`w-full h-2.5 ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.full} overflow-hidden relative`}>
                 <motion.div 
                    initial={{ width: 0 }} 
                    animate={{ width: `${fatPercent}%` }} 
                    transition={{ duration: 1, delay: 0.7 }}
-                  className={`h-full ${RADIUS.full} ${fatBarColor}`}
+                  className={`h-full ${RADIUS.full} ${fatStyle.bar}`}
                 />
               </div>
             </div>
@@ -1008,25 +1048,15 @@ export function ProgressScreen({
             <SectionHeading asTitle variant="neutral">
               Daily Sleep Log
             </SectionHeading>
-            {hasLoggedSleepToday ? (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); setSleepFormError(null); setShowSleepModal(true); }}
-                className={`${button("secondary", "sm")} uppercase tracking-[0.06em] whitespace-nowrap shrink-0`}
-                title="Edit or add sleep record"
-              >
-                Sleep Logged
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); setSleepFormError(null); setShowSleepModal(true); }}
-                className={`${button("secondary", "sm")} gap-1 uppercase tracking-[0.06em] whitespace-nowrap shrink-0`}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Add Record
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setSleepFormError(null); setShowSleepModal(true); }}
+              className={`${button("secondary", "sm")} gap-1 uppercase tracking-[0.06em] whitespace-nowrap shrink-0`}
+              title="Add sleep record"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Log
+            </button>
           </div>
 
           <div ref={sleepLogRef} className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} p-5 overflow-hidden relative group`}>
@@ -1040,7 +1070,7 @@ export function ProgressScreen({
                       <>
                         <div className={`flex items-center gap-1.5 text-xs ${TEXT.primary} font-medium`}>
                           <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-intelligence)] animate-pulse" />
-                          <span>{selectedDay.dayOfWeek} ({selectedDay.dateStr.slice(5)})</span>
+                          <span>{selectedDay.dayOfWeek} ({selectedDay.dateStr.slice(4, 10)})</span>
                         </div>
                         <div className={`flex items-center gap-2 text-xs font-semibold ${TEXT.primary} tabular-nums`}>
                           <span>{formatSleepTime(selectedDay.minutes)}</span>
@@ -1056,10 +1086,10 @@ export function ProgressScreen({
                   return (
                     <>
                       <div className={`flex items-center gap-1.5 text-xs ${TEXT.tertiary}`}>
-                        <span>{selectedDay.dayOfWeek} ({selectedDay.dateStr.slice(5)})</span>
+                        <span>{selectedDay.dayOfWeek} ({selectedDay.dateStr.slice(4, 10)})</span>
                       </div>
                       <span className={`text-xs ${TEXT.disabled}`}>
-                        {selectedDay.isFuture ? "Future day · Awaiting data" : "No sleep logged"}
+                        No sleep logged
                       </span>
                     </>
                   );
@@ -1067,10 +1097,10 @@ export function ProgressScreen({
                 return (
                   <>
                     <span className={`text-xs ${TEXT.tertiary} tracking-wide tabular-nums`}>
-                      Target: 8.0h / night (480 mins)
+                      Optimal: 7–9h / night (≥ 7h target)
                     </span>
-                    <span className={`text-xs ${TEXT.disabled} uppercase tracking-[0.06em] hidden sm:inline`}>
-                      Tap bar to inspect
+                    <span className={`text-[11px] ${TEXT.disabled} uppercase tracking-[0.06em]`}>
+                      Tap bar
                     </span>
                   </>
                 );
@@ -1092,8 +1122,8 @@ export function ProgressScreen({
                   {sleepGraphData.arr.map((day) => (
                     <tr key={day.dateStr}>
                       <td>{day.dayOfWeek} ({day.dateStr})</td>
-                      <td>{day.minutes > 0 ? formatSleepTime(day.minutes) : day.isFuture ? 'Future day' : 'No data logged'}</td>
-                      <td>8h 00m</td>
+                      <td>{day.minutes > 0 ? formatSleepTime(day.minutes) : 'No data logged'}</td>
+                      <td>7–9h</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1102,19 +1132,21 @@ export function ProgressScreen({
 
             <div className="relative h-40 pt-4 pb-8 flex items-end justify-between space-x-1">
               <div className="absolute inset-x-0 bottom-8 top-4 flex items-end justify-between">
-                {/* Target Line at 8.0h (480 mins, label anchored on right) */}
+                {/* Optimal 7–9h sleep band + 7.0h minimum reference line */}
                 <div
-                  className="absolute left-0 right-0 z-0 pointer-events-none"
-                  style={{ bottom: `${(480 / Math.max(480, sleepGraphData.maxMins)) * 100}%` }}
+                  className="absolute left-0 right-0 z-0 pointer-events-none bg-[var(--color-success-tint)] opacity-45 border-t border-b border-dashed border-[var(--color-success-border)]"
+                  style={{
+                    bottom: `${(420 / Math.max(540, sleepGraphData.maxMins)) * 100}%`,
+                    height: `${(120 / Math.max(540, sleepGraphData.maxMins)) * 100}%`,
+                  }}
                 >
-                  <div className={`absolute -top-3.5 right-0 text-right font-sans tracking-widest text-[8px] ${TEXT.tertiary}`}>
-                    TARGET 8h
+                  <div className={`absolute bottom-0.5 right-0 text-right font-sans tracking-widest text-[8px] ${COLOR.success.text} pr-0.5`}>
+                    MIN 7h (7–9h)
                   </div>
-                  <div className={`absolute top-0 left-0 right-0 border-t border-dashed ${BORDER.strong}`} />
                 </div>
 
                 {sleepGraphData.arr.map((day, i) => {
-                  const maxM = Math.max(480, sleepGraphData.maxMins);
+                  const maxM = Math.max(540, sleepGraphData.maxMins);
                   const heightPct = day.minutes > 0 ? Math.min(100, Math.max(4, (day.minutes / maxM) * 100)) : 0;
                   const isSelected = selectedSleepDate === day.dateStr;
                   const accessibleLabel = day.minutes > 0
@@ -1177,7 +1209,10 @@ export function ProgressScreen({
               <div className={`mt-2 pt-4 border-t ${BORDER.hairline} flex justify-center`}>
                 <button
                   onClick={() => {
-                    if (showSleepList) setSleepHistoryLimit(HISTORY_PAGE_SIZE);
+                    if (showSleepList) {
+                      setSleepHistoryLimit(HISTORY_PAGE_SIZE);
+                      setConfirmDeleteSleepId(null);
+                    }
                     setShowSleepList(!showSleepList);
                   }}
                   className={`flex items-center justify-center gap-1.5 w-full p-3 ${RADIUS.md} ${SURFACE.hover} border ${BORDER.default} hover:border-[var(--border-strong)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}
@@ -1199,16 +1234,45 @@ export function ProgressScreen({
                 >
                   {visibleSleepHistory.map((log) => (
                     <div key={log.id} className={`p-4 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-2`}>
-                      <div className="flex justify-between items-center">
-                        <div className="flex items-center gap-2">
+                      <div className="flex justify-between items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                           <Moon className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
-                          <span className={`text-sm ${TEXT.primary} font-medium`}>{new Date(log.timestamp).toLocaleDateString()}</span>
+                          <span className={`text-sm ${TEXT.primary} font-medium truncate`}>
+                            {new Date(log.timestamp).toLocaleDateString()} · {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2 shrink-0">
                           <span className={`text-xs ${TEXT.tertiary} ${FONT.body} tabular-nums`}>{formatSleepTime(log.totalMinutes)}</span>
-                          <button onClick={() => onDeleteSleepLog(log.id)} className={`${TEXT.disabled} hover:text-[var(--color-danger-text)] transition-colors p-2 -m-2`}>
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {confirmDeleteSleepId === log.id ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteSleepId(null)}
+                                className={`text-[11px] px-2 py-1 ${RADIUS.sm} border ${BORDER.default} ${TEXT.secondary} hover:text-[var(--text-primary)]`}
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onDeleteSleepLog(log.id);
+                                  setConfirmDeleteSleepId(null);
+                                }}
+                                className={`text-[11px] px-2 py-1 ${RADIUS.sm} ${COLOR.danger.tint} border ${COLOR.danger.border} ${COLOR.danger.text} font-semibold`}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              aria-label="Delete sleep log"
+                              onClick={() => setConfirmDeleteSleepId(log.id)}
+                              className={`${TEXT.disabled} hover:text-[var(--color-danger-text)] transition-colors p-2 -m-2`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
                       <div className="flex justify-between items-center">
@@ -1235,12 +1299,9 @@ export function ProgressScreen({
             </AnimatePresence>
 
             {sleepLogs.length === 0 && (
-              <div className={`p-4 mt-2 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-2`}>
-                <Moon className={`w-4 h-4 ${TEXT.disabled}`} />
-                <p className={TYPE.body.secondary}>
-                  No sleep records logged yet.
-                </p>
-              </div>
+              <p className={`mt-2 pt-3 border-t ${BORDER.hairline} text-center ${TYPE.body.secondary}`}>
+                No sleep logged yet — tap Add Log to start your 7-day baseline.
+              </p>
             )}
           </div>
         </motion.div>
@@ -1260,36 +1321,26 @@ export function ProgressScreen({
             <SectionHeading asTitle variant="neutral">
               Weekly Weight Trend
             </SectionHeading>
-            {hasLoggedWeightThisWeek ? (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setWeightValue(toDisplayWeight(Math.round(answers.weight) || 75));
-                  setWeightFormError(null);
-                  setShowWeightModal(true);
-                }}
-                className={`${button("secondary", "sm")} uppercase tracking-[0.06em] whitespace-nowrap shrink-0`}
-                title="Edit or add weight log"
-              >
-                Weight Logged
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setWeightValue(toDisplayWeight(Math.round(answers.weight) || 75));
-                  setWeightFormError(null);
-                  setShowWeightModal(true);
-                }}
-                className={`${button("secondary", "sm")} gap-1 uppercase tracking-[0.06em] whitespace-nowrap shrink-0`}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Add Record
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setWeightValue(toDisplayWeight(getLatestLoggedWeightKg()));
+                setWeightFormError(null);
+                setShowWeightModal(true);
+              }}
+              className={`${button("secondary", "sm")} gap-1 uppercase tracking-[0.06em] whitespace-nowrap shrink-0`}
+              title="Add weight record"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Log
+            </button>
           </div>
+          {currentWeekWeighIns > 0 && currentWeekWeighIns < 3 && (
+            <p className={`text-xs ${TEXT.tertiary} -mt-1.5`}>
+              {currentWeekWeighIns} logged this week · log 3+ for trend
+            </p>
+          )}
 
           <div ref={weightLogRef} className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} p-5 overflow-hidden relative group`}>
             {/* Header Inspection Banner (fixed h-7 to prevent CLS) */}
@@ -1327,10 +1378,10 @@ export function ProgressScreen({
                 return (
                   <>
                     <span className={`text-xs ${TEXT.tertiary} tracking-wide`}>
-                      7-Week Historical Trend · Unit: {weightUnitLabel}
+                      7-Week Trend · {weightUnitLabel}
                     </span>
-                    <span className={`text-xs ${TEXT.disabled} uppercase tracking-[0.06em] hidden sm:inline`}>
-                      Tap bar to inspect
+                    <span className={`text-[11px] ${TEXT.disabled} uppercase tracking-[0.06em]`}>
+                      Tap bar
                     </span>
                   </>
                 );
@@ -1362,16 +1413,16 @@ export function ProgressScreen({
 
             <div className="relative h-40 pt-4 pb-8 flex items-end justify-between space-x-1">
               <div className="absolute inset-x-0 bottom-8 top-4 flex items-end justify-between">
-                {/* Optional Target Weight Line when target is within chart range */}
-                {answers.targetWeight != null && isFinite(answers.targetWeight) && answers.targetWeight >= weightGraphData.minW && answers.targetWeight <= weightGraphData.maxW && (
+                {/* Optional Target Weight Line from active biomechanics protocol */}
+                {biomechanics.targetWeight != null && isFinite(biomechanics.targetWeight) && biomechanics.targetWeight >= weightGraphData.minW && biomechanics.targetWeight <= weightGraphData.maxW && (
                   <div
                     className="absolute left-0 right-0 z-0 pointer-events-none"
                     style={{
-                      bottom: `${weightGraphData.maxW === weightGraphData.minW ? 50 : 10 + Math.max(0, Math.min(1, (answers.targetWeight - weightGraphData.minW) / (weightGraphData.maxW - weightGraphData.minW))) * 90}%`
+                      bottom: `${weightGraphData.maxW === weightGraphData.minW ? 50 : 10 + Math.max(0, Math.min(1, (biomechanics.targetWeight - weightGraphData.minW) / (weightGraphData.maxW - weightGraphData.minW))) * 90}%`
                     }}
                   >
                     <div className={`absolute -top-3.5 right-0 text-right font-sans tracking-widest text-[8px] ${TEXT.tertiary} pr-1`}>
-                      GOAL {formatWeightPref(answers.targetWeight)}
+                      GOAL {formatWeightPref(biomechanics.targetWeight)}
                     </div>
                     <div className={`absolute top-0 left-0 right-0 border-t border-dashed ${BORDER.strong}`} />
                   </div>
@@ -1456,7 +1507,10 @@ export function ProgressScreen({
               <div className={`mt-2 pt-4 border-t ${BORDER.hairline} flex justify-center`}>
                 <button
                   onClick={() => {
-                    if (showWeightList) setWeightHistoryLimit(HISTORY_PAGE_SIZE);
+                    if (showWeightList) {
+                      setWeightHistoryLimit(HISTORY_PAGE_SIZE);
+                      setConfirmDeleteWeightId(null);
+                    }
                     setShowWeightList(!showWeightList);
                   }}
                   className={`flex items-center justify-center gap-1.5 w-full p-3 ${RADIUS.md} ${SURFACE.hover} border ${BORDER.default} hover:border-[var(--border-strong)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}
@@ -1478,16 +1532,45 @@ export function ProgressScreen({
                 >
                   {visibleWeightHistory.map((log) => (
                     <div key={log.id} className={`p-4 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-2`}>
-                      <div className="flex justify-between items-center">
-                        <div className="flex items-center gap-2">
+                      <div className="flex justify-between items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                           <Scale className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
-                          <span className={`text-sm ${TEXT.primary} font-medium`}>{new Date(log.timestamp).toLocaleDateString()}</span>
+                          <span className={`text-sm ${TEXT.primary} font-medium truncate`}>
+                            {new Date(log.timestamp).toLocaleDateString()} · {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2 shrink-0">
                           <span className={`text-xs ${TEXT.tertiary} ${FONT.body} tabular-nums`}>{formatWeightPref(log.weight)}</span>
-                          <button onClick={() => onDeleteWeightLog(log.id)} className={`${TEXT.disabled} hover:text-[var(--color-danger-text)] transition-colors p-2 -m-2`}>
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {confirmDeleteWeightId === log.id ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteWeightId(null)}
+                                className={`text-[11px] px-2 py-1 ${RADIUS.sm} border ${BORDER.default} ${TEXT.secondary} hover:text-[var(--text-primary)]`}
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onDeleteWeightLog(log.id);
+                                  setConfirmDeleteWeightId(null);
+                                }}
+                                className={`text-[11px] px-2 py-1 ${RADIUS.sm} ${COLOR.danger.tint} border ${COLOR.danger.border} ${COLOR.danger.text} font-semibold`}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              aria-label="Delete weight log"
+                              onClick={() => setConfirmDeleteWeightId(log.id)}
+                              className={`${TEXT.disabled} hover:text-[var(--color-danger-text)] transition-colors p-2 -m-2`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1511,39 +1594,15 @@ export function ProgressScreen({
             </AnimatePresence>
 
             {weightLogs.length === 0 && (
-              <div className={`p-4 mt-2 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-2`}>
-                <Scale className={`w-4 h-4 ${TEXT.disabled}`} />
-                <p className={TYPE.body.secondary}>
-                  No weight records logged yet.
-                </p>
-              </div>
+              <p className={`mt-2 pt-3 border-t ${BORDER.hairline} text-center ${TYPE.body.secondary}`}>
+                No weigh-ins yet — log 3+ days across 4+ days to unlock your weekly pace.
+              </p>
             )}
           </div>
         </motion.div>
 
       </div>
-  ), [
-    answers,
-    foodLogs,
-    sleepLogs,
-    weightLogs,
-    onScroll,
-    currentTime,
-    showSleepList,
-    showWeightList,
-    todayLogs,
-    visibleSleepHistory,
-    visibleWeightHistory,
-    hasLoggedWeightThisWeek,
-    hasLoggedSleepToday,
-    adherence,
-    selectedCalorieDate,
-    selectedSleepDate,
-    selectedWeekKey,
-    onDeleteWeightLog,
-    onDeleteSleepLog,
-    planVsRealityPresentation,
-  ]);
+  );
 
   if (!metrics) return <div className={`flex flex-col h-full ${BACKGROUND.canvas}`} />;
 

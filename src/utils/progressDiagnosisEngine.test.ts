@@ -824,5 +824,52 @@ describe('Group 8 — Progress Diagnosis Directive Action & Calorie Isolation', 
     expect((result as any).calorieAdjustment).toBeUndefined();
     expect((result as any).adjustedCalories).toBeUndefined();
   });
+
+  it('7. Critical energy_intake warning takes precedence over fasterThanPlan on a Cut crash diet', () => {
+    const result = run({
+      recoveryData: makeRD({
+        avgDailyCals: 1200,
+        ratePct: -1.5,
+        weeklyWeightDelta: -1.2,
+        expMinPct: -1.0,
+        expMaxPct: -0.3,
+        warnings: [
+          {
+            category: 'energy_intake',
+            title: 'Severe Caloric Intake Deficit',
+            severity: 'critical',
+            message: 'Averaging 1200 kcal/day against a 2000 kcal target.',
+          },
+        ],
+      }),
+      adaptiveTargetReview: makeAR({ severity: 'AMBER' }),
+      recommendedStrategy: 'Cut',
+      targetCalories: 2000,
+      targetProteinGrams: 150,
+    });
+
+    expect(result.diagnosis).toBe('Intake Off Target');
+    expect(result.diagnosis).not.toBe('Trend Ahead of Plan');
+    expect(result.confidence).toBe('High');
+  });
+
+  it('8. Counts distinct adherence days for loggedWeightDays instead of raw entry count', () => {
+    const dayStr = 'Mon Aug 10 2026';
+    const ts = Date.UTC(2026, 7, 10, 12, 0, 0);
+    const result = run({
+      recoveryData: makeRD({
+        recentWeight: [
+          { id: 'w1', weight: 80.0, timestamp: ts, adherenceDay: dayStr },
+          { id: 'w2', weight: 80.3, timestamp: ts + 3600000, adherenceDay: dayStr },
+        ] as any,
+      }),
+      adaptiveTargetReview: makeAR({ isAvailable: false, severity: 'GRAY', evidenceLoggedDays: 'Logged days: 2/28' }),
+      recommendedStrategy: 'Cut',
+      targetCalories: 2000,
+      targetProteinGrams: 150,
+    });
+
+    expect(result.signal).toBe('Logged weigh-ins: 1 · Logged days: 2/28');
+  });
 });
 
