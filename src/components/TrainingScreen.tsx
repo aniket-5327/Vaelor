@@ -8,7 +8,7 @@
  * docs/project/CLAUDE_MEMORY.md Session 7 for the original architecture spec.
  */
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { motion } from "motion/react";
 import { Search, LayoutTemplate, History, ChevronRight, ChevronDown, Plus, Lock, Trash2, X, Dumbbell } from "lucide-react";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
@@ -25,7 +25,7 @@ import { resolveExerciseByNameOrAlias, resolveExerciseOrFallback } from "../util
 import { getCachedPaidEntitlementVerification } from "../utils/revenuecat";
 import { formatSetCount } from "../utils/formatters";
 import { normalizeWorkoutFrequency } from "../utils/bioCalculators";
-import { resolveAdherenceDay } from "../utils/timeTracker";
+import { resolveAdherenceDay, shiftCalendarDays } from "../utils/timeTracker";
 import { getExerciseLoadMetadata, formatExerciseLoadsSummary, type LoadUnit } from "../utils/trainingLoadMetadata";
 import { CALIBRATION_UNLOCK_COPY, type RecoveryData } from "../utils/recoveryEngine";
 import type { ProgressDiagnosisResult } from "../utils/progressDiagnosisEngine";
@@ -36,13 +36,14 @@ import { WorkoutLogModal } from "./Training/WorkoutLogModal";
 import { TemplateSessionModal } from "./Training/TemplateSessionModal";
 import { SectionHeading } from "./SectionHeading";
 import { AmbientPageGlow } from "./AmbientPageGlow";
+import { useBackHandler } from "../utils/backButtonRegistry";
 
 interface TrainingScreenProps {
   answers: OnboardingAnswers;
   workoutLogs: WorkoutLog[];
   workoutTemplates: WorkoutTemplate[];
-  onAddWorkoutLog: (log: WorkoutLog) => void;
-  onAddWorkoutTemplate: (template: WorkoutTemplate) => void;
+  onAddWorkoutLog: (log: WorkoutLog) => Promise<boolean>;
+  onAddWorkoutTemplate: (template: WorkoutTemplate) => Promise<boolean>;
   onDeleteWorkoutLog: (id: string) => void;
   onDeleteWorkoutTemplate: (id: string) => void;
   /** Recovery/Progress context feeding the set-recommendation engine. */
@@ -101,16 +102,36 @@ export function TrainingScreen({
     [workoutLogs]
   );
 
-  const handleLogSaved = (log: WorkoutLog) => {
-    onAddWorkoutLog(log);
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
+  useEffect(() => {
+    const interval = setInterval(() => setCurrentTime(Date.now()), 60000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleLogSaved = async (log: WorkoutLog): Promise<boolean> => {
+    setCurrentTime(Date.now());
+    const saved = await onAddWorkoutLog(log);
+    if (!saved) return false;
+    setCurrentTime(Date.now());
     setLoggingExercise(null);
     setFlow(null);
+    return true;
   };
 
-  const handleTemplateLogged = (logs: WorkoutLog[]) => {
-    logs.forEach(onAddWorkoutLog);
+  const handleTemplateLogged = async (logs: WorkoutLog[]): Promise<boolean | string> => {
+    setCurrentTime(Date.now());
+    let loggedCount = 0;
+    for (const log of logs) {
+      const saved = await onAddWorkoutLog(log);
+      if (!saved) {
+        return `Logged ${loggedCount} of ${logs.length} exercises — stopped on "${log.exerciseName}". Check health data consent in Profile ▸ Settings and device storage.`;
+      }
+      loggedCount += 1;
+    }
+    setCurrentTime(Date.now());
     setLoggingTemplate(null);
     setFlow(null);
+    return true;
   };
 
   const isStale = Boolean(recoveryData?.isStale);
@@ -119,12 +140,11 @@ export function TrainingScreen({
   const calibrationRequired = recoveryData?.calibrationRequiredDays ?? 7;
   const weightUnit: LoadUnit = answers.weightUnit === "lbs" ? "lbs" : "kg";
 
-  const [currentTime] = useState(() => Date.now());
   const rawIntended = normalizeWorkoutFrequency(answers.activityLevel);
   const intendedFrequency = typeof rawIntended === "number" && Number.isFinite(rawIntended) ? rawIntended : 3;
   const weeklyWorkoutDays = useMemo(() => {
-    const oneWeekAgoTs = currentTime - 7 * 24 * 60 * 60 * 1000;
-    const recent = workoutLogs.filter((w) => w.timestamp >= oneWeekAgoTs && w.timestamp < currentTime);
+    const oneWeekAgoTs = shiftCalendarDays(currentTime, -7);
+    const recent = workoutLogs.filter((w) => w.timestamp >= oneWeekAgoTs && w.timestamp <= currentTime);
     return countDistinctWorkoutDays(recent);
   }, [workoutLogs, currentTime]);
   const allTimeWorkoutDays = useMemo(() => countDistinctWorkoutDays(workoutLogs), [workoutLogs]);
@@ -293,9 +313,10 @@ export function TrainingScreen({
       )}
       {flow === "templates" && showBuilder && (
         <WorkoutTemplateBuilder
-          onSave={(template) => {
-            onAddWorkoutTemplate(template);
-            setShowBuilder(false);
+          onSave={async (template) => {
+            const saved = await onAddWorkoutTemplate(template);
+            if (saved) setShowBuilder(false);
+            return saved;
           }}
           onCancel={() => setShowBuilder(false)}
         />
@@ -363,6 +384,15 @@ interface TemplateListSheetProps {
 }
 
 function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, onDelete, onCancel }: TemplateListSheetProps) {
+  useBackHandler(true, onCancel);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onCancel]);
+
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   return (
@@ -377,7 +407,9 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, 
             Workout Templates · <span className="tabular-nums">{templates.length}/10</span>
           </SectionHeading>
           <button
+            type="button"
             onClick={onCancel}
+            aria-label="Close workout templates"
             className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
           >
             <X className="w-4 h-4" />
@@ -482,6 +514,15 @@ interface RecentWorkoutsSheetProps {
 }
 
 function RecentWorkoutsSheet({ logs, weightUnit, onSelectExercise, onDelete, onCancel }: RecentWorkoutsSheetProps) {
+  useBackHandler(true, onCancel);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onCancel]);
+
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const exerciseMetaMap = useMemo(() => {
     const map = new Map<string, ReturnType<typeof getExerciseLoadMetadata>>();
@@ -504,7 +545,9 @@ function RecentWorkoutsSheet({ logs, weightUnit, onSelectExercise, onDelete, onC
         <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
           <SectionHeading asTitle variant="neutral">Recent Workouts</SectionHeading>
           <button
+            type="button"
             onClick={onCancel}
+            aria-label="Close recent workouts"
             className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
           >
             <X className="w-4 h-4" />

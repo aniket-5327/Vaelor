@@ -11,7 +11,7 @@ import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WorkoutLog, type Activ
 import { runPhysiqueCore, normalizeWorkoutFrequency, CADENCE_CAPTIONS } from "../utils/bioCalculators";
 import { parseTimelineWeeks } from "../utils/protocolRiskEngine";
 import { LBS_PER_KG, formatWeightWithUnit, formatWeightRate, formatPlannedPace, formatPercentage } from "../utils/formatters";
-import { resolveAdherenceDay } from "../utils/timeTracker";
+import { resolveAdherenceDay, shiftCalendarDays } from "../utils/timeTracker";
 import { computeRecoveryData, getRecoveryPresentationState, type RecoveryData } from "../utils/recoveryEngine";
 import { computeDailyNutrientTotals, computeCalorieTargetStatus, isProteinOnTarget } from "../utils/nutritionCalculators";
 import { TYPE, FONT, NUMERIC } from "../styles/typography";
@@ -206,7 +206,7 @@ export default function ResultsDashboard({
   // Adherence-day clock tick — catches 4:30 AM rollover while dashboard is left open
   const [currentTime, setCurrentTime] = useState(Date.now());
   useEffect(() => {
-    const interval = setInterval(() => setCurrentTime(Date.now()), 300000);
+    const interval = setInterval(() => setCurrentTime(Date.now()), 60000);
     return () => clearInterval(interval);
   }, []);
 
@@ -335,8 +335,8 @@ export default function ResultsDashboard({
 
   const rawIntended = normalizeWorkoutFrequency(initialAnswers.activityLevel);
   const intendedFrequency = typeof rawIntended === "number" && Number.isFinite(rawIntended) ? rawIntended : 3;
-  const oneWeekAgoTs = currentTime - 7 * 24 * 60 * 60 * 1000;
-  const validRecentWorkouts = (workoutLogs ?? []).filter(w => w.timestamp >= oneWeekAgoTs && w.timestamp < currentTime);
+  const oneWeekAgoTs = shiftCalendarDays(currentTime, -7);
+  const validRecentWorkouts = (workoutLogs ?? []).filter(w => w.timestamp >= oneWeekAgoTs && w.timestamp <= currentTime);
   const weeklyWorkouts = new Set(validRecentWorkouts.map(w => resolveAdherenceDay(w))).size;
 
   const workoutCardState = React.useMemo(

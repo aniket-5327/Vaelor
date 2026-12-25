@@ -37,7 +37,7 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 interface MealTemplatesPageProps {
   answers?: unknown;
   templates?: MealTemplate[];
-  onAddTemplate?: (template: MealTemplate) => void;
+  onAddTemplate?: (template: MealTemplate) => Promise<boolean> | void;
   onDeleteTemplate?: (id: string) => void;
   onAddFoodLog: (log: FoodLog) => Promise<boolean> | void;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
@@ -153,7 +153,7 @@ export function MealTemplatesPage({
 
       if (failedItemName) {
         setLogError(
-          `Logged ${loggedCount} of ${template.items.length} ingredients — failed on "${failedItemName}". Check your connection or daily limit.`
+          `Logged ${loggedCount} of ${template.items.length} ingredients — stopped on "${failedItemName}". Check health data consent in Profile ▸ Settings, your daily logging limit, or device storage.`
         );
       } else {
         setLoggedSuccessId(template.id);
@@ -169,9 +169,11 @@ export function MealTemplatesPage({
     }
   };
 
-  const handleSaveNewTemplate = (template: MealTemplate) => {
-    onAddTemplate?.(template);
+  const handleSaveNewTemplate = async (template: MealTemplate): Promise<boolean> => {
+    const result = await onAddTemplate?.(template);
+    if (result === false) return false;
     setShowBuilder(false);
+    return true;
   };
 
   const handleBackToNutrition = () => {

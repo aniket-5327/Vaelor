@@ -1,3 +1,4 @@
+import { useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { BACKGROUND, BORDER, TEXT } from "../../styles/colors";
@@ -43,6 +44,23 @@ const DOCS: Record<LegalDoc, { title: string; html: string }> = {
 export function LegalPage({ doc }: LegalPageProps) {
   const navigate = useNavigate();
 
+  const handleBack = useCallback(() => {
+    const historyIdx = (window.history.state as { idx?: number } | null)?.idx;
+    if ((typeof historyIdx === "number" && historyIdx > 0) || window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate("/");
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handleBack();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleBack]);
+
   const { title, html } = DOCS[doc] ?? DOCS.privacy;
 
   return (
@@ -53,7 +71,8 @@ export function LegalPage({ doc }: LegalPageProps) {
         className={`flex items-center gap-3 px-4 pb-4 border-b ${BORDER.hairline} ${BACKGROUND.raisedBlur} backdrop-blur-md shrink-0`}
       >
         <button
-          onClick={() => navigate(-1)}
+          type="button"
+          onClick={handleBack}
           className={`text-xs uppercase tracking-wider ${TEXT.disabled} hover:${TEXT.primary} transition-colors flex items-center gap-1`}
         >
           <ArrowLeft className="w-3.5 h-3.5" />

@@ -9,7 +9,7 @@ import { useBackHandler } from "../utils/backButtonRegistry";
 
 export interface DailySleepCheckInModalProps {
   userName?: string;
-  onSave: (log: SleepLog) => void | Promise<void>;
+  onSave: (log: SleepLog) => Promise<boolean> | boolean | void;
   onDismiss: () => void;
 }
 
@@ -48,6 +48,7 @@ export function DailySleepCheckInModal({
   const [qualityRating, setQualityRating] = useState<SleepQualityRating>(3);
   const [isSaving, setIsSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const isSavingRef = useRef(false);
 
   const { formattedText, totalMinutes } = formatSleepDuration(durationHours);
@@ -58,23 +59,31 @@ export function DailySleepCheckInModal({
     if (isSavingRef.current || !isValidDuration) return;
     isSavingRef.current = true;
     setIsSaving(true);
+    setSaveError(null);
 
+    const now = Date.now();
     const log: SleepLog = {
-      id: Date.now().toString(),
+      id: `${now}_${Math.random().toString(36).slice(2, 6)}`,
       totalMinutes,
       quality: qualityInfo.mappedQuality,
-      timestamp: Date.now(),
+      timestamp: now,
     };
 
-    setShowSuccess(true);
-    setTimeout(async () => {
-      try {
-        await onSave(log);
-      } finally {
-        isSavingRef.current = false;
-        setIsSaving(false);
+    try {
+      const result = await onSave(log);
+      if (result === false) {
+        setSaveError(
+          "Could not save sleep log. Check health data consent in Profile ▸ Settings and device storage, then try again."
+        );
+        return;
       }
-    }, 700);
+      setShowSuccess(true);
+    } catch {
+      setSaveError("Could not save sleep log. Please try again.");
+    } finally {
+      isSavingRef.current = false;
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -191,6 +200,14 @@ export function DailySleepCheckInModal({
 
         {/* Action Buttons */}
         <div className="flex flex-col gap-2 pt-2 relative z-10">
+          {saveError && (
+            <div
+              role="alert"
+              className={`p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text} leading-relaxed`}
+            >
+              {saveError}
+            </div>
+          )}
           <button
             type="button"
             onClick={handleSave}

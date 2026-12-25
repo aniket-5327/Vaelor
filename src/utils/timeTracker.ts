@@ -32,3 +32,25 @@ export function isLogOnAdherenceDay(
 ): boolean {
   return resolveAdherenceDay(log) === getAdherenceDateStr(referenceTimestamp);
 }
+
+/**
+ * Exact calendar-day delta between two local Dates or timestamps using local
+ * midnights, safe across 23h DST spring-forward and 25h fall-back transitions.
+ */
+export function calendarDaysBetween(from: Date | number, to: Date | number): number {
+  const fromD = typeof from === "number" ? new Date(from) : from;
+  const toD = typeof to === "number" ? new Date(to) : to;
+  const fromMid = new Date(fromD.getFullYear(), fromD.getMonth(), fromD.getDate()).getTime();
+  const toMid = new Date(toD.getFullYear(), toD.getMonth(), toD.getDate()).getTime();
+  return Math.round((toMid - fromMid) / (24 * 60 * 60 * 1000));
+}
+
+/**
+ * Shifts a timestamp by `days` calendar days while preserving local wall-clock
+ * time across DST spring-forward (23h) and fall-back (25h) boundaries.
+ */
+export function shiftCalendarDays(timestamp: number, days: number): number {
+  const d = new Date(timestamp);
+  d.setDate(d.getDate() + days);
+  return d.getTime();
+}

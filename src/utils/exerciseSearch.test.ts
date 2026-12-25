@@ -255,6 +255,35 @@ describe("exerciseSearch & Normalization Test Suite", () => {
       expect(EXERCISE_SYNONYM_MAP["bb"]).toBeDefined();
     });
 
+    it("matches synonyms on whole tokens only so cable/lateral/flat/plate do not leak ab/lat exercises", () => {
+      const cableHits = searchExercises("cable", { limit: 100 });
+      expect(cableHits.length).toBeGreaterThan(0);
+      expect(
+        cableHits.every((e) => {
+          const hay = `${e.name} ${e.equipment} ${e.muscleGroup} ${(e.aliases ?? []).join(" ")}`.toLowerCase();
+          return hay.includes("cable");
+        })
+      ).toBe(true);
+
+      const lateralHits = searchExercises("lateral", { limit: 100 });
+      expect(lateralHits.length).toBeGreaterThan(0);
+      expect(lateralHits.some((e) => e.name.toLowerCase().includes("lat pulldown"))).toBe(false);
+
+      const flatHits = searchExercises("flat", { limit: 100 });
+      expect(flatHits.length).toBeGreaterThan(0);
+      expect(flatHits.some((e) => e.name.toLowerCase().includes("lat pulldown"))).toBe(false);
+
+      const plateHits = searchExercises("plate", { limit: 100 });
+      expect(plateHits.length).toBeGreaterThan(0);
+      expect(plateHits.some((e) => e.name.toLowerCase().includes("lat pulldown"))).toBe(false);
+
+      const absHits = searchExercises("abs", { limit: 100 });
+      expect(absHits.some((e) => e.muscleGroup === "Core")).toBe(true);
+
+      const latHits = searchExercises("lat", { limit: 100 });
+      expect(latHits.some((e) => e.name.toLowerCase().includes("lat pulldown"))).toBe(true);
+    });
+
     it("verifies TRAINING_DATABASE has valid movements", () => {
       expect(TRAINING_DATABASE.length).toBe(382);
       expect(TRAINING_DATABASE.every((e) => Boolean(e.name && e.muscleGroup && e.equipment))).toBe(true);

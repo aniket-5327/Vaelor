@@ -16,6 +16,7 @@ import { NISearchBox } from "./NISearchBox";
 import { NumericInput } from "./NumericInput";
 import { calcNI } from "../utils/niHelpers";
 import { formatScore } from "../utils/formatters";
+import { MAX_LOG_CALORIES, MAX_LOG_MACRO_GRAMS } from "../utils/storageSync";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { FONT, NUMERIC, TYPE } from "../styles/typography";
@@ -24,14 +25,11 @@ import { SectionHeading } from "./SectionHeading";
 import { useBackHandler } from "../utils/backButtonRegistry";
 
 interface TemplateBuilderOverlayProps {
-  onSave: (template: MealTemplate) => void;
+  onSave: (template: MealTemplate) => Promise<boolean> | boolean | void;
   onCancel: () => void;
 }
 
 export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOverlayProps) {
-  // Register Android back handler — Back dismisses this overlay, not the route.
-  useBackHandler(true, onCancel);
-
   // ── Builder-isolated state (never touches ProgressScreen niSelected etc.) ──
   const [builderName, setBuilderName] = useState("");
   const [builderItems, setBuilderItems] = useState<TemplateItem[]>([]);
@@ -40,15 +38,33 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
   const [addingFood, setAddingFood] = useState(false);
   const [builderSelected, setBuilderSelected] = useState<NIFood | null>(null);
   const [builderQty, setBuilderQty] = useState<number | "">(100);
-  const [builderUnit, setBuilderUnit] = useState<"g" | "kg" | "serving" | "piece">("g");
+  const [builderUnit, setBuilderUnit] = useState<"g" | "serving" | "piece">("g");
+  const [itemError, setItemError] = useState<string | null>(null);
+
+  // Layered Back & Escape: selected food -> add-food sub-flow -> close builder.
+  const handleLayeredDismiss = React.useCallback(() => {
+    if (builderSelected) {
+      setBuilderSelected(null);
+      setItemError(null);
+      return;
+    }
+    if (addingFood) {
+      setAddingFood(false);
+      setItemError(null);
+      return;
+    }
+    onCancel();
+  }, [builderSelected, addingFood, onCancel]);
+
+  useBackHandler(true, handleLayeredDismiss);
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
+      if (e.key === "Escape") handleLayeredDismiss();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onCancel]);
+  }, [handleLayeredDismiss]);
 
   const builderSearchRef = useReactRef<HTMLDivElement>(null);
 
@@ -58,6 +74,7 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
   // through and create a duplicate template. The state below exists purely to
   // drive the button's `disabled` styling.
   const isSavingRef = useReactRef(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   // Reset unit and qty when a new food is selected from search
@@ -71,13 +88,12 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
   // Reset qty to a sensible default when unit changes
   React.useEffect(() => {
     if (builderUnit === "g") setBuilderQty(100);
-    else if (builderUnit === "kg") setBuilderQty(1);
     else if (builderUnit === "piece" || builderUnit === "serving") setBuilderQty(1);
   }, [builderUnit]);
 
   const builderQtyNum = typeof builderQty === "number" ? builderQty : 0;
   const builderQtyInvalid = builderQty !== "" && builderQtyNum <= 0;
-  const builderMaxQty = builderUnit === "kg" ? 20 : builderUnit === "g" ? 5000 : 100;
+  const builderMaxQty = builderUnit === "g" ? 5000 : 100;
 
   const builderPreview = React.useMemo(() => {
     if (!builderSelected || builderQtyNum <= 0 || !Number.isFinite(builderQtyNum)) return null;
@@ -104,6 +120,25 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
 
   const handleAddItem = () => {
     if (!builderSelected || !builderPreview || builderQtyNum <= 0) return;
+    const duplicate = builderItems.some(
+      (item) => item.food.name.trim().toLowerCase() === builderSelected.name.trim().toLowerCase()
+    );
+    if (duplicate) {
+      setItemError(`"${builderSelected.name}" is already in this template.`);
+      return;
+    }
+    if (
+      builderPreview.calories > MAX_LOG_CALORIES ||
+      builderPreview.protein > MAX_LOG_MACRO_GRAMS ||
+      builderPreview.carbs > MAX_LOG_MACRO_GRAMS ||
+      builderPreview.fat > MAX_LOG_MACRO_GRAMS
+    ) {
+      setItemError(
+        `Item exceeds maximum supported limits (${MAX_LOG_CALORIES.toLocaleString()} kcal or ${MAX_LOG_MACRO_GRAMS.toLocaleString()} g per macro).`
+      );
+      return;
+    }
+    setItemError(null);
     setBuilderItems((prev) => [...prev, { food: builderSelected, qty: builderQtyNum, unit: builderUnit }]);
     setBuilderSelected(null);
     setBuilderQty(100);
@@ -115,10 +150,11 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
     setBuilderItems((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (isSavingRef.current || !canSave) return;
     isSavingRef.current = true;
     setSaving(true);
+    setSaveError(null);
     const now = Date.now();
     const template: MealTemplate = {
       id: createTemplateId(),
@@ -128,7 +164,19 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
       items: builderItems,
       schemaVersion: SCHEMA_VERSION,
     };
-    onSave(template);
+    try {
+      const saved = await onSave(template);
+      if (saved === false) {
+        setSaveError(
+          "Could not save template. Check health data consent in Profile ▸ Settings and device storage, then try again."
+        );
+      }
+    } catch {
+      setSaveError("Could not save template. Please try again.");
+    } finally {
+      isSavingRef.current = false;
+      setSaving(false);
+    }
   };
 
   return (
@@ -314,6 +362,12 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                   </p>
                 )}
 
+                {itemError && (
+                  <div role="alert" className={`p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text}`}>
+                    {itemError}
+                  </div>
+                )}
+
                 {/* Macro preview */}
                 {builderPreview && (
                   <div className="grid grid-cols-4 gap-2">
@@ -385,6 +439,15 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {saveError && (
+          <div
+            role="alert"
+            className={`p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text} leading-relaxed`}
+          >
+            {saveError}
           </div>
         )}
 

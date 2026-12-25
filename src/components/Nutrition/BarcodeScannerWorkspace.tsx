@@ -42,7 +42,7 @@ import {
   configureScannerVideoElement,
   attachVideoReadiness,
 } from "../../utils/scannerReadiness";
-import { safeSetItem } from "../../utils/storageSync";
+import { safeSetItem, MAX_LOG_CALORIES, MAX_LOG_MACRO_GRAMS } from "../../utils/storageSync";
 import { tryConsumeUsage, getCachedUsage, isLimitReached } from "../../utils/usageLimits";
 import { UsageLimitSheet } from "../UsageLimitSheet";
 import { COLOR, SURFACE, BORDER, TEXT } from "../../styles/colors";
@@ -456,16 +456,11 @@ export const setCachedProduct = (
     return;
   }
   const envelope: BarcodeCacheEnvelope = { product, cachedAt: Date.now(), provenance };
-  try {
-    safeSetItem(`${BARCODE_LS_PREFIX}${barcode}`, JSON.stringify(envelope));
-  } catch (e) {
-    console.error("Error writing barcode cache", e);
+  const key = `${BARCODE_LS_PREFIX}${barcode}`;
+  const serialized = JSON.stringify(envelope);
+  if (!safeSetItem(key, serialized)) {
     pruneBarcodeCache();
-    try {
-      safeSetItem(`${BARCODE_LS_PREFIX}${barcode}`, JSON.stringify(envelope));
-    } catch {
-      // Degrade gracefully if storage full
-    }
+    safeSetItem(key, serialized);
   }
 };
 
@@ -531,18 +526,39 @@ export function BarcodeScannerWorkspace({
   const [scannedProduct, setScannedProduct] = useState<OFFProduct | null>(null);
   const [scannedQty, setScannedQty] = useState<number | string>(100);
   const [scannedUnit, setScannedUnit] = useState<"g" | "ml" | "serving" | "piece">("g");
+  const [scannedError, setScannedError] = useState<string | null>(null);
   const [loggingScanned, setLoggingScanned] = useState(false);
   const [showBarcodeLimitSheet, setShowBarcodeLimitSheet] = useState(false);
   const [isQuotaExhausted, setIsQuotaExhausted] = useState(false);
 
   const html5QrcodeRef = useRef<Html5Qrcode | null>(null);
+  const cleanupPromiseRef = useRef<Promise<void> | null>(null);
   const activeBarcodeRef = useRef<string | null>(null);
   const lookupAbortControllerRef = useRef<AbortController | null>(null);
   const isShuttingDownRef = useRef(false);
+  const isMountedRef = useRef(true);
   const scannedProductRef = useRef<OFFProduct | null>(null);
   scannedProductRef.current = scannedProduct;
   const showBarcodeLimitSheetRef = useRef(false);
   showBarcodeLimitSheetRef.current = showBarcodeLimitSheet;
+  const lookupTimedOutRef = useRef(false);
+  lookupTimedOutRef.current = lookupTimedOut;
+  const productNotFoundRef = useRef(false);
+  productNotFoundRef.current = productNotFound;
+  const isLookingUpRef = useRef(false);
+  isLookingUpRef.current = isLookingUp;
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      activeBarcodeRef.current = null;
+      if (lookupAbortControllerRef.current) {
+        lookupAbortControllerRef.current.abort();
+        lookupAbortControllerRef.current = null;
+      }
+    };
+  }, []);
 
   // Check if daily barcodeScan limit is exhausted before activating camera
   useEffect(() => {
@@ -578,8 +594,19 @@ export function BarcodeScannerWorkspace({
     [scannedProduct, scannedQty, scannedUnit]
   );
 
+  const parsedScannedQty = typeof scannedQty === "string" ? parseFloat(scannedQty) : scannedQty;
+  const scannedQtyInvalid = !Number.isFinite(parsedScannedQty) || parsedScannedQty <= 0;
+  const scannedOverLimits =
+    !!scannedPreview &&
+    (scannedPreview.calories > MAX_LOG_CALORIES ||
+      scannedPreview.protein > MAX_LOG_MACRO_GRAMS ||
+      scannedPreview.carbs > MAX_LOG_MACRO_GRAMS ||
+      scannedPreview.fat > MAX_LOG_MACRO_GRAMS);
+
   // Apply resolved product
   const applyScannedProduct = (product: OFFProduct) => {
+    if (!isMountedRef.current) return;
+    setScannedError(null);
     if (product.hasServingSize) {
       setScannedUnit("serving");
       setScannedQty(1);
@@ -591,6 +618,7 @@ export function BarcodeScannerWorkspace({
 
     if (!isVaelorPlus) {
       tryConsumeUsage("barcodeScan").then(({ allowed }) => {
+        if (!isMountedRef.current) return;
         if (!allowed) {
           setScannedProduct(null);
           setShowBarcodeLimitSheet(true);
@@ -621,7 +649,7 @@ export function BarcodeScannerWorkspace({
         getBundled: lookupBundledBarcode,
         getNative: lookupNativeBarcodeProduct,
         saveShared: OFF_BARCODE_RUNTIME_CONTAINMENT ? async () => {} : saveBarcodeCacheEntry,
-        isStillActive: () => activeBarcodeRef.current === barcode,
+        isStillActive: () => isMountedRef.current && !isShuttingDownRef.current && activeBarcodeRef.current === barcode,
         fetchLive: OFF_BARCODE_RUNTIME_CONTAINMENT
           ? async () => null
           : async (code) => {
@@ -694,6 +722,12 @@ export function BarcodeScannerWorkspace({
 
     const initScanner = async () => {
       if (!isOpen) return;
+
+      // Serialize rapid close/reopen so prior stop() finishes before a new start().
+      if (cleanupPromiseRef.current) {
+        await cleanupPromiseRef.current.catch(() => {});
+        if (!active || isShuttingDownRef.current) return;
+      }
 
       // Quota preflight: do not start camera if daily limit is reached
       if (!isVaelorPlus) {
@@ -874,6 +908,11 @@ export function BarcodeScannerWorkspace({
     return () => {
       active = false;
       isShuttingDownRef.current = true;
+      activeBarcodeRef.current = null;
+      if (lookupAbortControllerRef.current) {
+        lookupAbortControllerRef.current.abort();
+        lookupAbortControllerRef.current = null;
+      }
       if (detachReadiness) {
         detachReadiness();
         detachReadiness = null;
@@ -887,12 +926,37 @@ export function BarcodeScannerWorkspace({
       if (scanner) {
         const s = scanner;
         html5QrcodeRef.current = null;
-        setTimeout(() => {
-          doCleanup(s);
-        }, 0);
+        cleanupPromiseRef.current = doCleanup(s).finally(() => {
+          cleanupPromiseRef.current = null;
+        });
       }
     };
   }, [isOpen]);
+
+  // Web/desktop Escape handling matching native Android layered back dismissal
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (showBarcodeLimitSheetRef.current) {
+        setShowBarcodeLimitSheet(false);
+      } else if (scannedProductRef.current) {
+        setScannedProduct(null);
+        setScannedError(null);
+      } else if (productNotFoundRef.current) {
+        setProductNotFound(false);
+      } else if (lookupTimedOutRef.current) {
+        setLookupTimedOut(false);
+      } else if (isLookingUpRef.current) {
+        lookupAbortControllerRef.current?.abort();
+      } else {
+        isShuttingDownRef.current = true;
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
 
   // Native Android listeners: background pause and hardware back button
   useEffect(() => {
@@ -943,34 +1007,53 @@ export function BarcodeScannerWorkspace({
 
   const handleLogScannedProduct = async () => {
     if (!scannedProduct || !scannedPreview || loggingScanned) return;
-    setLoggingScanned(true);
 
-    const parsedQty = typeof scannedQty === "string" ? parseFloat(scannedQty) : scannedQty;
-    const qty = isNaN(parsedQty) || parsedQty <= 0 ? 1 : parsedQty;
+    if (scannedQtyInvalid) {
+      setScannedError("Enter a valid quantity greater than 0.");
+      return;
+    }
+    if (scannedOverLimits) {
+      setScannedError(
+        `Entry exceeds maximum supported limits (${MAX_LOG_CALORIES.toLocaleString()} kcal or ${MAX_LOG_MACRO_GRAMS.toLocaleString()} g per macro).`
+      );
+      return;
+    }
+
+    setLoggingScanned(true);
+    setScannedError(null);
+
+    const qty = parsedScannedQty;
     const label = `${scannedProduct.name} (${qty}${scannedUnit})`;
 
+    const now = Date.now();
     const result = await onAddFoodLog({
-      id: Date.now().toString(),
+      id: `${now}_${Math.random().toString(36).slice(2, 6)}`,
       name: label,
       calories: scannedPreview.calories,
       protein: scannedPreview.protein,
       carbs: scannedPreview.carbs,
       fats: scannedPreview.fat,
-      timestamp: Date.now(),
+      timestamp: now,
     });
 
     setLoggingScanned(false);
-    if (result !== false) {
-      // Save to recent foods — synthesise an NIFood-shaped entry from the
-      // per-100g OFFProduct values so it can be recalled from the quick-add list.
-      // "ml" maps to "g" since the scale is identical.
-      const recentUnit = (scannedUnit === "ml" ? "g" : scannedUnit) as "g" | "kg" | "serving" | "piece";
-      const syntheticNIFood = buildScannedSyntheticNIFood(scannedProduct);
-      saveRecentFood(syntheticNIFood, qty, recentUnit);
-
-      setScannedProduct(null);
-      onClose();
+    if (result === false) {
+      setScannedError(
+        "Could not save food entry. Check health data consent in Profile ▸ Settings, your daily logging limit, or device storage."
+      );
+      return;
     }
+
+    // Save to recent foods — synthesise an NIFood-shaped entry from the
+    // per-100g OFFProduct values so it can be recalled from the quick-add list.
+    // "ml" maps to "g" since the scale is identical.
+    const recentUnit = (scannedUnit === "ml" ? "g" : scannedUnit) as "g" | "kg" | "serving" | "piece";
+    const syntheticNIFood = buildScannedSyntheticNIFood(scannedProduct);
+    saveRecentFood(syntheticNIFood, qty, recentUnit);
+
+    setScannedProduct(null);
+    setScannedError(null);
+    onClose();
   };
 
   if (isOpen && isBarcodeLookupUnavailable()) {
@@ -1307,45 +1390,68 @@ export function BarcodeScannerWorkspace({
                 </div>
               )}
 
-              {/* Quantity & Unit Controls */}
-              <div className="flex gap-3 items-end">
-                <div className="flex flex-col gap-1 flex-1">
+              {/* Quantity & Unit Controls (stacked on narrow screens so numeric input stays wide at 360px) */}
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1">
                   <label htmlFor="scanned-product-qty" className={TYPE.label}>Quantity</label>
                   <input
                     id="scanned-product-qty"
                     type="number"
+                    min="0.01"
                     step="any"
                     value={scannedQty}
                     aria-label="Scanned product quantity"
-                    onChange={(e) => setScannedQty(e.target.value)}
-                    className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-2.5 ${TEXT.primary} text-sm outline-none focus:border-[var(--color-warning-border)] transition-all ${FONT.body}`}
+                    onChange={(e) => { setScannedQty(e.target.value); setScannedError(null); }}
+                    className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-2.5 ${TEXT.primary} text-sm outline-none focus:border-[var(--color-warning-border)] transition-all ${FONT.body} tabular-nums`}
                   />
                 </div>
                 <div className="flex flex-col gap-1">
                   <label className={TYPE.label}>Unit</label>
-                  <div className="flex gap-1">
-                    {(["g", "ml", "serving", "piece"] as const).map((u) => (
-                      <button
-                        key={u}
-                        type="button"
-                        onClick={() => setScannedUnit(u)}
-                        className={`px-2.5 py-2 min-h-[44px] ${RADIUS.sm} text-xs ${FONT.body} uppercase tracking-wide border transition-all ${
-                          scannedUnit === u
-                            ? `${COLOR.warning.tint} ${COLOR.warning.border} ${COLOR.warning.text}`
-                            : `bg-[var(--surface-default)] ${BORDER.default} ${TEXT.disabled} hover:${BORDER.strong}`
-                        }`}
-                      >
-                        {u}
-                      </button>
-                    ))}
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {(["g", "ml", "serving", "piece"] as const).map((u) => {
+                      const servingDisabled = u === "serving" && !scannedProduct.hasServingSize;
+                      return (
+                        <button
+                          key={u}
+                          type="button"
+                          disabled={servingDisabled}
+                          onClick={() => { setScannedUnit(u); setScannedError(null); }}
+                          className={`px-2 py-2 min-h-[44px] ${RADIUS.sm} text-xs ${FONT.body} uppercase tracking-wide border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                            scannedUnit === u
+                              ? `${COLOR.warning.tint} ${COLOR.warning.border} ${COLOR.warning.text}`
+                              : `bg-[var(--surface-default)] ${BORDER.default} ${TEXT.disabled} hover:${BORDER.strong}`
+                          }`}
+                        >
+                          {u}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
 
+              {scannedQtyInvalid && (
+                <p role="alert" className={`text-xs ${COLOR.danger.text}`}>
+                  Enter a quantity greater than 0.
+                </p>
+              )}
+
+              {scannedOverLimits && (
+                <p role="alert" className={`text-xs ${COLOR.danger.text}`}>
+                  Entry exceeds maximum supported limits ({MAX_LOG_CALORIES.toLocaleString()} kcal or {MAX_LOG_MACRO_GRAMS.toLocaleString()} g per macro).
+                </p>
+              )}
+
+              {scannedError && (
+                <div role="alert" className={`p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text} leading-relaxed`}>
+                  {scannedError}
+                </div>
+              )}
+
               <div className="flex flex-col gap-2 mt-2">
                 <button
                   type="button"
-                  disabled={!!scannedProduct.nutritionUnavailable || loggingScanned}
+                  disabled={!!scannedProduct.nutritionUnavailable || loggingScanned || scannedQtyInvalid || scannedOverLimits}
                   onClick={handleLogScannedProduct}
                   className={`w-full min-h-[44px] py-3.5 text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold disabled:opacity-40 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white`}
                 >

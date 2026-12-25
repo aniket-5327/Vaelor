@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
 import { X, Minus, Plus, ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { OnboardingAnswers, WorkoutLog, ActiveProtocol } from "../../types";
-import { WorkoutTemplate } from "../../utils/workoutTemplates";
+import { WorkoutTemplate, WORKOUT_TEMPLATE_MAX_SETS } from "../../utils/workoutTemplates";
 import { computeRecommendedSets } from "../../utils/trainingEngine";
 import { formatSetCount, LBS_PER_KG } from "../../utils/formatters";
 import type { RecoveryData } from "../../utils/recoveryEngine";
@@ -21,6 +21,7 @@ import {
   displayLoadToKg,
   type LoadUnit,
 } from "../../utils/trainingLoadMetadata";
+import { NumericInput } from "../NumericInput";
 import { IntensitySelector } from "./IntensitySelector";
 import { useBackHandler } from "../../utils/backButtonRegistry";
 
@@ -38,7 +39,7 @@ interface TemplateSessionModalProps {
   /** Active protocol for strategy-dependent volume adjustments (Task 42). */
   biomechanics?: ActiveProtocol;
   isPremium: boolean;
-  onSave: (logs: WorkoutLog[]) => void;
+  onSave: (logs: WorkoutLog[]) => Promise<boolean | string> | boolean | void;
   onCancel: () => void;
   /** Optional initial session effort/intensity rating (defaults to 3) */
   initialIntensity?: 1 | 2 | 3 | 4 | 5;
@@ -62,8 +63,15 @@ export function TemplateSessionModal({
   initialIntensity,
   _testHooks,
 }: TemplateSessionModalProps) {
-  // Android hardware/gesture Back dismisses this modal, not the route.
+  // Android hardware/gesture Back & Escape dismiss this modal, not the route.
   useBackHandler(true, onCancel);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onCancel]);
 
   const weightUnit: LoadUnit = answers.weightUnit === "lbs" ? "lbs" : "kg";
   const isStale = Boolean(recoveryData?.isStale);
@@ -77,6 +85,7 @@ export function TemplateSessionModal({
   const [subStep, setSubStep] = useState<ExerciseSubStep>("confirm");
   const [exerciseLoads, setExerciseLoads] = useState<Record<number, number[]>>({});
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const isSavingRef = useRef(false);
 
   // Same recommendation engine as the single-exercise modal, computed once per
@@ -91,7 +100,7 @@ export function TemplateSessionModal({
   );
 
   const updateSets = (idx: number, delta: number) => {
-    setSets((prev) => prev.map((v, i) => (i === idx ? Math.max(0, v + delta) : v)));
+    setSets((prev) => prev.map((v, i) => (i === idx ? Math.min(WORKOUT_TEMPLATE_MAX_SETS, Math.max(0, v + delta)) : v)));
   };
 
   const activeIndices = useMemo(() => {
@@ -146,10 +155,11 @@ export function TemplateSessionModal({
     setStep("loads");
   };
 
-  const handleFinalSave = (finalMap: Record<number, number[]>) => {
+  const handleFinalSave = async (finalMap: Record<number, number[]>) => {
     if (isSavingRef.current) return;
     isSavingRef.current = true;
     setIsSaving(true);
+    setSaveError(null);
 
     const now = Date.now();
     const logs: WorkoutLog[] = activeIndices.map((itemIdx, seq) => ({
@@ -162,7 +172,21 @@ export function TemplateSessionModal({
       intensity: sessionIntensity,
     }));
 
-    onSave(logs);
+    try {
+      const saved = await onSave(logs);
+      if (typeof saved === "string") {
+        setSaveError(saved);
+      } else if (saved === false) {
+        setSaveError(
+          "Could not save workout session. Check health data consent in Profile ▸ Settings and device storage, then try again."
+        );
+      }
+    } catch {
+      setSaveError("Could not save workout session. Please try again.");
+    } finally {
+      isSavingRef.current = false;
+      setIsSaving(false);
+    }
   };
 
   if (_testHooks) {
@@ -186,7 +210,7 @@ export function TemplateSessionModal({
     minLoadKg: 0,
     maxLoadKg: 300,
     stepKg: 0.5,
-    unitLabel: "kg",
+    unitLabel: weightUnit,
     loadPrompt: "Load",
     isBodyweightBase: false,
     allowsAddedLoad: true,
@@ -197,7 +221,8 @@ export function TemplateSessionModal({
 
   const currentExerciseLoads = exerciseLoads[currentItemIdx] ?? Array(currentNumSets).fill(0);
   const currentSetLoad = currentExerciseLoads[currentSetIdx] ?? 0;
-  const displayStep = weightUnit === "lbs" ? 1 : (currentLoadMeta.stepKg || 0.5);
+  const sliderStep = 0.5;
+  const displayStep = weightUnit === "lbs" ? 2.5 : (currentLoadMeta.stepKg || 0.5);
   const effectiveMaxKg = Math.max(currentLoadMeta.maxLoadKg, currentSetLoad);
   const effectiveMaxDisplay =
     weightUnit === "lbs"
@@ -294,7 +319,9 @@ export function TemplateSessionModal({
             )}
           </div>
           <button
+            type="button"
             onClick={onCancel}
+            aria-label="Close template session"
             className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
           >
             <X className="w-4 h-4" />
@@ -334,8 +361,9 @@ export function TemplateSessionModal({
                     </span>
                     <button
                       onClick={() => updateSets(i, 1)}
+                      disabled={sets[i] >= WORKOUT_TEMPLATE_MAX_SETS}
                       aria-label={`Increase sets for ${item.exerciseName}`}
-                      className={`w-8 h-8 ${RADIUS.full} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] flex items-center justify-center transition-colors active:scale-[0.96]`}
+                      className={`w-8 h-8 ${RADIUS.full} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96]`}
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
@@ -354,7 +382,12 @@ export function TemplateSessionModal({
               </div>
             </div>
 
-            <div className={`px-4 py-3 border-t ${BORDER.hairline} shrink-0`}>
+            <div className={`px-4 py-3 border-t ${BORDER.hairline} shrink-0 flex flex-col gap-2`}>
+              {saveError && (
+                <div role="alert" className={`p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text}`}>
+                  {saveError}
+                </div>
+              )}
               <button
                 onClick={handleStartLoads}
                 disabled={!canProceed}
@@ -401,6 +434,11 @@ export function TemplateSessionModal({
                 />
 
                 <div className="flex flex-col gap-2.5 pt-1">
+                  {saveError && (
+                    <div role="alert" className={`p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text}`}>
+                      {saveError}
+                    </div>
+                  )}
                   <button
                     onClick={handleKeepSameForExercise}
                     disabled={isSaving}
@@ -466,8 +504,23 @@ export function TemplateSessionModal({
                   </span>
                 </div>
 
-                {/* Single Slider with precision controls */}
+                {/* Tap-to-type numeric entry paired with precision slider */}
                 <div className="flex flex-col gap-4">
+                  <div className="flex items-center justify-center gap-2">
+                    <NumericInput
+                      value={currentDisplayLoad}
+                      allowDecimals
+                      min={0}
+                      max={effectiveMaxDisplay}
+                      onChange={(val) => updateCurrentSetLoadFromDisplay(val === "" ? 0 : val)}
+                      aria-label={`${currentItem.exerciseName} set ${currentSetIdx + 1} load (${weightUnit})`}
+                      className={`w-28 text-center ${FONT.display} text-lg font-semibold ${TEXT.primary} ${SURFACE.default} border ${BORDER.default} focus:border-[var(--color-info-border)] ${RADIUS.md} py-2 px-3 outline-none tabular-nums`}
+                    />
+                    <span className={`text-xs font-semibold ${COLOR.info.text}`}>
+                      {formatLoadUnitLabel(currentLoadMeta, weightUnit)}
+                    </span>
+                  </div>
+
                   <div className="flex items-center gap-3 w-full">
                     <button
                       type="button"
@@ -482,8 +535,9 @@ export function TemplateSessionModal({
                         type="range"
                         min={0}
                         max={effectiveMaxDisplay}
-                        step={displayStep}
+                        step={sliderStep}
                         value={currentDisplayLoad}
+                        aria-label={`${currentItem.exerciseName} set ${currentSetIdx + 1} load slider (${weightUnit})`}
                         onChange={(e) => updateCurrentSetLoadFromDisplay(parseFloat(e.target.value))}
                         className="w-full accent-[var(--color-info)] h-2 bg-[var(--surface-default)] rounded-lg cursor-pointer transition-all"
                       />
@@ -512,6 +566,12 @@ export function TemplateSessionModal({
                   title="Session Effort"
                   subtitle="Overall effort applied to template session"
                 />
+
+                {saveError && (
+                  <div role="alert" className={`p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text}`}>
+                    {saveError}
+                  </div>
+                )}
 
                 {/* Navigation buttons */}
                 <div className="flex items-center gap-3 pt-2">

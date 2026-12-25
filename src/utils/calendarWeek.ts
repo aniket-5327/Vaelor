@@ -101,6 +101,30 @@ export function formatDayRange(monday: Date, sunday: Date): string {
 }
 
 /**
+ * Formats a user-facing date-based label for a weekly report snapshot
+ * (e.g. "Week of Dec 28") without exposing ISO week numbers like "Week 53, 2026".
+ * Falls back to dayRange, then snapshot.label when startDate is unavailable.
+ */
+export function formatWeekReportLabel(snapshot: {
+  startDate?: string;
+  dayRange?: string;
+  label: string;
+}): string {
+  if (snapshot.startDate) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(snapshot.startDate);
+    if (match) {
+      const monthIdx = Number(match[2]) - 1;
+      const day = Number(match[3]);
+      if (monthIdx >= 0 && monthIdx < 12 && day >= 1 && day <= 31) {
+        return `Week of ${MONTH_NAMES[monthIdx]} ${day}`;
+      }
+    }
+  }
+  if (snapshot.dayRange) return snapshot.dayRange;
+  return snapshot.label;
+}
+
+/**
  * Returns canonical Monday–Sunday calendar week bounds for any given timestamp or Date.
  * 
  * Boundary semantics:

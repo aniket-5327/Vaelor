@@ -114,16 +114,42 @@ describe("workoutTemplates.ts test suite", () => {
         '[WorkoutTemplates] item[0] in "t4": exerciseName missing or not a string'
       );
       expect(warnSpy).toHaveBeenCalledWith(
-        '[WorkoutTemplates] item[0] in "t5" (exercise: "Squat"): targetSets "0" is not a positive number'
+        '[WorkoutTemplates] item[0] in "t5" (exercise: "Squat"): targetSets "0" must be an integer between 1 and 20'
       );
       expect(warnSpy).toHaveBeenCalledWith(
-        '[WorkoutTemplates] item[0] in "t6" (exercise: "Squat"): targetSets "-1" is not a positive number'
+        '[WorkoutTemplates] item[0] in "t6" (exercise: "Squat"): targetSets "-1" must be an integer between 1 and 20'
       );
       expect(warnSpy).toHaveBeenCalledWith(
-        '[WorkoutTemplates] item[0] in "t7" (exercise: "Squat"): targetSets "NaN" is not a positive number'
+        '[WorkoutTemplates] item[0] in "t7" (exercise: "Squat"): targetSets "NaN" must be an integer between 1 and 20'
       );
       expect(warnSpy).toHaveBeenCalledWith(
-        '[WorkoutTemplates] item[0] in "t8" (exercise: "Squat"): targetSets "3" is not a positive number'
+        '[WorkoutTemplates] item[0] in "t8" (exercise: "Squat"): targetSets "3" must be an integer between 1 and 20'
+      );
+      warnSpy.mockRestore();
+    });
+
+    it("drops templates with targetSets > 20, non-integers, Infinity, or duplicate exercises", () => {
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const invalidTemplates = [
+        { id: "t9", name: "T9", createdAt: 100, updatedAt: 100, items: [{ exerciseName: "Squat", targetSets: 21 }] },
+        { id: "t10", name: "T10", createdAt: 100, updatedAt: 100, items: [{ exerciseName: "Squat", targetSets: 3.5 }] },
+        { id: "t11", name: "T11", createdAt: 100, updatedAt: 100, items: [{ exerciseName: "Squat", targetSets: Infinity }] },
+        {
+          id: "t12",
+          name: "T12",
+          createdAt: 100,
+          updatedAt: 100,
+          items: [
+            { exerciseName: "Barbell Bench Press", targetSets: 3 },
+            { exerciseName: " barbell bench press ", targetSets: 4 },
+          ],
+        },
+      ];
+
+      expect(validateWorkoutTemplates(invalidTemplates, "testSource")).toEqual([]);
+      expect(saveWorkoutTemplate(invalidTemplates[3] as WorkoutTemplate)).toBeNull();
+      expect(warnSpy).toHaveBeenCalledWith(
+        '[WorkoutTemplates] Dropping template "t12" from testSource: duplicate exercise " barbell bench press "'
       );
       warnSpy.mockRestore();
     });

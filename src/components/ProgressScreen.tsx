@@ -34,6 +34,7 @@ import {
 import { computeProgressDiagnosis } from "../utils/progressDiagnosisEngine";
 import { AmbientPageGlow } from "./AmbientPageGlow";
 import { SectionHeading } from "./SectionHeading";
+import { useBackHandler } from "../utils/backButtonRegistry";
 const SUBMIT_LOCK_MS = 800;
 
 /**
@@ -68,7 +69,7 @@ interface ProgressScreenProps {
   foodLogs: FoodLog[];
   sleepLogs: SleepLog[];
   weightLogs: WeightLog[];
-  onAddSleepLog: (log: SleepLog) => void;
+  onAddSleepLog: (log: SleepLog) => Promise<boolean>;
   onAddWeightLog: (log: WeightLog) => Promise<boolean>;
   onDeleteWeightLog: (id: string) => void;
   onDeleteSleepLog: (id: string) => void;
@@ -170,12 +171,14 @@ export function ProgressScreen({
 
   const [currentTime, setCurrentTime] = useState(Date.now());
 
-  // 5-minute tick — only exists to catch the 4:30 AM adherence-day rollover
-  // while the screen is left open.
+  // 1-minute tick — catches the 4:30 AM adherence-day rollover while left open.
   useEffect(() => {
-    const interval = setInterval(() => setCurrentTime(Date.now()), 300000);
+    const interval = setInterval(() => setCurrentTime(Date.now()), 60000);
     return () => clearInterval(interval);
   }, []);
+
+  useBackHandler(showSleepModal, () => setShowSleepModal(false));
+  useBackHandler(showWeightModal, () => setShowWeightModal(false));
 
   // Escape key exit path
   useEffect(() => {
@@ -189,7 +192,7 @@ export function ProgressScreen({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [showSleepModal, showWeightModal]);
 
-  const handleSaveSleep = () => {
+  const handleSaveSleep = async () => {
     if (isSavingSleepRef.current) return;
 
     const hours = typeof sleepHours === "number" ? sleepHours : 0;
@@ -208,17 +211,31 @@ export function ProgressScreen({
     setSavingSleep(true);
     setSleepFormError(null);
 
-    onAddSleepLog({
-      id: Date.now().toString(),
-      totalMinutes: total,
-      quality: sleepQuality,
-      timestamp: Date.now()
-    });
-    setSleepHours(8);
-    setSleepMinutes(0);
-    setSleepQuality('Good');
-    setShowSleepModal(false);
-    releaseSubmitLock(isSavingSleepRef, setSavingSleep);
+    const now = Date.now();
+    setCurrentTime(now);
+
+    try {
+      const saved = await onAddSleepLog({
+        id: `${now}_${Math.random().toString(36).slice(2, 6)}`,
+        totalMinutes: total,
+        quality: sleepQuality,
+        timestamp: now
+      });
+      if (!saved) {
+        setSleepFormError(
+          "Could not save sleep log. Check health data consent in Profile ▸ Settings and device storage, then try again."
+        );
+        return;
+      }
+      setSleepHours(8);
+      setSleepMinutes(0);
+      setSleepQuality('Good');
+      setShowSleepModal(false);
+    } catch {
+      setSleepFormError("Could not save sleep log. Please try again.");
+    } finally {
+      releaseSubmitLock(isSavingSleepRef, setSavingSleep);
+    }
   };
 
   const handleSaveWeight = async () => {
@@ -915,7 +932,7 @@ export function ProgressScreen({
                 {/* Target Line (properly aligned relative to bars, label anchored on right) */}
                 <div 
                   className="absolute left-0 right-0 z-0 pointer-events-none"
-                  style={{ bottom: `${Math.min(100, (targetCals / calorieGraphData.maxCals) * 100)}%` }} 
+                  style={{ bottom: `${calorieGraphData.maxCals > 0 ? Math.min(100, (targetCals / calorieGraphData.maxCals) * 100) : 0}%` }} 
                 >
                   <div className={`absolute -top-3.5 right-0 text-right font-sans tracking-widest text-[8px] ${TEXT.tertiary}`}>
                     TARGET {roundedTargetCals}

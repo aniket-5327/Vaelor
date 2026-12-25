@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { X, Info, Minus, Plus, Lock, ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Exercise, OnboardingAnswers, WorkoutLog, ActiveProtocol } from "../../types";
@@ -25,6 +25,7 @@ import { button } from "../../styles/buttons";
 import { NumericInput } from "../NumericInput";
 import { IntensitySelector } from "./IntensitySelector";
 import { useBackHandler } from "../../utils/backButtonRegistry";
+import { WORKOUT_TEMPLATE_MAX_SETS } from "../../utils/workoutTemplates";
 
 // Neutral default for free users or calibrating users.
 const FREE_DEFAULT_SETS = 3;
@@ -47,7 +48,7 @@ interface WorkoutLogModalProps {
   /** Set Recommendations are a Vaelor Plus feature — gated for free/expired users. */
   isPremium: boolean;
   onUnlock: () => void;
-  onSave: (log: WorkoutLog) => void;
+  onSave: (log: WorkoutLog) => Promise<boolean> | boolean | void;
   onCancel: () => void;
   /** Optional initial effort/intensity rating (defaults to 3) */
   initialIntensity?: 1 | 2 | 3 | 4 | 5;
@@ -75,8 +76,6 @@ export function WorkoutLogModal({
   _testHooks,
 }: WorkoutLogModalProps) {
   const prefersReducedMotion = useReducedMotion();
-  // Android hardware/gesture Back dismisses this modal, not the route.
-  useBackHandler(true, onCancel);
 
   const loadMeta = useMemo(() => getExerciseLoadMetadata(exercise), [exercise]);
   const weightUnit: LoadUnit = answers.weightUnit === "lbs" ? "lbs" : "kg";
@@ -103,6 +102,20 @@ export function WorkoutLogModal({
   const [currentSetIndex, setCurrentSetIndex] = useState(0);
   const [showInfo, setShowInfo] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Layered Android Back & Escape: close info sheet first, then the modal.
+  useBackHandler(showInfo, () => setShowInfo(false));
+  useBackHandler(!showInfo, onCancel);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (showInfo) setShowInfo(false);
+      else onCancel();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showInfo, onCancel]);
 
   // Synchronous re-entrancy guard.
   const isSavingRef = useRef(false);
@@ -128,7 +141,7 @@ export function WorkoutLogModal({
   const [setLoads, setSetLoads] = useState<number[]>(() => getMappedLoadsForCount(initialSets));
 
   const handleSetsChange = (newCount: number) => {
-    const nextCount = Math.max(1, newCount);
+    const nextCount = Math.min(WORKOUT_TEMPLATE_MAX_SETS, Math.max(1, newCount));
     setSetsPerformed(nextCount);
     setSetLoads((prev) => {
       if (prev.length === nextCount) return prev;
@@ -142,10 +155,11 @@ export function WorkoutLogModal({
     });
   };
 
-  const doSave = (finalLoads: number[]) => {
+  const doSave = async (finalLoads: number[]) => {
     if (isSavingRef.current) return;
     isSavingRef.current = true;
     setIsSaving(true);
+    setSaveError(null);
 
     const now = Date.now();
     const log: WorkoutLog = {
@@ -157,7 +171,19 @@ export function WorkoutLogModal({
       setLoads: finalLoads,
       intensity,
     };
-    onSave(log);
+    try {
+      const saved = await onSave(log);
+      if (saved === false) {
+        setSaveError(
+          "Could not save workout. Check health data consent in Profile ▸ Settings and device storage, then try again."
+        );
+      }
+    } catch {
+      setSaveError("Could not save workout. Please try again.");
+    } finally {
+      isSavingRef.current = false;
+      setIsSaving(false);
+    }
   };
 
   const handleKeepSame = () => {
@@ -184,7 +210,8 @@ export function WorkoutLogModal({
   };
 
   const currentLoad = setLoads[currentSetIndex] ?? 0;
-  const displayStep = weightUnit === "lbs" ? 1 : (loadMeta.stepKg || 0.5);
+  const sliderStep = 0.5;
+  const displayStep = weightUnit === "lbs" ? 2.5 : (loadMeta.stepKg || 0.5);
   const effectiveMaxKg = Math.max(loadMeta.maxLoadKg, currentLoad);
   const effectiveMaxDisplay =
     weightUnit === "lbs"
@@ -254,7 +281,9 @@ export function WorkoutLogModal({
             )}
           </div>
           <button
+            type="button"
             onClick={onCancel}
+            aria-label="Close workout log"
             className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
           >
             <X className="w-4 h-4" />
@@ -318,7 +347,8 @@ export function WorkoutLogModal({
                 </span>
                 <button
                   onClick={() => handleSetsChange(setsPerformed + 1)}
-                  className={`w-11 h-11 ${RADIUS.full} ${BORDER.default} border ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] flex items-center justify-center transition-colors active:scale-[0.96]`}
+                  disabled={setsPerformed >= WORKOUT_TEMPLATE_MAX_SETS}
+                  className={`w-11 h-11 ${RADIUS.full} ${BORDER.default} border ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96]`}
                   aria-label="Increase sets"
                 >
                   <Plus className="w-4 h-4" />
@@ -342,6 +372,12 @@ export function WorkoutLogModal({
                 <p className={`text-xs ${TEXT.secondary} leading-relaxed font-mono`}>
                   {lastLogWithLoads.setLoads!.map((w, i) => `Set ${i + 1}: ${formatExerciseSetLoad(w, loadMeta, weightUnit)}`).join(" · ")}
                 </p>
+              </div>
+            )}
+
+            {saveError && (
+              <div role="alert" className={`p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text}`}>
+                {saveError}
               </div>
             )}
 
@@ -429,8 +465,9 @@ export function WorkoutLogModal({
                     type="range"
                     min={0}
                     max={effectiveMaxDisplay}
-                    step={displayStep}
+                    step={sliderStep}
                     value={currentDisplayLoad}
+                    aria-label={`Set ${currentSetIndex + 1} load slider (${weightUnit})`}
                     onChange={(e) => updateCurrentLoadFromDisplay(parseFloat(e.target.value))}
                     className="w-full accent-[var(--color-info)] h-2 bg-[var(--surface-default)] rounded-lg cursor-pointer transition-all"
                   />
@@ -468,6 +505,12 @@ export function WorkoutLogModal({
               onChange={setIntensity}
               title="Effort / Intensity"
             />
+
+            {saveError && (
+              <div role="alert" className={`p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text}`}>
+                {saveError}
+              </div>
+            )}
 
             {/* Navigation buttons */}
             <div className="flex items-center gap-3 pt-2">
@@ -527,7 +570,9 @@ export function WorkoutLogModal({
                     : "Calibration in Progress"}
                 </span>
                 <button
+                  type="button"
                   onClick={() => setShowInfo(false)}
+                  aria-label="Close recommendation details"
                   className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
                 >
                   <X className="w-4 h-4" />

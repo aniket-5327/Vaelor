@@ -22,6 +22,8 @@ import { FakeLocalStorage, installFakeLocalStorage } from "../test/fakeLocalStor
 import {
   DEFAULT_NOTIFICATION_PREFS,
   LOCAL_STORAGE_KEYS,
+  MAX_LOG_CALORIES,
+  MAX_LOG_MACRO_GRAMS,
   addToDeletedLogs,
   cleanFoodLogs,
   cleanSleepLogs,
@@ -223,8 +225,20 @@ describe("cleanWorkoutLogs validates setLoads and preserves backward compatibili
     expect(cleaned[2].intensity).toBeUndefined();
   });
 
+  it("preserves lbs-converted loads at 0.01 kg precision (100, 135, 225, 315 lbs)", () => {
+    const logs = cleanWorkoutLogs([
+      validWorkoutLog("lbs1", 3, [45.36, 61.24, 102.06]),
+      validWorkoutLog("lbs2", 1, [142.88]),
+      validWorkoutLog("lbs3", 2, [80.3, 80.35]),
+    ]);
+    expect(logs.map((l) => l.id)).toEqual(["lbs1", "lbs2", "lbs3"]);
+    expect(logs[0].setLoads).toEqual([45.36, 61.24, 102.06]);
+    expect(logs[1].setLoads).toEqual([142.88]);
+    expect(logs[2].setLoads).toEqual([80.3, 80.35]);
+  });
+
   it.each([
-    ["invalid fractional increments such as 80.3", [80.0, 80.3, 80.0]],
+    ["invalid fractional increments beyond 0.01 kg such as 80.335", [80.0, 80.335, 80.0]],
     ["negative load values", [-0.5, 60, 60]],
     ["loads exceeding 500 kg UI/safety ceiling (e.g. 500.5 kg rejected)", [60, 500.5, 60]],
     ["non-finite loads (Infinity)", [60, Number.POSITIVE_INFINITY, 60]],
@@ -246,9 +260,10 @@ describe("cleanWorkoutLogs validates setLoads and preserves backward compatibili
   it("saveWorkoutLogs cleans setLoads before persisting", () => {
     saveWorkoutLogs([
       validWorkoutLog("good", 2, [50, 52.5]),
-      { ...validWorkoutLog("bad", 2), setLoads: [50, 50.3] },
+      validWorkoutLog("goodLbs", 2, [45.36, 61.24]),
+      { ...validWorkoutLog("bad", 2), setLoads: [50, 50.335] },
     ]);
-    expect(storage.peekJson<Array<{ id: string }>>(LOCAL_STORAGE_KEYS.WORKOUT_LOGS)?.map((l) => l.id)).toEqual(["good"]);
+    expect(storage.peekJson<Array<{ id: string }>>(LOCAL_STORAGE_KEYS.WORKOUT_LOGS)?.map((l) => l.id)).toEqual(["good", "goodLbs"]);
   });
 
   it("mergeLogs preserves setLoads for both local and cloud logs", () => {
@@ -392,5 +407,28 @@ describe("Barcode Scanner Beta First-Use Persistence", () => {
   it("persists acknowledgement cleanly via setBarcodeBetaAcknowledged", () => {
     setBarcodeBetaAcknowledged();
     expect(hasAcknowledgedBarcodeBeta()).toBe(true);
+  });
+});
+
+describe("MAX_LOG_CALORIES and MAX_LOG_MACRO_GRAMS boundaries", () => {
+  it("exports exact limits and accepts values at the ceiling while rejecting values above it", () => {
+    expect(MAX_LOG_CALORIES).toBe(19000);
+    expect(MAX_LOG_MACRO_GRAMS).toBe(2020);
+
+    const cleaned = cleanFoodLogs([
+      {
+        ...validFoodLog("at-limit"),
+        calories: MAX_LOG_CALORIES,
+        protein: MAX_LOG_MACRO_GRAMS,
+        carbs: MAX_LOG_MACRO_GRAMS,
+        fats: MAX_LOG_MACRO_GRAMS,
+      },
+      { ...validFoodLog("over-cal"), calories: MAX_LOG_CALORIES + 1 },
+      { ...validFoodLog("over-pro"), protein: MAX_LOG_MACRO_GRAMS + 1 },
+      { ...validFoodLog("over-carb"), carbs: MAX_LOG_MACRO_GRAMS + 1 },
+      { ...validFoodLog("over-fat"), fats: MAX_LOG_MACRO_GRAMS + 1 },
+    ]);
+
+    expect(cleaned.map((log) => log.id)).toEqual(["at-limit"]);
   });
 });

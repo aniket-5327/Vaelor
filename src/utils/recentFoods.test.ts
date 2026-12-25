@@ -51,15 +51,29 @@ describe("loadRecentFoods", () => {
     expect(loadRecentFoods()).toBeNull();
   });
 
-  it("drops malformed entries and keeps the rest", () => {
+  it("drops malformed entries (including NaN carb/fat, lastQty <= 0, invalid unit) and keeps the rest", () => {
     storage.seed(RECENT_FOODS_KEY, [
       entry("Rice"),
-      { food: { name: "Broken" }, lastQty: 100, lastUnit: "g" },  // no cal/pro
-      { lastQty: 100, lastUnit: "g" },                             // no food
+      { food: { name: "Broken" }, lastQty: 100, lastUnit: "g" },                                        // no cal/pro
+      { food: { name: "NoCarb", cal: 100, pro: 10, fat: 2, category: "Gen" }, lastQty: 100, lastUnit: "g" },
+      { food: { name: "BadFat", cal: 100, pro: 10, carb: 5, fat: "NaN", category: "Gen" }, lastQty: 100, lastUnit: "g" },
+      { food: food("ZeroQty"), lastQty: 0, lastUnit: "g" },
+      { food: food("NegQty"), lastQty: -5, lastUnit: "g" },
+      { food: food("BadUnit"), lastQty: 2, lastUnit: "oz" },
+      { lastQty: 100, lastUnit: "g" },                                                                 // no food
       null,
     ]);
 
     expect(loadRecentFoods()?.map((e) => e.food.name)).toEqual(["Rice"]);
+  });
+
+  it("saveRecentFood returns false on invalid qty/unit or unreadable storage and true on success", () => {
+    expect(saveRecentFood(food("Rice"), 0, "g")).toBe(false);
+    expect(saveRecentFood(food("Rice"), -10, "g")).toBe(false);
+    expect(saveRecentFood(food("Rice"), 100, "oz" as "g")).toBe(false);
+    expect(saveRecentFood(food("Rice"), 100, "g")).toBe(true);
+    storage.failure = "read";
+    expect(saveRecentFood(food("Dal"), 100, "g")).toBe(false);
   });
 });
 

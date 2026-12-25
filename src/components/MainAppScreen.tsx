@@ -46,7 +46,7 @@ interface MainAppScreenProps {
   weightLogs: WeightLog[];
   snapshots?: WeeklySnapshot[];
   onAddFoodLog: (log: FoodLog) => void;
-  onAddSleepLog: (log: SleepLog) => void;
+  onAddSleepLog: (log: SleepLog) => Promise<boolean>;
   onAddWeightLog: (log: WeightLog) => Promise<boolean>;
   onDeleteWeightLog: (id: string) => void;
   onDeleteSleepLog: (id: string) => void;
@@ -55,13 +55,13 @@ interface MainAppScreenProps {
   onDeleteAccount?: () => Promise<void>;
   onGoogleSignIn?: () => Promise<boolean>;
   templates: MealTemplate[];
-  onAddTemplate: (template: MealTemplate) => void;
+  onAddTemplate: (template: MealTemplate) => Promise<boolean>;
   onDeleteTemplate: (id: string) => void;
   /** Optional (default []/no-op) so PreviewAppScreen's call site doesn't need updating. */
   workoutLogs?: WorkoutLog[];
   workoutTemplates?: WorkoutTemplate[];
-  onAddWorkoutLog?: (log: WorkoutLog) => void;
-  onAddWorkoutTemplate?: (template: WorkoutTemplate) => void;
+  onAddWorkoutLog?: (log: WorkoutLog) => Promise<boolean>;
+  onAddWorkoutTemplate?: (template: WorkoutTemplate) => Promise<boolean>;
   onDeleteWorkoutLog?: (id: string) => void;
   onDeleteWorkoutTemplate?: (id: string) => void;
   subscriptionState?: SubscriptionState | null;
@@ -93,8 +93,8 @@ export function MainAppScreen({
   onDeleteTemplate,
   workoutLogs = [],
   workoutTemplates = [],
-  onAddWorkoutLog = () => {},
-  onAddWorkoutTemplate = () => {},
+  onAddWorkoutLog = async () => false,
+  onAddWorkoutTemplate = async () => false,
   onDeleteWorkoutLog = () => {},
   onDeleteWorkoutTemplate = () => {},
   subscriptionState,

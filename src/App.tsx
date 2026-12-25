@@ -61,6 +61,7 @@ import { OnboardingAnswers, OnboardingAnalysis, FoodLog, SleepLog, WeightLog, Wo
 import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, loadWorkoutLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, saveWorkoutLogs, mergeLogs, addToDeletedLogs, loadDeletedLogIds, loadWeeklySnapshots, saveWeeklySnapshots, safeSetItem, setStorageFailureHandler } from "./utils/storageSync";
 import { executeReconnectSync, getWeeklySnapshotUniqueKey } from "./utils/reconcileSync";
 import { persistWeightLog } from "./utils/weightLogPersistence";
+import { persistSleepLog, persistWorkoutLog, persistTemplate } from "./utils/logPersistence";
 import {
   MealTemplate, loadTemplates, loadCachedTemplates, saveTemplate, saveTemplates,
   markTemplateDeletedLocally, removeTombstone, mergeTemplates, validateTemplates,
@@ -68,9 +69,8 @@ import {
 import {
   WorkoutTemplate, loadWorkoutTemplates, loadCachedWorkoutTemplates, saveWorkoutTemplate, saveWorkoutTemplates,
   mergeWorkoutTemplates, validateWorkoutTemplates, markWorkoutTemplateDeletedLocally, removeWorkoutTombstone,
-  WORKOUT_TEMPLATES_KEY,
 } from "./utils/workoutTemplates";
-import { RECENT_FOODS_KEY } from "./utils/recentFoods";
+import { clearAllUserLocalState, ERASE_IN_PROGRESS_KEY, DELETE_IN_PROGRESS_KEY } from "./utils/userLocalState";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { Capacitor } from "@capacitor/core";
 import { computeRecoveryData, computeAdaptiveTargetReview, computeTopActionFacts } from "./utils/recoveryEngine";
@@ -157,18 +157,18 @@ interface StandardAppScreenProps {
   weightLogs: WeightLog[];
   snapshots: WeeklySnapshot[];
   onAddFoodLog: (log: FoodLog) => void;
-  onAddSleepLog: (log: SleepLog) => void;
+  onAddSleepLog: (log: SleepLog) => Promise<boolean>;
   onAddWeightLog: (log: WeightLog) => Promise<boolean>;
   onDeleteWeightLog: (id: string) => void;
   onDeleteSleepLog: (id: string) => void;
   onDeleteFoodLog: (id: string) => void;
   templates: MealTemplate[];
-  onAddTemplate: (template: MealTemplate) => void;
+  onAddTemplate: (template: MealTemplate) => Promise<boolean>;
   onDeleteTemplate: (id: string) => void;
   workoutLogs: WorkoutLog[];
   workoutTemplates: WorkoutTemplate[];
-  onAddWorkoutLog: (log: WorkoutLog) => void;
-  onAddWorkoutTemplate: (template: WorkoutTemplate) => void;
+  onAddWorkoutLog: (log: WorkoutLog) => Promise<boolean>;
+  onAddWorkoutTemplate: (template: WorkoutTemplate) => Promise<boolean>;
   onDeleteWorkoutLog: (id: string) => void;
   onDeleteWorkoutTemplate: (id: string) => void;
   onGoogleSignIn?: () => Promise<boolean>;
@@ -241,9 +241,12 @@ function StandardAppScreen({
     setIsCheckInDismissed(true);
   };
 
-  const handleSaveCheckIn = async (log: SleepLog) => {
-    handleDismissCheckIn();
-    await onAddSleepLog(log);
+  const handleSaveCheckIn = async (log: SleepLog): Promise<boolean> => {
+    const saved = await onAddSleepLog(log);
+    if (saved) {
+      handleDismissCheckIn();
+    }
+    return saved;
   };
   
   if (isLoggedOut) {
@@ -382,18 +385,18 @@ interface PreviewAppScreenProps {
   sleepLogs: SleepLog[];
   weightLogs: WeightLog[];
   onAddFoodLog: (log: FoodLog) => void;
-  onAddSleepLog: (log: SleepLog) => void;
+  onAddSleepLog: (log: SleepLog) => Promise<boolean>;
   onAddWeightLog: (log: WeightLog) => Promise<boolean>;
   onDeleteWeightLog: (id: string) => void;
   onDeleteSleepLog: (id: string) => void;
   onDeleteFoodLog: (id: string) => void;
   templates: MealTemplate[];
-  onAddTemplate: (template: MealTemplate) => void;
+  onAddTemplate: (template: MealTemplate) => Promise<boolean>;
   onDeleteTemplate: (id: string) => void;
   workoutLogs: WorkoutLog[];
   workoutTemplates: WorkoutTemplate[];
-  onAddWorkoutLog: (log: WorkoutLog) => void;
-  onAddWorkoutTemplate: (template: WorkoutTemplate) => void;
+  onAddWorkoutLog: (log: WorkoutLog) => Promise<boolean>;
+  onAddWorkoutTemplate: (template: WorkoutTemplate) => Promise<boolean>;
   onDeleteWorkoutLog: (id: string) => void;
   onDeleteWorkoutTemplate: (id: string) => void;
   snapshots?: WeeklySnapshot[];
@@ -1009,28 +1012,7 @@ function AppInner() {
             setSubscriptionState(null);
 
             // Clear stale onboarding and log caches
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT);
-            clearHealthDataConsent();
-            localStorage.removeItem("vaelor_meal_templates");
-            localStorage.removeItem(WORKOUT_TEMPLATES_KEY);
-            localStorage.removeItem(RECENT_FOODS_KEY);
-            localStorage.removeItem("vaelor_cache_owner_uid");
-            localStorage.removeItem("vaelor_cache_owner_email");
-            localStorage.removeItem("hasSeenIntro");
-            localStorage.removeItem("hasCompletedOnboarding");
-            localStorage.removeItem("hasCreatedProfile");
-            safeSetItem("vaelor_session_active", "false");
+            clearAllUserLocalState({ setSessionInactive: true });
           }
 
           // Fetch synced profile doc with safe watchdog timeout.
@@ -1154,20 +1136,45 @@ function AppInner() {
           // the erase/delete flows set vaelor_erase_in_progress before touching
           // anything and clear it on success, so an interrupted erase (the case
           // this branch originally existed for) still reconciles correctly.
-          const eraseWasInterrupted = localStorage.getItem("vaelor_erase_in_progress") === "1";
+          const eraseWasInterrupted = localStorage.getItem(ERASE_IN_PROGRESS_KEY) === "1";
+          const deleteWasInterrupted = localStorage.getItem(DELETE_IN_PROGRESS_KEY) === "1";
           const cloudProfileEmpty =
             docData.__profileReadAuthoritative && !profileFetchTimedOut &&
             !docData.onboardingAnswers && !docData.onboardingAnalysis;
 
-          if (cloudProfileEmpty && eraseWasInterrupted) {
+          if (deleteWasInterrupted && (cloudProfileEmpty || !docData.__profileReadAuthoritative)) {
+            console.warn("[Vaelor Profile Sync] Interrupted account deletion detected — wiping stale local state to prevent re-upload.");
+            setAnswers(null);
+            setAiAnalysis(null);
+            setFoodLogs([]);
+            setSleepLogs([]);
+            setWeightLogs([]);
+            setWorkoutLogs([]);
+            setWeeklySnapshots([]);
+            setTemplates([]);
+            setWorkoutTemplates([]);
+            setSubscriptionState(null);
+            clearAllUserLocalState({ setSessionInactive: true });
+            localStorage.removeItem(DELETE_IN_PROGRESS_KEY);
+          } else if (cloudProfileEmpty && eraseWasInterrupted) {
             console.warn("[Vaelor Profile Sync] Cloud profile is empty and an erase was in progress — completing that erase locally.");
             setAnswers(null);
             setAiAnalysis(null);
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
-            localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-            localStorage.removeItem("hasCompletedOnboarding");
-            localStorage.removeItem("hasCreatedProfile");
-            localStorage.removeItem("vaelor_erase_in_progress");
+            setFoodLogs([]);
+            setSleepLogs([]);
+            setWeightLogs([]);
+            setWorkoutLogs([]);
+            setWeeklySnapshots([]);
+            setTemplates([]);
+            setWorkoutTemplates([]);
+            clearAllUserLocalState({
+              preserveKeys: [
+                LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE,
+                "vaelor_cache_owner_uid",
+                "vaelor_cache_owner_email",
+              ],
+            });
+            localStorage.removeItem(ERASE_IN_PROGRESS_KEY);
           } else if (cloudProfileEmpty && backupAnswers && backupAnalysis) {
             // Self-heal: local is intact, cloud is not. Restore the cloud from
             // local and keep the user signed in and onboarded.
@@ -1653,22 +1660,7 @@ function AppInner() {
               setTemplates([]);
               setWorkoutTemplates([]);
               setSubscriptionState(null);
-              localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
-              localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-              localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
-              localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
-              localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
-              localStorage.removeItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
-              localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
-              localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
-              localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
-              localStorage.removeItem("vaelor_meal_templates");
-              localStorage.removeItem("vaelor_cache_owner_uid");
-              localStorage.removeItem("vaelor_cache_owner_email");
-              localStorage.removeItem("hasSeenIntro");
-              localStorage.removeItem("hasCompletedOnboarding");
-              localStorage.removeItem("hasCreatedProfile");
-              safeSetItem("vaelor_session_active", "false");
+              clearAllUserLocalState({ setSessionInactive: true });
             }
           } catch (e) {
             console.warn("Failed to parse fallback cache", e);
@@ -2122,22 +2114,7 @@ function AppInner() {
     setTemplates([]);
     setWorkoutTemplates([]);
     setSubscriptionState(null);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
-    // Cleared (not preserved) for the same cross-account-leak reason as handleLogout.
-    localStorage.removeItem("vaelor_meal_templates");
-    localStorage.removeItem(WORKOUT_TEMPLATES_KEY);
-    localStorage.removeItem(RECENT_FOODS_KEY);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
-    localStorage.removeItem("vaelor_session_active");
+    clearAllUserLocalState();
     navigate('/');
   };
 
@@ -2148,11 +2125,11 @@ function AppInner() {
       // empty cloud profile alongside an intact local one; this flag is what
       // tells that reconciliation "the emptiness is intentional, finish the
       // erase" instead of "the cloud is damaged, restore it from local".
-      safeSetItem("vaelor_erase_in_progress", "1");
+      safeSetItem(ERASE_IN_PROGRESS_KEY, "1");
       try {
         await eraseUserCloudData(user.uid);
       } catch (err) {
-        localStorage.removeItem("vaelor_erase_in_progress");
+        localStorage.removeItem(ERASE_IN_PROGRESS_KEY);
         console.error("Failed to erase cloud data:", err);
         // Abort: do NOT wipe local state or navigate away. eraseUserCloudData now
         // throws when the cloud delete didn't fully land, so wiping local here
@@ -2174,29 +2151,16 @@ function AppInner() {
     setTemplates([]);
     setWorkoutTemplates([]);
 
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT);
-    clearHealthDataConsent();
-    localStorage.removeItem("vaelor_meal_templates");
-    localStorage.removeItem(WORKOUT_TEMPLATES_KEY);
-    localStorage.removeItem(RECENT_FOODS_KEY);
-
-    localStorage.removeItem("hasSeenIntro");
-    localStorage.removeItem("hasCompletedOnboarding");
-    localStorage.removeItem("hasCreatedProfile");
-    localStorage.removeItem("vaelor_session_active");
+    clearAllUserLocalState({
+      preserveKeys: [
+        LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE,
+        "vaelor_cache_owner_uid",
+        "vaelor_cache_owner_email",
+      ],
+    });
     // Erase completed end-to-end — clear the marker so a future empty-cloud
     // reading is treated as damage to repair, not as an unfinished erase.
-    localStorage.removeItem("vaelor_erase_in_progress");
+    localStorage.removeItem(ERASE_IN_PROGRESS_KEY);
 
     navigate('/');
   };
@@ -2216,19 +2180,18 @@ function AppInner() {
     //    happens before anything is deleted (clean abort, no partial state).
     await reauthenticateWithGoogle();
 
-    // 2. Firestore data first (authorized while the Auth user still exists).
-    await deleteUserAccountData(uid);
+    // 2. Mark deletion in progress BEFORE Firestore wipe so an interrupted or
+    //    partial delete never re-uploads stale local logs on the next cold launch.
+    safeSetItem(DELETE_IN_PROGRESS_KEY, "1");
+    try {
+      await deleteUserAccountData(uid);
+    } catch (err) {
+      localStorage.removeItem(DELETE_IN_PROGRESS_KEY);
+      throw err;
+    }
 
-    // 3. Auth identity second.
-    await deleteCurrentAuthUser();
-
-    // 3b. Detach RevenueCat from the now-deleted uid (reverts to an anonymous
-    // appUserID). handleLogout and handleReset both already do this; skipping it
-    // here left the SDK pointed at the deleted account, so a purchase made by the
-    // NEXT account on this device could be attributed to the old one.
-    logOutRevenueCat();
-
-    // 4. Wipe all local caches/state — the account no longer exists.
+    // 3. Wipe local user state immediately once cloud deletion completes, even
+    //    if Auth deletion fails below (prevents stale local logs from resurrecting).
     setAnswers(null);
     setAiAnalysis(null);
     setFoodLogs([]);
@@ -2238,43 +2201,16 @@ function AppInner() {
     setWeeklySnapshots([]);
     setTemplates([]);
     setWorkoutTemplates([]);
-    // Subscription state MUST be cleared here, exactly as handleLogout and
-    // handleReset already do. Omitting it let the deleted account's premium/trial
-    // tier survive in memory and in localStorage, and because this function also
-    // clears vaelor_cache_owner_uid (below), the next sign-in was treated as a
-    // harmless "guest promotion" and SKIPPED the cross-account mismatch wipe that
-    // would otherwise have caught it — so a brand-new account rendered as Plus
-    // until its own Firestore fetch landed.
     setSubscriptionState(null);
+    clearAllUserLocalState({ preserveKeys: [DELETE_IN_PROGRESS_KEY] });
 
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT);
-    clearHealthDataConsent();
-    // Literal rather than importing ONBOARDING_DRAFT_KEY from OnboardingFlow:
-    // that module is lazy-loaded (App.tsx:18) and importing a value from it here
-    // would pull the whole onboarding chunk into the main bundle. Keep in sync
-    // with ONBOARDING_DRAFT_KEY in src/components/OnboardingFlow.tsx.
-    localStorage.removeItem("vaelor_onboarding_draft");
-    localStorage.removeItem("vaelor_meal_templates");
-    localStorage.removeItem(WORKOUT_TEMPLATES_KEY);
-    localStorage.removeItem(RECENT_FOODS_KEY);
-    localStorage.removeItem("vaelor_cache_owner_uid");
-    localStorage.removeItem("vaelor_cache_owner_email");
-    localStorage.removeItem("hasSeenIntro");
-    localStorage.removeItem("hasCompletedOnboarding");
-    localStorage.removeItem("hasCreatedProfile");
-    localStorage.removeItem("hasSeenTrialActivation");
-    localStorage.removeItem("vaelor_session_active");
+    // 4. Auth identity second.
+    await deleteCurrentAuthUser();
+
+    // 4b. Detach RevenueCat from the now-deleted uid (reverts to an anonymous
+    // appUserID) and clear the in-progress recovery flag.
+    logOutRevenueCat();
+    localStorage.removeItem(DELETE_IN_PROGRESS_KEY);
 
     navigate('/');
   };
@@ -2300,35 +2236,7 @@ function AppInner() {
     setWorkoutTemplates([]);
     setSubscriptionState(null);
 
-    // Force clear ALL user-specific cache on logout to avoid residual bleed
-    // across accounts on a shared device.
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANSWERS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.ONBOARDING_ANALYSIS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.FOOD_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.WEEKLY_SNAPSHOTS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.JOURNEY_START);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.USAGE_REFERENCE_TIMEZONE);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.HEALTH_DATA_CONSENT);
-    clearHealthDataConsent();
-    // Meal templates + subscription state MUST be cleared on logout. Preserving
-    // them previously leaked account A's templates into account B's Firestore
-    // (the next login read them from the local cache and synced them up) and let
-    // B briefly render A's premium tier. Same-account re-login re-fetches both
-    // from Firestore, so nothing is lost for the legitimate case.
-    localStorage.removeItem("vaelor_meal_templates");
-    localStorage.removeItem(WORKOUT_TEMPLATES_KEY);
-    localStorage.removeItem(RECENT_FOODS_KEY);
-    localStorage.removeItem(LOCAL_STORAGE_KEYS.SUBSCRIPTION_STATE);
-    localStorage.removeItem("vaelor_cache_owner_uid");
-    localStorage.removeItem("vaelor_cache_owner_email");
-    localStorage.removeItem("hasSeenIntro");
-    localStorage.removeItem("hasCompletedOnboarding");
-    localStorage.removeItem("hasCreatedProfile");
-    safeSetItem("vaelor_session_active", "false");
+    clearAllUserLocalState({ setSessionInactive: true });
 
     setUser(null);
     setStartupState("UNAUTHENTICATED");
@@ -2949,32 +2857,35 @@ function AppInner() {
   // ── Meal template mutations ───────────────────────────────────────────────────
   // Local-first: localStorage + state commit immediately; Firestore sync is a
   // background best-effort. ProgressScreen calls these via props.
-  const handleAddTemplate = (template: MealTemplate) => {
-    if (!isHealthConsentActive()) {
-      showSyncError("Health data consent is required to save meal templates. Please enable consent in Profile ▸ Settings.");
-      return;
-    }
-    const updated = saveTemplate(template);  // localStorage (enforces cap + tombstone preservation)
-    if (updated === null) {
-      showSyncError("This template could not be saved on this device.");
-      return;
-    }
-    setTemplates(updated);
-    if (CLOUD_SYNC_ENABLED && auth.currentUser?.uid) {
-      saveUserTemplate(auth.currentUser.uid, template).catch((e) => {
-        console.error("[Templates] Failed to sync new template to Firestore:", e);
-        showSyncError("Meal template saved locally but could not sync to cloud. It will upload automatically on next login.");
-      });
-    }
+  const handleAddTemplate = async (template: MealTemplate): Promise<boolean> => {
+    return persistTemplate(template, {
+      isHealthConsentActive,
+      saveLocal: saveTemplate,
+      setTemplates,
+      cloudSyncEnabled: CLOUD_SYNC_ENABLED,
+      currentUserId: auth.currentUser?.uid ?? null,
+      saveCloud: saveUserTemplate,
+      showSyncError,
+      consentMessage: "Health data consent is required to save meal templates. Please enable consent in Profile ▸ Settings.",
+      cloudErrorMessage: "Meal template saved locally but could not sync to cloud. It will upload automatically on next login.",
+      logPrefix: "[Templates]",
+    });
   };
 
   const handleDeleteTemplate = (id: string) => {
-    markTemplateDeletedLocally(id);   // localStorage tombstone — survives until cloud delete confirms
+    const deleted = markTemplateDeletedLocally(id);   // localStorage tombstone — survives until cloud delete confirms
+    if (!deleted) {
+      showSyncError("This template could not be deleted on this device.");
+      return;
+    }
     setTemplates(loadTemplates() ?? []);     // re-read: tombstoned entry filtered out of the UI list
     if (CLOUD_SYNC_ENABLED && auth.currentUser?.uid) {
       deleteUserTemplate(auth.currentUser.uid, id)
         .then(() => removeTombstone(id))
-        .catch((e) => console.warn(`[Templates] Failed to delete "${id}" from Firestore:`, e));
+        .catch((e) => {
+          console.warn(`[Templates] Failed to delete "${id}" from Firestore:`, e);
+          showSyncError("Meal template removed locally but cloud delete failed. It may reappear on next login — please try again when online.");
+        });
     }
   };
 
@@ -2984,47 +2895,32 @@ function AppInner() {
   // Stamps adherenceDay the same way handleAddFoodLog does, so workout logs
   // respect the same 4:30 AM local-time day boundary as food/sleep/weight
   // logs — required for any future Recovery Engine correlation with training.
-  const handleAddWorkoutLog = (log: WorkoutLog) => {
-    if (!isHealthConsentActive()) {
-      showSyncError("Health data consent is required to log workout data. Please enable consent in Profile ▸ Settings.");
-      return;
-    }
-    const stampedLog: WorkoutLog = { ...log, adherenceDay: log.adherenceDay ?? getAdherenceDateStr(log.timestamp) };
-    const localWorkout = loadWorkoutLogs();
-    if (localWorkout === null) {
-      showSyncError("This entry could not be saved on this device.");
-    } else {
-      const next = [...localWorkout, stampedLog];
-      saveWorkoutLogs(next);
-      setWorkoutLogs(next);
-    }
-    if (auth.currentUser) {
-      saveUserWorkoutLog(auth.currentUser.uid, stampedLog).catch((err) => {
-        console.error("[Vaelor Sync] Workout log cloud save failed:", err);
-        if (localWorkout !== null) {
-          showSyncError("Workout entry saved locally but could not sync to cloud. It will upload automatically on next login.");
-        }
-      });
-    }
+  const handleAddWorkoutLog = async (log: WorkoutLog): Promise<boolean> => {
+    return persistWorkoutLog(log, {
+      isHealthConsentActive,
+      getAdherenceDateStr,
+      loadLogs: loadWorkoutLogs,
+      saveLogs: saveWorkoutLogs,
+      setLogs: setWorkoutLogs,
+      currentUserId: auth.currentUser?.uid ?? null,
+      saveUserLog: saveUserWorkoutLog,
+      showSyncError,
+    });
   };
 
-  const handleAddWorkoutTemplate = (template: WorkoutTemplate) => {
-    if (!isHealthConsentActive()) {
-      showSyncError("Health data consent is required to save workout templates. Please enable consent in Profile ▸ Settings.");
-      return;
-    }
-    const updated = saveWorkoutTemplate(template); // localStorage (enforces cap)
-    if (updated === null) {
-      showSyncError("This template could not be saved on this device.");
-      return;
-    }
-    setWorkoutTemplates(updated);
-    if (CLOUD_SYNC_ENABLED && auth.currentUser?.uid) {
-      saveUserWorkoutTemplate(auth.currentUser.uid, template).catch((e) => {
-        console.error("[WorkoutTemplates] Failed to sync new template to Firestore:", e);
-        showSyncError("Workout template saved locally but could not sync to cloud. It will upload automatically on next login.");
-      });
-    }
+  const handleAddWorkoutTemplate = async (template: WorkoutTemplate): Promise<boolean> => {
+    return persistTemplate(template, {
+      isHealthConsentActive,
+      saveLocal: saveWorkoutTemplate,
+      setTemplates: setWorkoutTemplates,
+      cloudSyncEnabled: CLOUD_SYNC_ENABLED,
+      currentUserId: auth.currentUser?.uid ?? null,
+      saveCloud: saveUserWorkoutTemplate,
+      showSyncError,
+      consentMessage: "Health data consent is required to save workout templates. Please enable consent in Profile ▸ Settings.",
+      cloudErrorMessage: "Workout template saved locally but could not sync to cloud. It will upload automatically on next login.",
+      logPrefix: "[WorkoutTemplates]",
+    });
   };
 
   const handleDeleteWorkoutLog = async (id: string) => {
@@ -3049,38 +2945,33 @@ function AppInner() {
   };
 
   const handleDeleteWorkoutTemplate = (id: string) => {
-    markWorkoutTemplateDeletedLocally(id);  // localStorage tombstone — survives until cloud delete confirms
+    const deleted = markWorkoutTemplateDeletedLocally(id);  // localStorage tombstone — survives until cloud delete confirms
+    if (!deleted) {
+      showSyncError("This template could not be deleted on this device.");
+      return;
+    }
     setWorkoutTemplates(loadWorkoutTemplates() ?? []);  // re-read: tombstoned entry filtered out of the UI list
     if (CLOUD_SYNC_ENABLED && auth.currentUser?.uid) {
       deleteUserWorkoutTemplate(auth.currentUser.uid, id)
         .then(() => removeWorkoutTombstone(id))
-        .catch((e) => console.warn(`[WorkoutTemplates] Failed to delete "${id}" from Firestore:`, e));
+        .catch((e) => {
+          console.warn(`[WorkoutTemplates] Failed to delete "${id}" from Firestore:`, e);
+          showSyncError("Workout template removed locally but cloud delete failed. It may reappear on next login — please try again when online.");
+        });
     }
   };
 
-  const handleAddSleepLog = async (log: SleepLog) => {
-    if (!isHealthConsentActive()) {
-      showSyncError("Health data consent is required to log sleep data. Please enable consent in Profile ▸ Settings.");
-      return;
-    }
-    // Stamp adherenceDay HERE (see FoodLog's doc comment / handleAddFoodLog).
-    const stampedLog: SleepLog = { ...log, adherenceDay: log.adherenceDay ?? getAdherenceDateStr(log.timestamp) };
-    const localSleep = loadSleepLogs();
-    if (localSleep === null) {
-      showSyncError("This entry could not be saved on this device.");
-    } else {
-      const updated = [...localSleep, stampedLog];
-      setSleepLogs(updated);
-      saveSleepLogs(updated);
-    }
-    if (auth.currentUser) {
-      try {
-        await saveUserSleepLog(auth.currentUser.uid, stampedLog);
-      } catch (err) {
-        console.error("[Vaelor Sync] Sleep log cloud save failed:", err);
-        showSyncError("Sleep entry saved locally but could not sync to cloud. It will upload automatically on next login.");
-      }
-    }
+  const handleAddSleepLog = async (log: SleepLog): Promise<boolean> => {
+    return persistSleepLog(log, {
+      isHealthConsentActive,
+      getAdherenceDateStr,
+      loadLogs: loadSleepLogs,
+      saveLogs: saveSleepLogs,
+      setLogs: setSleepLogs,
+      currentUserId: auth.currentUser?.uid ?? null,
+      saveUserLog: saveUserSleepLog,
+      showSyncError,
+    });
   };
 
   const handleAddWeightLog = async (log: WeightLog): Promise<boolean> => {

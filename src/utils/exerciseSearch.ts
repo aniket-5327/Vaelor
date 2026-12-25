@@ -194,10 +194,16 @@ export function searchExercises(
   const queryTokens = normQ.split(/\s+/).filter(Boolean);
   const qSingular = normQ.endsWith("s") && normQ.length > 3 ? normQ.slice(0, -1) : normQ;
 
-  // Generate expanded query terms using synonyms
+  // Generate expanded query terms using whole-token synonym matching
+  // (avoids substring collisions like "ab" inside "cable" or "lat" inside "lateral"/"flat"/"plate").
   const searchTerms: string[] = [rawQ.toLowerCase(), normQ, qSingular, compactQ];
+  const tokenSet = new Set<string>();
+  for (const token of queryTokens) {
+    tokenSet.add(token);
+    if (token.endsWith("s") && token.length > 3) tokenSet.add(token.slice(0, -1));
+  }
   for (const [key, syns] of Object.entries(EXERCISE_SYNONYM_MAP)) {
-    if (normQ === key || normQ.includes(key) || qSingular === key) {
+    if (normQ === key || qSingular === key || tokenSet.has(key)) {
       syns.forEach((s) => {
         searchTerms.push(s.toLowerCase());
         searchTerms.push(normalizeExerciseSearchText(s));

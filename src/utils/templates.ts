@@ -131,24 +131,24 @@ export function loadTemplates(): MealTemplate[] | null {
  * tombstones so they survive the write and are available for offline-delete
  * reconciliation on next login.
  */
-export function saveTemplates(templates: MealTemplate[]): void {
+export function saveTemplates(templates: MealTemplate[]): boolean {
   try {
     const existing = loadCachedTemplates();
-    if (!existing) return;
+    if (!existing) return false;
     const tombstones = existing.filter((e) => !!e._deletedAt);
     const liveIds = new Set(templates.map((t) => t.id));
     // Drop tombstones whose ID has re-appeared as a live entry (resurrection wins)
     const keptTombstones = tombstones.filter((t) => !liveIds.has(t.id));
-    safeSetItem(MEAL_TEMPLATES_KEY, JSON.stringify([...templates, ...keptTombstones]));
+    return safeSetItem(MEAL_TEMPLATES_KEY, JSON.stringify([...templates, ...keptTombstones]));
   } catch {
-    // Non-fatal — storage full or private mode
+    return false;
   }
 }
 
 /**
  * Upsert a template. Enforces MEAL_TEMPLATES_MAX by dropping the oldest
  * template when capacity is exceeded on insert.
- * Returns the updated live templates array (to sync React state).
+ * Returns the updated live templates array (to sync React state), or null on failed write.
  */
 export function saveTemplate(template: MealTemplate): MealTemplate[] | null {
   const current = loadTemplates();
@@ -165,8 +165,7 @@ export function saveTemplate(template: MealTemplate): MealTemplate[] | null {
       : withNew;
   }
 
-  saveTemplates(updated);
-  return updated;
+  return saveTemplates(updated) ? updated : null;
 }
 
 /**
@@ -191,20 +190,20 @@ export function deleteTemplate(id: string): MealTemplate[] | null {
  * The entry stays in localStorage so the deletion can be reconciled with
  * Firestore on the next successful online sync.
  */
-export function markTemplateDeletedLocally(id: string): void {
+export function markTemplateDeletedLocally(id: string): boolean {
   try {
     const cached = loadCachedTemplates();
     // Abort rather than write. If the cache could not be read, `cached.map`
     // over an assumed-empty list writes `[]` back — deleting one template
     // would destroy every other one. This is reachable from a normal delete.
-    if (!cached) return;
+    if (!cached) return false;
     const now = Date.now();
     const updated = cached.map((e) =>
       e.id === id ? { ...e, _deletedAt: now } : e
     );
-    safeSetItem(MEAL_TEMPLATES_KEY, JSON.stringify(updated));
+    return safeSetItem(MEAL_TEMPLATES_KEY, JSON.stringify(updated));
   } catch {
-    // Non-fatal
+    return false;
   }
 }
 
@@ -212,16 +211,16 @@ export function markTemplateDeletedLocally(id: string): void {
  * Removes a tombstone entry from the local cache after Firestore deletion
  * is confirmed. Call only after a successful deleteUserTemplate() resolves.
  */
-export function removeTombstone(id: string): void {
+export function removeTombstone(id: string): boolean {
   try {
     const cached = loadCachedTemplates();
     // Same reasoning as markTemplateDeletedLocally: never write a list derived
     // from a read that failed.
-    if (!cached) return;
+    if (!cached) return false;
     const updated = cached.filter((e) => e.id !== id);
-    safeSetItem(MEAL_TEMPLATES_KEY, JSON.stringify(updated));
+    return safeSetItem(MEAL_TEMPLATES_KEY, JSON.stringify(updated));
   } catch {
-    // Non-fatal
+    return false;
   }
 }
 

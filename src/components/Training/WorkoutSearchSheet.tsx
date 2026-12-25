@@ -4,7 +4,7 @@
  * barcode/OpenFoodFacts equivalent needed — this is a static local list).
  */
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Search, X } from "lucide-react";
 import { Exercise } from "../../types";
 import { searchExercises } from "../../utils/exerciseSearch";
@@ -25,6 +25,13 @@ const EQUIPMENT_TYPES: Exercise["equipment"][] = ["Barbell", "Dumbbell", "Cable"
 
 export function WorkoutSearchSheet({ onSelect, onCancel }: WorkoutSearchSheetProps) {
   useBackHandler(true, onCancel);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onCancel]);
 
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<Exercise["muscleGroup"] | null>(null);
@@ -61,7 +68,9 @@ export function WorkoutSearchSheet({ onSelect, onCancel }: WorkoutSearchSheetPro
             Search Workout
           </SectionHeading>
           <button
+            type="button"
             onClick={onCancel}
+            aria-label="Close exercise search"
             className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
           >
             <X className="w-4 h-4" />
@@ -76,6 +85,7 @@ export function WorkoutSearchSheet({ onSelect, onCancel }: WorkoutSearchSheetPro
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="e.g. Barbell Bench Press"
+              aria-label="Search exercises"
               autoFocus
               className={`w-full bg-transparent outline-none text-sm ${TEXT.primary} placeholder:${TEXT.disabled} ${FONT.body}`}
             />
@@ -135,15 +145,12 @@ export function WorkoutSearchSheet({ onSelect, onCancel }: WorkoutSearchSheetPro
                 <button
                   key={exercise.name}
                   onClick={() => onSelect(exercise)}
-                  className={`flex items-center justify-between gap-3 w-full text-left px-3.5 py-3 ${RADIUS.md} hover:bg-[var(--surface-hover)] transition-colors`}
+                  className={`flex items-center justify-between gap-2 w-full text-left px-3.5 py-3 ${RADIUS.md} hover:bg-[var(--surface-hover)] transition-colors`}
                 >
-                  <span className={`flex-1 min-w-0 text-sm ${TEXT.primary} truncate`}>{exercise.name}</span>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className={`text-[11px] uppercase tracking-wide ${TEXT.disabled}`}>
-                      {exercise.equipment}
-                    </span>
-                    <span className={`text-xs uppercase tracking-wide ${TEXT.tertiary}`}>
-                      {exercise.muscleGroup}
+                  <div className="flex flex-col flex-1 min-w-0 gap-0.5">
+                    <span className={`text-sm ${TEXT.primary} truncate`}>{exercise.name}</span>
+                    <span className={`text-[11px] uppercase tracking-wide ${TEXT.tertiary} truncate`}>
+                      {exercise.equipment} · {exercise.muscleGroup}
                     </span>
                   </div>
                 </button>

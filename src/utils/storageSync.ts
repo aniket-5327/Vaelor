@@ -73,8 +73,8 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
  * is ever silently stripped on read-back.
  */
 const MAX_LOG_PORTION_GRAMS = 2000;
-const MAX_LOG_CALORIES = (950 / 100) * MAX_LOG_PORTION_GRAMS;      // 19,000 kcal
-const MAX_LOG_MACRO_GRAMS = (101 / 100) * MAX_LOG_PORTION_GRAMS;   // 2,020 g
+export const MAX_LOG_CALORIES = (950 / 100) * MAX_LOG_PORTION_GRAMS;      // 19,000 kcal
+export const MAX_LOG_MACRO_GRAMS = (101 / 100) * MAX_LOG_PORTION_GRAMS;   // 2,020 g
 
 /** Finite, non-negative, and within the plausible ceiling for one entry. */
 const isValidNutrient = (value: any, maxValue: number): boolean =>
@@ -176,7 +176,8 @@ export function cleanWorkoutLogs(logs: any[]): WorkoutLog[] {
           Number.isFinite(w) &&
           w >= 0 &&
           w <= 500 &&
-          Math.abs(w * 2 - Math.round(w * 2)) < 1e-6
+          // Accept 0.01 kg precision so lbs-converted loads (displayLoadToKg) survive persistence.
+          Math.abs(w * 100 - Math.round(w * 100)) < 1e-6
       );
       if (!validLoads) return false;
     }

@@ -8,6 +8,10 @@ import { safeSetItem } from "./storageSync";
 
 export const RECENT_FOODS_KEY = "vaelor_recent_foods";
 const RECENT_FOODS_MAX = 10;
+const ALLOWED_RECENT_UNITS = new Set(["g", "kg", "serving", "piece"]);
+
+const isFiniteNonNegative = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0;
 
 export interface RecentFoodEntry {
   food: NIFood;
@@ -24,10 +28,16 @@ export function loadRecentFoods(): RecentFoodEntry[] | null {
     return parsed.filter((e: any) =>
       e && e.food &&
       typeof e.food.name === "string" &&
-      typeof e.food.cal === "number" &&
-      typeof e.food.pro === "number" &&
+      e.food.name.trim().length > 0 &&
+      isFiniteNonNegative(e.food.cal) &&
+      isFiniteNonNegative(e.food.pro) &&
+      isFiniteNonNegative(e.food.carb) &&
+      isFiniteNonNegative(e.food.fat) &&
       typeof e.lastQty === "number" &&
-      typeof e.lastUnit === "string"
+      Number.isFinite(e.lastQty) &&
+      e.lastQty > 0 &&
+      typeof e.lastUnit === "string" &&
+      ALLOWED_RECENT_UNITS.has(e.lastUnit)
     );
   } catch (e) {
     console.warn(`[Vaelor Storage] Payload for "${RECENT_FOODS_KEY}" could not be read. Treating state as unknown.`, e);
@@ -35,14 +45,21 @@ export function loadRecentFoods(): RecentFoodEntry[] | null {
   }
 }
 
-export function saveRecentFood(food: NIFood, qty: number, unit: "g" | "kg" | "serving" | "piece") {
+export function saveRecentFood(
+  food: NIFood,
+  qty: number,
+  unit: "g" | "kg" | "serving" | "piece"
+): boolean {
+  if (!Number.isFinite(qty) || qty <= 0 || !ALLOWED_RECENT_UNITS.has(unit)) {
+    return false;
+  }
   try {
     const loaded = loadRecentFoods();
-    if (!loaded) return;
+    if (!loaded) return false;
     const existing = loaded.filter(e => e.food.name !== food.name);
     const updated: RecentFoodEntry[] = [{ food, lastQty: qty, lastUnit: unit }, ...existing].slice(0, RECENT_FOODS_MAX);
-    safeSetItem(RECENT_FOODS_KEY, JSON.stringify(updated));
+    return safeSetItem(RECENT_FOODS_KEY, JSON.stringify(updated));
   } catch {
-    // Non-fatal
+    return false;
   }
 }

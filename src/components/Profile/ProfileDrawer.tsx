@@ -21,7 +21,7 @@ import { TYPE } from "../../styles/typography";
 import { badge, statusDot } from "../../styles/badges";
 import { button } from "../../styles/buttons";
 import { SUPPORT_EMAIL, LEGAL_ROUTES } from "../../config/legal";
-import { createHealthDataConsentRecord, saveHealthDataConsent, loadHealthDataConsent, hasValidHealthConsent, withdrawHealthDataConsent } from "../../utils/consent";
+import { createHealthDataConsentRecord, saveHealthDataConsent, loadHealthDataConsent, hasValidHealthConsent } from "../../utils/consent";
 import { loadNotificationPrefs, saveNotificationPrefs, NotificationPrefs, DEFAULT_NOTIFICATION_PREFS } from "../../utils/storageSync";
 import { requestNotificationPermission, syncMealReminders, MealType } from "../../utils/notificationEngine";
 import { useBackHandler } from "../../utils/backButtonRegistry";
@@ -206,7 +206,10 @@ export function ProfileDrawer({
 
   const handleExplicitGrantHealthConsent = () => {
     const record = createHealthDataConsentRecord(true);
-    saveHealthDataConsent(record);
+    if (!saveHealthDataConsent(record)) {
+      showSyncError?.("Could not save health data consent on this device.");
+      return;
+    }
     setHasGrantedHealthConsent(true);
     if (user?.uid) {
       saveUserHealthDataConsent(user.uid, record).catch((err) => {
@@ -217,7 +220,11 @@ export function ProfileDrawer({
   };
 
   const handleWithdrawHealthConsent = () => {
-    const record = withdrawHealthDataConsent();
+    const record = createHealthDataConsentRecord(false);
+    if (!saveHealthDataConsent(record)) {
+      showSyncError?.("Could not update health data consent on this device.");
+      return;
+    }
     setHasGrantedHealthConsent(false);
     if (user?.uid) {
       saveUserHealthDataConsent(user.uid, record).catch((err) => {

@@ -215,6 +215,38 @@ describe("WeeklyReportScreen Unit & Copy Tests", () => {
       expect(noTrendHtml).toContain("Neutral (no trend)");
     });
 
+    it("formats Dec 28, 2026 – Jan 3, 2027 report headers and share text as 'Week of Dec 28' without 'Week 53'", () => {
+      const w53Snap: WeeklySnapshot = {
+        ...baseSnapshot,
+        weekKey: "2026-W53",
+        weekNumber: 53,
+        startDate: "2026-12-28",
+        endDate: "2027-01-03",
+        label: "Week 53, 2026",
+        dayRange: "Dec 28, 2026 – Jan 3, 2027",
+      };
+      const olderSnap: WeeklySnapshot = {
+        ...baseSnapshot,
+        weekKey: "2026-W52",
+        weekNumber: 52,
+        startDate: "2026-12-21",
+        endDate: "2026-12-27",
+        label: "Week 52, 2026",
+        dayRange: "Dec 21 – 27, 2026",
+      };
+
+      const shareText = generateReportText(w53Snap);
+      expect(shareText).toContain("Week of Dec 28 · Dec 28, 2026 – Jan 3, 2027");
+      expect(shareText).not.toContain("Week 53");
+
+      const html = renderToStaticMarkup(
+        React.createElement(WeeklyReportScreen, { snapshots: [olderSnap, w53Snap] })
+      );
+      expect(html).toContain("Week of Dec 28");
+      expect(html).not.toContain("Week 53");
+      expect(html).not.toContain("Week 52");
+    });
+
     it("App.tsx snapshot generator uses distinct foodDates.size / sleepDates.size and canonical thresholds", () => {
       const appSource = readFileSync(resolve(__dirname, "../App.tsx"), "utf-8");
       expect(appSource).toContain("const nights = sleepDates.size;");

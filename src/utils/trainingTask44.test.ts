@@ -165,7 +165,9 @@ describe("Task 44 — Training Logger Enhancements", () => {
       expect(html).toContain("Overall effort applied to template session");
       expect(html).toContain("3 · Moderate");
       expect(html).toContain("You could have done about 2–3 more reps before failure.");
-      expect(html).toContain('aria-pressed="true"');
+      expect(html).toContain('role="radiogroup"');
+      expect(html).toContain('role="radio"');
+      expect(html).toContain('aria-checked="true"');
       expect(selected).toBe(3);
     });
   });
@@ -306,8 +308,8 @@ const mockAnswers: OnboardingAnswers = {
           answers: mockAnswers,
           workoutLogs: [],
           workoutTemplates: [],
-          onAddWorkoutLog: () => {},
-          onAddWorkoutTemplate: () => {},
+          onAddWorkoutLog: async () => true,
+          onAddWorkoutTemplate: async () => true,
           onDeleteWorkoutLog: () => {},
           onDeleteWorkoutTemplate: () => {},
           recoveryData: incompleteRecovery,
@@ -329,8 +331,8 @@ const mockAnswers: OnboardingAnswers = {
           answers: mockAnswers,
           workoutLogs: [],
           workoutTemplates: [],
-          onAddWorkoutLog: () => {},
-          onAddWorkoutTemplate: () => {},
+          onAddWorkoutLog: async () => true,
+          onAddWorkoutTemplate: async () => true,
           onDeleteWorkoutLog: () => {},
           onDeleteWorkoutTemplate: () => {},
           recoveryData: completeRecovery,
@@ -347,8 +349,8 @@ const mockAnswers: OnboardingAnswers = {
           answers: mockAnswers,
           workoutLogs: [],
           workoutTemplates: [],
-          onAddWorkoutLog: () => {},
-          onAddWorkoutTemplate: () => {},
+          onAddWorkoutLog: async () => true,
+          onAddWorkoutTemplate: async () => true,
           onDeleteWorkoutLog: () => {},
           onDeleteWorkoutTemplate: () => {},
           recoveryData: null,
@@ -632,8 +634,8 @@ const mockAnswers: OnboardingAnswers = {
           answers: mockAnswers,
           workoutLogs: [],
           workoutTemplates: [],
-          onAddWorkoutLog: () => {},
-          onAddWorkoutTemplate: () => {},
+          onAddWorkoutLog: async () => true,
+          onAddWorkoutTemplate: async () => true,
           onDeleteWorkoutLog: () => {},
           onDeleteWorkoutTemplate: () => {},
           recoveryData: day6Data,
@@ -647,8 +649,8 @@ const mockAnswers: OnboardingAnswers = {
           answers: mockAnswers,
           workoutLogs: [],
           workoutTemplates: [],
-          onAddWorkoutLog: () => {},
-          onAddWorkoutTemplate: () => {},
+          onAddWorkoutLog: async () => true,
+          onAddWorkoutTemplate: async () => true,
           onDeleteWorkoutLog: () => {},
           onDeleteWorkoutTemplate: () => {},
           recoveryData: day7Data,
@@ -753,8 +755,8 @@ const mockAnswers: OnboardingAnswers = {
           answers: mockAnswersKg,
           workoutLogs: [],
           workoutTemplates: [],
-          onAddWorkoutLog: () => {},
-          onAddWorkoutTemplate: () => {},
+          onAddWorkoutLog: async () => true,
+          onAddWorkoutTemplate: async () => true,
           onDeleteWorkoutLog: () => {},
           onDeleteWorkoutTemplate: () => {},
           recoveryData: staleRecovery,

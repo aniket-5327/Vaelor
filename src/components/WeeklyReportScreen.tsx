@@ -16,6 +16,7 @@ import { LAYOUT } from "../styles/spacing";
 import { badge } from "../styles/badges";
 import { classifyVolumeAdherence } from "../utils/trainingEngine";
 import { formatWeightRate } from "../utils/formatters";
+import { formatWeekReportLabel } from "../utils/calendarWeek";
 import { computeCalorieTargetStatus, isProteinOnTarget } from "../utils/nutritionCalculators";
 import { getRecoveryPresentationState } from "../utils/recoveryEngine";
 import { AmbientPageGlow } from "./AmbientPageGlow";
@@ -60,7 +61,7 @@ export function generateReportText(
   const factorDenom = snapshot.availableDaysCount ?? 7;
   const lines: string[] = [
     "VAELOR WEEKLY REPORT",
-    `${snapshot.label} · ${snapshot.dayRange}`,
+    `${formatWeekReportLabel(snapshot)} · ${snapshot.dayRange}`,
     "Completed week (Mon–Sun)",
     "",
     `Readiness: ${snapshot.finalScore}/100`,
@@ -359,7 +360,7 @@ export function WeeklyReportScreen({
                 </span>
                 <span className={`${TEXT.tertiary} text-xs`}>•</span>
                 <span className={`${FONT.body} text-xs ${TEXT.secondary}`}>
-                  {currentSnapshot.label}
+                  {formatWeekReportLabel(currentSnapshot)}
                 </span>
               </div>
 
@@ -384,7 +385,7 @@ export function WeeklyReportScreen({
             className="flex items-center justify-between gap-2"
           >
             <div className="flex flex-col min-w-0">
-              <span className={`${FONT.body} text-sm font-medium ${TEXT.secondary}`}>{currentSnapshot.label}</span>
+              <span className={`${FONT.body} text-sm font-medium ${TEXT.secondary}`}>{formatWeekReportLabel(currentSnapshot)}</span>
               <span className={TYPE.body.secondary}>
                 {currentSnapshot.dayRange} · Completed week (Mon–Sun)
                 {currentSnapshot.isPartialWeek && " • Partial Initial Week"}

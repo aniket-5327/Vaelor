@@ -30,7 +30,9 @@ import {
 import { formatScore } from "../../utils/formatters";
 import {
   hasAcknowledgedBarcodeBeta,
-  setBarcodeBetaAcknowledged
+  setBarcodeBetaAcknowledged,
+  MAX_LOG_CALORIES,
+  MAX_LOG_MACRO_GRAMS,
 } from "../../utils/storageSync";
 import { isPremiumAccess } from "../../utils/subscription";
 import { getCachedPaidEntitlementVerification } from "../../utils/revenuecat";
@@ -152,6 +154,7 @@ export function FoodLoggerPage({
   const niSearchRef = useRef<HTMLDivElement>(null);
   const [niSearchActive, setNiSearchActive] = useState(false);
   const [addingNi, setAddingNi] = useState(false);
+  const [searchLogError, setSearchLogError] = useState<string | null>(null);
   const isAddingNiRef = useRef(false);
   const [searchLogSuccess, setSearchLogSuccess] = useState(false);
 
@@ -209,10 +212,25 @@ export function FoodLoggerPage({
     if (isAddingNiRef.current || searchLogSuccess) return;
     if (!niSelected || !niPreview || niQtyNum <= 0) return;
 
+    if (
+      niPreview.calories > MAX_LOG_CALORIES ||
+      niPreview.protein > MAX_LOG_MACRO_GRAMS ||
+      niPreview.carbs > MAX_LOG_MACRO_GRAMS ||
+      niPreview.fat > MAX_LOG_MACRO_GRAMS
+    ) {
+      setSearchLogError(
+        `Entry exceeds maximum supported limits (${MAX_LOG_CALORIES.toLocaleString()} kcal or ${MAX_LOG_MACRO_GRAMS.toLocaleString()} g per macro).`
+      );
+      return;
+    }
+
     isAddingNiRef.current = true;
     setAddingNi(true);
+    setSearchLogError(null);
 
     const label = `${niSelected.name} (${niQtyNum}${niUnit})`;
+    const now = Date.now();
+    setCurrentTime(now);
     const result = await onAddFoodLog({
       id: createFoodLogId(),
       name: label,
@@ -220,10 +238,13 @@ export function FoodLoggerPage({
       protein: Math.round(niPreview.protein * 10) / 10,
       carbs: Math.round(niPreview.carbs * 10) / 10,
       fats: Math.round(niPreview.fat * 10) / 10,
-      timestamp: Date.now(),
+      timestamp: now,
     });
 
     if (result === false) {
+      setSearchLogError(
+        "Could not save food entry. Check health data consent in Profile ▸ Settings, your daily logging limit, or device storage."
+      );
       isAddingNiRef.current = false;
       setAddingNi(false);
       return;
@@ -275,7 +296,21 @@ export function FoodLoggerPage({
       return;
     }
 
+    if (
+      manualCalNum > MAX_LOG_CALORIES ||
+      manualProNum > MAX_LOG_MACRO_GRAMS ||
+      manualCarbNum > MAX_LOG_MACRO_GRAMS ||
+      manualFatNum > MAX_LOG_MACRO_GRAMS
+    ) {
+      setManualError(
+        `Entry exceeds maximum supported limits (${MAX_LOG_CALORIES.toLocaleString()} kcal or ${MAX_LOG_MACRO_GRAMS.toLocaleString()} g per macro).`
+      );
+      return;
+    }
+
     setSavingManual(true);
+    const now = Date.now();
+    setCurrentTime(now);
     const result = await onAddFoodLog({
       id: createFoodLogId(),
       name: manualName.trim(),
@@ -283,10 +318,13 @@ export function FoodLoggerPage({
       protein: Math.round(manualProNum * 10) / 10,
       carbs: Math.round(manualCarbNum * 10) / 10,
       fats: Math.round(manualFatNum * 10) / 10,
-      timestamp: Date.now(),
+      timestamp: now,
     });
 
     if (result === false) {
+      setManualError(
+        "Could not save meal. Check health data consent in Profile ▸ Settings, your daily logging limit, or device storage."
+      );
       setSavingManual(false);
       return;
     }
@@ -309,6 +347,7 @@ export function FoodLoggerPage({
 
   // Android Back & Escape close handlers for open dialogs
   useBackHandler(showBetaModal, () => setShowBetaModal(false));
+  useBackHandler(!!niSelected && !showBetaModal, closeSelectedFood);
   useEffect(() => {
     if (!niSelected && !showBetaModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -589,6 +628,15 @@ export function FoodLoggerPage({
                             <span className={`text-xs font-medium ${COLOR.warning.text} mt-1`}>Fat</span>
                           </div>
                         </div>
+                      </div>
+                    )}
+
+                    {searchLogError && (
+                      <div
+                        role="alert"
+                        className={`p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text} leading-relaxed`}
+                      >
+                        {searchLogError}
                       </div>
                     )}
 

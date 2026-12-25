@@ -16,7 +16,7 @@
  */
 
 import { FoodLog, SleepLog, WeightLog } from "../types";
-import { getAdherenceDate, resolveAdherenceDay } from "./timeTracker";
+import { getAdherenceDate, resolveAdherenceDay, calendarDaysBetween, shiftCalendarDays } from "./timeTracker";
 import { isHealthConsentActive } from "./consent";
 import { formatWeightRate } from "./formatters";
 import type { PersonalizedTrainingIntelligence } from "./trainingEngine";
@@ -363,8 +363,6 @@ export function computeCalibration(
   sleepLogs: SleepLog[],
   currentTime: number
 ): CalibrationState {
-  const msPerDay = 24 * 60 * 60 * 1000;
-
   // Ignore future-dated logs (epoch-hijack / clock-skew guard).
   const validSleepLogs = sleepLogs.filter(s => s.timestamp <= currentTime);
   const validFoodLogs = foodLogs.filter(f => f.timestamp <= currentTime);
@@ -372,8 +370,8 @@ export function computeCalibration(
   const activeSleepDates = new Set(validSleepLogs.map(s => resolveAdherenceDay(s)));
   const activeFoodDates = new Set(validFoodLogs.map(f => resolveAdherenceDay(f)));
 
-  // 28-day inactivity check (weight logs intentionally excluded).
-  const limit28Days = currentTime - 28 * msPerDay;
+  // 28-day inactivity check (weight logs intentionally excluded; DST-safe calendar shift).
+  const limit28Days = shiftCalendarDays(currentTime, -28);
   const hasSleepIn28 = validSleepLogs.some(s => s.timestamp > limit28Days);
   const hasFoodIn28 = validFoodLogs.some(f => f.timestamp > limit28Days);
   const isInactive = !hasSleepIn28 && !hasFoodIn28;
@@ -389,10 +387,10 @@ export function computeCalibration(
   let maxConsecutive = 0;
 
   if (!isInactive && activeDatesSorted.length > 0) {
-    // Current epoch begins after the most recent gap of >= 28 days.
+    // Current epoch begins after the most recent gap of >= 28 calendar days (DST-safe).
     let epochStartIndex = 0;
     for (let i = 1; i < activeDatesSorted.length; i++) {
-      const gapDays = (activeDatesSorted[i].getTime() - activeDatesSorted[i - 1].getTime()) / msPerDay;
+      const gapDays = calendarDaysBetween(activeDatesSorted[i - 1], activeDatesSorted[i]);
       if (gapDays >= 28) {
         epochStartIndex = i;
       }
@@ -414,7 +412,7 @@ export function computeCalibration(
       if (i === 0) {
         consecutive = 1;
       } else {
-        const diffDays = Math.round((currTime - prevTime) / msPerDay);
+        const diffDays = calendarDaysBetween(prevTime, currTime);
         if (diffDays === 1) consecutive++;
         else if (diffDays > 1) consecutive = 1;
       }
@@ -491,7 +489,7 @@ export function computeRecoveryData({
       avgDailyPro: 0,
       avgDailyCarbs: 0,
       avgDailyFats: 0,
-      oneWeekAgoTs: currentTime - 7 * 24 * 60 * 60 * 1000,
+      oneWeekAgoTs: shiftCalendarDays(currentTime, -7),
       calsByDay: new Map(),
       proByDay: new Map(),
       carbsByDay: new Map(),
@@ -516,8 +514,8 @@ export function computeRecoveryData({
   todayD.setHours(0, 0, 0, 0);
   const msPerDay = 24 * 60 * 60 * 1000;
 
-  // --- 28-day window boundary (reused by the 28-day logged-days count below) ---
-  const limit28Days = currentTime - 28 * 24 * 60 * 60 * 1000;
+  // --- 28-day window boundary (DST-safe calendar shift, reused below) ---
+  const limit28Days = shiftCalendarDays(currentTime, -28);
 
   // --- Calibration: single source of truth (see computeCalibration) ---
   // Unlock + progress are both derived from the same rule and shared verbatim
@@ -525,8 +523,8 @@ export function computeRecoveryData({
   const calibration = computeCalibration(foodLogs, sleepLogs, currentTime);
   const isLocked = calibration.isLocked;
 
-  // 7-day rolling window
-  const oneWeekAgoTs = currentTime - 7 * msPerDay;
+  // 7-day rolling window (DST-safe calendar shift)
+  const oneWeekAgoTs = shiftCalendarDays(currentTime, -7);
   const recentSleep = validSleepLogs.filter(s => s.timestamp > oneWeekAgoTs);
   const recentFood = validFoodLogs.filter(f => f.timestamp > oneWeekAgoTs);
   const recentWeight = validWeightLogs.filter(w => w.timestamp > oneWeekAgoTs);
@@ -778,7 +776,10 @@ export function computeRecoveryData({
   if (uniqueDayWeights.length >= MIN_TREND_POINTS) {
     const first = uniqueDayWeights[0];
     const last = uniqueDayWeights[uniqueDayWeights.length - 1];
-    const spanDays = (last.timestamp - first.timestamp) / msPerDay;
+    const spanDays = calendarDaysBetween(
+      getAdherenceDate(first.timestamp),
+      getAdherenceDate(last.timestamp)
+    );
 
     if (spanDays >= MIN_TREND_SPAN_DAYS) {
       hasReliableWeightTrend = true;
@@ -1444,7 +1445,7 @@ export function computeTopActionFacts({
   if (recoveryData.consistencyScore < 75) {
     const missingDays = 7 - Math.round(recoveryData.consistencyScore / 100 * 7);
     const baseTs = typeof recoveryData.oneWeekAgoTs === 'number' && Number.isFinite(recoveryData.oneWeekAgoTs)
-      ? recoveryData.oneWeekAgoTs + 7 * 86400000
+      ? shiftCalendarDays(recoveryData.oneWeekAgoTs, 7)
       : Date.now();
     const todayBase = new Date(baseTs);
     todayBase.setHours(0, 0, 0, 0);

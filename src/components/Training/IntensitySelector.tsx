@@ -70,23 +70,23 @@ export function IntensitySelector({
 
   return (
     <div className={`flex flex-col ${compact ? "gap-1.5" : "gap-2"}`}>
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col">
-          <span className={`text-xs uppercase tracking-[0.15em] ${TEXT.disabled} font-bold`}>
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <div className="flex flex-col min-w-0">
+          <span className={`text-xs uppercase tracking-[0.15em] ${TEXT.disabled} font-bold truncate`}>
             {title}
           </span>
           {subtitle && (
-            <span className={`text-[10px] ${TEXT.tertiary}`}>
+            <span className={`text-xs ${TEXT.tertiary} leading-snug`}>
               {subtitle}
             </span>
           )}
         </div>
-        <span className={`text-xs ${current.badgeClass} font-semibold tabular-nums`}>
+        <span className={`text-xs ${current.badgeClass} font-semibold tabular-nums shrink-0 whitespace-nowrap`}>
           {current.level} · {current.label}
         </span>
       </div>
 
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label={title}>
         {INTENSITY_LEVELS.map((level) => {
           const isSelected = value === level;
           const cfg = INTENSITY_CONFIG[level];
@@ -94,9 +94,10 @@ export function IntensitySelector({
             <button
               key={level}
               type="button"
+              role="radio"
+              aria-checked={isSelected}
               onClick={() => onChange(level)}
               aria-label={`${level} — ${cfg.label}: ${cfg.description}`}
-              aria-pressed={isSelected}
               className={`py-2.5 ${RADIUS.md} border text-xs font-semibold transition-all active:scale-[0.98] ${
                 isSelected
                   ? cfg.activeClass

@@ -5,6 +5,8 @@ const SCHEMA_VERSION = 1;
 
 export const WORKOUT_TEMPLATES_KEY = "vaelor_workout_templates";
 export const WORKOUT_TEMPLATES_MAX = 10;
+export const WORKOUT_TEMPLATE_MAX_SETS = 20;
+export const WORKOUT_TEMPLATE_ITEMS_MAX = 15;
 
 export interface WorkoutTemplateItem {
   exerciseName: string;
@@ -36,8 +38,14 @@ function isValidWorkoutTemplateItem(item: any, templateId: string, index: number
     console.warn(`[WorkoutTemplates] item[${index}] in "${templateId}": exerciseName missing or not a string`);
     return false;
   }
-  if (typeof targetSets !== "number" || isNaN(targetSets) || targetSets <= 0) {
-    console.warn(`[WorkoutTemplates] item[${index}] in "${templateId}" (exercise: "${exerciseName}"): targetSets "${targetSets}" is not a positive number`);
+  if (
+    typeof targetSets !== "number" ||
+    !Number.isFinite(targetSets) ||
+    !Number.isInteger(targetSets) ||
+    targetSets < 1 ||
+    targetSets > WORKOUT_TEMPLATE_MAX_SETS
+  ) {
+    console.warn(`[WorkoutTemplates] item[${index}] in "${templateId}" (exercise: "${exerciseName}"): targetSets "${targetSets}" must be an integer between 1 and ${WORKOUT_TEMPLATE_MAX_SETS}`);
     return false;
   }
   return true;
@@ -68,8 +76,15 @@ function isValidWorkoutTemplate(t: any, source: string): t is WorkoutTemplate {
     console.warn(`[WorkoutTemplates] Dropping template "${t.id}" from ${source}: items must be a non-empty array`);
     return false;
   }
+  const seenExercises = new Set<string>();
   for (let i = 0; i < t.items.length; i++) {
     if (!isValidWorkoutTemplateItem(t.items[i], t.id, i)) return false;
+    const normalizedName = t.items[i].exerciseName.trim().toLowerCase();
+    if (seenExercises.has(normalizedName)) {
+      console.warn(`[WorkoutTemplates] Dropping template "${t.id}" from ${source}: duplicate exercise "${t.items[i].exerciseName}"`);
+      return false;
+    }
+    seenExercises.add(normalizedName);
   }
   return true;
 }
@@ -120,25 +135,26 @@ export function loadWorkoutTemplates(): WorkoutTemplate[] | null {
  * tombstones so they survive the write and are available for offline-delete
  * reconciliation on next login.
  */
-export function saveWorkoutTemplates(templates: WorkoutTemplate[]): void {
+export function saveWorkoutTemplates(templates: WorkoutTemplate[]): boolean {
   try {
     const existing = loadCachedWorkoutTemplates();
-    if (!existing) return;
+    if (!existing) return false;
     const tombstones = existing.filter((e) => !!e._deletedAt);
     const liveIds = new Set(templates.map((t) => t.id));
     const keptTombstones = tombstones.filter((t) => !liveIds.has(t.id));
-    safeSetItem(WORKOUT_TEMPLATES_KEY, JSON.stringify([...templates, ...keptTombstones]));
+    return safeSetItem(WORKOUT_TEMPLATES_KEY, JSON.stringify([...templates, ...keptTombstones]));
   } catch {
-    // Non-fatal — storage full or private mode
+    return false;
   }
 }
 
 /**
  * Upsert a template. Enforces WORKOUT_TEMPLATES_MAX by dropping the oldest
  * template when capacity is exceeded on insert.
- * Returns the updated live templates array (to sync React state).
+ * Returns the updated live templates array (to sync React state), or null on invalid/failed write.
  */
 export function saveWorkoutTemplate(template: WorkoutTemplate): WorkoutTemplate[] | null {
+  if (!isValidWorkoutTemplate(template, "saveWorkoutTemplate")) return null;
   const current = loadWorkoutTemplates();
   if (!current) return null;
   const existingIdx = current.findIndex((t) => t.id === template.id);
@@ -153,8 +169,7 @@ export function saveWorkoutTemplate(template: WorkoutTemplate): WorkoutTemplate[
       : withNew;
   }
 
-  saveWorkoutTemplates(updated);
-  return updated;
+  return saveWorkoutTemplates(updated) ? updated : null;
 }
 
 /**
@@ -173,31 +188,31 @@ export function deleteWorkoutTemplate(id: string): WorkoutTemplate[] | null {
 
 // ─── Tombstone helpers ────────────────────────────────────────────────────────
 
-export function markWorkoutTemplateDeletedLocally(id: string): void {
+export function markWorkoutTemplateDeletedLocally(id: string): boolean {
   try {
     const cached = loadCachedWorkoutTemplates();
     // Abort rather than write. `cached.map` over an assumed-empty list writes
     // `[]` back, so deleting one template would destroy every other one.
-    if (!cached) return;
+    if (!cached) return false;
     const now = Date.now();
     const updated = cached.map((e) =>
       e.id === id ? { ...e, _deletedAt: now } : e
     );
-    safeSetItem(WORKOUT_TEMPLATES_KEY, JSON.stringify(updated));
+    return safeSetItem(WORKOUT_TEMPLATES_KEY, JSON.stringify(updated));
   } catch {
-    // Non-fatal
+    return false;
   }
 }
 
-export function removeWorkoutTombstone(id: string): void {
+export function removeWorkoutTombstone(id: string): boolean {
   try {
     const cached = loadCachedWorkoutTemplates();
     // Never write a list derived from a read that failed.
-    if (!cached) return;
+    if (!cached) return false;
     const updated = cached.filter((e) => e.id !== id);
-    safeSetItem(WORKOUT_TEMPLATES_KEY, JSON.stringify(updated));
+    return safeSetItem(WORKOUT_TEMPLATES_KEY, JSON.stringify(updated));
   } catch {
-    // Non-fatal
+    return false;
   }
 }
 
