@@ -3,13 +3,14 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Activity, FileBarChart, SlidersHorizontal, ChartNoAxesCombined, Bookmark, Check, Info, AlertTriangle, ExternalLink } from "lucide-react";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../../styles/colors";
 import { RADIUS } from "../../styles/radii";
-import { TYPE } from "../../styles/typography";
+import { TYPE, NUMERIC } from "../../styles/typography";
 import { badge } from "../../styles/badges";
 import { button } from "../../styles/buttons";
 import { SubscriptionState } from "../../types";
 import {
   resolveEffectiveTier,
   trialDaysRemaining,
+  TEMPORARY_ALL_ACCESS_OVERRIDE,
   VAELOR_PLUS_MONTHLY_PRICE_INR,
   VAELOR_PLUS_YEARLY_PRICE_INR,
 } from "../../utils/subscription";
@@ -94,11 +95,13 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
     : `≈ ₹${YEARLY_EQUIVALENT_MONTHLY}/month`;
 
   const statusBadge =
+    TEMPORARY_ALL_ACCESS_OVERRIDE ? { variant: "premium" as const, label: "All Access (Preview)" } :
     tier === "premium" ? { variant: "premium" as const, label: "Active" } :
     tier === "trial" ? { variant: "premium" as const, label: `Trial · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left` } :
     { variant: "neutral" as const, label: "Free plan" };
 
   const statusDescription =
+    TEMPORARY_ALL_ACCESS_OVERRIDE ? "All Vaelor Plus features are unlocked during preview. Paid subscriptions are not active yet." :
     tier === "premium" ? "All Vaelor Plus features are unlocked." :
     tier === "trial" ? "You're exploring Vaelor Plus. Subscribe anytime to keep it after your trial ends." :
     "Upgrade to unlock Recovery Score, Weekly Reports, Adaptive Targets and more.";
@@ -166,8 +169,12 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
 
   return (
     <div className={`flex flex-col h-full ${BACKGROUND.raised} font-sans`}>
-      <div className={`p-4 border-b ${BORDER.hairline} flex items-center justify-between`}>
-        <button onClick={onBack} className={`text-xs uppercase tracking-wider ${TEXT.disabled} hover:${TEXT.primary} transition-colors flex items-center gap-1`}>
+      <div className={`p-3 border-b ${BORDER.hairline} flex items-center justify-between`}>
+        <button
+          type="button"
+          onClick={onBack}
+          className={`min-h-[44px] px-2 -ml-2 text-xs uppercase tracking-wider ${TEXT.disabled} hover:text-[var(--text-primary)] transition-colors flex items-center gap-1`}
+        >
           <ArrowLeft className="w-3.5 h-3.5" />
           Back
         </button>
@@ -177,25 +184,25 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
       <div className="p-6 flex flex-col gap-5 flex-grow overflow-y-auto">
         {/* Current plan / trial status */}
         <div className={`p-4 ${RADIUS.md} border ${COLOR.premium.border} ${COLOR.premium.tint} space-y-1.5`}>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className={`text-xs font-semibold ${TEXT.primary}`}>Current Plan</span>
             <span className={badge(statusBadge.variant)}>{statusBadge.label}</span>
           </div>
-          <p className={`text-xs ${TEXT.tertiary} leading-relaxed font-light`}>{statusDescription}</p>
+          <p className={TYPE.body.secondary}>{statusDescription}</p>
         </div>
 
         {/* Not-configured state, stated BEFORE any pricing. This used to be a
             single muted line buried below an enabled Subscribe CTA, so a
             misconfigured build looked like a working paywall until the user
             tapped and got an error. */}
-        {!REVENUECAT_CONFIGURED && (
+        {!TEMPORARY_ALL_ACCESS_OVERRIDE && !REVENUECAT_CONFIGURED && (
           <div className={`p-4 ${RADIUS.md} border ${COLOR.warning.border} ${COLOR.warning.tint} flex items-start gap-3`}>
             <AlertTriangle className={`w-4 h-4 ${COLOR.warning.text} shrink-0 mt-0.5`} />
             <div className="space-y-1">
               <span className={`block text-xs font-semibold uppercase tracking-wider ${COLOR.warning.text}`}>
                 Purchasing unavailable
               </span>
-              <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
+              <p className={TYPE.body.secondary}>
                 Vaelor Plus purchasing isn't configured in this build, so subscribing and restoring are turned off. Any prices below are for reference only.
               </p>
             </div>
@@ -218,8 +225,8 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
           </div>
         </div>
 
-        {/* Plan selector — hidden once already subscribed */}
-        {tier !== "premium" && (
+        {/* Plan selector — hidden during preview override or once already subscribed */}
+        {!TEMPORARY_ALL_ACCESS_OVERRIDE && tier !== "premium" && (
           <div className="space-y-3">
             <span className={TYPE.label}>Choose a plan</span>
             <div className="flex gap-2.5 mt-1">
@@ -233,8 +240,8 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
                   Save {YEARLY_SAVINGS_PCT}%
                 </span>
                 <span className={`block ${TYPE.label} mt-1.5`}>Yearly</span>
-                <span className={`block text-lg font-bold ${TEXT.primary} mt-0.5`}>{yearlyPriceDisplay}</span>
-                <span className={`block text-xs ${TEXT.disabled}`}>{yearlyEquivDisplay}</span>
+                <span className={`block ${NUMERIC.compact} mt-0.5`}>{yearlyPriceDisplay}</span>
+                <span className={`block text-xs ${TEXT.disabled} tabular-nums`}>{yearlyEquivDisplay}</span>
               </button>
               <button
                 onClick={() => setSelectedPlan("monthly")}
@@ -243,18 +250,18 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
                 }`}
               >
                 <span className={`block ${TYPE.label} mt-1.5`}>Monthly</span>
-                <span className={`block text-lg font-bold ${TEXT.primary} mt-0.5`}>{monthlyPriceDisplay}</span>
+                <span className={`block ${NUMERIC.compact} mt-0.5`}>{monthlyPriceDisplay}</span>
                 <span className={`block text-xs ${TEXT.disabled}`}>per month</span>
               </button>
             </div>
 
             {/* Clear billing terms & store renewal disclosures */}
-            <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} text-[11px] ${TEXT.secondary} space-y-1.5 leading-relaxed`}>
+            <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} text-xs ${TEXT.secondary} space-y-1.5 leading-relaxed`}>
               <div className="flex items-center justify-between font-medium">
                 <span className={TEXT.primary}>
                   {selectedPlan === "yearly" ? "Billed annually" : "Billed monthly"}
                 </span>
-                <span className={TEXT.primary}>
+                <span className={`${TEXT.primary} tabular-nums`}>
                   {selectedPlan === "yearly" ? `${yearlyPriceDisplay} / year` : `${monthlyPriceDisplay} / month`}
                 </span>
               </div>
@@ -287,14 +294,14 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
                 href="https://play.google.com/store/account/subscriptions"
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`text-[11px] ${TEXT.disabled} hover:${TEXT.secondary} transition-colors inline-flex items-center gap-1`}
+                className={`text-xs ${TEXT.disabled} hover:text-[var(--text-secondary)] transition-colors inline-flex items-center gap-1`}
               >
                 <span>Manage Google Play Subscriptions</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
             </div>
 
-            <div className={`text-[11px] ${TEXT.disabled} text-center space-x-1 pt-1 leading-relaxed`}>
+            <div className={`text-xs ${TEXT.disabled} text-center space-x-1 pt-1 leading-relaxed`}>
               <span>By subscribing, you agree to our</span>
               <button
                 onClick={() => navigate(LEGAL_ROUTES.terms)}
@@ -347,15 +354,17 @@ export function VaelorPlusSection({ onBack, subscriptionState, onEntitlementChan
         )}
 
         {/* Restore purchases */}
-        <div className={`pt-4 border-t ${BORDER.hairline} text-center`}>
-          <button
-            onClick={handleRestore}
-            disabled={busy !== null || !REVENUECAT_CONFIGURED}
-            className={`text-xs ${TEXT.disabled} hover:${TEXT.secondary} transition-colors underline underline-offset-2 disabled:opacity-60 disabled:no-underline`}
-          >
-            {busy === "restore" ? "Restoring…" : "Restore purchases"}
-          </button>
-        </div>
+        {!TEMPORARY_ALL_ACCESS_OVERRIDE && (
+          <div className={`pt-4 border-t ${BORDER.hairline} text-center`}>
+            <button
+              onClick={handleRestore}
+              disabled={busy !== null || !REVENUECAT_CONFIGURED}
+              className={`text-xs ${TEXT.disabled} hover:text-[var(--text-secondary)] transition-colors underline underline-offset-2 disabled:opacity-60 disabled:no-underline`}
+            >
+              {busy === "restore" ? "Restoring…" : "Restore purchases"}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

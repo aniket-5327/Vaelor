@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { User, Edit3, LogOut, ArrowLeft, FileText, Mail, Trash2, Sun, Moon, Check, Bell, AlertTriangle } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
@@ -11,7 +11,7 @@ import { VaelorPlusSection } from "./VaelorPlusSection";
 import { User as FirebaseUser } from "firebase/auth";
 import { isFirebaseSetupPlaceholder, CLOUD_SYNC_ENABLED, getCachedVaelorId, fetchVaelorId, saveUserHealthDataConsent } from "../../utils/firebase";
 import { safeSetItem } from "../../utils/storageSync";
-import { resolveEffectiveTier, trialDaysRemaining } from "../../utils/subscription";
+import { resolveEffectiveTier, trialDaysRemaining, TEMPORARY_ALL_ACCESS_OVERRIDE } from "../../utils/subscription";
 import { getCachedPaidEntitlementVerification } from "../../utils/revenuecat";
 import { useTheme } from "../../context/ThemeContext";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../../styles/colors";
@@ -68,8 +68,6 @@ export function ProfileDrawer({
   vaelorId
 }: ProfileDrawerProps) {
   const prefersReducedMotion = useReducedMotion();
-  // Android hardware/gesture Back closes the profile drawer when it is open.
-  useBackHandler(isOpen, onClose);
 
   const navigate = useNavigate();
   const { resolvedTheme, setPreference: setThemePreference } = useTheme();
@@ -97,14 +95,15 @@ export function ProfileDrawer({
 
   // Local state for meal reminder notifications
   const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>(() => loadNotificationPrefs() ?? DEFAULT_NOTIFICATION_PREFS);
+  const notificationPrefsRef = useRef(notificationPrefs);
+  notificationPrefsRef.current = notificationPrefs;
 
-  // Fix #1: When the user opens App Settings, check permission once.
-  // If undetermined ("prompt") and any meal is enabled by default, request permission
-  // contextually and schedule the enabled reminders.
+  // Check notification permissions once when entering "settings" (not on every time edit).
   useEffect(() => {
     if (activeSection !== "settings" || !Capacitor.isNativePlatform()) return;
 
-    const hasAnyEnabled = Object.values(notificationPrefs).some((m) => m.enabled);
+    const currentPrefs = notificationPrefsRef.current;
+    const hasAnyEnabled = Object.values(currentPrefs).some((m) => m.enabled);
     if (!hasAnyEnabled) return;
 
     LocalNotifications.checkPermissions()
@@ -112,14 +111,14 @@ export function ProfileDrawer({
         if (status.display === "prompt") {
           const granted = await requestNotificationPermission();
           if (granted) {
-            await syncMealReminders(notificationPrefs);
+            await syncMealReminders(notificationPrefsRef.current);
           }
         } else if (status.display === "granted") {
-          await syncMealReminders(notificationPrefs);
+          await syncMealReminders(notificationPrefsRef.current);
         }
       })
       .catch((e) => console.warn("[ProfileDrawer] Permission check error:", e));
-  }, [activeSection, notificationPrefs]);
+  }, [activeSection]);
 
   // Both handlers below derive the write from a FRESH read of storage, not from
   // `notificationPrefs` state. Two reasons, in order of severity:
@@ -286,6 +285,32 @@ export function ProfileDrawer({
     onClose();
   };
 
+  // Layered Back & Escape dismissal: topmost modal -> active submenu -> drawer.
+  const handleLayeredDismiss = () => {
+    if (deletePhase !== "idle") {
+      if (deletePhase !== "deleting") closeDeleteFlow();
+      return;
+    }
+    if (showEraseConfirm) {
+      setShowEraseConfirm(false);
+      return;
+    }
+    if (activeSection) {
+      onSectionChange(null);
+      return;
+    }
+    onClose();
+  };
+  useBackHandler(isOpen, handleLayeredDismiss);
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handleLayeredDismiss();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -302,6 +327,9 @@ export function ProfileDrawer({
           
           {/* Drawer Panel */}
           <motion.div
+             role="dialog"
+             aria-modal="true"
+             aria-label="Profile Menu"
              initial={prefersReducedMotion ? false : { x: "100%" }}
              animate={{ x: 0 }}
              exit={prefersReducedMotion ? { opacity: 0 } : { x: "100%" }}
@@ -321,13 +349,17 @@ export function ProfileDrawer({
                       <span className={`text-base font-semibold ${TEXT.primary} h-5`}>
                         {answers.firstName || "Physique User"}
                       </span>
-                      <span className={TYPE.label}>
+                      <span className={`${TYPE.label} tabular-nums`}>
                         {resolvedVaelorId ? `UID: ${resolvedVaelorId}` : "UID: —"}
                       </span>
                    </div>
                 </div>
-                <button onClick={handleClose} className={`p-2 -mr-2 ${TEXT.disabled} hover:${TEXT.primary} transition-colors`}>
-                   <span className="sr-only">Close Profile</span>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  aria-label="Close Profile"
+                  className={`min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 ${TEXT.disabled} hover:text-[var(--text-primary)] transition-colors`}
+                >
                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                      <line x1="18" y1="6" x2="6" y2="18" />
                      <line x1="6" y1="6" x2="18" y2="18" />
@@ -376,8 +408,8 @@ export function ProfileDrawer({
                     {isLight
                       ? <Moon className="w-5 h-5 text-[var(--text-primary)] transition-colors group-hover:drop-shadow-[0_0_6px_var(--text-glow-white)]" />
                       : <Sun className="w-5 h-5 text-[var(--text-primary)] transition-colors group-hover:drop-shadow-[0_0_6px_var(--text-glow-white)]" />}
-                    <span className={`text-sm ${TEXT.secondary} group-hover:${TEXT.primary} flex-1 text-left select-none transition-colors`}>
-                      {isLight ? "Switch to dark mode" : "Switch to white mode"}
+                    <span className={`text-sm ${TEXT.secondary} group-hover:text-[var(--text-primary)] flex-1 text-left select-none transition-colors`}>
+                      {isLight ? "Switch to dark mode" : "Switch to light mode"}
                     </span>
                     <span className={`relative w-11 h-6 ${RADIUS.full} shrink-0 transition-colors ${isLight ? COLOR.intelligence.solid : "bg-[var(--surface-hover)]"}`}>
                       <span className={`absolute top-0.5 left-0.5 w-5 h-5 ${RADIUS.full} bg-white shadow-sm transition-transform duration-200 ${isLight ? "translate-x-5" : "translate-x-0"}`} />
@@ -406,8 +438,12 @@ export function ProfileDrawer({
 
               {activeSection === "account" && (
                 <div className={`flex flex-col h-full ${BACKGROUND.raised} font-sans`}>
-                  <div className={`p-4 border-b ${BORDER.hairline} flex items-center justify-between`}>
-                    <button onClick={handleBack} className={`text-xs uppercase tracking-wider ${TEXT.disabled} hover:${TEXT.primary} transition-colors flex items-center gap-1`}>
+                  <div className={`p-3 border-b ${BORDER.hairline} flex items-center justify-between`}>
+                    <button
+                      type="button"
+                      onClick={handleBack}
+                      className={`min-h-[44px] px-2 -ml-2 text-xs uppercase tracking-wider ${TEXT.disabled} hover:text-[var(--text-primary)] transition-colors flex items-center gap-1`}
+                    >
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Back
                     </button>
@@ -422,15 +458,15 @@ export function ProfileDrawer({
                           <span className={`block ${TYPE.label}`}>User Details</span>
                           <div className="space-y-1">
                             <span className={`block text-xs font-semibold ${TEXT.primary} leading-none`}>
-                              {user.displayName || "Elite User"}
+                              {user.displayName || "Vaelor User"}
                             </span>
                             {resolvedVaelorId && (
-                              <span className={`block text-[11px] font-mono ${TEXT.tertiary}`}>
+                              <span className={`block text-xs tabular-nums ${TEXT.tertiary}`}>
                                 UID: {resolvedVaelorId}
                               </span>
                             )}
                             <span className={`block text-xs ${TEXT.secondary}`}>
-                              {user.email || "no-email-linked@google.com"}
+                              {user.email || "No email linked"}
                             </span>
                           </div>
                           {user.photoURL && (
@@ -450,7 +486,7 @@ export function ProfileDrawer({
                         {!CLOUD_SYNC_ENABLED ? (
                           <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} space-y-2`}>
                             <span className={`block ${TYPE.label}`}>Cloud Sync</span>
-                            <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
+                            <p className={TYPE.body.secondary}>
                               Physique backing with Google Synced profiles is disabled during local development mode. Your assessments and tracking logs are safe on this device.
                             </p>
                             <button 
@@ -464,7 +500,7 @@ export function ProfileDrawer({
                           // Firebase is incomplete warning state
                           <div className={`p-4 ${RADIUS.md} border ${COLOR.warning.border} ${COLOR.warning.tint} space-y-2`}>
                             <span className={`text-xs font-semibold uppercase tracking-wider ${COLOR.warning.text}`}>Provisioning Pending</span>
-                            <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
+                            <p className={TYPE.body.secondary}>
                               Google sign-in is running offline because cloud sync is not configured. Define your Firebase credentials (`VITE_FIREBASE_*`) to activate.
                             </p>
                             <button 
@@ -478,32 +514,36 @@ export function ProfileDrawer({
                           // Real Firebase available - allow login linking
                           <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} space-y-3`}>
                             <span className={TYPE.label}>Cloud Sync</span>
-                            <p className={`text-xs ${TEXT.secondary} leading-relaxed font-light`}>
+                            <p className={TYPE.body.secondary}>
                               Link your local physique reports with Google Auth to sync calories and tracking metrics globally across screens.
                             </p>
 
                             {/* Checkbox 1: Terms acceptance & Privacy Policy acknowledgement */}
-                            <div className="flex items-start gap-2.5">
+                            <div className="flex items-start gap-1">
                               <button
                                 type="button"
                                 role="checkbox"
                                 aria-checked={agreedToTerms}
                                 aria-label="I have read and agree to the Privacy Policy and Terms"
                                 onClick={() => setAgreedToTerms((v) => !v)}
-                                className={`mt-px shrink-0 w-4 h-4 ${RADIUS.sm} border flex items-center justify-center transition-colors ${
-                                  agreedToTerms
-                                    ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]"
-                                    : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
-                                }`}
+                                className="shrink-0 w-11 h-11 -m-3 flex items-center justify-center"
                               >
-                                {agreedToTerms && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
+                                <span
+                                  className={`w-4 h-4 ${RADIUS.sm} border flex items-center justify-center transition-colors ${
+                                    agreedToTerms
+                                      ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]"
+                                      : `${SURFACE.subtle} ${BORDER.default}`
+                                  }`}
+                                >
+                                  {agreedToTerms && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
+                                </span>
                               </button>
-                              <p className={`text-xs leading-relaxed ${TEXT.tertiary} text-left`}>
+                              <p className={`text-xs leading-relaxed ${TEXT.tertiary} text-left pl-2`}>
                                 I have read and agree to the{" "}
                                 <button
                                   type="button"
                                   onClick={() => navigate(LEGAL_ROUTES.privacy)}
-                                  className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} transition-colors`}
+                                  className={`${TEXT.secondary} underline underline-offset-2 hover:text-[var(--text-primary)] transition-colors`}
                                 >
                                   Privacy Policy
                                 </button>{" "}
@@ -511,7 +551,7 @@ export function ProfileDrawer({
                                 <button
                                   type="button"
                                   onClick={() => navigate(LEGAL_ROUTES.terms)}
-                                  className={`${TEXT.secondary} underline underline-offset-2 hover:${TEXT.primary} transition-colors`}
+                                  className={`${TEXT.secondary} underline underline-offset-2 hover:text-[var(--text-primary)] transition-colors`}
                                 >
                                   Terms
                                 </button>
@@ -520,22 +560,26 @@ export function ProfileDrawer({
                             </div>
 
                             {/* Checkbox 2: Explicit Health Data Processing Consent (Task 30) */}
-                            <div className="flex items-start gap-2.5 mt-2">
+                            <div className="flex items-start gap-1 mt-2">
                               <button
                                 type="button"
                                 role="checkbox"
                                 aria-checked={agreedToHealthConsent}
                                 aria-label="I consent to Vaelor processing my health and fitness data"
                                 onClick={() => setAgreedToHealthConsent((v) => !v)}
-                                className={`mt-px shrink-0 w-4 h-4 ${RADIUS.sm} border flex items-center justify-center transition-colors ${
-                                  agreedToHealthConsent
-                                    ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]"
-                                    : `${SURFACE.subtle} ${BORDER.default} hover:${BORDER.strong}`
-                                }`}
+                                className="shrink-0 w-11 h-11 -m-3 flex items-center justify-center"
                               >
-                                {agreedToHealthConsent && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
+                                <span
+                                  className={`w-4 h-4 ${RADIUS.sm} border flex items-center justify-center transition-colors ${
+                                    agreedToHealthConsent
+                                      ? "bg-[var(--sandbox-header-bg)] border-[var(--sandbox-header-bg)]"
+                                      : `${SURFACE.subtle} ${BORDER.default}`
+                                  }`}
+                                >
+                                  {agreedToHealthConsent && <Check className="w-3 h-3 text-[var(--sandbox-header-ink)]" strokeWidth={3} />}
+                                </span>
                               </button>
-                              <p className={`text-xs leading-relaxed ${TEXT.tertiary} text-left`}>
+                              <p className={`text-xs leading-relaxed ${TEXT.tertiary} text-left pl-2`}>
                                 I consent to Vaelor processing my health & fitness data (bodyweight, body composition, food/nutrition logs, calories/macros, sleep, workouts, and derived recovery analytics) to provide app features.
                               </p>
                             </div>
@@ -549,48 +593,80 @@ export function ProfileDrawer({
                             </button>
                           </div>
                         )}
-
-                        {hasGrantedHealthConsent ? (
-                          <div className={`p-4 ${RADIUS.md} bg-[var(--surface-subtle)] border border-[var(--border-hairline)] space-y-2 mt-4`}>
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2">
-                                <Check className="w-4 h-4 text-[var(--color-intelligence-text)]" />
-                                <span className={`text-xs font-semibold ${TEXT.primary}`}>Health Data Consent Granted</span>
-                              </div>
-                              <span className={badge("success")}>Active</span>
-                            </div>
-                            <p className={`text-xs ${TEXT.secondary} leading-relaxed`}>
-                              You have authorized Vaelor to process bodyweight, nutrition, sleep, and recovery metrics for personalized tracking features.
-                            </p>
-                            <button
-                              onClick={handleWithdrawHealthConsent}
-                              className={`w-full ${button("danger", "sm")} text-xs uppercase tracking-wider mt-1`}
-                            >
-                              Withdraw Health Data Consent
-                            </button>
-                          </div>
-                        ) : (
-                          <div className={`p-4 ${RADIUS.md} bg-[var(--surface-subtle)] border border-[var(--border-hairline)] space-y-2 mt-4`}>
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2">
-                                <AlertTriangle className={`w-4 h-4 ${COLOR.warning.text}`} />
-                                <span className={`text-xs font-semibold ${TEXT.primary}`}>Health Data Consent Pending / Withdrawn</span>
-                              </div>
-                              <span className={badge("warning")}>Inactive</span>
-                            </div>
-                            <p className={`text-xs ${TEXT.secondary} leading-relaxed`}>
-                              Vaelor requires explicit consent to process your bodyweight, nutrition, sleep, and recovery metrics. Personalized analytics remain paused while consent is inactive.
-                            </p>
-                            <button
-                              onClick={handleExplicitGrantHealthConsent}
-                              className={`w-full ${button("primary", "sm")} text-xs uppercase tracking-wider mt-1`}
-                            >
-                              Grant Health Data Consent
-                            </button>
-                          </div>
-                        )}
                       </div>
                     )}
+
+                    {/* Health Data Consent — visible to ALL users (signed-in and signed-out) */}
+                    {hasGrantedHealthConsent ? (
+                      <div className={`p-4 ${RADIUS.md} bg-[var(--surface-subtle)] border border-[var(--border-hairline)] space-y-2`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Check className={`w-4 h-4 ${COLOR.success.text} shrink-0`} />
+                            <span className={`text-xs font-semibold ${TEXT.primary}`}>Health Data Consent Granted</span>
+                          </div>
+                          <span className={badge("success")}>Active</span>
+                        </div>
+                        <p className={TYPE.body.secondary}>
+                          You have authorized Vaelor to process bodyweight, nutrition, sleep, and recovery metrics for personalized tracking features.
+                        </p>
+                        <button
+                          onClick={handleWithdrawHealthConsent}
+                          className={`w-full ${button("danger", "sm")} text-xs uppercase tracking-wider mt-1`}
+                        >
+                          Withdraw Health Data Consent
+                        </button>
+                      </div>
+                    ) : (
+                      <div className={`p-4 ${RADIUS.md} bg-[var(--surface-subtle)] border border-[var(--border-hairline)] space-y-2`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <AlertTriangle className={`w-4 h-4 ${COLOR.warning.text} shrink-0`} />
+                            <span className={`text-xs font-semibold ${TEXT.primary}`}>Health Data Consent Pending / Withdrawn</span>
+                          </div>
+                          <span className={badge("warning")}>Inactive</span>
+                        </div>
+                        <p className={TYPE.body.secondary}>
+                          Vaelor requires explicit consent to process your bodyweight, nutrition, sleep, and recovery metrics. Personalized analytics remain paused while consent is inactive.
+                        </p>
+                        <button
+                          onClick={handleExplicitGrantHealthConsent}
+                          className={`w-full ${button("primary", "sm")} text-xs uppercase tracking-wider mt-1`}
+                        >
+                          Grant Health Data Consent
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Vaelor Plus status card — placed ABOVE Danger Zone */}
+                    <button
+                      onClick={() => onSectionChange("premium")}
+                      className={`w-full text-left p-4 ${RADIUS.md} border ${COLOR.premium.border} hover:border-[var(--premium-border-hover)] ${BACKGROUND.surface} transition-all duration-300 relative overflow-hidden group`}
+                    >
+                      <div className={`absolute top-0 right-0 w-16 h-16 bg-[var(--premium-corner-blur)] ${RADIUS.full} blur-xl pointer-events-none`} />
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`text-xs font-semibold ${TEXT.primary}`}>
+                          Vaelor <span className={`font-semibold ${COLOR.premium.text}`}>Plus</span>
+                        </span>
+                        <span className={TEMPORARY_ALL_ACCESS_OVERRIDE || effectiveTier !== "free" ? badge("premium") : badge("neutral")}>
+                          {TEMPORARY_ALL_ACCESS_OVERRIDE
+                            ? "All Access (Preview)"
+                            : effectiveTier === "premium"
+                              ? "Active"
+                              : effectiveTier === "trial"
+                                ? `Trial · ${daysLeftInTrial}d left`
+                                : "Free Plan"}
+                        </span>
+                      </div>
+                      <p className={`${TYPE.body.secondary} mt-2`}>
+                        {TEMPORARY_ALL_ACCESS_OVERRIDE
+                          ? "All Vaelor Plus features are unlocked during preview. Paid subscriptions are not active yet."
+                          : effectiveTier === "premium"
+                            ? "All Vaelor Plus features are unlocked."
+                            : effectiveTier === "trial"
+                              ? "You're exploring Vaelor Plus. Subscribe anytime to keep it after your trial ends."
+                              : "Upgrade to unlock Recovery Score, Weekly Reports, Adaptive Targets and more."}
+                      </p>
+                    </button>
 
                     {/* Critical Action: Erase All Data */}
                     <div className={`pt-4 border-t ${BORDER.hairline}`}>
@@ -629,29 +705,6 @@ export function ProfileDrawer({
                         </a>
                       )}
                     </div>
-
-                    {/* Vaelor Plus status card — tap to open the full plan/upgrade section. */}
-                    <button
-                      onClick={() => onSectionChange("premium")}
-                      className={`w-full text-left p-4 ${RADIUS.md} border ${COLOR.premium.border} hover:border-[var(--premium-border-hover)] ${BACKGROUND.surface} transition-all duration-300 relative overflow-hidden group mt-auto`}
-                    >
-                      <div className={`absolute top-0 right-0 w-16 h-16 bg-[var(--premium-corner-blur)] ${RADIUS.full} blur-xl pointer-events-none`} />
-                      <div className="flex items-center justify-between">
-                        <span className={`text-xs font-semibold ${TEXT.primary}`}>
-                          Vaelor <span className={`font-semibold ${COLOR.premium.text}`}>Plus</span>
-                        </span>
-                        <span className={effectiveTier === "free" ? badge("neutral") : badge("premium")}>
-                          {effectiveTier === "premium" ? "Active" : effectiveTier === "trial" ? `Trial · ${daysLeftInTrial}d left` : "Free Plan"}
-                        </span>
-                      </div>
-                      <p className={`text-xs ${TEXT.tertiary} mt-2 font-light leading-relaxed`}>
-                        {effectiveTier === "premium"
-                          ? "All Vaelor Plus features are unlocked."
-                          : effectiveTier === "trial"
-                            ? "You're exploring Vaelor Plus. Subscribe anytime to keep it after your trial ends."
-                            : "Upgrade to unlock Recovery Score, Weekly Reports, Adaptive Targets and more."}
-                      </p>
-                    </button>
                   </div>
                 </div>
              )}
@@ -689,7 +742,7 @@ export function ProfileDrawer({
                                 value={timeVal}
                                 onChange={(e) => handleTimeChange(meal, e.target.value)}
                                 disabled={!setting.enabled}
-                                className={`text-xs font-mono px-2 py-1 ${RADIUS.sm} border ${BORDER.hairline} ${BACKGROUND.canvas} ${TEXT.primary} ${
+                                className={`text-xs tabular-nums px-2 py-1 ${RADIUS.sm} border ${BORDER.hairline} ${BACKGROUND.canvas} ${TEXT.primary} ${
                                   setting.enabled ? "" : "opacity-40 cursor-not-allowed"
                                 }`}
                               />
@@ -881,8 +934,8 @@ export function ProfileDrawer({
                       <LogOut className={`w-5 h-5 ${COLOR.danger.text}`} />
                     </div>
                     <h3 className={`text-base font-semibold ${TEXT.primary}`}>Log out of active session?</h3>
-                    <p className={`${TEXT.secondary} text-xs font-light max-w-[220px]`}>
-                      Your detailed physique logs remain fully backed up on this device. Your usage statistics will clear.
+                    <p className={`${TYPE.body.secondary} max-w-[240px]`}>
+                      Signing out clears local session state on this device. Cloud-synced logs stay saved in your Google account.
                     </p>
                     
                     <div className="flex gap-4 mt-6 w-full">
@@ -902,16 +955,21 @@ export function ProfileDrawer({
           {/* Erase All Data Confirmation Modal */}
           <AnimatePresence>
             {showEraseConfirm && (
-              <div className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-md z-[120] flex items-center justify-center p-4`}>
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="erase-data-title"
+                className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-md z-[120] flex items-center justify-center p-4`}
+              >
                 <motion.div
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ duration: 0.2 }}
-                  className={`w-full max-w-xs ${BACKGROUND.raised} border ${COLOR.danger.border} ${CARD_RADIUS} p-6 ${ELEVATION.raised} space-y-4`}
+                  className={`w-full max-w-sm ${BACKGROUND.raised} border ${COLOR.danger.border} ${CARD_RADIUS} p-6 ${ELEVATION.raised} space-y-4`}
                 >
                   <div className="space-y-3">
-                    <h3 className={`text-base font-semibold ${TEXT.primary} text-center`}>
+                    <h3 id="erase-data-title" className={`text-base font-semibold ${TEXT.primary} text-center`}>
                       Erase All Data?
                     </h3>
                     <div className={`text-xs ${TEXT.tertiary} leading-relaxed space-y-2`}>
@@ -955,16 +1013,21 @@ export function ProfileDrawer({
               Distinct from Erase All Data; removes the account entirely. */}
           <AnimatePresence>
             {deletePhase !== "idle" && (
-              <div className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-md z-[120] flex items-center justify-center p-4`}>
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="delete-account-title"
+                className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-md z-[120] flex items-center justify-center p-4`}
+              >
                 <motion.div
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ duration: 0.2 }}
-                  className={`w-full max-w-xs ${BACKGROUND.raised} border ${COLOR.danger.border} ${CARD_RADIUS} p-6 ${ELEVATION.raised} space-y-4`}
+                  className={`w-full max-w-sm ${BACKGROUND.raised} border ${COLOR.danger.border} ${CARD_RADIUS} p-6 ${ELEVATION.raised} space-y-4`}
                 >
                   <div className="space-y-3">
-                    <h3 className={`text-base font-semibold ${TEXT.primary} text-center`}>
+                    <h3 id="delete-account-title" className={`text-base font-semibold ${TEXT.primary} text-center`}>
                       Delete Account?
                     </h3>
                     <div className={`text-xs ${TEXT.tertiary} leading-relaxed space-y-2`}>
@@ -974,7 +1037,7 @@ export function ProfileDrawer({
                       <p>
                         You'll be signed out and won't be able to sign back in. This is different from Erase All Data, which keeps your account.
                       </p>
-                      <div className={`text-[11px] ${COLOR.warning.text} ${COLOR.warning.tint} border ${COLOR.warning.border} ${RADIUS.md} p-2.5 leading-relaxed`}>
+                      <div className={`text-xs ${COLOR.warning.text} ${COLOR.warning.tint} border ${COLOR.warning.border} ${RADIUS.md} p-2.5 leading-relaxed`}>
                         <span className="font-semibold">Important:</span> Deleting your Vaelor account does <span className="font-semibold underline">not</span> cancel active Google Play subscriptions. You must cancel active subscriptions separately in Google Play Store &gt; Payments &amp; subscriptions.
                       </div>
                       <p className={`font-semibold ${TEXT.secondary}`}>
@@ -984,14 +1047,15 @@ export function ProfileDrawer({
                   </div>
 
                   {deletePhase === "error" && deleteError && (
-                    <div className={`text-xs ${COLOR.danger.text} ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} px-3 py-2 leading-relaxed`}>
+                    <div role="alert" className={`text-xs ${COLOR.danger.text} ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} px-3 py-2 leading-relaxed`}>
                       {deleteError}
                     </div>
                   )}
 
                   <div className="space-y-1.5">
-                    <label className={TYPE.label}>Type {DELETE_KEYWORD} to confirm</label>
+                    <label htmlFor="delete-account-confirm-input" className={TYPE.label}>Type {DELETE_KEYWORD} to confirm</label>
                     <input
+                      id="delete-account-confirm-input"
                       type="text"
                       value={deleteConfirmText}
                       onChange={(e) => setDeleteConfirmText(e.target.value)}
@@ -1000,7 +1064,7 @@ export function ProfileDrawer({
                       autoCorrect="off"
                       spellCheck={false}
                       placeholder={DELETE_KEYWORD}
-                      className={`w-full ${SURFACE.default} border ${BORDER.default} focus:${BORDER.strong} ${RADIUS.md} px-3 py-2.5 text-xs ${TEXT.primary} placeholder:${TEXT.disabled} focus:outline-none disabled:opacity-50`}
+                      className={`w-full ${SURFACE.default} border ${BORDER.default} focus:border-[var(--border-strong)] ${RADIUS.md} px-3 py-2.5 text-xs ${TEXT.primary} placeholder:text-[var(--text-disabled)] focus:outline-none disabled:opacity-50`}
                     />
                   </div>
 

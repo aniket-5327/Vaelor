@@ -81,3 +81,15 @@ export function formatSetLoadsSummary(setLoads?: number[]): string {
   }
   return `${min.toFixed(1)}–${max.toFixed(1)} kg`;
 }
+
+/**
+ * Formats height in cm as feet and inches, rounding total inches BEFORE splitting
+ * so boundaries like 182 cm render as 6'0" (never 5'12") and 213 cm as 7'0".
+ */
+export function cmToFtIn(cm: number): string {
+  if (!Number.isFinite(cm) || cm <= 0) return `0'0"`;
+  const totalInches = Math.round(cm / 2.54);
+  const feet = Math.floor(totalInches / 12);
+  const inches = totalInches % 12;
+  return `${feet}'${inches}"`;
+}

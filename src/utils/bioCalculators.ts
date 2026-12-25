@@ -7,6 +7,9 @@ import { classifyPhysique } from './physiqueClassification';
 import { OnboardingAnswers, WorkoutFrequencyDays, ActivityLevel, TrainingExperience, ActiveProtocol } from '../types';
 import { parseTimelineWeeks, evaluateProtocolRisk } from './protocolRiskEngine';
 
+/** Maximum user age accepted across onboarding and profile editing. */
+export const MAX_USER_AGE = 100;
+
 export const CADENCE_CAPTIONS: Record<WorkoutFrequencyDays, string> = {
   0: "Rest & recovery / sedentary focus",
   1: "Introductory cadence · 1 session/week",

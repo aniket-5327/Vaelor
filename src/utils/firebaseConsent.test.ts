@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { installFakeLocalStorage } from "../test/fakeLocalStorage";
+import { cmToFtIn } from "./formatters";
+import { MAX_USER_AGE } from "./bioCalculators";
 import type { OnboardingAnalysis, OnboardingAnswers } from "../types";
 
 const fsState = vi.hoisted(() => {
@@ -100,8 +104,13 @@ import {
   UNDER_18_MESSAGE,
   loadOnboardingDraft,
   validateEstimator,
+  getPhysiqueStyleOptions,
 } from "../components/OnboardingFlow";
-import { MIN_PROFILE_AGE, UNDER_18_PROFILE_MESSAGE } from "../components/Profile/EditProfileMenu";
+import {
+  MIN_PROFILE_AGE,
+  UNDER_18_PROFILE_MESSAGE,
+  buildProfileUpdatePatch,
+} from "../components/Profile/EditProfileMenu";
 
 const SAMPLE_ANSWERS: OnboardingAnswers = {
   firstName: "Alex",
@@ -276,5 +285,134 @@ describe("Batch 1 compliance: 18+ age gate, consent persistence, and vaelorIds d
     expect(fsState.deleteDocCalls).toContain("vaelorIds/45678901");
     expect(fsState.deleteDocCalls).toContain("users/u1");
     expect(fsState.docs.has("users/u1")).toBe(false);
+  });
+});
+
+describe("OnboardingFlow & ProfileDrawer fixes", () => {
+  it("formats cmToFtIn boundaries without ever outputting 12 inches", () => {
+    expect(cmToFtIn(182)).toBe(`6'0"`);
+    expect(cmToFtIn(213)).toBe(`7'0"`);
+    expect(cmToFtIn(178)).toBe(`5'10"`);
+    expect(cmToFtIn(152)).toBe(`5'0"`);
+  });
+
+  it("enforces physiological bounds in validateEstimator while keeping 18+ age floor", () => {
+    expect(MAX_USER_AGE).toBe(100);
+    const bad = validateEstimator(
+      { age: "101", height: "10", weight: "9999", waist: "300", neck: "100", hip: "5" },
+      "female",
+      "cm",
+      "kg"
+    );
+    expect(bad.age).toContain(`${MAX_USER_AGE}`);
+    expect(bad.height).toContain("100");
+    expect(bad.weight).toContain("300");
+    expect(bad.waist).toContain("250");
+    expect(bad.neck).toContain("80");
+    expect(bad.hip).toContain("250");
+
+    const under18 = validateEstimator(
+      { age: "17", height: "178", weight: "75", waist: "82", neck: "38", hip: "" },
+      "male",
+      "cm",
+      "kg"
+    );
+    expect(under18.age).toBe(UNDER_18_MESSAGE);
+
+    const good = validateEstimator(
+      { age: "28", height: "178", weight: "76", waist: "82", neck: "38", hip: "" },
+      "male",
+      "cm",
+      "kg"
+    );
+    expect(Object.keys(good)).toHaveLength(0);
+  });
+
+  it("branches Step 11 physique style body-fat ranges by gender", () => {
+    const female = getPhysiqueStyleOptions("female");
+    const male = getPhysiqueStyleOptions("male");
+    expect(female.find((o) => o.style === "Lean aesthetic")?.desc).toContain("16-20%");
+    expect(male.find((o) => o.style === "Lean aesthetic")?.desc).toContain("8-11%");
+    expect(female.find((o) => o.style === "Athletic")?.desc).toContain("21-24%");
+    expect(male.find((o) => o.style === "Athletic")?.desc).toContain("11-14%");
+  });
+
+  it("preserves exact 177 cm and 0.1 kg precision in EditProfileMenu patch when unchanged", () => {
+    const answers177: OnboardingAnswers = {
+      ...SAMPLE_ANSWERS,
+      height: 177,
+      weight: 76.4,
+      heightUnit: "cm",
+      weightUnit: "kg",
+    };
+
+    // User toggles both units to imperial without editing height/weight values -> zero rounding drift
+    const unchanged = buildProfileUpdatePatch(answers177, {
+      firstName: "Alex",
+      gender: "male",
+      age: 26,
+      heightCm: 177.8, // simulated ft/in round trip
+      weightKg: 76.2,  // simulated lbs round trip
+      heightUnit: "ft",
+      weightUnit: "lbs",
+      heightDirty: false,
+      weightDirty: false,
+    });
+    expect(unchanged.height).toBe(177);
+    expect(unchanged.weight).toBe(76.4);
+    expect(unchanged.heightUnit).toBe("ft");
+    expect(unchanged.weightUnit).toBe("lbs");
+
+    // When edited, new rounded values persist
+    const edited = buildProfileUpdatePatch(answers177, {
+      firstName: "Alex",
+      gender: "male",
+      age: 26,
+      heightCm: 180.4,
+      weightKg: 78.26,
+      heightUnit: "cm",
+      weightUnit: "kg",
+      heightDirty: true,
+      weightDirty: true,
+    });
+    expect(edited.height).toBe(180);
+    expect(edited.weight).toBe(78.3);
+  });
+
+  it("renders Health Data Consent outside user check, All Access preview copy, layered Back/Escape, and unit toggles", () => {
+    const drawerSrc = readFileSync(resolve(__dirname, "../components/Profile/ProfileDrawer.tsx"), "utf-8");
+    const plusSrc = readFileSync(resolve(__dirname, "../components/Profile/VaelorPlusSection.tsx"), "utf-8");
+    const editSrc = readFileSync(resolve(__dirname, "../components/Profile/EditProfileMenu.tsx"), "utf-8");
+
+    // Consent card must appear AFTER the user ? (...) : (...) ternary closes
+    const consentIdx = drawerSrc.indexOf("Health Data Consent — visible to ALL users");
+    const guestBranchIdx = drawerSrc.indexOf("Connect Google Account");
+    const dangerZoneIdx = drawerSrc.indexOf("Danger Zone");
+    const plusCardIdx = drawerSrc.indexOf("Vaelor Plus status card");
+    expect(consentIdx).toBeGreaterThan(guestBranchIdx);
+    expect(plusCardIdx).toBeLessThan(dangerZoneIdx);
+
+    expect(drawerSrc).toContain("TEMPORARY_ALL_ACCESS_OVERRIDE");
+    expect(drawerSrc).toContain("All Access (Preview)");
+    expect(plusSrc).toContain("TEMPORARY_ALL_ACCESS_OVERRIDE");
+    expect(plusSrc).toContain("All Access (Preview)");
+    expect(plusSrc).toContain("!TEMPORARY_ALL_ACCESS_OVERRIDE && tier !== \"premium\"");
+
+    // Layered Back / Escape order
+    const dismissStart = drawerSrc.indexOf("const handleLayeredDismiss");
+    const dismissSlice = drawerSrc.slice(dismissStart, dismissStart + 400);
+    expect(dismissSlice.indexOf('deletePhase !== "idle"')).toBeLessThan(dismissSlice.indexOf("showEraseConfirm"));
+    expect(dismissSlice.indexOf("showEraseConfirm")).toBeLessThan(dismissSlice.indexOf("if (activeSection)"));
+    expect(dismissSlice.indexOf("if (activeSection)")).toBeLessThan(dismissSlice.indexOf("onClose()"));
+    expect(drawerSrc).toContain('e.key === "Escape"');
+    expect(drawerSrc).toContain('htmlFor="delete-account-confirm-input"');
+    expect(drawerSrc).toContain('id="delete-account-confirm-input"');
+    expect(drawerSrc).toContain("Switch to light mode");
+    expect(drawerSrc).not.toContain("Switch to white mode");
+    expect(drawerSrc).not.toContain("max-w-xs");
+
+    expect(editSrc).toContain("handleToggleHeightUnit");
+    expect(editSrc).toContain("handleToggleWeightUnit");
+    expect(editSrc).toContain("MAX_USER_AGE");
   });
 });

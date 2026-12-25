@@ -1,15 +1,18 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ChevronRight, ChevronLeft, Sparkles, Check, HelpCircle, X } from "lucide-react";
 import { OnboardingAnswers, PhysiqueGoal, WorkoutFrequency, WorkoutFrequencyDays, TrainingExperience } from "../types";
-import { normalizeWorkoutFrequency, normalizeTrainingExperience, CADENCE_CAPTIONS, calculateNavyBodyFat } from "../utils/bioCalculators";
-import { TYPE } from "../styles/typography";
-import { COLOR, TEXT, BORDER, BACKGROUND } from "../styles/colors";
+import { normalizeWorkoutFrequency, normalizeTrainingExperience, CADENCE_CAPTIONS, calculateNavyBodyFat, MAX_USER_AGE } from "../utils/bioCalculators";
+import { LBS_PER_KG, cmToFtIn } from "../utils/formatters";
+import { TYPE, NUMERIC } from "../styles/typography";
+import { COLOR, TEXT, BORDER, BACKGROUND, SURFACE } from "../styles/colors";
 import { ELEVATION, BACKDROP } from "../styles/elevation";
 import { RADIUS } from "../styles/radii";
 import { LAYOUT } from "../styles/spacing";
 import { button } from "../styles/buttons";
 import { safeSetItem } from "../utils/storageSync";
+import { NumericInput } from "./NumericInput";
+import { useBackHandler } from "../utils/backButtonRegistry";
 
 const TOTAL_STEPS = 11;
 export const MIN_USER_AGE = 18;
@@ -62,6 +65,8 @@ interface OnboardingDraft {
   desiredPhysiqueStyle: string;
   heightUnit: (typeof HEIGHT_UNIT_VALUES)[number];
   weightUnit: (typeof WEIGHT_UNIT_VALUES)[number];
+  /** Present on drafts written with canonical kg weight storage. */
+  weightIsCanonicalKg?: boolean;
 }
 
 const DRAFT_DEFAULTS: OnboardingDraft = {
@@ -119,9 +124,12 @@ export function loadOnboardingDraft(): { draft: OnboardingDraft; resumed: boolea
       firstName: typeof d.firstName === "string" ? d.firstName.slice(0, 60) : DRAFT_DEFAULTS.firstName,
       goal: pickEnum(d.goal, GOAL_VALUES, DRAFT_DEFAULTS.goal),
       gender: pickEnum(d.gender, GENDER_VALUES, DRAFT_DEFAULTS.gender),
-      age: pickNumber(d.age, MIN_USER_AGE, 120, DRAFT_DEFAULTS.age),
-      height: pickNumber(d.height, 50, 280, DRAFT_DEFAULTS.height),
-      weight: pickNumber(d.weight, 20, 700, DRAFT_DEFAULTS.weight),
+      age: pickNumber(d.age, MIN_USER_AGE, MAX_USER_AGE, DRAFT_DEFAULTS.age),
+      height: pickNumber(d.height, 100, 250, DRAFT_DEFAULTS.height),
+      weight:
+        typeof d.weight === "number" && Number.isFinite(d.weight) && d.weight >= 30 && d.weight <= 660
+          ? Math.round(d.weight * 10) / 10
+          : DRAFT_DEFAULTS.weight,
       activityLevel: normalizeWorkoutFrequency(d.activityLevel),
       bodyFatPercentage: pickNumber(d.bodyFatPercentage, 1, 70, DRAFT_DEFAULTS.bodyFatPercentage),
       trainingExperience: normalizeTrainingExperience(d.trainingExperience),
@@ -131,6 +139,7 @@ export function loadOnboardingDraft(): { draft: OnboardingDraft; resumed: boolea
       desiredPhysiqueStyle: pickEnum(d.desiredPhysiqueStyle, PHYSIQUE_STYLE_VALUES, DRAFT_DEFAULTS.desiredPhysiqueStyle),
       heightUnit: pickEnum(d.heightUnit, HEIGHT_UNIT_VALUES, DRAFT_DEFAULTS.heightUnit),
       weightUnit: pickEnum(d.weightUnit, WEIGHT_UNIT_VALUES, DRAFT_DEFAULTS.weightUnit),
+      weightIsCanonicalKg: d.weightIsCanonicalKg === true,
     };
 
     // A draft that never got past the (mandatory) name step carries no user work,
@@ -186,7 +195,12 @@ type EstimatorValues = Record<EstimatorField, string>;
  * they involve is individually valid, so an empty field never produces a
  * confusing "waist must be larger than neck" on top of its own error.
  */
-export function validateEstimator(values: EstimatorValues, gender: string): Record<string, string> {
+export function validateEstimator(
+  values: EstimatorValues,
+  gender: string,
+  heightUnit: "cm" | "ft" = "cm",
+  weightUnit: "kg" | "lbs" = "kg"
+): Record<string, string> {
   const errors: Record<string, string> = {};
 
   const fields: EstimatorField[] = ["age", "height", "weight", "waist", "neck"];
@@ -200,13 +214,51 @@ export function validateEstimator(values: EstimatorValues, gender: string): Reco
   }
 
   const parsedEstAge = parseFloat(values.age);
-  if (!errors.age && parsedEstAge < MIN_USER_AGE) {
-    errors.age = UNDER_18_MESSAGE;
+  if (!errors.age) {
+    if (parsedEstAge < MIN_USER_AGE) {
+      errors.age = UNDER_18_MESSAGE;
+    } else if (parsedEstAge > MAX_USER_AGE) {
+      errors.age = `Age must be between ${MIN_USER_AGE} and ${MAX_USER_AGE} years.`;
+    }
+  }
+
+  const parsedHeight = parseFloat(values.height);
+  if (!errors.height) {
+    const minH = heightUnit === "ft" ? 39.4 : 100;
+    const maxH = heightUnit === "ft" ? 98.4 : 250;
+    if (parsedHeight < minH || parsedHeight > maxH) {
+      errors.height = `Height must be between ${minH} and ${maxH} ${heightUnit === "ft" ? "inches" : "cm"}.`;
+    }
+  }
+
+  const parsedWeight = parseFloat(values.weight);
+  if (!errors.weight) {
+    const minW = weightUnit === "lbs" ? 66 : 30;
+    const maxW = weightUnit === "lbs" ? 660 : 300;
+    if (parsedWeight < minW || parsedWeight > maxW) {
+      errors.weight = `Weight must be between ${minW} and ${maxW} ${weightUnit}.`;
+    }
   }
 
   const waist = parseFloat(values.waist);
   const neck = parseFloat(values.neck);
   const hip = parseFloat(values.hip);
+
+  const minCirc = heightUnit === "ft" ? 8 : 20;
+  const maxCirc = heightUnit === "ft" ? 100 : 250;
+  const minNeck = heightUnit === "ft" ? 6 : 15;
+  const maxNeck = heightUnit === "ft" ? 32 : 80;
+  const circUnit = heightUnit === "ft" ? "inches" : "cm";
+
+  if (!errors.waist && (waist < minCirc || waist > maxCirc)) {
+    errors.waist = `Waist must be between ${minCirc} and ${maxCirc} ${circUnit}.`;
+  }
+  if (!errors.neck && (neck < minNeck || neck > maxNeck)) {
+    errors.neck = `Neck must be between ${minNeck} and ${maxNeck} ${circUnit}.`;
+  }
+  if (gender === "female" && !errors.hip && (hip < minCirc || hip > maxCirc)) {
+    errors.hip = `Hip must be between ${minCirc} and ${maxCirc} ${circUnit}.`;
+  }
 
   if (gender === "female") {
     if (!errors.waist && !errors.neck && !errors.hip && waist + hip <= neck) {
@@ -219,6 +271,41 @@ export function validateEstimator(values: EstimatorValues, gender: string): Reco
   }
 
   return errors;
+}
+
+/** Gender-aware physique style descriptions aligned with Step 7 body-fat brackets. */
+export function getPhysiqueStyleOptions(gender: string) {
+  const isFemale = gender === "female";
+  return [
+    {
+      style: "Lean aesthetic",
+      desc: isFemale
+        ? "Clean and visible lines, toned definition (e.g., 16-20% body fat)"
+        : "Clean and visible lines, model-like definition (e.g., 8-11% body fat)",
+    },
+    {
+      style: "Athletic",
+      desc: isFemale
+        ? "Strong, functional, and fit appearance (e.g., 21-24% body fat)"
+        : "Strong, functional, and fit appearance (e.g., 11-14% body fat)",
+    },
+    {
+      style: "Muscular",
+      desc: isFemale
+        ? "Significant muscle size and strength focus (e.g., 22-26% body fat)"
+        : "Significant muscle size and strength focus (e.g., 13-16% body fat)",
+    },
+    {
+      style: "Shredded",
+      desc: isFemale
+        ? "Very low body fat, highly defined appearance (e.g., 14-18% body fat)"
+        : "Extremely low body fat, highly defined appearance",
+    },
+    {
+      style: "Balanced",
+      desc: "Healthy mixture of strength, tone, and long-term wellness",
+    },
+  ];
 }
 
 interface OnboardingFlowProps {
@@ -240,8 +327,13 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
   const [goal, setGoal] = useState<PhysiqueGoal>(restored.draft.goal);
   const [gender, setGender] = useState<"male" | "female" | "other">(restored.draft.gender);
   const [age, setAge] = useState<number>(restored.draft.age);
-  const [height, setHeight] = useState<number>(restored.draft.height); // in cm
-  const [weight, setWeight] = useState<number>(restored.draft.weight); // in the active weightUnit
+  const [height, setHeight] = useState<number>(restored.draft.height); // always canonical cm
+  const [weight, setWeight] = useState<number>(() => {
+    if (!restored.draft.weightIsCanonicalKg && restored.draft.weightUnit === "lbs") {
+      return Math.round((restored.draft.weight / LBS_PER_KG) * 10) / 10;
+    }
+    return restored.draft.weight;
+  }); // always canonical kg
   const [activityLevel, setActivityLevel] = useState<WorkoutFrequency>(restored.draft.activityLevel);
   const [bodyFatPercentage, setBodyFatPercentage] = useState<number>(restored.draft.bodyFatPercentage);
   const [trainingExperience, setTrainingExperience] = useState<TrainingExperience>(restored.draft.trainingExperience);
@@ -253,6 +345,15 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
   // further down) because the draft-persistence effect below reads them.
   const [heightUnit, setHeightUnit] = useState<"cm" | "ft">(restored.draft.heightUnit);
   const [weightUnit, setWeightUnit] = useState<"kg" | "lbs">(restored.draft.weightUnit);
+
+  const quoteTimerRef = useRef<number | null>(null);
+  const confirmTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (quoteTimerRef.current !== null) window.clearTimeout(quoteTimerRef.current);
+      if (confirmTimerRef.current !== null) window.clearTimeout(confirmTimerRef.current);
+    };
+  }, []);
 
   // Persist every answer + the current step as the user advances, so an
   // interrupted session (force-quit, OS kill, phone call) resumes instead of
@@ -275,6 +376,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
       desiredPhysiqueStyle,
       heightUnit,
       weightUnit,
+      weightIsCanonicalKg: true,
     };
     safeSetItem(ONBOARDING_DRAFT_KEY, JSON.stringify(draft));
   }, [
@@ -302,14 +404,27 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
+  // Close estimator via Android Back or Escape key
+  useBackHandler(showEstimator, () => setShowEstimator(false));
+  useEffect(() => {
+    if (!showEstimator) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowEstimator(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showEstimator]);
+
   const openEstimator = () => {
-    // Height in parent state is always in cm
-    const initialHeightStr = heightUnit === "ft" 
-      ? (height / 2.54).toFixed(1) 
+    // Height in parent state is always canonical cm
+    const initialHeightStr = heightUnit === "ft"
+      ? (height / 2.54).toFixed(1)
       : height.toString();
 
-    // Weight in parent state is in the active weightUnit (kg or lbs)
-    const initialWeightStr = weight.toString();
+    // Weight in parent state is always canonical kg; convert for display only
+    const initialWeightStr = weightUnit === "lbs"
+      ? (Math.round(weight * LBS_PER_KG * 10) / 10).toString()
+      : weight.toString();
 
     // Age in parent state is in years
     const initialAgeStr = age.toString();
@@ -342,7 +457,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
   const handleBlur = (field: EstimatorField, value: string) => {
     // Runs the SAME ruleset Calculate runs — including the relational checks —
     // so a violation surfaces as the user fills the form, not only on submit.
-    const nextErrors = validateEstimator(collectEstimatorValues({ [field]: value }), gender);
+    const nextErrors = validateEstimator(collectEstimatorValues({ [field]: value }), gender, heightUnit, weightUnit);
 
     setTouched(prev => {
       const next = { ...prev, [field]: true };
@@ -367,7 +482,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
     const parsedAge = parseFloat(estAge);
     const parsedHip = gender === "female" ? parseFloat(estHip) : 0;
 
-    const newErrors = validateEstimator(collectEstimatorValues(), gender);
+    const newErrors = validateEstimator(collectEstimatorValues(), gender, heightUnit, weightUnit);
 
     if (Object.keys(newErrors).length > 0 || !Number.isFinite(parsedAge) || Math.round(parsedAge) < MIN_USER_AGE) {
       if (!newErrors.age && (!Number.isFinite(parsedAge) || Math.round(parsedAge) < MIN_USER_AGE)) {
@@ -443,15 +558,30 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
     } else {
       setHeight(Math.round(parsedHeight));
     }
-    
-    setWeight(Math.round(parsedWeight));
+
+    const nextWeightKg = weightUnit === "lbs"
+      ? Math.round((parsedWeight / LBS_PER_KG) * 10) / 10
+      : Math.round(parsedWeight * 10) / 10;
+    setWeight(Math.min(300, Math.max(30, nextWeightKg)));
 
     // Show confirmation overlay, close modal
     setShowEstimator(false);
     setShowConfirmation(true);
-    setTimeout(() => {
+    if (confirmTimerRef.current !== null) window.clearTimeout(confirmTimerRef.current);
+    confirmTimerRef.current = window.setTimeout(() => {
+      confirmTimerRef.current = null;
       setShowConfirmation(false);
-    }, 2000);
+    }, 1500);
+  };
+
+  const finishQuote = () => {
+    if (quoteTimerRef.current !== null) {
+      window.clearTimeout(quoteTimerRef.current);
+      quoteTimerRef.current = null;
+    }
+    setDirection("quote-exit");
+    setShowQuotePage(false);
+    setStep((prev) => Math.min(TOTAL_STEPS, prev + 1));
   };
 
   // Handle steps navigation
@@ -471,25 +601,22 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
     if (step < TOTAL_STEPS) {
       setDirection('quote-enter');
       setShowQuotePage(true);
-      setTimeout(() => {
-        setDirection('quote-exit');
-        setShowQuotePage(false);
-        setStep(prev => prev + 1);
-      }, 2000);
+      if (quoteTimerRef.current !== null) window.clearTimeout(quoteTimerRef.current);
+      quoteTimerRef.current = window.setTimeout(finishQuote, 800);
     } else {
       if (age < MIN_USER_AGE) {
         setDirection(-1);
         setStep(4);
         return;
       }
-      // Complete!
+      // Complete! Height is always canonical cm; weight is always canonical kg.
       const answers: OnboardingAnswers = {
         firstName: firstName.trim(),
         goal,
         gender,
         age,
-        height: Math.round(heightUnit === "ft" ? height : height),
-        weight: Math.round(weightUnit === "lbs" ? weight / 2.20462 : weight),
+        height: Math.round(height),
+        weight: Math.round(weight * 10) / 10,
         activityLevel,
         bodyFatPercentage,
         trainingExperience,
@@ -514,14 +641,6 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
     } else {
       onBackToWelcome();
     }
-  };
-
-  // Convert Height cm to feet/inches representation for display if needed
-  const cmToFtIn = (cm: number) => {
-    const totalInches = cm / 2.54;
-    const feet = Math.floor(totalInches / 12);
-    const inches = Math.round(totalInches % 12);
-    return `${feet}'${inches}"`;
   };
 
   // Classify body fat based on gender (standard clinical brackets)
@@ -625,8 +744,10 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
       {/* Dynamic Subtle Progress Header */}
       <div className="flex items-center justify-between mb-8 z-10">
         <button
+          type="button"
           onClick={prevStep}
-          className={`p-2 ${RADIUS.md} bg-[var(--sandbox-chip-bg)] border border-[var(--border-default)] text-[var(--text-tertiary)] active:scale-95 transition-transform hover:border-[var(--border-strong)]`}
+          aria-label="Back"
+          className={`min-w-[44px] min-h-[44px] flex items-center justify-center ${RADIUS.md} bg-[var(--sandbox-chip-bg)] border border-[var(--border-default)] text-[var(--text-tertiary)] active:scale-95 transition-transform hover:border-[var(--border-strong)]`}
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -748,26 +869,41 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Adjusts cellular energy kinetics and potential natural recovery ceilings.</p>
                 </div>
                 
-                <div className="flex flex-col items-center justify-center py-10">
-                  <div className="text-5xl font-heading font-extrabold tracking-tight text-[var(--text-primary)] mb-6">
-                    {age} <span className="text-sm font-light text-[var(--text-tertiary)] uppercase tracking-widest">years</span>
+                <div className="flex flex-col items-center justify-center py-8 gap-5">
+                  <div className="flex items-baseline gap-2">
+                    <span className={NUMERIC.hero}>{age}</span>
+                    <span className={NUMERIC.unit}>years</span>
                   </div>
                   <div className="w-full px-4">
                     <input
                       type="range"
                       min={MIN_USER_AGE}
-                      max="85"
-                      value={Math.max(MIN_USER_AGE, age)}
+                      max={MAX_USER_AGE}
+                      value={Math.min(MAX_USER_AGE, Math.max(MIN_USER_AGE, age))}
                       onChange={(e) => setAge(Math.max(MIN_USER_AGE, parseInt(e.target.value, 10)))}
                       className={`w-full bg-[var(--surface-default)] ${RADIUS.sm} appearance-none h-1.5 focus:outline-none`}
                       style={{ accentColor: "var(--slider-accent)" }}
+                      aria-label="Age in years"
                     />
-                    <div className={`flex justify-between text-xs font-sans ${TEXT.disabled} mt-2`}>
-                      <span>18</span>
-                      <span>35</span>
-                      <span>55</span>
-                      <span>85</span>
+                    <div className={`flex justify-between text-xs font-sans ${TEXT.disabled} mt-2 tabular-nums`}>
+                      <span>{MIN_USER_AGE}</span>
+                      <span>45</span>
+                      <span>70</span>
+                      <span>{MAX_USER_AGE}</span>
                     </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <NumericInput
+                      min={MIN_USER_AGE}
+                      max={MAX_USER_AGE}
+                      value={age}
+                      onChange={(val) => {
+                        if (typeof val === "number") setAge(val);
+                      }}
+                      aria-label="Enter age in years"
+                      className={`w-24 text-center ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} px-3 py-2 text-sm font-semibold ${TEXT.primary} tabular-nums outline-none focus:border-[var(--focus-border)]`}
+                    />
+                    <span className={`text-xs ${TEXT.tertiary}`}>years</span>
                   </div>
                   <div
                     role="note"
@@ -816,34 +952,50 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   </button>
                 </div>
 
-                <div className="flex flex-col items-center justify-center py-6">
-                  <div className="text-5xl font-heading font-extrabold tracking-tight text-[var(--text-primary)] mb-6 flex items-baseline gap-1">
+                <div className="flex flex-col items-center justify-center py-6 gap-5">
+                  <div className="flex items-baseline gap-1">
                     {heightUnit === "cm" ? (
                       <>
-                        {height} <span className="text-xs uppercase tracking-widest font-sans text-[var(--text-tertiary)]">cm</span>
+                        <span className={NUMERIC.hero}>{height}</span>
+                        <span className={NUMERIC.unit}>cm</span>
                       </>
                     ) : (
-                      <>
-                        {cmToFtIn(height)} <span className="text-xs uppercase tracking-widest font-sans text-[var(--text-tertiary)]">ft</span>
-                      </>
+                      <span className={NUMERIC.hero}>{cmToFtIn(height)}</span>
                     )}
                   </div>
-                  
+
                   <div className="w-full px-4">
                     <input
                       type="range"
                       min="135"
                       max="215"
-                      value={height}
-                      onChange={(e) => setHeight(parseInt(e.target.value))}
+                      value={Math.min(215, Math.max(135, height))}
+                      onChange={(e) => setHeight(parseInt(e.target.value, 10))}
                       className={`w-full bg-[var(--surface-default)] ${RADIUS.sm} appearance-none h-1.5 focus:outline-none`}
                       style={{ accentColor: "var(--slider-accent)" }}
+                      aria-label="Height"
                     />
-                    <div className={`flex justify-between text-xs font-sans ${TEXT.disabled} mt-2`}>
+                    <div className={`flex justify-between text-xs font-sans ${TEXT.disabled} mt-2 tabular-nums`}>
                       <span>{heightUnit === "ft" ? cmToFtIn(135) : "135 cm"}</span>
                       <span>{heightUnit === "ft" ? cmToFtIn(175) : "175 cm"}</span>
                       <span>{heightUnit === "ft" ? cmToFtIn(215) : "215 cm"}</span>
                     </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <NumericInput
+                      allowDecimals={heightUnit === "ft"}
+                      min={heightUnit === "ft" ? 39.4 : 100}
+                      max={heightUnit === "ft" ? 98.4 : 250}
+                      value={heightUnit === "ft" ? Math.round((height / 2.54) * 10) / 10 : height}
+                      onChange={(val) => {
+                        if (typeof val !== "number") return;
+                        setHeight(heightUnit === "ft" ? Math.round(val * 2.54) : Math.round(val));
+                      }}
+                      aria-label={heightUnit === "ft" ? "Enter height in inches" : "Enter height in cm"}
+                      className={`w-24 text-center ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} px-3 py-2 text-sm font-semibold ${TEXT.primary} tabular-nums outline-none focus:border-[var(--focus-border)]`}
+                    />
+                    <span className={`text-xs ${TEXT.tertiary}`}>{heightUnit === "ft" ? "inches" : "cm"}</span>
                   </div>
                 </div>
               </div>
@@ -860,12 +1012,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
 
                 <div className={`flex items-center justify-between bg-[var(--sandbox-chip-bg)] p-1.5 ${RADIUS.md} w-fit mx-auto border border-[var(--border-default)]`}>
                   <button
-                    onClick={() => {
-                      if (weightUnit === "lbs") {
-                        setWeightUnit("kg");
-                        setWeight(Math.round(weight / 2.20462));
-                      }
-                    }}
+                    type="button"
+                    onClick={() => setWeightUnit("kg")}
                     className={`text-xs tracking-wider uppercase px-3 py-1.5 ${RADIUS.sm} font-sans transition-all ${
                       weightUnit === "kg" ? "bg-[var(--sandbox-header-bg)] border border-[var(--border-hairline)] text-[var(--sandbox-header-ink)]" : "text-[var(--text-disabled)] hover:text-[var(--text-secondary)]"
                     }`}
@@ -873,12 +1021,8 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     Kg
                   </button>
                   <button
-                    onClick={() => {
-                      if (weightUnit === "kg") {
-                        setWeightUnit("lbs");
-                        setWeight(Math.round(weight * 2.20462));
-                      }
-                    }}
+                    type="button"
+                    onClick={() => setWeightUnit("lbs")}
                     className={`text-xs tracking-wider uppercase px-3 py-1.5 ${RADIUS.sm} font-sans transition-all ${
                       weightUnit === "lbs" ? "bg-[var(--sandbox-header-bg)] border border-[var(--border-hairline)] text-[var(--sandbox-header-ink)]" : "text-[var(--text-disabled)] hover:text-[var(--text-secondary)]"
                     }`}
@@ -887,26 +1031,54 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   </button>
                 </div>
 
-                <div className="flex flex-col items-center justify-center py-6">
-                  <div className="text-5xl font-heading font-extrabold tracking-tight text-[var(--text-primary)] mb-6 flex items-baseline gap-1">
-                    {weight} <span className="text-xs uppercase tracking-widest font-sans text-[var(--text-tertiary)]">{weightUnit}</span>
+                <div className="flex flex-col items-center justify-center py-6 gap-5">
+                  <div className="flex items-baseline gap-1">
+                    <span className={NUMERIC.hero}>
+                      {weightUnit === "lbs"
+                        ? (Math.round(weight * LBS_PER_KG * 10) / 10).toFixed(1)
+                        : (Math.round(weight * 10) / 10).toFixed(1)}
+                    </span>
+                    <span className={NUMERIC.unit}>{weightUnit}</span>
                   </div>
-                  
+
                   <div className="w-full px-4">
                     <input
                       type="range"
-                      min={weightUnit === "kg" ? "40" : "90"}
-                      max={weightUnit === "kg" ? "150" : "330"}
-                      value={weight}
-                      onChange={(e) => setWeight(parseInt(e.target.value))}
+                      min="40"
+                      max="150"
+                      step="0.5"
+                      value={Math.min(150, Math.max(40, weight))}
+                      onChange={(e) => setWeight(parseFloat(e.target.value))}
                       className={`w-full bg-[var(--surface-default)] ${RADIUS.sm} appearance-none h-1.5 focus:outline-none`}
                       style={{ accentColor: "var(--slider-accent)" }}
+                      aria-label={`Body weight in ${weightUnit}`}
                     />
-                    <div className={`flex justify-between text-xs font-sans ${TEXT.disabled} mt-2`}>
-                      <span>{weightUnit === "kg" ? "40 kg" : "90 lbs"}</span>
-                      <span>{weightUnit === "kg" ? "95 kg" : "210 lbs"}</span>
-                      <span>{weightUnit === "kg" ? "150 kg" : "330 lbs"}</span>
+                    <div className={`flex justify-between text-xs font-sans ${TEXT.disabled} mt-2 tabular-nums`}>
+                      <span>{weightUnit === "kg" ? "40 kg" : `${Math.round(40 * LBS_PER_KG)} lbs`}</span>
+                      <span>{weightUnit === "kg" ? "95 kg" : `${Math.round(95 * LBS_PER_KG)} lbs`}</span>
+                      <span>{weightUnit === "kg" ? "150 kg" : `${Math.round(150 * LBS_PER_KG)} lbs`}</span>
                     </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <NumericInput
+                      allowDecimals
+                      min={weightUnit === "lbs" ? 66 : 30}
+                      max={weightUnit === "lbs" ? 660 : 300}
+                      value={
+                        weightUnit === "lbs"
+                          ? Math.round(weight * LBS_PER_KG * 10) / 10
+                          : Math.round(weight * 10) / 10
+                      }
+                      onChange={(val) => {
+                        if (typeof val !== "number") return;
+                        const nextKg = weightUnit === "lbs" ? val / LBS_PER_KG : val;
+                        setWeight(Math.round(nextKg * 10) / 10);
+                      }}
+                      aria-label={`Enter weight in ${weightUnit}`}
+                      className={`w-24 text-center ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} px-3 py-2 text-sm font-semibold ${TEXT.primary} tabular-nums outline-none focus:border-[var(--focus-border)]`}
+                    />
+                    <span className={`text-xs ${TEXT.tertiary}`}>{weightUnit}</span>
                   </div>
                 </div>
               </div>
@@ -922,7 +1094,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 </div>
 
                 <div className="flex flex-col items-center justify-center py-4">
-                  <div className="text-5xl font-heading font-extrabold tracking-tight text-[var(--text-primary)] mb-1">
+                  <div className={`${NUMERIC.hero} mb-1`}>
                     {bodyFatPercentage}%
                   </div>
                   <div className={`text-xs font-sans uppercase tracking-widest ${bfStatus.color} font-medium mb-1`}>
@@ -931,22 +1103,37 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   <div className={`${TYPE.body.secondary} tracking-wide mb-6`}>
                     {bfStatus.desc}
                   </div>
-                  
+
                   <div className="w-full px-4">
                     <input
                       type="range"
                       min="5"
                       max="45"
-                      value={bodyFatPercentage}
-                      onChange={(e) => setBodyFatPercentage(parseInt(e.target.value))}
+                      value={Math.min(45, Math.max(5, bodyFatPercentage))}
+                      onChange={(e) => setBodyFatPercentage(parseInt(e.target.value, 10))}
                       className={`w-full bg-[var(--surface-default)] ${RADIUS.sm} appearance-none h-1.5 focus:outline-none`}
                       style={{ accentColor: "var(--slider-accent)" }}
+                      aria-label="Body fat percentage"
                     />
-                    <div className={`flex justify-between text-xs font-sans ${TEXT.disabled} mt-2`}>
-                      <span>5% (Extremely Shredded)</span>
+                    <div className={`flex justify-between text-xs font-sans ${TEXT.disabled} mt-2 tabular-nums`}>
+                      <span>5%</span>
                       <span>25%</span>
-                      <span>45% (High)</span>
+                      <span>45%</span>
                     </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 mt-4">
+                    <NumericInput
+                      min={5}
+                      max={45}
+                      value={bodyFatPercentage}
+                      onChange={(val) => {
+                        if (typeof val === "number") setBodyFatPercentage(val);
+                      }}
+                      aria-label="Enter body fat percentage"
+                      className={`w-20 text-center ${SURFACE.default} border ${BORDER.default} ${RADIUS.md} px-3 py-2 text-sm font-semibold ${TEXT.primary} tabular-nums outline-none focus:border-[var(--focus-border)]`}
+                    />
+                    <span className={`text-xs ${TEXT.tertiary}`}>%</span>
                   </div>
 
                   <div className="mt-6 flex flex-col items-center space-y-1.5 text-center">
@@ -954,26 +1141,27 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     <button
                       type="button"
                       onClick={openEstimator}
-                      className={`text-xs text-[var(--text-primary)] hover:text-[var(--text-secondary)] font-semibold tracking-wider uppercase border border-[var(--border-strong)] bg-[var(--sandbox-chip-bg)] hover:bg-[var(--surface-hover)] px-4 py-2 ${RADIUS.md} transition-all active:scale-95 animate-none`}
+                      className={`${button("secondary", "sm")} uppercase tracking-[0.06em]`}
                     >
                       Measure Instead
                     </button>
                   </div>
                 </div>
 
-                {/* Sub-visual silhouettes representation based on % */}
-                <div className="grid grid-cols-4 gap-2.5 mt-2">
-                  {[8, 15, 22, 32].map((val) => (
+                {/* Gender-aware plain body-fat presets */}
+                <div className="grid grid-cols-4 gap-2 mt-2">
+                  {(gender === "female" ? [16, 22, 28, 36] : [8, 15, 22, 32]).map((val) => (
                     <button
+                      type="button"
                       key={val}
                       onClick={() => setBodyFatPercentage(val)}
-                      className={`py-3 ${RADIUS.sm} border text-center font-sans text-xs transition-all ${
-                        bodyFatPercentage === val 
+                      className={`py-3 ${RADIUS.sm} border text-center font-sans text-xs tabular-nums transition-all ${
+                        bodyFatPercentage === val
                           ? "bg-[var(--sandbox-header-bg)] border-[var(--border-strong)] text-[var(--sandbox-header-ink)] font-semibold"
                           : "bg-[var(--surface-default)] border-[var(--border-default)] text-[var(--text-disabled)] hover:border-[var(--border-strong)]"
                       }`}
                     >
-                      {val}% Silhouette
+                      {val}%
                     </button>
                   ))}
                 </div>
@@ -992,8 +1180,9 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   </div>
 
                   <div className="flex flex-col items-center justify-center py-10">
-                    <div className="text-4xl sm:text-5xl font-heading font-extrabold tracking-tight text-[var(--text-primary)] mb-2">
-                      {canonicalDays} <span className="text-sm font-light text-[var(--text-tertiary)] uppercase tracking-widest">DAYS/WEEK</span>
+                    <div className="flex items-baseline gap-1.5 mb-2">
+                      <span className={NUMERIC.hero}>{canonicalDays}</span>
+                      <span className={NUMERIC.unit}>DAYS/WEEK</span>
                     </div>
                     <div className={`${TYPE.body.secondary} tracking-wide mb-6 text-center`}>
                       {CADENCE_CAPTIONS[canonicalDays]}
@@ -1048,7 +1237,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                     <button
                       key={exp.id}
                       onClick={() => setTrainingExperience(exp.id)}
-                      className={`flex flex-col items-center justify-between p-4 py-6 ${RADIUS.md} border text-center transition-all duration-200 aspect-[5/6] active:scale-[0.98] ${
+                      className={`flex flex-col items-center justify-between p-4 py-5 ${RADIUS.md} border text-center transition-all duration-200 min-h-[120px] active:scale-[0.98] ${
                         trainingExperience === exp.id
                           ? "bg-[var(--sandbox-header-bg-hover)] border-[var(--sandbox-header-bg)] text-[var(--sandbox-header-ink)]"
                           : "bg-[var(--sandbox-chip-bg)] border-[var(--border-default)] text-[var(--text-tertiary)] hover:border-[var(--border-strong)]"
@@ -1123,13 +1312,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                   <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">Helps us understand your specific aesthetic preferences and target proportions.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5">
-                  {[
-                    { style: "Lean aesthetic", desc: "Clean and visible lines, model-like definition (e.g., 8-11% body fat)" },
-                    { style: "Athletic", desc: "Strong, functional, and fit appearance (e.g., 11-14% body fat)" },
-                    { style: "Muscular", desc: "Significant muscle size and strength focus (e.g., 13-16% body fat)" },
-                    { style: "Shredded", desc: "Extremely low body fat, highly defined appearance" },
-                    { style: "Balanced", desc: "Healthy mixture of strength, tone, and long-term wellness" }
-                  ].map((item) => (
+                  {getPhysiqueStyleOptions(gender).map((item) => (
                     <button
                       key={item.style}
                       onClick={() => setDesiredPhysiqueStyle(item.style)}
@@ -1184,7 +1367,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
           id="btn-next-step"
           onClick={nextStep}
           disabled={(step === 1 && !firstName.trim()) || (step === 4 && age < MIN_USER_AGE)}
-          className={`w-full ${button("primary", "lg")} font-light tracking-widest uppercase gap-2`}
+          className={`w-full ${button("primary", "lg")} tracking-[0.08em] uppercase text-xs gap-2`}
         >
           <span>{step === TOTAL_STEPS ? "Generate My Profile" : "Continue"}</span>
           <ChevronRight className="w-4 h-4" />
@@ -1201,25 +1384,24 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
         {showQuotePage && (
           <motion.div
             key="quote-overlay"
-            initial={{ x: "15%", opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ y: "-30%", opacity: 0 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
-            className={`absolute inset-0 ${BACKGROUND.canvas} z-50 flex items-center justify-center p-8 will-change-transform`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            onClick={finishQuote}
+            role="button"
+            tabIndex={0}
+            aria-label="Skip quote"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") finishQuote();
+            }}
+            className={`absolute inset-0 ${BACKGROUND.canvas} z-50 flex flex-col items-center justify-center p-8 cursor-pointer`}
           >
             <motion.div className="text-center w-full max-w-sm">
-              <h2 className="text-3xl font-bold font-sans text-[var(--text-primary)] tracking-wide leading-relaxed flex flex-wrap justify-center gap-x-2 gap-y-1">
-                {getMotivatingQuote().split(" ").map((word, index) => (
-                  <motion.span
-                    key={index}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.05 + index * 0.05, duration: 0.2, ease: "easeOut" }}
-                  >
-                    {word}
-                  </motion.span>
-                ))}
+              <h2 className="text-2xl sm:text-3xl font-bold font-heading text-[var(--text-primary)] tracking-tight leading-snug">
+                {getMotivatingQuote()}
               </h2>
+              <p className={`${TYPE.body.secondary} mt-4`}>Tap to skip</p>
             </motion.div>
           </motion.div>
         )}
@@ -1230,28 +1412,34 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
         {showEstimator && (
           <motion.div
             key="estimator-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bf-estimator-title"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            onClick={() => setShowEstimator(false)}
             className={`fixed inset-0 ${BACKDROP.scrim} backdrop-blur-sm z-50 flex items-center justify-center p-4`}
           >
             <motion.div
-              initial={{ scale: 0.95, y: 15, opacity: 0 }}
+              initial={{ scale: 0.96, y: 12, opacity: 0 }}
               animate={{ scale: 1, y: 0, opacity: 1 }}
-              exit={{ scale: 0.95, y: 15, opacity: 0 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
+              exit={{ scale: 0.96, y: 12, opacity: 0 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              onClick={(e) => e.stopPropagation()}
               className={`${BACKGROUND.surface} border ${BORDER.strong} ${RADIUS.lg} w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] ${ELEVATION.raised}`}
             >
               {/* Header */}
-              <div className={`flex items-center justify-between p-5 border-b ${BORDER.default} ${BACKGROUND.surface}`}>
-                <h3 className={`text-sm font-bold tracking-[0.2em] uppercase ${TEXT.primary} font-heading`}>
+              <div className={`flex items-center justify-between p-4 border-b ${BORDER.default} ${BACKGROUND.surface}`}>
+                <h3 id="bf-estimator-title" className={`text-sm font-bold tracking-[0.12em] uppercase ${TEXT.primary} font-heading`}>
                   Body Fat Estimator
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowEstimator(false)}
-                  className={`p-1 ${RADIUS.sm} border ${BORDER.default} hover:${BORDER.strong} ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                  aria-label="Close body fat estimator"
+                  className={`min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 ${RADIUS.sm} border ${BORDER.default} hover:border-[var(--border-strong)] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1261,17 +1449,17 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
               <div className={`flex-1 overflow-y-auto p-6 space-y-5 no-scrollbar ${BACKGROUND.surface} ${TEXT.primary}`}>
                 {/* Age */}
                 <div className="space-y-1.5">
-                  <label className={`${TYPE.label} block`}>
+                  <label htmlFor="est-age" className={`${TYPE.label} block`}>
                     Age
                   </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    value={estAge}
-                    onChange={(e) => setEstAge(e.target.value.replace(/[^0-9]/g, ''))}
+                  <NumericInput
+                    id="est-age"
+                    min={0}
+                    max={MAX_USER_AGE}
+                    value={estAge.trim() === "" ? "" : Number(estAge)}
+                    onChange={(val) => setEstAge(val === "" ? "" : String(val))}
                     onBlur={(e) => handleBlur("age", e.target.value)}
-                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
+                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-sm tabular-nums focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
                     placeholder="Enter age (e.g. 28)"
                   />
                   {(touched.age && errors.age) ? (
@@ -1289,16 +1477,18 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
 
                 {/* Height */}
                 <div className="space-y-1.5">
-                  <label className={`${TYPE.label} block`}>
+                  <label htmlFor="est-height" className={`${TYPE.label} block`}>
                     Height ({heightUnit === "ft" ? "in" : "cm"})
                   </label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={estHeight}
-                    onChange={(e) => setEstHeight(e.target.value.replace(/[^0-9.]/g, ''))}
+                  <NumericInput
+                    id="est-height"
+                    allowDecimals
+                    min={0}
+                    max={heightUnit === "ft" ? 98.4 : 250}
+                    value={estHeight.trim() === "" ? "" : Number(estHeight)}
+                    onChange={(val) => setEstHeight(val === "" ? "" : String(val))}
                     onBlur={(e) => handleBlur("height", e.target.value)}
-                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
+                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-sm tabular-nums focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
                     placeholder={heightUnit === "ft" ? "Enter height in inches (e.g. 70)" : "Enter height in cm (e.g. 178)"}
                   />
                   {touched.height && errors.height && (
@@ -1310,16 +1500,18 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
 
                 {/* Weight */}
                 <div className="space-y-1.5">
-                  <label className={`${TYPE.label} block`}>
+                  <label htmlFor="est-weight" className={`${TYPE.label} block`}>
                     Weight ({weightUnit})
                   </label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={estWeight}
-                    onChange={(e) => setEstWeight(e.target.value.replace(/[^0-9.]/g, ''))}
+                  <NumericInput
+                    id="est-weight"
+                    allowDecimals
+                    min={0}
+                    max={weightUnit === "lbs" ? 660 : 300}
+                    value={estWeight.trim() === "" ? "" : Number(estWeight)}
+                    onChange={(val) => setEstWeight(val === "" ? "" : String(val))}
                     onBlur={(e) => handleBlur("weight", e.target.value)}
-                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
+                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-sm tabular-nums focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
                     placeholder={`Enter weight in ${weightUnit}`}
                   />
                   {touched.weight && errors.weight && (
@@ -1331,16 +1523,18 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
 
                 {/* Waist Circumference */}
                 <div className="space-y-1.5">
-                  <label className={`${TYPE.label} block`}>
+                  <label htmlFor="est-waist" className={`${TYPE.label} block`}>
                     Waist Circumference ({heightUnit === "ft" ? "in" : "cm"})
                   </label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={estWaist}
-                    onChange={(e) => setEstWaist(e.target.value.replace(/[^0-9.]/g, ''))}
+                  <NumericInput
+                    id="est-waist"
+                    allowDecimals
+                    min={0}
+                    max={heightUnit === "ft" ? 100 : 250}
+                    value={estWaist.trim() === "" ? "" : Number(estWaist)}
+                    onChange={(val) => setEstWaist(val === "" ? "" : String(val))}
                     onBlur={(e) => handleBlur("waist", e.target.value)}
-                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
+                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-sm tabular-nums focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
                     placeholder={heightUnit === "ft" ? "Enter waist in inches" : "Enter waist in cm"}
                   />
                   {touched.waist && errors.waist && (
@@ -1352,16 +1546,18 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
 
                 {/* Neck Circumference */}
                 <div className="space-y-1.5">
-                  <label className={`${TYPE.label} block`}>
+                  <label htmlFor="est-neck" className={`${TYPE.label} block`}>
                     Neck Circumference ({heightUnit === "ft" ? "in" : "cm"})
                   </label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={estNeck}
-                    onChange={(e) => setEstNeck(e.target.value.replace(/[^0-9.]/g, ''))}
+                  <NumericInput
+                    id="est-neck"
+                    allowDecimals
+                    min={0}
+                    max={heightUnit === "ft" ? 32 : 80}
+                    value={estNeck.trim() === "" ? "" : Number(estNeck)}
+                    onChange={(val) => setEstNeck(val === "" ? "" : String(val))}
                     onBlur={(e) => handleBlur("neck", e.target.value)}
-                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
+                    className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-sm tabular-nums focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
                     placeholder={heightUnit === "ft" ? "Enter neck in inches" : "Enter neck in cm"}
                   />
                   {touched.neck && errors.neck && (
@@ -1374,16 +1570,18 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 {/* Hip Circumference - FEMALE ONLY */}
                 {gender === "female" && (
                   <div className="space-y-1.5">
-                    <label className={`${TYPE.label} block`}>
+                    <label htmlFor="est-hip" className={`${TYPE.label} block`}>
                       Hip Circumference ({heightUnit === "ft" ? "in" : "cm"})
                     </label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={estHip}
-                      onChange={(e) => setEstHip(e.target.value.replace(/[^0-9.]/g, ''))}
+                    <NumericInput
+                      id="est-hip"
+                      allowDecimals
+                      min={0}
+                      max={heightUnit === "ft" ? 100 : 250}
+                      value={estHip.trim() === "" ? "" : Number(estHip)}
+                      onChange={(val) => setEstHip(val === "" ? "" : String(val))}
                       onBlur={(e) => handleBlur("hip", e.target.value)}
-                      className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-xs focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
+                      className={`w-full bg-[var(--bg-surface)] border border-[var(--border-strong)] ${RADIUS.md} px-4 py-3 text-[var(--text-primary)] text-sm tabular-nums focus:outline-none focus:border-[var(--focus-border)] transition-all font-sans`}
                       placeholder={heightUnit === "ft" ? "Enter hip in inches" : "Enter hip in cm"}
                     />
                     {touched.hip && errors.hip && (
@@ -1400,7 +1598,7 @@ export default function OnboardingFlow({ onComplete, onBackToWelcome }: Onboardi
                 <button
                   type="button"
                   onClick={calculateBodyFat}
-                  className={`w-full bg-[var(--sandbox-header-bg)] hover:bg-[var(--sandbox-header-bg-hover)] text-[var(--sandbox-header-ink)] border border-[var(--sandbox-header-bg)] py-3.5 px-6 ${RADIUS.md} font-sans font-semibold text-xs tracking-widest uppercase flex items-center justify-center gap-2 active:scale-[0.98] transition-all`}
+                  className={`w-full ${button("primary", "lg")} text-xs uppercase tracking-[0.08em]`}
                 >
                   Calculate
                 </button>
