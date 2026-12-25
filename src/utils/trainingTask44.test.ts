@@ -1,14 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { getExerciseLoadMetadata, mapPrefillLoads, formatExerciseSetLoad, formatExerciseLoadsSummary } from "./trainingLoadMetadata";
+import { getExerciseLoadMetadata, mapPrefillLoads, formatExerciseSetLoad, formatExerciseLoadsSummary, kgToDisplayLoad, displayLoadToKg } from "./trainingLoadMetadata";
 import { cleanWorkoutLogs } from "./storageSync";
-import { resolveExerciseByNameOrAlias } from "./exerciseSearch";
+import { resolveExerciseByNameOrAlias, resolveExerciseOrFallback } from "./exerciseSearch";
 import { computeWeeklyTrainingSummary } from "./trainingEngine";
 import { WorkoutLog, Exercise, OnboardingAnswers } from "../types";
-import type { RecoveryData } from "./recoveryEngine";
+import { CALIBRATION_UNLOCK_COPY, type RecoveryData } from "./recoveryEngine";
 import type { WorkoutTemplate } from "./workoutTemplates";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { TrainingScreen } from "../components/TrainingScreen";
+import { TrainingScreen, countDistinctWorkoutDays } from "../components/TrainingScreen";
 import { WorkoutLogModal } from "../components/Training/WorkoutLogModal";
 import { TemplateSessionModal } from "../components/Training/TemplateSessionModal";
 import { IntensitySelector, INTENSITY_CONFIG, INTENSITY_LEVELS } from "../components/Training/IntensitySelector";
@@ -315,7 +315,7 @@ const mockAnswers: OnboardingAnswers = {
       );
 
       expect(htmlIncomplete).toContain("Calibrating Training Volume: Day 3/7");
-      expect(htmlIncomplete).toContain("Recommendations unlock after 7 consecutive days of complete nutrition and sleep tracking.");
+      expect(htmlIncomplete).toContain(CALIBRATION_UNLOCK_COPY);
       expect(htmlIncomplete).not.toContain("Training Hub");
 
       const completeRecovery = {
@@ -690,6 +690,124 @@ const mockAnswers: OnboardingAnswers = {
       // Volume is strictly sets performed; kilograms/load never alter set calculations
       expect(plankSummary.totalSetsPerformed).toBe(deadliftSummary.totalSetsPerformed);
       expect(dbSummary.totalSetsPerformed).toBe(deadliftSummary.totalSetsPerformed);
+    });
+  });
+
+  describe("Step C2: Training resolver, distinct days, stale gate, and imperial units", () => {
+    const mockAnswersKg: OnboardingAnswers = {
+      ...mockAnswers,
+      weightUnit: "kg",
+    };
+
+    it("resolves Barbell Bench Press and Dumbbell Curl with real equipment (never Bodyweight fallback)", () => {
+      const bench = resolveExerciseOrFallback("Barbell Bench Press");
+      expect(bench.equipment).toBe("Barbell");
+      expect(getExerciseLoadMetadata(bench).behavior).toBe("external_load");
+
+      const curl = resolveExerciseOrFallback("Dumbbell Curl");
+      expect(curl.equipment).toBe("Dumbbell");
+      expect(getExerciseLoadMetadata(curl).behavior).toBe("dumbbell");
+
+      const unknown = resolveExerciseOrFallback("Custom Mystery Press");
+      expect(unknown).toEqual({
+        name: "Custom Mystery Press",
+        muscleGroup: "Full Body",
+        equipment: "Barbell",
+      });
+    });
+
+    it("counts 5 exercises on 1 adherence day as 1 workout day (not 5)", () => {
+      const noon = new Date("2026-09-03T12:00:00Z").getTime();
+      const fiveExercisesOneDay: WorkoutLog[] = Array.from({ length: 5 }, (_, i) => ({
+        id: `wl_${i}`,
+        exerciseName: `Exercise ${i + 1}`,
+        setsPerformed: 3,
+        recommendedSets: 3,
+        timestamp: noon + i * 60_000,
+      }));
+      expect(countDistinctWorkoutDays(fiveExercisesOneDay)).toBe(1);
+
+      const twoDays = [
+        ...fiveExercisesOneDay,
+        {
+          id: "wl_day2",
+          exerciseName: "Squat",
+          setsPerformed: 4,
+          recommendedSets: 4,
+          timestamp: noon - 24 * 3600 * 1000,
+        },
+      ];
+      expect(countDistinctWorkoutDays(twoDays)).toBe(2);
+    });
+
+    it("pauses Training Hub and WorkoutLogModal personalized recommendations when recoveryData.isStale is true", () => {
+      const staleRecovery = {
+        calibrationComplete: true,
+        calibrationProgressDays: 7,
+        calibrationRequiredDays: 7,
+        isStale: true,
+      } as unknown as RecoveryData;
+
+      const hubHtml = renderToStaticMarkup(
+        React.createElement(TrainingScreen, {
+          answers: mockAnswersKg,
+          workoutLogs: [],
+          workoutTemplates: [],
+          onAddWorkoutLog: () => {},
+          onAddWorkoutTemplate: () => {},
+          onDeleteWorkoutLog: () => {},
+          onDeleteWorkoutTemplate: () => {},
+          recoveryData: staleRecovery,
+        })
+      );
+      expect(hubHtml).toContain("Paused");
+      expect(hubHtml).toContain("Paused — refresh sleep &amp; food logs");
+      expect(hubHtml).not.toContain(">Ready<");
+
+      const modalHtml = renderToStaticMarkup(
+        React.createElement(WorkoutLogModal, {
+          exercise: resolveExerciseOrFallback("Barbell Bench Press"),
+          answers: mockAnswersKg,
+          recentLogsForExercise: [],
+          recoveryData: staleRecovery,
+          isPremium: true,
+          onUnlock: () => {},
+          onSave: () => {},
+          onCancel: () => {},
+        })
+      );
+      expect(modalHtml).toContain("Paused");
+      expect(modalHtml).toContain("Refresh logs");
+      expect(modalHtml).not.toContain(">Recommended<");
+    });
+
+    it("converts and formats loads in lbs while preserving canonical kg round-trip", () => {
+      const dbMeta = getExerciseLoadMetadata(resolveExerciseOrFallback("Dumbbell Bench Press"));
+      const extMeta = getExerciseLoadMetadata(resolveExerciseOrFallback("Barbell Bench Press"));
+
+      expect(formatExerciseSetLoad(100, extMeta, "lbs")).toBe("220.5 lbs");
+      expect(formatExerciseLoadsSummary([20, 25], dbMeta, "lbs")).toBe("44.1–55.1 lbs (each hand)");
+
+      const kgFrom135Lbs = displayLoadToKg(135, "lbs");
+      expect(kgFrom135Lbs).toBe(61.24);
+      expect(kgToDisplayLoad(kgFrom135Lbs, "lbs")).toBe(135);
+    });
+
+    it("renders tap-to-type numeric load input in WorkoutLogModal load step for lbs users", () => {
+      const html = renderToStaticMarkup(
+        React.createElement(WorkoutLogModal, {
+          exercise: resolveExerciseOrFallback("Barbell Bench Press"),
+          answers: { ...mockAnswersKg, weightUnit: "lbs" },
+          recentLogsForExercise: [],
+          isPremium: true,
+          initialStep: "load",
+          onUnlock: () => {},
+          onSave: () => {},
+          onCancel: () => {},
+        })
+      );
+      expect(html).toContain('aria-label="Set 1 load (lbs)"');
+      expect(html).toContain("0.0 lbs");
     });
   });
 });

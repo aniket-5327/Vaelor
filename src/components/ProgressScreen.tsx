@@ -17,6 +17,7 @@ import {
   computeDailyNutrientTotals,
   computeCalorieTargetStatus,
   computeProjectedWeightChange,
+  isProteinOnTarget,
 } from "../utils/nutritionCalculators";
 import { NumericInput } from "./NumericInput";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
@@ -362,7 +363,7 @@ export function ProgressScreen({
     
     const loggedMeals = todayNutrients.entryCount > 0;
     const loggedSleep = todaySleep.length > 0;
-    const hitProtein = targetPro > 0 && consumedPro >= targetPro * 0.9;
+    const hitProtein = isProteinOnTarget(consumedPro, targetPro);
     const hitCalories = calorieStatus === "on_target";
     
     return { loggedMeals, loggedSleep, hitProtein, hitCalories };

@@ -58,6 +58,9 @@ export interface RecoveryData {
   nutritionScore: number;
   consistencyScore: number;
   weightTrendScore: number;
+  /** Exact numerator and basis used by consistencyScore (cross-domain or domain-aware). */
+  consistencyDaysCount?: number;
+  consistencyBasisLabel?: string;
   /**
    * Unrounded scores. The screens' status-copy logic compares scores against
    * `< 75`; rounding before that comparison would flip boundary cases (e.g.
@@ -450,6 +453,8 @@ export function computeRecoveryData({
       nutritionScore: 0,
       consistencyScore: 0,
       weightTrendScore: 0,
+      consistencyDaysCount: 0,
+      consistencyBasisLabel: "food + sleep",
       sleepScoreRaw: 0,
       nutritionScoreRaw: 0,
       consistencyScoreRaw: 0,
@@ -675,6 +680,7 @@ export function computeRecoveryData({
   // - Requires both food and sleep logs on each adherence day.
   const consistencyDenominator = Math.max(1, Math.min(7, availableDaysCount ?? 7));
   let daysWithActiveLogs = 0;
+  let consistencyBasisLabel: string;
 
   if (consistencyMode === 'domain_aware') {
     const minEvidenceDays = Math.min(3, consistencyDenominator);
@@ -683,6 +689,7 @@ export function computeRecoveryData({
 
     if (hasSufficientFood && hasSufficientSleep) {
       // Dual-domain tracking: both domains have sufficient evidence to evaluate cross-domain habit
+      consistencyBasisLabel = 'food + sleep';
       for (let d = 0; d < 7; d++) {
         const day = new Date(todayD);
         day.setDate(day.getDate() - d);
@@ -693,16 +700,20 @@ export function computeRecoveryData({
       }
     } else if (hasSufficientFood) {
       // Primary nutrition tracking: sparse/incidental sleep logs do not drag down consistency
+      consistencyBasisLabel = 'food';
       daysWithActiveLogs = foodDayKeys.length;
     } else if (hasSufficientSleep) {
       // Primary sleep tracking: sparse/incidental food logs do not drag down consistency
+      consistencyBasisLabel = 'sleep';
       daysWithActiveLogs = sleepByDay.size;
     } else {
       // Sparse tracking in both domains: evaluate unique active logged days without false cross-domain zeroing
+      consistencyBasisLabel = 'active';
       const activeDaysSet = new Set([...foodDayKeys, ...Array.from(sleepByDay.keys())]);
       daysWithActiveLogs = activeDaysSet.size;
     }
   } else {
+    consistencyBasisLabel = 'food + sleep';
     for (let d = 0; d < 7; d++) {
       const day = new Date(todayD);
       day.setDate(day.getDate() - d);
@@ -1127,6 +1138,8 @@ export function computeRecoveryData({
     nutritionScore: Math.round(nutritionScore),
     consistencyScore: Math.round(consistencyScore),
     weightTrendScore: Math.round(weightTrendScore),
+    consistencyDaysCount: daysWithActiveLogs,
+    consistencyBasisLabel,
     sleepScoreRaw: sleepScore,
     nutritionScoreRaw: nutritionScore,
     consistencyScoreRaw: consistencyScore,

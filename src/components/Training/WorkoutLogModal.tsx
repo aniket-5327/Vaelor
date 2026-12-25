@@ -3,15 +3,26 @@ import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { X, Info, Minus, Plus, Lock, ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Exercise, OnboardingAnswers, WorkoutLog, ActiveProtocol } from "../../types";
 import { computeRecommendedSets } from "../../utils/trainingEngine";
-import { formatSetCount, formatLoadKg } from "../../utils/formatters";
-import { getExerciseLoadMetadata, mapPrefillLoads, formatExerciseSetLoad, formatExerciseLoadsSummary } from "../../utils/trainingLoadMetadata";
-import type { RecoveryData } from "../../utils/recoveryEngine";
+import { formatSetCount, LBS_PER_KG } from "../../utils/formatters";
+import {
+  getExerciseLoadMetadata,
+  mapPrefillLoads,
+  formatExerciseSetLoad,
+  formatExerciseLoadsSummary,
+  formatSingleLoad,
+  formatLoadUnitLabel,
+  kgToDisplayLoad,
+  displayLoadToKg,
+  type LoadUnit,
+} from "../../utils/trainingLoadMetadata";
+import { CALIBRATION_UNLOCK_COPY, type RecoveryData } from "../../utils/recoveryEngine";
 import type { ProgressDiagnosisResult } from "../../utils/progressDiagnosisEngine";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../../styles/radii";
 import { ELEVATION } from "../../styles/elevation";
 import { FONT } from "../../styles/typography";
 import { button } from "../../styles/buttons";
+import { NumericInput } from "../NumericInput";
 import { IntensitySelector } from "./IntensitySelector";
 import { useBackHandler } from "../../utils/backButtonRegistry";
 
@@ -68,7 +79,9 @@ export function WorkoutLogModal({
   useBackHandler(true, onCancel);
 
   const loadMeta = useMemo(() => getExerciseLoadMetadata(exercise), [exercise]);
-  const isCalibrated = recoveryData?.calibrationComplete ?? false;
+  const weightUnit: LoadUnit = answers.weightUnit === "lbs" ? "lbs" : "kg";
+  const isStale = Boolean(recoveryData?.isStale);
+  const isCalibrated = Boolean(recoveryData?.calibrationComplete && !isStale);
 
   // Always computed (and stored on the log) even for free users, so history is
   // consistent and the progressive-overload signal still works if they upgrade.
@@ -171,14 +184,21 @@ export function WorkoutLogModal({
   };
 
   const currentLoad = setLoads[currentSetIndex] ?? 0;
+  const displayStep = weightUnit === "lbs" ? 1 : (loadMeta.stepKg || 0.5);
+  const effectiveMaxKg = Math.max(loadMeta.maxLoadKg, currentLoad);
+  const effectiveMaxDisplay =
+    weightUnit === "lbs"
+      ? Math.round(effectiveMaxKg * LBS_PER_KG * 10) / 10
+      : effectiveMaxKg;
+  const currentDisplayLoad = kgToDisplayLoad(currentLoad, weightUnit);
 
-  const updateCurrentLoad = (val: number) => {
+  const updateCurrentLoadFromDisplay = (valDisplay: number) => {
     // Instruction 7: Never silently clamp historical values that exceed practical ceiling
-    const effectiveMax = Math.max(loadMeta.maxLoadKg, currentLoad);
-    const clamped = Math.min(effectiveMax, Math.max(0, Math.round(val * 2) / 2));
+    const clampedDisplay = Math.min(effectiveMaxDisplay, Math.max(0, valDisplay));
+    const nextKg = displayLoadToKg(clampedDisplay, weightUnit);
     setSetLoads((prev) => {
       const next = [...prev];
-      next[currentSetIndex] = clamped;
+      next[currentSetIndex] = nextKg;
       return next;
     });
   };
@@ -248,10 +268,12 @@ export function WorkoutLogModal({
               <div className={`flex items-center justify-between p-4 ${RADIUS.md} border ${COLOR.info.border} ${COLOR.info.tint}`}>
                 <div className="flex flex-col gap-0.5">
                   <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>
-                    {isCalibrated ? "Recommended" : "Calibrating"}
+                    {isStale ? "Paused" : isCalibrated ? "Recommended" : "Calibrating"}
                   </span>
                   <span className={`text-2xl font-semibold ${TEXT.primary}`}>
-                    {isCalibrated
+                    {isStale
+                      ? "Refresh logs"
+                      : isCalibrated
                       ? formatSetCount(recommendedSets)
                       : `Day ${recoveryData?.calibrationProgressDays ?? 0} of ${recoveryData?.calibrationRequiredDays ?? 7}`}
                   </span>
@@ -318,7 +340,7 @@ export function WorkoutLogModal({
                   Previous Load
                 </span>
                 <p className={`text-xs ${TEXT.secondary} leading-relaxed font-mono`}>
-                  {lastLogWithLoads.setLoads!.map((w, i) => `Set ${i + 1}: ${formatExerciseSetLoad(w, loadMeta)}`).join(" · ")}
+                  {lastLogWithLoads.setLoads!.map((w, i) => `Set ${i + 1}: ${formatExerciseSetLoad(w, loadMeta, weightUnit)}`).join(" · ")}
                 </p>
               </div>
             )}
@@ -332,7 +354,7 @@ export function WorkoutLogModal({
                   className={`w-full ${button("primary", "lg")} uppercase tracking-[0.15em] text-xs disabled:opacity-60 flex items-center justify-center gap-2`}
                 >
                   <Check className="w-4 h-4" />
-                  {isSaving ? "Logging…" : `Keep Load Same (${formatExerciseLoadsSummary(getMappedLoadsForCount(setsPerformed), loadMeta)})`}
+                  {isSaving ? "Logging…" : `Keep Load Same (${formatExerciseLoadsSummary(getMappedLoadsForCount(setsPerformed), loadMeta, weightUnit)})`}
                 </button>
                 <button
                   onClick={handleStartLoadFlow}
@@ -362,8 +384,8 @@ export function WorkoutLogModal({
               </span>
               <span className={`${FONT.display} text-5xl font-semibold ${TEXT.primary} tabular-nums`}>
                 {loadMeta.behavior === "bodyweight_plus_load" && currentLoad > 0
-                  ? `+${formatLoadKg(currentLoad)}`
-                  : formatLoadKg(currentLoad)}
+                  ? `+${formatSingleLoad(currentLoad, weightUnit)}`
+                  : formatSingleLoad(currentLoad, weightUnit)}
               </span>
               <span className={`text-xs ${TEXT.tertiary}`}>
                 {loadMeta.behavior === "dumbbell"
@@ -376,42 +398,57 @@ export function WorkoutLogModal({
               </span>
             </div>
 
-            {/* Single Slider with precision controls */}
+            {/* Tap-to-type numeric entry paired with precision slider */}
             <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-center gap-2">
+                <NumericInput
+                  value={currentDisplayLoad}
+                  allowDecimals
+                  min={0}
+                  max={effectiveMaxDisplay}
+                  onChange={(val) => updateCurrentLoadFromDisplay(val === "" ? 0 : val)}
+                  aria-label={`Set ${currentSetIndex + 1} load (${weightUnit})`}
+                  className={`w-28 text-center ${FONT.display} text-lg font-semibold ${TEXT.primary} ${SURFACE.default} border ${BORDER.default} focus:border-[var(--color-info-border)] ${RADIUS.md} py-2 px-3 outline-none tabular-nums`}
+                />
+                <span className={`text-xs font-semibold ${COLOR.info.text}`}>
+                  {formatLoadUnitLabel(loadMeta, weightUnit)}
+                </span>
+              </div>
+
               <div className="flex items-center gap-3 w-full">
                 <button
                   type="button"
-                  onClick={() => updateCurrentLoad(currentLoad - (loadMeta.stepKg || 0.5))}
-                  disabled={currentLoad <= 0}
+                  onClick={() => updateCurrentLoadFromDisplay(currentDisplayLoad - displayStep)}
+                  disabled={currentDisplayLoad <= 0}
                   className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold shrink-0`}
                 >
-                  -{loadMeta.stepKg || 0.5}
+                  -{displayStep}
                 </button>
                 <div className="flex-1 px-1">
                   <input
                     type="range"
                     min={0}
-                    max={Math.max(loadMeta.maxLoadKg, currentLoad)}
-                    step={loadMeta.stepKg || 0.5}
-                    value={currentLoad}
-                    onChange={(e) => updateCurrentLoad(parseFloat(e.target.value))}
+                    max={effectiveMaxDisplay}
+                    step={displayStep}
+                    value={currentDisplayLoad}
+                    onChange={(e) => updateCurrentLoadFromDisplay(parseFloat(e.target.value))}
                     className="w-full accent-[var(--color-info)] h-2 bg-[var(--surface-default)] rounded-lg cursor-pointer transition-all"
                   />
                 </div>
                 <button
                   type="button"
-                  onClick={() => updateCurrentLoad(currentLoad + (loadMeta.stepKg || 0.5))}
-                  disabled={currentLoad >= Math.max(loadMeta.maxLoadKg, currentLoad)}
+                  onClick={() => updateCurrentLoadFromDisplay(currentDisplayLoad + displayStep)}
+                  disabled={currentDisplayLoad >= effectiveMaxDisplay}
                   className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold shrink-0`}
                 >
-                  +{loadMeta.stepKg || 0.5}
+                  +{displayStep}
                 </button>
               </div>
 
               <div className="flex justify-between text-[11px] text-[var(--text-disabled)] px-1">
-                <span>0.0 kg</span>
-                <span>{Math.round(Math.max(loadMeta.maxLoadKg, currentLoad) / 2)}.0 kg</span>
-                <span>{Math.max(loadMeta.maxLoadKg, currentLoad)}.0 kg</span>
+                <span>0.0 {weightUnit}</span>
+                <span>{(effectiveMaxDisplay / 2).toFixed(1)} {weightUnit}</span>
+                <span>{effectiveMaxDisplay.toFixed(1)} {weightUnit}</span>
               </div>
               {loadMeta.behavior === "dumbbell" && (
                 <span className={`text-[11px] ${TEXT.disabled} text-center px-2`}>
@@ -483,7 +520,11 @@ export function WorkoutLogModal({
             >
               <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline}`}>
                 <span className={`text-sm font-semibold ${TEXT.primary}`}>
-                  {isCalibrated ? `Why ${formatSetCount(recommendedSets)}?` : "Calibration in Progress"}
+                  {isStale
+                    ? "Recommendations Paused"
+                    : isCalibrated
+                    ? `Why ${formatSetCount(recommendedSets)}?`
+                    : "Calibration in Progress"}
                 </span>
                 <button
                   onClick={() => setShowInfo(false)}
@@ -493,7 +534,11 @@ export function WorkoutLogModal({
                 </button>
               </div>
               <div className="p-5">
-                {isCalibrated ? (
+                {isStale ? (
+                  <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
+                    Paused — refresh sleep & food logs to resume personalized set recommendations. A neutral default of 3 sets is pre-filled while paused.
+                  </p>
+                ) : isCalibrated ? (
                   <>
                     <ul className="space-y-2">
                       {basis.map((point, i) => (
@@ -513,7 +558,7 @@ export function WorkoutLogModal({
                 ) : (
                   <div className="flex flex-col gap-3">
                     <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
-                      Vaelor requires 7 consecutive days of complete nutrition and sleep logging to calibrate your physiological baseline.
+                      {CALIBRATION_UNLOCK_COPY}
                     </p>
                     <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex items-center justify-between`}>
                       <span className={`text-xs uppercase tracking-wide ${TEXT.tertiary}`}>Calibration Progress</span>

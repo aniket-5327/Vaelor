@@ -21,11 +21,13 @@ import { badge } from "../styles/badges";
 import { Exercise, OnboardingAnswers, WorkoutLog, SubscriptionState, type ActiveProtocol } from "../types";
 import { WorkoutTemplate } from "../utils/workoutTemplates";
 import { isPremiumAccess } from "../utils/subscription";
-import { resolveExerciseByNameOrAlias } from "../utils/exerciseSearch";
+import { resolveExerciseByNameOrAlias, resolveExerciseOrFallback } from "../utils/exerciseSearch";
 import { getCachedPaidEntitlementVerification } from "../utils/revenuecat";
 import { formatSetCount } from "../utils/formatters";
-import { getExerciseLoadMetadata, formatExerciseLoadsSummary } from "../utils/trainingLoadMetadata";
-import type { RecoveryData } from "../utils/recoveryEngine";
+import { normalizeWorkoutFrequency } from "../utils/bioCalculators";
+import { resolveAdherenceDay } from "../utils/timeTracker";
+import { getExerciseLoadMetadata, formatExerciseLoadsSummary, type LoadUnit } from "../utils/trainingLoadMetadata";
+import { CALIBRATION_UNLOCK_COPY, type RecoveryData } from "../utils/recoveryEngine";
 import type { ProgressDiagnosisResult } from "../utils/progressDiagnosisEngine";
 import { LockedFeatureSheet } from "./LockedFeatureSheet";
 import { WorkoutSearchSheet } from "./Training/WorkoutSearchSheet";
@@ -56,6 +58,13 @@ type Flow = "search" | "templates" | "recent" | null;
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 const CARD_HEADING = `${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary}`;
+
+/** Counts unique adherence days across workout logs (so 5 exercises on 1 day = 1 session). */
+export function countDistinctWorkoutDays(
+  logs: Pick<WorkoutLog, "timestamp" | "adherenceDay">[]
+): number {
+  return new Set(logs.map((w) => resolveAdherenceDay(w))).size;
+}
 
 export function TrainingScreen({
   answers,
@@ -104,9 +113,21 @@ export function TrainingScreen({
     setFlow(null);
   };
 
-  const isCalibrated = Boolean(recoveryData?.calibrationComplete);
+  const isStale = Boolean(recoveryData?.isStale);
+  const isCalibrated = Boolean(recoveryData?.calibrationComplete && !isStale);
   const calibrationProgress = recoveryData?.calibrationProgressDays ?? 0;
   const calibrationRequired = recoveryData?.calibrationRequiredDays ?? 7;
+  const weightUnit: LoadUnit = answers.weightUnit === "lbs" ? "lbs" : "kg";
+
+  const [currentTime] = useState(() => Date.now());
+  const rawIntended = normalizeWorkoutFrequency(answers.activityLevel);
+  const intendedFrequency = typeof rawIntended === "number" && Number.isFinite(rawIntended) ? rawIntended : 3;
+  const weeklyWorkoutDays = useMemo(() => {
+    const oneWeekAgoTs = currentTime - 7 * 24 * 60 * 60 * 1000;
+    const recent = workoutLogs.filter((w) => w.timestamp >= oneWeekAgoTs && w.timestamp < currentTime);
+    return countDistinctWorkoutDays(recent);
+  }, [workoutLogs, currentTime]);
+  const allTimeWorkoutDays = useMemo(() => countDistinctWorkoutDays(workoutLogs), [workoutLogs]);
 
   return (
     <div
@@ -158,33 +179,43 @@ export function TrainingScreen({
                   <Dumbbell className={`w-4 h-4 ${COLOR.info.text}`} />
                 </div>
                 <span className={CARD_HEADING}>
-                  {isCalibrated
+                  {isStale
+                    ? "Training Hub · Paused"
+                    : isCalibrated
                     ? "Training Hub"
                     : `Calibrating Training Volume: Day ${calibrationProgress}/${calibrationRequired}`}
                 </span>
               </div>
-              <span className={`${badge(isCalibrated ? "info" : "neutral")} shrink-0`}>
-                {isCalibrated ? "Ready" : "Calibrating"}
+              <span className={`${badge(isStale ? "warning" : isCalibrated ? "info" : "neutral")} shrink-0`}>
+                {isStale ? "Paused" : isCalibrated ? "Ready" : "Calibrating"}
               </span>
             </div>
 
             <div className="flex items-baseline flex-wrap gap-x-2">
               <span className={NUMERIC.hero}>
-                {isCalibrated ? workoutLogs.length : calibrationProgress}
+                {isStale
+                  ? weeklyWorkoutDays
+                  : isCalibrated
+                  ? intendedFrequency === 0 && weeklyWorkoutDays === 0
+                    ? "Rest"
+                    : weeklyWorkoutDays
+                  : calibrationProgress}
               </span>
               <span className={`${NUMERIC.denominator} !text-[var(--text-primary)] font-semibold`}>
-                {isCalibrated
-                  ? workoutLogs.length === 1
-                    ? "session logged"
-                    : "sessions logged"
+                {isStale || isCalibrated
+                  ? intendedFrequency === 0
+                    ? "this week (Rest Schedule)"
+                    : `/ ${intendedFrequency} this week`
                   : `/ ${calibrationRequired} days`}
               </span>
             </div>
 
             <p className={`text-xs ${TEXT.secondary} leading-relaxed`}>
-              {isCalibrated
-                ? "Log training sessions, browse your templates, and see set recommendations built from your biometrics."
-                : "Recommendations unlock after 7 consecutive days of complete nutrition and sleep tracking."}
+              {isStale
+                ? "Paused — refresh sleep & food logs to resume personalized set recommendations."
+                : isCalibrated
+                ? `${allTimeWorkoutDays} workout ${allTimeWorkoutDays === 1 ? "day" : "days"} logged all-time. Log sessions, browse templates, and view set recommendations built from your biometrics.`
+                : CALIBRATION_UNLOCK_COPY}
             </p>
           </div>
         </motion.div>
@@ -217,12 +248,19 @@ export function TrainingScreen({
                   {action.title}
                 </span>
               </div>
-              {action.locked && (
-                <span className={`${badge("premium")} shrink-0`}>
-                  <Lock className="w-3 h-3" />
-                  Plus
-                </span>
-              )}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {action.key === "templates" && (
+                  <span className={`${badge("neutral")} shrink-0 tabular-nums`}>
+                    {workoutTemplates.length}/10
+                  </span>
+                )}
+                {action.locked && (
+                  <span className={`${badge("premium")} shrink-0`}>
+                    <Lock className="w-3 h-3" />
+                    Plus
+                  </span>
+                )}
+              </div>
             </div>
             <p className={`${TYPE.body.secondary} flex-1`}>{action.subtitle}</p>
             <div className={`w-full flex items-center justify-between p-3 mt-4 ${RADIUS.md} ${COLOR.info.tint} group-hover:bg-[var(--color-info-border)] border ${COLOR.info.border} group-hover:border-[var(--color-info-ring)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}>
@@ -280,7 +318,8 @@ export function TrainingScreen({
       {flow === "recent" && !loggingExercise && (
         <RecentWorkoutsSheet
           logs={recentWorkouts}
-          onSelectExercise={(name) => setLoggingExercise(resolveExerciseByNameOrAlias(name) ?? { name, muscleGroup: "Full Body", equipment: "Bodyweight" })}
+          weightUnit={weightUnit}
+          onSelectExercise={(name) => setLoggingExercise(resolveExerciseOrFallback(name))}
           onDelete={onDeleteWorkoutLog}
           onCancel={() => setFlow(null)}
         />
@@ -396,7 +435,7 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, 
                       {t.items.map((item, i) => (
                         <button
                           key={i}
-                          onClick={() => onSelectExercise({ name: item.exerciseName, muscleGroup: "Full Body", equipment: "Bodyweight" })}
+                          onClick={() => onSelectExercise(resolveExerciseOrFallback(item.exerciseName))}
                           className={`flex items-center justify-between text-xs ${TEXT.secondary} hover:text-[var(--text-primary)] transition-colors py-1`}
                         >
                           <span>{item.exerciseName}</span>
@@ -436,12 +475,14 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, 
 // ─── Recent workouts (history, tap to re-log) ───
 interface RecentWorkoutsSheetProps {
   logs: WorkoutLog[];
+  weightUnit: LoadUnit;
   onSelectExercise: (exerciseName: string) => void;
   onDelete: (id: string) => void;
   onCancel: () => void;
 }
 
-function RecentWorkoutsSheet({ logs, onSelectExercise, onDelete, onCancel }: RecentWorkoutsSheetProps) {
+function RecentWorkoutsSheet({ logs, weightUnit, onSelectExercise, onDelete, onCancel }: RecentWorkoutsSheetProps) {
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const exerciseMetaMap = useMemo(() => {
     const map = new Map<string, ReturnType<typeof getExerciseLoadMetadata>>();
     for (const l of logs) {
@@ -474,30 +515,59 @@ function RecentWorkoutsSheet({ logs, onSelectExercise, onDelete, onCancel }: Rec
             <p className={`text-xs ${TEXT.tertiary} text-center py-8`}>Nothing logged yet.</p>
           ) : (
             <div className="flex flex-col gap-1">
-              {logs.map((log) => (
-                <div
-                  key={log.id}
-                  className={`flex items-center gap-1 w-full ${RADIUS.md} hover:bg-[var(--surface-hover)] transition-colors`}
-                >
-                  <button
-                    onClick={() => onSelectExercise(log.exerciseName)}
-                    className="flex items-center justify-between gap-3 flex-1 min-w-0 text-left pl-4 pr-1 py-3"
+              {logs.map((log) => {
+                const dateLabel = new Date(log.timestamp).toLocaleDateString([], { month: "short", day: "numeric" });
+                return (
+                  <div
+                    key={log.id}
+                    className={`flex flex-col w-full ${RADIUS.md} hover:bg-[var(--surface-hover)] transition-colors`}
                   >
-                    <span className={`text-sm ${TEXT.primary} truncate`}>{log.exerciseName}</span>
-                    <span className={`text-xs ${TEXT.tertiary} shrink-0 tabular-nums`}>
-                      {formatSetCount(log.setsPerformed)}
-                      {log.setLoads && log.setLoads.length > 0 && ` · ${formatExerciseLoadsSummary(log.setLoads, exerciseMetaMap.get(log.exerciseName))}`}
-                    </span>
-                  </button>
-                  <button
-                    onClick={() => onDelete(log.id)}
-                    className={`${TEXT.disabled} hover:text-[var(--color-danger-text)] transition-colors p-2 mr-1 shrink-0`}
-                    aria-label={`Delete ${log.exerciseName} log`}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
+                    <div className="flex items-center gap-1 w-full">
+                      <button
+                        onClick={() => onSelectExercise(log.exerciseName)}
+                        className="flex items-center justify-between gap-3 flex-1 min-w-0 text-left pl-4 pr-1 py-3"
+                      >
+                        <div className="min-w-0">
+                          <span className={`text-sm ${TEXT.primary} block truncate`}>{log.exerciseName}</span>
+                          <span className={`text-[11px] ${TEXT.disabled} tabular-nums`}>{dateLabel}</span>
+                        </div>
+                        <span className={`text-xs ${TEXT.tertiary} shrink-0 tabular-nums`}>
+                          {formatSetCount(log.setsPerformed)}
+                          {log.setLoads && log.setLoads.length > 0 && ` · ${formatExerciseLoadsSummary(log.setLoads, exerciseMetaMap.get(log.exerciseName), weightUnit)}`}
+                        </span>
+                      </button>
+                      <button
+                        onClick={() => setConfirmingId(confirmingId === log.id ? null : log.id)}
+                        className={`${TEXT.disabled} hover:text-[var(--color-danger-text)] transition-colors p-2 mr-1 shrink-0`}
+                        aria-label={`Delete ${log.exerciseName} log`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    {confirmingId === log.id && (
+                      <div className={`flex items-center justify-between gap-3 mx-3 mb-2 px-3 py-2 ${RADIUS.md} ${COLOR.danger.tint}`}>
+                        <span className={`text-xs ${COLOR.danger.text}`}>Delete "{log.exerciseName}"?</span>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingId(null)}
+                            className={`text-xs uppercase tracking-wide ${TEXT.disabled} hover:text-[var(--text-primary)] transition-colors`}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { onDelete(log.id); setConfirmingId(null); }}
+                            className={`text-xs uppercase tracking-wide font-semibold ${COLOR.danger.text} opacity-90 hover:opacity-100 transition-opacity`}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

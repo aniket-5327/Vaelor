@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { isLogOnAdherenceDay, getAdherenceDateStr, resolveAdherenceDay } from "../utils/timeTracker";
+import { computeCalorieTargetStatus } from "../utils/nutritionCalculators";
 import { FoodLog } from "../types";
 
 describe("Today's Logged Meals & Dashboard Calorie Indicator Logic", () => {
@@ -189,6 +192,29 @@ describe("Today's Logged Meals & Dashboard Calorie Indicator Logic", () => {
 
       // Regardless of user altering target weight from 75 kg to 85 kg, consumed calories is invariant
       expect(consumed).toBe(600);
+    });
+  });
+
+  describe("6. NutritionScreen Canonical Calorie & Macro Contracts", () => {
+    const nutritionSource = readFileSync(
+      resolve(__dirname, "./NutritionScreen.tsx"),
+      "utf-8"
+    );
+
+    it("adopts computeCalorieTargetStatus and removes isSurplusOver100", () => {
+      expect(nutritionSource).toContain("computeCalorieTargetStatus(todayCalories, targetCalories)");
+      expect(nutritionSource).not.toContain("isSurplusOver100");
+      expect(nutritionSource).not.toContain("|| 2400");
+      expect(nutritionSource).toContain("isProteinOnTarget(todayMacros.protein, targetProteinGrams)");
+      // +2.9% on a bulk (3600 / 3500) is on_target, never over
+      expect(computeCalorieTargetStatus(3600, 3500)).toBe("on_target");
+    });
+
+    it("replaces vague Active Log / Workspace pills and adds inline 2-tap delete confirm", () => {
+      expect(nutritionSource).not.toContain("Active Log");
+      expect(nutritionSource).not.toContain(">Workspace<");
+      expect(nutritionSource).toContain("confirmDeleteFoodId");
+      expect(nutritionSource).toContain("Open Food Logger");
     });
   });
 });

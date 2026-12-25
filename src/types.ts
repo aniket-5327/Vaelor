@@ -350,6 +350,11 @@ export interface WeeklySnapshot {
   foodDaysCount?: number;
   /** Number of distinct days with sleep logs in this week */
   sleepDaysCount?: number;
+  /** Exact numerator and basis used by consistencyScore (cross-domain or domain-aware). */
+  consistencyDaysCount?: number;
+  consistencyBasisLabel?: string;
+  /** True only when the snapshot's weekly weight delta met >= 3 distinct days across >= 4 days. */
+  hasReliableWeightTrend?: boolean;
   /** Decoupled domain confidence levels (Task 27 aligned) */
   foodConfidence?: 'None' | 'Low' | 'Medium' | 'High';
   sleepConfidence?: 'None' | 'Low' | 'Medium' | 'High';

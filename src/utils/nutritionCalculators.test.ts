@@ -3,6 +3,8 @@ import {
   computeDailyNutrientTotals,
   computeCalorieTargetStatus,
   computeProjectedWeightChange,
+  isProteinOnTarget,
+  getDailyNutritionTotals,
 } from "./nutritionCalculators";
 import { FoodLog } from "../types";
 
@@ -196,5 +198,44 @@ describe("computeProjectedWeightChange", () => {
       "kg"
     );
     expect(result.text).toBe("Intake matching maintenance");
+  });
+});
+
+describe("isProteinOnTarget", () => {
+  it("returns false for 0, 89%, non-positive target, and non-finite inputs", () => {
+    expect(isProteinOnTarget(0, 160)).toBe(false);
+    expect(isProteinOnTarget(142.4, 160)).toBe(false); // 89%
+    expect(isProteinOnTarget(160, 0)).toBe(false);
+    expect(isProteinOnTarget(160, -100)).toBe(false);
+    expect(isProteinOnTarget(NaN, 160)).toBe(false);
+  });
+
+  it("returns true at 90% and 100%+ of target", () => {
+    expect(isProteinOnTarget(144, 160)).toBe(true); // exact 90%
+    expect(isProteinOnTarget(160, 160)).toBe(true); // 100%
+    expect(isProteinOnTarget(190, 160)).toBe(true); // > 100%
+  });
+});
+
+describe("getDailyNutritionTotals", () => {
+  it("returns empty defaults for missing or empty logs", () => {
+    expect(getDailyNutritionTotals([], Date.now())).toEqual({
+      todayMeals: [],
+      todayCalories: 0,
+      todayMacros: { protein: 0, carbs: 0, fats: 0 },
+    });
+  });
+
+  it("sorts today's meals newest-first and rounds calories to integer and macros to 0.1g", () => {
+    const baseTime = new Date("2026-05-15T12:00:00Z").getTime();
+    const logs: FoodLog[] = [
+      { id: "older", name: "Oats", calories: 300.4, protein: 10.14, carbs: 50.25, fats: 5.06, timestamp: baseTime - 3600 * 1000 },
+      { id: "newer", name: "Chicken", calories: 450.3, protein: 40.24, carbs: 10.12, fats: 12.11, timestamp: baseTime + 60 * 1000 },
+    ];
+
+    const res = getDailyNutritionTotals(logs, baseTime);
+    expect(res.todayMeals.map((m) => m.id)).toEqual(["newer", "older"]);
+    expect(res.todayCalories).toBe(751);
+    expect(res.todayMacros).toEqual({ protein: 50.4, carbs: 60.4, fats: 17.2 });
   });
 });

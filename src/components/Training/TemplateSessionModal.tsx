@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from "react";
 import { X, Minus, Plus, ArrowLeft, ArrowRight, Check } from "lucide-react";
-import { OnboardingAnswers, WorkoutLog, ActiveProtocol, Exercise } from "../../types";
+import { OnboardingAnswers, WorkoutLog, ActiveProtocol } from "../../types";
 import { WorkoutTemplate } from "../../utils/workoutTemplates";
 import { computeRecommendedSets } from "../../utils/trainingEngine";
-import { formatSetCount, formatLoadKg } from "../../utils/formatters";
+import { formatSetCount, LBS_PER_KG } from "../../utils/formatters";
 import type { RecoveryData } from "../../utils/recoveryEngine";
 import type { ProgressDiagnosisResult } from "../../utils/progressDiagnosisEngine";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../../styles/colors";
@@ -11,8 +11,16 @@ import { RADIUS, CARD_RADIUS } from "../../styles/radii";
 import { ELEVATION } from "../../styles/elevation";
 import { FONT } from "../../styles/typography";
 import { button } from "../../styles/buttons";
-import { resolveExerciseByNameOrAlias } from "../../utils/exerciseSearch";
-import { getExerciseLoadMetadata, mapPrefillLoads, formatExerciseSetLoad } from "../../utils/trainingLoadMetadata";
+import { resolveExerciseOrFallback } from "../../utils/exerciseSearch";
+import {
+  getExerciseLoadMetadata,
+  mapPrefillLoads,
+  formatExerciseSetLoad,
+  formatLoadUnitLabel,
+  kgToDisplayLoad,
+  displayLoadToKg,
+  type LoadUnit,
+} from "../../utils/trainingLoadMetadata";
 import { IntensitySelector } from "./IntensitySelector";
 import { useBackHandler } from "../../utils/backButtonRegistry";
 
@@ -57,6 +65,10 @@ export function TemplateSessionModal({
   // Android hardware/gesture Back dismisses this modal, not the route.
   useBackHandler(true, onCancel);
 
+  const weightUnit: LoadUnit = answers.weightUnit === "lbs" ? "lbs" : "kg";
+  const isStale = Boolean(recoveryData?.isStale);
+  const isCalibrated = Boolean(recoveryData?.calibrationComplete && !isStale);
+
   const [sets, setSets] = useState<number[]>(() => template.items.map((item) => item.targetSets));
   const [sessionIntensity, setSessionIntensity] = useState<1 | 2 | 3 | 4 | 5>(initialIntensity ?? 3);
   const [step, setStep] = useState<Step>("overview");
@@ -87,15 +99,7 @@ export function TemplateSessionModal({
   }, [template.items, sets]);
 
   const exerciseMetadataList = useMemo(() => {
-    return template.items.map((item) => {
-      const fallback: Exercise = {
-        name: item.exerciseName,
-        muscleGroup: "Full Body",
-        equipment: "Barbell",
-      };
-      const resolved = resolveExerciseByNameOrAlias(item.exerciseName) ?? fallback;
-      return getExerciseLoadMetadata(resolved);
-    });
+    return template.items.map((item) => getExerciseLoadMetadata(resolveExerciseOrFallback(item.exerciseName)));
   }, [template.items]);
 
   const activeIndicesWithLoads = useMemo(() => {
@@ -178,10 +182,13 @@ export function TemplateSessionModal({
   const currentItemIdx = activeIndicesWithLoads[currentActiveIdx] ?? 0;
   const currentItem = template.items[currentItemIdx];
   const currentLoadMeta = exerciseMetadataList[currentItemIdx] ?? {
-    behavior: "external_load",
+    behavior: "external_load" as const,
+    minLoadKg: 0,
     maxLoadKg: 300,
     stepKg: 0.5,
     unitLabel: "kg",
+    loadPrompt: "Load",
+    isBodyweightBase: false,
     allowsAddedLoad: true,
   };
   const currentNumSets = sets[currentItemIdx] ?? 0;
@@ -190,14 +197,21 @@ export function TemplateSessionModal({
 
   const currentExerciseLoads = exerciseLoads[currentItemIdx] ?? Array(currentNumSets).fill(0);
   const currentSetLoad = currentExerciseLoads[currentSetIdx] ?? 0;
+  const displayStep = weightUnit === "lbs" ? 1 : (currentLoadMeta.stepKg || 0.5);
+  const effectiveMaxKg = Math.max(currentLoadMeta.maxLoadKg, currentSetLoad);
+  const effectiveMaxDisplay =
+    weightUnit === "lbs"
+      ? Math.round(effectiveMaxKg * LBS_PER_KG * 10) / 10
+      : effectiveMaxKg;
+  const currentDisplayLoad = kgToDisplayLoad(currentSetLoad, weightUnit);
 
-  const updateCurrentSetLoad = (val: number) => {
+  const updateCurrentSetLoadFromDisplay = (valDisplay: number) => {
     // Instruction 7: Never silently clamp historical values that exceed practical ceiling
-    const effectiveMax = Math.max(currentLoadMeta.maxLoadKg, currentSetLoad);
-    const clamped = Math.min(effectiveMax, Math.max(0, Math.round(val * 2) / 2));
+    const clampedDisplay = Math.min(effectiveMaxDisplay, Math.max(0, valDisplay));
+    const nextKg = displayLoadToKg(clampedDisplay, weightUnit);
     setExerciseLoads((prev) => {
       const nextArr = [...(prev[currentItemIdx] ?? Array(currentNumSets).fill(0))];
-      nextArr[currentSetIdx] = clamped;
+      nextArr[currentSetIdx] = nextKg;
       return { ...prev, [currentItemIdx]: nextArr };
     });
   };
@@ -299,7 +313,9 @@ export function TemplateSessionModal({
                     <span className={`text-sm ${TEXT.primary} truncate`}>{item.exerciseName}</span>
                     {isPremium && (
                       <span className={`text-xs ${TEXT.tertiary} ${FONT.body}`}>
-                        {recoveryData?.calibrationComplete
+                        {isStale
+                          ? "Paused — refresh logs"
+                          : isCalibrated
                           ? `Recommended ${formatSetCount(recommendedByIndex[i])}`
                           : `Calibrating (Day ${recoveryData?.calibrationProgressDays ?? 0}/${recoveryData?.calibrationRequiredDays ?? 7})`}
                       </span>
@@ -371,7 +387,7 @@ export function TemplateSessionModal({
                     Previous Load
                   </span>
                   <p className={`text-xs ${TEXT.secondary} leading-relaxed font-mono`}>
-                    {currentLastLog.setLoads!.map((w, i) => `Set ${i + 1}: ${formatExerciseSetLoad(w, currentLoadMeta)}`).join(" · ")}
+                    {currentLastLog.setLoads!.map((w, i) => `Set ${i + 1}: ${formatExerciseSetLoad(w, currentLoadMeta, weightUnit)}`).join(" · ")}
                   </p>
                 </div>
 
@@ -430,10 +446,10 @@ export function TemplateSessionModal({
                   <div className="flex items-baseline gap-1.5">
                     <span className={`${FONT.display} text-5xl font-semibold ${TEXT.primary} tabular-nums`}>
                       {currentLoadMeta.behavior === "bodyweight_plus_load" && currentSetLoad > 0 ? "+" : ""}
-                      {formatLoadKg(currentSetLoad)}
+                      {currentDisplayLoad.toFixed(1)}
                     </span>
                     <span className={`text-xs ${COLOR.info.text} font-semibold uppercase tracking-wider`}>
-                      {currentLoadMeta.unitLabel}
+                      {formatLoadUnitLabel(currentLoadMeta, weightUnit)}
                     </span>
                   </div>
                   {currentLoadMeta.behavior === "dumbbell" && (
@@ -455,37 +471,37 @@ export function TemplateSessionModal({
                   <div className="flex items-center gap-3 w-full">
                     <button
                       type="button"
-                      onClick={() => updateCurrentSetLoad(currentSetLoad - (currentLoadMeta.stepKg || 0.5))}
-                      disabled={currentSetLoad <= 0}
+                      onClick={() => updateCurrentSetLoadFromDisplay(currentDisplayLoad - displayStep)}
+                      disabled={currentDisplayLoad <= 0}
                       className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold shrink-0`}
                     >
-                      -{currentLoadMeta.stepKg || 0.5}
+                      -{displayStep}
                     </button>
                     <div className="flex-1 px-1">
                       <input
                         type="range"
                         min={0}
-                        max={Math.max(currentLoadMeta.maxLoadKg, currentSetLoad)}
-                        step={currentLoadMeta.stepKg || 0.5}
-                        value={currentSetLoad}
-                        onChange={(e) => updateCurrentSetLoad(parseFloat(e.target.value))}
+                        max={effectiveMaxDisplay}
+                        step={displayStep}
+                        value={currentDisplayLoad}
+                        onChange={(e) => updateCurrentSetLoadFromDisplay(parseFloat(e.target.value))}
                         className="w-full accent-[var(--color-info)] h-2 bg-[var(--surface-default)] rounded-lg cursor-pointer transition-all"
                       />
                     </div>
                     <button
                       type="button"
-                      onClick={() => updateCurrentSetLoad(currentSetLoad + (currentLoadMeta.stepKg || 0.5))}
-                      disabled={currentSetLoad >= Math.max(currentLoadMeta.maxLoadKg, currentSetLoad)}
+                      onClick={() => updateCurrentSetLoadFromDisplay(currentDisplayLoad + displayStep)}
+                      disabled={currentDisplayLoad >= effectiveMaxDisplay}
                       className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold shrink-0`}
                     >
-                      +{currentLoadMeta.stepKg || 0.5}
+                      +{displayStep}
                     </button>
                   </div>
 
                   <div className="flex justify-between text-[11px] text-[var(--text-disabled)] px-1">
-                    <span>0.0 kg</span>
-                    <span>{(Math.max(currentLoadMeta.maxLoadKg, currentSetLoad) / 2).toFixed(1)} kg</span>
-                    <span>{Math.max(currentLoadMeta.maxLoadKg, currentSetLoad).toFixed(1)} kg</span>
+                    <span>0.0 {weightUnit}</span>
+                    <span>{(effectiveMaxDisplay / 2).toFixed(1)} {weightUnit}</span>
+                    <span>{effectiveMaxDisplay.toFixed(1)} {weightUnit}</span>
                   </div>
                 </div>
 

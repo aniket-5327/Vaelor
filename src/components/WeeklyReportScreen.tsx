@@ -7,14 +7,17 @@
 
 import React, { useState } from "react";
 import { motion } from "motion/react";
-import { FileText, Copy, Check, ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { FileText, Copy, Check, ArrowLeft, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
 import { WeeklySnapshot } from "../types";
 import { FONT, TYPE, NUMERIC } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { LAYOUT } from "../styles/spacing";
-import { badge, type BadgeVariant } from "../styles/badges";
+import { badge } from "../styles/badges";
 import { classifyVolumeAdherence } from "../utils/trainingEngine";
+import { formatWeightRate } from "../utils/formatters";
+import { computeCalorieTargetStatus, isProteinOnTarget } from "../utils/nutritionCalculators";
+import { getRecoveryPresentationState } from "../utils/recoveryEngine";
 import { AmbientPageGlow } from "./AmbientPageGlow";
 import { SectionHeading } from "./SectionHeading";
 
@@ -22,6 +25,7 @@ const CARD_HEADING = `${FONT.body} text-xs font-semibold uppercase tracking-[0.0
 
 interface WeeklyReportScreenProps {
   snapshots: WeeklySnapshot[];
+  weightUnit?: "kg" | "lbs";
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   /** Always returns the user to the Recovery screen. */
   onBack?: () => void;
@@ -45,15 +49,19 @@ function BackButton({ onBack }: { onBack?: () => void }) {
 
 export const WEEKLY_REPORT_EMPTY_STATE = {
   title: "No weekly report available yet.",
-  description: "Log at least 3 days before Monday to unlock your first report.",
+  description: "First report unlocks after your first week with 4+ days available and 3+ logged days.",
 };
 
-export function generateReportText(snapshot: WeeklySnapshot | null): string {
+export function generateReportText(
+  snapshot: WeeklySnapshot | null,
+  weightUnit: "kg" | "lbs" = "kg"
+): string {
   if (!snapshot) return "";
   const factorDenom = snapshot.availableDaysCount ?? 7;
   const lines: string[] = [
     "VAELOR WEEKLY REPORT",
     `${snapshot.label} · ${snapshot.dayRange}`,
+    "Completed week (Mon–Sun)",
     "",
     `Readiness: ${snapshot.finalScore}/100`,
     "",
@@ -65,6 +73,18 @@ export function generateReportText(snapshot: WeeklySnapshot | null): string {
     lines.push(`• Protein on target: ${snapshot.proAdherenceDays}/${factorDenom} days`);
     lines.push(`• Avg calories: ${Math.round(snapshot.avgDailyCals)} kcal/day`);
     lines.push(`• Avg protein: ${Math.round(snapshot.avgDailyPro)}g/day`);
+    if (snapshot.avgDailyCarbs > 0) {
+      lines.push(`• Avg carbs: ${Math.round(snapshot.avgDailyCarbs)}g/day`);
+    }
+    if (snapshot.avgDailyFats > 0) {
+      lines.push(`• Avg fats: ${Math.round(snapshot.avgDailyFats)}g/day`);
+    }
+    lines.push("");
+  }
+
+  if (snapshot.hasReliableWeightTrend === true || snapshot.weeklyWeightDelta !== 0) {
+    lines.push("Weight Trend");
+    lines.push(`• Weekly change: ${formatWeightRate(snapshot.weeklyWeightDelta, weightUnit, "wk")}`);
     lines.push("");
   }
 
@@ -76,7 +96,7 @@ export function generateReportText(snapshot: WeeklySnapshot | null): string {
     if (isEligible) {
       lines.push(`• Sets performed: ${ts.totalSetsPerformed} / ${ts.totalRecommendedSets} (${ts.volumeAdherencePct}%)`);
     } else {
-      lines.push(`• Sets performed: ${ts.totalSetsPerformed} (Calibrating · ${ts.workoutsCompleted}/3 days)`);
+      lines.push(`• Sets performed: ${ts.totalSetsPerformed} (Below 3-day minimum · ${ts.workoutsCompleted}/3 days)`);
     }
     if (ts.muscleGroupsTrained.length > 0) {
       lines.push(`• Focus: ${ts.muscleGroupsTrained.join(", ")}`);
@@ -106,12 +126,14 @@ export function generateReportText(snapshot: WeeklySnapshot | null): string {
 
 export function WeeklyReportScreen({
   snapshots,
+  weightUnit = "kg",
   onScroll,
   onBack,
 }: WeeklyReportScreenProps) {
   const [selectedWeekIndex, setSelectedWeekIndex] = useState<number>(() =>
     snapshots.length > 0 ? snapshots.length - 1 : 0
   );
+  const [showAllActions, setShowAllActions] = useState(false);
 
   const activeIndex = Math.min(Math.max(0, selectedWeekIndex), Math.max(0, snapshots.length - 1));
   const currentSnapshot = snapshots.length > 0 ? snapshots[activeIndex] : null;
@@ -155,7 +177,7 @@ export function WeeklyReportScreen({
   }
 
   function handleCopy() {
-    const text = generateReportText(currentSnapshot);
+    const text = generateReportText(currentSnapshot, weightUnit);
 
     // Modern path — guard for clipboard existence (undefined in insecure contexts).
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
@@ -216,25 +238,53 @@ export function WeeklyReportScreen({
 
   const factorDenom = currentSnapshot.availableDaysCount ?? 7;
   const loggedDaysCount = currentSnapshot.totalLoggedDays ?? currentSnapshot.calAdherenceDays;
+  const consistencyNumerator = currentSnapshot.consistencyDaysCount ?? loggedDaysCount;
+  const consistencySub = currentSnapshot.consistencyBasisLabel
+    ? `${consistencyNumerator}/${factorDenom} ${currentSnapshot.consistencyBasisLabel} days${currentSnapshot.isPartialWeek ? " (initial week)" : ""}`
+    : `${consistencyNumerator}/${factorDenom} days logged${currentSnapshot.isPartialWeek ? " (initial week)" : ""}`;
+  const hasWeightTrend =
+    currentSnapshot.hasReliableWeightTrend === true ||
+    (currentSnapshot.hasReliableWeightTrend === undefined && currentSnapshot.weeklyWeightDelta !== 0);
+  const calorieOnTarget =
+    computeCalorieTargetStatus(currentSnapshot.avgDailyCals, currentSnapshot.targetCals) === "on_target";
+  const proteinOnTarget = isProteinOnTarget(currentSnapshot.avgDailyPro, currentSnapshot.targetPro);
 
-  // Score Breakdown — color is no longer per-category. A factor at or above 90%
-  // of its 0-100 max is highlighted in the intelligence (purple) accent; anything
-  // below reads as plain white. Applied uniformly to all four factors below.
+  const heroPresentation = getRecoveryPresentationState({
+    hasData: true,
+    isLocked: false,
+    isStale: false,
+    hasScoreableFactor:
+      currentSnapshot.sleepScore > 0 ||
+      currentSnapshot.nutritionScore > 0 ||
+      currentSnapshot.finalScore > 0,
+    finalScore: currentSnapshot.finalScore,
+  });
+
+  // Factor cards share canonical 70 / 50 tier colors with RecoveryScreen & Dashboard (no indigo for 50–69).
   const factors = [
     {
       label: "Sleep",
       score: currentSnapshot.sleepScore,
       sub: currentSnapshot.avgSleepHours > 0 ? `${currentSnapshot.avgSleepHours.toFixed(1)} hrs avg` : "No data",
+      hasData: currentSnapshot.avgSleepHours > 0,
     },
     {
       label: "Nutrition",
       score: currentSnapshot.nutritionScore,
       sub: currentSnapshot.avgDailyCals > 0 ? `${Math.round(currentSnapshot.avgDailyCals)} kcal avg` : "No data",
+      hasData: currentSnapshot.avgDailyCals > 0,
     },
     {
       label: "Consistency",
       score: currentSnapshot.consistencyScore,
-      sub: `${loggedDaysCount}/${factorDenom} days logged${currentSnapshot.isPartialWeek ? " (initial week)" : ""}`,
+      sub: consistencySub,
+      hasData: consistencyNumerator > 0,
+    },
+    {
+      label: "Weight Trend",
+      score: currentSnapshot.weightTrendScore,
+      sub: hasWeightTrend ? formatWeightRate(currentSnapshot.weeklyWeightDelta, weightUnit, "wk") : "Neutral (no trend)",
+      hasData: hasWeightTrend,
     },
     {
       label: "Recovery Score",
@@ -242,14 +292,9 @@ export function WeeklyReportScreen({
       sub: currentSnapshot.sleepScore === 0 && currentSnapshot.nutritionScore === 0
         ? "No recovery data"
         : `${Math.round(currentSnapshot.finalScore)}/100 overall`,
+      hasData: currentSnapshot.sleepScore > 0 || currentSnapshot.nutritionScore > 0 || currentSnapshot.finalScore > 0,
     },
   ];
-
-  const heroAccent = currentSnapshot.finalScore >= 70
-    ? { variant: "success" as BadgeVariant, bar: "bg-[var(--color-success-border)] shadow-[0_2px_10px_var(--color-success-border)]", bleed: "from-[var(--color-success-tint)] to-transparent" }
-    : currentSnapshot.finalScore >= 50
-    ? { variant: "intelligence" as BadgeVariant, bar: "bg-[var(--color-intelligence-border)] shadow-[0_2px_10px_var(--color-intelligence-border)]", bleed: "from-[var(--color-intelligence-tint)] to-transparent" }
-    : { variant: "warning" as BadgeVariant, bar: "bg-[var(--color-warning-border)] shadow-[0_2px_10px_var(--color-warning-border)]", bleed: "from-[var(--color-warning-tint)] to-transparent" };
 
   return (
     <div
@@ -341,7 +386,7 @@ export function WeeklyReportScreen({
             <div className="flex flex-col min-w-0">
               <span className={`${FONT.body} text-sm font-medium ${TEXT.secondary}`}>{currentSnapshot.label}</span>
               <span className={TYPE.body.secondary}>
-                {currentSnapshot.dayRange}
+                {currentSnapshot.dayRange} · Completed week (Mon–Sun)
                 {currentSnapshot.isPartialWeek && " • Partial Initial Week"}
               </span>
             </div>
@@ -370,16 +415,16 @@ export function WeeklyReportScreen({
           className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} p-5 sm:p-6 space-y-5 relative overflow-hidden`}
         >
           {/* Subtle top-edge accent bar */}
-          <div className={`absolute inset-x-0 top-0 h-[2px] pointer-events-none z-20 ${heroAccent.bar}`} />
+          <div className={`absolute inset-x-0 top-0 h-[2px] pointer-events-none z-20 ${heroPresentation.topBarClass}`} />
           {/* Subtle downward gradient bleed from top edge */}
-          <div className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-35 bg-gradient-to-b ${heroAccent.bleed}`} />
+          <div className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-35 bg-gradient-to-b ${heroPresentation.bleedClass}`} />
 
           <div className="relative z-10 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <span className={CARD_HEADING}>
                 Week in Review
               </span>
-              <span className={`${badge(heroAccent.variant)} shrink-0 tabular-nums`}>
+              <span className={`${badge(heroPresentation.badgeVariant)} shrink-0 tabular-nums`}>
                 {Math.round(currentSnapshot.finalScore)}/100
               </span>
             </div>
@@ -434,7 +479,7 @@ export function WeeklyReportScreen({
                     <span className={NUMERIC.compact}>
                       {Math.round(currentSnapshot.avgDailyCals)} <span className={NUMERIC.unit}>kcal</span>
                     </span>
-                    <span className={`${badge(Math.abs(currentSnapshot.calDelta) <= 100 ? 'success' : 'warning')} tabular-nums`}>
+                    <span className={`${badge(calorieOnTarget ? 'success' : 'warning')} tabular-nums`}>
                       {currentSnapshot.calDelta > 0 ? "+" : ""}{currentSnapshot.calDelta}
                     </span>
                   </div>
@@ -452,10 +497,10 @@ export function WeeklyReportScreen({
                 <div className="flex items-baseline justify-between gap-2">
                   <span className={CARD_HEADING}>Avg Protein</span>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className={`${NUMERIC.compact} ${currentSnapshot.proDelta >= -15 ? "" : "!text-[var(--color-danger-text)]"}`}>
+                    <span className={`${NUMERIC.compact} ${proteinOnTarget ? "" : "!text-[var(--color-danger-text)]"}`}>
                       {Math.round(currentSnapshot.avgDailyPro)}<span className={NUMERIC.unit}>g</span>
                     </span>
-                    <span className={`${badge(currentSnapshot.proDelta >= -15 ? 'success' : 'danger')} tabular-nums`}>
+                    <span className={`${badge(proteinOnTarget ? 'success' : 'danger')} tabular-nums`}>
                       {currentSnapshot.proDelta > 0 ? "+" : ""}{currentSnapshot.proDelta}g
                     </span>
                   </div>
@@ -525,7 +570,7 @@ export function WeeklyReportScreen({
                           </span>
                         ) : (
                           <span className={`${FONT.body} text-xs ${TEXT.tertiary} tabular-nums`}>
-                            Calibrating ({ts.workoutsCompleted}/3 days)
+                            Below 3-day minimum ({ts.workoutsCompleted}/3 days)
                           </span>
                         )}
                       </div>
@@ -606,11 +651,15 @@ export function WeeklyReportScreen({
               {currentSnapshot.finalScore}/100
             </span>
           </div>
-          <div className="grid grid-cols-2 @[1280px]:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 @[768px]:grid-cols-3 @[1280px]:grid-cols-5 gap-3">
             {factors.map(factor => {
-              const isHigh = factor.score >= 90;
-              const textColor = isHigh ? COLOR.intelligence.text : TEXT.primary;
-              const barColor = isHigh ? COLOR.intelligence.solid : COLOR.neutral.solid;
+              const tier = !factor.hasData
+                ? { text: TEXT.primary, bar: COLOR.neutral.solid }
+                : factor.score >= 70
+                ? { text: COLOR.success.text, bar: COLOR.success.solid }
+                : factor.score >= 50
+                ? { text: COLOR.warning.text, bar: COLOR.warning.solid }
+                : { text: COLOR.danger.text, bar: COLOR.danger.solid };
               return (
                 <div
                   key={factor.label}
@@ -620,14 +669,14 @@ export function WeeklyReportScreen({
                     <span className={CARD_HEADING}>
                       {factor.label}
                     </span>
-                    <span className={`${NUMERIC.compact} ${isHigh ? "!text-[var(--color-intelligence-text)]" : textColor}`}>
+                    <span className={`${NUMERIC.compact} ${tier.text}`}>
                       {Math.round(factor.score)}
                     </span>
                   </div>
                   <div className={`h-2.5 w-full ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.hairline} overflow-hidden`}>
                     <div
-                      className={`h-full ${RADIUS.full} ${barColor}`}
-                      style={{ width: `${factor.score}%` }}
+                      className={`h-full ${RADIUS.full} ${tier.bar}`}
+                      style={{ width: `${Math.min(100, Math.max(0, factor.score))}%` }}
                     />
                   </div>
                   <span className={TYPE.body.secondary}>{factor.sub}</span>
@@ -659,6 +708,34 @@ export function WeeklyReportScreen({
               <span className={`${FONT.body} text-xs ${TEXT.primary} leading-relaxed`}>
                 {currentSnapshot.topActions[0].action}
               </span>
+              {currentSnapshot.topActions.length > 1 && (
+                <div className={`pt-2 border-t ${BORDER.hairline} space-y-2`}>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllActions((prev) => !prev)}
+                    aria-expanded={showAllActions}
+                    className={`flex items-center justify-between w-full text-xs font-semibold ${TEXT.secondary} hover:text-[var(--text-primary)] transition-colors`}
+                  >
+                    <span>
+                      {showAllActions
+                        ? "Hide secondary focus"
+                        : `View ${Math.min(2, currentSnapshot.topActions.length - 1)} more focus ${Math.min(2, currentSnapshot.topActions.length - 1) === 1 ? "item" : "items"}`}
+                    </span>
+                    <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${showAllActions ? "rotate-180" : ""}`} />
+                  </button>
+                  {showAllActions && (
+                    <div className="space-y-3 pt-1">
+                      {currentSnapshot.topActions.slice(1, 3).map((act, idx) => (
+                        <div key={idx} className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} space-y-1`}>
+                          <span className={`text-xs font-semibold ${TEXT.primary} block`}>{act.title}</span>
+                          <span className={`text-[11px] ${TEXT.secondary} block`}>{act.context}</span>
+                          <span className={`text-xs ${TEXT.primary} block pt-0.5`}>{act.action}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </motion.div>
         )}

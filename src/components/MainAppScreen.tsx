@@ -509,6 +509,7 @@ export function MainAppScreen({
                 {isVaelorPlus ? (
                   <WeeklyReportScreen
                     snapshots={snapshots}
+                    weightUnit={answers.weightUnit}
                     onScroll={handleScroll}
                     onBack={handleBackFromWeeklyReport}
                   />

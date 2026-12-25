@@ -437,3 +437,20 @@ export function resolveExerciseByNameOrAlias(
     return false;
   });
 }
+
+/**
+ * Canonical exercise lookup shared across all Training entry points.
+ * Falls back to Barbell/Full Body for unknown custom names so load tracking stays enabled.
+ */
+export function resolveExerciseOrFallback(
+  name: string,
+  database: Exercise[] = TRAINING_DATABASE
+): Exercise {
+  return (
+    resolveExerciseByNameOrAlias(name, database) ?? {
+      name,
+      muscleGroup: "Full Body",
+      equipment: "Barbell",
+    }
+  );
+}

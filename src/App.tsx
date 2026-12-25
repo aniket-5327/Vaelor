@@ -55,6 +55,8 @@ import { BACKGROUND, TEXT, COLOR } from "./styles/colors";
 import { RADIUS } from "./styles/radii";
 import { FONT } from "./styles/typography";
 import { runPhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalculators";
+import { formatWeightWithUnit } from "./utils/formatters";
+import { computeCalorieTargetStatus, isProteinOnTarget } from "./utils/nutritionCalculators";
 import { OnboardingAnswers, OnboardingAnalysis, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionState } from "./types";
 import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, loadWorkoutLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, saveWorkoutLogs, mergeLogs, addToDeletedLogs, loadDeletedLogIds, loadWeeklySnapshots, saveWeeklySnapshots, safeSetItem, setStorageFailureHandler } from "./utils/storageSync";
 import { executeReconnectSync, getWeeklySnapshotUniqueKey } from "./utils/reconcileSync";
@@ -2570,18 +2572,19 @@ function AppInner() {
 
       let calAdherenceDays = 0;
       recoveryData.calsByDay.forEach(cals => {
-        if (Math.abs(cals - targetCals) / targetCals <= 0.10) calAdherenceDays++;
+        if (computeCalorieTargetStatus(cals, targetCals) === "on_target") calAdherenceDays++;
       });
 
       let proAdherenceDays = 0;
       recoveryData.proByDay.forEach(pro => {
-        if (pro >= targetPro - 15) proAdherenceDays++;
+        if (isProteinOnTarget(pro, targetPro)) proAdherenceDays++;
       });
 
       const calDelta = Math.round(recoveryData.avgDailyCals - targetCals);
       const proDelta = Math.round(recoveryData.avgDailyPro - targetPro);
+      const weightUnit = answers.weightUnit === "lbs" ? "lbs" : "kg";
 
-      // Generate narratives
+      // Generate narratives aligned to canonical 70 / 50 readiness tiers
       let oneSentence = "No data recorded this week.";
       if (weekLoggedDayCount < 3) {
         oneSentence = "Limited data this week — log at least 3 days for a full breakdown.";
@@ -2589,7 +2592,7 @@ function AppInner() {
         oneSentence = weekWorkouts.length > 0
           ? "Workouts recorded this week — log sleep or nutrition to unlock recovery insights."
           : "Weight recorded this week — log sleep or nutrition to unlock recovery insights.";
-      } else if (recoveryData.finalScore >= 80) {
+      } else if (recoveryData.finalScore >= 70) {
         if (weekFood.length > 0 && weekSleep.length > 0) {
           if (proAdherenceDays >= 5 && calAdherenceDays >= 5) {
             oneSentence = "Strong week. Recovery remained high and protein adherence stayed consistent.";
@@ -2617,7 +2620,7 @@ function AppInner() {
         } else {
           oneSentence = "Strong week with high readiness across tracked factors.";
         }
-      } else if (recoveryData.finalScore >= 60) {
+      } else if (recoveryData.finalScore >= 50) {
         if (weekSleep.length > 0 && recoveryData.sleepScore < 75 && recoveryData.avgSleepHours > 0 && recoveryData.avgSleepHours < 7) {
           oneSentence = (weekFood.length > 0 && recoveryData.nutritionScore >= 70)
             ? "Sleep consistency limited recovery despite solid nutrition execution."
@@ -2650,8 +2653,8 @@ function AppInner() {
           parts.push(`Recovery readiness requires sleep or nutrition logs to evaluate on your ${strategy} strategy.`);
         }
 
-        if (weekSleep.length > 0 && recoveryData.avgSleepHours > 0) {
-          const nights = weekSleep.length;
+        if (sleepDates.size > 0 && recoveryData.avgSleepHours > 0) {
+          const nights = sleepDates.size;
           const nightLabel = `${nights} tracked night${nights !== 1 ? "s" : ""}`;
           if (recoveryData.avgSleepHours >= 7.5) {
             parts.push(`Sleep averaged ${recoveryData.avgSleepHours.toFixed(1)} hours across ${nightLabel}, well above the recovery threshold.`);
@@ -2662,18 +2665,18 @@ function AppInner() {
           }
         }
 
-        if (weekFood.length > 0 && recoveryData.avgDailyCals > 0) {
-          const td = weekFood.length;
+        if (foodDates.size > 0 && recoveryData.avgDailyCals > 0) {
+          const td = foodDates.size;
           const actualProGap = Math.abs(Math.round(recoveryData.avgDailyPro - targetPro));
           if (proAdherenceDays >= 5) {
             parts.push(`Protein target was hit on ${proAdherenceDays} of ${td} tracked days, keeping muscle support consistent.`);
           } else if (proAdherenceDays > 0) {
-            parts.push(`Protein target was hit on ${proAdherenceDays} of ${td} tracked days — an average shortfall of ${actualProGap > 0 ? `${actualProGap}g daily` : "less than 15g daily"}.`);
+            parts.push(`Protein target was hit on ${proAdherenceDays} of ${td} tracked days — an average shortfall of ${actualProGap > 0 ? `${actualProGap}g daily` : "within 10% of target"}.`);
           } else {
             parts.push(`Protein target was missed on all ${td} tracked days, with an average daily shortfall of ${actualProGap}g.`);
           }
 
-          if (Math.abs(calDelta) <= 100) {
+          if (computeCalorieTargetStatus(recoveryData.avgDailyCals, targetCals) === "on_target") {
             parts.push(`Calorie intake stayed within ${Math.abs(calDelta)} kcal of target on average.`);
           } else if (calDelta < 0) {
             parts.push(`Calories averaged ${Math.abs(calDelta)} kcal below target across tracked days.`);
@@ -2683,7 +2686,8 @@ function AppInner() {
         }
 
         if (recoveryData.hasReliableWeightTrend) {
-          const dir = recoveryData.weeklyWeightDelta > 0 ? "+" : "";
+          const sign = recoveryData.weeklyWeightDelta > 0 ? "+" : recoveryData.weeklyWeightDelta < 0 ? "-" : "";
+          const formattedDelta = `${sign}${formatWeightWithUnit(Math.abs(recoveryData.weeklyWeightDelta), weightUnit)}`;
           let weightCtx = "";
           if (strategy === "Cut") {
             if (recoveryData.ratePct >= recoveryData.expMinPct && recoveryData.ratePct <= recoveryData.expMaxPct) {
@@ -2710,16 +2714,16 @@ function AppInner() {
               weightCtx = ", drifting below your target maintenance band";
             }
           }
-          parts.push(`Weight moved ${dir}${recoveryData.weeklyWeightDelta.toFixed(1)} kg this week${weightCtx}.`);
+          parts.push(`Weight moved ${formattedDelta} this week${weightCtx}.`);
         }
 
         if (weekFood.length > 0 || weekSleep.length > 0) {
           if (dataConfidencePct >= 70) {
             parts.push(`Data quality was high at ${dataConfidencePct}% weekly coverage.`);
           } else if (dataConfidencePct >= 40) {
-            parts.push(`${dataConfidencePct}% of days had complete logs — more consistent tracking will sharpen these insights.`);
+            parts.push(`${dataConfidencePct}% of days had at least one log — more consistent tracking will sharpen these insights.`);
           } else if (dataConfidencePct > 0) {
-            parts.push(`Only ${dataConfidencePct}% of days were fully logged, limiting the accuracy of this report.`);
+            parts.push(`Only ${dataConfidencePct}% of days had at least one log, limiting the accuracy of this report.`);
           }
         }
 
@@ -2774,6 +2778,9 @@ function AppInner() {
         totalLoggedDays,
         foodDaysCount: foodDates.size,
         sleepDaysCount: sleepDates.size,
+        consistencyDaysCount: recoveryData.consistencyDaysCount,
+        consistencyBasisLabel: recoveryData.consistencyBasisLabel,
+        hasReliableWeightTrend: recoveryData.hasReliableWeightTrend,
         foodConfidence: foodConfidenceLevel,
         sleepConfidence: sleepConfidenceLevel,
       };

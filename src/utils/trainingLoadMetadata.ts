@@ -7,6 +7,36 @@
  */
 
 import { Exercise } from "../types";
+import { LBS_PER_KG } from "./formatters";
+
+export type LoadUnit = "kg" | "lbs";
+
+export function kgToDisplayLoad(kg: number, unit: LoadUnit = "kg"): number {
+  if (!Number.isFinite(kg)) return 0;
+  return unit === "lbs" ? Math.round(kg * LBS_PER_KG * 10) / 10 : Math.round(kg * 2) / 2;
+}
+
+export function displayLoadToKg(val: number, unit: LoadUnit = "kg"): number {
+  if (!Number.isFinite(val)) return 0;
+  if (unit === "lbs") {
+    // Preserve 0.01 kg precision so integer/0.5 lb entries round-trip cleanly on display.
+    return Math.max(0, Math.round((val / LBS_PER_KG) * 100) / 100);
+  }
+  return Math.max(0, Math.round(val * 2) / 2);
+}
+
+export function formatSingleLoad(valKg: number, unit: LoadUnit = "kg"): string {
+  if (!Number.isFinite(valKg)) return `0.0 ${unit}`;
+  const display = unit === "lbs" ? valKg * LBS_PER_KG : valKg;
+  return `${display.toFixed(1)} ${unit}`;
+}
+
+export function formatLoadUnitLabel(meta: ExerciseLoadMetadata, unit: LoadUnit = "kg"): string {
+  if (unit === "kg") return meta.unitLabel;
+  if (meta.behavior === "dumbbell") return "lbs (each hand)";
+  if (meta.behavior === "bodyweight_plus_load") return "+lbs added";
+  return "lbs";
+}
 
 export type LoadBehavior =
   | "bodyweight_only"
@@ -238,51 +268,64 @@ export function mapPrefillLoads(prevLoads: number[] | undefined, count: number):
 }
 
 /**
- * Formats a single set load according to its exercise load behavior:
+ * Formats a single set load according to its exercise load behavior and display unit.
+ * Stored values are always canonical kg; lbs conversion happens at display time only.
  * - bodyweight_only: "Bodyweight"
- * - bodyweight_plus_load: "Bodyweight" (if 0) or "+X.X kg" (if > 0)
- * - dumbbell: "X.X kg (each hand)"
- * - external_load: "X.X kg"
+ * - bodyweight_plus_load: "Bodyweight" (if 0) or "+X.X kg|lbs" (if > 0)
+ * - dumbbell: "X.X kg|lbs (each hand)"
+ * - external_load: "X.X kg|lbs"
  */
-export function formatExerciseSetLoad(val: number, meta?: ExerciseLoadMetadata): string {
-  if (isNaN(val) || !isFinite(val)) return "0.0 kg";
+export function formatExerciseSetLoad(
+  val: number,
+  meta?: ExerciseLoadMetadata,
+  unit: LoadUnit = "kg"
+): string {
+  if (isNaN(val) || !isFinite(val)) return `0.0 ${unit}`;
   if (meta?.behavior === "bodyweight_only") return "Bodyweight";
+  const display = unit === "lbs" ? val * LBS_PER_KG : val;
   if (meta?.behavior === "bodyweight_plus_load") {
-    return val === 0 ? "Bodyweight" : `+${val.toFixed(1)} kg`;
+    return val === 0 ? "Bodyweight" : `+${display.toFixed(1)} ${unit}`;
   }
   if (meta?.behavior === "dumbbell") {
-    return `${val.toFixed(1)} kg (each hand)`;
+    return `${display.toFixed(1)} ${unit} (each hand)`;
   }
-  return `${val.toFixed(1)} kg`;
+  return `${display.toFixed(1)} ${unit}`;
 }
 
 /**
- * Formats an array of set loads summary according to exercise load behavior:
+ * Formats an array of set loads summary according to exercise load behavior and display unit.
+ * Stored values are always canonical kg; lbs conversion happens at display time only.
  * - bodyweight_only: "Bodyweight"
- * - bodyweight_plus_load: "Bodyweight" (if all 0) or "+min kg" / "+min–+max kg"
- * - dumbbell: "X.X kg (each hand)" / "min–max kg (each hand)"
- * - external_load: "X.X kg" / "min–max kg"
+ * - bodyweight_plus_load: "Bodyweight" (if all 0) or "+min kg|lbs" / "+min–+max kg|lbs"
+ * - dumbbell: "X.X kg|lbs (each hand)" / "min–max kg|lbs (each hand)"
+ * - external_load: "X.X kg|lbs" / "min–max kg|lbs"
  */
-export function formatExerciseLoadsSummary(setLoads?: number[], meta?: ExerciseLoadMetadata): string {
+export function formatExerciseLoadsSummary(
+  setLoads?: number[],
+  meta?: ExerciseLoadMetadata,
+  unit: LoadUnit = "kg"
+): string {
   if (!setLoads || setLoads.length === 0) return "";
-  const min = Math.min(...setLoads);
-  const max = Math.max(...setLoads);
+  const rawMin = Math.min(...setLoads);
+  const rawMax = Math.max(...setLoads);
+  const min = unit === "lbs" ? rawMin * LBS_PER_KG : rawMin;
+  const max = unit === "lbs" ? rawMax * LBS_PER_KG : rawMax;
 
   if (meta?.behavior === "bodyweight_only") {
     return "Bodyweight";
   }
   if (meta?.behavior === "bodyweight_plus_load") {
-    if (max === 0) return "Bodyweight";
-    if (min === max) return `+${min.toFixed(1)} kg`;
-    return `+${min.toFixed(1)}–+${max.toFixed(1)} kg`;
+    if (rawMax === 0) return "Bodyweight";
+    if (rawMin === rawMax) return `+${min.toFixed(1)} ${unit}`;
+    return `+${min.toFixed(1)}–+${max.toFixed(1)} ${unit}`;
   }
   if (meta?.behavior === "dumbbell") {
-    if (min === max) return `${min.toFixed(1)} kg (each hand)`;
-    return `${min.toFixed(1)}–${max.toFixed(1)} kg (each hand)`;
+    if (rawMin === rawMax) return `${min.toFixed(1)} ${unit} (each hand)`;
+    return `${min.toFixed(1)}–${max.toFixed(1)} ${unit} (each hand)`;
   }
-  const unit = meta?.unitLabel ?? "kg";
-  if (min === max) {
-    return `${min.toFixed(1)} ${unit}`;
+  const suffix = unit === "lbs" ? "lbs" : (meta?.unitLabel ?? "kg");
+  if (rawMin === rawMax) {
+    return `${min.toFixed(1)} ${suffix}`;
   }
-  return `${min.toFixed(1)}–${max.toFixed(1)} ${unit}`;
+  return `${min.toFixed(1)}–${max.toFixed(1)} ${suffix}`;
 }

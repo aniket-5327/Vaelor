@@ -10,6 +10,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
+  Plus,
   Zap,
   LayoutTemplate,
   ChevronRight,
@@ -18,12 +19,17 @@ import {
 } from "lucide-react";
 import type { FoodLog, OnboardingAnswers, ActiveProtocol } from "../types";
 import type { MealTemplate } from "../utils/templates";
-import { getDailyNutritionTotals } from "../utils/nutritionCalculations";
+import {
+  getDailyNutritionTotals,
+  computeCalorieTargetStatus,
+  isProteinOnTarget,
+} from "../utils/nutritionCalculators";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { FONT, TYPE, NUMERIC } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
 import { badge } from "../styles/badges";
+import { button } from "../styles/buttons";
 import { SectionHeading } from "./SectionHeading";
 import { AmbientPageGlow } from "./AmbientPageGlow";
 
@@ -58,6 +64,7 @@ export function NutritionScreen({
 
   // Adherence-day clock tick — catches 4:30 AM rollover while screen is left open
   const [currentTime, setCurrentTime] = useState(Date.now());
+  const [confirmDeleteFoodId, setConfirmDeleteFoodId] = useState<string | null>(null);
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(Date.now()), 60000);
     return () => clearInterval(interval);
@@ -67,12 +74,34 @@ export function NutritionScreen({
     return getDailyNutritionTotals(foodLogs, currentTime);
   }, [foodLogs, currentTime]);
 
-  // Target values from ActiveProtocol
-  const targetCalories = biomechanics?.targetCalories || 2400;
-  const targetProteinGrams = biomechanics?.macros?.protein.grams || 160;
-  const targetCarbsGrams = biomechanics?.macros?.carbs.grams || 240;
-  const targetFatsGrams = biomechanics?.macros?.fats.grams || 65;
-  const isSurplusOver100 = targetCalories > 0 && (todayCalories - targetCalories) > 100;
+  // Target values from ActiveProtocol (no silent fabricated defaults)
+  const targetCalories = Math.round(biomechanics?.targetCalories ?? 0);
+  const targetProteinGrams = Math.round(biomechanics?.macros?.protein.grams ?? 0);
+  const targetCarbsGrams = Math.round(biomechanics?.macros?.carbs.grams ?? 0);
+  const targetFatsGrams = Math.round(biomechanics?.macros?.fats.grams ?? 0);
+  const calorieStatus = computeCalorieTargetStatus(todayCalories, targetCalories);
+  const proteinMet = isProteinOnTarget(todayMacros.protein, targetProteinGrams);
+
+  const calorieDelta = targetCalories - todayCalories;
+  const calorieBalanceText =
+    targetCalories <= 0
+      ? "--"
+      : calorieDelta === 0
+      ? "On target"
+      : calorieDelta < 0
+      ? `+${Math.abs(calorieDelta).toLocaleString()} kcal over`
+      : `${calorieDelta.toLocaleString()} kcal left`;
+
+  const formatMacroDelta = (consumed: number, target: number) => {
+    if (target <= 0) return "--";
+    if (consumed <= 0) return `${target}g left`;
+    const diff = Math.round(consumed - target);
+    if (diff === 0) return "On target";
+    return diff > 0 ? `+${diff}g` : `${diff}g`;
+  };
+
+  const carbsOver = targetCarbsGrams > 0 && todayMacros.carbs > targetCarbsGrams * 1.1;
+  const fatsOver = targetFatsGrams > 0 && todayMacros.fats > targetFatsGrams * 1.1;
 
   const navigateToSecondary = (path: string) => {
     navigate(`${basePath}${path}`);
@@ -101,8 +130,8 @@ export function NutritionScreen({
               Nutrition
             </motion.h1>
             {todayMeals.length > 0 && (
-              <span className={`${badge("success")} shrink-0`}>
-                Active Log
+              <span className={`${badge("success")} shrink-0 tabular-nums`}>
+                {todayMeals.length} logged
               </span>
             )}
           </div>
@@ -124,72 +153,118 @@ export function NutritionScreen({
           transition={{ duration: 0.5, ease: EASE, delay: 0.1 }}
           className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 sm:p-6 space-y-5 relative overflow-hidden`}
         >
-          {/* Subtle top-edge accent bar */}
+          {/* Subtle top-edge accent bar driven by canonical calorieStatus */}
           <div
             className={`absolute inset-x-0 top-0 h-[2px] pointer-events-none z-20 transition-colors duration-500 ${
-              isSurplusOver100
+              calorieStatus === "over"
                 ? "bg-[var(--color-warning-border)] shadow-[0_2px_10px_var(--color-warning-border)]"
-                : "bg-[var(--color-success-border)] shadow-[0_2px_10px_var(--color-success-border)]"
+                : calorieStatus === "on_target"
+                ? "bg-[var(--color-success-border)] shadow-[0_2px_10px_var(--color-success-border)]"
+                : "bg-[var(--border-strong)]"
             }`}
           />
           {/* Subtle downward gradient bleed from top edge */}
           <div
             className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-35 transition-opacity duration-500 bg-gradient-to-b ${
-              isSurplusOver100
+              calorieStatus === "over"
                 ? "from-[var(--color-warning-tint)] to-transparent"
-                : "from-[var(--color-success-tint)] to-transparent"
+                : calorieStatus === "on_target"
+                ? "from-[var(--color-success-tint)] to-transparent"
+                : "from-[var(--surface-hover)] to-transparent"
             }`}
           />
 
           <div className="relative z-10 space-y-4">
-            <div className="flex flex-col gap-1">
-              <span className={CARD_HEADING}>Today's Energy Balance</span>
-              <div className="flex items-baseline flex-wrap gap-x-2 mt-1">
-                <span className={NUMERIC.hero}>
-                  {todayCalories.toLocaleString()}
-                </span>
-                <span className={`${NUMERIC.denominator} !text-[var(--text-primary)] font-semibold`}>
-                  / {targetCalories.toLocaleString()} kcal target
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-col gap-1 min-w-0">
+                <span className={CARD_HEADING}>Today's Energy Balance</span>
+                <div className="flex items-baseline flex-wrap gap-x-2 mt-1">
+                  <span className={NUMERIC.hero}>
+                    {todayCalories.toLocaleString()}
+                  </span>
+                  <span className={`${NUMERIC.denominator} !text-[var(--text-primary)] font-semibold`}>
+                    / {targetCalories > 0 ? `${targetCalories.toLocaleString()} kcal target` : "--"}
+                  </span>
+                </div>
+                <span
+                  className={`text-xs font-medium tabular-nums mt-0.5 ${
+                    calorieStatus === "over"
+                      ? COLOR.warning.text
+                      : calorieStatus === "on_target"
+                      ? COLOR.success.text
+                      : TEXT.tertiary
+                  }`}
+                >
+                  {calorieBalanceText}
                 </span>
               </div>
+              <button
+                type="button"
+                onClick={() => navigateToSecondary("nutrition/food-logger")}
+                className={`${button("secondary", "sm")} gap-1 uppercase tracking-[0.06em] whitespace-nowrap shrink-0`}
+                aria-label="Log Meal"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Log Meal
+              </button>
             </div>
 
-            {/* Macro Progress Bars: LABEL -> PROGRESS BAR -> CURRENT / TARGET */}
+            {/* Macro Progress Bars: LABEL -> DELTA -> PROGRESS BAR -> CURRENT / TARGET */}
             <div className={`grid grid-cols-3 gap-3 pt-4 border-t ${BORDER.hairline}`}>
               {/* Protein */}
               <div className="flex flex-col gap-1.5 min-w-0">
-                <span className={`text-xs font-semibold ${COLOR.success.text}`}>Protein</span>
+                <div className="flex items-center justify-between gap-1">
+                  <span className={`text-xs font-semibold ${COLOR.success.text}`}>Protein</span>
+                  {proteinMet && (
+                    <span className={`text-[10px] font-semibold ${COLOR.success.text}`}>Met</span>
+                  )}
+                </div>
                 <div className={`h-2.5 w-full ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.full} overflow-hidden`}>
                   <div
                     className={`h-full w-full origin-left ${COLOR.success.solid} ${RADIUS.full} transition-transform duration-300 ease-out`}
-                    style={{ transform: `scaleX(${Math.min(1, Math.max(0, todayMacros.protein / (targetProteinGrams || 1)))})` }}
+                    style={{ transform: `scaleX(${targetProteinGrams > 0 ? Math.min(1, Math.max(0, todayMacros.protein / targetProteinGrams)) : 0})` }}
                   />
                 </div>
-                <span className={`text-xs ${TEXT.secondary} tabular-nums`}>{Math.round(todayMacros.protein)}g / {targetProteinGrams}g</span>
+                <span className={`text-xs ${TEXT.secondary} tabular-nums`}>
+                  {Math.round(todayMacros.protein)}g / {targetProteinGrams > 0 ? `${targetProteinGrams}g` : "--"}
+                </span>
+                <span className={`text-[11px] tabular-nums ${proteinMet ? COLOR.success.text : TEXT.tertiary}`}>
+                  {formatMacroDelta(todayMacros.protein, targetProteinGrams)}
+                </span>
               </div>
 
               {/* Carbs */}
               <div className="flex flex-col gap-1.5 min-w-0">
-                <span className={`text-xs font-semibold ${COLOR.intelligence.text}`}>Carbs</span>
+                <span className={`text-xs font-semibold ${carbsOver ? COLOR.danger.text : COLOR.intelligence.text}`}>Carbs</span>
                 <div className={`h-2.5 w-full ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.full} overflow-hidden`}>
                   <div
-                    className={`h-full w-full origin-left bg-[var(--macro-carbs)] ${RADIUS.full} transition-transform duration-300 ease-out`}
-                    style={{ transform: `scaleX(${Math.min(1, Math.max(0, todayMacros.carbs / (targetCarbsGrams || 1)))})` }}
+                    className={`h-full w-full origin-left ${carbsOver ? COLOR.danger.solid : "bg-[var(--macro-carbs)]"} ${RADIUS.full} transition-transform duration-300 ease-out`}
+                    style={{ transform: `scaleX(${targetCarbsGrams > 0 ? Math.min(1, Math.max(0, todayMacros.carbs / targetCarbsGrams)) : 0})` }}
                   />
                 </div>
-                <span className={`text-xs ${TEXT.secondary} tabular-nums`}>{Math.round(todayMacros.carbs)}g / {targetCarbsGrams}g</span>
+                <span className={`text-xs ${TEXT.secondary} tabular-nums`}>
+                  {Math.round(todayMacros.carbs)}g / {targetCarbsGrams > 0 ? `${targetCarbsGrams}g` : "--"}
+                </span>
+                <span className={`text-[11px] tabular-nums ${carbsOver ? COLOR.danger.text : TEXT.tertiary}`}>
+                  {formatMacroDelta(todayMacros.carbs, targetCarbsGrams)}
+                </span>
               </div>
 
               {/* Fats */}
               <div className="flex flex-col gap-1.5 min-w-0">
-                <span className={`text-xs font-semibold ${COLOR.warning.text}`}>Fats</span>
+                <span className={`text-xs font-semibold ${fatsOver ? COLOR.danger.text : COLOR.warning.text}`}>Fats</span>
                 <div className={`h-2.5 w-full ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.full} overflow-hidden`}>
                   <div
-                    className={`h-full w-full origin-left bg-[var(--macro-fats)] ${RADIUS.full} transition-transform duration-300 ease-out`}
-                    style={{ transform: `scaleX(${Math.min(1, Math.max(0, todayMacros.fats / (targetFatsGrams || 1)))})` }}
+                    className={`h-full w-full origin-left ${fatsOver ? COLOR.danger.solid : "bg-[var(--macro-fats)]"} ${RADIUS.full} transition-transform duration-300 ease-out`}
+                    style={{ transform: `scaleX(${targetFatsGrams > 0 ? Math.min(1, Math.max(0, todayMacros.fats / targetFatsGrams)) : 0})` }}
                   />
                 </div>
-                <span className={`text-xs ${TEXT.secondary} tabular-nums`}>{Math.round(todayMacros.fats)}g / {targetFatsGrams}g</span>
+                <span className={`text-xs ${TEXT.secondary} tabular-nums`}>
+                  {Math.round(todayMacros.fats)}g / {targetFatsGrams > 0 ? `${targetFatsGrams}g` : "--"}
+                </span>
+                <span className={`text-[11px] tabular-nums ${fatsOver ? COLOR.danger.text : TEXT.tertiary}`}>
+                  {formatMacroDelta(todayMacros.fats, targetFatsGrams)}
+                </span>
               </div>
             </div>
           </div>
@@ -221,8 +296,8 @@ export function NutritionScreen({
                     Food Logger
                   </span>
                 </div>
-                <span className={`${badge("neutral")} shrink-0`}>
-                  Workspace
+                <span className={`${badge("neutral")} shrink-0 tabular-nums`}>
+                  {todayMeals.length} logged
                 </span>
               </div>
 
@@ -292,6 +367,14 @@ export function NutritionScreen({
               <p className={`${TYPE.body.secondary} max-w-xs`}>
                 Open Food Logger or select a Meal Template to log your first intake of the day.
               </p>
+              <button
+                type="button"
+                onClick={() => navigateToSecondary("nutrition/food-logger")}
+                className={`${button("primary", "sm")} mt-1 gap-1.5 text-white`}
+              >
+                <Plus className="w-3.5 h-3.5 text-white" />
+                Open Food Logger
+              </button>
             </div>
           ) : (
             <div className="flex flex-col gap-2">
@@ -309,19 +392,41 @@ export function NutritionScreen({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <span className={`${FONT.display} text-sm font-semibold ${TEXT.primary} tabular-nums`}>
                       {Math.round(log.calories)} <span className={`font-sans text-xs font-medium ${TEXT.tertiary}`}>kcal</span>
                     </span>
                     {onDeleteFoodLog && (
-                      <button
-                        type="button"
-                        onClick={() => onDeleteFoodLog(log.id)}
-                        className={`min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -my-2 ${TEXT.disabled} hover:text-[var(--color-danger-text)] active:scale-90 transition-colors`}
-                        aria-label={`Delete ${log.name}`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      confirmDeleteFoodId === log.id ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteFoodId(null)}
+                            className={`text-[11px] px-2 py-1 ${RADIUS.sm} border ${BORDER.default} ${TEXT.secondary} hover:text-[var(--text-primary)]`}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onDeleteFoodLog(log.id);
+                              setConfirmDeleteFoodId(null);
+                            }}
+                            className={`text-[11px] px-2 py-1 ${RADIUS.sm} ${COLOR.danger.tint} border ${COLOR.danger.border} ${COLOR.danger.text} font-semibold`}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteFoodId(log.id)}
+                          className={`min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -my-2 ${TEXT.disabled} hover:text-[var(--color-danger-text)] active:scale-90 transition-colors`}
+                          aria-label={`Delete ${log.name}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )
                     )}
                   </div>
                 </div>

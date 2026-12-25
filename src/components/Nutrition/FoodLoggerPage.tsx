@@ -22,7 +22,7 @@ import { calcNI } from "../../utils/niHelpers";
 import { RecentFoodEntry, loadRecentFoods, saveRecentFood } from "../../utils/recentFoods";
 import { NISearchBox } from "../NISearchBox";
 import { NumericInput } from "../NumericInput";
-import { getDailyNutritionTotals } from "../../utils/nutritionCalculations";
+import { getDailyNutritionTotals } from "../../utils/nutritionCalculators";
 import { formatScore } from "../../utils/formatters";
 import {
   hasAcknowledgedBarcodeBeta,

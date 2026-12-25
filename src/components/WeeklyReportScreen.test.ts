@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
+  WeeklyReportScreen,
   generateReportText,
   WEEKLY_REPORT_EMPTY_STATE,
 } from "./WeeklyReportScreen";
@@ -109,9 +114,120 @@ describe("WeeklyReportScreen Unit & Copy Tests", () => {
       expect(WEEKLY_REPORT_EMPTY_STATE.description).not.toContain("7 tracking days");
     });
 
-    it("empty-state description states 3-day minimum and Monday close", () => {
-      expect(WEEKLY_REPORT_EMPTY_STATE.description).toContain("3 days");
-      expect(WEEKLY_REPORT_EMPTY_STATE.description).toContain("Monday");
+    it("empty-state description states 4+ available days and 3+ logged days", () => {
+      expect(WEEKLY_REPORT_EMPTY_STATE.description).toContain("4+ days available");
+      expect(WEEKLY_REPORT_EMPTY_STATE.description).toContain("3+ logged days");
+    });
+  });
+
+  describe("4. Step C2 unified thresholds, tiers, weight units, and narrative invariants", () => {
+    it("includes Completed week (Mon–Sun), carbs, fats, lbs weight trend, and Below 3-day minimum in report text", () => {
+      const snap: WeeklySnapshot = {
+        ...baseSnapshot,
+        weeklyWeightDelta: -0.5,
+        hasReliableWeightTrend: true,
+        trainingSummary: {
+          hasTrainingData: true,
+          workoutsCompleted: 2,
+          isEligible: false,
+          totalSetsPerformed: 18,
+          totalRecommendedSets: 30,
+          volumeAdherencePct: 60,
+          muscleGroupsTrained: ["Chest", "Back"],
+        } as WeeklySnapshot["trainingSummary"],
+      };
+      const text = generateReportText(snap, "lbs");
+      expect(text).toContain("Completed week (Mon–Sun)");
+      expect(text).toContain("• Avg carbs: 220g/day");
+      expect(text).toContain("• Avg fats: 70g/day");
+      expect(text).toContain("• Weekly change: -1.10 lbs/wk");
+      expect(text).toContain("Below 3-day minimum · 2/3 days");
+      expect(text).not.toContain("Calibrating · 2/3 days");
+    });
+
+    it("uses computeCalorieTargetStatus (90-110%) and isProteinOnTarget (>=90%) instead of ±100 kcal / -15g", () => {
+      // +120 kcal on 2200 (+5.5%) is ON TARGET (emerald); 144g on 160g (-16g, exact 90%) is ON TARGET (emerald)
+      const snap: WeeklySnapshot = {
+        ...baseSnapshot,
+        avgDailyCals: 2320,
+        targetCals: 2200,
+        calDelta: 120,
+        avgDailyPro: 144,
+        targetPro: 160,
+        proDelta: -16,
+      };
+      const html = renderToStaticMarkup(
+        React.createElement(WeeklyReportScreen, { snapshots: [snap], weightUnit: "kg" })
+      );
+      expect(html).toContain("+120");
+      expect(html).toContain("-16g");
+      expect(html).not.toContain("color-danger-text");
+      expect(html).not.toContain("color-warning-border");
+    });
+
+    it("aligns score tiers to 70/50 (amber for 50-69, red for <50, never indigo for 50-69)", () => {
+      const modHtml = renderToStaticMarkup(
+        React.createElement(WeeklyReportScreen, {
+          snapshots: [{ ...baseSnapshot, finalScore: 60 }],
+        })
+      );
+      const heroBlock = modHtml.match(/Week in Review[\s\S]*?<\/div><div class="flex flex-col gap-3"/)?.[0] ?? "";
+      expect(heroBlock).toContain("color-warning-border");
+      expect(heroBlock).not.toContain("color-intelligence");
+      expect(modHtml).toContain("bg-[var(--color-warning)]");
+      expect(modHtml).toContain("color-warning-text");
+
+      const lowHtml = renderToStaticMarkup(
+        React.createElement(WeeklyReportScreen, {
+          snapshots: [{ ...baseSnapshot, finalScore: 40 }],
+        })
+      );
+      expect(lowHtml).toContain("color-danger-border");
+    });
+
+    it("renders Weight Trend card, exact Consistency numerator, secondary actions toggle, and lbs delta", () => {
+      const snap: WeeklySnapshot = {
+        ...baseSnapshot,
+        weeklyWeightDelta: 0.5,
+        hasReliableWeightTrend: true,
+        consistencyDaysCount: 5,
+        consistencyBasisLabel: "food + sleep",
+        topActions: [
+          { title: "Action 1", context: "C1", action: "Do 1", impact: 5 },
+          { title: "Action 2", context: "C2", action: "Do 2", impact: 4 },
+          { title: "Action 3", context: "C3", action: "Do 3", impact: 3 },
+        ],
+      };
+      const html = renderToStaticMarkup(
+        React.createElement(WeeklyReportScreen, { snapshots: [snap], weightUnit: "lbs" })
+      );
+      expect(html).toContain("Weight Trend");
+      expect(html).toContain("+1.10 lbs/wk");
+      expect(html).toContain("5/7 food + sleep days");
+      expect(html).toContain("Completed week (Mon–Sun)");
+      expect(html).toContain("View 2 more focus items");
+
+      const noTrendHtml = renderToStaticMarkup(
+        React.createElement(WeeklyReportScreen, {
+          snapshots: [{ ...baseSnapshot, hasReliableWeightTrend: false, weeklyWeightDelta: 0.4 }],
+        })
+      );
+      expect(noTrendHtml).toContain("Neutral (no trend)");
+    });
+
+    it("App.tsx snapshot generator uses distinct foodDates.size / sleepDates.size and canonical thresholds", () => {
+      const appSource = readFileSync(resolve(__dirname, "../App.tsx"), "utf-8");
+      expect(appSource).toContain("const nights = sleepDates.size;");
+      expect(appSource).toContain("const td = foodDates.size;");
+      expect(appSource).not.toContain("const nights = weekSleep.length;");
+      expect(appSource).not.toContain("const td = weekFood.length;");
+      expect(appSource).toContain('computeCalorieTargetStatus(cals, targetCals) === "on_target"');
+      expect(appSource).toContain("isProteinOnTarget(pro, targetPro)");
+      expect(appSource).toContain("else if (recoveryData.finalScore >= 70)");
+      expect(appSource).toContain("else if (recoveryData.finalScore >= 50)");
+      expect(appSource).toContain("days had at least one log");
+      expect(appSource).not.toContain("days had complete logs");
+      expect(appSource).not.toContain("days were fully logged");
     });
   });
 });

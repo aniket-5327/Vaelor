@@ -4,7 +4,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { motion, animate, AnimatePresence, useMotionValue, useTransform, useReducedMotion } from "motion/react";
 import {
   Plus, Dumbbell, Flame, Scale, Target,
-  Sliders, ChevronDown, X, Info,
+  Sliders, ChevronDown, X,
   Calendar, ChevronRight
 } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, WorkoutLog, type ActiveProtocol, type WorkoutFrequencyDays } from "../types";
@@ -13,7 +13,7 @@ import { parseTimelineWeeks } from "../utils/protocolRiskEngine";
 import { LBS_PER_KG, formatWeightWithUnit, formatWeightRate, formatPlannedPace, formatPercentage } from "../utils/formatters";
 import { resolveAdherenceDay } from "../utils/timeTracker";
 import { computeRecoveryData, getRecoveryPresentationState, type RecoveryData } from "../utils/recoveryEngine";
-import { computeDailyNutrientTotals, computeCalorieTargetStatus } from "../utils/nutritionCalculators";
+import { computeDailyNutrientTotals, computeCalorieTargetStatus, isProteinOnTarget } from "../utils/nutritionCalculators";
 import { TYPE, FONT, NUMERIC } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
@@ -198,14 +198,25 @@ export default function ResultsDashboard({
 
   const [showSandbox, setShowSandbox] = useState(false);
   const [showRiskAdvisory, setShowRiskAdvisory] = useState(false);
+  const [showTimelineModal, setShowTimelineModal] = useState(false);
+  type MetricKey = "tdee" | "muscle" | "massIndex" | "bodyFat";
+  const [expandedMetric, setExpandedMetric] = useState<MetricKey | null>(null);
+  const [bodyFatDraft, setBodyFatDraft] = useState<number | null>(null);
 
-  // RecoveryData calculation for diagnostics & metric cards
+  // Adherence-day clock tick — catches 4:30 AM rollover while dashboard is left open
+  const [currentTime, setCurrentTime] = useState(Date.now());
+  useEffect(() => {
+    const interval = setInterval(() => setCurrentTime(Date.now()), 300000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // RecoveryData calculation for diagnostics & metric cards (tracks live currentTime)
   const recoveryData = React.useMemo(() => {
     return computeRecoveryData({
       foodLogs,
       sleepLogs,
       weightLogs,
-      currentTime: Date.now(),
+      currentTime,
       targetCals: metrics.targetCalories,
       targetPro: metrics.macros.protein.grams,
       targetCarbs: metrics.macros.carbs.grams,
@@ -213,7 +224,7 @@ export default function ResultsDashboard({
       strategy: metrics.recommendedStrategy,
       bodyweightFallback: initialAnswers.weight,
     });
-  }, [foodLogs, sleepLogs, weightLogs, metrics, initialAnswers.weight]);
+  }, [foodLogs, sleepLogs, weightLogs, currentTime, metrics, initialAnswers.weight]);
 
   // Biomechanical Sandbox = an isolated simulation. Edits accumulate in a
   // local draft for instant visual feedback. Changes are committed to the real profile
@@ -257,15 +268,18 @@ export default function ResultsDashboard({
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (showSandbox && sandboxRef.current && !sandboxRef.current.contains(event.target as Node)) {
+      if (!showSandbox || showTimelineModal || expandedMetric !== null) return;
+      const target = event.target as Node;
+      const modalRoot = document.getElementById("vaelor-modal-root");
+      if (modalRoot && modalRoot.contains(target)) return;
+      if (sandboxRef.current && !sandboxRef.current.contains(target)) {
         handleDiscardSandbox();
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [showSandbox]);
+  }, [showSandbox, showTimelineModal, expandedMetric]);
 
-  const [showTimelineModal, setShowTimelineModal] = useState(false);
   const massTargetMode: "suggested" | "custom" = displayMetrics.massTargetMode;
 
   const timelineOptions = React.useMemo(() => {
@@ -286,7 +300,7 @@ export default function ResultsDashboard({
   }, [displayAnswers.targetTimeline]);
 
   const handleSelectTimeline = (t: string) => {
-    if (showSandbox) {
+    if (showSandbox || hasSandboxChanges) {
       setDraft({ targetTimeline: t });
     } else {
       onUpdateAnswers({ targetTimeline: t });
@@ -301,31 +315,13 @@ export default function ResultsDashboard({
       massTargetMode: "custom" as const,
       targetWeight: displayMetrics.targetWeight,
     };
-    if (showSandbox) {
+    if (showSandbox || hasSandboxChanges) {
       setDraft(adoptionPayload);
     } else {
       onUpdateAnswers(adoptionPayload);
     }
     setShowRiskAdvisory(false);
   };
-
-  // Shared expand/info system for the four diagnostic cards (TDEE, Muscle, Mass
-  // Index, Body Fat Range). Extends the Body Fat Range modal that already existed
-  // instead of forking a new pattern per card.
-  type MetricKey = "tdee" | "muscle" | "massIndex" | "bodyFat";
-  const [expandedMetric, setExpandedMetric] = useState<MetricKey | null>(null);
-  const [infoMetric, setInfoMetric] = useState<MetricKey | null>(null);
-  const openInfo = (key: MetricKey, e: React.MouseEvent | React.KeyboardEvent) => {
-    e.stopPropagation();
-    setInfoMetric(key);
-  };
-
-  // Adherence-day clock tick — catches 4:30 AM rollover while dashboard is left open
-  const [currentTime, setCurrentTime] = useState(Date.now());
-  useEffect(() => {
-    const interval = setInterval(() => setCurrentTime(Date.now()), 300000);
-    return () => clearInterval(interval);
-  }, []);
 
   // Today's Calorie & Nutrient Progress derived from canonical foodLogs via shared nutritionCalculators
   const todayNutrients = React.useMemo(() => {
@@ -334,6 +330,7 @@ export default function ResultsDashboard({
   const todayConsumedCals = todayNutrients.calories;
 
   // Zone 3 Supporting Metric Trio states (declared before any early returns to satisfy rules of hooks)
+  const readinessPresentation = React.useMemo(() => getRecoveryPresentationState(recoveryData), [recoveryData]);
   const readinessCardState = React.useMemo(() => computeReadinessCardState(recoveryData), [recoveryData]);
 
   const rawIntended = normalizeWorkoutFrequency(initialAnswers.activityLevel);
@@ -405,6 +402,7 @@ export default function ResultsDashboard({
   const targetProteinGrams = Math.round(displayMetrics.macros.protein.grams || 0);
   const { ratio: proteinProgressRatio } =
     computeProteinCardState(todayProteinGrams, targetProteinGrams);
+  const proteinMet = isProteinOnTarget(todayProteinGrams, targetProteinGrams);
 
   // Systematic Mass Target calculations (Sandbox & Planning Readouts)
   const weightUnit: "kg" | "lbs" = displayAnswers.weightUnit === "lbs" ? "lbs" : "kg";
@@ -585,87 +583,80 @@ export default function ResultsDashboard({
               ))}
             </div>
 
-            {expandedMetric === "bodyFat" && (
-              <div className={`mt-4 pt-4 border-t ${BORDER.hairline} space-y-3`}>
-                <div className={`flex justify-between items-center ${FONT.body} text-xs`}>
-                  <span className={`${TEXT.secondary} font-medium tracking-wide uppercase`}>Adjust Current Body Fat</span>
-                  <span className={`${TEXT.primary} font-semibold font-mono text-sm`}>{formatPercentage(currentBodyFat)}</span>
+            {expandedMetric === "bodyFat" && (() => {
+              const sliderBf = bodyFatDraft ?? currentBodyFat;
+              const hasBfChange = bodyFatDraft !== null && bodyFatDraft !== currentBodyFat;
+              return (
+                <div className={`mt-4 pt-4 border-t ${BORDER.hairline} space-y-3`}>
+                  <div className={`flex justify-between items-center ${FONT.body} text-xs`}>
+                    <span className={`${TEXT.secondary} font-medium tracking-wide uppercase`}>Adjust Current Body Fat</span>
+                    <span className={`${TEXT.primary} font-semibold font-mono text-sm`}>{formatPercentage(sliderBf)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="5"
+                    max="45"
+                    step="1"
+                    value={sliderBf}
+                    onChange={(e) => setBodyFatDraft(parseInt(e.target.value, 10))}
+                    className={`w-full h-1.5 ${RADIUS.sm} outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline}`}
+                    style={{ accentColor: "var(--slider-accent)" }}
+                    aria-label="Adjust Current Body Fat"
+                  />
+                  <div className={`flex justify-between text-[11px] font-sans ${TEXT.disabled}`}>
+                    <span>5% (Lean)</span>
+                    <span>25%</span>
+                    <span>45% (High)</span>
+                  </div>
+                  <div className={`flex items-center justify-end gap-2 pt-2 border-t ${BORDER.hairline}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBodyFatDraft(null);
+                        setExpandedMetric(null);
+                      }}
+                      className={`px-3.5 py-2 ${RADIUS.md} border ${BORDER.default} ${SURFACE.default} hover:${SURFACE.hover} ${TEXT.secondary} hover:${TEXT.primary} text-xs font-semibold uppercase tracking-wider transition-colors`}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!hasBfChange}
+                      onClick={() => {
+                        if (bodyFatDraft !== null) {
+                          if (showSandbox || hasSandboxChanges) {
+                            setDraft({ bodyFatPercentage: bodyFatDraft });
+                          } else {
+                            onUpdateAnswers({ bodyFatPercentage: bodyFatDraft });
+                          }
+                        }
+                        setBodyFatDraft(null);
+                        setExpandedMetric(null);
+                      }}
+                      className={`px-4 py-2 ${RADIUS.md} text-xs font-semibold uppercase tracking-wider transition-all ${
+                        hasBfChange
+                          ? `${COLOR.success.solid} ${COLOR.success.solidHover} text-white`
+                          : `${SURFACE.subtle} ${TEXT.disabled} cursor-not-allowed border ${BORDER.hairline}`
+                      }`}
+                    >
+                      Apply
+                    </button>
+                  </div>
                 </div>
-                <input
-                  type="range"
-                  min="5"
-                  max="45"
-                  step="1"
-                  value={currentBodyFat}
-                  onChange={(e) => setDraft({ bodyFatPercentage: parseInt(e.target.value, 10) })}
-                  className={`w-full h-1.5 ${RADIUS.sm} outline-none appearance-none ${SURFACE.default} border ${BORDER.hairline}`}
-                  style={{ accentColor: "var(--slider-accent)" }}
-                  aria-label="Adjust Current Body Fat"
-                />
-                <div className={`flex justify-between text-[11px] font-sans ${TEXT.disabled}`}>
-                  <span>5% (Lean)</span>
-                  <span>25%</span>
-                  <span>45% (High)</span>
-                </div>
-              </div>
-            )}
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
+              );
+            })()}
 
-  // Info modal — plain-English explanation sheet shared by all four diagnostic
-  // cards. Same bottom-sheet shell as the detail modal above, single paragraph.
-  const metricInfoModalContent = (
-    <AnimatePresence>
-      {infoMetric && (
-        <motion.div
-          key="info-modal-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.25, ease: "easeOut" }}
-          onClick={() => setInfoMetric(null)}
-          className={`fixed inset-0 z-[100] ${BACKDROP.scrim} transition-opacity`}
-          style={{ pointerEvents: "auto" }}
-        />
-      )}
-      {infoMetric && (
-        <motion.div
-          key="info-modal-content"
-          initial={{ opacity: 0, y: 30, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 20, scale: 0.98 }}
-          transition={{ duration: 0.3, ease: "easeOut" }}
-          className={`fixed z-[110] bottom-0 left-0 right-0 m-2 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col pt-2`}
-          style={{ pointerEvents: "auto" }}
-        >
-          <div className={`absolute inset-0 bg-gradient-to-t from-[var(--modal-sheen)] to-transparent pointer-events-none ${CARD_RADIUS}`} />
-          <div className={`shrink-0 ${BACKGROUND.surface} px-5 pt-4 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10 rounded-t-2xl`}>
-            <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
-              {metricDetails[infoMetric].icon}
-              <h3 className={`${FONT.body} text-sm uppercase tracking-[0.08em] font-semibold ${TEXT.primary}`}>
-                {METRIC_INFO[infoMetric].title}
-              </h3>
+            <div className={`mt-4 pt-4 border-t ${BORDER.hairline} space-y-2`}>
+              <h4 className={TYPE.label}>{METRIC_INFO[expandedMetric].title}</h4>
+              <ul className="space-y-1.5">
+                {METRIC_INFO[expandedMetric].points.map((point, idx) => (
+                  <li key={idx} className={`flex gap-2 ${TYPE.body.secondary}`}>
+                    <span className={`shrink-0 ${TEXT.tertiary}`}>•</span>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <button
-              onClick={() => setInfoMetric(null)}
-              className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="p-5 relative z-20">
-            <ul className="space-y-2.5">
-              {METRIC_INFO[infoMetric].points.map((point, idx) => (
-                <li key={idx} className={`flex gap-2.5 ${TYPE.body.base}`}>
-                  <span className={`shrink-0 ${TEXT.tertiary}`}>•</span>
-                  <span>{point}</span>
-                </li>
-              ))}
-            </ul>
           </div>
         </motion.div>
       )}
@@ -965,7 +956,8 @@ export default function ResultsDashboard({
                       </>
                     ) : (
                       <>
-                        <strong className={TEXT.primary}>{formattedWeeklyRatePct}%/week</strong> exceeds 0.75% · ~
+                        <strong className={TEXT.primary}>{formattedWeeklyRatePct}%/week</strong> exceeds{" "}
+                        {protocolRisk.weeklyRateKg > 0 ? "0.25%" : "0.75%"} · ~
                         {protocolRisk.recommendedProtocol.timelineWeeks} wks recommended
                       </>
                     )}
@@ -1009,7 +1001,12 @@ export default function ResultsDashboard({
                         </div>
 
                         {protocolRisk.recommendedProtocol.timelineWeeks > timelineWeeks && (
-                          <div className={`pt-2 border-t ${BORDER.hairline}`}>
+                          <div className={`pt-2 border-t ${BORDER.hairline} space-y-1.5`}>
+                            {massTargetMode !== "custom" && (
+                              <p className={`text-[11px] ${TEXT.tertiary}`}>
+                                Locks current target weight as custom.
+                              </p>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleAdoptRecommendedTimeline(protocolRisk.recommendedProtocol.timelineWeeks)}
@@ -1043,11 +1040,11 @@ export default function ResultsDashboard({
             <div className="flex flex-col items-center justify-center gap-1 w-full text-center">
               <span className={`${CARD_HEADING} truncate text-center`}>Readiness</span>
               <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} shrink-0 text-center ${
-                readinessCardState.statusPill === "Optimal"
+                readinessPresentation.badgeVariant === "success"
                   ? "bg-[var(--color-success-tint)] text-[var(--color-success-text)] border border-[var(--color-success-border)]"
-                  : readinessCardState.statusPill === "Moderate"
-                  ? "bg-[var(--color-intelligence-tint)] text-[var(--color-intelligence-text)] border border-[var(--color-intelligence-border)]"
-                  : readinessCardState.statusPill === "Strained"
+                  : readinessPresentation.badgeVariant === "warning"
+                  ? "bg-[var(--color-warning-tint)] text-[var(--color-warning-text)] border border-[var(--color-warning-border)]"
+                  : readinessPresentation.badgeVariant === "danger"
                   ? "bg-[var(--color-danger-tint)] text-[var(--color-danger-text)] border border-[var(--color-danger-border)]"
                   : `${SURFACE.subtle} ${TEXT.tertiary} border ${BORDER.hairline}`
               }`}>
@@ -1058,11 +1055,11 @@ export default function ResultsDashboard({
               <div className="flex items-baseline justify-center whitespace-nowrap">
                 <span
                   className={`font-heading font-bold text-3xl sm:text-4xl tracking-tight leading-none tabular-nums ${
-                    readinessCardState.statusPill === "Optimal"
+                    readinessPresentation.status === "optimal"
                       ? "text-[var(--color-success-text)]"
-                      : readinessCardState.statusPill === "Moderate"
-                      ? "text-[var(--color-intelligence-text)]"
-                      : readinessCardState.statusPill === "Strained"
+                      : readinessPresentation.status === "moderate"
+                      ? "text-[var(--color-warning-text)]"
+                      : readinessPresentation.status === "strained"
                       ? "text-[var(--color-danger-text)]"
                       : TEXT.primary
                   }`}
@@ -1076,11 +1073,11 @@ export default function ResultsDashboard({
                 {readinessCardState.unit && (
                   <span
                     className={`font-sans text-sm sm:text-base font-semibold ml-0.5 select-none ${
-                      readinessCardState.statusPill === "Optimal"
+                      readinessPresentation.status === "optimal"
                         ? "text-[var(--color-success-text)]"
-                        : readinessCardState.statusPill === "Moderate"
-                        ? "text-[var(--color-intelligence-text)]"
-                        : readinessCardState.statusPill === "Strained"
+                        : readinessPresentation.status === "moderate"
+                        ? "text-[var(--color-warning-text)]"
+                        : readinessPresentation.status === "strained"
                         ? "text-[var(--color-danger-text)]"
                         : TEXT.primary
                     }`}
@@ -1117,11 +1114,11 @@ export default function ResultsDashboard({
             <div className="flex flex-col items-center justify-center gap-1 w-full text-center">
               <span className={`${CARD_HEADING} truncate text-center`}>Protein</span>
               <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} shrink-0 text-center ${
-                proteinProgressRatio >= 100
+                proteinMet
                   ? "bg-[var(--color-success-tint)] text-[var(--color-success-text)] border border-[var(--color-success-border)]"
                   : `${SURFACE.subtle} ${TEXT.secondary} border ${BORDER.hairline}`
               }`}>
-                {proteinProgressRatio >= 100 ? "Met" : `${Math.round(proteinProgressRatio)}%`}
+                {proteinMet ? "Met" : `${Math.round(proteinProgressRatio)}%`}
               </span>
             </div>
             <div className="my-auto py-2 w-full flex flex-col items-center">
@@ -1161,12 +1158,23 @@ export default function ResultsDashboard({
             </div>
             <div className="my-auto py-2 w-full flex flex-col items-center">
               <div className="flex items-baseline justify-center whitespace-nowrap">
-                <span className="font-heading font-bold text-3xl sm:text-4xl text-[var(--text-primary)] tracking-tight leading-none tabular-nums">
-                  <AnimatedCounter value={weeklyWorkouts} />
-                </span>
+                {intendedFrequency === 0 ? (
+                  <span className="font-heading font-bold text-xl sm:text-2xl text-[var(--text-primary)] tracking-tight leading-none">
+                    {weeklyWorkouts === 0 ? "Rest" : `${weeklyWorkouts}`}
+                  </span>
+                ) : (
+                  <>
+                    <span className="font-heading font-bold text-3xl sm:text-4xl text-[var(--text-primary)] tracking-tight leading-none tabular-nums">
+                      <AnimatedCounter value={weeklyWorkouts} />
+                    </span>
+                    <span className="font-sans text-sm sm:text-base font-medium text-[var(--text-tertiary)] ml-1 select-none tabular-nums">
+                      / {intendedFrequency}
+                    </span>
+                  </>
+                )}
               </div>
               <p className={`text-xs ${TEXT.tertiary} font-medium leading-tight truncate text-center mt-1 w-full`}>
-                Sessions
+                {intendedFrequency === 0 ? "Rest Schedule" : "Sessions"}
               </p>
             </div>
           </motion.button>
@@ -1231,14 +1239,19 @@ export default function ResultsDashboard({
 
         {/* Zone 6: Physique Baseline Diagnostics & Plan Simulator */}
         <div className="space-y-4">
-          <div className="flex justify-between items-end">
+          <div className="flex justify-between items-end gap-2 flex-wrap">
             <SectionHeading asTitle variant="neutral">
               Physique Baseline
             </SectionHeading>
             {hasSandboxChanges && (
-              <div className={badge("warning")}>
-                <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} animate-pulse`} />
-                Simulated targets active
+              <div className="flex flex-col items-end gap-1">
+                <div className={badge("warning")}>
+                  <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} animate-pulse`} />
+                  Simulated targets active
+                </div>
+                <span className={`text-[11px] ${TEXT.tertiary}`}>
+                  Previewing targets (live logs unchanged)
+                </span>
               </div>
             )}
           </div>
@@ -1262,22 +1275,11 @@ export default function ResultsDashboard({
                 <span className={NUMERIC.compact}>
                   <AnimatedCounter value={displayMetrics.tdee} />
                 </span>
-                <div className="flex items-center gap-1.5 pt-0.5">
+                <div className="flex items-center justify-between gap-1 pt-0.5">
                   <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
                     Maintenance
                   </span>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    aria-label="What is TDEE Score?"
-                    onClick={(e) => openInfo("tdee", e)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") openInfo("tdee", e);
-                    }}
-                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all`}
-                  >
-                    <Info className="w-3.5 h-3.5 shrink-0" />
-                  </span>
+                  <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${TEXT.tertiary}`} />
                 </div>
               </div>
             </motion.button>
@@ -1300,22 +1302,11 @@ export default function ResultsDashboard({
                 <span className={NUMERIC.compact}>
                   <AnimatedCounter value={displayMetrics.ffmi} isDecimal />
                 </span>
-                <div className="flex items-center gap-1.5 pt-0.5">
+                <div className="flex items-center justify-between gap-1 pt-0.5">
                   <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
                     {displayMetrics.ffmiCategory}
                   </span>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    aria-label="What is FFMI Level?"
-                    onClick={(e) => openInfo("muscle", e)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") openInfo("muscle", e);
-                    }}
-                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all`}
-                  >
-                    <Info className="w-3.5 h-3.5 shrink-0" />
-                  </span>
+                  <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${TEXT.tertiary}`} />
                 </div>
               </div>
             </motion.button>
@@ -1338,22 +1329,11 @@ export default function ResultsDashboard({
                 <span className={NUMERIC.compact}>
                   <AnimatedCounter value={displayMetrics.bmi} isDecimal />
                 </span>
-                <div className="flex items-center gap-1.5 pt-0.5">
+                <div className="flex items-center justify-between gap-1 pt-0.5">
                   <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
                     {displayMetrics.bmiCategory}
                   </span>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    aria-label="What is BMI Reading?"
-                    onClick={(e) => openInfo("massIndex", e)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") openInfo("massIndex", e);
-                    }}
-                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all`}
-                  >
-                    <Info className="w-3.5 h-3.5 shrink-0" />
-                  </span>
+                  <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${TEXT.tertiary}`} />
                 </div>
               </div>
             </motion.button>
@@ -1361,7 +1341,10 @@ export default function ResultsDashboard({
             {/* Target BF Range */}
             <motion.button
               type="button"
-              onClick={() => setExpandedMetric("bodyFat")}
+              onClick={() => {
+                setBodyFatDraft(currentBodyFat);
+                setExpandedMetric("bodyFat");
+              }}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.35, ease: [0.16, 1, 0.3, 1] }}
@@ -1379,22 +1362,11 @@ export default function ResultsDashboard({
                   </span>
                   <span className={NUMERIC.unit}>%</span>
                 </div>
-                <div className="flex items-center gap-1.5 pt-0.5">
+                <div className="flex items-center justify-between gap-1 pt-0.5">
                   <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
                     Target {idealBodyFatRange.min}-{idealBodyFatRange.max}%
                   </span>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    aria-label="What is Body Fat Range?"
-                    onClick={(e) => openInfo("bodyFat", e)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") openInfo("bodyFat", e);
-                    }}
-                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} hover:drop-shadow-[0_0_6px_var(--glow-white)] transition-all`}
-                  >
-                    <Info className="w-3.5 h-3.5 shrink-0" />
-                  </span>
+                  <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${TEXT.tertiary}`} />
                 </div>
               </div>
             </motion.button>
@@ -1617,7 +1589,9 @@ export default function ResultsDashboard({
                       {draftAnswers.goal === "Fat Loss" ? (
                         <>Suggested target for <strong className={TEXT.primary}>{draftAnswers.gender === "female" ? "20%" : "12%"}</strong> body fat over <strong className={TEXT.primary}>{draftAnswers.targetTimeline || "12 Weeks"}</strong> (max <strong className={TEXT.primary}>0.75%/week</strong>).</>
                       ) : draftAnswers.goal === "Muscle Gain" ? (
-                        <>Hypertrophy progression for <strong className={TEXT.primary}>{draftAnswers.trainingExperience || "0–1 YEARS"}</strong> experience over <strong className={TEXT.primary}>{draftAnswers.targetTimeline || "12 Weeks"}</strong>.</>
+                        <>Hypertrophy progression for <strong className={TEXT.primary}>{draftAnswers.trainingExperience || "0–1 YEARS"}</strong> experience over <strong className={TEXT.primary}>{draftAnswers.targetTimeline || "12 Weeks"}</strong> (max <strong className={TEXT.primary}>0.25%/week</strong>).</>
+                      ) : draftAnswers.goal === "Athletic Performance" ? (
+                        "Athletic Performance maintains current body mass to fuel training output and recovery."
                       ) : (
                         "Recomposition targets current body mass while reducing body fat percentage."
                       )}
@@ -1659,13 +1633,10 @@ export default function ResultsDashboard({
 
       </div>
 
-      {/* Metric Detail + Info Modals */}
+      {/* Metric Detail & Timeline Modals */}
       {document.getElementById("vaelor-modal-root")
         ? createPortal(metricDetailModalContent, document.getElementById("vaelor-modal-root")!)
         : metricDetailModalContent}
-      {document.getElementById("vaelor-modal-root")
-        ? createPortal(metricInfoModalContent, document.getElementById("vaelor-modal-root")!)
-        : metricInfoModalContent}
       {document.getElementById("vaelor-modal-root")
         ? createPortal(timelineModalContent, document.getElementById("vaelor-modal-root")!)
         : timelineModalContent}

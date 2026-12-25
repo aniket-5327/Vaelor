@@ -563,7 +563,11 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
       expect(dashboardSource).toContain('setExpandedMetric("massIndex")');
       expect(dashboardSource).toContain('setExpandedMetric("bodyFat")');
       expect(dashboardSource).toContain("metricDetailModalContent");
-      expect(dashboardSource).toContain("metricInfoModalContent");
+      expect(dashboardSource).toContain("METRIC_INFO[expandedMetric].title");
+      expect(dashboardSource).toContain("METRIC_INFO[expandedMetric].points.map");
+      expect(dashboardSource).not.toContain("metricInfoModalContent");
+      expect(dashboardSource).not.toContain("openInfo");
+      expect(dashboardSource).not.toContain('role="button"');
       expect(dashboardSource).toContain("timelineModalContent");
     });
 
@@ -636,6 +640,36 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
       expect(dashboardSource).toContain('${CARD_HEADING} truncate');
       expect(dashboardSource).toContain('${CARD_HEADING}');
       expect(dashboardSource).toContain('${CARD_HEADING} block');
+    });
+
+    it("branches protocol risk advisory threshold on direction (0.25% bulk vs 0.75% cut)", () => {
+      expect(dashboardSource).toContain('protocolRisk.weeklyRateKg > 0 ? "0.25%" : "0.75%"');
+    });
+
+    it("drives Readiness card colors from getRecoveryPresentationState without indigo tiers", () => {
+      const readinessCardMatch = dashboardSource.match(/Card 1: Readiness Score[\s\S]*?<\/motion\.button>/);
+      expect(readinessCardMatch).not.toBeNull();
+      const card = readinessCardMatch![0];
+      expect(card).toContain('readinessPresentation.status === "optimal"');
+      expect(card).toContain('text-[var(--color-success-text)]');
+      expect(card).toContain('readinessPresentation.status === "moderate"');
+      expect(card).toContain('text-[var(--color-warning-text)]');
+      expect(card).toContain('readinessPresentation.status === "strained"');
+      expect(card).toContain('text-[var(--color-danger-text)]');
+      expect(card).not.toContain("--color-intelligence-text");
+    });
+
+    it("displays Workouts denominator or Rest Schedule when intendedFrequency is 0", () => {
+      const workoutCardMatch = dashboardSource.match(/Card 3: Weekly Workout[\s\S]*?<\/motion\.button>/);
+      expect(workoutCardMatch).not.toBeNull();
+      const card = workoutCardMatch![0];
+      expect(card).toContain("/ {intendedFrequency}");
+      expect(card).toContain('"Rest Schedule"');
+    });
+
+    it("uses isProteinOnTarget for Dashboard Protein Met status", () => {
+      expect(dashboardSource).toContain("isProteinOnTarget(todayProteinGrams, targetProteinGrams)");
+      expect(dashboardSource).toContain('proteinMet ? "Met" : `${Math.round(proteinProgressRatio)}%`');
     });
   });
 });

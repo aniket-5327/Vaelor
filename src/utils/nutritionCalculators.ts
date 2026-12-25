@@ -5,6 +5,17 @@ import { formatWeightRate } from "./formatters";
 export type CalorieTargetStatus = "empty" | "under" | "on_target" | "over";
 
 /**
+ * Canonical protein target compliance check shared across Dashboard, Nutrition, and Progress.
+ * Returns true when target > 0 and consumed >= 90% of target.
+ */
+export function isProteinOnTarget(consumed: number, target: number): boolean {
+  if (!Number.isFinite(consumed) || !Number.isFinite(target) || target <= 0) {
+    return false;
+  }
+  return consumed >= target * 0.9;
+}
+
+/**
  * Canonical calorie target classification shared across Dashboard and Progress.
  * - empty: consumed <= 0 or target <= 0 (or non-finite)
  * - under: consumed < 90% of target
@@ -110,4 +121,47 @@ export function computeDailyNutrientTotals(
       }),
       { calories: 0, proteinGrams: 0, carbGrams: 0, fatGrams: 0, entryCount: 0 }
     );
+}
+
+export interface DailyNutritionTotals {
+  todayMeals: FoodLog[];
+  todayCalories: number;
+  todayMacros: {
+    protein: number;
+    carbs: number;
+    fats: number;
+  };
+}
+
+/**
+ * Filter food logs for the current adherence day (4:30 AM boundary) sorted newest-first
+ * and aggregate rounded daily calories and macros. Folded in from nutritionCalculations.ts.
+ */
+export function getDailyNutritionTotals(
+  foodLogs: FoodLog[] = [],
+  currentTime: number = Date.now()
+): DailyNutritionTotals {
+  if (!foodLogs || foodLogs.length === 0) {
+    return {
+      todayMeals: [],
+      todayCalories: 0,
+      todayMacros: { protein: 0, carbs: 0, fats: 0 },
+    };
+  }
+
+  const todayMeals = foodLogs
+    .filter((log) => isLogOnAdherenceDay(log, currentTime))
+    .sort((a, b) => b.timestamp - a.timestamp);
+
+  const totals = computeDailyNutrientTotals(foodLogs, currentTime);
+
+  return {
+    todayMeals,
+    todayCalories: Math.round(totals.calories),
+    todayMacros: {
+      protein: Math.round(totals.proteinGrams * 10) / 10,
+      carbs: Math.round(totals.carbGrams * 10) / 10,
+      fats: Math.round(totals.fatGrams * 10) / 10,
+    },
+  };
 }
