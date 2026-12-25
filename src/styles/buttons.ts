@@ -26,8 +26,8 @@ export const BUTTON_VARIANT = {
   // On-color text: white reads correctly against the success fill in both
   // themes (light mode's fill is a deepened emerald-700, still dark enough
   // for white text), so this one stays a literal rather than a token.
-  primary:   `${COLOR.success.solid} ${COLOR.success.solidHover} text-white`,
-  secondary: `${BACKGROUND.surface} border ${BORDER.default} hover:${BORDER.strong} ${TEXT.primary}`,
+  primary:   `${COLOR.success.solid} ${COLOR.success.solidHover} text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_8px_rgba(16,185,129,0.22)]`,
+  secondary: `${BACKGROUND.raised} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)] ${TEXT.primary} shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]`,
   ghost:     `bg-transparent ${TEXT.secondary} hover:bg-[var(--surface-default)]`,
   danger:    `bg-transparent ${COLOR.danger.text} border ${COLOR.danger.border} hover:${COLOR.danger.tint}`,
   // Premium's fill flips from light gold (dark mode) to deep bronze (light

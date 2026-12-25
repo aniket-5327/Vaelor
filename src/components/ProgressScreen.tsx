@@ -674,7 +674,7 @@ export function ProgressScreen({
           />
           {/* Subtle downward gradient bleed from top edge */}
           <div
-            className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-25 transition-opacity duration-500 bg-gradient-to-b ${
+            className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-35 transition-opacity duration-500 bg-gradient-to-b ${
               isOverCals
                 ? "from-[var(--color-danger-tint)] to-transparent"
                 : "from-[var(--color-success-tint)] to-transparent"
@@ -1180,10 +1180,10 @@ export function ProgressScreen({
                     if (showSleepList) setSleepHistoryLimit(HISTORY_PAGE_SIZE);
                     setShowSleepList(!showSleepList);
                   }}
-                  className={`flex items-center justify-center gap-1.5 w-full p-3 ${RADIUS.md} ${SURFACE.subtle} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}
+                  className={`flex items-center justify-center gap-1.5 w-full p-3 ${RADIUS.md} ${SURFACE.hover} border ${BORDER.default} hover:border-[var(--border-strong)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}
                 >
                   <span>{showSleepList ? "Hide Sleep History" : "Show Sleep History"}</span>
-                  <ChevronDown className={`w-4 h-4 ${TEXT.tertiary} transition-transform duration-200 ${showSleepList ? 'rotate-180' : ''}`} />
+                  <ChevronDown className={`w-4 h-4 ${COLOR.success.text} transition-transform duration-200 ${showSleepList ? 'rotate-180' : ''}`} />
                 </button>
               </div>
             )}
@@ -1224,7 +1224,7 @@ export function ProgressScreen({
                       </span>
                       <button
                         onClick={() => setSleepHistoryLimit((n) => n + HISTORY_PAGE_SIZE)}
-                        className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors py-1.5 px-4 ${RADIUS.md} ${SURFACE.subtle} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)]`}
+                        className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} font-semibold transition-colors py-1.5 px-4 ${RADIUS.md} ${SURFACE.hover} border ${BORDER.default} hover:border-[var(--border-strong)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]`}
                       >
                         Show {Math.min(HISTORY_PAGE_SIZE, sleepLogs.length - visibleSleepHistory.length)} Older
                       </button>
@@ -1459,10 +1459,10 @@ export function ProgressScreen({
                     if (showWeightList) setWeightHistoryLimit(HISTORY_PAGE_SIZE);
                     setShowWeightList(!showWeightList);
                   }}
-                  className={`flex items-center justify-center gap-1.5 w-full p-3 ${RADIUS.md} ${SURFACE.subtle} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}
+                  className={`flex items-center justify-center gap-1.5 w-full p-3 ${RADIUS.md} ${SURFACE.hover} border ${BORDER.default} hover:border-[var(--border-strong)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}
                 >
                   <span>{showWeightList ? "Hide Weight History" : "Show Weight History"}</span>
-                  <ChevronDown className={`w-4 h-4 ${TEXT.tertiary} transition-transform duration-200 ${showWeightList ? 'rotate-180' : ''}`} />
+                  <ChevronDown className={`w-4 h-4 ${COLOR.success.text} transition-transform duration-200 ${showWeightList ? 'rotate-180' : ''}`} />
                 </button>
               </div>
             )}
@@ -1500,7 +1500,7 @@ export function ProgressScreen({
                       </span>
                       <button
                         onClick={() => setWeightHistoryLimit((n) => n + HISTORY_PAGE_SIZE)}
-                        className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors py-1.5 px-4 ${RADIUS.md} ${SURFACE.subtle} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)]`}
+                        className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} font-semibold transition-colors py-1.5 px-4 ${RADIUS.md} ${SURFACE.hover} border ${BORDER.default} hover:border-[var(--border-strong)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]`}
                       >
                         Show {Math.min(HISTORY_PAGE_SIZE, weightLogs.length - visibleWeightHistory.length)} Older
                       </button>
@@ -1549,7 +1549,7 @@ export function ProgressScreen({
 
   return (
     <div onScroll={onScroll} className={`@container flex flex-col w-full h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative overflow-y-auto`}>
-      <AmbientPageGlow variant="dashboard" />
+      <AmbientPageGlow variant="progress" />
       <div className="relative z-10">
         {dashboardBody}
       </div>

@@ -180,7 +180,7 @@ export function WeeklyReportScreen({
         className={`@container flex flex-col w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative`}
         onScroll={onScroll}
       >
-        <AmbientPageGlow variant="dashboard" />
+        <AmbientPageGlow variant="recovery" />
         <div
           className={`${LAYOUT.screenGutter} space-y-6 relative z-10 flex flex-col flex-1`}
           style={{ paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}
@@ -256,7 +256,7 @@ export function WeeklyReportScreen({
       className={`@container flex flex-col w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative`}
       onScroll={onScroll}
     >
-      <AmbientPageGlow variant="dashboard" />
+      <AmbientPageGlow variant="recovery" />
 
       <div
         className={`${LAYOUT.screenGutter} space-y-6 relative z-10`}
@@ -372,7 +372,7 @@ export function WeeklyReportScreen({
           {/* Subtle top-edge accent bar */}
           <div className={`absolute inset-x-0 top-0 h-[2px] pointer-events-none z-20 ${heroAccent.bar}`} />
           {/* Subtle downward gradient bleed from top edge */}
-          <div className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-25 bg-gradient-to-b ${heroAccent.bleed}`} />
+          <div className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-35 bg-gradient-to-b ${heroAccent.bleed}`} />
 
           <div className="relative z-10 space-y-4">
             <div className="flex items-center justify-between gap-2">
@@ -675,12 +675,22 @@ export function WeeklyReportScreen({
           </SectionHeading>
           <button
             onClick={handleCopy}
-            className={`w-full flex items-center gap-3 ${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] active:scale-[0.99] transition-[transform,background-color,border-color] duration-150 p-4 text-left`}
+            className={`w-full flex items-center gap-3 ${CARD_RADIUS} border shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] active:scale-[0.99] transition-[transform,background-color,border-color] duration-150 p-4 text-left ${
+              copied
+                ? `${COLOR.success.tint} ${COLOR.success.border} hover:border-[var(--color-success-ring)]`
+                : `${COLOR.intelligence.tint} ${COLOR.intelligence.border} hover:bg-[var(--color-intelligence-border)] hover:border-[var(--color-intelligence-ring)]`
+            }`}
           >
-            {copied
-              ? <Check className={`w-4 h-4 ${COLOR.success.text} shrink-0`} />
-              : <Copy className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
-            }
+            <div className={`w-8 h-8 ${RADIUS.md} border flex items-center justify-center shrink-0 ${
+              copied
+                ? `${COLOR.success.tint} ${COLOR.success.border}`
+                : `${COLOR.intelligence.tint} ${COLOR.intelligence.border}`
+            }`}>
+              {copied
+                ? <Check className={`w-4 h-4 ${COLOR.success.text}`} />
+                : <Copy className={`w-4 h-4 ${COLOR.intelligence.text}`} />
+              }
+            </div>
             <div className="flex flex-col gap-0.5 flex-1 min-w-0">
               <span className={`${FONT.body} text-sm font-semibold leading-snug transition-colors duration-200 ${copied ? COLOR.success.text : copyFailed ? COLOR.warning.text : TEXT.primary}`}>
                 {copied ? "Copied to clipboard" : copyFailed ? "Couldn't copy — select & copy manually" : "Copy Report"}
@@ -689,7 +699,7 @@ export function WeeklyReportScreen({
                 Plain text — paste into a message to your coach
               </span>
             </div>
-            {!copied && <FileText className={`w-4 h-4 ${TEXT.tertiary} shrink-0`} />}
+            {!copied && <FileText className={`w-4 h-4 ${COLOR.intelligence.text} shrink-0`} />}
           </button>
         </motion.div>
 

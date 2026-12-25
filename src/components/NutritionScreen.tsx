@@ -19,7 +19,7 @@ import {
 import type { FoodLog, OnboardingAnswers, ActiveProtocol } from "../types";
 import type { MealTemplate } from "../utils/templates";
 import { getDailyNutritionTotals } from "../utils/nutritionCalculations";
-import { BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
+import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { FONT, TYPE, NUMERIC } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
@@ -83,7 +83,7 @@ export function NutritionScreen({
       className={`@container flex flex-col w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative`}
       onScroll={onScroll}
     >
-      <AmbientPageGlow variant="dashboard" />
+      <AmbientPageGlow variant="nutrition" />
 
       <div
         className={`${LAYOUT.screenGutter} space-y-6 relative z-10`}
@@ -134,7 +134,7 @@ export function NutritionScreen({
           />
           {/* Subtle downward gradient bleed from top edge */}
           <div
-            className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-25 transition-opacity duration-500 bg-gradient-to-b ${
+            className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-35 transition-opacity duration-500 bg-gradient-to-b ${
               isSurplusOver100
                 ? "from-[var(--color-warning-tint)] to-transparent"
                 : "from-[var(--color-success-tint)] to-transparent"
@@ -158,10 +158,10 @@ export function NutritionScreen({
             <div className={`grid grid-cols-3 gap-3 pt-4 border-t ${BORDER.hairline}`}>
               {/* Protein */}
               <div className="flex flex-col gap-1.5 min-w-0">
-                <span className={`text-xs font-semibold ${TEXT.secondary}`}>Protein</span>
+                <span className={`text-xs font-semibold ${COLOR.success.text}`}>Protein</span>
                 <div className={`h-2.5 w-full ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.full} overflow-hidden`}>
                   <div
-                    className={`h-full w-full origin-left bg-[var(--macro-protein)] ${RADIUS.full} transition-transform duration-300 ease-out`}
+                    className={`h-full w-full origin-left ${COLOR.success.solid} ${RADIUS.full} transition-transform duration-300 ease-out`}
                     style={{ transform: `scaleX(${Math.min(1, Math.max(0, todayMacros.protein / (targetProteinGrams || 1)))})` }}
                   />
                 </div>
@@ -170,7 +170,7 @@ export function NutritionScreen({
 
               {/* Carbs */}
               <div className="flex flex-col gap-1.5 min-w-0">
-                <span className="text-xs font-semibold text-[var(--color-intelligence-text)]">Carbs</span>
+                <span className={`text-xs font-semibold ${COLOR.intelligence.text}`}>Carbs</span>
                 <div className={`h-2.5 w-full ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.full} overflow-hidden`}>
                   <div
                     className={`h-full w-full origin-left bg-[var(--macro-carbs)] ${RADIUS.full} transition-transform duration-300 ease-out`}
@@ -182,7 +182,7 @@ export function NutritionScreen({
 
               {/* Fats */}
               <div className="flex flex-col gap-1.5 min-w-0">
-                <span className="text-xs font-semibold text-[var(--color-warning-text)]">Fats</span>
+                <span className={`text-xs font-semibold ${COLOR.warning.text}`}>Fats</span>
                 <div className={`h-2.5 w-full ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.full} overflow-hidden`}>
                   <div
                     className={`h-full w-full origin-left bg-[var(--macro-fats)] ${RADIUS.full} transition-transform duration-300 ease-out`}
@@ -213,8 +213,10 @@ export function NutritionScreen({
               className={`flex flex-col justify-between ${CARD_RADIUS} ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)] p-5 text-left active:scale-[0.985] transition-[transform,background-color,border-color] duration-150 ease-out group relative overflow-hidden`}
             >
               <div className="flex items-center justify-between gap-2 w-full mb-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Zap className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className={`w-8 h-8 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center shrink-0`}>
+                    <Zap className={`w-4 h-4 ${COLOR.warning.text}`} />
+                  </div>
                   <span className={`${FONT.display} text-base font-semibold ${TEXT.primary} truncate`}>
                     Food Logger
                   </span>
@@ -228,9 +230,9 @@ export function NutritionScreen({
                 Search food database, scan barcodes, and log custom meals.
               </p>
 
-              <div className={`w-full flex items-center justify-between p-3 mt-4 ${RADIUS.md} ${SURFACE.subtle} group-hover:bg-[var(--surface-hover)] border ${BORDER.default} group-hover:border-[var(--border-strong)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}>
+              <div className={`w-full flex items-center justify-between p-3 mt-4 ${RADIUS.md} ${COLOR.warning.tint} group-hover:bg-[var(--color-warning-border)] border ${COLOR.warning.border} group-hover:border-[var(--color-warning-ring)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}>
                 <span>Open Logger</span>
-                <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5 transition-all shrink-0`} />
+                <ChevronRight className={`w-4 h-4 ${COLOR.warning.text} group-hover:translate-x-0.5 transition-transform shrink-0`} />
               </div>
             </motion.button>
 
@@ -244,8 +246,10 @@ export function NutritionScreen({
               className={`flex flex-col justify-between ${CARD_RADIUS} ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)] p-5 text-left active:scale-[0.985] transition-[transform,background-color,border-color] duration-150 ease-out group relative overflow-hidden`}
             >
               <div className="flex items-center justify-between gap-2 w-full mb-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <LayoutTemplate className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className={`w-8 h-8 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} flex items-center justify-center shrink-0`}>
+                    <LayoutTemplate className={`w-4 h-4 ${COLOR.warning.text}`} />
+                  </div>
                   <span className={`${FONT.display} text-base font-semibold ${TEXT.primary} truncate`}>
                     Meal Templates
                   </span>
@@ -259,9 +263,9 @@ export function NutritionScreen({
                 Save multi-ingredient meals and log frequent combinations in one tap.
               </p>
 
-              <div className={`w-full flex items-center justify-between p-3 mt-4 ${RADIUS.md} ${SURFACE.subtle} group-hover:bg-[var(--surface-hover)] border ${BORDER.default} group-hover:border-[var(--border-strong)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}>
+              <div className={`w-full flex items-center justify-between p-3 mt-4 ${RADIUS.md} ${COLOR.warning.tint} group-hover:bg-[var(--color-warning-border)] border ${COLOR.warning.border} group-hover:border-[var(--color-warning-ring)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}>
                 <span>Manage Templates</span>
-                <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5 transition-all shrink-0`} />
+                <ChevronRight className={`w-4 h-4 ${COLOR.warning.text} group-hover:translate-x-0.5 transition-transform shrink-0`} />
               </div>
             </motion.button>
 
@@ -327,10 +331,10 @@ export function NutritionScreen({
                 <button
                   type="button"
                   onClick={() => navigateToSecondary("nutrition/food-logger")}
-                  className={`w-full flex items-center justify-between p-3 ${RADIUS.md} ${SURFACE.subtle} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150 group`}
+                  className={`w-full flex items-center justify-between p-3 ${RADIUS.md} ${COLOR.warning.tint} hover:bg-[var(--color-warning-border)] border ${COLOR.warning.border} hover:border-[var(--color-warning-ring)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150 group`}
                 >
                   <span>View all {todayMeals.length} meals in Food Logger</span>
-                  <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5 transition-all shrink-0`} />
+                  <ChevronRight className={`w-4 h-4 ${COLOR.warning.text} group-hover:translate-x-0.5 transition-transform shrink-0`} />
                 </button>
               )}
             </div>

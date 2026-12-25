@@ -113,7 +113,7 @@ export function TrainingScreen({
       className={`@container flex flex-col w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative`}
       onScroll={onScroll}
     >
-      <AmbientPageGlow variant="dashboard" />
+      <AmbientPageGlow variant="training" />
 
       <div
         className={`${LAYOUT.screenGutter} space-y-6 relative z-10`}
@@ -149,12 +149,14 @@ export function TrainingScreen({
           {/* Subtle top-edge accent bar */}
           <div className="absolute inset-x-0 top-0 h-[2px] pointer-events-none z-20 bg-[var(--color-info-border)] shadow-[0_2px_10px_var(--color-info-border)]" />
           {/* Subtle downward gradient bleed from top edge */}
-          <div className="absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-25 bg-gradient-to-b from-[var(--color-info-tint)] to-transparent" />
+          <div className="absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-35 bg-gradient-to-b from-[var(--color-info-tint)] to-transparent" />
 
           <div className="relative z-10 space-y-4">
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <Dumbbell className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className={`w-8 h-8 ${RADIUS.md} ${COLOR.info.tint} border ${COLOR.info.border} flex items-center justify-center shrink-0`}>
+                  <Dumbbell className={`w-4 h-4 ${COLOR.info.text}`} />
+                </div>
                 <span className={CARD_HEADING}>
                   {isCalibrated
                     ? "Training Hub"
@@ -207,8 +209,10 @@ export function TrainingScreen({
             className={`flex flex-col justify-between w-full ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)] ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-[transform,background-color,border-color] duration-150 ease-out group`}
           >
             <div className="flex items-center justify-between gap-2 w-full mb-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <action.Icon className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className={`w-8 h-8 ${RADIUS.md} ${COLOR.info.tint} border ${COLOR.info.border} flex items-center justify-center shrink-0`}>
+                  <action.Icon className={`w-4 h-4 ${COLOR.info.text}`} />
+                </div>
                 <span className={`${FONT.display} text-base font-semibold ${TEXT.primary} truncate`}>
                   {action.title}
                 </span>
@@ -221,9 +225,9 @@ export function TrainingScreen({
               )}
             </div>
             <p className={`${TYPE.body.secondary} flex-1`}>{action.subtitle}</p>
-            <div className={`w-full flex items-center justify-between p-3 mt-4 ${RADIUS.md} ${SURFACE.subtle} group-hover:bg-[var(--surface-hover)] border ${BORDER.default} group-hover:border-[var(--border-strong)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}>
+            <div className={`w-full flex items-center justify-between p-3 mt-4 ${RADIUS.md} ${COLOR.info.tint} group-hover:bg-[var(--color-info-border)] border ${COLOR.info.border} group-hover:border-[var(--color-info-ring)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}>
               <span>{action.cta}</span>
-              <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5 transition-all shrink-0`} />
+              <ChevronRight className={`w-4 h-4 ${COLOR.info.text} group-hover:translate-x-0.5 transition-transform shrink-0`} />
             </div>
           </motion.button>
         ))}

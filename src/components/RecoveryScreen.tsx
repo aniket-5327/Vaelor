@@ -300,7 +300,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
 
   return (
     <div onScroll={onScroll} className={`@container flex flex-col w-full h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative overflow-y-auto`}>
-      <AmbientPageGlow variant="dashboard" />
+      <AmbientPageGlow variant="recovery" />
       <div
         className={`${LAYOUT.screenGutter} space-y-6 relative z-10`}
         style={{ paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}
@@ -333,7 +333,9 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
           transition={{ duration: 0.6, delay: 0.15 }}
           className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} p-5 flex items-start gap-3`}
         >
-          <Activity className={`w-4 h-4 ${TEXT.primary} shrink-0 mt-0.5`} />
+          <div className={`w-8 h-8 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
+            <Activity className={`w-4 h-4 ${COLOR.intelligence.text}`} />
+          </div>
           <div className="flex flex-col gap-1.5 min-w-0">
             <span className={CARD_HEADING}>
               Recovery Insights
@@ -357,7 +359,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
           {/* Subtle top-edge status accent bar */}
           <div className={`absolute inset-x-0 top-0 h-[2px] pointer-events-none z-20 transition-colors duration-500 ${heroStatus.bar}`} />
           {/* Subtle downward gradient bleed from top edge */}
-          <div className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-25 transition-opacity duration-500 bg-gradient-to-b ${heroStatus.bleed}`} />
+          <div className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-35 transition-opacity duration-500 bg-gradient-to-b ${heroStatus.bleed}`} />
 
           <div className="relative z-10 space-y-4">
             <div className="flex items-center justify-between gap-2">
@@ -658,9 +660,11 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
           {!recoveryData.isLocked && (
             <button
               onClick={() => setShowIntelligenceModal(true)}
-              className={`w-full p-4 ${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] transition-[transform,background-color,border-color] duration-150 flex items-center gap-3 text-left group active:scale-[0.99]`}
+              className={`w-full p-4 ${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} hover:bg-[var(--color-intelligence-tint)] hover:border-[var(--color-intelligence-border)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[transform,background-color,border-color] duration-150 flex items-center gap-3 text-left group active:scale-[0.99]`}
             >
-              <Brain className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+              <div className={`w-8 h-8 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
+                <Brain className={`w-4 h-4 ${COLOR.intelligence.text}`} />
+              </div>
               <div className="flex flex-col gap-0.5 flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
@@ -682,16 +686,18 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 </div>
                 <span className={TYPE.body.secondary}>Primary limiter &amp; progress analysis</span>
               </div>
-              <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5 transition-all shrink-0`} />
+              <ChevronRight className={`w-4 h-4 ${COLOR.intelligence.text} group-hover:translate-x-0.5 transition-transform shrink-0`} />
             </button>
           )}
 
           {/* Training & Readiness — opens Training & Readiness modal */}
           <button
             onClick={() => setShowTrainingModal(true)}
-            className={`w-full p-4 ${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] transition-[transform,background-color,border-color] duration-150 flex items-center gap-3 text-left group active:scale-[0.99]`}
+            className={`w-full p-4 ${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} hover:bg-[var(--color-intelligence-tint)] hover:border-[var(--color-intelligence-border)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[transform,background-color,border-color] duration-150 flex items-center gap-3 text-left group active:scale-[0.99]`}
           >
-            <Dumbbell className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+            <div className={`w-8 h-8 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
+              <Dumbbell className={`w-4 h-4 ${COLOR.intelligence.text}`} />
+            </div>
             <div className="flex flex-col gap-0.5 flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -715,15 +721,17 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 {trainingIntelligence.headline ?? 'Awaiting workout logs to assess training readiness'}
               </span>
             </div>
-            <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5 transition-all shrink-0`} />
+            <ChevronRight className={`w-4 h-4 ${COLOR.intelligence.text} group-hover:translate-x-0.5 transition-transform shrink-0`} />
           </button>
 
           {/* Adaptive Target — opens Adaptive Target Review modal */}
           <button
             onClick={() => setShowTargetReviewModal(true)}
-            className={`w-full p-4 ${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] transition-[transform,background-color,border-color] duration-150 flex items-center gap-3 text-left group active:scale-[0.99]`}
+            className={`w-full p-4 ${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} hover:bg-[var(--color-intelligence-tint)] hover:border-[var(--color-intelligence-border)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[transform,background-color,border-color] duration-150 flex items-center gap-3 text-left group active:scale-[0.99]`}
           >
-            <Target className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+            <div className={`w-8 h-8 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
+              <Target className={`w-4 h-4 ${COLOR.intelligence.text}`} />
+            </div>
             <div className="flex flex-col gap-0.5 flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -745,7 +753,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               </div>
               <span className={TYPE.body.secondary}>{severityLabel}</span>
             </div>
-            <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5 transition-all shrink-0`} />
+            <ChevronRight className={`w-4 h-4 ${COLOR.intelligence.text} group-hover:translate-x-0.5 transition-transform shrink-0`} />
           </button>
         </motion.div>
 
