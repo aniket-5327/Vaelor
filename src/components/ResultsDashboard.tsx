@@ -576,7 +576,7 @@ export default function ResultsDashboard({
               {metricDetails[expandedMetric].rows.map((row) => (
                 <div key={row.label} className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
                   <span className={TYPE.label}>{row.label}</span>
-                  <span className={`block mt-1 ${row.size === "lg" ? `text-2xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}` : TYPE.body.emphasis}`}>
+                  <span className={`block mt-1 tabular-nums ${row.size === "lg" ? `text-2xl font-semibold ${FONT.display} tracking-tight ${TEXT.primary}` : TYPE.body.emphasis}`}>
                     {row.value}
                   </span>
                 </div>
@@ -590,7 +590,7 @@ export default function ResultsDashboard({
                 <div className={`mt-4 pt-4 border-t ${BORDER.hairline} space-y-3`}>
                   <div className={`flex justify-between items-center ${FONT.body} text-xs`}>
                     <span className={`${TEXT.secondary} font-medium tracking-wide uppercase`}>Adjust Current Body Fat</span>
-                    <span className={`${TEXT.primary} font-semibold font-mono text-sm`}>{formatPercentage(sliderBf)}</span>
+                    <span className={`${TEXT.primary} font-semibold ${FONT.body} tabular-nums text-sm`}>{formatPercentage(sliderBf)}</span>
                   </div>
                   <input
                     type="range"
@@ -603,7 +603,7 @@ export default function ResultsDashboard({
                     style={{ accentColor: "var(--slider-accent)" }}
                     aria-label="Adjust Current Body Fat"
                   />
-                  <div className={`flex justify-between text-[11px] font-sans ${TEXT.disabled}`}>
+                  <div className={`flex justify-between text-[11px] font-sans tabular-nums ${TEXT.disabled}`}>
                     <span>5% (Lean)</span>
                     <span>25%</span>
                     <span>45% (High)</span>
@@ -849,7 +849,7 @@ export default function ResultsDashboard({
                   } shrink-0`}
                 />
                 <span
-                  className={`text-xs font-normal tracking-wide ${
+                  className={`text-xs font-normal tracking-wide tabular-nums ${
                     isOverCalorieBand
                       ? COLOR.warning.text
                       : protocolRisk.isFloorClamped || displayMetrics.isMacroFloorClamped || protocolRisk.isCeilingClamped
@@ -936,7 +936,7 @@ export default function ResultsDashboard({
                     </div>
                   </div>
 
-                  <div className={`text-[11px] ${TEXT.secondary} mt-1 pl-3.5 leading-snug`}>
+                  <div className={`text-[11px] ${TEXT.secondary} mt-1 pl-3.5 leading-snug tabular-nums`}>
                     {protocolRisk.isFloorClamped ? (
                       <>
                         <strong className={TEXT.primary}>1,200 kcal/day</strong> minimum floor
@@ -1113,7 +1113,7 @@ export default function ResultsDashboard({
           >
             <div className="flex flex-col items-center justify-center gap-1 w-full text-center">
               <span className={`${CARD_HEADING} truncate text-center`}>Protein</span>
-              <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} shrink-0 text-center ${
+              <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${RADIUS.sm} shrink-0 text-center tabular-nums ${
                 proteinMet
                   ? "bg-[var(--color-success-tint)] text-[var(--color-success-text)] border border-[var(--color-success-border)]"
                   : `${SURFACE.subtle} ${TEXT.secondary} border ${BORDER.hairline}`
@@ -1210,7 +1210,7 @@ export default function ResultsDashboard({
                 className="group flex items-center gap-1 mt-1 text-left"
                 aria-label="Change target timeline"
               >
-                <span className={`text-sm sm:text-base font-semibold ${TEXT.primary} group-hover:${TEXT.secondary} transition-colors`}>
+                <span className={`text-sm sm:text-base font-semibold tabular-nums ${TEXT.primary} group-hover:${TEXT.secondary} transition-colors`}>
                   {displayAnswers.targetTimeline || "12 Weeks"}
                 </span>
                 <ChevronRight className={`w-3.5 h-3.5 ${TEXT.tertiary} group-hover:translate-x-0.5 transition-transform`} />
@@ -1219,7 +1219,7 @@ export default function ResultsDashboard({
 
             <div className="min-w-0">
               <span className={`${TYPE.label} block`}>Planned Pace</span>
-              <span className={`text-sm sm:text-base font-semibold ${TEXT.primary} block mt-1 truncate`} title={weeklyScaleFullTitle}>
+              <span className={`text-sm sm:text-base font-semibold tabular-nums ${TEXT.primary} block mt-1 truncate`} title={weeklyScaleFullTitle}>
                 {weeklyScaleDisplay}
               </span>
             </div>
@@ -1363,7 +1363,7 @@ export default function ResultsDashboard({
                   <span className={NUMERIC.unit}>%</span>
                 </div>
                 <div className="flex items-center justify-between gap-1 pt-0.5">
-                  <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} block truncate`}>
+                  <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] tabular-nums ${TEXT.primary} block truncate`}>
                     Target {idealBodyFatRange.min}-{idealBodyFatRange.max}%
                   </span>
                   <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${TEXT.tertiary}`} />
@@ -1413,7 +1413,7 @@ export default function ResultsDashboard({
                   <div className="space-y-2 pt-1">
                     <div className="flex justify-between items-center">
                       <span className={`${TYPE.label} block`}>WORKOUT FREQUENCY</span>
-                      <span className={`${FONT.mono} text-xs font-bold text-[var(--text-primary)]`}>
+                      <span className={`${FONT.body} text-xs font-bold tabular-nums text-[var(--text-primary)]`}>
                         {canonicalDays} DAYS/WEEK
                       </span>
                     </div>
@@ -1433,7 +1433,7 @@ export default function ResultsDashboard({
                         aria-valuenow={canonicalDays}
                         aria-valuetext={`${canonicalDays} DAYS/WEEK`}
                       />
-                      <div className={`flex justify-between text-[11px] font-sans ${TEXT.disabled}`}>
+                      <div className={`flex justify-between text-[11px] font-sans tabular-nums ${TEXT.disabled}`}>
                         <span>0</span>
                         <span>1</span>
                         <span>2</span>
@@ -1543,14 +1543,14 @@ export default function ResultsDashboard({
                 <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} space-y-3`}>
                   <div className="flex items-baseline justify-between">
                     <div>
-                      <span className={`${FONT.display} text-2xl font-bold ${TEXT.primary} tracking-tight`}>
+                      <span className={`${FONT.display} text-2xl font-bold tabular-nums ${TEXT.primary} tracking-tight`}>
                         {formatWeightWithUnit(targetWeightVal, weightUnit)}
                       </span>
-                      <span className={`text-xs ${TEXT.secondary} ml-2`}>
+                      <span className={`text-xs tabular-nums ${TEXT.secondary} ml-2`}>
                         ({formattedDeltaWeight})
                       </span>
                     </div>
-                    <span className={`${FONT.mono} text-xs font-semibold ${
+                    <span className={`${FONT.body} text-xs font-semibold tabular-nums ${
                       protocolRisk.status === "unsafe"
                         ? COLOR.danger.text
                         : protocolRisk.status === "aggressive"
@@ -1576,7 +1576,7 @@ export default function ResultsDashboard({
                         style={{ accentColor: "var(--slider-accent)" }}
                         aria-label="Customize Target Bodyweight"
                       />
-                      <div className={`flex justify-between text-[11px] font-sans ${TEXT.disabled}`}>
+                      <div className={`flex justify-between text-[11px] font-sans tabular-nums ${TEXT.disabled}`}>
                         <span>{formatWeightWithUnit(customMinWeight, weightUnit)}</span>
                         <span>Safe BMI: 18.5 – 32.0</span>
                         <span>{formatWeightWithUnit(customMaxWeight, weightUnit)}</span>

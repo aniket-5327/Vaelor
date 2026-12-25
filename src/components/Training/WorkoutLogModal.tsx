@@ -275,7 +275,7 @@ export function WorkoutLogModal({
           <div className="flex flex-col min-w-0">
             <span className={`text-sm font-semibold ${TEXT.primary} truncate`}>{exercise.name}</span>
             {step === "load" && (
-              <span className={`text-xs ${COLOR.info.text} font-medium tracking-wide`}>
+              <span className={`text-xs ${COLOR.info.text} font-medium tracking-wide tabular-nums`}>
                 Set {currentSetIndex + 1} of {setsPerformed}
               </span>
             )}
@@ -299,7 +299,7 @@ export function WorkoutLogModal({
                   <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>
                     {isStale ? "Paused" : isCalibrated ? "Recommended" : "Calibrating"}
                   </span>
-                  <span className={`text-2xl font-semibold ${TEXT.primary}`}>
+                  <span className={`text-2xl font-semibold ${TEXT.primary} tabular-nums`}>
                     {isStale
                       ? "Refresh logs"
                       : isCalibrated
@@ -369,7 +369,7 @@ export function WorkoutLogModal({
                 <span className={`text-[10px] uppercase font-bold tracking-[0.15em] ${TEXT.tertiary}`}>
                   Previous Load
                 </span>
-                <p className={`text-xs ${TEXT.secondary} leading-relaxed font-mono`}>
+                <p className={`text-xs ${TEXT.secondary} leading-relaxed ${FONT.body} tabular-nums`}>
                   {lastLogWithLoads.setLoads!.map((w, i) => `Set ${i + 1}: ${formatExerciseSetLoad(w, loadMeta, weightUnit)}`).join(" · ")}
                 </p>
               </div>
@@ -415,7 +415,7 @@ export function WorkoutLogModal({
           /* Step 2: Sequential One-Slider Load Entry */
           <div className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-6">
             <div className="flex flex-col items-center justify-center gap-1.5 py-4">
-              <span className={`text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
+              <span className={`text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold tabular-nums`}>
                 Set {currentSetIndex + 1} {loadMeta.loadPrompt}
               </span>
               <span className={`${FONT.display} text-5xl font-semibold ${TEXT.primary} tabular-nums`}>
@@ -423,7 +423,7 @@ export function WorkoutLogModal({
                   ? `+${formatSingleLoad(currentLoad, weightUnit)}`
                   : formatSingleLoad(currentLoad, weightUnit)}
               </span>
-              <span className={`text-xs ${TEXT.tertiary}`}>
+              <span className={`text-xs ${TEXT.tertiary} tabular-nums`}>
                 {loadMeta.behavior === "dumbbell"
                   ? `(each hand) · ${formatSetCount(setsPerformed)} total`
                   : loadMeta.behavior === "bodyweight_plus_load"
@@ -456,7 +456,7 @@ export function WorkoutLogModal({
                   type="button"
                   onClick={() => updateCurrentLoadFromDisplay(currentDisplayLoad - displayStep)}
                   disabled={currentDisplayLoad <= 0}
-                  className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold shrink-0`}
+                  className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold tabular-nums shrink-0`}
                 >
                   -{displayStep}
                 </button>
@@ -476,13 +476,13 @@ export function WorkoutLogModal({
                   type="button"
                   onClick={() => updateCurrentLoadFromDisplay(currentDisplayLoad + displayStep)}
                   disabled={currentDisplayLoad >= effectiveMaxDisplay}
-                  className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold shrink-0`}
+                  className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold tabular-nums shrink-0`}
                 >
                   +{displayStep}
                 </button>
               </div>
 
-              <div className="flex justify-between text-[11px] text-[var(--text-disabled)] px-1">
+              <div className="flex justify-between text-[11px] text-[var(--text-disabled)] tabular-nums px-1">
                 <span>0.0 {weightUnit}</span>
                 <span>{(effectiveMaxDisplay / 2).toFixed(1)} {weightUnit}</span>
                 <span>{effectiveMaxDisplay.toFixed(1)} {weightUnit}</span>
@@ -607,7 +607,7 @@ export function WorkoutLogModal({
                     </p>
                     <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex items-center justify-between`}>
                       <span className={`text-xs uppercase tracking-wide ${TEXT.tertiary}`}>Calibration Progress</span>
-                      <span className={`text-sm font-semibold ${COLOR.info.text}`}>
+                      <span className={`text-sm font-semibold ${COLOR.info.text} tabular-nums`}>
                         Day {recoveryData?.calibrationProgressDays ?? 0} of {recoveryData?.calibrationRequiredDays ?? 7}
                       </span>
                     </div>

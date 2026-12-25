@@ -115,7 +115,7 @@ export function NumericInput({ value, onChange, allowDecimals = false, className
       onChange={handleChange}
       onFocus={handleFocus}
       onBlur={handleBlur}
-      className={className}
+      className={className ? `tabular-nums ${className}` : "tabular-nums"}
     />
   );
 }

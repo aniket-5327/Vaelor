@@ -386,7 +386,7 @@ export function WeeklyReportScreen({
           >
             <div className="flex flex-col min-w-0">
               <span className={`${FONT.body} text-sm font-medium ${TEXT.secondary}`}>{formatWeekReportLabel(currentSnapshot)}</span>
-              <span className={TYPE.body.secondary}>
+              <span className={`${TYPE.body.secondary} tabular-nums`}>
                 {currentSnapshot.dayRange} · Completed week (Mon–Sun)
                 {currentSnapshot.isPartialWeek && " • Partial Initial Week"}
               </span>
@@ -680,7 +680,7 @@ export function WeeklyReportScreen({
                       style={{ width: `${Math.min(100, Math.max(0, factor.score))}%` }}
                     />
                   </div>
-                  <span className={TYPE.body.secondary}>{factor.sub}</span>
+                  <span className={`${TYPE.body.secondary} tabular-nums`}>{factor.sub}</span>
                 </div>
               );
             })}

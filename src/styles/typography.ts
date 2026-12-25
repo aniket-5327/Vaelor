@@ -85,25 +85,26 @@ export const TYPE = {
  * DS v2 — Canonical Numerical Typography System
  *
  * Distinct roles for dominant, secondary, compact, inline, unit, and denominator
- * numbers. Guarantees constant-width tabular figures (`tabular-nums`) to prevent
- * layout jitter during animations, counter ticks, and state transitions.
+ * numbers. Guarantees constant-width tabular lining figures (`tabular-nums
+ * lining-nums`) to prevent layout jitter during animations, counter ticks, and
+ * state transitions.
  */
 export const NUMERIC = {
   // Dominant hero metric (Today's calories, major recovery score)
-  hero: "font-heading font-bold text-4xl sm:text-5xl text-[var(--text-primary)] tracking-tight leading-none tabular-nums",
+  hero: "font-heading font-bold text-4xl sm:text-5xl text-[var(--text-primary)] tracking-tight leading-none tabular-nums lining-nums",
 
   // Secondary prominent readouts (Macronutrient grams, weekly pace, prominent modal values)
-  secondary: "font-heading font-semibold text-2xl sm:text-3xl text-[var(--text-primary)] tracking-tight leading-tight tabular-nums",
+  secondary: "font-heading font-semibold text-2xl sm:text-3xl text-[var(--text-primary)] tracking-tight leading-tight tabular-nums lining-nums",
 
   // Compact card metrics (Bento diagnostics, supporting metric trio: TDEE, FFMI, BMI, %, count)
-  compact: "font-heading font-semibold text-xl sm:text-2xl text-[var(--text-primary)] tracking-tight leading-none tabular-nums",
+  compact: "font-heading font-semibold text-xl sm:text-2xl text-[var(--text-primary)] tracking-tight leading-none tabular-nums lining-nums",
 
   // Embedded numbers in body text, sentences, or badges (stands out via weight + contrast, not color alone)
-  inline: "font-sans font-bold text-[var(--text-primary)] tabular-nums",
+  inline: "font-sans font-bold text-[var(--text-primary)] tabular-nums lining-nums",
 
   // Units (kcal, g, %, kg, kg/wk) — visually secondary, muted contrast, baseline-aligned
   unit: "font-sans text-xs sm:text-sm font-medium text-[var(--text-tertiary)] tracking-normal ml-1 select-none inline-block align-baseline",
 
   // Denominators (/ 2,400 kcal, / 4 sessions) — intermediate contrast between value and unit
-  denominator: "font-sans text-sm sm:text-base font-medium text-[var(--text-secondary)] tracking-tight ml-1",
+  denominator: "font-sans text-sm sm:text-base font-medium text-[var(--text-secondary)] tracking-tight ml-1 tabular-nums lining-nums",
 } as const;

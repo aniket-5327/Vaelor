@@ -48,6 +48,7 @@ import { UsageLimitSheet } from "../UsageLimitSheet";
 import { COLOR, SURFACE, BORDER, TEXT } from "../../styles/colors";
 import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../../styles/radii";
 import { FONT, TYPE } from "../../styles/typography";
+import { button } from "../../styles/buttons";
 
 const BARCODE_LS_PREFIX = "vaelor_barcode_";
 const BARCODE_LOCAL_RECORD_REGEX = /^vaelor_barcode_[0-9]{8,14}$/;
@@ -1108,7 +1109,7 @@ export function BarcodeScannerWorkspace({
             <button
               type="button"
               onClick={onSwitchToManual}
-              className={`mt-2 py-2 px-3.5 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} ${COLOR.intelligence.text} text-xs font-semibold uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all`}
+              className={`mt-2 py-2 px-3.5 ${RADIUS.md} ${COLOR.warning.tint} border ${COLOR.warning.border} ${COLOR.warning.text} text-xs font-semibold uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all`}
             >
               Log Manually
             </button>
@@ -1153,7 +1154,7 @@ export function BarcodeScannerWorkspace({
         <button
           type="button"
           onClick={onSwitchToManual}
-          className={`w-full min-h-[44px] py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
+          className={`w-full ${button("primary", "md")} text-xs ${FONT.body} uppercase tracking-widest`}
         >
           Manual Entry
         </button>
@@ -1173,7 +1174,7 @@ export function BarcodeScannerWorkspace({
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-[var(--backdrop-scrim)]" />
             <div className={`relative z-[110] w-full max-w-xs bg-[var(--bg-surface)] border border-[var(--border-default)] ${CARD_RADIUS} p-6 shadow-[var(--shadow-raised)] flex flex-col items-center justify-center gap-5`}>
-              <div className={`w-10 h-10 border-2 ${BORDER.default} border-t-[var(--color-intelligence)] ${RADIUS.full} animate-spin`} />
+              <div className={`w-10 h-10 border-2 ${BORDER.default} border-t-[var(--color-warning)] ${RADIUS.full} animate-spin`} />
               <span className={`${TEXT.primary} ${FONT.body} text-xs tracking-wider uppercase font-semibold`}>
                 Looking up product...
               </span>
@@ -1235,7 +1236,7 @@ export function BarcodeScannerWorkspace({
                 <button
                   type="button"
                   onClick={() => { setLookupTimedOut(false); onSwitchToManual(); }}
-                  className={`w-full min-h-[44px] py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
+                  className={`w-full ${button("primary", "md")} text-xs ${FONT.body} uppercase tracking-widest`}
                 >
                   Manual Entry
                 </button>
@@ -1300,7 +1301,7 @@ export function BarcodeScannerWorkspace({
                       setProductNotFound(false);
                       onSwitchToManual();
                     }}
-                    className={`w-full min-h-[44px] py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold`}
+                    className={`w-full ${button("primary", "md")} text-xs ${FONT.body} uppercase tracking-widest`}
                   >
                     Manual Entry
                   </button>
@@ -1354,7 +1355,7 @@ export function BarcodeScannerWorkspace({
                   {scannedProduct.name}
                 </h3>
                 {scannedProduct.hasServingSize ? (
-                  <span className={`text-xs ${TEXT.tertiary} font-light mt-0.5`}>
+                  <span className={`text-xs ${TEXT.tertiary} font-light mt-0.5 tabular-nums`}>
                     {(() => {
                       const cleanDisplay = cleanServingDisplay(scannedProduct.servingSizeDisplay);
                       const hasGram = cleanDisplay.toLowerCase().includes("g") || cleanDisplay.toLowerCase().includes("oz") || cleanDisplay.toLowerCase().includes("ml");
@@ -1382,7 +1383,7 @@ export function BarcodeScannerWorkspace({
                     { label: "Fat", value: scannedPreview ? formatScore(scannedPreview.fat) : "—", unit: "g", color: COLOR.warning.text },
                   ].map((m) => (
                     <div key={m.label} className={`flex flex-col items-center gap-0.5 bg-[var(--recessed-chip)] ${RADIUS.md} py-2 px-1`}>
-                      <span className={`text-sm font-semibold leading-none ${m.color}`}>{m.value}</span>
+                      <span className={`text-sm font-semibold leading-none tabular-nums ${m.color}`}>{m.value}</span>
                       <span className={`text-xs ${TEXT.disabled} ${FONT.body} uppercase mt-1`}>{m.unit}</span>
                       <span className={`text-xs ${TEXT.disabled} ${FONT.body} uppercase tracking-wider mt-0.5`}>{m.label}</span>
                     </div>
@@ -1453,7 +1454,7 @@ export function BarcodeScannerWorkspace({
                   type="button"
                   disabled={!!scannedProduct.nutritionUnavailable || loggingScanned || scannedQtyInvalid || scannedOverLimits}
                   onClick={handleLogScannedProduct}
-                  className={`w-full min-h-[44px] py-3.5 text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold disabled:opacity-40 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white`}
+                  className={`w-full ${button("primary", "md")} text-xs ${FONT.body} uppercase tracking-widest`}
                 >
                   {loggingScanned ? "Logging…" : "Log Item"}
                 </button>

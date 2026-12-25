@@ -329,7 +329,7 @@ export function NutritionScreen({
                     Meal Templates
                   </span>
                 </div>
-                <span className={`${badge("neutral")} shrink-0`}>
+                <span className={`${badge("neutral")} shrink-0 tabular-nums`}>
                   {templates.length} Presets
                 </span>
               </div>
@@ -352,7 +352,7 @@ export function NutritionScreen({
           <div className="flex items-center gap-2">
             <SectionHeading asTitle variant="neutral">Today's Logged Meals</SectionHeading>
             {todayMeals.length > 0 && (
-              <span className={`${badge("success")} shrink-0`}>
+              <span className={`${badge("success")} shrink-0 tabular-nums`}>
                 {todayMeals.length}
               </span>
             )}

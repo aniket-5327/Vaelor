@@ -313,7 +313,7 @@ export function TemplateSessionModal({
           <div className="flex flex-col min-w-0">
             <span className={`text-sm font-semibold ${TEXT.primary} truncate`}>{template.name}</span>
             {step === "loads" && (
-              <span className={`text-xs ${COLOR.info.text} font-medium tracking-wide truncate`}>
+              <span className={`text-xs ${COLOR.info.text} font-medium tracking-wide truncate tabular-nums`}>
                 Exercise {currentActiveIdx + 1} of {activeIndicesWithLoads.length} · {currentItem?.exerciseName}
               </span>
             )}
@@ -339,7 +339,7 @@ export function TemplateSessionModal({
                   <div className="flex flex-col gap-0.5 min-w-0 flex-1">
                     <span className={`text-sm ${TEXT.primary} truncate`}>{item.exerciseName}</span>
                     {isPremium && (
-                      <span className={`text-xs ${TEXT.tertiary} ${FONT.body}`}>
+                      <span className={`text-xs ${TEXT.tertiary} ${FONT.body} tabular-nums`}>
                         {isStale
                           ? "Paused — refresh logs"
                           : isCalibrated
@@ -404,13 +404,13 @@ export function TemplateSessionModal({
             {subStep === "confirm" && currentHasPrev && currentLastLog ? (
               <div className="flex flex-col gap-5">
                 <div className="flex flex-col gap-1">
-                  <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.info.text} font-bold`}>
+                  <span className={`text-xs uppercase tracking-[0.15em] ${COLOR.info.text} font-bold tabular-nums`}>
                     Exercise {currentActiveIdx + 1} of {activeIndicesWithLoads.length}
                   </span>
                   <span className={`text-lg font-semibold ${TEXT.primary}`}>
                     {currentItem.exerciseName}
                   </span>
-                  <span className={`text-xs ${TEXT.tertiary}`}>
+                  <span className={`text-xs ${TEXT.tertiary} tabular-nums`}>
                     {formatSetCount(currentNumSets)} configured
                   </span>
                 </div>
@@ -419,7 +419,7 @@ export function TemplateSessionModal({
                   <span className={`text-[10px] uppercase font-bold tracking-[0.15em] ${TEXT.tertiary}`}>
                     Previous Load
                   </span>
-                  <p className={`text-xs ${TEXT.secondary} leading-relaxed font-mono`}>
+                  <p className={`text-xs ${TEXT.secondary} leading-relaxed ${FONT.body} tabular-nums`}>
                     {currentLastLog.setLoads!.map((w, i) => `Set ${i + 1}: ${formatExerciseSetLoad(w, currentLoadMeta, weightUnit)}`).join(" · ")}
                   </p>
                 </div>
@@ -478,7 +478,7 @@ export function TemplateSessionModal({
             ) : (
               <div className="flex flex-col gap-6">
                 <div className="flex flex-col items-center justify-center gap-1.5 py-3">
-                  <span className={`text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold`}>
+                  <span className={`text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold tabular-nums`}>
                     {currentItem.exerciseName} · Set {currentSetIdx + 1} of {currentNumSets}
                   </span>
                   <div className="flex items-baseline gap-1.5">
@@ -526,7 +526,7 @@ export function TemplateSessionModal({
                       type="button"
                       onClick={() => updateCurrentSetLoadFromDisplay(currentDisplayLoad - displayStep)}
                       disabled={currentDisplayLoad <= 0}
-                      className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold shrink-0`}
+                      className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold tabular-nums shrink-0`}
                     >
                       -{displayStep}
                     </button>
@@ -546,13 +546,13 @@ export function TemplateSessionModal({
                       type="button"
                       onClick={() => updateCurrentSetLoadFromDisplay(currentDisplayLoad + displayStep)}
                       disabled={currentDisplayLoad >= effectiveMaxDisplay}
-                      className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold shrink-0`}
+                      className={`w-12 h-10 ${RADIUS.md} border ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} hover:bg-[var(--surface-hover)] disabled:opacity-40 flex items-center justify-center transition-colors active:scale-[0.96] text-xs font-semibold tabular-nums shrink-0`}
                     >
                       +{displayStep}
                     </button>
                   </div>
 
-                  <div className="flex justify-between text-[11px] text-[var(--text-disabled)] px-1">
+                  <div className="flex justify-between text-[11px] text-[var(--text-disabled)] tabular-nums px-1">
                     <span>0.0 {weightUnit}</span>
                     <span>{(effectiveMaxDisplay / 2).toFixed(1)} {weightUnit}</span>
                     <span>{effectiveMaxDisplay.toFixed(1)} {weightUnit}</span>

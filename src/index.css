@@ -7,6 +7,14 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+/* DS v2 numeric alignment — pair tabular width with lining figures across all
+ * `tabular-nums` readouts so KPIs, timers, deltas, and chart ticks stay aligned. */
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+}
+
 /* ── Design System v2 — theme tokens ─────────────────────────────────────────
  * Dark values below are byte-identical to the pre-light-mode hardcoded tokens
  * in styles/*.ts — dark mode must render pixel-identically to before. Light
@@ -39,7 +47,7 @@
   --text-primary: #FFFFFF;
   --text-secondary: #D4D4D8;
   --text-tertiary: #A1A1AA;
-  --text-disabled: #71717A;
+  --text-disabled: #8A8A94;
   /* Long-form body copy (TYPE.body.base) — kept as zinc-200 in dark for pixel parity */
   --text-body: #E4E4E7;
 
@@ -57,9 +65,9 @@
   --surface-hover: rgba(255, 255, 255, 0.10);
 
   /* Borders */
-  --border-hairline: rgba(255, 255, 255, 0.05);
-  --border-default: rgba(255, 255, 255, 0.10);
-  --border-strong: rgba(255, 255, 255, 0.20);
+  --border-hairline: rgba(255, 255, 255, 0.07);
+  --border-default: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.24);
 
   /* Focus states (kept as separate ring/border vars since buttons and inputs
      used two different treatments even before light mode existed) */
@@ -250,7 +258,7 @@
 
   --text-primary: #0E0E12;
   --text-secondary: #46464F;
-  --text-tertiary: #74747F;
+  --text-tertiary: #676772;
   --text-disabled: #A4A4AE;
   /* Long-form body copy — strong contrast on the light canvas (~10:1) */
   --text-body: #3F3F46;
@@ -285,7 +293,7 @@
 
   --color-warning: #B45309;
   --color-warning-text: #B45309;
-  --color-warning-text-muted: rgba(180, 83, 9, 0.7);
+  --color-warning-text-muted: #B45309;
   --color-warning-hover: #92400E;
   --color-warning-tint: color-mix(in srgb, #B45309 9%, transparent);
   --color-warning-border: color-mix(in srgb, #B45309 22%, transparent);

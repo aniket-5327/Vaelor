@@ -934,7 +934,7 @@ export function ProgressScreen({
                   className="absolute left-0 right-0 z-0 pointer-events-none"
                   style={{ bottom: `${calorieGraphData.maxCals > 0 ? Math.min(100, (targetCals / calorieGraphData.maxCals) * 100) : 0}%` }} 
                 >
-                  <div className={`absolute -top-3.5 right-0 text-right font-sans tracking-widest text-[8px] ${TEXT.tertiary}`}>
+                  <div className={`absolute -top-3.5 right-0 text-right font-sans tracking-widest text-[8px] tabular-nums ${TEXT.tertiary}`}>
                     TARGET {roundedTargetCals}
                   </div>
                   <div className={`absolute top-0 left-0 right-0 border-t border-dashed ${BORDER.strong}`} />
@@ -981,7 +981,7 @@ export function ProgressScreen({
                                  : `${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`
                              }`}
                            >
-                             <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter ${isSelected ? `font-bold ${TEXT.primary}` : ''}`}>
+                             <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter tabular-nums ${isSelected ? `font-bold ${TEXT.primary}` : ''}`}>
                                {day.calories}
                              </span>
                            </motion.div>
@@ -991,7 +991,7 @@ export function ProgressScreen({
                             <div className={`w-3 h-1 rounded-full ${SURFACE.default} border ${BORDER.default} transition-all ${isSelected ? 'ring-1 ring-[var(--text-tertiary)]' : ''}`} />
                          )}
                          <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase transition-colors ${
-                           isSelected ? `${TEXT.primary} font-bold` : day.calories > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? `${TEXT.disabled} opacity-40` : TEXT.tertiary
+                           isSelected ? `${TEXT.primary} font-bold` : day.calories > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? TEXT.disabled : TEXT.tertiary
                          }`}>
                            {day.displayDate}
                          </span>
@@ -1004,7 +1004,7 @@ export function ProgressScreen({
             <div className={`mt-2 pt-4 border-t ${BORDER.hairline} flex flex-col gap-1.5`}>
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className={TYPE.label}>Intake-Based Theoretical Rate</span>
-                <span className={`${FONT.body} tracking-wide ${projectedWeightChange.startsWith('Log 5+') ? `text-xs ${TEXT.tertiary}` : `text-xs ${TEXT.primary}`}`}>
+                <span className={`${FONT.body} tracking-wide tabular-nums ${projectedWeightChange.startsWith('Log 5+') ? `text-xs ${TEXT.tertiary}` : `text-xs ${TEXT.primary}`}`}>
                   {projectedWeightChange}
                 </span>
               </div>
@@ -1133,13 +1133,19 @@ export function ProgressScreen({
                     return (
                       <>
                         <div className={`flex items-center gap-1.5 text-xs ${TEXT.primary} font-medium`}>
-                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-intelligence)] animate-pulse" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-primary)] animate-pulse" />
                           <span>{selectedDay.dayOfWeek} ({selectedDay.dateStr.slice(4, 10)})</span>
                         </div>
                         <div className={`flex items-center gap-2 text-xs font-semibold ${TEXT.primary} tabular-nums`}>
                           <span>{formatSleepTime(selectedDay.minutes)}</span>
                           {selectedDay.quality && (
-                            <span className={badge("intelligence")}>
+                            <span className={badge(
+                              selectedDay.quality === 'Optimal' || selectedDay.quality === 'Good'
+                                ? 'success'
+                                : selectedDay.quality === 'Fair'
+                                ? 'warning'
+                                : 'danger'
+                            )}>
                               {selectedDay.quality}
                             </span>
                           )}
@@ -1204,7 +1210,7 @@ export function ProgressScreen({
                     height: `${(120 / Math.max(540, sleepGraphData.maxMins)) * 100}%`,
                   }}
                 >
-                  <div className={`absolute bottom-0.5 right-0 text-right font-sans tracking-widest text-[8px] ${COLOR.success.text} pr-0.5`}>
+                  <div className={`absolute bottom-0.5 right-0 text-right font-sans tracking-widest text-[8px] tabular-nums ${COLOR.success.text} pr-0.5`}>
                     MIN 7h (7–9h)
                   </div>
                 </div>
@@ -1246,10 +1252,10 @@ export function ProgressScreen({
                           transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.35, delay: i * 0.035, ease: [0.16, 1, 0.3, 1] }}
                           style={{ transformOrigin: 'bottom', height: `${heightPct}%` }}
                           className={`w-full max-w-[12px] sm:max-w-[16px] lg:max-w-[20px] rounded-t-sm transition-all duration-300 relative flex justify-center ${
-                            isSelected ? 'ring-2 ring-[var(--color-intelligence)] shadow-[0_0_15px_var(--color-intelligence-ring)]' : 'group-hover:scale-105'
+                            isSelected ? 'ring-2 ring-[var(--text-primary)] shadow-[0_0_15px_var(--glow-white)]' : 'group-hover:scale-105'
                           } ${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`}
                         >
-                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter ${isSelected ? `font-bold ${TEXT.primary}` : ''}`}>
+                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter tabular-nums ${isSelected ? `font-bold ${TEXT.primary}` : ''}`}>
                             {compactSleep}
                           </span>
                         </motion.div>
@@ -1259,7 +1265,7 @@ export function ProgressScreen({
                         <div className={`w-3 h-1 rounded-full ${SURFACE.default} border ${BORDER.default} transition-all ${isSelected ? 'ring-1 ring-[var(--text-tertiary)]' : ''}`} />
                       )}
                       <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase transition-colors ${
-                        isSelected ? `${TEXT.primary} font-bold` : day.minutes > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? `${TEXT.disabled} opacity-40` : TEXT.disabled
+                        isSelected ? `${TEXT.primary} font-bold` : day.minutes > 0 ? `${TEXT.primary} font-medium` : day.isFuture ? TEXT.disabled : TEXT.tertiary
                       }`}>
                         {day.dayOfWeek}
                       </span>
@@ -1301,7 +1307,7 @@ export function ProgressScreen({
                       <div className="flex justify-between items-center gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <Moon className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
-                          <span className={`text-sm ${TEXT.primary} font-medium truncate`}>
+                          <span className={`text-sm ${TEXT.primary} font-medium truncate tabular-nums`}>
                             {new Date(log.timestamp).toLocaleDateString()} · {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
@@ -1391,12 +1397,12 @@ export function ProgressScreen({
                   type="button"
                   onClick={() => navigate(`${basePath}dashboard`)}
                   aria-label={`${weightPlanBadge.label}. Tap to adjust timeline on Dashboard`}
-                  className={`${badge("neutral")} cursor-pointer hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap`}
+                  className={`${badge("neutral")} cursor-pointer hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap tabular-nums`}
                 >
                   {weightPlanBadge.label}
                 </button>
               ) : (
-                <span className={`${badge("neutral")} whitespace-nowrap`}>
+                <span className={`${badge("neutral")} whitespace-nowrap tabular-nums`}>
                   {weightPlanBadge.label}
                 </span>
               )}
@@ -1417,7 +1423,7 @@ export function ProgressScreen({
             </button>
           </div>
           {currentWeekWeighIns > 0 && currentWeekWeighIns < 3 && (
-            <p className={`text-xs ${TEXT.tertiary} -mt-1.5`}>
+            <p className={`text-xs ${TEXT.tertiary} -mt-1.5 tabular-nums`}>
               {currentWeekWeighIns} {currentWeekWeighIns === 1 ? "day" : "days"} logged this week · log 3+ for trend (same-day entries are averaged)
             </p>
           )}
@@ -1513,7 +1519,7 @@ export function ProgressScreen({
                       bottom: `${weightGraphData.maxW === weightGraphData.minW ? 50 : 10 + Math.max(0, Math.min(1, (biomechanics.targetWeight - weightGraphData.minW) / (weightGraphData.maxW - weightGraphData.minW))) * 90}%`
                     }}
                   >
-                    <div className={`absolute -top-3.5 right-0 text-right font-sans tracking-widest text-[8px] ${TEXT.tertiary} pr-1`}>
+                    <div className={`absolute -top-3.5 right-0 text-right font-sans tracking-widest text-[8px] tabular-nums ${TEXT.tertiary} pr-1`}>
                       GOAL {formatWeightPref(biomechanics.targetWeight)}
                     </div>
                     <div className={`absolute top-0 left-0 right-0 border-t border-dashed ${BORDER.strong}`} />
@@ -1559,7 +1565,7 @@ export function ProgressScreen({
                     >
                       {bucket.weight > 0 ? (
                         <div className="relative w-full flex flex-col items-center justify-end" style={{ height: `${heightPct}%` }}>
-                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter pointer-events-none ${isSelected ? `font-bold ${TEXT.primary}` : ''}`}>
+                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter tabular-nums pointer-events-none ${isSelected ? `font-bold ${TEXT.primary}` : ''}`}>
                             {compactWeight}
                           </span>
                           <motion.div
@@ -1579,14 +1585,14 @@ export function ProgressScreen({
                       ) : (
                         <div className={`w-3 h-1 rounded-full ${SURFACE.default} border ${BORDER.default} transition-all ${isSelected ? 'ring-1 ring-[var(--text-tertiary)]' : ''}`} />
                       )}
-                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase whitespace-nowrap tracking-tight transition-colors ${
+                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase whitespace-nowrap tracking-tight tabular-nums transition-colors ${
                         isSelected
                           ? `${TEXT.primary} font-bold`
                           : bucket.isCurrentWeek
                           ? `${TEXT.primary} font-semibold`
                           : bucket.weight > 0
                           ? `${TEXT.primary} font-medium`
-                          : `${TEXT.disabled} opacity-40`
+                          : TEXT.disabled
                       }`}>
                         {bucket.weekLabel}
                       </span>
@@ -1629,7 +1635,7 @@ export function ProgressScreen({
                       <div className="flex justify-between items-center gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <Scale className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
-                          <span className={`text-sm ${TEXT.primary} font-medium truncate`}>
+                          <span className={`text-sm ${TEXT.primary} font-medium truncate tabular-nums`}>
                             {new Date(log.timestamp).toLocaleDateString()} · {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>

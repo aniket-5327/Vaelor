@@ -171,7 +171,7 @@ export function WorkoutTemplateBuilder({ onSave, onCancel }: WorkoutTemplateBuil
 
           {builderItems.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              <label className={`text-xs uppercase font-sans tracking-[0.15em] ${TEXT.disabled}`}>
+              <label className={`text-xs uppercase font-sans tracking-[0.15em] tabular-nums ${TEXT.disabled}`}>
                 Exercises · {builderItems.length}/{ITEMS_MAX}
               </label>
               <div className="flex flex-col gap-1.5">
@@ -179,7 +179,7 @@ export function WorkoutTemplateBuilder({ onSave, onCancel }: WorkoutTemplateBuil
                   <div key={i} className={`flex items-center gap-3 px-3.5 py-2.5 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
                     <div className="flex flex-col gap-0.5 flex-1 min-w-0">
                       <span className={`text-xs ${TEXT.primary} truncate`}>{item.exerciseName}</span>
-                      <span className={`text-xs ${TEXT.tertiary} font-sans`}>{formatSetCount(item.targetSets)}</span>
+                      <span className={`text-xs ${TEXT.tertiary} font-sans tabular-nums`}>{formatSetCount(item.targetSets)}</span>
                     </div>
                     <button onClick={() => handleRemoveItem(i)} className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2 shrink-0`}>
                       <Trash2 className="w-3.5 h-3.5" />
@@ -204,7 +204,7 @@ export function WorkoutTemplateBuilder({ onSave, onCancel }: WorkoutTemplateBuil
                 </button>
               </div>
               <div className="flex flex-col gap-1">
-                <label className={`text-xs uppercase font-sans tracking-widest ${TEXT.disabled}`}>
+                <label className={`text-xs uppercase font-sans tracking-widest tabular-nums ${TEXT.disabled}`}>
                   Target Sets (1–{WORKOUT_TEMPLATE_MAX_SETS})
                 </label>
                 <input

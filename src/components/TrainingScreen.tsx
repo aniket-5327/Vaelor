@@ -198,7 +198,7 @@ export function TrainingScreen({
                 <div className={`w-8 h-8 ${RADIUS.md} ${COLOR.info.tint} border ${COLOR.info.border} flex items-center justify-center shrink-0`}>
                   <Dumbbell className={`w-4 h-4 ${COLOR.info.text}`} />
                 </div>
-                <span className={CARD_HEADING}>
+                <span className={`${CARD_HEADING} tabular-nums`}>
                   {isStale
                     ? "Training Hub · Paused"
                     : isCalibrated
@@ -230,7 +230,7 @@ export function TrainingScreen({
               </span>
             </div>
 
-            <p className={`text-xs ${TEXT.secondary} leading-relaxed`}>
+            <p className={`text-xs ${TEXT.secondary} leading-relaxed tabular-nums`}>
               {isStale
                 ? "Paused — refresh sleep & food logs to resume personalized set recommendations."
                 : isCalibrated

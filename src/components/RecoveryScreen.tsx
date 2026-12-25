@@ -238,7 +238,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
 
   // Adaptive-review severity -> DS v2 semantic badge variant & human-readable pill labels.
   const severityBadge: BadgeVariant =
-    review.severity === 'GREEN' ? 'intelligence' :
+    review.severity === 'GREEN' ? 'success' :
     review.severity === 'AMBER' ? 'warning' :
     review.severity === 'RED' ? 'danger' : 'neutral';
   const severityPill =
@@ -253,7 +253,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
     'Insufficient data';
 
   const readinessBadgeVariant: BadgeVariant =
-    trainingIntelligence.readinessState === 'progress' ? 'intelligence' :
+    trainingIntelligence.readinessState === 'progress' ? 'success' :
     trainingIntelligence.readinessState === 'reduce_fatigue' ? 'warning' :
     trainingIntelligence.readinessState === 'recover' ? 'danger' :
     'neutral';
@@ -275,7 +275,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
     if (lower.includes(': 0%')) {
       return <AlertCircle className={`w-3.5 h-3.5 shrink-0 ${COLOR.warning.text}`} />;
     }
-    return <Check className={`w-3.5 h-3.5 shrink-0 ${COLOR.intelligence.text}`} />;
+    return <Check className={`w-3.5 h-3.5 shrink-0 ${COLOR.success.text}`} />;
   };
 
   return (
@@ -637,7 +637,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               <div className="flex flex-col gap-0.5 flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <span className={`${FONT.body} text-sm font-semibold ${TEXT.primary} truncate`}>Primary Limiter</span>
-                  <span className={`${badge("intelligence")} shrink-0`}>
+                  <span className={`${badge("neutral")} shrink-0`}>
                     {progressExplanation.primaryDriver}
                   </span>
                 </div>
@@ -737,7 +737,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className={TYPE.label}>Primary Limiter</h3>
-                    <span className={badge(progressExplanation.confidence === 'High' ? 'intelligence' : progressExplanation.confidence === 'Medium' ? 'warning' : 'neutral')}>
+                    <span className={badge(progressExplanation.confidence === 'High' ? 'success' : progressExplanation.confidence === 'Medium' ? 'warning' : 'neutral')}>
                       {progressExplanation.confidence} confidence
                     </span>
                   </div>
@@ -749,7 +749,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 <div className={`space-y-3 border-t ${BORDER.hairline} pt-5`}>
                   <div className="flex items-center justify-between gap-2">
                     <h3 className={TYPE.label}>Calorie ↔ Weight Analysis</h3>
-                    <span className={badge(progressDiagnosis.confidence === 'High' ? 'intelligence' : progressDiagnosis.confidence === 'Medium' ? 'warning' : 'neutral')}>
+                    <span className={badge(progressDiagnosis.confidence === 'High' ? 'success' : progressDiagnosis.confidence === 'Medium' ? 'warning' : 'neutral')}>
                       {progressDiagnosis.confidence} confidence
                     </span>
                   </div>
@@ -896,7 +896,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                     <div className={`p-4 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
                       <span className={TYPE.label}>Nutrition Support</span>
                       <span className={`${FONT.body} text-xs font-semibold ${
-                        trainingIntelligence.nutritionSupport === 'adequate' ? `${COLOR.intelligence.text} capitalize` :
+                        trainingIntelligence.nutritionSupport === 'adequate' ? `${COLOR.success.text} capitalize` :
                         trainingIntelligence.nutritionSupport === 'inadequate' ? `${COLOR.warning.text} capitalize` : TEXT.tertiary
                       }`}>
                         {!trainingIntelligence.nutritionSupport || trainingIntelligence.nutritionSupport === 'unknown'
@@ -1005,7 +1005,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                       {review.recommendationText}
                     </span>
                     {hasCalorieDelta && (
-                      <span className={TYPE.body.secondary}>
+                      <span className={`${TYPE.body.secondary} tabular-nums`}>
                         Adjust from {review.currentCalories} kcal ({review.recommendedCalories > review.currentCalories ? `+${review.recommendedCalories - review.currentCalories}` : review.recommendedCalories - review.currentCalories} kcal)
                       </span>
                     )}
@@ -1137,7 +1137,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                   <span className={`${FONT.body} text-xs font-semibold ${COLOR.warning.text}`}>
                     Current Status
                   </span>
-                  <p className={`${TYPE.body.base} leading-relaxed`}>
+                  <p className={`${TYPE.body.base} leading-relaxed tabular-nums`}>
                     {recoveryData.warnings.length === 0
                       ? "No active recovery alerts. Monitored markers are tracking within expected ranges."
                       : `Showing ${recoveryData.warnings.length} of ${recoveryData.totalWarningsCount} active alert${recoveryData.totalWarningsCount === 1 ? "" : "s"}. Review each card for specific actions.`}
@@ -1197,7 +1197,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                   {FACTOR_DETAILS[expandedFactor].rows.map((row) => (
                     <div key={row.label} className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline}`}>
                       <span className={TYPE.label}>{row.label}</span>
-                      <span className={`block mt-1 ${TYPE.body.emphasis}`}>{row.value}</span>
+                      <span className={`block mt-1 tabular-nums ${TYPE.body.emphasis}`}>{row.value}</span>
                     </div>
                   ))}
                 </div>
