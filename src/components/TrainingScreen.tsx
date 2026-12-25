@@ -14,9 +14,10 @@ import { Search, LayoutTemplate, History, ChevronRight, ChevronDown, Plus, Lock,
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { ELEVATION } from "../styles/elevation";
-import { FONT } from "../styles/typography";
+import { FONT, TYPE, NUMERIC } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
 import { button } from "../styles/buttons";
+import { badge } from "../styles/badges";
 import { Exercise, OnboardingAnswers, WorkoutLog, SubscriptionState, type ActiveProtocol } from "../types";
 import { WorkoutTemplate } from "../utils/workoutTemplates";
 import { isPremiumAccess } from "../utils/subscription";
@@ -54,6 +55,7 @@ interface TrainingScreenProps {
 type Flow = "search" | "templates" | "recent" | null;
 
 const EASE = [0.16, 1, 0.3, 1] as const;
+const CARD_HEADING = `${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary}`;
 
 export function TrainingScreen({
   answers,
@@ -102,22 +104,28 @@ export function TrainingScreen({
     setFlow(null);
   };
 
+  const isCalibrated = Boolean(recoveryData?.calibrationComplete);
+  const calibrationProgress = recoveryData?.calibrationProgressDays ?? 0;
+  const calibrationRequired = recoveryData?.calibrationRequiredDays ?? 7;
+
   return (
     <div
-      className={`w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${FONT.body} relative`}
+      className={`@container flex flex-col w-full h-full overflow-y-auto ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative`}
       onScroll={onScroll}
-      style={{ paddingBottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
     >
-      <AmbientPageGlow variant="training" />
+      <AmbientPageGlow variant="dashboard" />
 
-      {/* ── Header ── */}
-      <div className={`${LAYOUT.screenGutter} pt-10 pb-8 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full relative z-10`}>
-        <div className="space-y-1">
+      <div
+        className={`${LAYOUT.screenGutter} space-y-6 relative z-10`}
+        style={{ paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}
+      >
+        {/* ── Header ── */}
+        <div className="pt-2 pb-1 pr-12">
           <motion.h1
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: EASE }}
-            className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary} mb-2`}
+            className={`${TYPE.heading.title} sm:text-3xl`}
           >
             Training
           </motion.h1>
@@ -125,67 +133,70 @@ export function TrainingScreen({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.1, ease: EASE }}
-            className={`${FONT.body} text-sm ${TEXT.secondary}`}
+            className={`${TYPE.body.secondary} mt-1.5`}
           >
             Log training sessions and see set recommendations built from your biometrics.
           </motion.p>
         </div>
-      </div>
-
-      {/* ── Main content ── */}
-      <div className={`${LAYOUT.screenGutter} pt-0 flex flex-col ${LAYOUT.stackGap} max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full relative z-10`}>
 
         {/* ── Training Hub hero card / Calibration Banner ── */}
-        {!recoveryData?.calibrationComplete ? (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
-            className={`${CARD_RADIUS} border ${COLOR.info.border} ${COLOR.info.tint} ${LAYOUT.cardPadding} flex items-start gap-4 relative overflow-hidden`}
-          >
-            <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-[var(--color-info-tint)] to-transparent border ${COLOR.info.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_var(--icon-badge-glow-info-soft)] relative z-10`}>
-              <Dumbbell className={`w-5 h-5 ${COLOR.info.text}`} />
-            </div>
-            <div className="flex flex-col gap-1.5 min-w-0 pt-0.5 relative z-10 flex-1">
-              <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-info)]`}>
-                Calibrating Training Volume: Day {recoveryData?.calibrationProgressDays ?? 0}/{recoveryData?.calibrationRequiredDays ?? 7}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
+          className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 sm:p-6 space-y-5 relative overflow-hidden`}
+        >
+          {/* Subtle top-edge accent bar */}
+          <div className="absolute inset-x-0 top-0 h-[2px] pointer-events-none z-20 bg-[var(--color-info-border)] shadow-[0_2px_10px_var(--color-info-border)]" />
+          {/* Subtle downward gradient bleed from top edge */}
+          <div className="absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-25 bg-gradient-to-b from-[var(--color-info-tint)] to-transparent" />
+
+          <div className="relative z-10 space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Dumbbell className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+                <span className={CARD_HEADING}>
+                  {isCalibrated
+                    ? "Training Hub"
+                    : `Calibrating Training Volume: Day ${calibrationProgress}/${calibrationRequired}`}
+                </span>
+              </div>
+              <span className={`${badge(isCalibrated ? "info" : "neutral")} shrink-0`}>
+                {isCalibrated ? "Ready" : "Calibrating"}
               </span>
-              <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
-                Recommendations unlock after 7 consecutive days of complete nutrition and sleep tracking.
-              </p>
             </div>
-          </motion.div>
-        ) : (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
-            className={`${CARD_RADIUS} border ${COLOR.info.border} ${COLOR.info.tint} ${LAYOUT.cardPadding} flex items-start gap-4 relative overflow-hidden`}
-          >
-            <div className="absolute inset-0 bg-gradient-to-br from-[var(--card-sheen-info)] to-transparent pointer-events-none" />
-            <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-[var(--color-info-tint)] to-transparent border ${COLOR.info.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_var(--icon-badge-glow-info-soft)] relative z-10`}>
-              <Dumbbell className={`w-5 h-5 ${COLOR.info.text}`} />
-            </div>
-            <div className="flex flex-col gap-2 min-w-0 pt-0.5 relative z-10 flex-1">
-              <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${COLOR.info.text} font-bold drop-shadow-[0_0_8px_var(--icon-badge-glow-info)]`}>
-                Training Hub
+
+            <div className="flex items-baseline flex-wrap gap-x-2">
+              <span className={NUMERIC.hero}>
+                {isCalibrated ? workoutLogs.length : calibrationProgress}
               </span>
-              <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
-                Log training sessions, browse your templates, and see set recommendations built from your biometrics.
-              </p>
+              <span className={`${NUMERIC.denominator} !text-[var(--text-primary)] font-semibold`}>
+                {isCalibrated
+                  ? workoutLogs.length === 1
+                    ? "session logged"
+                    : "sessions logged"
+                  : `/ ${calibrationRequired} days`}
+              </span>
             </div>
-          </motion.div>
-        )}
+
+            <p className={`text-xs ${TEXT.secondary} leading-relaxed`}>
+              {isCalibrated
+                ? "Log training sessions, browse your templates, and see set recommendations built from your biometrics."
+                : "Recommendations unlock after 7 consecutive days of complete nutrition and sleep tracking."}
+            </p>
+          </div>
+        </motion.div>
 
         {/* ── Action cards ── */}
-        <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-3">
         {[
-          { key: "search" as const, Icon: Search, title: "Search Workout", subtitle: "Find an exercise and log your sets", locked: false },
-          { key: "templates" as const, Icon: LayoutTemplate, title: "Workout Templates", subtitle: "Save training-day splits like Chest Day", locked: !isPremium },
-          { key: "recent" as const, Icon: History, title: "Recent Workouts", subtitle: "Review and re-log past sessions", locked: false },
+          { key: "search" as const, Icon: Search, title: "Search Workout", subtitle: "Find an exercise and log your sets", cta: "Open Search", locked: false },
+          { key: "templates" as const, Icon: LayoutTemplate, title: "Workout Templates", subtitle: "Save training-day splits like Chest Day", cta: !isPremium ? "Unlock Templates" : "Manage Templates", locked: !isPremium },
+          { key: "recent" as const, Icon: History, title: "Recent Workouts", subtitle: "Review and re-log past sessions", cta: "View History", locked: false },
         ].map((action, i) => (
           <motion.button
             key={action.key}
+            type="button"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: EASE, delay: 0.16 + i * 0.07 }}
@@ -193,18 +204,27 @@ export function TrainingScreen({
               if (action.key === "templates" && !isPremium) setTemplatesLocked(true);
               else setFlow(action.key);
             }}
-            className={`flex items-center gap-4 w-full ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:${BORDER.strong} ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-all duration-150`}
+            className={`flex flex-col justify-between w-full ${SURFACE.default} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)] ${CARD_RADIUS} p-4 text-left active:scale-[0.985] transition-[transform,background-color,border-color] duration-150 ease-out group`}
           >
-            <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.info.tint} border ${COLOR.info.border} flex items-center justify-center shrink-0`}>
-              <action.Icon className={COLOR.info.text} style={{ width: "18px", height: "18px" }} />
+            <div className="flex items-center justify-between gap-2 w-full mb-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <action.Icon className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+                <span className={`${FONT.display} text-base font-semibold ${TEXT.primary} truncate`}>
+                  {action.title}
+                </span>
+              </div>
+              {action.locked && (
+                <span className={`${badge("premium")} shrink-0`}>
+                  <Lock className="w-3 h-3" />
+                  Plus
+                </span>
+              )}
             </div>
-            <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-              <span className={`text-sm font-semibold ${TEXT.primary} leading-snug tracking-wide`}>{action.title}</span>
-              <span className={`text-xs ${TEXT.tertiary} leading-snug`}>{action.subtitle}</span>
+            <p className={`${TYPE.body.secondary} flex-1`}>{action.subtitle}</p>
+            <div className={`w-full flex items-center justify-between p-3 mt-4 ${RADIUS.md} ${SURFACE.subtle} group-hover:bg-[var(--surface-hover)] border ${BORDER.default} group-hover:border-[var(--border-strong)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}>
+              <span>{action.cta}</span>
+              <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5 transition-all shrink-0`} />
             </div>
-            {action.locked
-              ? <Lock className={`w-3.5 h-3.5 ${COLOR.premium.text} shrink-0`} />
-              : <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} shrink-0`} />}
           </motion.button>
         ))}
         </div>
@@ -310,12 +330,12 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, 
         style={{ maxHeight: "min(80vh, 560px)" }}
       >
         <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
-          <SectionHeading variant="training">
-            Workout Templates · {templates.length}/10
+          <SectionHeading asTitle variant="neutral">
+            Workout Templates · <span className="tabular-nums">{templates.length}/10</span>
           </SectionHeading>
           <button
             onClick={onCancel}
-            className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+            className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
           >
             <X className="w-4 h-4" />
           </button>
@@ -326,7 +346,7 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, 
             <p className={`text-xs ${TEXT.tertiary} text-center py-8`}>No templates yet.</p>
           ) : (
             templates.map((t) => (
-              <div key={t.id} className={`${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} p-3.5`}>
+              <div key={t.id} className={`${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} p-4`}>
                 <div className="flex items-center justify-between gap-2">
                   <button
                     onClick={() => setExpandedId(expandedId === t.id ? null : t.id)}
@@ -337,11 +357,11 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, 
                       : <ChevronRight className={`w-3.5 h-3.5 ${TEXT.tertiary} shrink-0`} />
                     }
                     <span className={`text-sm font-semibold ${TEXT.primary} truncate`}>{t.name}</span>
-                    <span className={`text-xs ${TEXT.disabled} shrink-0`}>{t.items.length} exercises</span>
+                    <span className={`text-xs ${TEXT.disabled} shrink-0 tabular-nums`}>{t.items.length} exercises</span>
                   </button>
                   <button
                     onClick={() => setConfirmingId(confirmingId === t.id ? null : t.id)}
-                    className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2 shrink-0`}
+                    className={`${TEXT.disabled} hover:text-[var(--color-danger-text)] transition-colors p-2 -m-2 shrink-0`}
                     aria-label={`Delete ${t.name}`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -353,7 +373,7 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, 
                     <div className="flex items-center gap-3 shrink-0">
                       <button
                         onClick={() => setConfirmingId(null)}
-                        className={`text-xs uppercase tracking-wide ${TEXT.disabled} hover:${TEXT.primary} transition-colors`}
+                        className={`text-xs uppercase tracking-wide ${TEXT.disabled} hover:text-[var(--text-primary)] transition-colors`}
                       >
                         Cancel
                       </button>
@@ -373,10 +393,10 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, 
                         <button
                           key={i}
                           onClick={() => onSelectExercise({ name: item.exerciseName, muscleGroup: "Full Body", equipment: "Bodyweight" })}
-                          className={`flex items-center justify-between text-xs ${TEXT.secondary} hover:${TEXT.primary} transition-colors py-1`}
+                          className={`flex items-center justify-between text-xs ${TEXT.secondary} hover:text-[var(--text-primary)] transition-colors py-1`}
                         >
                           <span>{item.exerciseName}</span>
-                          <span className={TEXT.tertiary}>{formatSetCount(item.targetSets)}</span>
+                          <span className={`${TEXT.tertiary} tabular-nums`}>{formatSetCount(item.targetSets)}</span>
                         </button>
                       ))}
                     </div>
@@ -397,7 +417,7 @@ function TemplateListSheet({ templates, onAdd, onSelectExercise, onLogTemplate, 
           <div className={`px-4 py-3 border-t ${BORDER.hairline} shrink-0`}>
             <button
               onClick={onAdd}
-              className={`flex items-center justify-center gap-2 w-full py-2.5 ${RADIUS.md} border border-dashed ${BORDER.default} ${TEXT.secondary} hover:${TEXT.primary} text-xs uppercase tracking-widest transition-colors`}
+              className={`flex items-center justify-center gap-2 w-full py-2.5 ${RADIUS.md} border border-dashed ${BORDER.default} hover:border-[var(--border-strong)] ${TEXT.secondary} hover:text-[var(--text-primary)] text-xs uppercase tracking-widest transition-colors`}
             >
               <Plus className="w-3.5 h-3.5" />
               New Template
@@ -437,10 +457,10 @@ function RecentWorkoutsSheet({ logs, onSelectExercise, onDelete, onCancel }: Rec
         style={{ maxHeight: "min(80vh, 560px)" }}
       >
         <div className={`flex items-center justify-between px-5 pt-4 pb-3 border-b ${BORDER.hairline} shrink-0`}>
-          <SectionHeading variant="training">Recent Workouts</SectionHeading>
+          <SectionHeading asTitle variant="neutral">Recent Workouts</SectionHeading>
           <button
             onClick={onCancel}
-            className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+            className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
           >
             <X className="w-4 h-4" />
           </button>
@@ -457,17 +477,17 @@ function RecentWorkoutsSheet({ logs, onSelectExercise, onDelete, onCancel }: Rec
                 >
                   <button
                     onClick={() => onSelectExercise(log.exerciseName)}
-                    className="flex items-center justify-between gap-3 flex-1 min-w-0 text-left pl-3.5 pr-1 py-3"
+                    className="flex items-center justify-between gap-3 flex-1 min-w-0 text-left pl-4 pr-1 py-3"
                   >
                     <span className={`text-sm ${TEXT.primary} truncate`}>{log.exerciseName}</span>
-                    <span className={`text-xs ${TEXT.tertiary} shrink-0`}>
+                    <span className={`text-xs ${TEXT.tertiary} shrink-0 tabular-nums`}>
                       {formatSetCount(log.setsPerformed)}
                       {log.setLoads && log.setLoads.length > 0 && ` · ${formatExerciseLoadsSummary(log.setLoads, exerciseMetaMap.get(log.exerciseName))}`}
                     </span>
                   </button>
                   <button
                     onClick={() => onDelete(log.id)}
-                    className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 mr-1 shrink-0`}
+                    className={`${TEXT.disabled} hover:text-[var(--color-danger-text)] transition-colors p-2 mr-1 shrink-0`}
                     aria-label={`Delete ${log.exerciseName} log`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />

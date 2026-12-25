@@ -10,7 +10,7 @@ import { computeProgressExplanation } from "../utils/progressExplanationEngine";
 import { computeProgressDiagnosis } from "../utils/progressDiagnosisEngine";
 import { computePersonalizedTrainingIntelligence } from "../utils/trainingEngine";
 import { formatPercentage, formatScore } from "../utils/formatters";
-import { TYPE, FONT } from "../styles/typography";
+import { TYPE, FONT, NUMERIC } from "../styles/typography";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { LAYOUT } from "../styles/spacing";
@@ -19,6 +19,8 @@ import { badge, type BadgeVariant } from "../styles/badges";
 import { button } from "../styles/buttons";
 import { SectionHeading } from "./SectionHeading";
 import { AmbientPageGlow } from "./AmbientPageGlow";
+
+const CARD_HEADING = `${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary}`;
 
 
 
@@ -286,18 +288,31 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
     trainingIntelligence.readinessState === 'recover' ? 'danger' :
     'neutral';
 
+  const heroStatus = recoveryData.isStale
+    ? { label: "Paused", variant: "neutral" as BadgeVariant, bar: "bg-[var(--border-strong)]", bleed: "from-[var(--surface-hover)] to-transparent" }
+    : recoveryData.isLocked
+    ? { label: "Calibrating", variant: "warning" as BadgeVariant, bar: "bg-[var(--color-warning-border)] shadow-[0_2px_10px_var(--color-warning-border)]", bleed: "from-[var(--color-warning-tint)] to-transparent" }
+    : recoveryData.finalScore >= 70
+    ? { label: "Optimal", variant: "success" as BadgeVariant, bar: "bg-[var(--color-success-border)] shadow-[0_2px_10px_var(--color-success-border)]", bleed: "from-[var(--color-success-tint)] to-transparent" }
+    : recoveryData.finalScore >= 50
+    ? { label: "Moderate", variant: "intelligence" as BadgeVariant, bar: "bg-[var(--color-intelligence-border)] shadow-[0_2px_10px_var(--color-intelligence-border)]", bleed: "from-[var(--color-intelligence-tint)] to-transparent" }
+    : { label: "Strained", variant: "danger" as BadgeVariant, bar: "bg-[var(--color-danger-border)] shadow-[0_2px_10px_var(--color-danger-border)]", bleed: "from-[var(--color-danger-tint)] to-transparent" };
+
   return (
-    <div onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar relative overflow-y-auto w-full ${LAYOUT.screenGutter}`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
-      <AmbientPageGlow variant="recovery" />
-      <div className="relative z-10 flex flex-col space-y-8 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full pt-4">
+    <div onScroll={onScroll} className={`@container flex flex-col w-full h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative overflow-y-auto`}>
+      <AmbientPageGlow variant="dashboard" />
+      <div
+        className={`${LAYOUT.screenGutter} space-y-6 relative z-10`}
+        style={{ paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}
+      >
 
         {/* Header */}
-        <div className="space-y-1">
+        <div className="pt-2 pb-1 pr-12">
           <motion.h1
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-            className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary} mb-2`}
+            className={`${TYPE.heading.title} sm:text-3xl`}
           >
             Recovery
           </motion.h1>
@@ -305,28 +320,25 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-            className={`${FONT.body} text-sm ${TEXT.secondary}`}
+            className={`${TYPE.body.secondary} mt-1.5`}
           >
             Track recovery, sleep, and training readiness.
           </motion.p>
         </div>
 
-        {/* Recovery Intelligence intro — purple-tinted premium card, same family as Nutrition Hub / Biological Trajectory */}
+        {/* Recovery Insights intro — flat neutral card matching Dashboard */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.15 }}
-          className={`${CARD_RADIUS} border ${COLOR.intelligence.border} ${COLOR.intelligence.tint} ${LAYOUT.cardPadding} flex items-start gap-4 relative overflow-hidden`}
+          className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} p-5 flex items-start gap-3`}
         >
-          <div className="absolute inset-0 bg-gradient-to-br from-[var(--card-sheen-accent)] to-transparent pointer-events-none" />
-          <div className={`w-11 h-11 ${RADIUS.md} bg-gradient-to-br from-[var(--color-intelligence-tint)] to-transparent border ${COLOR.intelligence.border} flex items-center justify-center shrink-0 shadow-[0_0_15px_var(--icon-badge-glow-intelligence)] relative z-10`}>
-            <Activity className={`w-5 h-5 ${COLOR.intelligence.text}`} />
-          </div>
-          <div className="flex flex-col gap-2 min-w-0 pt-0.5 relative z-10">
-            <span className={`${FONT.body} text-xs uppercase tracking-[0.2em] ${TEXT.primary} font-bold drop-shadow-[0_0_8px_var(--text-glow-white)]`}>
+          <Activity className={`w-4 h-4 ${TEXT.primary} shrink-0 mt-0.5`} />
+          <div className="flex flex-col gap-1.5 min-w-0">
+            <span className={CARD_HEADING}>
               Recovery Insights
             </span>
-            <p className={`text-sm ${TEXT.secondary} leading-relaxed`}>
+            <p className={TYPE.body.secondary}>
               Combines your sleep, nutrition, logging consistency, and recovery trends into a clear daily readiness score, so you always know whether to push or recover.
             </p>
           </div>
@@ -335,59 +347,72 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
         {/* Recovery Score + Warnings/Calibration: stacked on mobile, side-by-side from tablet up */}
         <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-6 items-start">
 
-        {/* SECTION 1: Recovery Score Hero */}
+        {/* SECTION 1: Recovery Score Hero Card */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
+          initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.6, delay: 0.1 }}
-          className="flex flex-col items-center justify-center py-6"
+          className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 sm:p-6 space-y-5 relative overflow-hidden`}
         >
-          <div className="relative w-44 h-44 flex items-center justify-center">
-            <div className="absolute inset-0 rounded-full bg-gradient-to-b from-[var(--ring-ambient)] to-transparent blur-xl pointer-events-none" />
-            <svg width="176" height="176" viewBox="0 0 176 176" className="overflow-visible transform -rotate-90">
-              <circle cx="88" cy="88" r="84" fill="none" stroke="var(--ring-hairline)" strokeWidth="1" />
-              <circle cx="88" cy="88" r="76" fill="none" stroke="var(--ring-track)" strokeWidth="8" />
-              <motion.circle
-                cx="88" cy="88" r="76"
-                fill="none"
-                stroke="url(#premiumRecoveryGradient)"
-                strokeWidth="8"
-                strokeLinecap="round"
-                strokeDasharray={477}
-                initial={prefersReducedMotion ? false : { strokeDashoffset: 477 }}
-                animate={{ strokeDashoffset: (!recoveryData.isLocked && !recoveryData.isStale) ? 477 - ((recoveryData.finalScore / 100) * 477) : 477 }}
-                transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.85, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
-                style={{ filter: "drop-shadow(0px 0px 12px var(--ring-glow-intelligence))" }}
-              />
-              <circle cx="88" cy="88" r="68" fill="none" stroke="var(--ring-hairline-strong)" strokeWidth="1" />
-              <defs>
-                {/* DS v2: recovery score = intelligence (indigo) gradient */}
-                <linearGradient id="premiumRecoveryGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" style={{ stopColor: "var(--ring-gradient-intelligence-1)" }} />
-                  <stop offset="50%" style={{ stopColor: "var(--ring-gradient-intelligence-2)" }} />
-                  <stop offset="100%" style={{ stopColor: "var(--ring-gradient-intelligence-3)" }} />
-                </linearGradient>
-              </defs>
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className={`${FONT.display} text-5xl font-bold tracking-tight ${TEXT.primary}`}>{(!recoveryData.isLocked && !recoveryData.isStale) ? formatScore(recoveryData.finalScore) : '--'}</span>
+          {/* Subtle top-edge status accent bar */}
+          <div className={`absolute inset-x-0 top-0 h-[2px] pointer-events-none z-20 transition-colors duration-500 ${heroStatus.bar}`} />
+          {/* Subtle downward gradient bleed from top edge */}
+          <div className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-25 transition-opacity duration-500 bg-gradient-to-b ${heroStatus.bleed}`} />
+
+          <div className="relative z-10 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className={CARD_HEADING}>
+                Recovery Score
+              </span>
+              <span className={`${badge(heroStatus.variant)} shrink-0`}>
+                {heroStatus.label}
+              </span>
             </div>
-          </div>
-          <div className="mt-4 flex flex-col items-center gap-3 max-w-xs mx-auto text-center">
-            <SectionHeading asTitle variant="recovery">
-              Recovery Score
-            </SectionHeading>
-            <span className={`${TYPE.body.secondary} text-center`}>
-              {(!recoveryData.isLocked && recoveryData.isStale)
-                ? "Your logging has paused, so this score is on hold. Log sleep and meals again to refresh it."
-                : "Measures sleep quality, nutrition, logging consistency, and daily readiness."}
-            </span>
+
+            <div className="flex flex-col items-center justify-center py-2">
+              <div className="relative w-44 h-44 flex items-center justify-center">
+                <div className="absolute inset-0 rounded-full bg-gradient-to-b from-[var(--ring-ambient)] to-transparent blur-xl pointer-events-none" />
+                <svg width="176" height="176" viewBox="0 0 176 176" className="overflow-visible transform -rotate-90">
+                  <circle cx="88" cy="88" r="84" fill="none" stroke="var(--ring-hairline)" strokeWidth="1" />
+                  <circle cx="88" cy="88" r="76" fill="none" stroke="var(--ring-track)" strokeWidth="8" />
+                  <motion.circle
+                    cx="88" cy="88" r="76"
+                    fill="none"
+                    stroke="url(#premiumRecoveryGradient)"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={477}
+                    initial={prefersReducedMotion ? false : { strokeDashoffset: 477 }}
+                    animate={{ strokeDashoffset: (!recoveryData.isLocked && !recoveryData.isStale) ? 477 - ((recoveryData.finalScore / 100) * 477) : 477 }}
+                    transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.85, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
+                    style={{ filter: "drop-shadow(0px 0px 12px var(--ring-glow-intelligence))" }}
+                  />
+                  <circle cx="88" cy="88" r="68" fill="none" stroke="var(--ring-hairline-strong)" strokeWidth="1" />
+                  <defs>
+                    {/* DS v2: recovery score = intelligence (indigo) gradient */}
+                    <linearGradient id="premiumRecoveryGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" style={{ stopColor: "var(--ring-gradient-intelligence-1)" }} />
+                      <stop offset="50%" style={{ stopColor: "var(--ring-gradient-intelligence-2)" }} />
+                      <stop offset="100%" style={{ stopColor: "var(--ring-gradient-intelligence-3)" }} />
+                    </linearGradient>
+                  </defs>
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span className={NUMERIC.hero}>{(!recoveryData.isLocked && !recoveryData.isStale) ? formatScore(recoveryData.finalScore) : '--'}</span>
+                </div>
+              </div>
+              <p className={`${TYPE.body.secondary} text-center max-w-xs mx-auto mt-4`}>
+                {(!recoveryData.isLocked && recoveryData.isStale)
+                  ? "Your logging has paused, so this score is on hold. Log sleep and meals again to refresh it."
+                  : "Measures sleep quality, nutrition, logging consistency, and daily readiness."}
+              </p>
+            </div>
           </div>
         </motion.div>
 
         <div className="flex flex-col gap-6">
 
-        {/* SECTION 2: Calibration State (shown while locked) — warning tokens */}
+        {/* SECTION 2: Calibration State (shown while locked) */}
         {recoveryData.isLocked && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -396,23 +421,21 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             className="flex flex-col gap-3"
           >
             {/* Main calibration card */}
-            <div className={`${LAYOUT.cardPadding} ${CARD_RADIUS} border ${COLOR.warning.border} ${COLOR.warning.tint} flex flex-col gap-4 relative overflow-hidden`}>
-              <div className="absolute inset-0 bg-gradient-to-br from-[var(--warning-card-sheen)] to-transparent pointer-events-none" />
-
+            <div className={`p-5 ${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} flex flex-col gap-4 relative overflow-hidden`}>
               {/* Header row */}
-              <div className="flex items-center justify-between relative z-10">
-                <div className={`inline-flex items-center gap-2 px-2.5 py-1 ${RADIUS.full} ${COLOR.warning.tint} border ${COLOR.warning.border}`}>
-                  <div className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} animate-pulse`} />
-                  <span className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${COLOR.warning.text} font-semibold`}>Learning Your Baseline</span>
-                </div>
-                <span className={TYPE.body.secondary}>
+              <div className="flex items-center justify-between gap-2">
+                <span className={`${badge("warning")} shrink-0`}>
+                  <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} animate-pulse`} />
+                  Learning Your Baseline
+                </span>
+                <span className={`${TYPE.body.secondary} tabular-nums`}>
                   {recoveryData.calibrationProgressDays}/7 days logged
                 </span>
               </div>
 
               {/* Day counter */}
-              <div className="flex flex-col gap-1 relative z-10">
-                <span className={`${FONT.display} text-2xl font-semibold ${TEXT.primary} tracking-tight`}>
+              <div className="flex flex-col gap-1">
+                <span className={NUMERIC.secondary}>
                   Day {recoveryData.calibrationProgressDays} of {recoveryData.calibrationRequiredDays}
                 </span>
                 <span className={TYPE.body.secondary}>
@@ -427,7 +450,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               </div>
 
               {/* 7-Segment Progress Bar */}
-              <div className="grid grid-cols-7 gap-1.5 w-full relative z-10">
+              <div className="grid grid-cols-7 gap-1.5 w-full">
                 {Array.from({ length: 7 }).map((_, i) => {
                   const isFilled = i < recoveryData.calibrationProgressDays;
                   return (
@@ -436,7 +459,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                       className={`h-1.5 ${RADIUS.full} transition-[background-color,border-color] duration-300 ease-out ${
                         isFilled
                           ? "bg-[var(--color-warning)]"
-                          : `${SURFACE.default} border ${BORDER.hairline}`
+                          : `${SURFACE.subtle} border ${BORDER.hairline}`
                       }`}
                     />
                   );
@@ -445,30 +468,30 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             </div>
 
             {/* Data collection counts */}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-3">
               {[
                 {
                   label: 'Sleep',
                   value: new Set(recoveryData.recentSleep.map(s => resolveAdherenceDay(s))).size,
-                  icon: <Moon className="w-3.5 h-3.5" />
+                  icon: <Moon className={`w-4 h-4 ${TEXT.primary}`} />
                 },
                 {
                   label: 'Nutrition',
                   value: recoveryData.calsByDay.size,
-                  icon: <Activity className="w-3.5 h-3.5" />
+                  icon: <Activity className={`w-4 h-4 ${TEXT.primary}`} />
                 },
                 {
                   label: 'Weight',
                   value: new Set(recoveryData.recentWeight.map(w => resolveAdherenceDay(w))).size,
-                  icon: <ShieldCheck className="w-3.5 h-3.5" />
+                  icon: <ShieldCheck className={`w-4 h-4 ${TEXT.primary}`} />
                 }
               ].map((item, i) => (
-                <div key={i} className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1 items-center text-center`}>
-                  <div className={TEXT.disabled}>{item.icon}</div>
-                  <span className={TYPE.heading.section}>{item.value}</span>
+                <div key={i} className={`p-4 ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col gap-1.5 items-center text-center`}>
+                  {item.icon}
+                  <span className={NUMERIC.compact}>{item.value}</span>
                   <div className="flex flex-col items-center">
                     <span className={TYPE.body.secondary}>{item.label}</span>
-                    <span className={`${TEXT.tertiary} text-[10px]`}>days</span>
+                    <span className={`text-xs ${TEXT.tertiary}`}>days</span>
                   </div>
                 </div>
               ))}
@@ -476,7 +499,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
 
             {/* Early Insights — shown only once some data exists */}
             {recoveryData.hasData && (recoveryData.hasSleepData || recoveryData.hasFoodData) && (
-              <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle} flex flex-col gap-3`}>
+              <div className={`p-4 ${CARD_RADIUS} border ${BORDER.hairline} ${SURFACE.subtle} flex flex-col gap-3`}>
                 <span className={TYPE.label}>Early Insights</span>
                 <div className="flex flex-col gap-2">
                   {recoveryData.hasSleepData && recoveryData.avgSleepHours > 0 && (
@@ -508,15 +531,15 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             )}
 
             {/* Explanation */}
-            <div className={`px-4 py-3 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
-              <p className={`${TYPE.body.secondary} leading-relaxed`}>
+            <div className={`p-4 ${RADIUS.md} border ${BORDER.hairline} ${SURFACE.subtle}`}>
+              <p className={TYPE.body.secondary}>
                 7 days of combined sleep and nutrition logs build your personal recovery baseline. Keep tracking — insights become sharper with every entry.
               </p>
             </div>
           </motion.div>
         )}
 
-        {/* SECTION: Active Physiological Warnings — recovery-theme, structured cards */}
+        {/* SECTION: Active Physiological Warnings */}
         {!recoveryData.isLocked && recoveryData.warnings.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -524,42 +547,45 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             transition={{ duration: 0.6, delay: 0.25 }}
             className="flex flex-col gap-3"
           >
-            <div className="flex items-center justify-between">
-              <SectionHeading asTitle variant="recovery">
+            <div className="flex items-center justify-between gap-2">
+              <SectionHeading asTitle variant="neutral">
                 Active Recovery Warnings
               </SectionHeading>
               <button
                 type="button"
                 aria-label="What data powers these warnings?"
                 onClick={() => setShowWarningsInfoModal(true)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.hairline} ${TEXT.tertiary} hover:${TEXT.primary} transition-all text-xs ${FONT.body}`}
+                className={`${button("secondary", "sm")} gap-1.5 shrink-0`}
               >
                 <Info className="w-3.5 h-3.5" />
                 <span>Info</span>
               </button>
             </div>
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-3">
               {recoveryData.warnings.map((w, idx) => {
                 const isCritical = w.severity === "critical";
                 return (
                   <div
                     key={idx}
-                    className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${isCritical ? COLOR.danger.border : COLOR.warning.border} ${isCritical ? COLOR.danger.tint : COLOR.warning.tint} flex items-start gap-3 relative overflow-hidden`}
+                    className={`p-4 ${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} flex items-start gap-3 relative overflow-hidden`}
                   >
-                    <div className="absolute inset-0 bg-gradient-to-br from-[var(--card-sheen-accent)] to-transparent pointer-events-none" />
-                    <div className={`w-7 h-7 ${RADIUS.md} ${isCritical ? COLOR.danger.tint : COLOR.warning.tint} border ${isCritical ? COLOR.danger.border : COLOR.warning.border} flex items-center justify-center shrink-0 mt-0.5 relative z-10`}>
-                      <AlertTriangle className={`w-4 h-4 ${isCritical ? COLOR.danger.text : COLOR.warning.text}`} />
-                    </div>
-                    <div className="flex flex-col gap-0.5 relative z-10 flex-1 min-w-0">
-                      <span className={`${FONT.body} text-xs font-semibold uppercase tracking-wider truncate block ${isCritical ? COLOR.danger.text : COLOR.warning.text}`}>
-                        {w.title || (isCritical ? "Critical Alert" : "Adherence Drift")}
-                      </span>
-                      <p className={`${FONT.body} text-xs ${TEXT.secondary} leading-relaxed mt-0.5`}>
+                    <div className={`absolute inset-x-0 top-0 h-[2px] pointer-events-none ${isCritical ? "bg-[var(--color-danger-border)]" : "bg-[var(--color-warning-border)]"}`} />
+                    <AlertTriangle className={`w-4 h-4 shrink-0 mt-0.5 ${isCritical ? COLOR.danger.text : COLOR.warning.text}`} />
+                    <div className="flex flex-col gap-1 flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className={`${CARD_HEADING} truncate`}>
+                          {w.title || (isCritical ? "Critical Alert" : "Adherence Drift")}
+                        </span>
+                        <span className={badge(isCritical ? "danger" : "warning")}>
+                          {isCritical ? "Critical" : "Warning"}
+                        </span>
+                      </div>
+                      <p className={TYPE.body.secondary}>
                         {w.message}
                       </p>
                       {w.action && (
-                        <div className={`mt-2 pt-2 border-t ${isCritical ? COLOR.danger.border : COLOR.warning.border} flex items-start gap-1.5`}>
-                          <span className={`text-[10px] font-bold tracking-wider uppercase ${isCritical ? COLOR.danger.text : COLOR.warning.text} shrink-0 mt-0.5`}>
+                        <div className={`mt-2 pt-2 border-t ${BORDER.hairline} flex items-start gap-1.5`}>
+                          <span className={`text-xs font-semibold tracking-[0.06em] uppercase shrink-0 ${isCritical ? COLOR.danger.text : COLOR.warning.text}`}>
                             Action:
                           </span>
                           <span className={`text-xs ${TEXT.primary} leading-relaxed`}>
@@ -575,10 +601,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
           </motion.div>
         )}
 
-        {/* Sleep Engine + Consistency — dashboard-card-sized, sits beside the
-            circle (this column) instead of stretching full-width below;
-            capped from tablet up so cards stay compact instead of scaling
-            with the much wider desktop column. */}
+        {/* Sleep Engine + Consistency — aligned to Dashboard diagnostic cards */}
         <div className="grid grid-cols-2 gap-3 @[768px]:max-w-xs">
           {([
             { key: "sleep" as FactorKey, label: "Sleep", sublabel: "Quality", score: recoveryData.sleepScore, icon: <Moon className={`w-4 h-4 ${TEXT.primary} shrink-0`} /> },
@@ -588,15 +611,14 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               key={factor.key}
               type="button"
               onClick={() => setExpandedFactor(factor.key)}
-              className={`${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:${BORDER.strong} transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99] p-3.5`}
+              className={`p-4 ${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} flex flex-col justify-between hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] transition-[transform,background-color,border-color] duration-150 ease-out relative group text-left w-full active:scale-[0.99]`}
             >
-              <div className={`absolute inset-0 ${CARD_RADIUS} bg-gradient-to-tr from-[var(--card-sheen)] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none`} />
-              <div className="relative z-10 flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5">
                 {factor.icon}
                 <span className={`${TYPE.label} whitespace-nowrap block`}>{factor.label}</span>
               </div>
-              <div className="relative z-10 space-y-1 mt-2">
-                <span className={`text-3xl md:text-4xl font-semibold tracking-tight ${FONT.display} ${TEXT.primary} block`}>
+              <div className="space-y-1 mt-2">
+                <span className={`${NUMERIC.compact} block`}>
                   {!recoveryData.isLocked ? formatPercentage(factor.score) : '--'}
                 </span>
                 <div className="flex items-center gap-1.5 pt-0.5">
@@ -607,7 +629,7 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                     aria-label={`What is ${factor.label}?`}
                     onClick={(e) => openFactorInfo(factor.key, e)}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo(factor.key, e); }}
-                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
                   >
                     <Info className="w-3.5 h-3.5 shrink-0" />
                   </span>
@@ -628,71 +650,64 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
           transition={{ duration: 0.6, delay: 0.3 }}
           className="flex flex-col gap-3"
         >
-          {/* Recovery Insights — unified heading for Primary Limiter & Adaptive Target */}
-          <div className="mt-2">
-            <SectionHeading asTitle variant="recovery">
-              Recovery Insights
-            </SectionHeading>
-          </div>
+          <SectionHeading asTitle variant="neutral">
+            Recovery Insights
+          </SectionHeading>
 
           {/* Primary Limiter — single entry point for Progress Explanation, Calorie↔Weight, & Training Intelligence */}
           {!recoveryData.isLocked && (
             <button
               onClick={() => setShowIntelligenceModal(true)}
-              className={`w-full ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${SURFACE.subtle} ${BORDER.hairline} transition-all duration-300 flex items-center gap-4 text-left hover:${BORDER.default} hover:${SURFACE.default} active:scale-[0.99]`}
+              className={`w-full p-4 ${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] transition-[transform,background-color,border-color] duration-150 flex items-center gap-3 text-left group active:scale-[0.99]`}
             >
-              <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
-                <Brain className={`w-5 h-5 ${COLOR.intelligence.text}`} />
-              </div>
+              <Brain className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
               <div className="flex flex-col gap-0.5 flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className={`${FONT.body} text-sm ${TEXT.primary}`}>Primary Limiter</span>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className={`${FONT.body} text-sm font-semibold ${TEXT.primary} truncate`}>Primary Limiter</span>
                     <span
                       role="button"
                       tabIndex={0}
                       aria-label="What is Primary Limiter?"
                       onClick={(e) => openFactorInfo("primaryLimiter", e)}
                       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo("primaryLimiter", e); }}
-                      className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} transition-all`}
+                      className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
                     >
                       <Info className="w-3.5 h-3.5 shrink-0" />
                     </span>
                   </div>
-                  <span className={`text-[11px] font-medium ${COLOR.intelligence.text} ${SURFACE.default} border ${BORDER.hairline} px-2 py-0.5 ${RADIUS.full} shrink-0`}>
+                  <span className={`${badge("intelligence")} shrink-0`}>
                     {progressExplanation.primaryDriver}
                   </span>
                 </div>
                 <span className={TYPE.body.secondary}>Primary limiter &amp; progress analysis</span>
               </div>
-              <ChevronRight className={`w-4 h-4 ${TEXT.disabled} shrink-0`} />
+              <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5 transition-all shrink-0`} />
             </button>
           )}
 
           {/* Training & Readiness — opens Training & Readiness modal */}
           <button
             onClick={() => setShowTrainingModal(true)}
-            className={`w-full ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${SURFACE.subtle} ${BORDER.hairline} transition-all duration-300 flex items-center gap-4 text-left hover:${BORDER.default} hover:${SURFACE.default} active:scale-[0.99]`}
+            className={`w-full p-4 ${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] transition-[transform,background-color,border-color] duration-150 flex items-center gap-3 text-left group active:scale-[0.99]`}
           >
-            <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
-              <Dumbbell className={`w-5 h-5 ${COLOR.intelligence.text}`} />
-            </div>
+            <Dumbbell className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
             <div className="flex flex-col gap-0.5 flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className={`${FONT.body} text-sm ${TEXT.primary}`}>Training &amp; Readiness</span>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className={`${FONT.body} text-sm font-semibold ${TEXT.primary} truncate`}>Training &amp; Readiness</span>
                   <span
                     role="button"
                     tabIndex={0}
                     aria-label="What is Training &amp; Readiness?"
                     onClick={(e) => openFactorInfo("trainingReadiness", e)}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo("trainingReadiness", e); }}
-                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} transition-all`}
+                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
                   >
                     <Info className="w-3.5 h-3.5 shrink-0" />
                   </span>
                 </div>
-                <span className={badge(readinessBadgeVariant)}>
+                <span className={`${badge(readinessBadgeVariant)} shrink-0`}>
                   {trainingIntelligence.readinessLabel ?? 'Calibrate'}
                 </span>
               </div>
@@ -700,39 +715,37 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 {trainingIntelligence.headline ?? 'Awaiting workout logs to assess training readiness'}
               </span>
             </div>
-            <ChevronRight className={`w-4 h-4 ${TEXT.disabled} shrink-0`} />
+            <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5 transition-all shrink-0`} />
           </button>
 
           {/* Adaptive Target — opens Adaptive Target Review modal */}
           <button
             onClick={() => setShowTargetReviewModal(true)}
-            className={`w-full ${LAYOUT.cardPaddingCompact} ${CARD_RADIUS} border ${SURFACE.subtle} ${BORDER.hairline} transition-all duration-300 flex items-center gap-4 text-left hover:${BORDER.default} hover:${SURFACE.default} active:scale-[0.99]`}
+            className={`w-full p-4 ${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] transition-[transform,background-color,border-color] duration-150 flex items-center gap-3 text-left group active:scale-[0.99]`}
           >
-            <div className={`w-10 h-10 ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center shrink-0`}>
-              <Target className={`w-5 h-5 ${COLOR.intelligence.text}`} />
-            </div>
+            <Target className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
             <div className="flex flex-col gap-0.5 flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className={`${FONT.body} text-sm ${TEXT.primary}`}>Adaptive Target</span>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className={`${FONT.body} text-sm font-semibold ${TEXT.primary} truncate`}>Adaptive Target</span>
                   <span
                     role="button"
                     tabIndex={0}
                     aria-label="What is Adaptive Target?"
                     onClick={(e) => openFactorInfo("adaptiveTarget", e)}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openFactorInfo("adaptiveTarget", e); }}
-                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:${TEXT.primary} transition-all`}
+                    className={`inline-flex items-center justify-center shrink-0 ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
                   >
                     <Info className="w-3.5 h-3.5 shrink-0" />
                   </span>
                 </div>
-                <span className={badge(severityBadge)}>
+                <span className={`${badge(severityBadge)} shrink-0`}>
                   {review.severity}
                 </span>
               </div>
               <span className={TYPE.body.secondary}>{severityLabel}</span>
             </div>
-            <ChevronRight className={`w-4 h-4 ${TEXT.disabled} shrink-0`} />
+            <ChevronRight className={`w-4 h-4 ${TEXT.tertiary} group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5 transition-all shrink-0`} />
           </button>
         </motion.div>
 
@@ -763,16 +776,14 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               {/* Header */}
               <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
                 <div className="flex items-center gap-2">
-                  <div className={`w-5 h-5 ${RADIUS.full} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center`}>
-                    <Brain className={`w-3 h-3 ${COLOR.intelligence.text}`} />
-                  </div>
-                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
+                  <Brain className={`w-4 h-4 ${TEXT.primary}`} />
+                  <span className={CARD_HEADING}>
                     Recovery Bottleneck
                   </span>
                 </div>
                 <button
                   onClick={() => setShowIntelligenceModal(false)}
-                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -797,14 +808,14 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                   <p className={`${FONT.body} font-normal text-xs leading-relaxed ${TEXT.primary}`}>
                     {progressDiagnosis.what} {progressDiagnosis.why}
                   </p>
-                  <div className={`p-3.5 ${BACKGROUND.raised} border ${BORDER.hairline} ${RADIUS.md} space-y-2`}>
+                  <div className={`p-4 ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.md} space-y-2`}>
                     <div className="flex items-start gap-1.5">
-                      <span className={`text-[10px] font-bold uppercase tracking-wider ${TEXT.tertiary} shrink-0 mt-0.5`}>Context:</span>
+                      <span className={`text-xs font-semibold uppercase tracking-[0.06em] ${TEXT.tertiary} shrink-0`}>Context:</span>
                       <span className={`${FONT.body} text-xs ${TEXT.secondary} leading-relaxed`}>{progressDiagnosis.signal}</span>
                     </div>
                     {progressDiagnosis.action && (
                       <div className={`flex items-start gap-1.5 pt-2 border-t ${BORDER.hairline}`}>
-                        <span className={`text-[10px] font-bold uppercase tracking-wider ${COLOR.intelligence.text} shrink-0 mt-0.5`}>Action:</span>
+                        <span className={`text-xs font-semibold uppercase tracking-[0.06em] ${COLOR.intelligence.text} shrink-0`}>Action:</span>
                         <span className={`${FONT.body} text-xs ${TEXT.primary} font-medium leading-relaxed`}>{progressDiagnosis.action}</span>
                       </div>
                     )}
@@ -852,16 +863,14 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               {/* Header */}
               <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
                 <div className="flex items-center gap-2">
-                  <div className={`w-5 h-5 ${RADIUS.full} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center`}>
-                    <Dumbbell className={`w-3 h-3 ${COLOR.intelligence.text}`} />
-                  </div>
-                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
+                  <Dumbbell className={`w-4 h-4 ${TEXT.primary}`} />
+                  <span className={CARD_HEADING}>
                     Training &amp; Readiness
                   </span>
                 </div>
                 <button
                   onClick={() => setShowTrainingModal(false)}
-                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
                   aria-label="Close modal"
                 >
                   <X className="w-4 h-4" />
@@ -884,12 +893,10 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 </div>
 
                 {/* Primary Recommended Action */}
-                <div className={`${LAYOUT.cardPaddingCompact} ${RADIUS.md} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex flex-col gap-1.5`}>
-                  <div className="flex items-center gap-1.5">
-                    <span className={`text-[10px] font-bold uppercase tracking-wider ${COLOR.intelligence.text}`}>
-                      Training Focus
-                    </span>
-                  </div>
+                <div className={`p-4 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.default} flex flex-col gap-1.5`}>
+                  <span className={TYPE.label}>
+                    Training Focus
+                  </span>
                   <p className={`${FONT.body} text-xs font-semibold ${TEXT.primary} leading-relaxed`}>
                     {trainingIntelligence.recommendedAction ?? trainingIntelligence.topTrainingAction}
                   </p>
@@ -906,57 +913,57 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 {/* Supporting Context Grid */}
                 <div className={`space-y-2.5 border-t ${BORDER.hairline} pt-4`}>
                   <span className={TYPE.label}>Supporting Context</span>
-                  <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
                     {/* Training Demand */}
-                    <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
-                      <span className={`${TEXT.tertiary} text-[10px] font-bold uppercase tracking-wider`}>Training Demand</span>
-                      <div className="flex items-center justify-between">
+                    <div className={`p-4 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
+                      <span className={TYPE.label}>Training Demand</span>
+                      <div className="flex items-center justify-between gap-2">
                         <span className={`${FONT.body} text-xs font-semibold ${TEXT.primary} capitalize`}>
                           {trainingIntelligence.trainingDemandLevel ?? 'Unknown'}
                         </span>
-                        <span className={`${TEXT.tertiary} text-[11px]`}>
+                        <span className={`${TEXT.tertiary} text-xs tabular-nums`}>
                           {trainingIntelligence.totalSetsPerformed} sets ({trainingIntelligence.avgSetsPerSession}/session)
                         </span>
                       </div>
-                      <p className={`${TEXT.secondary} text-[11px] leading-relaxed mt-0.5`}>
+                      <p className={`${TYPE.body.secondary} mt-0.5`}>
                         {trainingIntelligence.trainingDemandInterpretation ?? trainingIntelligence.volumeExplanation}
                       </p>
                     </div>
 
                     {/* Progression Trend */}
-                    <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
-                      <span className={`${TEXT.tertiary} text-[10px] font-bold uppercase tracking-wider`}>Progression Trend</span>
+                    <div className={`p-4 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
+                      <span className={TYPE.label}>Progression Trend</span>
                       <span className={`${FONT.body} text-xs font-semibold ${TEXT.primary} capitalize`}>
                         {(!trainingIntelligence.progressionType || trainingIntelligence.progressionType === 'flat' || trainingIntelligence.progressionType === 'inconclusive')
                           ? 'Flat / Inconclusive'
                           : trainingIntelligence.progressionType.replace('_', ' ')}
                       </span>
-                      <p className={`${TEXT.secondary} text-[11px] leading-relaxed mt-0.5`}>
+                      <p className={`${TYPE.body.secondary} mt-0.5`}>
                         {trainingIntelligence.progressionInterpretation ?? trainingIntelligence.progressionExplanation}
                       </p>
                     </div>
 
                     {/* Nutrition Support */}
-                    <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
-                      <span className={`${TEXT.tertiary} text-[10px] font-bold uppercase tracking-wider`}>Nutrition Support</span>
+                    <div className={`p-4 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
+                      <span className={TYPE.label}>Nutrition Support</span>
                       <span className={`${FONT.body} text-xs font-semibold capitalize ${
                         trainingIntelligence.nutritionSupport === 'adequate' ? COLOR.intelligence.text :
                         trainingIntelligence.nutritionSupport === 'inadequate' ? COLOR.warning.text : TEXT.tertiary
                       }`}>
                         {trainingIntelligence.nutritionSupport ?? 'Unknown'}
                       </span>
-                      <p className={`${TEXT.secondary} text-[11px] leading-relaxed mt-0.5`}>
+                      <p className={`${TYPE.body.secondary} mt-0.5`}>
                         {trainingIntelligence.nutritionSupportInterpretation ?? 'Nutrition logging coverage is being evaluated.'}
                       </p>
                     </div>
 
                     {/* Cadence & Decision Confidence */}
-                    <div className={`p-3 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
-                      <span className={`${TEXT.tertiary} text-[10px] font-bold uppercase tracking-wider`}>Observed Cadence</span>
+                    <div className={`p-4 ${RADIUS.md} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-1`}>
+                      <span className={TYPE.label}>Observed Cadence</span>
                       <span className={`${FONT.body} text-xs font-semibold ${TEXT.primary}`}>
                         {trainingIntelligence.cadenceEvidence ?? trainingIntelligence.frequencyDisplay}
                       </span>
-                      <p className={`${TEXT.secondary} text-[11px] leading-relaxed mt-0.5`}>
+                      <p className={`${TYPE.body.secondary} mt-0.5`}>
                         {trainingIntelligence.confidenceReason}
                       </p>
                     </div>
@@ -1003,16 +1010,14 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               {/* Header */}
               <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
                 <div className="flex items-center gap-2">
-                  <div className={`w-5 h-5 ${RADIUS.full} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center`}>
-                    <Activity className={`w-3 h-3 ${COLOR.intelligence.text}`} />
-                  </div>
-                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
+                  <Activity className={`w-4 h-4 ${TEXT.primary}`} />
+                  <span className={CARD_HEADING}>
                     Adaptive Target Review
                   </span>
                 </div>
                 <button
                   onClick={() => setShowTargetReviewModal(false)}
-                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1130,16 +1135,14 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
             >
               <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
                 <div className="flex items-center gap-2">
-                  <div className={`w-5 h-5 ${RADIUS.full} ${COLOR.intelligence.tint} border ${COLOR.intelligence.border} flex items-center justify-center`}>
-                    <Info className={`w-3 h-3 ${COLOR.intelligence.text}`} />
-                  </div>
-                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
+                  <Info className={`w-4 h-4 ${TEXT.primary}`} />
+                  <span className={CARD_HEADING}>
                     Active Recovery Warnings
                   </span>
                 </div>
                 <button
                   onClick={() => setShowWarningsInfoModal(false)}
-                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1202,15 +1205,15 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
               className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
             >
               <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
-                <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
+                <div className={`flex items-center gap-2 ${TEXT.primary}`}>
                   {FACTOR_DETAILS[expandedFactor].icon}
-                  <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
+                  <span className={CARD_HEADING}>
                     {FACTOR_DETAILS[expandedFactor].title}
                   </span>
                 </div>
                 <button
                   onClick={() => setExpandedFactor(null)}
-                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                  className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1262,15 +1265,15 @@ export function RecoveryScreen({ answers, foodLogs, sleepLogs, weightLogs, worko
                 className={`fixed z-[110] bottom-0 left-0 right-0 max-h-[85vh] m-3 ${BACKGROUND.surface} border ${BORDER.default} ${CARD_RADIUS} ${ELEVATION.raised} flex flex-col ${FONT.body} overflow-hidden`}
               >
                 <div className={`shrink-0 ${BACKGROUND.surface} pt-4 px-5 pb-3 border-b ${BORDER.hairline} flex justify-between items-center z-10`}>
-                  <div className={`flex items-center gap-2 ${TEXT.secondary}`}>
+                  <div className={`flex items-center gap-2 ${TEXT.primary}`}>
                     {dynamicData.icon}
-                    <span className={`text-xs tracking-[0.08em] uppercase font-bold ${TEXT.tertiary}`}>
+                    <span className={CARD_HEADING}>
                       {dynamicData.title}
                     </span>
                   </div>
                   <button
                     onClick={() => setInfoFactor(null)}
-                    className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors`}
+                    className={`p-3 ${RADIUS.full} ${SURFACE.default} hover:bg-[var(--surface-hover)] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors`}
                   >
                     <X className="w-4 h-4" />
                   </button>

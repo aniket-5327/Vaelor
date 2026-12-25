@@ -9,12 +9,14 @@ import { formatScore, formatWeight } from "../utils/formatters";
 import { NumericInput } from "./NumericInput";
 import { COLOR, BACKGROUND, SURFACE, BORDER, TEXT } from "../styles/colors";
 import { RADIUS, CARD_RADIUS, INPUT_RADIUS } from "../styles/radii";
-import { FONT, TYPE } from "../styles/typography";
+import { FONT, TYPE, NUMERIC } from "../styles/typography";
 import { LAYOUT } from "../styles/spacing";
 import { badge } from "../styles/badges";
+import { button } from "../styles/buttons";
 import { computeRecoveryData, computeAdaptiveTargetReview } from "../utils/recoveryEngine";
 import { computeProgressDiagnosis } from "../utils/progressDiagnosisEngine";
 import { AmbientPageGlow } from "./AmbientPageGlow";
+import { SectionHeading } from "./SectionHeading";
 const SUBMIT_LOCK_MS = 800;
 
 /**
@@ -41,9 +43,9 @@ const MAX_SLEEP_MINUTES = 960;
 const HISTORY_PAGE_SIZE = 50;
 
 /**
- * Clean structural section header typography (DS v2).
+ * Card eyebrow style matching Dashboard's ResultsDashboard.tsx CARD_HEADING.
  */
-const SECTION_BADGE_CLASS = `${FONT.display} text-base font-bold ${TEXT.primary} tracking-tight`;
+const CARD_HEADING = `${FONT.body} text-xs font-semibold uppercase tracking-[0.08em] ${TEXT.secondary}`;
 
 interface ProgressScreenProps {
   answers: OnboardingAnswers;
@@ -583,15 +585,18 @@ export function ProgressScreen({
   }, [progressDiagnosis, isLbs, biomechanics.weeklyRateKg, biomechanics.recommendedStrategy, recoveryData]);
 
   const dashboardBody = React.useMemo(() => (
-    <div className="relative z-10 flex flex-col space-y-8 max-w-lg @[768px]:max-w-none @[1280px]:max-w-[1400px] mx-auto w-full pt-4">
+    <div
+      className={`${LAYOUT.screenGutter} space-y-6 relative z-10`}
+      style={{ paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}
+    >
 
         {/* Header */}
-        <div className="space-y-1">
+        <div className="pt-2 pb-1 pr-12">
           <motion.h1
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-            className={`${FONT.display} text-3xl font-semibold tracking-tight ${TEXT.primary} mb-2`}
+            className={`${TYPE.heading.title} sm:text-3xl`}
           >
             Weekly Progress
           </motion.h1>
@@ -599,7 +604,7 @@ export function ProgressScreen({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-            className={`${FONT.body} text-sm ${TEXT.secondary}`}
+            className={`${TYPE.body.secondary} mt-1.5`}
           >
             Track weekly adherence, weight trends, and rate of progress.
           </motion.p>
@@ -613,29 +618,29 @@ export function ProgressScreen({
           className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 space-y-4`}
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className={`text-base font-bold font-display ${TEXT.primary} tracking-tight`}>
+            <h2 className={CARD_HEADING}>
               Plan vs Reality
             </h2>
-            <span className={badge(planVsRealityPresentation.badgeVariant)}>
+            <span className={`${badge(planVsRealityPresentation.badgeVariant)} shrink-0`}>
               {planVsRealityPresentation.badge}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <span className={`text-xs font-medium ${TEXT.tertiary} block`}>
+            <div className="min-w-0">
+              <span className={`${TYPE.label} block`}>
                 Planned Pace
               </span>
-              <span className={`text-xl font-bold font-display ${TEXT.primary} block mt-0.5`}>
+              <span className={`${NUMERIC.compact} block mt-1`}>
                 {planVsRealityPresentation.plannedPace}
               </span>
             </div>
-            <div>
-              <span className={`text-xs font-medium ${TEXT.tertiary} block`}>
+            <div className="min-w-0">
+              <span className={`${TYPE.label} block`}>
                 Actual Pace
               </span>
-              <span className={`text-3xl font-black font-display block mt-0.5 ${
-                planVsRealityPresentation.hasValidPace ? TEXT.primary : TEXT.disabled
+              <span className={`${NUMERIC.hero} block mt-1 ${
+                planVsRealityPresentation.hasValidPace ? "" : "!text-[var(--text-disabled)]"
               }`}>
                 {planVsRealityPresentation.actualPace}
               </span>
@@ -652,74 +657,92 @@ export function ProgressScreen({
         {/* Daily Performance + 7-Day Adherence: stacked on mobile, side-by-side from tablet up */}
         <div className="grid grid-cols-1 @[768px]:grid-cols-2 gap-6">
 
-        {/* Daily Performance */}
+        {/* Daily Performance Hero Card */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
-          className="flex flex-col gap-4"
+          className={`${CARD_RADIUS} ${SURFACE.default} border ${BORDER.default} p-5 sm:p-6 space-y-5 relative overflow-hidden`}
         >
-          <div className="flex justify-between items-end">
-            <span className={SECTION_BADGE_CLASS}>
-              Daily Performance
-            </span>
-          </div>
+          {/* Subtle top-edge accent bar */}
+          <div
+            className={`absolute inset-x-0 top-0 h-[2px] pointer-events-none z-20 transition-colors duration-500 ${
+              isOverCals
+                ? "bg-[var(--color-danger-border)] shadow-[0_2px_10px_var(--color-danger-border)]"
+                : "bg-[var(--color-success-border)] shadow-[0_2px_10px_var(--color-success-border)]"
+            }`}
+          />
+          {/* Subtle downward gradient bleed from top edge */}
+          <div
+            className={`absolute inset-x-0 top-0 h-28 pointer-events-none z-10 opacity-25 transition-opacity duration-500 bg-gradient-to-b ${
+              isOverCals
+                ? "from-[var(--color-danger-tint)] to-transparent"
+                : "from-[var(--color-success-tint)] to-transparent"
+            }`}
+          />
 
-          {/* No card chrome â€” big ring + small execution points sit directly on the page */}
-          <div className="flex items-center gap-5">
-            <div className="relative shrink-0 flex items-center justify-center" style={{ width: 176, height: 176 }}>
-              <div className="absolute inset-0 rounded-full bg-gradient-to-b from-[var(--ring-ambient)] to-transparent blur-xl pointer-events-none" />
-              <svg width="176" height="176" viewBox="0 0 176 176" className="overflow-visible transform -rotate-90">
-                <circle cx="88" cy="88" r="84" fill="none" stroke="var(--ring-hairline)" strokeWidth="1" />
-                <circle cx="88" cy="88" r="76" fill="none" stroke="var(--ring-track)" strokeWidth="8" />
-                <motion.circle
-                  cx="88" cy="88" r="76"
-                  fill="none"
-                  stroke={isOverCals ? "url(#energyOverGradient)" : "url(#energyGradient)"}
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                  strokeDasharray={477}
-                  initial={prefersReducedMotion ? false : { strokeDashoffset: 477 }}
-                  animate={{ strokeDashoffset: 477 - (calPercent / 100) * 477 }}
-                  transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.85, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
-                  style={{ filter: isOverCals ? "drop-shadow(0px 0px 12px var(--ring-glow-danger))" : "drop-shadow(0px 0px 12px var(--ring-glow-success))" }}
-                />
-                <circle cx="88" cy="88" r="68" fill="none" stroke="var(--ring-hairline-strong)" strokeWidth="1" />
-                <defs>
-                  <linearGradient id="energyGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" style={{ stopColor: "var(--ring-gradient-success-1)" }} />
-                    <stop offset="50%" style={{ stopColor: "var(--ring-gradient-success-2)" }} />
-                    <stop offset="100%" style={{ stopColor: "var(--ring-gradient-success-3)" }} />
-                  </linearGradient>
-                  <linearGradient id="energyOverGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" style={{ stopColor: "var(--ring-gradient-danger-1)" }} />
-                    <stop offset="50%" style={{ stopColor: "var(--ring-gradient-danger-2)" }} />
-                    <stop offset="100%" style={{ stopColor: "var(--ring-gradient-danger-3)" }} />
-                  </linearGradient>
-                </defs>
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className={`${FONT.display} text-3xl font-bold tracking-tight ${TEXT.primary}`}>{consumedCals}</span>
-                <span className={`${FONT.body} text-xs ${TEXT.disabled} tracking-wide mt-0.5`}>/ {targetCals} KCAL</span>
-                <span className={`${FONT.body} text-[9px] font-semibold uppercase tracking-wide mt-1.5 ${isOverCals ? COLOR.danger.text : COLOR.success.text}`}>
-                  {isOverCals ? `+${Math.abs(remainingCals)} over` : `${remainingCals} left`}
-                </span>
-              </div>
+          <div className="relative z-10 space-y-4">
+            <div className="flex justify-between items-center gap-2">
+              <span className={CARD_HEADING}>
+                Daily Performance
+              </span>
+              <span className={`${badge(isOverCals ? "danger" : "success")} shrink-0 tabular-nums`}>
+                {isOverCals ? `+${Math.abs(remainingCals)} over` : `${remainingCals} left`}
+              </span>
             </div>
 
-            <div className="flex flex-col gap-3 flex-1 min-w-0">
-              {[
-                { label: "Logged Meals", hit: adherence.loggedMeals },
-                { label: "Logged Sleep", hit: adherence.loggedSleep },
-                { label: "Calorie Target", hit: adherence.hitCalories }
-              ].map((habit, i) => (
-                <div key={i} className="flex items-center gap-2 min-w-0">
-                  <div className={`w-5 h-5 ${RADIUS.full} flex items-center justify-center shrink-0 border ${habit.hit ? `${COLOR.success.tint} ${COLOR.success.border}` : `bg-transparent ${BORDER.strong}`}`}>
-                    {habit.hit && <Check className={`w-2.5 h-2.5 ${COLOR.success.text}`} />}
-                  </div>
-                  <span className={`${FONT.body} text-xs uppercase tracking-wide leading-tight ${habit.hit ? TEXT.secondary : TEXT.disabled}`}>{habit.label}</span>
+            <div className="flex items-center gap-5">
+              <div className="relative shrink-0 flex items-center justify-center" style={{ width: 176, height: 176 }}>
+                <div className="absolute inset-0 rounded-full bg-gradient-to-b from-[var(--ring-ambient)] to-transparent blur-xl pointer-events-none" />
+                <svg width="176" height="176" viewBox="0 0 176 176" className="overflow-visible transform -rotate-90">
+                  <circle cx="88" cy="88" r="84" fill="none" stroke="var(--ring-hairline)" strokeWidth="1" />
+                  <circle cx="88" cy="88" r="76" fill="none" stroke="var(--ring-track)" strokeWidth="8" />
+                  <motion.circle
+                    cx="88" cy="88" r="76"
+                    fill="none"
+                    stroke={isOverCals ? "url(#energyOverGradient)" : "url(#energyGradient)"}
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={477}
+                    initial={prefersReducedMotion ? false : { strokeDashoffset: 477 }}
+                    animate={{ strokeDashoffset: 477 - (calPercent / 100) * 477 }}
+                    transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.85, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
+                    style={{ filter: isOverCals ? "drop-shadow(0px 0px 12px var(--ring-glow-danger))" : "drop-shadow(0px 0px 12px var(--ring-glow-success))" }}
+                  />
+                  <circle cx="88" cy="88" r="68" fill="none" stroke="var(--ring-hairline-strong)" strokeWidth="1" />
+                  <defs>
+                    <linearGradient id="energyGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" style={{ stopColor: "var(--ring-gradient-success-1)" }} />
+                      <stop offset="50%" style={{ stopColor: "var(--ring-gradient-success-2)" }} />
+                      <stop offset="100%" style={{ stopColor: "var(--ring-gradient-success-3)" }} />
+                    </linearGradient>
+                    <linearGradient id="energyOverGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" style={{ stopColor: "var(--ring-gradient-danger-1)" }} />
+                      <stop offset="50%" style={{ stopColor: "var(--ring-gradient-danger-2)" }} />
+                      <stop offset="100%" style={{ stopColor: "var(--ring-gradient-danger-3)" }} />
+                    </linearGradient>
+                  </defs>
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span className={`${NUMERIC.secondary} !font-bold`}>{consumedCals}</span>
+                  <span className={`${FONT.body} text-xs ${TEXT.tertiary} tracking-wide mt-0.5 tabular-nums`}>/ {targetCals} KCAL</span>
                 </div>
-              ))}
+              </div>
+
+              <div className="flex flex-col gap-3 flex-1 min-w-0">
+                {[
+                  { label: "Logged Meals", hit: adherence.loggedMeals },
+                  { label: "Logged Sleep", hit: adherence.loggedSleep },
+                  { label: "Calorie Target", hit: adherence.hitCalories }
+                ].map((habit, i) => (
+                  <div key={i} className="flex items-center gap-2 min-w-0">
+                    <div className={`w-5 h-5 ${RADIUS.full} flex items-center justify-center shrink-0 border ${habit.hit ? `${COLOR.success.tint} ${COLOR.success.border}` : `bg-transparent ${BORDER.strong}`}`}>
+                      {habit.hit && <Check className={`w-2.5 h-2.5 ${COLOR.success.text}`} />}
+                    </div>
+                    <span className={`${FONT.body} text-xs uppercase tracking-wide leading-tight ${habit.hit ? TEXT.secondary : TEXT.disabled}`}>{habit.label}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </motion.div>
@@ -729,17 +752,17 @@ export function ProgressScreen({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.35 }}
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-3"
           role="region"
           aria-label="7-Day Calorie Adherence, 7-day visualization"
         >
           <div className="flex justify-between items-end">
-            <span className={SECTION_BADGE_CLASS}>
+            <SectionHeading asTitle variant="neutral">
               7-Day Calorie Adherence
-            </span>
+            </SectionHeading>
           </div>
 
-          <div className={`${CARD_RADIUS} border ${BORDER.hairline} ${BACKGROUND.surface} p-6 overflow-hidden relative group`}>
+          <div className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} p-5 overflow-hidden relative group`}>
             {/* Header Inspection Banner (fixed h-7 to prevent CLS) */}
             <div className={`h-7 mb-2 flex items-center justify-between border-b ${BORDER.hairline} pb-1.5 text-xs transition-opacity duration-200`}>
               {(() => {
@@ -755,13 +778,7 @@ export function ProgressScreen({
                         </div>
                         <div className={`flex items-center gap-2 text-xs font-semibold ${TEXT.primary} tabular-nums`}>
                           <span>{selectedDay.calories.toLocaleString()} kcal</span>
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-normal ${
-                            delta > 100 
-                              ? `${COLOR.danger.tint} ${COLOR.danger.text} border ${COLOR.danger.border}` 
-                              : delta < -100 
-                              ? `${SURFACE.default} ${TEXT.tertiary} border ${BORDER.default}` 
-                              : `${COLOR.success.tint} ${COLOR.success.text} border ${COLOR.success.border}`
-                          }`}>
+                          <span className={badge(delta > 100 ? "danger" : delta < -100 ? "neutral" : "success")}>
                             {delta > 0 ? `+${delta.toLocaleString()} over` : `${Math.abs(delta).toLocaleString()} under`}
                           </span>
                         </div>
@@ -773,7 +790,7 @@ export function ProgressScreen({
                       <div className={`flex items-center gap-1.5 text-xs ${TEXT.tertiary}`}>
                         <span>{selectedDay.displayDate} ({selectedDay.dateStr.slice(5)})</span>
                       </div>
-                      <span className={`text-[11px] ${TEXT.disabled}`}>
+                      <span className={`text-xs ${TEXT.disabled}`}>
                         {selectedDay.isFuture ? "Future day · Awaiting data" : "No calories logged"}
                       </span>
                     </>
@@ -781,10 +798,10 @@ export function ProgressScreen({
                 }
                 return (
                   <>
-                    <span className={`text-[11px] ${TEXT.tertiary} tracking-wide`}>
+                    <span className={`text-xs ${TEXT.tertiary} tracking-wide tabular-nums`}>
                       Target: {targetCals.toLocaleString()} kcal / day
                     </span>
-                    <span className={`text-[10px] ${TEXT.disabled} uppercase tracking-wider hidden sm:inline`}>
+                    <span className={`text-xs ${TEXT.disabled} uppercase tracking-[0.06em] hidden sm:inline`}>
                       Tap bar to inspect
                     </span>
                   </>
@@ -853,7 +870,7 @@ export function ProgressScreen({
                            setSelectedCalorieDate(prev => prev === day.dateStr ? null : day.dateStr);
                          }
                        }}
-                       className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 rounded-sm"
+                       className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring)] rounded-sm"
                      >
                         {day.calories > 0 ? (
                            <motion.div
@@ -896,7 +913,7 @@ export function ProgressScreen({
                   {projectedWeightChange}
                 </span>
               </div>
-              <p className={`text-[11px] ${TEXT.tertiary} leading-relaxed`}>
+              <p className={TYPE.body.secondary}>
                 Theoretical rate based strictly on logged calorie balance. Actual scale weight fluctuates independently due to fluid retention, sodium balance, glycogen storage, and digestive transit time.
               </p>
             </div>
@@ -913,24 +930,24 @@ export function ProgressScreen({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.4 }}
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-3"
         >
           <div className="flex justify-between items-end">
-            <span className={SECTION_BADGE_CLASS}>
+            <SectionHeading asTitle variant="neutral">
               Macro Compliance
-            </span>
+            </SectionHeading>
           </div>
           
-          <div className="flex flex-col gap-4">
+          <div className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} p-5 flex flex-col gap-4`}>
             {/* Protein */}
             <div className="flex flex-col gap-2">
               <div className="flex justify-between items-center font-sans">
                 <span className={`text-xs ${TEXT.secondary} font-medium`}>Protein</span>
-                <span className="text-xs">
+                <span className="text-xs tabular-nums">
                   <span className={`${TEXT.primary} text-sm font-semibold`}>{formatScore(consumedPro)}g</span> <span className={TEXT.tertiary}>/ {formatScore(targetPro)}g</span>
                 </span>
               </div>
-              <div className={`w-full h-2 bg-[var(--surface-default)] ${RADIUS.full} overflow-hidden relative`}>
+              <div className={`w-full h-2.5 ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.full} overflow-hidden relative`}>
                 <motion.div 
                   initial={{ width: 0 }} 
                   animate={{ width: `${proPercent}%` }} 
@@ -944,11 +961,11 @@ export function ProgressScreen({
             <div className="flex flex-col gap-2">
               <div className="flex justify-between items-center font-sans">
                 <span className={`text-xs ${TEXT.secondary} font-medium`}>Carbs</span>
-                <span className="text-xs">
+                <span className="text-xs tabular-nums">
                   <span className={`${TEXT.primary} text-sm font-semibold`}>{formatScore(consumedCarbs)}g</span> <span className={TEXT.tertiary}>/ {formatScore(targetCarbs)}g</span>
                 </span>
               </div>
-              <div className={`w-full h-2 bg-[var(--surface-default)] ${RADIUS.full} overflow-hidden relative`}>
+              <div className={`w-full h-2.5 ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.full} overflow-hidden relative`}>
                 <motion.div 
                    initial={{ width: 0 }} 
                    animate={{ width: `${carbPercent}%` }} 
@@ -962,11 +979,11 @@ export function ProgressScreen({
             <div className="flex flex-col gap-2">
               <div className="flex justify-between items-center font-sans">
                 <span className={`text-xs ${TEXT.secondary} font-medium`}>Fats</span>
-                <span className="text-xs">
+                <span className="text-xs tabular-nums">
                   <span className={`${TEXT.primary} text-sm font-semibold`}>{formatScore(consumedFats)}g</span> <span className={TEXT.tertiary}>/ {formatScore(targetFats)}g</span>
                 </span>
               </div>
-              <div className={`w-full h-2 bg-[var(--surface-default)] ${RADIUS.full} overflow-hidden relative`}>
+              <div className={`w-full h-2.5 ${SURFACE.subtle} border ${BORDER.hairline} ${RADIUS.full} overflow-hidden relative`}>
                 <motion.div 
                    initial={{ width: 0 }} 
                    animate={{ width: `${fatPercent}%` }} 
@@ -983,19 +1000,19 @@ export function ProgressScreen({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.5 }}
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-3"
           role="region"
           aria-label="Daily Sleep Log, 7-day visualization"
         >
-          <div className="flex justify-between items-end">
-            <span className={SECTION_BADGE_CLASS}>
+          <div className="flex justify-between items-center gap-2">
+            <SectionHeading asTitle variant="neutral">
               Daily Sleep Log
-            </span>
+            </SectionHeading>
             {hasLoggedSleepToday ? (
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); setSleepFormError(null); setShowSleepModal(true); }}
-                className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-2.5 py-1 font-sans font-medium uppercase text-xs tracking-[0.06em] ${TEXT.tertiary} transition-all active:scale-95`}
+                className={`${button("secondary", "sm")} uppercase tracking-[0.06em] whitespace-nowrap shrink-0`}
                 title="Edit or add sleep record"
               >
                 Sleep Logged
@@ -1004,15 +1021,15 @@ export function ProgressScreen({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); setSleepFormError(null); setShowSleepModal(true); }}
-                className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} flex items-center gap-1 bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-3 py-1.5 ${RADIUS.full} transition-all border ${BORDER.hairline} active:scale-95`}
+                className={`${button("secondary", "sm")} gap-1 uppercase tracking-[0.06em] whitespace-nowrap shrink-0`}
               >
-                <Plus className="w-3 h-3" />
+                <Plus className="w-3.5 h-3.5" />
                 Add Record
               </button>
             )}
           </div>
 
-          <div ref={sleepLogRef} className={`${CARD_RADIUS} border ${BORDER.hairline} ${BACKGROUND.surface} p-6 overflow-hidden relative group`}>
+          <div ref={sleepLogRef} className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} p-5 overflow-hidden relative group`}>
             {/* Header Inspection Banner (fixed h-7 to prevent CLS) */}
             <div className={`h-7 mb-2 flex items-center justify-between border-b ${BORDER.hairline} pb-1.5 text-xs transition-opacity duration-200`}>
               {(() => {
@@ -1022,13 +1039,13 @@ export function ProgressScreen({
                     return (
                       <>
                         <div className={`flex items-center gap-1.5 text-xs ${TEXT.primary} font-medium`}>
-                          <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-intelligence)] animate-pulse" />
                           <span>{selectedDay.dayOfWeek} ({selectedDay.dateStr.slice(5)})</span>
                         </div>
                         <div className={`flex items-center gap-2 text-xs font-semibold ${TEXT.primary} tabular-nums`}>
                           <span>{formatSleepTime(selectedDay.minutes)}</span>
                           {selectedDay.quality && (
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-normal ${COLOR.intelligence.tint} ${COLOR.intelligence.text} border ${COLOR.intelligence.border}`}>
+                            <span className={badge("intelligence")}>
                               {selectedDay.quality}
                             </span>
                           )}
@@ -1041,7 +1058,7 @@ export function ProgressScreen({
                       <div className={`flex items-center gap-1.5 text-xs ${TEXT.tertiary}`}>
                         <span>{selectedDay.dayOfWeek} ({selectedDay.dateStr.slice(5)})</span>
                       </div>
-                      <span className={`text-[11px] ${TEXT.disabled}`}>
+                      <span className={`text-xs ${TEXT.disabled}`}>
                         {selectedDay.isFuture ? "Future day · Awaiting data" : "No sleep logged"}
                       </span>
                     </>
@@ -1049,10 +1066,10 @@ export function ProgressScreen({
                 }
                 return (
                   <>
-                    <span className={`text-[11px] ${TEXT.tertiary} tracking-wide`}>
+                    <span className={`text-xs ${TEXT.tertiary} tracking-wide tabular-nums`}>
                       Target: 8.0h / night (480 mins)
                     </span>
-                    <span className={`text-[10px] ${TEXT.disabled} uppercase tracking-wider hidden sm:inline`}>
+                    <span className={`text-xs ${TEXT.disabled} uppercase tracking-[0.06em] hidden sm:inline`}>
                       Tap bar to inspect
                     </span>
                   </>
@@ -1124,7 +1141,7 @@ export function ProgressScreen({
                           setSelectedSleepDate(prev => prev === day.dateStr ? null : day.dateStr);
                         }
                       }}
-                      className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 rounded-sm"
+                      className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring)] rounded-sm"
                     >
                       {day.minutes > 0 ? (
                         <motion.div
@@ -1133,7 +1150,7 @@ export function ProgressScreen({
                           transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.35, delay: i * 0.035, ease: [0.16, 1, 0.3, 1] }}
                           style={{ transformOrigin: 'bottom', height: `${heightPct}%` }}
                           className={`w-full max-w-[12px] sm:max-w-[16px] lg:max-w-[20px] rounded-t-sm transition-all duration-300 relative flex justify-center ${
-                            isSelected ? 'ring-2 ring-violet-400 shadow-[0_0_15px_rgba(168,85,247,0.4)]' : 'group-hover:scale-105'
+                            isSelected ? 'ring-2 ring-[var(--color-intelligence)] shadow-[0_0_15px_var(--color-intelligence-ring)]' : 'group-hover:scale-105'
                           } ${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`}
                         >
                           <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter ${isSelected ? `font-bold ${TEXT.primary}` : ''}`}>
@@ -1163,10 +1180,10 @@ export function ProgressScreen({
                     if (showSleepList) setSleepHistoryLimit(HISTORY_PAGE_SIZE);
                     setShowSleepList(!showSleepList);
                   }}
-                  className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.disabled} hover:text-[var(--text-secondary)] transition-colors py-1 px-3 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
+                  className={`flex items-center justify-center gap-1.5 w-full p-3 ${RADIUS.md} ${SURFACE.subtle} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}
                 >
                   <span>{showSleepList ? "Hide Sleep History" : "Show Sleep History"}</span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showSleepList ? 'rotate-180' : ''}`} />
+                  <ChevronDown className={`w-4 h-4 ${TEXT.tertiary} transition-transform duration-200 ${showSleepList ? 'rotate-180' : ''}`} />
                 </button>
               </div>
             )}
@@ -1181,21 +1198,20 @@ export function ProgressScreen({
                   className="overflow-hidden flex flex-col gap-2 mt-4"
                 >
                   {visibleSleepHistory.map((log) => (
-                    <div key={log.id} className={`p-4 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col gap-2 relative overflow-hidden group`}>
-                      <div className="absolute inset-0 bg-gradient-to-r from-[var(--card-sheen-accent)] to-transparent pointer-events-none" />
-                      <div className="flex justify-between items-center relative z-10">
+                    <div key={log.id} className={`p-4 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-2`}>
+                      <div className="flex justify-between items-center">
                         <div className="flex items-center gap-2">
-                          <Moon className={`w-4 h-4 ${COLOR.intelligence.text}`} />
-                          <span className={`text-sm ${TEXT.secondary} font-light`}>{new Date(log.timestamp).toLocaleDateString()}</span>
+                          <Moon className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+                          <span className={`text-sm ${TEXT.primary} font-medium`}>{new Date(log.timestamp).toLocaleDateString()}</span>
                         </div>
                         <div className="flex items-center gap-3">
-                          <span className={`text-xs ${TEXT.tertiary} ${FONT.body}`}>{formatSleepTime(log.totalMinutes)}</span>
-                          <button onClick={() => onDeleteSleepLog(log.id)} className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2`}>
+                          <span className={`text-xs ${TEXT.tertiary} ${FONT.body} tabular-nums`}>{formatSleepTime(log.totalMinutes)}</span>
+                          <button onClick={() => onDeleteSleepLog(log.id)} className={`${TEXT.disabled} hover:text-[var(--color-danger-text)] transition-colors p-2 -m-2`}>
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
-                      <div className="flex justify-between items-center relative z-10">
+                      <div className="flex justify-between items-center">
                         <span className={TYPE.label}>Quality: {log.quality}</span>
                       </div>
                     </div>
@@ -1203,12 +1219,12 @@ export function ProgressScreen({
 
                   {sleepLogs.length > visibleSleepHistory.length && (
                     <div className="flex flex-col items-center gap-1.5 pt-1 pb-1">
-                      <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide`}>
+                      <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide tabular-nums`}>
                         Showing {visibleSleepHistory.length} of {sleepLogs.length} records
                       </span>
                       <button
                         onClick={() => setSleepHistoryLimit((n) => n + HISTORY_PAGE_SIZE)}
-                        className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors py-1.5 px-4 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
+                        className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors py-1.5 px-4 ${RADIUS.md} ${SURFACE.subtle} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)]`}
                       >
                         Show {Math.min(HISTORY_PAGE_SIZE, sleepLogs.length - visibleSleepHistory.length)} Older
                       </button>
@@ -1219,9 +1235,9 @@ export function ProgressScreen({
             </AnimatePresence>
 
             {sleepLogs.length === 0 && (
-              <div className={`p-4 mt-2 ${CARD_RADIUS} bg-[var(--surface-default)] border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-2`}>
+              <div className={`p-4 mt-2 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-2`}>
                 <Moon className={`w-4 h-4 ${TEXT.disabled}`} />
-                <p className={`text-xs ${TEXT.disabled} font-light`}>
+                <p className={TYPE.body.secondary}>
                   No sleep records logged yet.
                 </p>
               </div>
@@ -1236,14 +1252,14 @@ export function ProgressScreen({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.6 }}
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-3"
           role="region"
           aria-label="Weekly Weight Trend, 7-week history"
         >
-          <div className="flex justify-between items-end">
-            <span className={SECTION_BADGE_CLASS}>
+          <div className="flex justify-between items-center gap-2">
+            <SectionHeading asTitle variant="neutral">
               Weekly Weight Trend
-            </span>
+            </SectionHeading>
             {hasLoggedWeightThisWeek ? (
               <button
                 type="button"
@@ -1253,7 +1269,7 @@ export function ProgressScreen({
                   setWeightFormError(null);
                   setShowWeightModal(true);
                 }}
-                className={`inline-flex items-center whitespace-nowrap ${RADIUS.full} border ${BORDER.hairline} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-2.5 py-1 font-sans font-medium uppercase text-xs tracking-[0.06em] ${TEXT.tertiary} transition-all active:scale-95`}
+                className={`${button("secondary", "sm")} uppercase tracking-[0.06em] whitespace-nowrap shrink-0`}
                 title="Edit or add weight log"
               >
                 Weight Logged
@@ -1267,15 +1283,15 @@ export function ProgressScreen({
                   setWeightFormError(null);
                   setShowWeightModal(true);
                 }}
-                className={`${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.primary} flex items-center gap-1 bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] px-3 py-1.5 ${RADIUS.full} transition-all border ${BORDER.hairline} active:scale-95`}
+                className={`${button("secondary", "sm")} gap-1 uppercase tracking-[0.06em] whitespace-nowrap shrink-0`}
               >
-                <Plus className="w-3 h-3" />
+                <Plus className="w-3.5 h-3.5" />
                 Add Record
               </button>
             )}
           </div>
 
-          <div ref={weightLogRef} className={`${CARD_RADIUS} border ${BORDER.hairline} ${BACKGROUND.surface} p-6 overflow-hidden relative group`}>
+          <div ref={weightLogRef} className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} p-5 overflow-hidden relative group`}>
             {/* Header Inspection Banner (fixed h-7 to prevent CLS) */}
             <div className={`h-7 mb-2 flex items-center justify-between border-b ${BORDER.hairline} pb-1.5 text-xs transition-opacity duration-200`}>
               {(() => {
@@ -1287,11 +1303,11 @@ export function ProgressScreen({
                         <div className={`flex items-center gap-1.5 text-xs ${TEXT.primary} font-medium`}>
                           <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-primary)] animate-pulse" />
                           <span>{selectedBucket.fullLabel}</span>
-                          <span className={`text-[10px] ${TEXT.tertiary} font-normal hidden sm:inline`}>({selectedBucket.dayRange})</span>
+                          <span className={`text-xs ${TEXT.tertiary} font-normal hidden sm:inline`}>({selectedBucket.dayRange})</span>
                         </div>
                         <div className={`flex items-center gap-2 text-xs font-semibold ${TEXT.primary} tabular-nums`}>
                           <span>{formatWeightPref(selectedBucket.weight)}</span>
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-normal ${SURFACE.default} ${TEXT.secondary} border ${BORDER.default}`}>
+                          <span className={badge("neutral")}>
                             {selectedBucket.entriesCount} {selectedBucket.entriesCount === 1 ? 'day' : 'days'}
                           </span>
                         </div>
@@ -1302,18 +1318,18 @@ export function ProgressScreen({
                     <>
                       <div className={`flex items-center gap-1.5 text-xs ${TEXT.tertiary}`}>
                         <span>{selectedBucket.fullLabel}</span>
-                        <span className={`text-[10px] ${TEXT.disabled} font-normal hidden sm:inline`}>({selectedBucket.dayRange})</span>
+                        <span className={`text-xs ${TEXT.disabled} font-normal hidden sm:inline`}>({selectedBucket.dayRange})</span>
                       </div>
-                      <span className={`text-[11px] ${TEXT.disabled}`}>No weight logged</span>
+                      <span className={`text-xs ${TEXT.disabled}`}>No weight logged</span>
                     </>
                   );
                 }
                 return (
                   <>
-                    <span className={`text-[11px] ${TEXT.tertiary} tracking-wide`}>
+                    <span className={`text-xs ${TEXT.tertiary} tracking-wide`}>
                       7-Week Historical Trend · Unit: {weightUnitLabel}
                     </span>
-                    <span className={`text-[10px] ${TEXT.disabled} uppercase tracking-wider hidden sm:inline`}>
+                    <span className={`text-xs ${TEXT.disabled} uppercase tracking-[0.06em] hidden sm:inline`}>
                       Tap bar to inspect
                     </span>
                   </>
@@ -1396,7 +1412,7 @@ export function ProgressScreen({
                           setSelectedWeekKey(prev => prev === bucket.weekKey ? null : bucket.weekKey);
                         }
                       }}
-                      className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 rounded-sm"
+                      className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring)] rounded-sm"
                     >
                       {bucket.weight > 0 ? (
                         <motion.div
@@ -1443,10 +1459,10 @@ export function ProgressScreen({
                     if (showWeightList) setWeightHistoryLimit(HISTORY_PAGE_SIZE);
                     setShowWeightList(!showWeightList);
                   }}
-                  className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.disabled} hover:text-[var(--text-secondary)] transition-colors py-1 px-3 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
+                  className={`flex items-center justify-center gap-1.5 w-full p-3 ${RADIUS.md} ${SURFACE.subtle} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)] text-xs font-semibold ${TEXT.primary} transition-colors duration-150`}
                 >
                   <span>{showWeightList ? "Hide Weight History" : "Show Weight History"}</span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showWeightList ? 'rotate-180' : ''}`} />
+                  <ChevronDown className={`w-4 h-4 ${TEXT.tertiary} transition-transform duration-200 ${showWeightList ? 'rotate-180' : ''}`} />
                 </button>
               </div>
             )}
@@ -1461,16 +1477,15 @@ export function ProgressScreen({
                   className="overflow-hidden flex flex-col gap-2 mt-4"
                 >
                   {visibleWeightHistory.map((log) => (
-                    <div key={log.id} className={`p-4 ${CARD_RADIUS} ${BACKGROUND.surface} border ${BORDER.hairline} flex flex-col gap-2 relative overflow-hidden group`}>
-                      <div className="absolute inset-0 bg-gradient-to-r from-[var(--card-sheen-success)] to-transparent pointer-events-none" />
-                      <div className="flex justify-between items-center relative z-10">
+                    <div key={log.id} className={`p-4 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col gap-2`}>
+                      <div className="flex justify-between items-center">
                         <div className="flex items-center gap-2">
-                          <Scale className={`w-4 h-4 ${COLOR.success.text}`} />
-                          <span className={`text-sm ${TEXT.secondary} font-light`}>{new Date(log.timestamp).toLocaleDateString()}</span>
+                          <Scale className={`w-4 h-4 ${TEXT.primary} shrink-0`} />
+                          <span className={`text-sm ${TEXT.primary} font-medium`}>{new Date(log.timestamp).toLocaleDateString()}</span>
                         </div>
                         <div className="flex items-center gap-3">
-                          <span className={`text-xs ${TEXT.tertiary} ${FONT.body}`}>{formatWeightPref(log.weight)}</span>
-                          <button onClick={() => onDeleteWeightLog(log.id)} className={`${TEXT.disabled} hover:${COLOR.danger.text} transition-colors p-2 -m-2`}>
+                          <span className={`text-xs ${TEXT.tertiary} ${FONT.body} tabular-nums`}>{formatWeightPref(log.weight)}</span>
+                          <button onClick={() => onDeleteWeightLog(log.id)} className={`${TEXT.disabled} hover:text-[var(--color-danger-text)] transition-colors p-2 -m-2`}>
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
@@ -1480,12 +1495,12 @@ export function ProgressScreen({
 
                   {weightLogs.length > visibleWeightHistory.length && (
                     <div className="flex flex-col items-center gap-1.5 pt-1 pb-1">
-                      <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide`}>
+                      <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide tabular-nums`}>
                         Showing {visibleWeightHistory.length} of {weightLogs.length} records
                       </span>
                       <button
                         onClick={() => setWeightHistoryLimit((n) => n + HISTORY_PAGE_SIZE)}
-                        className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.tertiary} hover:${TEXT.primary} transition-colors py-1.5 px-4 ${RADIUS.full} bg-[var(--surface-default)] hover:bg-[var(--surface-hover)] border ${BORDER.hairline}`}
+                        className={`flex items-center gap-1 ${FONT.body} text-xs uppercase tracking-[0.08em] ${TEXT.tertiary} hover:text-[var(--text-primary)] transition-colors py-1.5 px-4 ${RADIUS.md} ${SURFACE.subtle} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)]`}
                       >
                         Show {Math.min(HISTORY_PAGE_SIZE, weightLogs.length - visibleWeightHistory.length)} Older
                       </button>
@@ -1496,9 +1511,9 @@ export function ProgressScreen({
             </AnimatePresence>
 
             {weightLogs.length === 0 && (
-              <div className={`p-4 mt-2 ${CARD_RADIUS} bg-[var(--surface-default)] border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-2`}>
+              <div className={`p-4 mt-2 ${CARD_RADIUS} ${SURFACE.subtle} border ${BORDER.hairline} flex flex-col items-center justify-center text-center space-y-2`}>
                 <Scale className={`w-4 h-4 ${TEXT.disabled}`} />
-                <p className={`text-xs ${TEXT.disabled} font-light`}>
+                <p className={TYPE.body.secondary}>
                   No weight records logged yet.
                 </p>
               </div>
@@ -1533,8 +1548,8 @@ export function ProgressScreen({
   if (!metrics) return <div className={`flex flex-col h-full ${BACKGROUND.canvas}`} />;
 
   return (
-    <div onScroll={onScroll} className={`flex flex-col h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative overflow-y-auto w-full ${LAYOUT.screenGutter}`} style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
-      <AmbientPageGlow variant="progress" />
+    <div onScroll={onScroll} className={`@container flex flex-col w-full h-full ${BACKGROUND.canvas} ${TEXT.primary} no-scrollbar ${FONT.body} relative overflow-y-auto`}>
+      <AmbientPageGlow variant="dashboard" />
       <div className="relative z-10">
         {dashboardBody}
       </div>
@@ -1559,18 +1574,17 @@ export function ProgressScreen({
               style={{ willChange: "transform, opacity" }}
               className={`relative z-[110] w-full max-w-sm bg-[var(--bg-surface)] border border-[var(--border-default)] ${CARD_RADIUS} p-6 shadow-[var(--shadow-raised)] flex flex-col gap-6 group`}
             >
-              <div className={`absolute inset-0 bg-gradient-to-br from-[var(--card-sheen-accent)] to-[var(--card-sheen-accent)] pointer-events-none ${CARD_RADIUS}`} />
               <div className={`flex justify-between items-center relative z-10 pb-4 border-b ${BORDER.hairline}`}>
-                <span className={SECTION_BADGE_CLASS}>
+                <SectionHeading asTitle variant="neutral">
                   Log Sleep
-                </span>
-                <button onClick={() => setShowSleepModal(false)} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors p-3`}>
+                </SectionHeading>
+                <button onClick={() => setShowSleepModal(false)} className={`${TEXT.disabled} hover:text-[var(--text-primary)] transition-colors p-3`}>
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               <div className="flex flex-col gap-4 relative z-10">
-                <label className={`text-xs ${COLOR.intelligence.text}/80 ${FONT.body} uppercase tracking-widest`}>Duration</label>
+                <label className={CARD_HEADING}>Duration</label>
                 <div className="flex gap-4">
                   <div className="flex-1 space-y-1">
                     <span className={TYPE.label}>Hours</span>
@@ -1578,7 +1592,7 @@ export function ProgressScreen({
                       min="0" max="16"
                       value={sleepHours}
                       onChange={(val) => { setSleepHours(val); setSleepFormError(null); }}
-                      className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-light outline-none focus:border-[var(--color-intelligence-border)] transition-all ${FONT.body}`}
+                      className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-normal tabular-nums outline-none focus:border-[var(--focus-border)] transition-all ${FONT.body}`}
                     />
                   </div>
                   <div className="flex-1 space-y-1">
@@ -1587,7 +1601,7 @@ export function ProgressScreen({
                       min="0" max="59"
                       value={sleepMinutes}
                       onChange={(val) => { setSleepMinutes(val); setSleepFormError(null); }}
-                      className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-light outline-none focus:border-[var(--color-intelligence-border)] transition-all ${FONT.body}`}
+                      className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-normal tabular-nums outline-none focus:border-[var(--focus-border)] transition-all ${FONT.body}`}
                     />
                   </div>
                 </div>
@@ -1598,7 +1612,7 @@ export function ProgressScreen({
                     <button 
                       key={q}
                       onClick={() => setSleepQuality(q as any)}
-                      className={`py-2 text-xs ${FONT.body} ${RADIUS.md} border transition-all ${sleepQuality === q ? `${COLOR.intelligence.tint} ${COLOR.intelligence.text} ${COLOR.intelligence.border}` : `bg-transparent ${TEXT.tertiary} ${BORDER.default} hover:${BORDER.strong}`}`}
+                      className={`py-2 text-xs ${FONT.body} ${RADIUS.md} border transition-all ${sleepQuality === q ? `${COLOR.intelligence.tint} ${COLOR.intelligence.text} ${COLOR.intelligence.border}` : `bg-transparent ${TEXT.tertiary} ${BORDER.default} hover:border-[var(--border-strong)]`}`}
                     >
                       {q}
                     </button>
@@ -1618,7 +1632,7 @@ export function ProgressScreen({
               <button
                 onClick={handleSaveSleep}
                 disabled={savingSleep}
-                className={`w-full py-3.5 ${COLOR.intelligence.solid} ${COLOR.intelligence.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold mt-2 relative z-10 border ${COLOR.intelligence.border} disabled:opacity-40 disabled:pointer-events-none`}
+                className={`w-full ${button("primary", "lg")} uppercase tracking-widest mt-2 relative z-10`}
               >
                 {savingSleep ? "Saving…" : "Save Record"}
               </button>
@@ -1647,12 +1661,11 @@ export function ProgressScreen({
               style={{ willChange: "transform, opacity" }}
               className={`relative z-[110] w-full max-w-sm bg-[var(--bg-surface)] border border-[var(--border-default)] ${CARD_RADIUS} p-6 shadow-[var(--shadow-raised)] flex flex-col gap-6 group`}
             >
-              <div className={`absolute inset-0 bg-gradient-to-br from-[var(--card-sheen-success)] to-[var(--card-sheen-success)] pointer-events-none ${CARD_RADIUS}`} />
               <div className={`flex justify-between items-center relative z-10 pb-4 border-b ${BORDER.hairline}`}>
-                <span className={SECTION_BADGE_CLASS}>
+                <SectionHeading asTitle variant="neutral">
                   Log Bodyweight
-                </span>
-                <button onClick={() => setShowWeightModal(false)} className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors p-3`}>
+                </SectionHeading>
+                <button onClick={() => setShowWeightModal(false)} className={`${TEXT.disabled} hover:text-[var(--text-primary)] transition-colors p-3`}>
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -1660,7 +1673,7 @@ export function ProgressScreen({
               <div className="flex flex-col gap-4 relative z-10">
                 {/* Label + bounds follow answers.weightUnit; handleSaveWeight converts
                     back to kg before writing, so storage stays canonical. */}
-                <label className={`text-xs ${COLOR.success.text}/80 ${FONT.body} uppercase tracking-widest`}>
+                <label className={CARD_HEADING}>
                   Weight ({weightUnitLabel})
                 </label>
                 <div className="flex gap-4">
@@ -1670,11 +1683,11 @@ export function ProgressScreen({
                     allowDecimals={true}
                     value={weightValue}
                     onChange={(val) => { setWeightValue(val); setWeightFormError(null); }}
-                    className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-light outline-none focus:border-[var(--color-success-border)] transition-all ${FONT.body}`}
+                    className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-normal tabular-nums outline-none focus:border-[var(--focus-border)] transition-all ${FONT.body}`}
                   />
                 </div>
                 {isLbs && typeof weightValue === "number" && isFinite(weightValue) && (
-                  <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide`}>
+                  <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide tabular-nums`}>
                     Stored as {toCanonicalKg(weightValue).toFixed(1)} kg
                   </span>
                 )}
@@ -1692,7 +1705,7 @@ export function ProgressScreen({
               <button
                 onClick={handleSaveWeight}
                 disabled={savingWeight}
-                className={`w-full py-3.5 ${COLOR.success.solid} ${COLOR.success.solidHover} text-white text-xs ${FONT.body} uppercase tracking-widest ${RADIUS.md} transition-all font-semibold mt-2 relative z-10 border ${COLOR.success.border} disabled:opacity-40 disabled:pointer-events-none`}
+                className={`w-full ${button("primary", "lg")} uppercase tracking-widest mt-2 relative z-10`}
               >
                 {savingWeight ? "Saving…" : "Save Record"}
               </button>
