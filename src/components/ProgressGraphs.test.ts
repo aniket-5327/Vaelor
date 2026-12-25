@@ -1,5 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { getWeeklyWeightTrend, getTrailingAdherenceDays } from "../utils/calendarWeek";
+import {
+  WEIGHT_CHART_WEEKS,
+  SLEEP_CHART_DAYS,
+  formatShortWeekDate,
+  formatCompactSleepHours,
+  computeValuePct,
+  computeWeightChartScale,
+  computeSleepChartScale,
+} from "../utils/progressChartScale";
 import { formatWeightRate, formatPlannedPace } from "../utils/formatters";
 import { computeProjectedWeightChange } from "../utils/nutritionCalculators";
 import { WeightLog } from "../types";
@@ -224,6 +233,85 @@ describe("ProgressScreen Graphs Interaction, Layout & Accessibility Invariants",
       const disclaimer = "Theoretical rate based strictly on logged calorie balance. Actual scale weight fluctuates independently due to fluid retention, sodium balance, glycogen storage, and digestive transit time.";
       expect(disclaimer).toContain("Theoretical rate based strictly on logged calorie balance");
       expect(disclaimer).toContain("fluid retention, sodium balance, glycogen storage, and digestive transit time");
+    });
+  });
+
+  describe("7. Chart Scale Math, 6-Week Weight Window & 7-Day Sleep Domain", () => {
+    it("enforces 6 weekly weight slots and uniform MMM d labels via startDate", () => {
+      expect(WEIGHT_CHART_WEEKS).toBe(6);
+      expect(SLEEP_CHART_DAYS).toBe(7);
+
+      const trend = getWeeklyWeightTrend([{ weight: 78.2, timestamp: BASE_TIME }], BASE_TIME, WEIGHT_CHART_WEEKS);
+      expect(trend.buckets).toHaveLength(6);
+
+      const shortLabels = trend.buckets.map((b) => formatShortWeekDate(b.startDate));
+      shortLabels.forEach((lbl) => {
+        expect(lbl).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+        expect(lbl).not.toBe("Now");
+      });
+    });
+
+    it("computes nice 4-tick weight domains with >= 4 kg / >= 8 lbs span so small fluctuations stay proportionate", () => {
+      const kgScale = computeWeightChartScale([77.2, 77.7], null, "kg");
+      expect(kgScale.hasData).toBe(true);
+      expect(kgScale.ticks).toHaveLength(4);
+      expect(kgScale.yMax - kgScale.yMin).toBeGreaterThanOrEqual(4);
+      expect(kgScale.ticks[0].pct).toBe(0);
+      expect(kgScale.ticks[3].pct).toBe(100);
+      expect(kgScale.ticks[1].value - kgScale.ticks[0].value).toBeCloseTo(kgScale.step, 5);
+      expect(kgScale.ticks[2].value - kgScale.ticks[1].value).toBeCloseTo(kgScale.step, 5);
+      expect(kgScale.ticks[3].value - kgScale.ticks[2].value).toBeCloseTo(kgScale.step, 5);
+      // Both bars strictly inside (0%, 100%)
+      expect(computeValuePct(77.2, kgScale.yMin, kgScale.yMax)).toBeGreaterThan(0);
+      expect(computeValuePct(77.7, kgScale.yMin, kgScale.yMax)).toBeLessThan(100);
+
+      const lbsScale = computeWeightChartScale([170.2, 171.2], null, "lbs");
+      expect(lbsScale.ticks).toHaveLength(4);
+      expect(lbsScale.yMax - lbsScale.yMin).toBeGreaterThanOrEqual(8);
+    });
+
+    it("includes nearby goal weights in domain and clamps far-off goal weights without crushing bars", () => {
+      const nearby = computeWeightChartScale([78.0, 78.8], 75.0, "kg");
+      expect(nearby.goalStatus).toBe("in_range");
+      expect(nearby.goalPct).toBeCloseTo(computeValuePct(75.0, nearby.yMin, nearby.yMax), 5);
+
+      const farBelow = computeWeightChartScale([78.0, 78.8], 60.0, "kg");
+      expect(farBelow.goalStatus).toBe("below");
+      expect(farBelow.goalPct).toBeNull();
+      expect(farBelow.yMax - farBelow.yMin).toBeLessThanOrEqual(9);
+
+      const farAbove = computeWeightChartScale([70.0, 70.6], 92.0, "kg");
+      expect(farAbove.goalStatus).toBe("above");
+      expect(farAbove.goalPct).toBeNull();
+      expect(farAbove.yMax - farAbove.yMin).toBeLessThanOrEqual(9);
+
+      const empty = computeWeightChartScale([], 75.0, "kg");
+      expect(empty.hasData).toBe(false);
+      expect(empty.ticks).toHaveLength(0);
+      expect(empty.goalStatus).toBe("none");
+    });
+
+    it("uses a true 0-based sleep domain (0–10h default, 0–12h when >10h logged) with exact proportions", () => {
+      const defaultScale = computeSleepChartScale(8.5);
+      expect(defaultScale.yMin).toBe(0);
+      expect(defaultScale.yMax).toBe(10);
+      expect(defaultScale.ticks.map((t) => t.label)).toEqual(["0h", "4h", "7h", "10h"]);
+      expect(defaultScale.targetPct).toBeCloseTo(70, 5);
+      expect(computeValuePct(7.0, defaultScale.yMin, defaultScale.yMax)).toBeCloseTo(70, 5);
+      expect(computeValuePct(3.5, defaultScale.yMin, defaultScale.yMax)).toBeCloseTo(35, 5);
+
+      const expandedScale = computeSleepChartScale(10.5);
+      expect(expandedScale.yMax).toBe(12);
+      expect(expandedScale.ticks.map((t) => t.label)).toEqual(["0h", "4h", "8h", "12h"]);
+      expect(expandedScale.targetPct).toBeCloseTo((7 / 12) * 100, 5);
+      expect(computeValuePct(10.5, expandedScale.yMin, expandedScale.yMax)).toBeCloseTo((10.5 / 12) * 100, 5);
+    });
+
+    it("formats compact floating sleep hours cleanly", () => {
+      expect(formatCompactSleepHours(0)).toBe("0h");
+      expect(formatCompactSleepHours(420)).toBe("7h");
+      expect(formatCompactSleepHours(450)).toBe("7.5h");
+      expect(formatCompactSleepHours(390)).toBe("6.5h");
     });
   });
 });

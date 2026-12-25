@@ -332,6 +332,8 @@ export interface CalendarWeekWeightBucket {
   displayLabel: string;
   /** Full label: "Week 36, 2026". */
   fullLabel: string;
+  /** ISO date string of Monday: "YYYY-MM-DD". */
+  startDate: string;
   /** Human-readable date range: "Aug 31 – Sep 6, 2026". */
   dayRange: string;
   /** Start of week (Monday 04:30:00 local time). */
@@ -426,6 +428,7 @@ export function getWeeklyWeightTrend(
       weekLabel: isCurrentWeek ? "Now" : shortMondayLabel,
       displayLabel: isCurrentWeek ? "This week" : `Week of ${shortMondayLabel}`,
       fullLabel: bounds.label,
+      startDate: bounds.startDate,
       dayRange: bounds.dayRange,
       startTimestamp: bounds.startTimestamp,
       endTimestampExclusive: bounds.endTimestampExclusive,
