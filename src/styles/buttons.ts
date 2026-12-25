@@ -23,10 +23,10 @@ export const BUTTON_SIZE = {
 export type ButtonSize = keyof typeof BUTTON_SIZE;
 
 export const BUTTON_VARIANT = {
-  // On-color text: white reads correctly against the success fill in both
-  // themes (light mode's fill is a deepened emerald-700, still dark enough
-  // for white text), so this one stays a literal rather than a token.
-  primary:   `${COLOR.success.solid} ${COLOR.success.solidHover} text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_8px_rgba(16,185,129,0.22)]`,
+  // Theme-aware on-primary ink: dark zinc (#09090B) on emerald-500 (#10B981)
+  // in dark mode (7.84:1; hover #34D399 = 10.35:1) and white on emerald-700
+  // (#047857) in light mode (5.48:1; hover #065F46 = 7.68:1).
+  primary:   `${COLOR.success.solid} ${COLOR.success.solidHover} text-[var(--text-on-primary)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_8px_rgba(16,185,129,0.22)]`,
   secondary: `${BACKGROUND.raised} hover:bg-[var(--surface-hover)] border ${BORDER.default} hover:border-[var(--border-strong)] ${TEXT.primary} shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]`,
   ghost:     `bg-transparent ${TEXT.secondary} hover:bg-[var(--surface-default)]`,
   danger:    `bg-transparent ${COLOR.danger.text} border ${COLOR.danger.border} hover:${COLOR.danger.tint}`,

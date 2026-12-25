@@ -82,6 +82,7 @@
   --color-success: #10B981;
   --color-success-text: #34D399;
   --color-success-hover: #34D399;
+  --text-on-primary: #09090B;
   --color-success-tint: color-mix(in srgb, #10B981 10%, transparent);
   --color-success-border: color-mix(in srgb, #10B981 20%, transparent);
   --color-success-ring: color-mix(in srgb, #10B981 40%, transparent);
@@ -287,6 +288,7 @@
   --color-success: #047857;
   --color-success-text: #047857;
   --color-success-hover: #065F46;
+  --text-on-primary: #FFFFFF;
   --color-success-tint: color-mix(in srgb, #047857 10%, transparent);
   --color-success-border: color-mix(in srgb, #047857 22%, transparent);
   --color-success-ring: color-mix(in srgb, #047857 40%, transparent);

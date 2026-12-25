@@ -587,9 +587,10 @@ describe("ResultsDashboard Contract & Verification Suite (Task 46)", () => {
 
   // 12. UI Consistency & Acceptance Suite
   describe("12. UI Consistency & Acceptance Suite", () => {
-    it("renders Log Meal button with white text and white icon", () => {
-      expect(dashboardSource).toContain('className={`${button("primary", "md")} text-white');
-      expect(dashboardSource).toContain('<Plus className="w-4 h-4 shrink-0 text-white" />');
+    it("renders Log Meal button using theme-aware --text-on-primary ink without hardcoded white", () => {
+      expect(button("primary", "md")).toContain("text-[var(--text-on-primary)]");
+      expect(dashboardSource).toContain('className={`${button("primary", "md")} w-full sm:w-auto flex items-center justify-center gap-2`}');
+      expect(dashboardSource).toContain('<Plus className="w-4 h-4 shrink-0" />');
     });
 
     it("renders calorie progress bar in normal state with bg-[var(--text-primary)] and warning strictly on isOverCalorieBand", () => {

@@ -635,7 +635,7 @@ export default function ResultsDashboard({
                       }}
                       className={`px-4 py-2 ${RADIUS.md} text-xs font-semibold uppercase tracking-wider transition-all ${
                         hasBfChange
-                          ? `${COLOR.success.solid} ${COLOR.success.solidHover} text-white`
+                          ? `${COLOR.success.solid} ${COLOR.success.solidHover} text-[var(--text-on-primary)]`
                           : `${SURFACE.subtle} ${TEXT.disabled} cursor-not-allowed border ${BORDER.hairline}`
                       }`}
                     >
@@ -879,10 +879,10 @@ export default function ResultsDashboard({
               <button
                 type="button"
                 onClick={() => navigate(`${basePath}nutrition/food-logger`)}
-                className={`${button("primary", "md")} text-white w-full sm:w-auto flex items-center justify-center gap-2`}
+                className={`${button("primary", "md")} w-full sm:w-auto flex items-center justify-center gap-2`}
                 aria-label="+ Log Meal"
               >
-                <Plus className="w-4 h-4 shrink-0 text-white" />
+                <Plus className="w-4 h-4 shrink-0" />
                 <span>Log Meal</span>
               </button>
             </div>
@@ -1615,7 +1615,7 @@ export default function ResultsDashboard({
                   disabled={!hasSandboxChanges}
                   className={`px-5 py-2 ${RADIUS.md} ${
                     hasSandboxChanges
-                      ? `${COLOR.success.solid} ${COLOR.success.solidHover} text-white font-bold shadow-sm hover:opacity-95`
+                      ? `${COLOR.success.solid} ${COLOR.success.solidHover} text-[var(--text-on-primary)] font-bold shadow-sm hover:opacity-95`
                       : `${SURFACE.subtle} ${TEXT.disabled} cursor-not-allowed border ${BORDER.hairline}`
                   } text-xs uppercase tracking-wider transition-all`}
                 >

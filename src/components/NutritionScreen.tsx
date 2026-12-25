@@ -370,9 +370,9 @@ export function NutritionScreen({
               <button
                 type="button"
                 onClick={() => navigateToSecondary("nutrition/food-logger")}
-                className={`${button("primary", "sm")} mt-1 gap-1.5 text-white`}
+                className={`${button("primary", "sm")} mt-1 gap-1.5`}
               >
-                <Plus className="w-3.5 h-3.5 text-white" />
+                <Plus className="w-3.5 h-3.5" />
                 Open Food Logger
               </button>
             </div>

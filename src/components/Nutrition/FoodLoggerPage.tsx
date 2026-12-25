@@ -658,7 +658,7 @@ export function FoodLoggerPage({
                         className={`flex-1 ${button("primary", "md")} text-xs uppercase tracking-[0.08em]`}
                       >
                         {searchLogSuccess ? (
-                          <span className="inline-flex items-center gap-2 text-white">
+                          <span className="inline-flex items-center gap-2">
                             <Check className="w-4 h-4" /> Food Logged!
                           </span>
                         ) : addingNi ? (
@@ -830,7 +830,7 @@ export function FoodLoggerPage({
               className={`w-full ${button("primary", "lg")} text-xs uppercase tracking-[0.08em] mt-2`}
             >
               {manualLogSuccess ? (
-                <span className="inline-flex items-center gap-2 text-white">
+                <span className="inline-flex items-center gap-2">
                   <Check className="w-4 h-4" /> Meal Logged!
                 </span>
               ) : savingManual ? (
