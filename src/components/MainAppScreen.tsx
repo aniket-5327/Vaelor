@@ -47,7 +47,7 @@ interface MainAppScreenProps {
   snapshots?: WeeklySnapshot[];
   onAddFoodLog: (log: FoodLog) => void;
   onAddSleepLog: (log: SleepLog) => void;
-  onAddWeightLog: (log: WeightLog) => void;
+  onAddWeightLog: (log: WeightLog) => Promise<boolean>;
   onDeleteWeightLog: (id: string) => void;
   onDeleteSleepLog: (id: string) => void;
   onDeleteFoodLog: (id: string) => void;

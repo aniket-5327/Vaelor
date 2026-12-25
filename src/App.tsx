@@ -60,6 +60,7 @@ import { computeCalorieTargetStatus, isProteinOnTarget } from "./utils/nutrition
 import { OnboardingAnswers, OnboardingAnalysis, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionState } from "./types";
 import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, loadWorkoutLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, saveWorkoutLogs, mergeLogs, addToDeletedLogs, loadDeletedLogIds, loadWeeklySnapshots, saveWeeklySnapshots, safeSetItem, setStorageFailureHandler } from "./utils/storageSync";
 import { executeReconnectSync, getWeeklySnapshotUniqueKey } from "./utils/reconcileSync";
+import { persistWeightLog } from "./utils/weightLogPersistence";
 import {
   MealTemplate, loadTemplates, loadCachedTemplates, saveTemplate, saveTemplates,
   markTemplateDeletedLocally, removeTombstone, mergeTemplates, validateTemplates,
@@ -157,7 +158,7 @@ interface StandardAppScreenProps {
   snapshots: WeeklySnapshot[];
   onAddFoodLog: (log: FoodLog) => void;
   onAddSleepLog: (log: SleepLog) => void;
-  onAddWeightLog: (log: WeightLog) => void;
+  onAddWeightLog: (log: WeightLog) => Promise<boolean>;
   onDeleteWeightLog: (id: string) => void;
   onDeleteSleepLog: (id: string) => void;
   onDeleteFoodLog: (id: string) => void;
@@ -382,7 +383,7 @@ interface PreviewAppScreenProps {
   weightLogs: WeightLog[];
   onAddFoodLog: (log: FoodLog) => void;
   onAddSleepLog: (log: SleepLog) => void;
-  onAddWeightLog: (log: WeightLog) => void;
+  onAddWeightLog: (log: WeightLog) => Promise<boolean>;
   onDeleteWeightLog: (id: string) => void;
   onDeleteSleepLog: (id: string) => void;
   onDeleteFoodLog: (id: string) => void;
@@ -3082,29 +3083,17 @@ function AppInner() {
     }
   };
 
-  const handleAddWeightLog = async (log: WeightLog) => {
-    if (!isHealthConsentActive()) {
-      showSyncError("Health data consent is required to log weight data. Please enable consent in Profile ▸ Settings.");
-      return;
-    }
-    // Stamp adherenceDay HERE (see FoodLog's doc comment / handleAddFoodLog).
-    const stampedLog: WeightLog = { ...log, adherenceDay: log.adherenceDay ?? getAdherenceDateStr(log.timestamp) };
-    const localWeight = loadWeightLogs();
-    if (localWeight === null) {
-      showSyncError("This entry could not be saved on this device.");
-    } else {
-      const updated = [...localWeight, stampedLog];
-      setWeightLogs(updated);
-      saveWeightLogs(updated);
-    }
-    if (auth.currentUser) {
-      try {
-        await saveUserWeightLog(auth.currentUser.uid, stampedLog);
-      } catch (err) {
-        console.error("[Vaelor Sync] Weight log cloud save failed:", err);
-        showSyncError("Weight entry saved locally but could not sync to cloud. It will upload automatically on next login.");
-      }
-    }
+  const handleAddWeightLog = async (log: WeightLog): Promise<boolean> => {
+    return persistWeightLog(log, {
+      isHealthConsentActive,
+      getAdherenceDateStr,
+      loadWeightLogs,
+      saveWeightLogs,
+      setWeightLogs,
+      currentUserId: auth.currentUser?.uid ?? null,
+      saveUserWeightLog,
+      showSyncError,
+    });
   };
 
   const handleDeleteWeightLog = async (id: string) => {

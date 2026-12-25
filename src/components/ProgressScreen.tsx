@@ -5,7 +5,7 @@ import { Plus, Check, X, ChevronDown, Moon, Scale, Trash2 } from "lucide-react";
 import { OnboardingAnswers, FoodLog, SleepLog, WeightLog, ActiveProtocol } from "../types";
 
 import { resolveAdherenceDay, isLogOnAdherenceDay } from "../utils/timeTracker";
-import { getTrailingAdherenceDays, aggregateSleepLogsByDay, getWeeklyWeightTrend } from "../utils/calendarWeek";
+import { getCalendarWeekBounds, getTrailingAdherenceDays, aggregateSleepLogsByDay, getWeeklyWeightTrend } from "../utils/calendarWeek";
 import {
   LBS_PER_KG,
   formatScore,
@@ -69,7 +69,7 @@ interface ProgressScreenProps {
   sleepLogs: SleepLog[];
   weightLogs: WeightLog[];
   onAddSleepLog: (log: SleepLog) => void;
-  onAddWeightLog: (log: WeightLog) => void;
+  onAddWeightLog: (log: WeightLog) => Promise<boolean>;
   onDeleteWeightLog: (id: string) => void;
   onDeleteSleepLog: (id: string) => void;
   onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
@@ -113,7 +113,7 @@ export function ProgressScreen({
   const weightUnitLabel = weightUnit;
   const toDisplayWeight = (kg: number) => (isLbs ? Math.round(kg * LBS_PER_KG * 10) / 10 : Math.round(kg * 10) / 10);
   const toCanonicalKg = (displayValue: number) =>
-    isLbs ? Math.round((displayValue / LBS_PER_KG) * 10) / 10 : displayValue;
+    isLbs ? Math.round((displayValue / LBS_PER_KG) * 1000) / 1000 : displayValue;
   const formatWeightPref = (kg: number) => formatWeightWithUnit(kg, weightUnit);
 
   const getLatestLoggedWeightKg = () => {
@@ -221,7 +221,7 @@ export function ProgressScreen({
     releaseSubmitLock(isSavingSleepRef, setSavingSleep);
   };
 
-  const handleSaveWeight = () => {
+  const handleSaveWeight = async () => {
     if (isSavingWeightRef.current) return;
 
     if (weightValue === "" || typeof weightValue !== "number" || !isFinite(weightValue)) {
@@ -245,13 +245,28 @@ export function ProgressScreen({
     setSavingWeight(true);
     setWeightFormError(null);
 
-    onAddWeightLog({
-      id: Date.now().toString(),
-      weight: weightKg,
-      timestamp: Date.now()
-    });
-    setShowWeightModal(false);
-    releaseSubmitLock(isSavingWeightRef, setSavingWeight);
+    const now = Date.now();
+    setCurrentTime(now);
+
+    try {
+      const saved = await onAddWeightLog({
+        id: now.toString(),
+        weight: weightKg,
+        timestamp: now
+      });
+      if (!saved) {
+        setWeightFormError(
+          "Could not save your weigh-in. Check health data consent in Profile ▸ Settings and device storage, then try again."
+        );
+        return;
+      }
+      setSelectedWeekKey(getCalendarWeekBounds(now).weekKey);
+      setShowWeightModal(false);
+    } catch {
+      setWeightFormError("Could not save your weigh-in. Please try again.");
+    } finally {
+      releaseSubmitLock(isSavingWeightRef, setSavingWeight);
+    }
   };
 
   // ── Derived lists ───────────────────────────────────────────────────────────
@@ -376,6 +391,7 @@ export function ProgressScreen({
       weight: b.weight,
       dayOfWeek: b.weekLabel,
       weekLabel: b.weekLabel,
+      displayLabel: b.displayLabel,
       fullLabel: b.fullLabel,
       dayRange: b.dayRange,
       isFuture: false,
@@ -392,6 +408,36 @@ export function ProgressScreen({
       entriesThisWeek: trend.entriesThisWeek,
     };
   }, [weightLogs, currentTime]);
+
+  const weightPlanBadge = React.useMemo(() => {
+    const strategy = biomechanics?.recommendedStrategy;
+    const rawWeeks = biomechanics?.timelineWeeks;
+    const hasFiniteTimeline =
+      (strategy === "Cut" || strategy === "Lean Bulk") &&
+      typeof rawWeeks === "number" &&
+      Number.isFinite(rawWeeks) &&
+      rawWeeks > 0;
+
+    if (!hasFiniteTimeline) {
+      return { label: "Last 7 Weeks", interactive: false };
+    }
+
+    const totalWeeks = Math.max(1, Math.round(rawWeeks));
+    const validTimestamps = weightLogs
+      .filter((w) => w && typeof w.weight === "number" && Number.isFinite(w.weight) && w.weight > 0 && Number.isFinite(w.timestamp))
+      .map((w) => w.timestamp);
+
+    if (validTimestamps.length === 0) {
+      return { label: `${totalWeeks}-wk plan`, interactive: true };
+    }
+
+    const earliestMonday = getCalendarWeekBounds(Math.min(...validTimestamps)).mondayDate;
+    const currentMonday = getCalendarWeekBounds(currentTime).mondayDate;
+    const elapsedWeeks = Math.max(0, Math.round((currentMonday.getTime() - earliestMonday.getTime()) / (7 * 24 * 60 * 60 * 1000))) + 1;
+    const clampedWeek = Math.min(totalWeeks, Math.max(1, elapsedWeeks));
+
+    return { label: `Week ${clampedWeek} of ${totalWeeks}`, interactive: true };
+  }, [biomechanics?.recommendedStrategy, biomechanics?.timelineWeeks, weightLogs, currentTime]);
 
 
   const calorieGraphData = React.useMemo(() => {
@@ -1319,9 +1365,25 @@ export function ProgressScreen({
           aria-label="Weekly Weight Trend, 7-week history"
         >
           <div className="flex justify-between items-center gap-2">
-            <SectionHeading asTitle variant="neutral">
-              Weekly Weight Trend
-            </SectionHeading>
+            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+              <SectionHeading asTitle variant="neutral">
+                Weekly Weight Trend
+              </SectionHeading>
+              {weightPlanBadge.interactive ? (
+                <button
+                  type="button"
+                  onClick={() => navigate(`${basePath}dashboard`)}
+                  aria-label={`${weightPlanBadge.label}. Tap to adjust timeline on Dashboard`}
+                  className={`${badge("neutral")} cursor-pointer hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap`}
+                >
+                  {weightPlanBadge.label}
+                </button>
+              ) : (
+                <span className={`${badge("neutral")} whitespace-nowrap`}>
+                  {weightPlanBadge.label}
+                </span>
+              )}
+            </div>
             <button
               type="button"
               onClick={(e) => {
@@ -1339,25 +1401,25 @@ export function ProgressScreen({
           </div>
           {currentWeekWeighIns > 0 && currentWeekWeighIns < 3 && (
             <p className={`text-xs ${TEXT.tertiary} -mt-1.5`}>
-              {currentWeekWeighIns} logged this week · log 3+ for trend
+              {currentWeekWeighIns} {currentWeekWeighIns === 1 ? "day" : "days"} logged this week · log 3+ for trend (same-day entries are averaged)
             </p>
           )}
 
           <div ref={weightLogRef} className={`${CARD_RADIUS} border ${BORDER.default} ${SURFACE.default} p-5 overflow-hidden relative group`}>
             {/* Header Inspection Banner (fixed h-7 to prevent CLS) */}
-            <div className={`h-7 mb-2 flex items-center justify-between border-b ${BORDER.hairline} pb-1.5 text-xs transition-opacity duration-200`}>
+            <div className={`h-7 mb-2 flex items-center justify-between gap-2 border-b ${BORDER.hairline} pb-1.5 text-xs transition-opacity duration-200`}>
               {(() => {
                 const selectedBucket = weightGraphData.arr.find(b => b.weekKey === selectedWeekKey);
                 if (selectedBucket) {
                   if (selectedBucket.weight > 0) {
                     return (
                       <>
-                        <div className={`flex items-center gap-1.5 text-xs ${TEXT.primary} font-medium`}>
-                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-primary)] animate-pulse" />
-                          <span>{selectedBucket.fullLabel}</span>
-                          <span className={`text-xs ${TEXT.tertiary} font-normal hidden sm:inline`}>({selectedBucket.dayRange})</span>
+                        <div className={`flex items-center gap-1.5 text-xs ${TEXT.primary} font-medium min-w-0`}>
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-primary)] animate-pulse shrink-0" />
+                          <span className="whitespace-nowrap shrink-0">{selectedBucket.displayLabel}</span>
+                          <span className={`text-[11px] ${TEXT.tertiary} font-normal truncate`}>({selectedBucket.dayRange})</span>
                         </div>
-                        <div className={`flex items-center gap-2 text-xs font-semibold ${TEXT.primary} tabular-nums`}>
+                        <div className={`flex items-center gap-2 text-xs font-semibold ${TEXT.primary} tabular-nums shrink-0`}>
                           <span>{formatWeightPref(selectedBucket.weight)}</span>
                           <span className={badge("neutral")}>
                             {selectedBucket.entriesCount} {selectedBucket.entriesCount === 1 ? 'day' : 'days'}
@@ -1368,11 +1430,11 @@ export function ProgressScreen({
                   }
                   return (
                     <>
-                      <div className={`flex items-center gap-1.5 text-xs ${TEXT.tertiary}`}>
-                        <span>{selectedBucket.fullLabel}</span>
-                        <span className={`text-xs ${TEXT.disabled} font-normal hidden sm:inline`}>({selectedBucket.dayRange})</span>
+                      <div className={`flex items-center gap-1.5 text-xs ${TEXT.tertiary} min-w-0`}>
+                        <span className="whitespace-nowrap shrink-0">{selectedBucket.displayLabel}</span>
+                        <span className={`text-[11px] ${TEXT.disabled} font-normal truncate`}>({selectedBucket.dayRange})</span>
                       </div>
-                      <span className={`text-xs ${TEXT.disabled}`}>No weight logged</span>
+                      <span className={`text-xs ${TEXT.disabled} shrink-0 whitespace-nowrap`}>No weight logged</span>
                     </>
                   );
                 }
@@ -1403,7 +1465,7 @@ export function ProgressScreen({
                 <tbody>
                   {weightGraphData.arr.map((bucket) => (
                     <tr key={bucket.weekKey}>
-                      <td>{bucket.fullLabel} ({bucket.dayRange})</td>
+                      <td>{bucket.displayLabel} ({bucket.dayRange})</td>
                       <td>{bucket.weight > 0 ? formatWeightPref(bucket.weight) : 'No weight logged'}</td>
                       <td>{bucket.entriesCount} days</td>
                     </tr>
@@ -1413,7 +1475,19 @@ export function ProgressScreen({
             </div>
 
             <div className="relative h-40 pt-4 pb-8 flex items-end justify-between space-x-1">
-              <div className="absolute inset-x-0 bottom-8 top-4 flex items-end justify-between">
+              <div className="absolute inset-x-0 bottom-8 top-4">
+                {weightGraphData.hasData && (
+                  <div className="pointer-events-none select-none absolute inset-y-0 left-0 w-7 z-0">
+                    <span className={`absolute top-0 -translate-y-1/2 left-0 text-[9px] font-sans ${TEXT.disabled} tabular-nums leading-none`}>
+                      {Math.round(toDisplayWeight(weightGraphData.maxW))}
+                    </span>
+                    <span className={`absolute bottom-[10%] translate-y-1/2 left-0 text-[9px] font-sans ${TEXT.disabled} tabular-nums leading-none`}>
+                      {Math.round(toDisplayWeight(weightGraphData.minW))}
+                    </span>
+                  </div>
+                )}
+
+                <div className={`absolute inset-y-0 right-0 flex items-end justify-between ${weightGraphData.hasData ? 'left-8' : 'left-0'}`}>
                 {/* Optional Target Weight Line from active biomechanics protocol */}
                 {biomechanics.targetWeight != null && isFinite(biomechanics.targetWeight) && biomechanics.targetWeight >= weightGraphData.minW && biomechanics.targetWeight <= weightGraphData.maxW && (
                   <div
@@ -1443,8 +1517,8 @@ export function ProgressScreen({
 
                   const isSelected = selectedWeekKey === bucket.weekKey;
                   const accessibleLabel = bucket.weight > 0
-                    ? `${bucket.fullLabel}, average ${formatWeightPref(bucket.weight)}, ${bucket.entriesCount} ${bucket.entriesCount === 1 ? 'day' : 'days'}`
-                    : `${bucket.fullLabel}, no weight logged`;
+                    ? `${bucket.displayLabel} (${bucket.dayRange}), average ${formatWeightPref(bucket.weight)}, ${bucket.entriesCount} ${bucket.entriesCount === 1 ? 'day' : 'days'}`
+                    : `${bucket.displayLabel} (${bucket.dayRange}), no weight logged`;
 
                   const compactWeight = bucket.weight > 0
                     ? (isLbs ? (bucket.weight * LBS_PER_KG).toFixed(1) : bucket.weight.toFixed(1))
@@ -1467,33 +1541,34 @@ export function ProgressScreen({
                       className="flex flex-col items-center flex-1 group relative z-10 h-full justify-end cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring)] rounded-sm"
                     >
                       {bucket.weight > 0 ? (
-                        <motion.div
-                          initial={prefersReducedMotion ? false : { scaleY: 0 }}
-                          animate={{ scaleY: 1 }}
-                          transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.35, delay: i * 0.035, ease: [0.16, 1, 0.3, 1] }}
-                          style={{ transformOrigin: 'bottom', height: `${heightPct}%` }}
-                          className={`w-full max-w-[12px] sm:max-w-[16px] lg:max-w-[20px] rounded-t-sm transition-all duration-300 relative flex justify-center ${
-                            isSelected 
-                              ? 'ring-2 ring-[var(--text-primary)] shadow-[0_0_15px_var(--glow-white)]' 
-                              : bucket.isCurrentWeek 
-                              ? 'ring-1 ring-[var(--border-strong)] shadow-[0_0_8px_var(--glow-white)] group-hover:scale-105'
-                              : 'group-hover:scale-105'
-                          } ${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`}
-                        >
-                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter ${isSelected ? `font-bold ${TEXT.primary}` : ''}`}>
+                        <div className="relative w-full flex flex-col items-center justify-end" style={{ height: `${heightPct}%` }}>
+                          <span className={`absolute bottom-full mb-1.5 text-[9px] ${TEXT.primary} font-sans whitespace-nowrap tracking-tighter pointer-events-none ${isSelected ? `font-bold ${TEXT.primary}` : ''}`}>
                             {compactWeight}
                           </span>
-                        </motion.div>
+                          <motion.div
+                            initial={prefersReducedMotion ? false : { scaleY: 0 }}
+                            animate={{ scaleY: 1 }}
+                            transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.35, delay: i * 0.035, ease: [0.16, 1, 0.3, 1] }}
+                            style={{ transformOrigin: 'bottom' }}
+                            className={`w-full h-full max-w-[12px] sm:max-w-[16px] lg:max-w-[20px] rounded-t-sm transition-all duration-300 ${
+                              isSelected
+                                ? 'ring-2 ring-[var(--text-primary)] shadow-[0_0_15px_var(--glow-white)]'
+                                : bucket.isCurrentWeek
+                                ? 'ring-1 ring-[var(--border-strong)] shadow-[0_0_8px_var(--glow-white)] group-hover:scale-105'
+                                : 'group-hover:scale-105'
+                            } ${COLOR.neutral.solid} shadow-[0_0_10px_var(--neutral-bar-glow)]`}
+                          />
+                        </div>
                       ) : (
                         <div className={`w-3 h-1 rounded-full ${SURFACE.default} border ${BORDER.default} transition-all ${isSelected ? 'ring-1 ring-[var(--text-tertiary)]' : ''}`} />
                       )}
-                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase transition-colors ${
-                        isSelected 
-                          ? `${TEXT.primary} font-bold` 
-                          : bucket.isCurrentWeek 
-                          ? `${TEXT.primary} font-semibold` 
-                          : bucket.weight > 0 
-                          ? `${TEXT.primary} font-medium` 
+                      <span className={`absolute top-full mt-2 text-[9px] font-sans uppercase whitespace-nowrap tracking-tight transition-colors ${
+                        isSelected
+                          ? `${TEXT.primary} font-bold`
+                          : bucket.isCurrentWeek
+                          ? `${TEXT.primary} font-semibold`
+                          : bucket.weight > 0
+                          ? `${TEXT.primary} font-medium`
                           : `${TEXT.disabled} opacity-40`
                       }`}>
                         {bucket.weekLabel}
@@ -1501,6 +1576,7 @@ export function ProgressScreen({
                     </div>
                   );
                 })}
+                </div>
               </div>
             </div>
 
@@ -1596,7 +1672,7 @@ export function ProgressScreen({
 
             {weightLogs.length === 0 && (
               <p className={`mt-2 pt-3 border-t ${BORDER.hairline} text-center ${TYPE.body.secondary}`}>
-                No weigh-ins yet — log 3+ days across 4+ days to unlock your weekly pace.
+                No weigh-ins yet — log 3+ weigh-ins across 4+ days to unlock your weekly pace.
               </p>
             )}
           </div>
@@ -1725,50 +1801,58 @@ export function ProgressScreen({
                 <SectionHeading asTitle variant="neutral">
                   Log Bodyweight
                 </SectionHeading>
-                <button onClick={() => setShowWeightModal(false)} className={`${TEXT.disabled} hover:text-[var(--text-primary)] transition-colors p-3`}>
+                <button type="button" onClick={() => setShowWeightModal(false)} className={`${TEXT.disabled} hover:text-[var(--text-primary)] transition-colors p-3`}>
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="flex flex-col gap-4 relative z-10">
-                {/* Label + bounds follow answers.weightUnit; handleSaveWeight converts
-                    back to kg before writing, so storage stays canonical. */}
-                <label className={CARD_HEADING}>
-                  Weight ({weightUnitLabel})
-                </label>
-                <div className="flex gap-4">
-                  <NumericInput
-                    min={isLbs ? Math.ceil(MIN_WEIGHT_KG * LBS_PER_KG) : MIN_WEIGHT_KG}
-                    max={isLbs ? Math.floor(MAX_WEIGHT_KG * LBS_PER_KG) : MAX_WEIGHT_KG}
-                    allowDecimals={true}
-                    value={weightValue}
-                    onChange={(val) => { setWeightValue(val); setWeightFormError(null); }}
-                    className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-normal tabular-nums outline-none focus:border-[var(--focus-border)] transition-all ${FONT.body}`}
-                  />
-                </div>
-                {isLbs && typeof weightValue === "number" && isFinite(weightValue) && (
-                  <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide tabular-nums`}>
-                    Stored as {toCanonicalKg(weightValue).toFixed(1)} kg
-                  </span>
-                )}
-              </div>
-
-              {weightFormError && (
-                <div
-                  role="alert"
-                  className={`relative z-10 p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text} ${FONT.body}`}
-                >
-                  {weightFormError}
-                </div>
-              )}
-
-              <button
-                onClick={handleSaveWeight}
-                disabled={savingWeight}
-                className={`w-full ${button("primary", "lg")} uppercase tracking-widest mt-2 relative z-10`}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleSaveWeight();
+                }}
+                className="flex flex-col gap-6 relative z-10"
               >
-                {savingWeight ? "Saving…" : "Save Record"}
-              </button>
+                <div className="flex flex-col gap-4">
+                  {/* Label + bounds follow answers.weightUnit; handleSaveWeight converts
+                      back to kg before writing, so storage stays canonical. */}
+                  <label className={CARD_HEADING}>
+                    Weight ({weightUnitLabel})
+                  </label>
+                  <div className="flex gap-4">
+                    <NumericInput
+                      min={isLbs ? Math.ceil(MIN_WEIGHT_KG * LBS_PER_KG) : MIN_WEIGHT_KG}
+                      max={isLbs ? Math.floor(MAX_WEIGHT_KG * LBS_PER_KG) : MAX_WEIGHT_KG}
+                      allowDecimals={true}
+                      value={weightValue}
+                      onChange={(val) => { setWeightValue(val); setWeightFormError(null); }}
+                      className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-normal tabular-nums outline-none focus:border-[var(--focus-border)] transition-all ${FONT.body}`}
+                    />
+                  </div>
+                  {isLbs && typeof weightValue === "number" && isFinite(weightValue) && (
+                    <span className={`text-xs ${TEXT.disabled} ${FONT.body} tracking-wide tabular-nums`}>
+                      Stored as {toCanonicalKg(weightValue).toFixed(1)} kg
+                    </span>
+                  )}
+                </div>
+
+                {weightFormError && (
+                  <div
+                    role="alert"
+                    className={`p-3 ${COLOR.danger.tint} border ${COLOR.danger.border} ${RADIUS.md} text-xs ${COLOR.danger.text} ${FONT.body}`}
+                  >
+                    {weightFormError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={savingWeight}
+                  className={`w-full ${button("primary", "lg")} uppercase tracking-widest mt-2`}
+                >
+                  {savingWeight ? "Saving…" : "Save Record"}
+                </button>
+              </form>
             </motion.div>
           </div>
         )}

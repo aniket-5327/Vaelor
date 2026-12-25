@@ -293,7 +293,16 @@ describe('calendarWeek.ts test suite', () => {
         '2026-W36',
       ]);
       expect(result.buckets.map(b => b.weekLabel)).toEqual([
-        'W30', 'W31', 'W32', 'W33', 'W34', 'W35', 'W36'
+        'Jul 20', 'Jul 27', 'Aug 3', 'Aug 10', 'Aug 17', 'Aug 24', 'Now'
+      ]);
+      expect(result.buckets.map(b => b.displayLabel)).toEqual([
+        'Week of Jul 20',
+        'Week of Jul 27',
+        'Week of Aug 3',
+        'Week of Aug 10',
+        'Week of Aug 17',
+        'Week of Aug 24',
+        'This week',
       ]);
 
       // Only the last bucket is the current week
@@ -394,7 +403,7 @@ describe('calendarWeek.ts test suite', () => {
       expect(w37?.weight).toBe(74.0); // 05:00 AM Monday assigned to W37 Monday
     });
 
-    it('handles year rollover (e.g. 2026-W53 -> 2027-W01) seamlessly', () => {
+    it('handles year rollover (e.g. 2026-W53 -> 2027-W01) seamlessly with human-readable labels', () => {
       // Thursday Jan 7, 2027 (2027-W01)
       const probeTime = new Date(2027, 0, 7, 12, 0, 0, 0).getTime();
       const result = getWeeklyWeightTrend([], probeTime, 5);
@@ -406,6 +415,53 @@ describe('calendarWeek.ts test suite', () => {
         '2026-W53',
         '2027-W01',
       ]);
+      expect(result.buckets.map(b => b.weekLabel)).toEqual([
+        'Dec 7',
+        'Dec 14',
+        'Dec 21',
+        'Dec 28',
+        'Now',
+      ]);
+      expect(result.buckets.map(b => b.displayLabel)).toEqual([
+        'Week of Dec 7',
+        'Week of Dec 14',
+        'Week of Dec 21',
+        'Week of Dec 28',
+        'This week',
+      ]);
+      expect(result.buckets.every(b => !/^W\d+$/.test(b.weekLabel))).toBe(true);
+
+      // Inside 2026-W53 (Dec 29, 2026): current week must say "Now" / "This week", never "W53"
+      const w53Probe = new Date(2026, 11, 29, 12, 0, 0, 0).getTime();
+      const w53Trend = getWeeklyWeightTrend([], w53Probe, 3);
+      expect(w53Trend.buckets.map(b => b.weekKey)).toEqual([
+        '2026-W51',
+        '2026-W52',
+        '2026-W53',
+      ]);
+      expect(w53Trend.buckets.map(b => b.weekLabel)).toEqual([
+        'Dec 14',
+        'Dec 21',
+        'Now',
+      ]);
+      expect(w53Trend.buckets.map(b => b.displayLabel)).toEqual([
+        'Week of Dec 14',
+        'Week of Dec 21',
+        'This week',
+      ]);
+    });
+
+    it('preserves full precision in weekly average so lbs values round-trip with 0.0 lb drift', () => {
+      const LBS_PER_KG = 2.20462;
+      const toCanonicalKg = (displayLbs: number) => Math.round((displayLbs / LBS_PER_KG) * 1000) / 1000;
+      const probeTime = new Date(2026, 11, 25, 15, 30, 0, 0).getTime();
+
+      for (const lbs of [150.0, 154.0, 160.0, 165.0, 180.0]) {
+        const storedKg = toCanonicalKg(lbs);
+        const trend = getWeeklyWeightTrend([{ weight: storedKg, timestamp: probeTime }], probeTime, 1);
+        const renderedLbs = (trend.buckets[0].weight * LBS_PER_KG).toFixed(1);
+        expect(renderedLbs).toBe(lbs.toFixed(1));
+      }
     });
 
     it('handles completely empty logs with hasData: false and minW/maxW = 0', () => {
@@ -434,7 +490,7 @@ describe('calendarWeek.ts test suite', () => {
       const thuMorning = { weight: 75.8, timestamp: new Date(2026, 8, 10, 6, 30, 0, 0).getTime() };
       const thuEvening = { weight: 76.2, timestamp: new Date(2026, 8, 10, 20, 0, 0, 0).getTime() };
 
-      // Expected week average for W37: (76.5 + 76.0) / 2 = 76.25 -> rounded to 76.3 kg (2 distinct adherence days)
+      // Expected week average for W37: (76.5 + 76.0) / 2 = 76.25 kg (unrounded; 2 distinct adherence days)
 
       // 1. Chronological order
       const chronologicalLogs = [tueMorning, tueAfternoon, tueEvening, thuMorning, thuEvening];
@@ -455,7 +511,7 @@ describe('calendarWeek.ts test suite', () => {
       // Verify specific calculated values in W37
       const currentWeekBucket = resChronological.buckets[resChronological.buckets.length - 1];
       expect(currentWeekBucket.weekKey).toBe('2026-W37');
-      expect(currentWeekBucket.weight).toBe(76.3);
+      expect(currentWeekBucket.weight).toBe(76.25);
       expect(currentWeekBucket.entriesCount).toBe(2);
       expect(resChronological.entriesThisWeek).toBe(2);
     });

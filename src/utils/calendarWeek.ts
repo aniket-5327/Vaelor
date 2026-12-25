@@ -302,8 +302,10 @@ export interface CalendarWeekWeightBucket {
   weekKey: string;
   /** ISO week number (1..53). */
   isoWeekNumber: number;
-  /** Short label for chart x-axis: "W36". */
+  /** Human-readable short label for chart x-axis: "Now" or "Aug 31". */
   weekLabel: string;
+  /** Human-readable heading for inspection banner and accessibility: "This week" or "Week of Aug 31". */
+  displayLabel: string;
   /** Full label: "Week 36, 2026". */
   fullLabel: string;
   /** Human-readable date range: "Aug 31 – Sep 6, 2026". */
@@ -389,13 +391,16 @@ export function getWeeklyWeightTrend(
       for (const entry of dayWeights.values()) {
         totalDailyAvg += entry.sum / entry.count;
       }
-      weeklyWeight = Math.round((totalDailyAvg / dayWeights.size) * 10) / 10;
+      // Keep full precision so display-unit conversion (e.g. lbs) never double-rounds.
+      weeklyWeight = totalDailyAvg / dayWeights.size;
     }
 
+    const shortMondayLabel = `${MONTH_NAMES[bounds.mondayDate.getMonth()]} ${bounds.mondayDate.getDate()}`;
     buckets.push({
       weekKey: bounds.weekKey,
       isoWeekNumber: bounds.isoWeekNumber,
-      weekLabel: `W${bounds.isoWeekNumber}`,
+      weekLabel: isCurrentWeek ? "Now" : shortMondayLabel,
+      displayLabel: isCurrentWeek ? "This week" : `Week of ${shortMondayLabel}`,
       fullLabel: bounds.label,
       dayRange: bounds.dayRange,
       startTimestamp: bounds.startTimestamp,
