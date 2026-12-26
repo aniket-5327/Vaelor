@@ -15,15 +15,18 @@ describe("backButtonRegistry", () => {
     expect(dispatchBackHandler()).toBe(false);
   });
 
-  it("calls registered handler and consumes back event", () => {
+  it("calls registered handler and consumes back event while keeping mounted handler registered", () => {
     const handler = vi.fn();
-    registerBackHandler(handler);
+    const unregister = registerBackHandler(handler);
 
     expect(getBackHandlerStackDepth()).toBe(1);
     const consumed = dispatchBackHandler();
 
     expect(consumed).toBe(true);
     expect(handler).toHaveBeenCalledTimes(1);
+    expect(getBackHandlerStackDepth()).toBe(1);
+
+    unregister();
     expect(getBackHandlerStackDepth()).toBe(0);
   });
 
@@ -36,19 +39,21 @@ describe("backButtonRegistry", () => {
       order.push("child");
     });
 
-    registerBackHandler(parentHandler);
-    registerBackHandler(childHandler);
+    const unregisterParent = registerBackHandler(parentHandler);
+    const unregisterChild = registerBackHandler(childHandler);
 
     expect(getBackHandlerStackDepth()).toBe(2);
 
-    // First back press should dismiss child
+    // First back press dismisses child; child unregisters on unmount
     expect(dispatchBackHandler()).toBe(true);
     expect(order).toEqual(["child"]);
+    unregisterChild();
     expect(getBackHandlerStackDepth()).toBe(1);
 
-    // Second back press should dismiss parent
+    // Second back press dismisses parent; parent unregisters on unmount
     expect(dispatchBackHandler()).toBe(true);
     expect(order).toEqual(["child", "parent"]);
+    unregisterParent();
     expect(getBackHandlerStackDepth()).toBe(0);
 
     // Third back press should fall through to router/system
@@ -76,7 +81,7 @@ describe("backButtonRegistry", () => {
     expect(getBackHandlerStackDepth()).toBe(0);
   });
 
-  it("falls through to next handler if a handler explicitly returns false", () => {
+  it("falls through to next handler and stays registered if a handler explicitly returns false", () => {
     const order: string[] = [];
     const bottomHandler = vi.fn(() => {
       order.push("bottom");
@@ -92,5 +97,9 @@ describe("backButtonRegistry", () => {
 
     expect(dispatchBackHandler()).toBe(true);
     expect(order).toEqual(["top-pass-through", "bottom"]);
+    expect(getBackHandlerStackDepth()).toBe(2);
+
+    expect(dispatchBackHandler()).toBe(true);
+    expect(order).toEqual(["top-pass-through", "bottom", "top-pass-through", "bottom"]);
   });
 });

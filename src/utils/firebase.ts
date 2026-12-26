@@ -26,7 +26,7 @@ import type { Firestore } from "firebase/firestore";
 import firebaseConfigImport from "../../firebase-applet-config.json";
 import { OnboardingAnswers, OnboardingAnalysis, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionTier, EntitlementSource, SubscriptionState, HealthDataConsentRecord } from "../types";
 import { DEFAULT_TIER } from "./subscription";
-import { cleanWeeklySnapshots } from "./storageSync";
+import { cleanWeeklySnapshots, VAELOR_ID_KEY_PREFIX } from "./storageSync";
 import { MealTemplate } from "./templates";
 import { isHealthConsentActive, loadHealthDataConsent, hasValidConsentRecordFormat } from "./consent";
 import { WorkoutTemplate } from "./workoutTemplates";
@@ -276,7 +276,7 @@ export interface VaelorUserDoc {
 // ─── VAELOR ID UTILITIES ───────────────────────────────────────────────────
 
 export function getVaelorIdCacheKey(uid: string): string {
-  return `vaelor_id_${uid}`;
+  return `${VAELOR_ID_KEY_PREFIX}${uid}`;
 }
 
 export function cacheVaelorId(uid: string, vaelorId: number): void {

@@ -58,7 +58,7 @@ import { runPhysiqueCore, generatePhysiqueReportFallback } from "./utils/bioCalc
 import { formatWeightWithUnit } from "./utils/formatters";
 import { computeCalorieTargetStatus, isProteinOnTarget } from "./utils/nutritionCalculators";
 import { OnboardingAnswers, OnboardingAnalysis, FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot, SubscriptionState } from "./types";
-import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, loadWorkoutLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, saveWorkoutLogs, mergeLogs, addToDeletedLogs, loadDeletedLogIds, loadWeeklySnapshots, saveWeeklySnapshots, safeSetItem, setStorageFailureHandler } from "./utils/storageSync";
+import { LOCAL_STORAGE_KEYS, loadFoodLogs, loadSleepLogs, loadWeightLogs, loadWorkoutLogs, saveFoodLogs, saveSleepLogs, saveWeightLogs, saveWorkoutLogs, mergeLogs, addToDeletedLogs, removeFromDeletedLogs, recoverCorruptLogKey, loadDeletedLogIds, loadWeeklySnapshots, saveWeeklySnapshots, safeSetItem, setStorageFailureHandler } from "./utils/storageSync";
 import { executeReconnectSync, getWeeklySnapshotUniqueKey } from "./utils/reconcileSync";
 import { persistWeightLog } from "./utils/weightLogPersistence";
 import { persistSleepLog, persistWorkoutLog, persistTemplate } from "./utils/logPersistence";
@@ -1277,11 +1277,17 @@ function AppInner() {
           // — including ones that fetched successfully — and silently drop them
           // from the UI even though they're intact in Firestore. Each collection
           // must fail independently.
+          let foodTimedOut = false;
+          let sleepTimedOut = false;
+          let weightTimedOut = false;
+          let workoutTimedOut = false;
+          const isOnlineNow = typeof navigator === "undefined" || navigator.onLine;
+
           const [foodResult, sleepResult, weightResult, workoutResult] = await Promise.allSettled([
-            withTimeout(fetchUserFoodLogs(firebaseUser.uid), 5000, "fetchUserFoodLogs", [], timeoutHandler),
-            withTimeout(fetchUserSleepLogs(firebaseUser.uid), 5000, "fetchUserSleepLogs", [], timeoutHandler),
-            withTimeout(fetchUserWeightLogs(firebaseUser.uid), 5000, "fetchUserWeightLogs", [], timeoutHandler),
-            withTimeout(fetchUserWorkoutLogs(firebaseUser.uid), 5000, "fetchUserWorkoutLogs", [], timeoutHandler)
+            withTimeout(fetchUserFoodLogs(firebaseUser.uid), 5000, "fetchUserFoodLogs", [], () => { foodTimedOut = true; timeoutHandler(); }),
+            withTimeout(fetchUserSleepLogs(firebaseUser.uid), 5000, "fetchUserSleepLogs", [], () => { sleepTimedOut = true; timeoutHandler(); }),
+            withTimeout(fetchUserWeightLogs(firebaseUser.uid), 5000, "fetchUserWeightLogs", [], () => { weightTimedOut = true; timeoutHandler(); }),
+            withTimeout(fetchUserWorkoutLogs(firebaseUser.uid), 5000, "fetchUserWorkoutLogs", [], () => { workoutTimedOut = true; timeoutHandler(); })
           ]);
 
           if (foodResult.status === "rejected") console.error("[Vaelor Log Sync] Food log fetch failed:", foodResult.reason);
@@ -1309,21 +1315,47 @@ function AppInner() {
           if (localWeight === null) console.warn("[Vaelor Log Sync] Failed to read weight logs.");
           if (localWorkout === null) console.warn("[Vaelor Log Sync] Failed to read workout logs.");
 
-          const mergedFood   = localFood !== null ? mergeLogs(localFood,   fLogs) : fLogs;
-          const mergedSleep  = localSleep !== null ? mergeLogs(localSleep,  sLogs) : sLogs;
-          const mergedWeight = localWeight !== null ? mergeLogs(localWeight, wLogs) : wLogs;
-          const mergedWorkout = localWorkout !== null ? mergeLogs(localWorkout, workoutFetchedLogs) : workoutFetchedLogs;
+          const foodRecovered = localFood === null && isStillActiveUser()
+            ? recoverCorruptLogKey(localFood, fLogs, { cloudFetchSucceeded: foodResult.status === "fulfilled" && !foodTimedOut, isOnline: isOnlineNow, saveLogs: saveFoodLogs })
+            : { recovered: false, logs: localFood };
+          const sleepRecovered = localSleep === null && isStillActiveUser()
+            ? recoverCorruptLogKey(localSleep, sLogs, { cloudFetchSucceeded: sleepResult.status === "fulfilled" && !sleepTimedOut, isOnline: isOnlineNow, saveLogs: saveSleepLogs })
+            : { recovered: false, logs: localSleep };
+          const weightRecovered = localWeight === null && isStillActiveUser()
+            ? recoverCorruptLogKey(localWeight, wLogs, { cloudFetchSucceeded: weightResult.status === "fulfilled" && !weightTimedOut, isOnline: isOnlineNow, saveLogs: saveWeightLogs })
+            : { recovered: false, logs: localWeight };
+          const workoutRecovered = localWorkout === null && isStillActiveUser()
+            ? recoverCorruptLogKey(localWorkout, workoutFetchedLogs, { cloudFetchSucceeded: workoutResult.status === "fulfilled" && !workoutTimedOut, isOnline: isOnlineNow, saveLogs: saveWorkoutLogs })
+            : { recovered: false, logs: localWorkout };
 
-          if (isStillActiveUser() && localFood !== null && localSleep !== null && localWeight !== null && localWorkout !== null) {
-            setFoodLogs(mergedFood);
-            setSleepLogs(mergedSleep);
-            setWeightLogs(mergedWeight);
-            setWorkoutLogs(mergedWorkout);
-            saveFoodLogs(mergedFood);
-            saveSleepLogs(mergedSleep);
-            saveWeightLogs(mergedWeight);
-            saveWorkoutLogs(mergedWorkout);
-          } else if (!isStillActiveUser()) {
+          const effectiveFood = foodRecovered.logs;
+          const effectiveSleep = sleepRecovered.logs;
+          const effectiveWeight = weightRecovered.logs;
+          const effectiveWorkout = workoutRecovered.logs;
+
+          const mergedFood   = effectiveFood !== null ? (foodRecovered.recovered ? effectiveFood : mergeLogs(effectiveFood, fLogs)) : fLogs;
+          const mergedSleep  = effectiveSleep !== null ? (sleepRecovered.recovered ? effectiveSleep : mergeLogs(effectiveSleep, sLogs)) : sLogs;
+          const mergedWeight = effectiveWeight !== null ? (weightRecovered.recovered ? effectiveWeight : mergeLogs(effectiveWeight, wLogs)) : wLogs;
+          const mergedWorkout = effectiveWorkout !== null ? (workoutRecovered.recovered ? effectiveWorkout : mergeLogs(effectiveWorkout, workoutFetchedLogs)) : workoutFetchedLogs;
+
+          if (isStillActiveUser()) {
+            if (effectiveFood !== null) {
+              setFoodLogs(mergedFood);
+              if (!foodRecovered.recovered) saveFoodLogs(mergedFood);
+            }
+            if (effectiveSleep !== null) {
+              setSleepLogs(mergedSleep);
+              if (!sleepRecovered.recovered) saveSleepLogs(mergedSleep);
+            }
+            if (effectiveWeight !== null) {
+              setWeightLogs(mergedWeight);
+              if (!weightRecovered.recovered) saveWeightLogs(mergedWeight);
+            }
+            if (effectiveWorkout !== null) {
+              setWorkoutLogs(mergedWorkout);
+              if (!workoutRecovered.recovered) saveWorkoutLogs(mergedWorkout);
+            }
+          } else {
             console.warn("[Vaelor Log Sync] Active user changed during log fetch — skipping commit to avoid cross-account overwrite.");
           }
 
@@ -1444,12 +1476,20 @@ function AppInner() {
               const staleTotal = staleFood.length + staleSleep.length + staleWeight.length + staleWorkout.length;
               if (staleTotal > 0) {
                 console.log(`[Vaelor Log Reconciliation] Re-deleting ${staleTotal} tombstoned log(s) still present in Firestore (food: ${staleFood.length}, sleep: ${staleSleep.length}, weight: ${staleWeight.length}, workout: ${staleWorkout.length}).`);
-                await Promise.allSettled([
-                  ...staleFood.map(l    => deleteUserFoodLog(firebaseUser.uid, l.id)),
-                  ...staleSleep.map(l   => deleteUserSleepLog(firebaseUser.uid, l.id)),
-                  ...staleWeight.map(l  => deleteUserWeightLog(firebaseUser.uid, l.id)),
-                  ...staleWorkout.map(l => deleteUserWorkoutLog(firebaseUser.uid, l.id)),
-                ]);
+                const staleTargets: Array<{ id: string; run: () => Promise<void> }> = [
+                  ...staleFood.map((l) => ({ id: l.id, run: () => deleteUserFoodLog(firebaseUser.uid, l.id) })),
+                  ...staleSleep.map((l) => ({ id: l.id, run: () => deleteUserSleepLog(firebaseUser.uid, l.id) })),
+                  ...staleWeight.map((l) => ({ id: l.id, run: () => deleteUserWeightLog(firebaseUser.uid, l.id) })),
+                  ...staleWorkout.map((l) => ({ id: l.id, run: () => deleteUserWorkoutLog(firebaseUser.uid, l.id) })),
+                ];
+                const deleteResults = await Promise.allSettled(staleTargets.map((t) => t.run()));
+                if (isOnlineNow) {
+                  deleteResults.forEach((res, idx) => {
+                    if (res.status === "fulfilled") {
+                      removeFromDeletedLogs(staleTargets[idx].id);
+                    }
+                  });
+                }
               }
             }
           }
@@ -1920,15 +1960,6 @@ function AppInner() {
     }
   }, [subscriptionState, location.pathname, firebaseChecked, navigate]);
 
-  useEffect(() => {
-    const today = new Date().toDateString();
-    const lastActive = localStorage.getItem(LOCAL_STORAGE_KEYS.LAST_ACTIVE);
-    if (lastActive && lastActive !== today) {
-       // A new day starting: trackers auto-reset
-    }
-    safeSetItem(LOCAL_STORAGE_KEYS.LAST_ACTIVE, today);
-  }, []);
-  
   const appRenderCount = useRef(0);
   appRenderCount.current++;
 
@@ -2811,6 +2842,15 @@ function AppInner() {
       showSyncError("Health data consent is required to log food or nutrition data. Please enable consent in Profile ▸ Settings.");
       return false;
     }
+
+    // Check local readability BEFORE consuming a free-tier daily quota slot so
+    // corrupt local storage never burns the user's quota on an aborted save.
+    const localFood = loadFoodLogs();
+    if (localFood === null) {
+      showSyncError("This entry could not be saved on this device.");
+      return false;
+    }
+
     // Free-tier daily cap (10/day; Plus/trial unlimited).
     if (!isPremiumAccess(subscriptionState, undefined, getCachedPaidEntitlementVerification())) {
       const { allowed } = await tryConsumeUsage("foodLog");
@@ -2820,35 +2860,29 @@ function AppInner() {
       }
     }
 
-    // Local-first, and fully decoupled from React's batched render cycle. The
-    // AUTHORITATIVE local write is a synchronous localStorage read-modify-write:
-    // when several foods are logged in the same tick (a meal template logs N
-    // items via forEach), each call re-reads the freshly-persisted array and
-    // appends to it, so every entry survives — not just the final one. React
-    // state is then set to that same complete array for the UI. The cloud write
-    // stays best-effort and never rolls back local data on failure.
-    //
+    // Re-read after the await above so concurrent template logs append cleanly.
+    const freshLocalFood = loadFoodLogs();
+    if (freshLocalFood === null) {
+      showSyncError("This entry could not be saved on this device.");
+      return false;
+    }
+
     // Stamp adherenceDay HERE — the single choke point every UI creation path
     // (manual entry, NI search, meal templates, barcode scan) funnels through —
     // rather than at each of those call sites. See FoodLog's doc comment.
     const stampedLog: FoodLog = { ...log, adherenceDay: log.adherenceDay ?? getAdherenceDateStr(log.timestamp) };
-    const localFood = loadFoodLogs();
-    if (localFood === null) {
+    const next = [...freshLocalFood, stampedLog];
+    if (!saveFoodLogs(next)) {
       showSyncError("This entry could not be saved on this device.");
       return false;
-    } else {
-      const next = [...localFood, stampedLog];
-      saveFoodLogs(next);
-      setFoodLogs(next);
     }
+    setFoodLogs(next);
     if (auth.currentUser) {
       try {
         await saveUserFoodLog(auth.currentUser.uid, stampedLog);
       } catch (err) {
         console.error("[Vaelor Sync] Food log cloud save failed:", err);
-        if (localFood !== null) {
-          showSyncError("Food entry saved locally but could not sync to cloud. It will upload automatically on next login.");
-        }
+        showSyncError("Food entry saved locally but could not sync to cloud. It will upload automatically on next login.");
       }
     }
     return true;
@@ -2937,6 +2971,9 @@ function AppInner() {
     if (auth.currentUser) {
       try {
         await deleteUserWorkoutLog(auth.currentUser.uid, id);
+        if (typeof navigator === "undefined" || navigator.onLine) {
+          removeFromDeletedLogs(id);
+        }
       } catch (err) {
         console.error("[Vaelor Sync] Workout log cloud delete failed:", err);
         showSyncError("Workout entry removed locally but cloud delete failed. It may reappear on next login — please try again when online.");
@@ -3001,6 +3038,9 @@ function AppInner() {
     if (auth.currentUser) {
       try {
         await deleteUserWeightLog(auth.currentUser.uid, id);
+        if (typeof navigator === "undefined" || navigator.onLine) {
+          removeFromDeletedLogs(id);
+        }
       } catch (err) {
         console.error("[Vaelor Sync] Weight log cloud delete failed:", err);
         showSyncError("Weight entry removed locally but cloud delete failed. It may reappear on next login — please try again when online.");
@@ -3022,6 +3062,9 @@ function AppInner() {
     if (auth.currentUser) {
       try {
         await deleteUserSleepLog(auth.currentUser.uid, id);
+        if (typeof navigator === "undefined" || navigator.onLine) {
+          removeFromDeletedLogs(id);
+        }
       } catch (err) {
         console.error("[Vaelor Sync] Sleep log cloud delete failed:", err);
         showSyncError("Sleep entry removed locally but cloud delete failed. It may reappear on next login — please try again when online.");
@@ -3047,6 +3090,9 @@ function AppInner() {
     if (auth.currentUser) {
       try {
         await deleteUserFoodLog(auth.currentUser.uid, id);
+        if (typeof navigator === "undefined" || navigator.onLine) {
+          removeFromDeletedLogs(id);
+        }
       } catch (err) {
         console.error("[Vaelor Sync] Food log cloud delete failed:", err);
         showSyncError("Food entry removed locally but cloud delete failed. It may reappear on next login — please try again when online.");

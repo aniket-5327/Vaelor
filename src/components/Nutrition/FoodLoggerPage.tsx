@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import type { OnboardingAnswers, FoodLog, NIFood, ActiveProtocol, SubscriptionState } from "../../types";
 import { calcNI } from "../../utils/niHelpers";
-import { RecentFoodEntry, loadRecentFoods, saveRecentFood } from "../../utils/recentFoods";
+import { RecentFoodEntry, RecentFoodUnit, loadRecentFoods, saveRecentFood } from "../../utils/recentFoods";
 import { NISearchBox } from "../NISearchBox";
 import { NumericInput } from "../NumericInput";
 import {
@@ -31,8 +31,7 @@ import { formatScore } from "../../utils/formatters";
 import {
   hasAcknowledgedBarcodeBeta,
   setBarcodeBetaAcknowledged,
-  MAX_LOG_CALORIES,
-  MAX_LOG_MACRO_GRAMS,
+  FOOD_LOG_LIMITS,
 } from "../../utils/storageSync";
 import { isPremiumAccess } from "../../utils/subscription";
 import { getCachedPaidEntitlementVerification } from "../../utils/revenuecat";
@@ -50,8 +49,6 @@ import { useBackHandler } from "../../utils/backButtonRegistry";
 import { LEGAL_ROUTES } from "../../config/legal";
 
 const FOOD_NAME_MAX = 60;
-const MANUAL_MAX_CALORIES = 5000;
-const MANUAL_MAX_MACRO_GRAMS = 500;
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 const createFoodLogId = () => `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -150,7 +147,7 @@ export function FoodLoggerPage({
   // ── Database Search State ──────────────────────────────────────────────────
   const [niSelected, setNiSelected] = useState<NIFood | null>(null);
   const [niQty, setNiQty] = useState<number | "">(100);
-  const [niUnit, setNiUnit] = useState<"g" | "kg" | "serving" | "piece">("g");
+  const [niUnit, setNiUnit] = useState<RecentFoodUnit>("g");
   const niSearchRef = useRef<HTMLDivElement>(null);
   const [niSearchActive, setNiSearchActive] = useState(false);
   const [addingNi, setAddingNi] = useState(false);
@@ -174,7 +171,7 @@ export function FoodLoggerPage({
   // Auto-reset qty when unit changes (handles "kg" explicitly)
   useEffect(() => {
     if (loadingFromRecentRef.current) return;
-    if (niUnit === "g") setNiQty(100);
+    if (niUnit === "g" || niUnit === "ml") setNiQty(100);
     else if (niUnit === "kg") setNiQty(1);
     else if (niUnit === "piece" || niUnit === "serving") setNiQty(1);
   }, [niUnit]);
@@ -193,7 +190,7 @@ export function FoodLoggerPage({
 
   const niQtyNum = typeof niQty === "number" ? niQty : 0;
   const niQtyInvalid = niQty !== "" && niQtyNum <= 0;
-  const niMaxQty = niUnit === "kg" ? 20 : niUnit === "g" ? 5000 : 100;
+  const niMaxQty = niUnit === "kg" ? 20 : niUnit === "g" || niUnit === "ml" ? 5000 : 100;
 
   const niPreview = useMemo(() => {
     if (!niSelected || niQtyNum <= 0 || !Number.isFinite(niQtyNum)) return null;
@@ -213,13 +210,13 @@ export function FoodLoggerPage({
     if (!niSelected || !niPreview || niQtyNum <= 0) return;
 
     if (
-      niPreview.calories > MAX_LOG_CALORIES ||
-      niPreview.protein > MAX_LOG_MACRO_GRAMS ||
-      niPreview.carbs > MAX_LOG_MACRO_GRAMS ||
-      niPreview.fat > MAX_LOG_MACRO_GRAMS
+      niPreview.calories > FOOD_LOG_LIMITS.MAX_CALORIES ||
+      niPreview.protein > FOOD_LOG_LIMITS.MAX_MACRO_GRAMS ||
+      niPreview.carbs > FOOD_LOG_LIMITS.MAX_MACRO_GRAMS ||
+      niPreview.fat > FOOD_LOG_LIMITS.MAX_MACRO_GRAMS
     ) {
       setSearchLogError(
-        `Entry exceeds maximum supported limits (${MAX_LOG_CALORIES.toLocaleString()} kcal or ${MAX_LOG_MACRO_GRAMS.toLocaleString()} g per macro).`
+        `Entry exceeds maximum supported limits (${FOOD_LOG_LIMITS.MAX_CALORIES.toLocaleString()} kcal or ${FOOD_LOG_LIMITS.MAX_MACRO_GRAMS.toLocaleString()} g per macro).`
       );
       return;
     }
@@ -297,13 +294,13 @@ export function FoodLoggerPage({
     }
 
     if (
-      manualCalNum > MAX_LOG_CALORIES ||
-      manualProNum > MAX_LOG_MACRO_GRAMS ||
-      manualCarbNum > MAX_LOG_MACRO_GRAMS ||
-      manualFatNum > MAX_LOG_MACRO_GRAMS
+      manualCalNum > FOOD_LOG_LIMITS.MAX_CALORIES ||
+      manualProNum > FOOD_LOG_LIMITS.MAX_MACRO_GRAMS ||
+      manualCarbNum > FOOD_LOG_LIMITS.MAX_MACRO_GRAMS ||
+      manualFatNum > FOOD_LOG_LIMITS.MAX_MACRO_GRAMS
     ) {
       setManualError(
-        `Entry exceeds maximum supported limits (${MAX_LOG_CALORIES.toLocaleString()} kcal or ${MAX_LOG_MACRO_GRAMS.toLocaleString()} g per macro).`
+        `Entry exceeds maximum supported limits (${FOOD_LOG_LIMITS.MAX_CALORIES.toLocaleString()} kcal or ${FOOD_LOG_LIMITS.MAX_MACRO_GRAMS.toLocaleString()} g per macro).`
       );
       return;
     }
@@ -544,7 +541,7 @@ export function FoodLoggerPage({
                           min="0"
                           max={niMaxQty}
                           value={niQty}
-                          placeholder={niUnit === "g" ? "100" : "1"}
+                          placeholder={niUnit === "g" || niUnit === "ml" ? "100" : "1"}
                           onChange={(val) => setNiQty(val)}
                           className={`w-full ${SURFACE.subtle} border ${BORDER.default} ${INPUT_RADIUS} px-3 py-2 ${TEXT.primary} text-sm font-semibold tabular-nums outline-none focus:border-[var(--color-warning-border)] transition-all ${FONT.body}`}
                         />
@@ -553,9 +550,10 @@ export function FoodLoggerPage({
                       <div className="flex flex-col gap-1">
                         <label className={TYPE.label}>Unit</label>
                         <div className="flex gap-1.5">
-                          {(["g", "kg", "serving", "piece"] as const)
+                          {(["g", "ml", "kg", "serving", "piece"] as const)
                             .filter((u) => {
                               if (u === "g") return true;
+                              if (u === "ml") return niUnit === "ml";
                               if (u === "kg") return niUnit === "kg";
                               if (u === "serving") return !!(niSelected?.gramsPerServing && niSelected.gramsPerServing > 0);
                               if (u === "piece") return !!(niSelected?.gramsPerPiece && niSelected.gramsPerPiece > 0);
@@ -757,7 +755,7 @@ export function FoodLoggerPage({
                   id="manual-calories"
                   aria-label="Calories"
                   min="0"
-                  max={MANUAL_MAX_CALORIES}
+                  max={FOOD_LOG_LIMITS.MANUAL_MAX_CALORIES}
                   value={manualCalories}
                   placeholder="kcal"
                   onChange={(val) => { setManualCalories(val); setManualError(null); }}
@@ -771,7 +769,7 @@ export function FoodLoggerPage({
                   id="manual-protein"
                   aria-label="Protein in grams"
                   min="0"
-                  max={MANUAL_MAX_MACRO_GRAMS}
+                  max={FOOD_LOG_LIMITS.MANUAL_MAX_MACRO_GRAMS}
                   allowDecimals={true}
                   value={manualProtein}
                   placeholder="g"
@@ -786,7 +784,7 @@ export function FoodLoggerPage({
                   id="manual-carbs"
                   aria-label="Carbohydrates in grams"
                   min="0"
-                  max={MANUAL_MAX_MACRO_GRAMS}
+                  max={FOOD_LOG_LIMITS.MANUAL_MAX_MACRO_GRAMS}
                   allowDecimals={true}
                   value={manualCarbs}
                   placeholder="g"
@@ -801,7 +799,7 @@ export function FoodLoggerPage({
                   id="manual-fats"
                   aria-label="Fats in grams"
                   min="0"
-                  max={MANUAL_MAX_MACRO_GRAMS}
+                  max={FOOD_LOG_LIMITS.MANUAL_MAX_MACRO_GRAMS}
                   allowDecimals={true}
                   value={manualFats}
                   placeholder="g"

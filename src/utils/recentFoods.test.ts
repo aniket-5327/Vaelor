@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeLocalStorage, installFakeLocalStorage } from "../test/fakeLocalStorage";
 import { NIFood } from "../types";
 import { RECENT_FOODS_KEY, RecentFoodEntry, loadRecentFoods, saveRecentFood } from "./recentFoods";
+import { calcNI } from "./niHelpers";
 
 let storage: FakeLocalStorage;
 
@@ -115,5 +116,18 @@ describe("saveRecentFood", () => {
     expect(stored).toHaveLength(10);
     expect(stored[0].food.name).toBe("Newest");
     expect(stored.some((e) => e.food.name === "Food 9")).toBe(false);
+  });
+
+  it("preserves 'ml' liquid unit through save, load, and calcNI scaling", () => {
+    const milk = food("Milk");
+    expect(saveRecentFood(milk, 250, "ml")).toBe(true);
+
+    const recalled = loadRecentFoods();
+    expect(recalled).toHaveLength(1);
+    expect(recalled![0].lastUnit).toBe("ml");
+    expect(recalled![0].lastQty).toBe(250);
+    expect(calcNI(recalled![0].food, recalled![0].lastQty, recalled![0].lastUnit)).toEqual(
+      calcNI(milk, 250, "g")
+    );
   });
 });

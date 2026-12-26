@@ -25,7 +25,7 @@ function makeLogDeps<T>(overrides: Partial<Parameters<typeof persistSleepLog>[1]
     isHealthConsentActive: vi.fn(() => true),
     getAdherenceDateStr: vi.fn(() => "Fri Dec 25 2026"),
     loadLogs: vi.fn<() => T[] | null>(() => []),
-    saveLogs: vi.fn(),
+    saveLogs: vi.fn(() => true),
     setLogs: vi.fn(),
     currentUserId: "uid-123",
     saveUserLog: vi.fn(async () => {}),
@@ -69,6 +69,17 @@ describe("persistSleepLog", () => {
     expect(deps.saveUserLog).toHaveBeenCalledWith("uid-123", stamped);
     expect(deps.showSyncError).not.toHaveBeenCalled();
   });
+
+  it("aborts state mutation and cloud write when saveLogs returns false", async () => {
+    const deps = makeLogDeps<SleepLog>({ saveLogs: vi.fn(() => false) });
+    const ok = await persistSleepLog(SAMPLE_SLEEP, deps);
+
+    expect(ok).toBe(false);
+    expect(deps.saveLogs).toHaveBeenCalledTimes(1);
+    expect(deps.setLogs).not.toHaveBeenCalled();
+    expect(deps.saveUserLog).not.toHaveBeenCalled();
+    expect(deps.showSyncError).toHaveBeenCalledWith("This entry could not be saved on this device.");
+  });
 });
 
 describe("persistWorkoutLog", () => {
@@ -110,6 +121,17 @@ describe("persistWorkoutLog", () => {
       "Workout entry saved locally but could not sync to cloud. It will upload automatically on next login."
     );
     consoleSpy.mockRestore();
+  });
+
+  it("aborts state mutation and cloud write when saveLogs returns false", async () => {
+    const deps = makeLogDeps<WorkoutLog>({ saveLogs: vi.fn(() => false) });
+    const ok = await persistWorkoutLog(SAMPLE_WORKOUT, deps);
+
+    expect(ok).toBe(false);
+    expect(deps.saveLogs).toHaveBeenCalledTimes(1);
+    expect(deps.setLogs).not.toHaveBeenCalled();
+    expect(deps.saveUserLog).not.toHaveBeenCalled();
+    expect(deps.showSyncError).toHaveBeenCalledWith("This entry could not be saved on this device.");
   });
 });
 

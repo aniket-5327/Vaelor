@@ -170,10 +170,10 @@ export default function WelcomeScreen({
           <span className={`relative z-10 ${TEXT.primary} font-medium ${FONT.body}`}>Cloud Sync</span>
         </div>
 
-        {/* v1.2 version badge in top-right */}
+        {/* App version badge in top-right */}
         <div className={`flex items-center gap-2 px-3 py-1.5 ${RADIUS.full} ${SURFACE.subtle} border ${BORDER.hairline} text-xs font-sans ${TEXT.tertiary} backdrop-blur-md shadow-sm relative overflow-hidden group hover:${SURFACE.default} transition-colors cursor-default`}>
           <span className={`w-1.5 h-1.5 ${RADIUS.full} ${COLOR.warning.solid} relative z-10 shadow-[0_0_8px_var(--icon-badge-glow-warning)] animate-pulse`} />
-          <span className={`relative z-10 ${TEXT.primary} font-medium ${FONT.body}`}>v1.2</span>
+          <span className={`relative z-10 ${TEXT.primary} font-medium ${FONT.body}`}>{`v${__APP_VERSION__}`}</span>
         </div>
       </motion.div>
 

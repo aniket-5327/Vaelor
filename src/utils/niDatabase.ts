@@ -4,7 +4,7 @@ import { loadTier2Shard } from "./tier2/index";
 import { NIFood } from "../types";
 
 /**
- * Tier 1 Core Database (~15,000 foundational, Indian, USDA, and whole foods).
+ * Tier 1 Core Database (10,059 foundational, Indian, USDA, and whole foods).
  * Synchronously loaded in-memory (<1.1 MB payload, <12 MB heap, <15 ms parse).
  */
 export const NI_CORE_DATABASE: NIFood[] = NI_CORE_DATABASE_GENERATED;

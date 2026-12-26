@@ -13,7 +13,7 @@ function createDeps(overrides: Partial<Parameters<typeof persistWeightLog>[1]> =
     isHealthConsentActive: vi.fn(() => true),
     getAdherenceDateStr: vi.fn(() => "Fri Dec 25 2026"),
     loadWeightLogs: vi.fn<() => WeightLog[] | null>(() => []),
-    saveWeightLogs: vi.fn(),
+    saveWeightLogs: vi.fn(() => true),
     setWeightLogs: vi.fn(),
     currentUserId: "uid-123",
     saveUserWeightLog: vi.fn(async () => {}),
@@ -84,5 +84,17 @@ describe("persistWeightLog (handleAddWeightLog logic)", () => {
       "Weight entry saved locally but could not sync to cloud. It will upload automatically on next login."
     );
     consoleSpy.mockRestore();
+  });
+
+  it("aborts state mutation and cloud write when saveWeightLogs returns false", async () => {
+    const deps = createDeps({ saveWeightLogs: vi.fn(() => false) });
+
+    const ok = await persistWeightLog(SAMPLE_LOG, deps);
+
+    expect(ok).toBe(false);
+    expect(deps.saveWeightLogs).toHaveBeenCalledTimes(1);
+    expect(deps.setWeightLogs).not.toHaveBeenCalled();
+    expect(deps.saveUserWeightLog).not.toHaveBeenCalled();
+    expect(deps.showSyncError).toHaveBeenCalledWith("This entry could not be saved on this device.");
   });
 });

@@ -17,14 +17,17 @@
  * daily totals, macro bars, the adherence score and every chart's scaling.
  */
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeLocalStorage, installFakeLocalStorage } from "../test/fakeLocalStorage";
 import {
   DEFAULT_NOTIFICATION_PREFS,
+  FOOD_LOG_LIMITS,
   LOCAL_STORAGE_KEYS,
-  MAX_LOG_CALORIES,
-  MAX_LOG_MACRO_GRAMS,
   addToDeletedLogs,
+  removeFromDeletedLogs,
+  recoverCorruptLogKey,
   cleanFoodLogs,
   cleanSleepLogs,
   cleanWeightLogs,
@@ -37,6 +40,8 @@ import {
   loadWorkoutLogs,
   cleanWorkoutLogs,
   saveWorkoutLogs,
+  saveSleepLogs,
+  saveWeightLogs,
   hasAcknowledgedBarcodeBeta,
   setBarcodeBetaAcknowledged,
   mergeLogs,
@@ -119,9 +124,9 @@ describe("cleanFoodLogs rejects impossible nutrition without dropping the good r
   });
 
   it.each([
-    ["calories above the 19,000 kcal ceiling", { calories: 999_999_999 }],
+    ["calories above the 10,000 kcal ceiling", { calories: 999_999_999 }],
     ["negative protein", { protein: -1 }],
-    ["macros above the 2,020 g ceiling", { carbs: 5_000 }],
+    ["macros above the 1,000 g ceiling", { carbs: 5_000 }],
     ["Infinity", { fats: Number.POSITIVE_INFINITY }],
     ["NaN timestamp", { timestamp: Number.NaN }],
     ["a numeric id", { id: 7 }],
@@ -410,25 +415,100 @@ describe("Barcode Scanner Beta First-Use Persistence", () => {
   });
 });
 
-describe("MAX_LOG_CALORIES and MAX_LOG_MACRO_GRAMS boundaries", () => {
-  it("exports exact limits and accepts values at the ceiling while rejecting values above it", () => {
-    expect(MAX_LOG_CALORIES).toBe(19000);
-    expect(MAX_LOG_MACRO_GRAMS).toBe(2020);
+describe("FOOD_LOG_LIMITS boundaries and firestore.rules parity", () => {
+  it("exports aligned limits and accepts values at the ceiling while rejecting values above it", () => {
+    expect(FOOD_LOG_LIMITS.MAX_CALORIES).toBe(10000);
+    expect(FOOD_LOG_LIMITS.MAX_MACRO_GRAMS).toBe(1000);
+    expect(FOOD_LOG_LIMITS.MANUAL_MAX_CALORIES).toBe(5000);
+    expect(FOOD_LOG_LIMITS.MANUAL_MAX_MACRO_GRAMS).toBe(500);
 
     const cleaned = cleanFoodLogs([
       {
         ...validFoodLog("at-limit"),
-        calories: MAX_LOG_CALORIES,
-        protein: MAX_LOG_MACRO_GRAMS,
-        carbs: MAX_LOG_MACRO_GRAMS,
-        fats: MAX_LOG_MACRO_GRAMS,
+        calories: FOOD_LOG_LIMITS.MAX_CALORIES,
+        protein: FOOD_LOG_LIMITS.MAX_MACRO_GRAMS,
+        carbs: FOOD_LOG_LIMITS.MAX_MACRO_GRAMS,
+        fats: FOOD_LOG_LIMITS.MAX_MACRO_GRAMS,
       },
-      { ...validFoodLog("over-cal"), calories: MAX_LOG_CALORIES + 1 },
-      { ...validFoodLog("over-pro"), protein: MAX_LOG_MACRO_GRAMS + 1 },
-      { ...validFoodLog("over-carb"), carbs: MAX_LOG_MACRO_GRAMS + 1 },
-      { ...validFoodLog("over-fat"), fats: MAX_LOG_MACRO_GRAMS + 1 },
+      { ...validFoodLog("over-cal"), calories: FOOD_LOG_LIMITS.MAX_CALORIES + 1 },
+      { ...validFoodLog("over-pro"), protein: FOOD_LOG_LIMITS.MAX_MACRO_GRAMS + 1 },
+      { ...validFoodLog("over-carb"), carbs: FOOD_LOG_LIMITS.MAX_MACRO_GRAMS + 1 },
+      { ...validFoodLog("over-fat"), fats: FOOD_LOG_LIMITS.MAX_MACRO_GRAMS + 1 },
     ]);
 
     expect(cleaned.map((log) => log.id)).toEqual(["at-limit"]);
+  });
+
+  it("matches foodLogValid() ceilings in firestore.rules", () => {
+    const rules = readFileSync(resolve(process.cwd(), "firestore.rules"), "utf8");
+    const fnMatch = rules.match(/function foodLogValid\(\)\s*\{([\s\S]*?)\n {4}\}/);
+    expect(fnMatch, "foodLogValid function must exist in firestore.rules").not.toBeNull();
+    const body = fnMatch![1];
+
+    expect(body).toContain(`request.resource.data.calories <= ${FOOD_LOG_LIMITS.MAX_CALORIES}`);
+    expect(body).toContain(`request.resource.data.protein <= ${FOOD_LOG_LIMITS.MAX_MACRO_GRAMS}`);
+    expect(body).toContain(`request.resource.data.carbs <= ${FOOD_LOG_LIMITS.MAX_MACRO_GRAMS}`);
+    expect(body).toContain(`request.resource.data.fats <= ${FOOD_LOG_LIMITS.MAX_MACRO_GRAMS}`);
+  });
+});
+
+describe("save*Logs return signals, tombstone pruning, corrupt recovery, and quota ordering", () => {
+  it("saveFoodLogs/saveSleepLogs/saveWeightLogs/saveWorkoutLogs return true on success and false on write failure", () => {
+    expect(saveFoodLogs([validFoodLog("f1")])).toBe(true);
+    expect(saveSleepLogs([{ id: "s1", totalMinutes: 480, quality: "Good", timestamp: 1 }])).toBe(true);
+    expect(saveWeightLogs([{ id: "w1", weight: 75, timestamp: 1 }])).toBe(true);
+    expect(saveWorkoutLogs([{ id: "wo1", exerciseName: "Squat", setsPerformed: 3, recommendedSets: 3, timestamp: 1 }])).toBe(true);
+
+    storage.failure = "write";
+    expect(saveFoodLogs([validFoodLog("f2")])).toBe(false);
+    expect(saveSleepLogs([{ id: "s2", totalMinutes: 480, quality: "Good", timestamp: 1 }])).toBe(false);
+    expect(saveWeightLogs([{ id: "w2", weight: 75, timestamp: 1 }])).toBe(false);
+    expect(saveWorkoutLogs([{ id: "wo2", exerciseName: "Squat", setsPerformed: 3, recommendedSets: 3, timestamp: 1 }])).toBe(false);
+  });
+
+  it("removeFromDeletedLogs prunes confirmed tombstones and preserves corrupt payloads", () => {
+    storage.seed(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, ["a", "b"]);
+    expect(removeFromDeletedLogs("a")).toBe(true);
+    expect(Array.from(loadDeletedLogIds() ?? [])).toEqual(["b"]);
+    expect(removeFromDeletedLogs("missing")).toBe(true);
+
+    storage.seed(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, "{corrupt");
+    expect(removeFromDeletedLogs("b")).toBe(false);
+    expect(storage.peek(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS)).toBe("{corrupt");
+  });
+
+  it("recoverCorruptLogKey recovers only on confirmed online fetch and filters tombstones", () => {
+    storage.seed(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, ["dead"]);
+    const cloud = [validFoodLog("alive"), validFoodLog("dead")];
+
+    expect(
+      recoverCorruptLogKey(null, cloud, { cloudFetchSucceeded: false, isOnline: true, saveLogs: saveFoodLogs })
+    ).toEqual({ recovered: false, logs: null });
+
+    expect(
+      recoverCorruptLogKey(null, cloud, { cloudFetchSucceeded: true, isOnline: false, saveLogs: saveFoodLogs })
+    ).toEqual({ recovered: false, logs: null });
+
+    const recovered = recoverCorruptLogKey(null, cloud, {
+      cloudFetchSucceeded: true,
+      isOnline: true,
+      saveLogs: saveFoodLogs,
+    });
+    expect(recovered.recovered).toBe(true);
+    expect(recovered.logs?.map((l) => l.id)).toEqual(["alive"]);
+    expect(loadFoodLogs()?.map((l) => l.id)).toEqual(["alive"]);
+  });
+
+  it("handleAddFoodLog in App.tsx checks loadFoodLogs() === null before tryConsumeUsage('foodLog')", () => {
+    const appSource = readFileSync(resolve(process.cwd(), "src/App.tsx"), "utf8");
+    const fnStart = appSource.indexOf("const handleAddFoodLog = async");
+    expect(fnStart).toBeGreaterThan(-1);
+    const fnBody = appSource.slice(fnStart, fnStart + 1800);
+    const localNullCheckIdx = fnBody.indexOf("if (localFood === null)");
+    const quotaIdx = fnBody.indexOf('tryConsumeUsage("foodLog")');
+
+    expect(localNullCheckIdx).toBeGreaterThan(-1);
+    expect(quotaIdx).toBeGreaterThan(-1);
+    expect(localNullCheckIdx).toBeLessThan(quotaIdx);
   });
 });

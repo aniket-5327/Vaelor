@@ -98,7 +98,7 @@ export interface DailyNutrientTotals {
  * Computes deterministic aggregate nutrient totals for food logs belonging to
  * the adherence day of the specified targetTimestamp.
  *
- * Adherence day boundaries are resolved via isLogOnAdherenceDay (canonical 4:00 AM cutoff).
+ * Adherence day boundaries are resolved via isLogOnAdherenceDay (canonical 04:30 AM cutoff).
  * Non-finite numbers are safely coalesced to 0.
  */
 export function computeDailyNutrientTotals(

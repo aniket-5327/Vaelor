@@ -4,7 +4,7 @@ export interface PersistLogDeps<T> {
   isHealthConsentActive: () => boolean;
   getAdherenceDateStr: (timestamp: number) => string;
   loadLogs: () => T[] | null;
-  saveLogs: (logs: T[]) => void;
+  saveLogs: (logs: T[]) => boolean;
   setLogs: (logs: T[]) => void;
   currentUserId: string | null;
   saveUserLog: (uid: string, log: T) => Promise<void>;
@@ -34,7 +34,10 @@ export async function persistSleepLog(
   }
 
   const updated = [...localSleep, stampedLog];
-  deps.saveLogs(updated);
+  if (!deps.saveLogs(updated)) {
+    deps.showSyncError("This entry could not be saved on this device.");
+    return false;
+  }
   deps.setLogs(updated);
 
   if (deps.currentUserId) {
@@ -74,7 +77,10 @@ export async function persistWorkoutLog(
   }
 
   const updated = [...localWorkout, stampedLog];
-  deps.saveLogs(updated);
+  if (!deps.saveLogs(updated)) {
+    deps.showSyncError("This entry could not be saved on this device.");
+    return false;
+  }
   deps.setLogs(updated);
 
   if (deps.currentUserId) {

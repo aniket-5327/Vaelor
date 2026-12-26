@@ -1,6 +1,6 @@
 import { clearHealthDataConsent } from "./consent";
 import { RECENT_FOODS_KEY } from "./recentFoods";
-import { LOCAL_STORAGE_KEYS, safeSetItem } from "./storageSync";
+import { LOCAL_STORAGE_KEYS, safeSetItem, VAELOR_ID_KEY_PREFIX } from "./storageSync";
 import { MEAL_TEMPLATES_KEY } from "./templates";
 import { WORKOUT_TEMPLATES_KEY } from "./workoutTemplates";
 
@@ -35,13 +35,15 @@ const USER_SCOPED_STATIC_KEYS: readonly string[] = [
   "hasCompletedOnboarding",
   "hasCreatedProfile",
   "vaelor_session_active",
+  "vaelor_last_active_date",
+  "vaelor_last_reset_date",
 ];
 
 const USER_SCOPED_DYNAMIC_PREFIXES: readonly string[] = [
   "vaelor_sleep_checkin_dismissed_",
   "vaelor_daily_usage_",
   "vaelor_daily_usage_guard_",
-  "vaelor_vaelor_id_",
+  VAELOR_ID_KEY_PREFIX,
   "vaelor_cache_owner_",
 ];
 

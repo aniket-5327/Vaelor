@@ -4,7 +4,7 @@ export interface PersistWeightLogDeps {
   isHealthConsentActive: () => boolean;
   getAdherenceDateStr: (timestamp: number) => string;
   loadWeightLogs: () => WeightLog[] | null;
-  saveWeightLogs: (logs: WeightLog[]) => void;
+  saveWeightLogs: (logs: WeightLog[]) => boolean;
   setWeightLogs: (logs: WeightLog[]) => void;
   currentUserId: string | null;
   saveUserWeightLog: (uid: string, log: WeightLog) => Promise<void>;
@@ -39,8 +39,11 @@ export async function persistWeightLog(
   }
 
   const updated = [...localWeight, stampedLog];
+  if (!deps.saveWeightLogs(updated)) {
+    deps.showSyncError("This entry could not be saved on this device.");
+    return false;
+  }
   deps.setWeightLogs(updated);
-  deps.saveWeightLogs(updated);
 
   if (deps.currentUserId) {
     try {

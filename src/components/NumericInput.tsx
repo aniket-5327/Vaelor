@@ -67,11 +67,14 @@ export function NumericInput({ value, onChange, allowDecimals = false, className
       return;
     }
 
-    const parsed = allowDecimals ? parseFloat(rawValue) : parseInt(rawValue, 10);
+    const parsed = allowDecimals ? parseFloat(rawValue) : Number(rawValue);
     if (isNaN(parsed) || !isFinite(parsed)) return;
 
-    const clamped = clampUpper(parsed);
-    if (clamped !== parsed) setInternalValue(clamped.toString());
+    const normalized = allowDecimals ? parsed : Math.trunc(parsed);
+    const clamped = clampUpper(normalized);
+    if (clamped !== parsed || (!allowDecimals && rawValue !== clamped.toString())) {
+      setInternalValue(clamped.toString());
+    }
     onChange(clamped);
   };
 
@@ -86,15 +89,16 @@ export function NumericInput({ value, onChange, allowDecimals = false, className
     const rawValue = e.target.value;
 
     if (rawValue !== "") {
-      const parsed = allowDecimals ? parseFloat(rawValue) : parseInt(rawValue, 10);
+      const parsed = allowDecimals ? parseFloat(rawValue) : Number(rawValue);
       if (isNaN(parsed) || !isFinite(parsed)) {
         // Unparseable leftovers ("-", "e", "+") never become a committed number.
         setInternalValue("");
-        onChange("");
+        if (value !== "") onChange("");
       } else {
-        const clamped = clampFull(parsed);
+        const normalized = allowDecimals ? parsed : Math.trunc(parsed);
+        const clamped = clampFull(normalized);
         setInternalValue(clamped.toString());
-        onChange(clamped);
+        if (clamped !== value) onChange(clamped);
       }
     }
 

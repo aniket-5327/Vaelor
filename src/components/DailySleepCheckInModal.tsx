@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Moon, X, Check } from "lucide-react";
 import { SleepLog } from "../types";
@@ -13,21 +13,22 @@ export interface DailySleepCheckInModalProps {
   onDismiss: () => void;
 }
 
-export type SleepQualityRating = 1 | 2 | 3 | 4 | 5;
+export const MAX_SLEEP_HOURS = 16;
+export const MAX_SLEEP_MINUTES = 960;
 
-export const QUALITY_CONFIG: Record<
-  SleepQualityRating,
-  { label: string; mappedQuality: SleepLog["quality"]; colorClass: string }
-> = {
-  1: { label: "Restless / Poor", mappedQuality: "Poor", colorClass: COLOR.danger.text },
-  2: { label: "Light / Suboptimal", mappedQuality: "Fair", colorClass: COLOR.warning.text },
-  3: { label: "Normal / Rested", mappedQuality: "Good", colorClass: TEXT.secondary },
-  4: { label: "Deep / Solid", mappedQuality: "Optimal", colorClass: COLOR.intelligence.text },
-  5: { label: "Restorative / Peak", mappedQuality: "Optimal", colorClass: COLOR.success.text },
-};
+export const SLEEP_QUALITY_OPTIONS: ReadonlyArray<{
+  value: SleepLog["quality"];
+  label: string;
+  colorClass: string;
+}> = [
+  { value: "Poor", label: "Poor", colorClass: COLOR.danger.text },
+  { value: "Fair", label: "Fair", colorClass: COLOR.warning.text },
+  { value: "Good", label: "Good", colorClass: TEXT.secondary },
+  { value: "Optimal", label: "Optimal", colorClass: COLOR.success.text },
+];
 
 export function formatSleepDuration(hours: number): { formattedText: string; totalMinutes: number } {
-  const clampedHours = Math.max(0, Math.min(14, hours));
+  const clampedHours = Math.max(0, Math.min(MAX_SLEEP_HOURS, hours));
   const wholeHours = Math.floor(clampedHours);
   const minutes = Math.round((clampedHours - wholeHours) * 60);
   const totalMinutes = wholeHours * 60 + minutes;
@@ -41,19 +42,33 @@ export function DailySleepCheckInModal({
   onDismiss,
 }: DailySleepCheckInModalProps) {
   const prefersReducedMotion = useReducedMotion();
-  // Android hardware/gesture Back dismisses this modal, not the route.
-  useBackHandler(true, onDismiss);
 
   const [durationHours, setDurationHours] = useState<number>(8.0);
-  const [qualityRating, setQualityRating] = useState<SleepQualityRating>(3);
+  const [quality, setQuality] = useState<SleepLog["quality"]>("Good");
   const [isSaving, setIsSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const isSavingRef = useRef(false);
 
+  const handleDismiss = useCallback(() => {
+    if (isSavingRef.current) return;
+    onDismiss();
+  }, [onDismiss]);
+
+  // Android hardware/gesture Back dismisses this modal (unless saving), not the route.
+  useBackHandler(true, handleDismiss);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handleDismiss();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleDismiss]);
+
   const { formattedText, totalMinutes } = formatSleepDuration(durationHours);
-  const qualityInfo = QUALITY_CONFIG[qualityRating];
-  const isValidDuration = totalMinutes >= 30 && totalMinutes <= 840;
+  const qualityInfo = SLEEP_QUALITY_OPTIONS.find((opt) => opt.value === quality) ?? SLEEP_QUALITY_OPTIONS[2];
+  const isValidDuration = totalMinutes >= 30 && totalMinutes <= MAX_SLEEP_MINUTES;
 
   const handleSave = async () => {
     if (isSavingRef.current || !isValidDuration) return;
@@ -65,7 +80,7 @@ export function DailySleepCheckInModal({
     const log: SleepLog = {
       id: `${now}_${Math.random().toString(36).slice(2, 6)}`,
       totalMinutes,
-      quality: qualityInfo.mappedQuality,
+      quality,
       timestamp: now,
     };
 
@@ -95,7 +110,7 @@ export function DailySleepCheckInModal({
         exit={{ opacity: 0 }}
         transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: "easeOut" }}
         className="absolute inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
-        onClick={!isSaving ? onDismiss : undefined}
+        onClick={handleDismiss}
       />
 
       {/* Modal Card */}
@@ -124,7 +139,7 @@ export function DailySleepCheckInModal({
           </div>
           <button
             type="button"
-            onClick={onDismiss}
+            onClick={handleDismiss}
             disabled={isSaving}
             aria-label="Dismiss sleep check-in"
             className={`${TEXT.disabled} hover:${TEXT.primary} transition-colors p-1.5 -mr-1.5 -mt-1.5 disabled:opacity-30`}
@@ -151,7 +166,7 @@ export function DailySleepCheckInModal({
             <input
               type="range"
               min="0.0"
-              max="14.0"
+              max={MAX_SLEEP_HOURS.toFixed(1)}
               step="0.5"
               value={durationHours}
               onChange={(e) => setDurationHours(parseFloat(e.target.value))}
@@ -161,8 +176,8 @@ export function DailySleepCheckInModal({
             />
             <div className="flex justify-between text-[10px] font-sans uppercase tracking-wider text-[var(--text-disabled)]">
               <span>0h</span>
-              <span>7h</span>
-              <span>14h</span>
+              <span>8h</span>
+              <span>16h</span>
             </div>
             {totalMinutes < 30 && (
               <span className={`text-[11px] ${COLOR.danger.text}`}>
@@ -171,7 +186,7 @@ export function DailySleepCheckInModal({
             )}
           </div>
 
-          {/* Quality Slider */}
+          {/* Quality Selector (canonical 4-option enum) */}
           <div className="flex flex-col gap-2">
             <div className="flex justify-between items-baseline">
               <span className={TYPE.label}>Perceived Quality</span>
@@ -179,21 +194,24 @@ export function DailySleepCheckInModal({
                 {qualityInfo.label}
               </span>
             </div>
-            <input
-              type="range"
-              min="1"
-              max="5"
-              step="1"
-              value={qualityRating}
-              onChange={(e) => setQualityRating(parseInt(e.target.value, 10) as SleepQualityRating)}
-              disabled={isSaving}
-              aria-label="Sleep quality from 1 to 5"
-              className="w-full accent-[var(--slider-accent)] cursor-pointer h-2 bg-[var(--surface-default)] rounded-full appearance-none outline-none disabled:opacity-50"
-            />
-            <div className="flex justify-between text-[10px] font-sans uppercase tracking-wider text-[var(--text-disabled)]">
-              <span>1 · Restless</span>
-              <span>3 · Rested</span>
-              <span>5 · Peak</span>
+            <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Sleep quality">
+              {SLEEP_QUALITY_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={quality === opt.value}
+                  disabled={isSaving}
+                  onClick={() => setQuality(opt.value)}
+                  className={`py-2 text-xs ${FONT.body} ${RADIUS.md} border transition-all disabled:opacity-40 ${
+                    quality === opt.value
+                      ? `${COLOR.intelligence.tint} ${COLOR.intelligence.text} ${COLOR.intelligence.border} font-semibold`
+                      : `bg-transparent ${TEXT.tertiary} ${BORDER.default} hover:border-[var(--border-strong)]`
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </div>
         </div>
@@ -218,7 +236,7 @@ export function DailySleepCheckInModal({
           </button>
           <button
             type="button"
-            onClick={onDismiss}
+            onClick={handleDismiss}
             disabled={isSaving}
             className={`w-full py-2 text-xs font-sans uppercase tracking-wider ${TEXT.tertiary} hover:${TEXT.primary} transition-colors text-center disabled:opacity-40`}
           >

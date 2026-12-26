@@ -46,7 +46,7 @@ describe("clearAllUserLocalState", () => {
       "vaelor_sleep_checkin_dismissed_uidA_Fri Dec 25 2026",
       "vaelor_daily_usage_uidA_2026-12-25",
       "vaelor_daily_usage_guard_uidA",
-      "vaelor_vaelor_id_uidA",
+      "vaelor_id_uidA",
       "vaelor_cache_owner_uid",
       "vaelor_cache_owner_email",
     ];

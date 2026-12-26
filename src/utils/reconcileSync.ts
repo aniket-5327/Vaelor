@@ -12,6 +12,7 @@ import {
   loadWorkoutLogs,
   loadWeeklySnapshots,
   loadDeletedLogIds,
+  removeFromDeletedLogs,
 } from "./storageSync";
 import {
   CLOUD_SYNC_ENABLED,
@@ -75,6 +76,7 @@ export interface ReconcileSyncDependencies {
   loadWorkoutLogs?: () => WorkoutLog[] | null;
   loadWeeklySnapshots?: () => WeeklySnapshot[] | null;
   loadDeletedLogIds?: () => Set<string> | null;
+  removeFromDeletedLogs?: (id: string) => boolean;
 
   // Cloud Fetchers
   fetchUserFoodLogs?: (uid: string) => Promise<FoodLog[]>;
@@ -129,7 +131,9 @@ async function reconcileLogDomain<T extends { id: string }>(
   config: LogDomainConfig<T>,
   deletedIds: Set<string> | null,
   isStillActiveUser: () => boolean,
-  timeoutMs: number
+  timeoutMs: number,
+  isOnline: () => boolean,
+  removeDeletedId: (id: string) => boolean
 ): Promise<ReconcileDomainResult> {
   // 1. Local read
   const localLogs = config.loadLocal();
@@ -204,6 +208,14 @@ async function reconcileLogDomain<T extends { id: string }>(
   const deletedCount = deleteResults.filter((r) => r.status === "fulfilled").length;
   const failedUploads = uploadResults.filter((r) => r.status === "rejected").length;
   const failedDeletes = deleteResults.filter((r) => r.status === "rejected").length;
+
+  if (isOnline()) {
+    deleteResults.forEach((res, idx) => {
+      if (res.status === "fulfilled") {
+        removeDeletedId(toDelete[idx].id);
+      }
+    });
+  }
 
   const hasFailures = failedUploads > 0 || failedDeletes > 0;
 
@@ -358,6 +370,7 @@ export async function executeReconnectSync(
 
   // Load deleted log IDs once for all log domains
   const loadDeletedIds = deps.loadDeletedLogIds ?? loadDeletedLogIds;
+  const removeDeletedId = deps.removeFromDeletedLogs ?? removeFromDeletedLogs;
   const deletedIds = loadDeletedIds();
   if (deletedIds === null) {
     console.warn(
@@ -400,10 +413,10 @@ export async function executeReconnectSync(
 
   // Run all domain reconciliations in parallel with complete fault isolation
   const [foodRes, sleepRes, weightRes, workoutRes, snapshotsRes] = await Promise.all([
-    reconcileLogDomain(uid, foodConfig, deletedIds, isStillActiveUser, timeoutMs),
-    reconcileLogDomain(uid, sleepConfig, deletedIds, isStillActiveUser, timeoutMs),
-    reconcileLogDomain(uid, weightConfig, deletedIds, isStillActiveUser, timeoutMs),
-    reconcileLogDomain(uid, workoutConfig, deletedIds, isStillActiveUser, timeoutMs),
+    reconcileLogDomain(uid, foodConfig, deletedIds, isStillActiveUser, timeoutMs, isOnline, removeDeletedId),
+    reconcileLogDomain(uid, sleepConfig, deletedIds, isStillActiveUser, timeoutMs, isOnline, removeDeletedId),
+    reconcileLogDomain(uid, weightConfig, deletedIds, isStillActiveUser, timeoutMs, isOnline, removeDeletedId),
+    reconcileLogDomain(uid, workoutConfig, deletedIds, isStillActiveUser, timeoutMs, isOnline, removeDeletedId),
     reconcileWeeklySnapshotsDomain(
       uid,
       deps.loadWeeklySnapshots ?? loadWeeklySnapshots,

@@ -5,7 +5,6 @@ import { MainAppLayout } from "./MainAppLayout";
 import ResultsDashboard from "./ResultsDashboard";
 import { ScreenFallback } from "./ScreenFallback";
 import { lazyWithRetry } from "../utils/lazyWithRetry";
-import { safeSetItem } from "../utils/storageSync";
 // Non-default tabs are code-split: only the Dashboard ships in the initial
 // chunk; Nutrition/Progress/Weekly/Recovery load on first tab activation.
 const NutritionScreen = lazyWithRetry(() => import("./NutritionScreen").then(m => ({ default: m.NutritionScreen })));
@@ -33,8 +32,6 @@ import { computeTrainingContext } from "../utils/trainingEngine";
 import { BACKGROUND, TEXT, COLOR } from "../styles/colors";
 import { RADIUS } from "../styles/radii";
 import { FONT } from "../styles/typography";
-
-export const LOCAL_STORAGE_RESET_KEY = "vaelor_last_reset_date";
 
 interface MainAppScreenProps {
   user: FirebaseUser | null;
@@ -203,17 +200,6 @@ export function MainAppScreen({
     ? (cleanPath === 'profile' ? null : cleanPath.replace('profile/', ''))
     : null;
 
-  useEffect(() => {
-    // Check if the daily reset should be triggered
-    const today = new Date().toDateString();
-    const lastResetDate = localStorage.getItem(LOCAL_STORAGE_RESET_KEY);
-    
-    if (lastResetDate && lastResetDate !== today) {
-       console.log("Daily reset triggered: preserving historical records while clearing daily trackers");
-    }
-    safeSetItem(LOCAL_STORAGE_RESET_KEY, today);
-  }, []);
-  
   const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
     const currentScrollY = e.currentTarget.scrollTop;
     const diff = currentScrollY - lastScrollY.current;

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { weeklySnapshotDocId } from './firebase';
 import { cleanWeeklySnapshots } from './storageSync';
@@ -812,6 +814,39 @@ describe('weeklySnapshot compatibility & persistence test suite', () => {
       const cleaned = cleanWeeklySnapshots([historicalSnap]);
       expect(cleaned.length).toBe(1);
       expect(cleaned[0].cnsStatus).toBe('Moderate Readiness');
+    });
+  });
+
+  describe('firestore.rules weeklySnapshotValid() schema parity', () => {
+    it('includes every key emitted by v2 WeeklySnapshot generation in App.tsx plus syncVersion', () => {
+      const rules = readFileSync(resolve(process.cwd(), 'firestore.rules'), 'utf8');
+      const fnMatch = rules.match(/function weeklySnapshotValid\(weekId\)\s*\{([\s\S]*?)\n {4}\}/);
+      expect(fnMatch, 'weeklySnapshotValid function must exist in firestore.rules').not.toBeNull();
+      const fnBody = fnMatch![1];
+
+      const whitelistMatch = fnBody.match(/hasOnly\(\[([\s\S]*?)\]\)/);
+      expect(whitelistMatch, 'hasOnly([...]) whitelist must exist in weeklySnapshotValid').not.toBeNull();
+      const allowedKeys = new Set(
+        Array.from(whitelistMatch![1].matchAll(/'([^']+)'/g), (m) => m[1])
+      );
+
+      const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+      const snapMatch = appSource.match(/const snapshot: WeeklySnapshot = \{([\s\S]*?)\n {6}\};/);
+      expect(snapMatch, 'const snapshot: WeeklySnapshot literal must exist in src/App.tsx').not.toBeNull();
+
+      const emittedKeys = new Set<string>(['syncVersion']);
+      for (const line of snapMatch![1].split(/\r?\n/)) {
+        const keyMatch = line.match(/^\s{8}([A-Za-z_][A-Za-z0-9_]*)\s*(?::|,)/);
+        if (keyMatch) emittedKeys.add(keyMatch[1]);
+      }
+
+      expect(emittedKeys.size).toBeGreaterThan(30);
+      const missingKeys = [...emittedKeys].filter((k) => !allowedKeys.has(k));
+      expect(missingKeys, `Missing keys in firestore.rules weeklySnapshotValid() hasOnly: ${missingKeys.join(', ')}`).toEqual([]);
+
+      expect(fnBody).toContain("!('consistencyDaysCount' in d) || (d.consistencyDaysCount is int && d.consistencyDaysCount >= 0 && d.consistencyDaysCount <= 7)");
+      expect(fnBody).toContain("!('consistencyBasisLabel' in d) || (d.consistencyBasisLabel is string && d.consistencyBasisLabel.size() > 0 && d.consistencyBasisLabel.size() <= 40)");
+      expect(fnBody).toContain("!('hasReliableWeightTrend' in d) || d.hasReliableWeightTrend is bool");
     });
   });
 });

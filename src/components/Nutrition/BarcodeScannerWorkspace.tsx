@@ -42,7 +42,7 @@ import {
   configureScannerVideoElement,
   attachVideoReadiness,
 } from "../../utils/scannerReadiness";
-import { safeSetItem, MAX_LOG_CALORIES, MAX_LOG_MACRO_GRAMS } from "../../utils/storageSync";
+import { safeSetItem, FOOD_LOG_LIMITS } from "../../utils/storageSync";
 import { tryConsumeUsage, getCachedUsage, isLimitReached } from "../../utils/usageLimits";
 import { UsageLimitSheet } from "../UsageLimitSheet";
 import { COLOR, SURFACE, BORDER, TEXT } from "../../styles/colors";
@@ -599,10 +599,10 @@ export function BarcodeScannerWorkspace({
   const scannedQtyInvalid = !Number.isFinite(parsedScannedQty) || parsedScannedQty <= 0;
   const scannedOverLimits =
     !!scannedPreview &&
-    (scannedPreview.calories > MAX_LOG_CALORIES ||
-      scannedPreview.protein > MAX_LOG_MACRO_GRAMS ||
-      scannedPreview.carbs > MAX_LOG_MACRO_GRAMS ||
-      scannedPreview.fat > MAX_LOG_MACRO_GRAMS);
+    (scannedPreview.calories > FOOD_LOG_LIMITS.MAX_CALORIES ||
+      scannedPreview.protein > FOOD_LOG_LIMITS.MAX_MACRO_GRAMS ||
+      scannedPreview.carbs > FOOD_LOG_LIMITS.MAX_MACRO_GRAMS ||
+      scannedPreview.fat > FOOD_LOG_LIMITS.MAX_MACRO_GRAMS);
 
   // Apply resolved product
   const applyScannedProduct = (product: OFFProduct) => {
@@ -1015,7 +1015,7 @@ export function BarcodeScannerWorkspace({
     }
     if (scannedOverLimits) {
       setScannedError(
-        `Entry exceeds maximum supported limits (${MAX_LOG_CALORIES.toLocaleString()} kcal or ${MAX_LOG_MACRO_GRAMS.toLocaleString()} g per macro).`
+        `Entry exceeds maximum supported limits (${FOOD_LOG_LIMITS.MAX_CALORIES.toLocaleString()} kcal or ${FOOD_LOG_LIMITS.MAX_MACRO_GRAMS.toLocaleString()} g per macro).`
       );
       return;
     }
@@ -1046,11 +1046,9 @@ export function BarcodeScannerWorkspace({
     }
 
     // Save to recent foods — synthesise an NIFood-shaped entry from the
-    // per-100g OFFProduct values so it can be recalled from the quick-add list.
-    // "ml" maps to "g" since the scale is identical.
-    const recentUnit = (scannedUnit === "ml" ? "g" : scannedUnit) as "g" | "kg" | "serving" | "piece";
+    // per-100g/100ml OFFProduct values while preserving the user's liquid unit ("ml").
     const syntheticNIFood = buildScannedSyntheticNIFood(scannedProduct);
-    saveRecentFood(syntheticNIFood, qty, recentUnit);
+    saveRecentFood(syntheticNIFood, qty, scannedUnit);
 
     setScannedProduct(null);
     setScannedError(null);
@@ -1439,7 +1437,7 @@ export function BarcodeScannerWorkspace({
 
               {scannedOverLimits && (
                 <p role="alert" className={`text-xs ${COLOR.danger.text}`}>
-                  Entry exceeds maximum supported limits ({MAX_LOG_CALORIES.toLocaleString()} kcal or {MAX_LOG_MACRO_GRAMS.toLocaleString()} g per macro).
+                  Entry exceeds maximum supported limits ({FOOD_LOG_LIMITS.MAX_CALORIES.toLocaleString()} kcal or {FOOD_LOG_LIMITS.MAX_MACRO_GRAMS.toLocaleString()} g per macro).
                 </p>
               )}
 

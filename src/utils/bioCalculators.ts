@@ -88,7 +88,12 @@ export function normalizeTrainingExperience(raw: unknown): TrainingExperience {
   return "1–2 YEARS";
 }
 
-export function calculatePhysiqueCore(
+/**
+ * Stage 1 of the 1-way physique pipeline:
+ * Inputs -> Core Biometrics, Energy Targets & Reconciled Macros.
+ * Pure calculation with no calls into downstream classification or risk modules.
+ */
+function computeCoreBiometricsAndTargets(
   weight: number, // in kg
   height: number, // in cm
   age: number,
@@ -100,7 +105,7 @@ export function calculatePhysiqueCore(
   desiredPhysiqueStyle: string = "Lean aesthetic",
   targetWeight?: number,
   targetTimeline: string = "12 Weeks"
-): ActiveProtocol {
+) {
   // Defensive clamping and fallbacks to prevent division-by-zero, NaN, or Infinity
   const safeWeight = Math.max(30, Math.min(300, isNaN(weight) || weight <= 0 ? 70 : weight));
   const safeHeight = Math.max(100, Math.min(250, isNaN(height) || height <= 0 ? 170 : height));
@@ -152,9 +157,6 @@ export function calculatePhysiqueCore(
     else if (adjustedFfmi < 25) ffmiCategory = "Advanced";
     else ffmiCategory = "Elite";
   }
-
-  // 2b. Physique Classification (goal/strategy/timeline-independent; output-only)
-  const classification = classifyPhysique(adjustedFfmi, safeBodyFat, gender);
 
   // 3. Basal Metabolic Rate — Katch-McArdle when body fat is known (uses CURRENT lean
   // mass, never a hypothetical target-weight LBM, since BMR reflects the body's mass
@@ -400,21 +402,10 @@ export function calculatePhysiqueCore(
     else idealBodyFatRange = { min: 14, max: 18 }; // Balanced / default
   }
 
-  const protocolRisk = evaluateProtocolRisk({
-    currentWeight: safeWeight,
-    targetWeight,
-    timelineWeeks,
-    tdee,
-    calculatedTargetCalories: finalTargetCalories,
-    rawTargetCalories,
-    isFloorClamped,
-  });
-
   const effectiveTargetWeight = targetWeight !== undefined && !isNaN(targetWeight) && targetWeight > 0 ? targetWeight : safeWeight;
   const deltaWeight = Number((effectiveTargetWeight - safeWeight).toFixed(2));
 
   return {
-    // Persisted User Inputs & Derived Pacing
     currentWeight: safeWeight,
     height: safeHeight,
     age: safeAge,
@@ -422,21 +413,16 @@ export function calculatePhysiqueCore(
     bodyFatPercentage: safeBodyFat,
     activityLevel: activityLevel as any,
     goal: goal as any,
-    massTargetMode: targetWeight !== undefined && !isNaN(targetWeight) && targetWeight > 0 ? 'custom' : 'suggested',
+    massTargetMode: (targetWeight !== undefined && !isNaN(targetWeight) && targetWeight > 0 ? 'custom' : 'suggested') as 'suggested' | 'custom',
     targetWeight: effectiveTargetWeight,
     targetTimeline,
     deltaWeight,
     timelineWeeks,
-    weeklyRateKg: protocolRisk.weeklyRateKg,
-    weeklyRatePct: protocolRisk.weeklyRatePct,
-
-    // Core Derived Biometrics
     bmi,
     bmiCategory,
     ffmi,
     ffmiCategory,
     adjustedFfmi,
-    classification,
     tdee,
     targetCalories: finalTargetCalories,
     rawTargetCalories,
@@ -446,13 +432,95 @@ export function calculatePhysiqueCore(
     macros: {
       protein: { grams: proteinGrams, calories: pCalories, percentage: realProteinPct },
       carbs: { grams: carbohydrateGrams, calories: carbohydrateGrams * 4, percentage: realCarbPct },
-      fats: { grams: lipidGrams, calories: lipidCalories, percentage: realLipidPct }
+      fats: { grams: lipidGrams, calories: lipidCalories, percentage: realLipidPct },
     },
+    isFloorClamped,
+    isMacroFloorClamped,
+  };
+}
+
+/**
+ * Explicit 1-way physique calculation pipeline:
+ *   Stage 1: computeCoreBiometricsAndTargets (inputs -> biometrics & macro targets)
+ *   Stage 2: classifyPhysique & evaluateProtocolRisk (pure downstream consumers)
+ *   Stage 3: assemble ActiveProtocol output
+ *
+ * Keeps bioCalculators -> {physiqueClassification, protocolRiskEngine} strictly acyclic.
+ */
+export function calculatePhysiqueCore(
+  weight: number, // in kg
+  height: number, // in cm
+  age: number,
+  gender: 'male' | 'female' | 'other',
+  activityLevel: ActivityLevel | string = 3,
+  bodyFat: number,
+  goal: string,
+  trainingExperience: string = "1–2 YEARS",
+  desiredPhysiqueStyle: string = "Lean aesthetic",
+  targetWeight?: number,
+  targetTimeline: string = "12 Weeks"
+): ActiveProtocol {
+  const core = computeCoreBiometricsAndTargets(
+    weight,
+    height,
+    age,
+    gender,
+    activityLevel,
+    bodyFat,
+    goal,
+    trainingExperience,
+    desiredPhysiqueStyle,
+    targetWeight,
+    targetTimeline
+  );
+
+  const classification = classifyPhysique(core.adjustedFfmi, core.bodyFatPercentage, core.gender);
+  const protocolRisk = evaluateProtocolRisk({
+    currentWeight: core.currentWeight,
+    targetWeight,
+    timelineWeeks: core.timelineWeeks,
+    tdee: core.tdee,
+    calculatedTargetCalories: core.targetCalories,
+    rawTargetCalories: core.rawTargetCalories,
+    isFloorClamped: core.isFloorClamped,
+  });
+
+  return {
+    // Persisted User Inputs & Derived Pacing
+    currentWeight: core.currentWeight,
+    height: core.height,
+    age: core.age,
+    gender: core.gender,
+    bodyFatPercentage: core.bodyFatPercentage,
+    activityLevel: core.activityLevel,
+    goal: core.goal,
+    massTargetMode: core.massTargetMode,
+    targetWeight: core.targetWeight,
+    targetTimeline: core.targetTimeline,
+    deltaWeight: core.deltaWeight,
+    timelineWeeks: core.timelineWeeks,
+    weeklyRateKg: protocolRisk.weeklyRateKg,
+    weeklyRatePct: protocolRisk.weeklyRatePct,
+
+    // Core Derived Biometrics
+    bmi: core.bmi,
+    bmiCategory: core.bmiCategory,
+    ffmi: core.ffmi,
+    ffmiCategory: core.ffmiCategory,
+    adjustedFfmi: core.adjustedFfmi,
+    classification,
+    tdee: core.tdee,
+    targetCalories: core.targetCalories,
+    rawTargetCalories: core.rawTargetCalories,
+    proteinRecommendation: core.proteinRecommendation,
+    recommendedStrategy: core.recommendedStrategy,
+    idealBodyFatRange: core.idealBodyFatRange,
+    macros: core.macros,
 
     // Risk, Clamping & Recommendations
     protocolRisk,
-    isFloorClamped,
-    isMacroFloorClamped,
+    isFloorClamped: core.isFloorClamped,
+    isMacroFloorClamped: core.isMacroFloorClamped,
     isCeilingClamped: protocolRisk.isCeilingClamped,
     protocolType: protocolRisk.protocolType,
     recommendedProtocol: protocolRisk.recommendedProtocol,

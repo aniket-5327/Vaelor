@@ -8,13 +8,14 @@ import { NIFood } from "../types";
 // g and kg are universal — piece and serving use food-specific values
 const UNIT_SCALE_FALLBACK: Record<string, number> = {
   g: 1,
+  ml: 1,
   kg: 1000,
   serving: 150, // fallback only — food.gramsPerServing takes priority
   piece: 100,   // fallback only — food.gramsPerPiece takes priority
 };
 
 export function resolveGrams(food: NIFood, qty: number, unit: string): number {
-  if (unit === "g")       return qty;
+  if (unit === "g" || unit === "ml") return qty;
   if (unit === "kg")      return qty * 1000;
   if (unit === "piece")   return qty * (food.gramsPerPiece   ?? 100);
   if (unit === "serving") {

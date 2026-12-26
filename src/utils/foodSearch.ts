@@ -2,7 +2,7 @@
  * foodSearch.ts — High-Performance Normalized & Fuzzy Food Search Engine for Vaelor.
  * 
  * Performance & Architecture:
- * 1. Fast Native Substring & Synonym Pre-filter (<3ms across Tier 1 Core 15,000 records).
+ * 1. Fast Native Substring & Synonym Pre-filter (<3ms across Tier 1 Core 10,059 records).
  * 2. Deterministic normalization (Unicode NFKD, apostrophes, hyphens, punctuation).
  * 3. Controlled typo tolerance with length-graded Levenshtein distance.
  * 4. Tiered deterministic ranking (Exact canonical > Exact normalized > Synonym > Prefix/Boundary > Fuzzy).
@@ -1468,7 +1468,7 @@ function searchFoodsInternal(
 
 /**
  * Primary synchronous search & ranking engine.
- * Defaults to searching the Tier 1 Core database (~15,000 foundational & staple foods).
+ * Defaults to searching the Tier 1 Core database (10,059 foundational & staple foods).
  */
 export function searchFoods(
   query: string,
@@ -1825,7 +1825,7 @@ export function mergeAndDeduplicateFoods(
 
 /**
  * Asynchronously searches the tiered database:
- * 1. Synchronously searches Tier 1 Core (~15,000 records).
+ * 1. Synchronously searches Tier 1 Core (10,059 records).
  * 2. Consults bounded indexed Tier 2 noun-to-shard routes (capped at 6 shards when Tier 1 is saturated, 8 otherwise).
  * 3. Re-ranks unique merged results so exact Tier 2 brand matches beat fuzzy Tier 1 noise while keeping Tier 1 duplicates authoritative.
  */
