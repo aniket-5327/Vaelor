@@ -199,27 +199,44 @@ service cloud.firestore {
         allow create, update: if isOwner(userId) && weeklySnapshotValid(weekId);
       }
 
-      // Free-tier daily usage counters (food log / barcode scan caps). Same
-      // subcollection-needs-its-own-rule requirement as mealTemplates above —
-      // added up front this time instead of discovered via a permission-denied
-      // failure at the feature-gating call site.
-      //
-      // Counters are type/range-checked so the doc can't be turned into arbitrary
-      // storage. This does NOT make the caps tamper-proof — the owner can still
-      // reset their own counter to 0, which usageLimits.ts already documents as
-      // an accepted risk for a client-only app. It raises the bar without
-      // pretending to be an enforcement boundary.
+      // Free-tier daily usage counters (food log / barcode scan caps).
+      // Rules enforce the exact {date, foodLogCount, barcodeScanCount} shape,
+      // initial 0..1 create bounds (at least one counter = 1), and monotonic
+      // +0/+1 updates so an owner cannot rewrite an existing day's count down
+      // to 0 or jump past it. `delete` stays open because Erase All Data and
+      // Delete Account both remove this subcollection.
       match /dailyUsage/{date} {
-        allow read: if isOwner(userId);
-        allow write: if isOwner(userId)
-          && (!('foodLogCount' in request.resource.data)
-              || (request.resource.data.foodLogCount is int
-                  && request.resource.data.foodLogCount >= 0
-                  && request.resource.data.foodLogCount <= 10000))
-          && (!('barcodeScanCount' in request.resource.data)
-              || (request.resource.data.barcodeScanCount is int
-                  && request.resource.data.barcodeScanCount >= 0
-                  && request.resource.data.barcodeScanCount <= 10000));
+        allow read, delete: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && request.resource.data.keys().hasAll(['date', 'foodLogCount', 'barcodeScanCount'])
+          && request.resource.data.keys().hasOnly(['date', 'foodLogCount', 'barcodeScanCount'])
+          && request.resource.data.date is string
+          && request.resource.data.date == date
+          && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.foodLogCount is int
+          && request.resource.data.foodLogCount >= 0
+          && request.resource.data.foodLogCount <= 1
+          && request.resource.data.barcodeScanCount is int
+          && request.resource.data.barcodeScanCount >= 0
+          && request.resource.data.barcodeScanCount <= 1
+          && (request.resource.data.foodLogCount == 1 || request.resource.data.barcodeScanCount == 1);
+        allow update: if isOwner(userId)
+          && request.resource.data.keys().hasAll(['date', 'foodLogCount', 'barcodeScanCount'])
+          && request.resource.data.keys().hasOnly(['date', 'foodLogCount', 'barcodeScanCount'])
+          && request.resource.data.date is string
+          && request.resource.data.date == date
+          && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && (!('date' in resource.data) || request.resource.data.date == resource.data.date)
+          && request.resource.data.foodLogCount is int
+          && request.resource.data.foodLogCount >= 0
+          && request.resource.data.foodLogCount <= 10000
+          && request.resource.data.barcodeScanCount is int
+          && request.resource.data.barcodeScanCount >= 0
+          && request.resource.data.barcodeScanCount <= 10000
+          && request.resource.data.foodLogCount >= (('foodLogCount' in resource.data) ? resource.data.foodLogCount : 0)
+          && request.resource.data.foodLogCount <= (('foodLogCount' in resource.data) ? resource.data.foodLogCount : 0) + 1
+          && request.resource.data.barcodeScanCount >= (('barcodeScanCount' in resource.data) ? resource.data.barcodeScanCount : 0)
+          && request.resource.data.barcodeScanCount <= (('barcodeScanCount' in resource.data) ? resource.data.barcodeScanCount : 0) + 1;
       }
     }
 

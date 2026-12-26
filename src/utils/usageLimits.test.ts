@@ -18,6 +18,8 @@
  * read-modify-write logic against a fake transaction.
  */
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeLocalStorage, installFakeLocalStorage } from "../test/fakeLocalStorage";
 import { DailyUsage } from "../types";
@@ -218,5 +220,27 @@ describe("signed-in cloud consumption (temporary all-access override)", () => {
 
     expect(decision.allowed).toBe(true);
     expect(decision.enforcement).toBe("local");
+  });
+});
+
+describe("firestore.rules dailyUsage monotonic hardening", () => {
+  it("enforces exact schema, 0..1 create with at least one 1, monotonic +0/+1 update, and preserves owner delete", () => {
+    const rules = readFileSync(resolve(process.cwd(), "firestore.rules"), "utf8");
+    const blockMatch = rules.match(/match \/dailyUsage\/\{date\}\s*\{([\s\S]*?)\n {6}\}/);
+    expect(blockMatch, "dailyUsage rule block must exist in firestore.rules").not.toBeNull();
+    const block = blockMatch![1];
+
+    expect(block).toContain("allow read, delete: if isOwner(userId);");
+    expect(block).toContain("allow create: if isOwner(userId)");
+    expect(block).toContain("allow update: if isOwner(userId)");
+    expect(block).toContain("hasAll(['date', 'foodLogCount', 'barcodeScanCount'])");
+    expect(block).toContain("hasOnly(['date', 'foodLogCount', 'barcodeScanCount'])");
+    expect(block).toContain("request.resource.data.foodLogCount <= 1");
+    expect(block).toContain("request.resource.data.barcodeScanCount <= 1");
+    expect(block).toContain("(request.resource.data.foodLogCount == 1 || request.resource.data.barcodeScanCount == 1)");
+    expect(block).toContain("request.resource.data.foodLogCount >= (('foodLogCount' in resource.data) ? resource.data.foodLogCount : 0)");
+    expect(block).toContain("request.resource.data.foodLogCount <= (('foodLogCount' in resource.data) ? resource.data.foodLogCount : 0) + 1");
+    expect(block).toContain("request.resource.data.barcodeScanCount >= (('barcodeScanCount' in resource.data) ? resource.data.barcodeScanCount : 0)");
+    expect(block).toContain("request.resource.data.barcodeScanCount <= (('barcodeScanCount' in resource.data) ? resource.data.barcodeScanCount : 0) + 1");
   });
 });
