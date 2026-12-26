@@ -35,6 +35,8 @@ const USER_SCOPED_STATIC_KEYS: readonly string[] = [
   "hasCompletedOnboarding",
   "hasCreatedProfile",
   "vaelor_session_active",
+  "vaelor_last_active_date",
+  "vaelor_last_reset_date",
 ];
 
 const USER_SCOPED_DYNAMIC_PREFIXES: readonly string[] = [

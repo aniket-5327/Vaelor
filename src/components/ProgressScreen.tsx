@@ -203,7 +203,7 @@ export function ProgressScreen({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showSleepModal, showWeightModal]);
+  }, [showSleepModal, showWeightModal, isSavingSleepRef]);
 
   const handleSaveSleep = async () => {
     if (isSavingSleepRef.current) return;

@@ -1960,15 +1960,6 @@ function AppInner() {
     }
   }, [subscriptionState, location.pathname, firebaseChecked, navigate]);
 
-  useEffect(() => {
-    const today = new Date().toDateString();
-    const lastActive = localStorage.getItem(LOCAL_STORAGE_KEYS.LAST_ACTIVE);
-    if (lastActive && lastActive !== today) {
-       // A new day starting: trackers auto-reset
-    }
-    safeSetItem(LOCAL_STORAGE_KEYS.LAST_ACTIVE, today);
-  }, []);
-  
   const appRenderCount = useRef(0);
   appRenderCount.current++;
 

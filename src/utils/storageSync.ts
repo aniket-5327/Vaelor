@@ -7,7 +7,6 @@ export const LOCAL_STORAGE_KEYS = {
   SLEEP_LOGS: "vaelor_sleep_logs",
   WEIGHT_LOGS: "vaelor_weight_logs",
   WORKOUT_LOGS: "vaelor_workout_logs",
-  LAST_ACTIVE: "vaelor_last_active_date",
   ONBOARDING_ANSWERS: "vaelor_onboarding_answers",
   ONBOARDING_ANALYSIS: "vaelor_onboarding_analysis",
   DELETED_LOG_IDS: "vaelor_deleted_log_ids",
