@@ -16,7 +16,7 @@ import { NISearchBox } from "./NISearchBox";
 import { NumericInput } from "./NumericInput";
 import { calcNI } from "../utils/niHelpers";
 import { formatScore } from "../utils/formatters";
-import { MAX_LOG_CALORIES, MAX_LOG_MACRO_GRAMS } from "../utils/storageSync";
+import { FOOD_LOG_LIMITS } from "../utils/storageSync";
 import { BACKGROUND, SURFACE, BORDER, TEXT, COLOR } from "../styles/colors";
 import { RADIUS, CARD_RADIUS } from "../styles/radii";
 import { FONT, NUMERIC, TYPE } from "../styles/typography";
@@ -128,13 +128,13 @@ export function TemplateBuilderOverlay({ onSave, onCancel }: TemplateBuilderOver
       return;
     }
     if (
-      builderPreview.calories > MAX_LOG_CALORIES ||
-      builderPreview.protein > MAX_LOG_MACRO_GRAMS ||
-      builderPreview.carbs > MAX_LOG_MACRO_GRAMS ||
-      builderPreview.fat > MAX_LOG_MACRO_GRAMS
+      builderPreview.calories > FOOD_LOG_LIMITS.MAX_CALORIES ||
+      builderPreview.protein > FOOD_LOG_LIMITS.MAX_MACRO_GRAMS ||
+      builderPreview.carbs > FOOD_LOG_LIMITS.MAX_MACRO_GRAMS ||
+      builderPreview.fat > FOOD_LOG_LIMITS.MAX_MACRO_GRAMS
     ) {
       setItemError(
-        `Item exceeds maximum supported limits (${MAX_LOG_CALORIES.toLocaleString()} kcal or ${MAX_LOG_MACRO_GRAMS.toLocaleString()} g per macro).`
+        `Item exceeds maximum supported limits (${FOOD_LOG_LIMITS.MAX_CALORIES.toLocaleString()} kcal or ${FOOD_LOG_LIMITS.MAX_MACRO_GRAMS.toLocaleString()} g per macro).`
       );
       return;
     }

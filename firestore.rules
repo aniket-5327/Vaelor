@@ -142,6 +142,7 @@ service cloud.firestore {
           'weeklyWeightDelta', 'recentWeight', 'strategy', 'cnsStatus', 'cnsSub',
           'cnsColor', 'warnings', 'topActions', 'trainingSummary', 'isPartialWeek',
           'availableDaysCount', 'totalLoggedDays', 'foodDaysCount', 'sleepDaysCount',
+          'consistencyDaysCount', 'consistencyBasisLabel', 'hasReliableWeightTrend',
           'foodConfidence', 'sleepConfidence', 'syncVersion'
         ])
         && d.weekNumber is int && d.weekNumber >= 1 && d.weekNumber <= 9999
@@ -159,6 +160,9 @@ service cloud.firestore {
         && (!('strategy' in d) || (d.strategy is string && d.strategy.size() <= 40))
         && (!('trainingSummary' in d) || d.trainingSummary is map)
         && (!('isPartialWeek' in d) || d.isPartialWeek is bool)
+        && (!('consistencyDaysCount' in d) || (d.consistencyDaysCount is int && d.consistencyDaysCount >= 0 && d.consistencyDaysCount <= 7))
+        && (!('consistencyBasisLabel' in d) || (d.consistencyBasisLabel is string && d.consistencyBasisLabel.size() > 0 && d.consistencyBasisLabel.size() <= 40))
+        && (!('hasReliableWeightTrend' in d) || d.hasReliableWeightTrend is bool)
         && (!('syncVersion' in d) || (d.syncVersion is int && d.syncVersion >= 1 && d.syncVersion <= 10));
     }
 
@@ -264,9 +268,9 @@ service cloud.firestore {
                             && string(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.vaelorId) == idStr));
     }
 
-    // Value bounds mirror ProgressScreen.tsx's own client-side validation
-    // constants (MANUAL_MAX_CALORIES, MANUAL_MAX_MACRO_GRAMS, MIN/MAX_WEIGHT_KG,
-    // MIN/MAX_SLEEP_MINUTES) exactly, so the two layers agree. Ownership alone
+    // Value bounds mirror FOOD_LOG_LIMITS in src/utils/storageSync.ts (MAX_CALORIES,
+    // MAX_MACRO_GRAMS) and ProgressScreen.tsx's MIN/MAX_WEIGHT_KG and MIN/MAX_SLEEP_MINUTES
+    // so local persistence and Firestore agree. Ownership alone
     // (below) stops a write from touching another user's data, but said nothing
     // about the VALUES within the writer's own doc — a modified client or a
     // direct SDK/REST call could otherwise write e.g. calories: -999999 straight

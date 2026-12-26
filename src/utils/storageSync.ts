@@ -1,5 +1,7 @@
 import { FoodLog, SleepLog, WeightLog, WorkoutLog, WeeklySnapshot } from "../types";
 
+export const VAELOR_ID_KEY_PREFIX = "vaelor_id_";
+
 export const LOCAL_STORAGE_KEYS = {
   FOOD_LOGS: "vaelor_food_logs",
   SLEEP_LOGS: "vaelor_sleep_logs",
@@ -51,30 +53,19 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
 
 
 /**
- * Upper bounds for a SINGLE food-log entry.
+ * Shared single source of truth for per-entry food-log nutrient ceilings.
  *
- * These mirror the per-100g physical limits used by the barcode path's
- * `isNutritionPlausible` (`src/utils/offParser.ts`: MAX_KCAL_PER_100G = 950,
- * MAX_MACRO_GRAMS_PER_100G = 101), scaled to a portion. Kept duplicated rather
- * than imported, matching the value of both constants — not because importing
- * is unsafe (offParser.ts, unlike the screen component this used to live in,
- * has no imports of its own, so it would add no weight to the startup path).
- * If the two ever need to move in lockstep, importing here is safe now.
- *
- * The portion cap is 2 kg: larger than any single food anyone plausibly logs
- * in one entry (a whole family-size dish), while still finite. Everything
- * above the derived ceilings is corruption, not eating — the previous filter
- * only rejected negatives, so a fat-fingered `999999999` or a forged cloud
- * document was accepted verbatim and wrecked daily totals, macro bars, the
- * adherence score and chart scaling.
- *
- * Deliberately looser than the manual-entry caps enforced in the UI
- * (10,000 kcal / 1,000 g per field), so nothing a user can legitimately type
- * is ever silently stripped on read-back.
+ * MAX_CALORIES and MAX_MACRO_GRAMS match firestore.rules foodLogValid()
+ * (10,000 kcal / 1,000 g per macro) so no entry accepted into localStorage can
+ * be silently rejected on Firestore upload. MANUAL_MAX_* preserve the stricter
+ * manual-entry input guard shown in FoodLoggerPage.tsx.
  */
-const MAX_LOG_PORTION_GRAMS = 2000;
-export const MAX_LOG_CALORIES = (950 / 100) * MAX_LOG_PORTION_GRAMS;      // 19,000 kcal
-export const MAX_LOG_MACRO_GRAMS = (101 / 100) * MAX_LOG_PORTION_GRAMS;   // 2,020 g
+export const FOOD_LOG_LIMITS = {
+  MAX_CALORIES: 10000,
+  MAX_MACRO_GRAMS: 1000,
+  MANUAL_MAX_CALORIES: 5000,
+  MANUAL_MAX_MACRO_GRAMS: 500,
+} as const;
 
 /** Finite, non-negative, and within the plausible ceiling for one entry. */
 const isValidNutrient = (value: any, maxValue: number): boolean =>
@@ -85,10 +76,10 @@ export function cleanFoodLogs(logs: any[]): FoodLog[] {
   return logs.filter((log) => {
     if (!log || typeof log !== "object") return false;
     if (typeof log.id !== "string") return false;
-    if (!isValidNutrient(log.calories, MAX_LOG_CALORIES)) return false;
-    if (!isValidNutrient(log.protein, MAX_LOG_MACRO_GRAMS)) return false;
-    if (!isValidNutrient(log.carbs, MAX_LOG_MACRO_GRAMS)) return false;
-    if (!isValidNutrient(log.fats, MAX_LOG_MACRO_GRAMS)) return false;
+    if (!isValidNutrient(log.calories, FOOD_LOG_LIMITS.MAX_CALORIES)) return false;
+    if (!isValidNutrient(log.protein, FOOD_LOG_LIMITS.MAX_MACRO_GRAMS)) return false;
+    if (!isValidNutrient(log.carbs, FOOD_LOG_LIMITS.MAX_MACRO_GRAMS)) return false;
+    if (!isValidNutrient(log.fats, FOOD_LOG_LIMITS.MAX_MACRO_GRAMS)) return false;
     if (typeof log.timestamp !== "number" || isNaN(log.timestamp)) return false;
     return true;
   });

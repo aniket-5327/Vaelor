@@ -11,7 +11,7 @@
  * targetCalories, targetTimeline, etc.) — doing so would make this
  * primitive circular with the systems that are meant to consume it.
  *
- * Phase 1: output-only. Nothing in the app consumes this yet.
+ * Consumed by ResultsDashboard, progressDiagnosisEngine, and progressExplanationEngine.
  */
 
 export type PhysiqueAxisLevel = 'low' | 'high';
