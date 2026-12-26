@@ -24,6 +24,7 @@ export const DEFAULT_PULL_THRESHOLD = 64;
 export const DEFAULT_MAX_PULL = 92;
 export const DEFAULT_DAMPING = 0.42;
 export const DEFAULT_REFRESHING_HEIGHT = 48;
+export const DEFAULT_REFRESH_TIMEOUT_MS = 12000;
 
 /**
  * Calculates damped pull distance based on physical finger drag.
@@ -282,6 +283,7 @@ export function PullToRefresh({
           updateStatus(nextStatus);
         }
       } else {
+        isDragging.current = false;
         setPullDistance(0);
         if (statusRef.current !== 'idle') {
           updateStatus('idle');
@@ -304,13 +306,23 @@ export function PullToRefresh({
         updateStatus('refreshing');
         setPullDistance(DEFAULT_REFRESHING_HEIGHT);
 
+        let timeoutId: ReturnType<typeof setTimeout> | undefined;
         try {
           if (onRefreshRef.current) {
-            await onRefreshRef.current();
+            await Promise.race([
+              Promise.resolve(onRefreshRef.current()),
+              new Promise<void>((_, reject) => {
+                timeoutId = setTimeout(
+                  () => reject(new Error('[PullToRefresh] Refresh timed out')),
+                  DEFAULT_REFRESH_TIMEOUT_MS
+                );
+              }),
+            ]);
           }
         } catch (err) {
           console.warn('[PullToRefresh] onRefresh failed:', err);
         } finally {
+          if (timeoutId !== undefined) clearTimeout(timeoutId);
           if (isMounted.current) {
             updateStatus('idle');
             setPullDistance(0);

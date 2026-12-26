@@ -26,6 +26,8 @@ import {
   FOOD_LOG_LIMITS,
   LOCAL_STORAGE_KEYS,
   addToDeletedLogs,
+  removeFromDeletedLogs,
+  recoverCorruptLogKey,
   cleanFoodLogs,
   cleanSleepLogs,
   cleanWeightLogs,
@@ -38,6 +40,8 @@ import {
   loadWorkoutLogs,
   cleanWorkoutLogs,
   saveWorkoutLogs,
+  saveSleepLogs,
+  saveWeightLogs,
   hasAcknowledgedBarcodeBeta,
   setBarcodeBetaAcknowledged,
   mergeLogs,
@@ -445,5 +449,66 @@ describe("FOOD_LOG_LIMITS boundaries and firestore.rules parity", () => {
     expect(body).toContain(`request.resource.data.protein <= ${FOOD_LOG_LIMITS.MAX_MACRO_GRAMS}`);
     expect(body).toContain(`request.resource.data.carbs <= ${FOOD_LOG_LIMITS.MAX_MACRO_GRAMS}`);
     expect(body).toContain(`request.resource.data.fats <= ${FOOD_LOG_LIMITS.MAX_MACRO_GRAMS}`);
+  });
+});
+
+describe("save*Logs return signals, tombstone pruning, corrupt recovery, and quota ordering", () => {
+  it("saveFoodLogs/saveSleepLogs/saveWeightLogs/saveWorkoutLogs return true on success and false on write failure", () => {
+    expect(saveFoodLogs([validFoodLog("f1")])).toBe(true);
+    expect(saveSleepLogs([{ id: "s1", totalMinutes: 480, quality: "Good", timestamp: 1 }])).toBe(true);
+    expect(saveWeightLogs([{ id: "w1", weight: 75, timestamp: 1 }])).toBe(true);
+    expect(saveWorkoutLogs([{ id: "wo1", exerciseName: "Squat", setsPerformed: 3, recommendedSets: 3, timestamp: 1 }])).toBe(true);
+
+    storage.failure = "write";
+    expect(saveFoodLogs([validFoodLog("f2")])).toBe(false);
+    expect(saveSleepLogs([{ id: "s2", totalMinutes: 480, quality: "Good", timestamp: 1 }])).toBe(false);
+    expect(saveWeightLogs([{ id: "w2", weight: 75, timestamp: 1 }])).toBe(false);
+    expect(saveWorkoutLogs([{ id: "wo2", exerciseName: "Squat", setsPerformed: 3, recommendedSets: 3, timestamp: 1 }])).toBe(false);
+  });
+
+  it("removeFromDeletedLogs prunes confirmed tombstones and preserves corrupt payloads", () => {
+    storage.seed(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, ["a", "b"]);
+    expect(removeFromDeletedLogs("a")).toBe(true);
+    expect(Array.from(loadDeletedLogIds() ?? [])).toEqual(["b"]);
+    expect(removeFromDeletedLogs("missing")).toBe(true);
+
+    storage.seed(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, "{corrupt");
+    expect(removeFromDeletedLogs("b")).toBe(false);
+    expect(storage.peek(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS)).toBe("{corrupt");
+  });
+
+  it("recoverCorruptLogKey recovers only on confirmed online fetch and filters tombstones", () => {
+    storage.seed(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, ["dead"]);
+    const cloud = [validFoodLog("alive"), validFoodLog("dead")];
+
+    expect(
+      recoverCorruptLogKey(null, cloud, { cloudFetchSucceeded: false, isOnline: true, saveLogs: saveFoodLogs })
+    ).toEqual({ recovered: false, logs: null });
+
+    expect(
+      recoverCorruptLogKey(null, cloud, { cloudFetchSucceeded: true, isOnline: false, saveLogs: saveFoodLogs })
+    ).toEqual({ recovered: false, logs: null });
+
+    const recovered = recoverCorruptLogKey(null, cloud, {
+      cloudFetchSucceeded: true,
+      isOnline: true,
+      saveLogs: saveFoodLogs,
+    });
+    expect(recovered.recovered).toBe(true);
+    expect(recovered.logs?.map((l) => l.id)).toEqual(["alive"]);
+    expect(loadFoodLogs()?.map((l) => l.id)).toEqual(["alive"]);
+  });
+
+  it("handleAddFoodLog in App.tsx checks loadFoodLogs() === null before tryConsumeUsage('foodLog')", () => {
+    const appSource = readFileSync(resolve(process.cwd(), "src/App.tsx"), "utf8");
+    const fnStart = appSource.indexOf("const handleAddFoodLog = async");
+    expect(fnStart).toBeGreaterThan(-1);
+    const fnBody = appSource.slice(fnStart, fnStart + 1800);
+    const localNullCheckIdx = fnBody.indexOf("if (localFood === null)");
+    const quotaIdx = fnBody.indexOf('tryConsumeUsage("foodLog")');
+
+    expect(localNullCheckIdx).toBeGreaterThan(-1);
+    expect(quotaIdx).toBeGreaterThan(-1);
+    expect(localNullCheckIdx).toBeLessThan(quotaIdx);
   });
 });

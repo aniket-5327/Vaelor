@@ -197,9 +197,9 @@ export function loadWorkoutLogs(): WorkoutLog[] | null {
   }
 }
 
-export function saveWorkoutLogs(logs: WorkoutLog[]) {
+export function saveWorkoutLogs(logs: WorkoutLog[]): boolean {
   const cleanLogs = cleanWorkoutLogs(logs);
-  safeSetItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS, JSON.stringify(cleanLogs));
+  return safeSetItem(LOCAL_STORAGE_KEYS.WORKOUT_LOGS, JSON.stringify(cleanLogs));
 }
 
 type StorageFailureHandler = (key: string, error: unknown) => void;
@@ -240,19 +240,19 @@ export function safeSetItem(key: string, value: string): boolean {
   }
 }
 
-export function saveFoodLogs(logs: FoodLog[]) {
+export function saveFoodLogs(logs: FoodLog[]): boolean {
   const cleanLogs = cleanFoodLogs(logs);
-  safeSetItem(LOCAL_STORAGE_KEYS.FOOD_LOGS, JSON.stringify(cleanLogs));
+  return safeSetItem(LOCAL_STORAGE_KEYS.FOOD_LOGS, JSON.stringify(cleanLogs));
 }
 
-export function saveSleepLogs(logs: SleepLog[]) {
+export function saveSleepLogs(logs: SleepLog[]): boolean {
   const cleanLogs = cleanSleepLogs(logs);
-  safeSetItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS, JSON.stringify(cleanLogs));
+  return safeSetItem(LOCAL_STORAGE_KEYS.SLEEP_LOGS, JSON.stringify(cleanLogs));
 }
 
-export function saveWeightLogs(logs: WeightLog[]) {
+export function saveWeightLogs(logs: WeightLog[]): boolean {
   const cleanLogs = cleanWeightLogs(logs);
-  safeSetItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS, JSON.stringify(cleanLogs));
+  return safeSetItem(LOCAL_STORAGE_KEYS.WEIGHT_LOGS, JSON.stringify(cleanLogs));
 }
 
 /**
@@ -355,6 +355,49 @@ export function addToDeletedLogs(id: string): void {
   } catch {
     // Non-fatal
   }
+}
+
+/**
+ * Removes a tombstone ID only after its corresponding Firestore delete is confirmed,
+ * preventing the 500-ID FIFO cap from evicting still-pending offline deletes.
+ * Preserves corrupt tombstone payloads untouched.
+ */
+export function removeFromDeletedLogs(id: string): boolean {
+  try {
+    const ids = loadDeletedLogIds();
+    if (ids === null) return false;
+    if (!ids.has(id)) return true;
+    ids.delete(id);
+    return safeSetItem(LOCAL_STORAGE_KEYS.DELETED_LOG_IDS, JSON.stringify(Array.from(ids)));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Safely re-hydrates a corrupt local log key (`localLogs === null`) from a
+ * confirmed, online, non-timed-out Firestore fetch so one corrupt key never
+ * permanently deadlocks logging or deleting for that domain.
+ */
+export function recoverCorruptLogKey<T extends { id: string }>(
+  localLogs: T[] | null,
+  cloudLogs: T[],
+  options: {
+    cloudFetchSucceeded: boolean;
+    isOnline: boolean;
+    saveLogs: (logs: T[]) => boolean;
+  }
+): { recovered: boolean; logs: T[] | null } {
+  if (localLogs !== null) return { recovered: false, logs: localLogs };
+  if (!options.cloudFetchSucceeded || !options.isOnline) {
+    return { recovered: false, logs: null };
+  }
+  const deletedIds = loadDeletedLogIds();
+  const filtered = deletedIds ? cloudLogs.filter((l) => !deletedIds.has(l.id)) : cloudLogs;
+  if (!options.saveLogs(filtered)) {
+    return { recovered: false, logs: null };
+  }
+  return { recovered: true, logs: filtered };
 }
 
 export function cleanWeeklySnapshots(snapshots: any[]): WeeklySnapshot[] {

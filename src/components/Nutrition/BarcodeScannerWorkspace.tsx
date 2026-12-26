@@ -1046,11 +1046,9 @@ export function BarcodeScannerWorkspace({
     }
 
     // Save to recent foods — synthesise an NIFood-shaped entry from the
-    // per-100g OFFProduct values so it can be recalled from the quick-add list.
-    // "ml" maps to "g" since the scale is identical.
-    const recentUnit = (scannedUnit === "ml" ? "g" : scannedUnit) as "g" | "kg" | "serving" | "piece";
+    // per-100g/100ml OFFProduct values while preserving the user's liquid unit ("ml").
     const syntheticNIFood = buildScannedSyntheticNIFood(scannedProduct);
-    saveRecentFood(syntheticNIFood, qty, recentUnit);
+    saveRecentFood(syntheticNIFood, qty, scannedUnit);
 
     setScannedProduct(null);
     setScannedError(null);

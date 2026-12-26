@@ -35,20 +35,20 @@ export function registerBackHandler(handler: BackHandler): () => void {
  * Returns true if an overlay consumed Back, false if no overlay was open.
  */
 export function dispatchBackHandler(): boolean {
-  while (backHandlerStack.length > 0) {
-    const handler = backHandlerStack.pop();
-    if (handler) {
-      try {
-        const result = handler();
-        // If the handler explicitly returned false, allow the next handler or fallback.
-        // Otherwise treat undefined / true as consumed.
-        if (result !== false) {
-          return true;
-        }
-      } catch (err) {
-        console.warn("[Vaelor] Error in overlay back handler:", err);
+  const snapshot = [...backHandlerStack];
+  for (let i = snapshot.length - 1; i >= 0; i--) {
+    const handler = snapshot[i];
+    if (!backHandlerStack.includes(handler)) continue;
+    try {
+      const result = handler();
+      // If the handler explicitly returned false, keep it registered and fall through.
+      // Otherwise treat undefined / true as consumed while leaving mounted handlers registered.
+      if (result !== false) {
         return true;
       }
+    } catch (err) {
+      console.warn("[Vaelor] Error in overlay back handler:", err);
+      return true;
     }
   }
   return false;

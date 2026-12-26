@@ -6,9 +6,11 @@
 import { NIFood } from "../types";
 import { safeSetItem } from "./storageSync";
 
+export type RecentFoodUnit = "g" | "ml" | "kg" | "serving" | "piece";
+
 export const RECENT_FOODS_KEY = "vaelor_recent_foods";
 const RECENT_FOODS_MAX = 10;
-const ALLOWED_RECENT_UNITS = new Set(["g", "kg", "serving", "piece"]);
+const ALLOWED_RECENT_UNITS = new Set<string>(["g", "ml", "kg", "serving", "piece"]);
 
 const isFiniteNonNegative = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -16,7 +18,7 @@ const isFiniteNonNegative = (value: unknown): value is number =>
 export interface RecentFoodEntry {
   food: NIFood;
   lastQty: number;
-  lastUnit: "g" | "kg" | "serving" | "piece";
+  lastUnit: RecentFoodUnit;
 }
 
 export function loadRecentFoods(): RecentFoodEntry[] | null {
@@ -48,7 +50,7 @@ export function loadRecentFoods(): RecentFoodEntry[] | null {
 export function saveRecentFood(
   food: NIFood,
   qty: number,
-  unit: "g" | "kg" | "serving" | "piece"
+  unit: RecentFoodUnit
 ): boolean {
   if (!Number.isFinite(qty) || qty <= 0 || !ALLOWED_RECENT_UNITS.has(unit)) {
     return false;

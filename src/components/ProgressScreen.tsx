@@ -187,15 +187,18 @@ export function ProgressScreen({
     return () => clearInterval(interval);
   }, []);
 
-  useBackHandler(showSleepModal, () => setShowSleepModal(false));
+  useBackHandler(showSleepModal, () => {
+    if (!isSavingSleepRef.current) setShowSleepModal(false);
+  });
   useBackHandler(showWeightModal, () => setShowWeightModal(false));
 
   // Escape key exit path
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (showSleepModal) setShowSleepModal(false);
-        else if (showWeightModal) setShowWeightModal(false);
+        if (showSleepModal) {
+          if (!isSavingSleepRef.current) setShowSleepModal(false);
+        } else if (showWeightModal) setShowWeightModal(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -1943,7 +1946,7 @@ export function ProgressScreen({
               transition={{ duration: 0.22, ease: "easeOut" }}
               style={{ willChange: "opacity, backdrop-filter" }}
               className="absolute inset-0 bg-[var(--backdrop-scrim)]"
-              onClick={() => setShowSleepModal(false)}
+              onClick={() => { if (!isSavingSleepRef.current) setShowSleepModal(false); }}
             />
             <motion.div 
               initial={{ opacity: 0, y: 15 }} 
@@ -1957,7 +1960,7 @@ export function ProgressScreen({
                 <SectionHeading asTitle variant="neutral">
                   Log Sleep
                 </SectionHeading>
-                <button onClick={() => setShowSleepModal(false)} className={`${TEXT.disabled} hover:text-[var(--text-primary)] transition-colors p-3`}>
+                <button type="button" disabled={savingSleep} onClick={() => { if (!isSavingSleepRef.current) setShowSleepModal(false); }} className={`${TEXT.disabled} hover:text-[var(--text-primary)] transition-colors p-3 disabled:opacity-40`}>
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -1970,14 +1973,20 @@ export function ProgressScreen({
                     <NumericInput
                       min="0" max="16"
                       value={sleepHours}
-                      onChange={(val) => { setSleepHours(val); setSleepFormError(null); }}
+                      onChange={(val) => {
+                        setSleepHours(val);
+                        if (val === 16 && typeof sleepMinutes === "number" && sleepMinutes > 0) {
+                          setSleepMinutes(0);
+                        }
+                        setSleepFormError(null);
+                      }}
                       className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-normal tabular-nums outline-none focus:border-[var(--focus-border)] transition-all ${FONT.body}`}
                     />
                   </div>
                   <div className="flex-1 space-y-1">
                     <span className={TYPE.label}>Minutes</span>
                     <NumericInput
-                      min="0" max="59"
+                      min="0" max={sleepHours === 16 ? "0" : "59"}
                       value={sleepMinutes}
                       onChange={(val) => { setSleepMinutes(val); setSleepFormError(null); }}
                       className={`w-full ${SURFACE.default} border ${BORDER.default} ${INPUT_RADIUS} px-4 py-3 ${TEXT.primary} text-lg font-normal tabular-nums outline-none focus:border-[var(--focus-border)] transition-all ${FONT.body}`}

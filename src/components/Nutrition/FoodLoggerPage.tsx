@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import type { OnboardingAnswers, FoodLog, NIFood, ActiveProtocol, SubscriptionState } from "../../types";
 import { calcNI } from "../../utils/niHelpers";
-import { RecentFoodEntry, loadRecentFoods, saveRecentFood } from "../../utils/recentFoods";
+import { RecentFoodEntry, RecentFoodUnit, loadRecentFoods, saveRecentFood } from "../../utils/recentFoods";
 import { NISearchBox } from "../NISearchBox";
 import { NumericInput } from "../NumericInput";
 import {
@@ -147,7 +147,7 @@ export function FoodLoggerPage({
   // ── Database Search State ──────────────────────────────────────────────────
   const [niSelected, setNiSelected] = useState<NIFood | null>(null);
   const [niQty, setNiQty] = useState<number | "">(100);
-  const [niUnit, setNiUnit] = useState<"g" | "kg" | "serving" | "piece">("g");
+  const [niUnit, setNiUnit] = useState<RecentFoodUnit>("g");
   const niSearchRef = useRef<HTMLDivElement>(null);
   const [niSearchActive, setNiSearchActive] = useState(false);
   const [addingNi, setAddingNi] = useState(false);
@@ -171,7 +171,7 @@ export function FoodLoggerPage({
   // Auto-reset qty when unit changes (handles "kg" explicitly)
   useEffect(() => {
     if (loadingFromRecentRef.current) return;
-    if (niUnit === "g") setNiQty(100);
+    if (niUnit === "g" || niUnit === "ml") setNiQty(100);
     else if (niUnit === "kg") setNiQty(1);
     else if (niUnit === "piece" || niUnit === "serving") setNiQty(1);
   }, [niUnit]);
@@ -190,7 +190,7 @@ export function FoodLoggerPage({
 
   const niQtyNum = typeof niQty === "number" ? niQty : 0;
   const niQtyInvalid = niQty !== "" && niQtyNum <= 0;
-  const niMaxQty = niUnit === "kg" ? 20 : niUnit === "g" ? 5000 : 100;
+  const niMaxQty = niUnit === "kg" ? 20 : niUnit === "g" || niUnit === "ml" ? 5000 : 100;
 
   const niPreview = useMemo(() => {
     if (!niSelected || niQtyNum <= 0 || !Number.isFinite(niQtyNum)) return null;
@@ -541,7 +541,7 @@ export function FoodLoggerPage({
                           min="0"
                           max={niMaxQty}
                           value={niQty}
-                          placeholder={niUnit === "g" ? "100" : "1"}
+                          placeholder={niUnit === "g" || niUnit === "ml" ? "100" : "1"}
                           onChange={(val) => setNiQty(val)}
                           className={`w-full ${SURFACE.subtle} border ${BORDER.default} ${INPUT_RADIUS} px-3 py-2 ${TEXT.primary} text-sm font-semibold tabular-nums outline-none focus:border-[var(--color-warning-border)] transition-all ${FONT.body}`}
                         />
@@ -550,9 +550,10 @@ export function FoodLoggerPage({
                       <div className="flex flex-col gap-1">
                         <label className={TYPE.label}>Unit</label>
                         <div className="flex gap-1.5">
-                          {(["g", "kg", "serving", "piece"] as const)
+                          {(["g", "ml", "kg", "serving", "piece"] as const)
                             .filter((u) => {
                               if (u === "g") return true;
+                              if (u === "ml") return niUnit === "ml";
                               if (u === "kg") return niUnit === "kg";
                               if (u === "serving") return !!(niSelected?.gramsPerServing && niSelected.gramsPerServing > 0);
                               if (u === "piece") return !!(niSelected?.gramsPerPiece && niSelected.gramsPerPiece > 0);

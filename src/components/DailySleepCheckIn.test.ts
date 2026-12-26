@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
-  QUALITY_CONFIG,
+  MAX_SLEEP_HOURS,
+  MAX_SLEEP_MINUTES,
+  SLEEP_QUALITY_OPTIONS,
   formatSleepDuration,
-  SleepQualityRating,
 } from "./DailySleepCheckInModal";
 import { cleanSleepLogs } from "../utils/storageSync";
 import { isLogOnAdherenceDay, getAdherenceDateStr } from "../utils/timeTracker";
@@ -31,10 +32,10 @@ describe("DailySleepCheckInModal Unit & State Logic", () => {
       expect(formattedText).toBe("0h 30m");
     });
 
-    it("converts 14.0 hours boundary correctly to 840 minutes and formats as 14h 00m", () => {
-      const { formattedText, totalMinutes } = formatSleepDuration(14.0);
-      expect(totalMinutes).toBe(840);
-      expect(formattedText).toBe("14h 00m");
+    it("converts 16.0 hours boundary correctly to 960 minutes and formats as 16h 00m", () => {
+      const { formattedText, totalMinutes } = formatSleepDuration(16.0);
+      expect(totalMinutes).toBe(MAX_SLEEP_MINUTES);
+      expect(formattedText).toBe("16h 00m");
     });
 
     it("clamps negative values to 0 hours", () => {
@@ -43,57 +44,36 @@ describe("DailySleepCheckInModal Unit & State Logic", () => {
       expect(formattedText).toBe("0h 00m");
     });
 
-    it("clamps values over 14 hours to 14.0 hours", () => {
-      const { formattedText, totalMinutes } = formatSleepDuration(16.5);
-      expect(totalMinutes).toBe(840);
-      expect(formattedText).toBe("14h 00m");
+    it("clamps values over 16 hours to 16.0 hours", () => {
+      const { formattedText, totalMinutes } = formatSleepDuration(18.5);
+      expect(totalMinutes).toBe(960);
+      expect(formattedText).toBe("16h 00m");
     });
 
-    it("accurately steps through 0.5-hour increments across the full 0–14h range", () => {
-      for (let h = 0; h <= 14; h += 0.5) {
+    it("accurately steps through 0.5-hour increments across the full 0–16h range", () => {
+      for (let h = 0; h <= MAX_SLEEP_HOURS; h += 0.5) {
         const { totalMinutes } = formatSleepDuration(h);
         expect(totalMinutes).toBe(Math.round(h * 60));
       }
     });
   });
 
-  describe("Sleep Quality Rating to Canonical Enum Mapping", () => {
-    it("maps 1 (Restless) to canonical 'Poor'", () => {
-      expect(QUALITY_CONFIG[1].mappedQuality).toBe("Poor");
-      expect(QUALITY_CONFIG[1].label).toBe("Restless / Poor");
+  describe("Canonical 4-Option Sleep Quality Selector", () => {
+    it("exposes exactly the 4 canonical quality values without lossy mapping", () => {
+      expect(SLEEP_QUALITY_OPTIONS.map((o) => o.value)).toEqual(["Poor", "Fair", "Good", "Optimal"]);
     });
 
-    it("maps 2 (Light / Suboptimal) to canonical 'Fair'", () => {
-      expect(QUALITY_CONFIG[2].mappedQuality).toBe("Fair");
-      expect(QUALITY_CONFIG[2].label).toBe("Light / Suboptimal");
-    });
-
-    it("maps 3 (Normal / Rested) to canonical 'Good'", () => {
-      expect(QUALITY_CONFIG[3].mappedQuality).toBe("Good");
-      expect(QUALITY_CONFIG[3].label).toBe("Normal / Rested");
-    });
-
-    it("maps 4 (Deep / Solid) to canonical 'Optimal'", () => {
-      expect(QUALITY_CONFIG[4].mappedQuality).toBe("Optimal");
-      expect(QUALITY_CONFIG[4].label).toBe("Deep / Solid");
-    });
-
-    it("maps 5 (Restorative / Peak) to canonical 'Optimal'", () => {
-      expect(QUALITY_CONFIG[5].mappedQuality).toBe("Optimal");
-      expect(QUALITY_CONFIG[5].label).toBe("Restorative / Peak");
-    });
-
-    it("all 5 slider quality outputs pass storageSync cleanSleepLogs validation", () => {
-      const logs: SleepLog[] = ([1, 2, 3, 4, 5] as SleepQualityRating[]).map((rating, idx) => ({
+    it("all 4 canonical quality outputs pass storageSync cleanSleepLogs validation", () => {
+      const logs: SleepLog[] = SLEEP_QUALITY_OPTIONS.map((opt, idx) => ({
         id: `test-log-${idx}`,
         totalMinutes: 480,
-        quality: QUALITY_CONFIG[rating].mappedQuality,
+        quality: opt.value,
         timestamp: BASE_TIME + idx * 1000,
         adherenceDay: getAdherenceDateStr(BASE_TIME),
       }));
 
       const cleaned = cleanSleepLogs(logs);
-      expect(cleaned.length).toBe(5);
+      expect(cleaned.length).toBe(4);
     });
   });
 

@@ -121,6 +121,34 @@ describe("reconcileSync — Contract & Invariants Verification", () => {
     expect(result.domains.foodLogs.status).toBe("synced");
   });
 
+  it("prunes tombstones only after confirmed cloud deletes while online", async () => {
+    const removeDeleted = vi.fn(() => true);
+    const deleteMock = vi.fn(async (_uid: string, id: string) => {
+      if (id === "fail-id") throw new Error("transient failure");
+    });
+
+    await executeReconnectSync(UID, {
+      loadFoodLogs: () => [],
+      fetchUserFoodLogs: vi.fn().mockResolvedValue([createFoodLog("ok-id"), createFoodLog("fail-id")]),
+      deleteUserFoodLog: deleteMock,
+      loadSleepLogs: () => [],
+      fetchUserSleepLogs: vi.fn().mockResolvedValue([]),
+      loadWeightLogs: () => [],
+      fetchUserWeightLogs: vi.fn().mockResolvedValue([]),
+      loadWorkoutLogs: () => [],
+      fetchUserWorkoutLogs: vi.fn().mockResolvedValue([]),
+      loadWeeklySnapshots: () => [],
+      fetchUserWeeklySnapshots: vi.fn().mockResolvedValue([]),
+      loadDeletedLogIds: () => new Set(["ok-id", "fail-id"]),
+      removeFromDeletedLogs: removeDeleted,
+      isOnline: () => true,
+      isStillActiveUser: () => true,
+    });
+
+    expect(removeDeleted).toHaveBeenCalledTimes(1);
+    expect(removeDeleted).toHaveBeenCalledWith("ok-id");
+  });
+
   // Scenario 2: Sleep upload after reconnect
   it("Scenario 2: uploads offline sleep log absent from cloud upon reconnect", async () => {
     const offlineSleep = createSleepLog("sleep-offline-1");
